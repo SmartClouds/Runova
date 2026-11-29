@@ -351,7 +351,7 @@ async fn skipping_the_questions_asks_for_the_plan_now() {
     let asked = split_sent(&world, 2).await;
     assert_eq!(asked["noQuestions"], true);
     assert_eq!(asked["mode"], "plan");
-    assert!(asked.get("answers").is_none());
+    assert_eq!(asked["answers"], json!([]));
 
     world.engine.tasks_discard_split();
     let view = world

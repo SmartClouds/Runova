@@ -548,7 +548,8 @@ impl Runner {
             "projectId": project, "request": request, "requestId": request_id,
             "mode": if plan_only { "plan" } else { "fit" },
         });
-        if !answered.is_empty() {
+        // Skipping sends the answers so far even when there are none: the plan is wanted now.
+        if !answered.is_empty() || no_questions {
             params["answers"] = answered
                 .iter()
                 .map(|entry| json!({"question": entry.heading, "answer": entry.text}))

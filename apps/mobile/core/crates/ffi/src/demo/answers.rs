@@ -4,6 +4,8 @@
 //! open, as a terminal does. An answer that depends on what was asked for names the parameter in
 //! `"by"` and keeps, in `"cases"`, the fields that differ for each value, laid over `"result"`. A
 //! list answer has no fields, so its case holds the whole list for that value under `"result"`.
+//! A case key is the parameter's text, `"true"` or `"false"` for a flag, `"none"` when it was not
+//! sent, and `"given"` for a list or an object.
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -59,8 +61,8 @@ impl Answer {
         let case = self
             .by
             .as_deref()
-            .and_then(|by| params?.get(by)?.as_str())
-            .and_then(|value| self.cases.get(value));
+            .map(|by| case_key(params.and_then(|p| p.get(by))))
+            .and_then(|key| self.cases.get(key.as_str()));
         // A list answer can not take fields, so its case gives the whole list under "result".
         if let Some(whole) = case
             .filter(|_| !result.is_object())
@@ -74,6 +76,17 @@ impl Answer {
             }
         }
         result
+    }
+}
+
+/// The case a parameter picks: its text, a flag's value, `none` when absent, `given` otherwise.
+fn case_key(value: Option<&Value>) -> String {
+    match value {
+        None | Some(Value::Null) => "none".to_owned(),
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Bool(flag)) => flag.to_string(),
+        Some(Value::Number(number)) => number.to_string(),
+        Some(_) => "given".to_owned(),
     }
 }
 

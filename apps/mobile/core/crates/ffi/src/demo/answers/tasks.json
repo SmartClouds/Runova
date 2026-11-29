@@ -278,6 +278,25 @@
   "tasks.saveBody": { "result": { "ok": true, "message": "Saved the spec." } },
   "tasks.saveItem": { "result": { "ok": true, "message": "Saved.", "id": "Q001" } },
   "tasks.split": {
+    "by": "answers",
+    "cases": {
+      "none": {
+        "summary": "",
+        "entries": [],
+        "extras": null,
+        "proposal": null,
+        "questions": [
+          {
+            "question": "Should the balance page show cards that have run out?",
+            "options": ["Yes, greyed out", "No, only cards with money left"]
+          },
+          {
+            "question": "Can someone check a balance without signing in?",
+            "options": ["Yes, with the card number and PIN", "No, signed in only"]
+          }
+        ]
+      }
+    },
     "result": {
       "ok": true,
       "error": null,

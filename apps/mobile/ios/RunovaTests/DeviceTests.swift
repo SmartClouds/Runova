@@ -334,8 +334,14 @@ func renderSnapshot(
 ) throws {
     let root = RunovaTheme(dark: dark) {
         AppRoot(view: view, tab: .constant(tab), intents: intents)
-            .environment(\.runovaMotion, false)
     }
+    try renderSnapshot(root, name)
+}
+
+/// Draws any view, still, at a phone's size and writes it where the comparison with Android looks.
+@MainActor
+func renderSnapshot<Content: View>(_ content: Content, _ name: String) throws {
+    let root = content.environment(\.runovaMotion, false)
     let controller = UIHostingController(rootView: root.ignoresSafeArea())
     let bounds = CGRect(x: 0, y: 0, width: 390, height: 844)
     let window = UIWindow(frame: bounds)

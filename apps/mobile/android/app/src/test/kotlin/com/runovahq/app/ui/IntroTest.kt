@@ -30,7 +30,7 @@ private val SCREENSHOTS = RoborazziOptions(
     compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
 )
 
-private const val FIRST_TITLE = "Every computer, in your pocket"
+private const val FIRST_TITLE = "Welcome to Runova"
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -84,7 +84,7 @@ class IntroTest {
         var done = 0
         showIntro(onDone = { done++ })
 
-        repeat(3) { compose.onNodeWithText("Next").performClick() }
+        repeat(4) { compose.onNodeWithText("Next").performClick() }
         compose.onNodeWithText("Skip").assertDoesNotExist()
         compose.onNodeWithText("Get started").performClick()
 
@@ -112,26 +112,43 @@ class IntroTest {
     }
 
     @Test
-    fun theFourPagesLookRight() {
+    fun theWelcomeKeepsTheSmallMarkForLater() {
         showIntro(page = 0)
+        compose.onNodeWithText("Runova").assertDoesNotExist()
+
+        compose.onNodeWithText("Next").performClick()
+
+        compose.onNodeWithText("Runova").assertExists()
+        compose.onNodeWithText("Every computer, in your pocket").assertExists()
+    }
+
+    @Test
+    fun theWelcomePageLooksRight() {
+        showIntro(page = 0)
+        snapshot("intro-welcome")
+    }
+
+    @Test
+    fun theComputersPageLooksRight() {
+        showIntro(page = 1)
         snapshot("intro-computers")
     }
 
     @Test
     fun theAgentsPageLooksRight() {
-        showIntro(page = 1)
+        showIntro(page = 2)
         snapshot("intro-agents")
     }
 
     @Test
     fun theShipPageLooksRight() {
-        showIntro(page = 2)
+        showIntro(page = 3)
         snapshot("intro-ship")
     }
 
     @Test
     fun thePrivatePageLooksRight() {
-        showIntro(page = 3)
+        showIntro(page = 4)
         snapshot("intro-private")
     }
 

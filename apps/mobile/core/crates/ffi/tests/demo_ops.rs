@@ -656,3 +656,46 @@ async fn running_a_workflow_succeeds_and_changes_nothing() {
     let after = world.latest().unwrap().pipelines.status.unwrap();
     assert_eq!(after, before);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_split_asks_first_and_plans_once_answered() {
+    let demo = connected_demo().await;
+    let world = &demo.world;
+    let project = world.latest().unwrap().projects[0].id.clone();
+    world.engine.select_project(Some(project));
+    world.engine.open_section(Some(Section::Tasks));
+    world
+        .engine
+        .tasks_split("Gift card balance".to_owned(), false);
+    let view = world
+        .until(|v| !v.tasks.split.questions.is_empty(), "the questions")
+        .await;
+    no_error(&view);
+    assert_eq!(view.tasks.split.questions.len(), 2);
+    assert!(view.tasks.split.summary.is_none());
+
+    world
+        .engine
+        .tasks_answer_split(vec!["Yes, greyed out".to_owned(), String::new()]);
+    let view = world
+        .until(|v| v.tasks.split.summary.is_some(), "the plan")
+        .await;
+    assert!(view.tasks.split.questions.is_empty());
+    assert_eq!(view.tasks.split.entries.len(), 2);
+    assert_eq!(view.tasks.split.answered.len(), 2);
+
+    world.engine.tasks_discard_split();
+    world
+        .engine
+        .tasks_split("Gift card balance".to_owned(), false);
+    world
+        .until(|v| !v.tasks.split.questions.is_empty(), "asked again")
+        .await;
+    world.engine.tasks_split_without_answers();
+    world
+        .until(
+            |v| v.tasks.split.summary.is_some(),
+            "the plan without answers",
+        )
+        .await;
+}

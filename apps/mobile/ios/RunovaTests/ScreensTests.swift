@@ -54,7 +54,13 @@ final class ScreensTests: XCTestCase {
     }
 
     func testIntro() throws {
-        try render(fixtureView(auth: .signedOut, showIntro: true), "intro-computers")
+        try render(fixtureView(auth: .signedOut, showIntro: true), "intro-welcome")
+    }
+
+    func testIntroPages() throws {
+        for (page, name) in [(1, "intro-computers"), (2, "intro-agents"), (3, "intro-ship"), (4, "intro-private")] {
+            try renderSnapshot(IntroScreen(onDone: {}, startPage: page), name)
+        }
     }
 
     func testSystemsDark() throws { try render(view(), "systems-dark") }
