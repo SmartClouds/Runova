@@ -18,6 +18,11 @@ const stream = vi.hoisted(() => ({
 vi.mock('../cli/headlessStream', () => stream);
 vi.mock('../pipelines/watcher', () => ({ schedulePipelineCheck: vi.fn() }));
 
+// The git channels bring most of the main process with them. Vitest keeps the transformed files
+// between the hooks' imports, so loading them once here moves the cold transform (slow under
+// coverage on the Mac runner's disk) out of the first hook's time limit, as in git.clone.test.ts.
+await import('./git');
+
 const git = hasGit();
 
 beforeEach(async () => {

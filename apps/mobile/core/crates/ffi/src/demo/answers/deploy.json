@@ -470,11 +470,7 @@
         "firstSeen": 1795337400000,
         "lastSeen": 1795338300000,
         "count": 412,
-        "samplePaths": [
-          "/.env",
-          "/.git/config",
-          "/wp-login.php"
-        ],
+        "samplePaths": ["/.env", "/.git/config", "/wp-login.php"],
         "blocked": false
       },
       "requests": [
@@ -600,10 +596,7 @@
           "firstSeen": 1795336200000,
           "lastSeen": 1795342320000,
           "count": 862,
-          "samplePaths": [
-            "/account/login",
-            "/admin/login"
-          ],
+          "samplePaths": ["/account/login", "/admin/login"],
           "blocked": true
         },
         "requests": [
@@ -746,10 +739,7 @@
           "firstSeen": 1795298400000,
           "lastSeen": 1795300800000,
           "count": 57,
-          "samplePaths": [
-            "/search?q=%27%20OR%201%3D1--",
-            "/journal?page=../../etc/passwd"
-          ],
+          "samplePaths": ["/search?q=%27%20OR%201%3D1--", "/journal?page=../../etc/passwd"],
           "blocked": false
         },
         "requests": [
@@ -824,9 +814,7 @@
           "firstSeen": 1795183200000,
           "lastSeen": 1795184100000,
           "count": 9120,
-          "samplePaths": [
-            "/"
-          ],
+          "samplePaths": ["/"],
           "blocked": false
         },
         "requests": [
