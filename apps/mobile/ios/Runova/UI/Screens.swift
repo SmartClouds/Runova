@@ -331,11 +331,16 @@ struct SignInScreen: View {
             Spacer().frame(height: 16)
             AppleButton(waiting: appleWaiting, action: onApple)
             Spacer().frame(height: 8)
-            RunovaButton(text: "Continue with Google", kind: .soft, action: { onBrowserProvider("google") })
-                .frame(maxWidth: .infinity)
+            RunovaButton(
+                text: "Continue with Google", kind: .soft, mark: "GoogleMark", action: { onBrowserProvider("google") }
+            )
+            .frame(maxWidth: .infinity)
             Spacer().frame(height: 8)
-            RunovaButton(text: "Continue with Microsoft", kind: .soft, action: { onBrowserProvider("microsoft") })
-                .frame(maxWidth: .infinity)
+            RunovaButton(
+                text: "Continue with Microsoft", kind: .soft, mark: "MicrosoftMark",
+                action: { onBrowserProvider("microsoft") }
+            )
+            .frame(maxWidth: .infinity)
             if let error {
                 Spacer().frame(height: 12)
                 RunovaText(error, style: RunovaType.small, color: palette.destructive, alignment: .center)

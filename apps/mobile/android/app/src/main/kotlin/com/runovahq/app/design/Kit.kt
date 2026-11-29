@@ -1,5 +1,7 @@
 package com.runovahq.app.design
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,8 +38,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -157,6 +161,10 @@ fun RunovaButton(
     kind: ButtonKind = ButtonKind.Primary,
     enabled: Boolean = true,
     icon: String? = null,
+    /** A brand's logo drawn before the text in its own colours, in place of [icon]. */
+    @DrawableRes mark: Int? = null,
+    /** Draws [mark] in the text colour instead, for a one-colour logo such as Apple's. */
+    tintMark: Boolean = false,
 ) {
     val colors = RunovaTheme.colors
     val ink = when (kind) {
@@ -181,7 +189,16 @@ fun RunovaButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) RunovaIcon(icon, size = 14.dp, color = ink)
+        if (mark != null) {
+            Image(
+                painterResource(mark),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                colorFilter = if (tintMark) ColorFilter.tint(ink) else null,
+            )
+        } else if (icon != null) {
+            RunovaIcon(icon, size = 14.dp, color = ink)
+        }
         RunovaText(text, style = RunovaType.label.copy(fontWeight = FontWeight.SemiBold), color = ink, maxLines = 1)
     }
 }

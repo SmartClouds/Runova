@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.runovahq.app.R
 import com.runovahq.app.design.BadgeTone
 import com.runovahq.app.design.ButtonKind
 import com.runovahq.app.design.RunovaBadge
@@ -388,6 +389,7 @@ fun SignInScreen(
                 modifier = Modifier.fillMaxWidth(),
                 kind = ButtonKind.Soft,
                 enabled = !googleWaiting,
+                mark = R.drawable.mark_google,
             )
             Spacer(Modifier.height(8.dp))
             RunovaButton(
@@ -395,6 +397,8 @@ fun SignInScreen(
                 onClick = { onBrowserProvider("apple") },
                 modifier = Modifier.fillMaxWidth(),
                 kind = ButtonKind.Soft,
+                mark = R.drawable.mark_apple,
+                tintMark = true,
             )
             Spacer(Modifier.height(8.dp))
             RunovaButton(
@@ -402,6 +406,7 @@ fun SignInScreen(
                 onClick = { onBrowserProvider("microsoft") },
                 modifier = Modifier.fillMaxWidth(),
                 kind = ButtonKind.Soft,
+                mark = R.drawable.mark_microsoft,
             )
             if (error != null) {
                 Spacer(Modifier.height(12.dp))

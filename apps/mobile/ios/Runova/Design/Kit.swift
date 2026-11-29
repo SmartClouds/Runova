@@ -125,6 +125,8 @@ struct RunovaButton: View {
     var kind: ButtonKind = .primary
     var enabled = true
     var icon: String?
+    /// A brand's logo from the asset catalog, drawn before the text in its own colours in place of `icon`.
+    var mark: String?
     let action: () -> Void
 
     @Environment(\.palette) private var palette
@@ -158,7 +160,11 @@ struct RunovaButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let icon { RunovaIcon(glyph: icon, size: 14, color: ink) }
+                if let mark {
+                    Image(mark).resizable().scaledToFit().frame(width: 16, height: 16).accessibilityHidden(true)
+                } else if let icon {
+                    RunovaIcon(glyph: icon, size: 14, color: ink)
+                }
                 RunovaText(text, style: RunovaType.labelStrong, color: ink, maxLines: 1)
             }
             .padding(.horizontal, 18)
