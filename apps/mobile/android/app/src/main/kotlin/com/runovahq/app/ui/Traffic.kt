@@ -2,8 +2,6 @@ package com.runovahq.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,16 +29,21 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.runovahq.app.design.ButtonKind
+import com.runovahq.app.design.ChartTick
+import com.runovahq.app.design.RunovaChartFrame
+import com.runovahq.app.design.dashes
+import com.runovahq.app.design.rememberChartGrowth
 import com.runovahq.app.design.ChipTone
 import com.runovahq.app.design.RunovaButton
 import com.runovahq.app.design.RunovaCard
@@ -254,81 +257,82 @@ private fun Legend(color: Color, label: String, dashed: Boolean = false) {
 private fun ChartCard(chart: TrafficChartView, modifier: Modifier = Modifier) {
     val visitors = visitorsColor()
     val pageViews = pageViewsColor()
-    val grid = RunovaTheme.colors.border
-    val highlight = RunovaTheme.colors.foreground.copy(alpha = 0.35f)
+    val ring = RunovaTheme.colors.background
+    val highlight = RunovaTheme.colors.foreground.copy(alpha = 0.4f)
     var picked by remember(chart) { mutableStateOf<Int?>(null) }
+    val grow = rememberChartGrowth(chart)
     val count = chart.points.size
+    val ticks = if (count == 0) {
+        emptyList()
+    } else {
+        listOf(0, count / 2, count - 1).distinct().map {
+            ChartTick(if (count <= 1) 0.5f else it.toFloat() / (count - 1), chart.points[it].axis)
+        }
+    }
     RunovaCard(modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RunovaText("Visitors and page views", style = RunovaType.title)
             val point = picked?.let { chart.points.getOrNull(it) }
             Column(Modifier.height(36.dp)) {
                 if (point != null) {
-                    RunovaText(point.readout, style = RunovaType.small, maxLines = 1)
+                    RunovaText(point.readout, style = RunovaType.labelStrong, maxLines = 1)
                     point.previousReadout?.let { Muted(it) }
                 } else {
                     Muted("Touch the chart to read a point.")
                 }
             }
-            Row {
-                Column(Modifier.height(160.dp).padding(end = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    chart.yLabels.forEach { RunovaText(it, style = RunovaType.caption, color = RunovaTheme.colors.mutedForeground) }
+            RunovaChartFrame(
+                chart.yLabels,
+                ticks,
+                "Chart of visitors and page views. Touch to read a point.",
+                onPick = { share -> picked = if (count <= 1) 0 else Math.round(share * (count - 1)).coerceIn(0, count - 1) },
+            ) { area ->
+                val max = chart.max.toFloat().coerceAtLeast(1f)
+                fun x(i: Int) = if (count <= 1) area.center.x else area.left + area.width * i / (count - 1)
+                fun y(v: Double) = area.bottom - (v.toFloat() / max).coerceIn(0f, 1f) * area.height * grow
+                fun trace(values: List<Double?>): Path? {
+                    val path = Path()
+                    var started = false
+                    values.forEachIndexed { i, v ->
+                        if (v == null) return@forEachIndexed
+                        if (started) path.lineTo(x(i), y(v)) else path.moveTo(x(i), y(v))
+                        started = true
+                    }
+                    return path.takeIf { started }
                 }
-                fun indexAt(x: Float, width: Float): Int =
-                    if (count <= 1) 0 else ((x / width) * (count - 1)).let { Math.round(it) }.coerceIn(0, count - 1)
-                Canvas(
-                    Modifier
-                        .weight(1f)
-                        .height(160.dp)
-                        .semantics { contentDescription = "Chart of visitors and page views. Touch to read a point." }
-                        .pointerInput(chart) {
-                            detectTapGestures { picked = indexAt(it.x, size.width.toFloat()) }
-                        }
-                        .pointerInput(chart) {
-                            detectDragGestures { change, _ -> picked = indexAt(change.position.x, size.width.toFloat()) }
-                        },
-                ) {
-                    val max = chart.max.toFloat().coerceAtLeast(1f)
-                    for (i in 0..2) {
-                        val y = size.height * i / 2f
-                        drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                    }
-                    fun x(i: Int) = if (count <= 1) size.width / 2 else size.width * i / (count - 1)
-                    fun y(v: Double) = size.height - (v.toFloat() / max) * size.height
-                    fun line(values: List<Double?>, color: Color, dashed: Boolean) {
-                        val path = Path()
-                        var started = false
-                        values.forEachIndexed { i, v ->
-                            if (v == null) return@forEachIndexed
-                            if (started) path.lineTo(x(i), y(v)) else path.moveTo(x(i), y(v))
-                            started = true
-                        }
-                        drawPath(
-                            path,
-                            color.copy(alpha = if (dashed) 0.55f else 1f),
-                            style = Stroke(
-                                width = 2.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(10f, 8f)) else null,
-                            ),
-                        )
-                    }
-                    line(chart.points.map { it.previousPageViews }, pageViews, true)
-                    line(chart.points.map { it.previousVisitors }, visitors, true)
-                    line(chart.points.map { it.pageViews }, pageViews, false)
-                    line(chart.points.map { it.visitors }, visitors, false)
-                    picked?.let { i ->
-                        drawLine(highlight, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 1.dp.toPx())
-                        val p = chart.points[i]
-                        drawCircle(pageViews, 4.dp.toPx(), Offset(x(i), y(p.pageViews)))
-                        drawCircle(visitors, 4.dp.toPx(), Offset(x(i), y(p.visitors)))
-                    }
+                fun line(values: List<Double?>, color: Color, dashed: Boolean) {
+                    val path = trace(values) ?: return
+                    drawPath(
+                        path,
+                        color.copy(alpha = if (dashed) 0.5f else 1f),
+                        style = Stroke(
+                            width = if (dashed) 1.5.dp.toPx() else 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                            pathEffect = if (dashed) dashes(5.dp, 4.dp) else null,
+                        ),
+                    )
                 }
-            }
-            if (count > 0) {
-                Row(Modifier.fillMaxWidth().padding(start = 30.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf(0, count / 2, count - 1).distinct().forEach {
-                        RunovaText(chart.points[it].axis, style = RunovaType.caption, color = RunovaTheme.colors.mutedForeground)
+                fun wash(values: List<Double>, color: Color) {
+                    if (count < 2) return
+                    val path = trace(values) ?: return
+                    path.lineTo(x(count - 1), area.bottom)
+                    path.lineTo(x(0), area.bottom)
+                    path.close()
+                    drawPath(path, Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0f)), area.top, area.bottom))
+                }
+                wash(chart.points.map { it.pageViews }, pageViews)
+                wash(chart.points.map { it.visitors }, visitors)
+                line(chart.points.map { it.previousPageViews }, pageViews, true)
+                line(chart.points.map { it.previousVisitors }, visitors, true)
+                line(chart.points.map { it.pageViews }, pageViews, false)
+                line(chart.points.map { it.visitors }, visitors, false)
+                picked?.let { i ->
+                    drawLine(highlight, Offset(x(i), area.top), Offset(x(i), area.bottom), 1.dp.toPx(), pathEffect = dashes())
+                    val p = chart.points[i]
+                    listOf(p.pageViews to pageViews, p.visitors to visitors).forEach { (v, color) ->
+                        drawCircle(ring, 6.dp.toPx(), Offset(x(i), y(v)))
+                        drawCircle(color, 4.dp.toPx(), Offset(x(i), y(v)))
                     }
                 }
             }
@@ -351,7 +355,7 @@ private fun ShareRow(row: TrafficRowView) {
             .semantics(mergeDescendants = true) { contentDescription = "${row.label}, ${row.value}, ${row.shareLabel}" },
     ) {
         Box(Modifier.matchParentSize()) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(row.share.coerceIn(0f, 1f)).background(bar))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(row.share.coerceIn(0f, 1f)).clip(RoundedCornerShape(8.dp)).background(bar))
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -395,20 +399,40 @@ private fun BreakdownCard(breakdown: TrafficBreakdownView, intents: TrafficInten
 private fun DevicesCard(devices: TrafficBreakdownView, intents: TrafficIntents) {
     val colors = sliceColors()
     val track = RunovaTheme.colors.muted
+    val grow = rememberChartGrowth(devices)
     RunovaCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RunovaText(devices.title, style = RunovaType.title)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Canvas(Modifier.size(96.dp).semantics { contentDescription = "Devices" }) {
-                    val stroke = 14.dp.toPx()
-                    val inset = stroke / 2
-                    val arc = Size(size.width - stroke, size.height - stroke)
-                    drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                    var start = -90f
-                    devices.rows.forEachIndexed { i, row ->
-                        val sweep = 360f * row.share.coerceIn(0f, 1f)
-                        drawArc(colors[i % colors.size], start, sweep, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                        start += sweep
+                Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(108.dp).semantics { contentDescription = "Devices" }) {
+                        val stroke = 12.dp.toPx()
+                        val inset = stroke / 2
+                        val arc = Size(size.width - stroke, size.height - stroke)
+                        drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+                        val gap = if (devices.rows.count { it.share > 0f } > 1) 3f else 0f
+                        var start = -90f
+                        devices.rows.forEachIndexed { i, row ->
+                            val sweep = 360f * row.share.coerceIn(0f, 1f) * grow
+                            if (sweep > gap) {
+                                drawArc(
+                                    colors[i % colors.size],
+                                    start + gap / 2,
+                                    sweep - gap,
+                                    false,
+                                    Offset(inset, inset),
+                                    arc,
+                                    style = Stroke(stroke),
+                                )
+                            }
+                            start += sweep
+                        }
+                    }
+                    devices.rows.firstOrNull()?.let { top ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            RunovaText(top.shareLabel, style = RunovaType.title)
+                            RunovaText(top.label, style = RunovaType.caption, color = RunovaTheme.colors.mutedForeground, maxLines = 1)
+                        }
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

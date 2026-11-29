@@ -1,7 +1,7 @@
 mod common;
 
 use common::{World, connected};
-use runova_ffi::view::{ComputerItemView, LimitState, ProviderState, Section};
+use runova_ffi::view::{ComputerItemView, LimitState, ProviderState, Section, UsageBarView};
 use serde_json::{Value, json};
 
 fn system() -> Value {
@@ -418,10 +418,80 @@ async fn each_provider_shows_what_it_cost() {
     assert_eq!(providers[0].state, ProviderState::Ok);
     assert_eq!(providers[0].today_label.as_deref(), Some("$1.50"));
     assert_eq!(providers[0].month_label, None);
-    assert_eq!(providers[0].series, [1.0, 2.0]);
     assert_eq!(providers[1].state, ProviderState::Connect);
     assert_eq!(providers[2].state, ProviderState::Error);
     assert_eq!(providers[2].error.as_deref(), Some("Bad key"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn daily_spend_reads_as_a_chart_that_ends_today() {
+    let world = on_status().await;
+
+    let providers = world.latest().unwrap().status.providers;
+    let chart = providers[0].chart.clone().unwrap();
+
+    assert_eq!(chart.title, "Daily spend");
+    assert_eq!(chart.subtitle, "Last 2 days");
+    assert_eq!(
+        chart.bars,
+        [
+            UsageBarView {
+                value: 1.0,
+                axis: "Yesterday".into(),
+                readout: "Yesterday: $1.00".into(),
+            },
+            UsageBarView {
+                value: 2.0,
+                axis: "Today".into(),
+                readout: "Today: $2.00".into(),
+            },
+        ]
+    );
+    assert_eq!(chart.max, 2.0);
+    assert_eq!(chart.y_labels, ["$2", "$1", "$0"]);
+    assert_eq!(chart.average, 1.5);
+    assert_eq!(chart.summary, "Average $1.50 a day");
+    assert_eq!(providers[1].chart, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_scale_rounds_up_and_a_quiet_fortnight_says_so() {
+    let world = connected().await;
+    world.computer.answer("status.system", system());
+    let mut spent = vec![0.0; 14];
+    spent[3] = 6.2;
+    world.computer.answer(
+        "status.usage",
+        json!({"limits": [], "providers": [
+            {"providerId": "a", "name": "A", "status": "ok", "error": null,
+             "todayUsd": 0.0, "weekUsd": 0.0, "monthUsd": 6.2, "series": spent},
+            {"providerId": "b", "name": "B", "status": "ok", "error": null,
+             "todayUsd": 0.0, "weekUsd": 0.0, "monthUsd": 0.0, "series": vec![0.0; 14]},
+            {"providerId": "c", "name": "C", "status": "ok", "error": null,
+             "todayUsd": 0.3, "weekUsd": 0.3, "monthUsd": 0.3, "series": [0.3]},
+        ]}),
+    );
+    world.engine.open_section(Some(Section::Status));
+
+    let providers = world
+        .until(|v| v.status.providers.len() == 3, "the providers")
+        .await
+        .status
+        .providers;
+    let busy = providers[0].chart.clone().unwrap();
+    let quiet = providers[1].chart.clone().unwrap();
+    let single = providers[2].chart.clone().unwrap();
+
+    assert_eq!(busy.subtitle, "Last 14 days");
+    assert_eq!(busy.bars[0].axis, "13 days ago");
+    assert_eq!(busy.bars[3].readout, "10 days ago: $6.20");
+    assert_eq!(busy.max, 8.0);
+    assert_eq!(busy.y_labels, ["$8", "$4", "$0"]);
+    assert_eq!(quiet.max, 1.0);
+    assert_eq!(quiet.y_labels, ["$1", "$0.50", "$0"]);
+    assert_eq!(quiet.summary, "Nothing spent in these 14 days");
+    assert_eq!(single.subtitle, "Today");
+    assert_eq!(single.y_labels, ["$0.40", "$0.20", "$0"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

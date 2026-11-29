@@ -688,7 +688,29 @@ pub struct ProviderUsageView {
     pub today_label: Option<String>,
     pub week_label: Option<String>,
     pub month_label: Option<String>,
-    pub series: Vec<f64>,
+    /// None when the computer sent no daily history.
+    pub chart: Option<UsageChartView>,
+}
+
+/// What a provider cost each day, oldest first, the last bar being today.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct UsageChartView {
+    pub title: String,
+    pub subtitle: String,
+    pub bars: Vec<UsageBarView>,
+    /// The top of the scale, a round number at or above the highest day.
+    pub max: f64,
+    /// Top, middle and bottom of the scale.
+    pub y_labels: Vec<String>,
+    pub average: f64,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct UsageBarView {
+    pub value: f64,
+    pub axis: String,
+    pub readout: String,
 }
 
 /// A line of what the computer is up to, in the order the desktop's status bar has them.

@@ -205,21 +205,33 @@ private struct ChartSeries: Identifiable {
     let values: [Double?]
 }
 
+/// A point's marker while a finger is on the chart.
+private struct PickedDot: Identifiable {
+    let id: String
+    let value: Double
+    let color: Color
+}
+
 /// Visitors and page views with Swift Charts, the period before dashed; a finger reads a point out.
 private struct TrafficChartCard: View {
     let chart: TrafficChartView
 
     @Environment(\.palette) private var palette
     @State private var picked: Int?
+    @State private var grown = false
+
+    private var top: Double { max(chart.max, 1) }
 
     private var series: [ChartSeries] {
         [
-            ChartSeries(id: "Visitors before", color: palette.primary.opacity(0.55), dashed: true, values: chart.points.map(\.previousVisitors)),
-            ChartSeries(id: "Page views before", color: palette.severityInfo.opacity(0.55), dashed: true, values: chart.points.map(\.previousPageViews)),
+            ChartSeries(id: "Visitors before", color: palette.primary.opacity(0.5), dashed: true, values: chart.points.map(\.previousVisitors)),
+            ChartSeries(id: "Page views before", color: palette.severityInfo.opacity(0.5), dashed: true, values: chart.points.map(\.previousPageViews)),
             ChartSeries(id: "Visitors", color: palette.primary, dashed: false, values: chart.points.map(\.visitors)),
             ChartSeries(id: "Page views", color: palette.severityInfo, dashed: false, values: chart.points.map(\.pageViews)),
         ]
     }
+
+    private var washes: [ChartSeries] { series.filter { !$0.dashed } }
 
     private var axisMarks: [Int] {
         let count = chart.points.count
@@ -227,65 +239,45 @@ private struct TrafficChartCard: View {
         return Array(Set([0, count / 2, count - 1])).sorted()
     }
 
+    private func grow(_ value: Double) -> Double { grown ? value : 0 }
+
+    private func wash(_ color: Color) -> LinearGradient {
+        LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func scaleLabel(_ index: Int) -> String {
+        let labels = Array(chart.yLabels.reversed())
+        return index < labels.count ? labels[index] : ""
+    }
+
+    private func tickAnchor(_ index: Int?) -> UnitPoint {
+        guard let index else { return .top }
+        if index == 0 { return .topLeading }
+        return index == chart.points.count - 1 ? .topTrailing : .top
+    }
+
+    private func pickedDots(_ index: Int) -> [PickedDot] {
+        let point = chart.points[index]
+        return [
+            PickedDot(id: "Page views", value: point.pageViews, color: palette.severityInfo),
+            PickedDot(id: "Visitors", value: point.visitors, color: palette.primary),
+        ]
+    }
+
     var body: some View {
         RunovaCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 RunovaText("Visitors and page views", style: RunovaType.title)
                 VStack(alignment: .leading, spacing: 0) {
                     if let picked, picked < chart.points.count {
-                        RunovaText(chart.points[picked].readout, style: RunovaType.small, maxLines: 1)
+                        RunovaText(chart.points[picked].readout, style: RunovaType.labelStrong, maxLines: 1)
                         if let before = chart.points[picked].previousReadout { Muted(before) }
                     } else {
                         Muted("Touch the chart to read a point.")
                     }
                 }
                 .frame(height: 36, alignment: .topLeading)
-                Chart {
-                    ForEach(series) { line in
-                        ForEach(Array(line.values.enumerated()), id: \.offset) { index, value in
-                            if let value {
-                                LineMark(x: .value("Point", index), y: .value("Count", value), series: .value("Series", line.id))
-                                    .foregroundStyle(line.color)
-                                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: line.dashed ? [5, 4] : []))
-                            }
-                        }
-                    }
-                    if let picked, picked < chart.points.count {
-                        RuleMark(x: .value("Point", picked)).foregroundStyle(palette.foreground.opacity(0.35))
-                    }
-                }
-                .chartYScale(domain: 0...max(chart.max, 1))
-                .chartYAxis {
-                    AxisMarks(position: .leading, values: [0, chart.max / 2, chart.max]) { value in
-                        AxisGridLine().foregroundStyle(palette.border)
-                        AxisValueLabel {
-                            let index = value.index
-                            let labels = Array(chart.yLabels.reversed())
-                            if index < labels.count { Text(labels[index]).font(.caption2) }
-                        }
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: axisMarks) { value in
-                        AxisValueLabel {
-                            if let i = value.as(Int.self), i < chart.points.count { Text(chart.points[i].axis).font(.caption2) }
-                        }
-                    }
-                }
-                .chartOverlay { proxy in
-                    GeometryReader { geometry in
-                        Rectangle().fill(.clear).contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0).onChanged { drag in
-                                    let origin = geometry[proxy.plotAreaFrame].origin
-                                    if let x: Double = proxy.value(atX: drag.location.x - origin.x) {
-                                        picked = min(max(Int(x.rounded()), 0), chart.points.count - 1)
-                                    }
-                                })
-                    }
-                }
-                .frame(height: 160)
-                .accessibilityLabel("Chart of visitors and page views. Touch to read a point.")
+                plot
                 HStack(spacing: 14) {
                     Legend(color: palette.primary, label: "Visitors")
                     Legend(color: palette.severityInfo, label: "Page views")
@@ -294,6 +286,85 @@ private struct TrafficChartCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onAppear { withAnimation(.easeOut(duration: 0.65)) { grown = true } }
+    }
+
+    private var plot: some View {
+        Chart {
+            if chart.points.count > 1 {
+                ForEach(washes) { line in
+                    ForEach(Array(line.values.enumerated()), id: \.offset) { index, value in
+                        if let value {
+                            AreaMark(
+                                x: .value("Point", index),
+                                y: .value("Count", grow(value)),
+                                series: .value("Series", line.id),
+                                stacking: .unstacked
+                            )
+                            .foregroundStyle(wash(line.color))
+                        }
+                    }
+                }
+            }
+            ForEach(series) { line in
+                ForEach(Array(line.values.enumerated()), id: \.offset) { index, value in
+                    if let value {
+                        LineMark(x: .value("Point", index), y: .value("Count", grow(value)), series: .value("Series", line.id))
+                            .foregroundStyle(line.color)
+                            .lineStyle(
+                                StrokeStyle(
+                                    lineWidth: line.dashed ? 1.5 : 2, lineCap: .round, lineJoin: .round,
+                                    dash: line.dashed ? [5, 4] : []))
+                    }
+                }
+            }
+            if let picked, picked < chart.points.count {
+                RuleMark(x: .value("Point", picked))
+                    .foregroundStyle(palette.foreground.opacity(0.4))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                ForEach(pickedDots(picked)) { dot in
+                    PointMark(x: .value("Point", picked), y: .value("Count", dot.value))
+                        .symbolSize(110)
+                        .foregroundStyle(palette.background)
+                    PointMark(x: .value("Point", picked), y: .value("Count", dot.value))
+                        .symbolSize(50)
+                        .foregroundStyle(dot.color)
+                }
+            }
+        }
+        .chartYScale(domain: 0...top)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, top / 2, top]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: value.index == 0 ? [] : [3, 4]))
+                    .foregroundStyle(palette.border)
+                AxisValueLabel {
+                    Text(scaleLabel(value.index)).font(RunovaType.caption.font).foregroundColor(palette.mutedForeground)
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: axisMarks) { value in
+                AxisValueLabel(anchor: tickAnchor(value.as(Int.self))) {
+                    if let i = value.as(Int.self), i < chart.points.count {
+                        Text(chart.points[i].axis).font(RunovaType.caption.font).foregroundColor(palette.mutedForeground)
+                    }
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0).onChanged { drag in
+                            let origin = geometry[proxy.plotAreaFrame].origin
+                            if let x: Double = proxy.value(atX: drag.location.x - origin.x) {
+                                picked = min(max(Int(x.rounded()), 0), chart.points.count - 1)
+                            }
+                        })
+            }
+        }
+        .frame(height: 190)
+        .accessibilityLabel("Chart of visitors and page views. Touch to read a point.")
     }
 }
 
@@ -333,7 +404,8 @@ private struct ShareRow: View {
         .padding(.vertical, 8)
         .background(alignment: .leading) {
             GeometryReader { geometry in
-                palette.primary.opacity(0.12)
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(palette.primary.opacity(0.12))
                     .frame(width: geometry.size.width * CGFloat(min(max(row.share, 0), 1)))
             }
         }
@@ -371,14 +443,28 @@ private struct BreakdownCard: View {
     }
 }
 
-/// Devices as a ring, drawn by hand since sector marks need iOS 17.
+/// Devices as a ring, drawn by hand since sector marks need iOS 17, the biggest share in the middle.
 private struct DevicesCard: View {
     let devices: TrafficBreakdownView
 
     @Environment(\.palette) private var palette
+    @State private var grown = false
 
     private var colors: [Color] {
         [palette.primary, palette.severityInfo, palette.warning, palette.success, palette.severityHigh, palette.mutedForeground]
+    }
+
+    /// Room left between slices, as a share of the ring, when there is more than one.
+    private var gap: CGFloat {
+        devices.rows.filter { $0.share > 0 }.count > 1 ? 3.0 / 360.0 : 0
+    }
+
+    private func slice(_ index: Int) -> (from: CGFloat, to: CGFloat) {
+        let scale = CGFloat(grown ? 1 : 0)
+        let start = CGFloat(devices.rows.prefix(index).reduce(Float(0)) { $0 + $1.share }) * scale
+        let end = min(start + CGFloat(devices.rows[index].share) * scale, 1)
+        guard end - start > gap else { return (start, start) }
+        return (start + gap / 2, end - gap / 2)
     }
 
     var body: some View {
@@ -386,19 +472,7 @@ private struct DevicesCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 RunovaText(devices.title, style: RunovaType.title)
                 HStack(spacing: 16) {
-                    ZStack {
-                        Circle().stroke(palette.muted, lineWidth: 14)
-                        ForEach(Array(devices.rows.enumerated()), id: \.offset) { index, row in
-                            let start = devices.rows.prefix(index).reduce(Float(0)) { $0 + $1.share }
-                            Circle()
-                                .trim(from: CGFloat(start), to: CGFloat(min(start + row.share, 1)))
-                                .stroke(colors[index % colors.count], lineWidth: 14)
-                                .rotationEffect(.degrees(-90))
-                        }
-                    }
-                    .frame(width: 82, height: 82)
-                    .padding(7)
-                    .accessibilityHidden(true)
+                    ring
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(devices.rows.enumerated()), id: \.offset) { index, row in
                             HStack(spacing: 8) {
@@ -415,6 +489,29 @@ private struct DevicesCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onAppear { withAnimation(.easeOut(duration: 0.65)) { grown = true } }
+    }
+
+    private var ring: some View {
+        ZStack {
+            Circle().stroke(palette.muted, lineWidth: 12)
+            ForEach(Array(devices.rows.enumerated()), id: \.offset) { index, _ in
+                let part = slice(index)
+                Circle()
+                    .trim(from: part.from, to: part.to)
+                    .stroke(colors[index % colors.count], lineWidth: 12)
+                    .rotationEffect(.degrees(-90))
+            }
+            if let first = devices.rows.first {
+                VStack(spacing: 0) {
+                    RunovaText(first.shareLabel, style: RunovaType.title)
+                    RunovaText(first.label, style: RunovaType.caption, color: palette.mutedForeground, maxLines: 1)
+                }
+            }
+        }
+        .frame(width: 96, height: 96)
+        .padding(6)
+        .accessibilityHidden(true)
     }
 }
 

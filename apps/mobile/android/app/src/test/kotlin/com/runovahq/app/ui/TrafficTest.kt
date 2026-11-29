@@ -1,5 +1,7 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -10,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -216,6 +220,19 @@ class TrafficTest {
         compose.onNodeWithText("↑ +16%").assertExists()
         compose.onNodeWithText("Visitors and page views").assertExists()
         snapshot("traffic")
+    }
+
+    @Test
+    fun aFingerOnTheChartReadsThatDay() {
+        show(view(traffic()))
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToKey("chart")
+
+        compose.onNodeWithContentDescription("Chart of visitors and page views. Touch to read a point.")
+            .performTouchInput { click(Offset(right - 4f, centerY)) }
+
+        compose.onNodeWithText("Day 18: visitors and page views").assertExists()
+        snapshot("traffic-chart")
     }
 
     @Test

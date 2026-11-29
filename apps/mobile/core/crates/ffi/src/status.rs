@@ -4,7 +4,7 @@ use crate::engine::{Apply, Done, Engine, Runner};
 use crate::labels::{bytes_label, percent_label, reset_label, usd_label};
 use crate::view::{
     AppView, ComputerItemView, LimitChipView, LimitState, LimitWindowView, ProviderState,
-    ProviderUsageView, SystemStatsView,
+    ProviderUsageView, SystemStatsView, UsageBarView, UsageChartView,
 };
 use serde::Deserialize;
 
@@ -506,8 +506,79 @@ fn provider_of(dto: ProviderDto) -> ProviderUsageView {
         today_label: dto.today_usd.map(usd_label),
         week_label: dto.week_usd.map(usd_label),
         month_label: dto.month_usd.map(usd_label),
-        series: dto.series,
+        chart: usage_chart(&dto.series),
     }
+}
+
+fn days_ago(back: usize) -> String {
+    match back {
+        0 => "Today".to_owned(),
+        1 => "Yesterday".to_owned(),
+        n => format!("{n} days ago"),
+    }
+}
+
+/// A round top for the scale whose half is round too, so the middle line reads cleanly.
+fn scale_top(value: f64) -> f64 {
+    if !value.is_finite() || value <= 0.0 {
+        return 1.0;
+    }
+    let power = 10f64.powf(value.log10().floor());
+    [1.0, 2.0, 4.0, 5.0, 6.0, 8.0, 10.0]
+        .iter()
+        .map(|step| step * power)
+        .find(|top| *top >= value * (1.0 - 1e-9))
+        .unwrap_or(10.0 * power)
+}
+
+/// Whole dollars without cents, so the axis stays short.
+fn axis_usd(amount: f64) -> String {
+    if amount.fract().abs() < 1e-9 {
+        format!("${amount:.0}")
+    } else {
+        usd_label(amount)
+    }
+}
+
+fn usage_chart(series: &[f64]) -> Option<UsageChartView> {
+    if series.is_empty() {
+        return None;
+    }
+    let days = series.len();
+    let bars = series
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let day = days_ago(days - 1 - i);
+            UsageBarView {
+                value: value.max(0.0),
+                readout: format!("{day}: {}", usd_label(value.max(0.0))),
+                axis: day,
+            }
+        })
+        .collect::<Vec<_>>();
+    let highest = bars.iter().map(|b| b.value).fold(0.0, f64::max);
+    let max = scale_top(highest);
+    let average = bars.iter().map(|b| b.value).sum::<f64>() / days as f64;
+    Some(UsageChartView {
+        title: "Daily spend".to_owned(),
+        subtitle: if days == 1 {
+            "Today".to_owned()
+        } else {
+            format!("Last {days} days")
+        },
+        bars,
+        max,
+        y_labels: vec![axis_usd(max), axis_usd(max / 2.0), "$0".to_owned()],
+        average,
+        summary: if highest > 0.0 {
+            format!("Average {} a day", usd_label(average))
+        } else if days == 1 {
+            "Nothing spent today".to_owned()
+        } else {
+            format!("Nothing spent in these {days} days")
+        },
+    })
 }
 
 impl Runner {

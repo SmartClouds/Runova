@@ -1,9 +1,13 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -24,6 +28,8 @@ import uniffi.runova_ffi.LimitState
 import uniffi.runova_ffi.LimitWindowView
 import uniffi.runova_ffi.ProviderState
 import uniffi.runova_ffi.ProviderUsageView
+import uniffi.runova_ffi.UsageBarView
+import uniffi.runova_ffi.UsageChartView
 import uniffi.runova_ffi.Section
 import uniffi.runova_ffi.StatusScreen
 import uniffi.runova_ffi.SystemStatsView
@@ -44,9 +50,22 @@ private val limits = listOf(
     LimitChipView("codex", "Codex", null, LimitState.STALE, listOf(window(92.0, null)), "Offline"),
     LimitChipView("cursor", "Cursor", null, LimitState.UNAVAILABLE, emptyList(), "Signed out"),
 )
+private fun spend(): UsageChartView {
+    val days = listOf(2.1, 4.8, 3.3, 0.4, 0.0, 5.6, 6.2, 3.9, 2.7, 4.4, 1.2, 0.3, 3.1, 1.5)
+    val bars = days.mapIndexed { i, value ->
+        val day = when (val back = days.size - 1 - i) {
+            0 -> "Today"
+            1 -> "Yesterday"
+            else -> "$back days ago"
+        }
+        UsageBarView(value, day, "$day: $%.2f".format(value))
+    }
+    return UsageChartView("Daily spend", "Last 14 days", bars, 8.0, listOf("$8", "$4", "$0"), 2.82, "Average $2.82 a day")
+}
+
 private val providers = listOf(
-    ProviderUsageView("claude-code", "Claude", ProviderState.OK, null, "$1.50", "$10.00", "$40.00", listOf(1.0, 3.0, 2.0)),
-    ProviderUsageView("gemini", "Gemini", ProviderState.ERROR, "Bad key", null, null, null, emptyList()),
+    ProviderUsageView("claude-code", "Claude", ProviderState.OK, null, "$1.50", "$10.00", "$40.00", spend()),
+    ProviderUsageView("gemini", "Gemini", ProviderState.ERROR, "Bad key", null, null, null, null),
 )
 
 private val computer = listOf(
@@ -176,6 +195,18 @@ class StatusTest {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Back")).performClick()
 
         assertEquals(true, closed)
+    }
+
+    @Test
+    fun touchingADayReadsItOut() {
+        show(view(status("claude-code")))
+
+        compose.onNodeWithText("Average $2.82 a day").assertExists()
+        compose.onNode(hasContentDescription("Daily spend", substring = true))
+            .performTouchInput { click(Offset(right - 4f, centerY)) }
+
+        compose.onNodeWithText("Today: $1.50").assertExists()
+        snapshot("status-provider-picked")
     }
 
     @Test

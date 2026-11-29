@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct StatusIntents {
@@ -209,7 +210,7 @@ struct ProviderScreen: View {
                         Figure(label: "30 days", value: provider.monthLabel)
                     }
                 }
-                if !provider.series.isEmpty { UsageBars(series: provider.series) }
+                if let chart = provider.chart { UsageChart(chart: chart) }
             }
             .padding(16)
             Spacer(minLength: 0)
@@ -232,24 +233,142 @@ private struct Figure: View {
     }
 }
 
-private struct UsageBars: View {
-    let series: [Double]
-
-    @Environment(\.palette) private var palette
+/// A short dashed stroke, the key for a reference line drawn dashed across a chart.
+private struct DashKey: View {
+    let color: Color
 
     var body: some View {
-        let highest = max(series.max() ?? 1, 0.000_1)
-        GeometryReader { geometry in
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(Array(series.enumerated()), id: \.offset) { _, value in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(palette.primary)
-                        .frame(height: geometry.size.height * max(min(value / highest, 1), 0.02))
-                        .frame(maxWidth: .infinity)
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: 4))
+            path.addLine(to: CGPoint(x: 16, y: 4))
+        }
+        .stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        .frame(width: 16, height: 8)
+    }
+}
+
+/// Each day's spend as a bar, the average dashed across, and a finger on a day reads it out.
+private struct UsageChart: View {
+    let chart: UsageChartView
+
+    @Environment(\.palette) private var palette
+    @State private var picked: Int?
+    @State private var grown = false
+
+    private var top: Double { max(chart.max, 0.000_1) }
+
+    private var ticks: [String] {
+        let count = chart.bars.count
+        guard count > 0 else { return [] }
+        return Array(Set([0, count / 2, count - 1])).sorted().map { String($0) }
+    }
+
+    private var fill: LinearGradient {
+        LinearGradient(colors: [palette.primary, palette.primary.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+    }
+
+    private func height(_ value: Double) -> Double {
+        value > 0 ? (grown ? value : 0) : top * 0.012
+    }
+
+    private func opacity(_ index: Int) -> Double {
+        picked == nil || picked == index ? 1 : 0.35
+    }
+
+    private func scaleLabel(_ index: Int) -> String {
+        let labels = Array(chart.yLabels.reversed())
+        return index < labels.count ? labels[index] : ""
+    }
+
+    private func tickLabel(_ raw: String?) -> String {
+        guard let raw, let index = Int(raw), index < chart.bars.count else { return "" }
+        return chart.bars[index].axis
+    }
+
+    private func tickAnchor(_ raw: String?) -> UnitPoint {
+        guard let raw, let index = Int(raw) else { return .top }
+        if index == 0 { return .topLeading }
+        return index == chart.bars.count - 1 ? .topTrailing : .top
+    }
+
+    var body: some View {
+        RunovaCard {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    RunovaText(chart.title, style: RunovaType.title)
+                    RunovaText(chart.subtitle, style: RunovaType.small, color: palette.mutedForeground)
+                }
+                readout
+                plot
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppear { withAnimation(.easeOut(duration: 0.65)) { grown = true } }
+    }
+
+    private var readout: some View {
+        HStack(spacing: 8) {
+            if let picked, picked < chart.bars.count {
+                Circle().fill(palette.primary).frame(width: 8, height: 8)
+                RunovaText(chart.bars[picked].readout, style: RunovaType.labelStrong, maxLines: 1)
+            } else {
+                DashKey(color: palette.foreground.opacity(0.55))
+                RunovaText(chart.summary, style: RunovaType.small, color: palette.mutedForeground, maxLines: 1)
+            }
+        }
+        .frame(height: 18)
+    }
+
+    private var plot: some View {
+        Chart {
+            ForEach(Array(chart.bars.enumerated()), id: \.offset) { index, bar in
+                BarMark(
+                    x: .value("Day", String(index)),
+                    yStart: .value("Spend", 0.0),
+                    yEnd: .value("Spend", height(bar.value)),
+                    width: .ratio(0.62)
+                )
+                .cornerRadius(bar.value > 0 ? 4 : 1)
+                .foregroundStyle(bar.value > 0 ? AnyShapeStyle(fill) : AnyShapeStyle(palette.mutedForeground.opacity(0.3)))
+                .opacity(opacity(index))
+            }
+            if chart.average > 0 {
+                RuleMark(y: .value("Average", grown ? chart.average : 0))
+                    .foregroundStyle(palette.foreground.opacity(0.55))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            }
+        }
+        .chartYScale(domain: 0...top)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, top / 2, top]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: value.index == 0 ? [] : [3, 4]))
+                    .foregroundStyle(palette.border)
+                AxisValueLabel {
+                    Text(scaleLabel(value.index)).font(RunovaType.caption.font).foregroundColor(palette.mutedForeground)
                 }
             }
-            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(height: 120)
+        .chartXAxis {
+            AxisMarks(values: ticks) { value in
+                AxisValueLabel(anchor: tickAnchor(value.as(String.self))) {
+                    Text(tickLabel(value.as(String.self))).font(RunovaType.caption.font).foregroundColor(palette.mutedForeground)
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0).onChanged { drag in
+                            let origin = geometry[proxy.plotAreaFrame].origin
+                            if let raw: String = proxy.value(atX: drag.location.x - origin.x), let index = Int(raw) {
+                                picked = min(max(index, 0), chart.bars.count - 1)
+                            }
+                        })
+            }
+        }
+        .frame(height: 190)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(chart.title), \(chart.subtitle.lowercased()). \(chart.summary). Touch a day to read it.")
     }
 }

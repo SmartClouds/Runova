@@ -1,26 +1,43 @@
 package com.runovahq.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import com.runovahq.app.design.BadgeTone
+import com.runovahq.app.design.ChartTick
+import com.runovahq.app.design.RunovaChartFrame
+import com.runovahq.app.design.dashes
+import com.runovahq.app.design.rememberChartGrowth
 import com.runovahq.app.design.RunovaBadge
 import com.runovahq.app.design.RunovaCard
 import com.runovahq.app.design.RunovaSectionTitle
@@ -42,6 +59,9 @@ import uniffi.runova_ffi.LimitWindowView
 import uniffi.runova_ffi.ProviderState
 import uniffi.runova_ffi.ProviderUsageView
 import uniffi.runova_ffi.SystemStatsView
+import uniffi.runova_ffi.UsageChartView
+import kotlin.math.max
+import kotlin.math.min
 
 data class StatusIntents(
     val openProvider: (String) -> Unit = {},
@@ -217,7 +237,7 @@ private fun ProviderScreen(provider: ProviderUsageView, intents: StatusIntents) 
                     Figure("30 days", provider.monthLabel, Modifier.weight(1f))
                 }
             }
-            if (provider.series.isNotEmpty()) UsageBars(provider.series)
+            provider.chart?.let { UsageChart(it) }
         }
     }
 }
@@ -230,25 +250,87 @@ private fun Figure(label: String, value: String?, modifier: Modifier) {
     }
 }
 
+/** Each day's spend as a bar, the average dashed across, and a finger on a day reads it out. */
 @Composable
-private fun UsageBars(series: List<Double>) {
+private fun UsageChart(chart: UsageChartView) {
     val colors = RunovaTheme.colors
-    val highest = series.maxOrNull()?.takeIf { it > 0 } ?: 1.0
-    Row(
-        Modifier.fillMaxWidth().height(120.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        series.forEach { value ->
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(((value / highest).toFloat()).coerceIn(0.02f, 1f))
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.primary),
-                )
+    var picked by remember(chart) { mutableStateOf<Int?>(null) }
+    val grow = rememberChartGrowth(chart)
+    val count = chart.bars.size
+    val ticks = listOf(0, count / 2, count - 1).distinct().map { ChartTick((it + 0.5f) / count, chart.bars[it].axis) }
+    val bar = picked?.let { chart.bars.getOrNull(it) }
+    RunovaCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                RunovaText(chart.title, style = RunovaType.title)
+                RunovaText(chart.subtitle, style = RunovaType.small, color = colors.mutedForeground)
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (bar != null) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(colors.primary))
+                    RunovaText(bar.readout, style = RunovaType.labelStrong, maxLines = 1)
+                } else {
+                    val mark = colors.foreground.copy(alpha = 0.55f)
+                    Canvas(Modifier.size(width = 16.dp, height = 8.dp)) {
+                        drawLine(mark, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.5.dp.toPx(), pathEffect = dashes(4.dp, 3.dp))
+                    }
+                    RunovaText(chart.summary, style = RunovaType.small, color = colors.mutedForeground, maxLines = 1)
+                }
+            }
+            RunovaChartFrame(
+                chart.yLabels,
+                ticks,
+                "${chart.title}, ${chart.subtitle.lowercase()}. ${chart.summary}. Touch a day to read it.",
+                onPick = { share -> picked = (share * count).toInt().coerceIn(0, count - 1) },
+            ) { area -> drawBars(chart, area, picked, grow, colors.primary, colors.foreground, colors.mutedForeground) }
         }
+    }
+}
+
+private fun DrawScope.drawBars(
+    chart: UsageChartView,
+    area: Rect,
+    picked: Int?,
+    grow: Float,
+    fill: Color,
+    ink: Color,
+    quiet: Color,
+) {
+    val count = chart.bars.size
+    val slot = area.width / count
+    val width = min(slot * 0.62f, 26.dp.toPx())
+    val radius = min(4.dp.toPx(), width / 2)
+    val scaleTop = chart.max.toFloat().coerceAtLeast(Float.MIN_VALUE)
+    chart.bars.forEachIndexed { i, bar ->
+        val center = area.left + slot * (i + 0.5f)
+        val left = center - width / 2
+        if (picked == i) {
+            drawRoundRect(
+                ink.copy(alpha = 0.06f),
+                Offset(center - slot / 2 + 1.dp.toPx(), area.top),
+                Size(slot - 2.dp.toPx(), area.height),
+                CornerRadius(6.dp.toPx()),
+            )
+        }
+        if (bar.value <= 0.0) {
+            drawRoundRect(quiet.copy(alpha = 0.3f), Offset(left, area.bottom - 2.dp.toPx()), Size(width, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
+            return@forEachIndexed
+        }
+        val height = max((bar.value.toFloat() / scaleTop).coerceIn(0f, 1f) * area.height * grow, 2.dp.toPx())
+        val top = area.bottom - height
+        val shape = Path().apply {
+            addRoundRect(
+                RoundRect(left, top, left + width, area.bottom, CornerRadius(radius), CornerRadius(radius), CornerRadius.Zero, CornerRadius.Zero),
+            )
+        }
+        drawPath(
+            shape,
+            Brush.verticalGradient(listOf(fill, fill.copy(alpha = 0.55f)), startY = top, endY = area.bottom),
+            alpha = if (picked == null || picked == i) 1f else 0.35f,
+        )
+    }
+    if (chart.average > 0.0) {
+        val y = area.bottom - (chart.average.toFloat() / scaleTop).coerceIn(0f, 1f) * area.height * grow
+        drawLine(ink.copy(alpha = 0.55f), Offset(area.left, y), Offset(area.right, y), 1.5.dp.toPx(), pathEffect = dashes(4.dp, 3.dp))
     }
 }
