@@ -272,7 +272,8 @@ export interface StatusBarPlan {
   key: string;
   kind: 'split' | 'revise' | 'catch-up';
   projectName: string;
-  status: 'running' | 'done' | 'failed';
+  /** `questions`: the planner asked before planning and waits for the user's answers. */
+  status: 'running' | 'done' | 'failed' | 'questions';
   startedAt: number;
   error: string | null;
 }

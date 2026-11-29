@@ -12,7 +12,7 @@ const MAX_TEXT = 512;
 
 const RUN_STATES = new Set<string>(['starting', 'running', 'idle', 'paused']);
 const PLAN_KINDS = new Set<string>(['split', 'revise', 'catch-up']);
-const PLAN_STATUSES = new Set<string>(['running', 'done', 'failed']);
+const PLAN_STATUSES = new Set<string>(['running', 'done', 'failed', 'questions']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

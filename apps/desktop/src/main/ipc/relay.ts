@@ -1,5 +1,6 @@
 import {
   buildLegPrompt,
+  PLANNER_QUESTION_MAX,
   RELAY_ITEM_KINDS,
   RELAY_LEVELS,
   RELAY_PRIORITIES,
@@ -14,6 +15,7 @@ import { IPC } from '../../shared/ipcChannels';
 import type {
   RelayApplyResult,
   RelayBoard,
+  RelayDecomposeResult,
   RelayMcpProposal,
   RelayPlannerResult,
   RelayPlanPack,
@@ -98,10 +100,16 @@ const plannerFields = {
   keepRolling: z.boolean().optional(),
 };
 const planMode = z.enum(['fit', 'plan']);
+const plannerAnswer = z.object({
+  question: z.string().min(1).max(PLANNER_QUESTION_MAX),
+  answer: z.string().max(PLANNER_QUESTION_MAX),
+});
 const decomposeSchema = z.object({
   ...plannerFields,
   request: z.string().min(1).max(100_000),
   mode: planMode.optional(),
+  answers: z.array(plannerAnswer).max(20).optional(),
+  noQuestions: z.boolean().optional(),
 });
 const shortText = z.string().max(200);
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -222,11 +230,10 @@ function changed(projectId: string, reason: 'files' | 'settings'): void {
 }
 
 /** Runs a planner and, once it answers, tells a user who has moved to another app. */
-async function announced<T extends { requestId: string; projectId: string }>(
-  kind: PlannerKind,
-  input: T,
-  run: (input: T) => Promise<RelayPlannerResult>,
-): Promise<RelayPlannerResult> {
+async function announced<
+  T extends { requestId: string; projectId: string },
+  R extends RelayDecomposeResult,
+>(kind: PlannerKind, input: T, run: (input: T) => Promise<R>): Promise<R> {
   const result = await run(input);
   void announcePlannerResult(kind, input, result).catch(() => undefined);
   return result;
@@ -505,7 +512,7 @@ export function registerRelayHandlers(): void {
 
   ipcMain.handle(
     IPC.relay.decompose,
-    (_event, input: unknown): Promise<RelayPlannerResult> =>
+    (_event, input: unknown): Promise<RelayDecomposeResult> =>
       announced('split', decomposeSchema.parse(input), decomposeRequest),
   );
   ipcMain.handle(

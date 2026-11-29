@@ -335,4 +335,27 @@ describe('RelayPlanStatusSegment', () => {
     expect(ready).toHaveTextContent('Tasks ready');
     expect(ready).toHaveTextContent('+1');
   });
+
+  it('calls for the user when the planner asks before it plans', async () => {
+    const planner = held();
+    render({ 'relay.decompose': planner.run });
+    const { startPlanJob } = await import('@/stores/relayPlanJobsStore');
+    act(() => {
+      void startPlanJob(
+        { kind: 'split', projectId: 'p1', projectName: 'Apollo', text: '', budget: 200_000 },
+        () => window.runova.relay.decompose({} as never),
+      );
+    });
+    await act(async () =>
+      planner.finish({
+        ok: true,
+        cliName: 'Codex',
+        questions: [{ question: 'Which?', options: [] }],
+      }),
+    );
+    const asking = screen.getByRole('button', {
+      name: 'The planner has questions about Apollo before it plans',
+    });
+    expect(asking).toHaveTextContent('Planner asks');
+  });
 });

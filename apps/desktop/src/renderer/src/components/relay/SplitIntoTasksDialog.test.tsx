@@ -344,6 +344,108 @@ describe('SplitIntoTasksDialog', () => {
     );
   });
 
+  const ASKED = {
+    ok: true,
+    cliName: 'Claude Code',
+    questions: [
+      { question: 'Patients or doctors?', options: ['Patients', 'Doctors'] },
+      { question: 'Should archived records show?', options: [] },
+    ],
+  };
+
+  async function ask(user: ReturnType<typeof open>['user']): Promise<void> {
+    const button = await screen.findByRole('button', { name: 'Plan tasks' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await screen.findByRole('region', { name: 'Questions before planning' });
+  }
+
+  it('shows the questions the planner asks first, and plans with the answers', async () => {
+    const decompose = vi.fn().mockResolvedValueOnce(ASKED).mockResolvedValueOnce(PLANNED);
+    const { user } = open({}, { 'relay.decompose': decompose });
+    await ask(user);
+
+    expect(screen.getByText(/^Claude Code.* has questions before it plans$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Plan tasks' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Patients' }));
+    expect(screen.getByRole('textbox', { name: 'Patients or doctors?' })).toHaveValue('Patients');
+    expect(screen.getByRole('button', { name: 'Patients' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /Plan with these answers/ }));
+
+    await screen.findByRole('list', { name: 'Proposed changes' });
+    expect(decompose).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        request: 'Add a patient search page',
+        answers: [
+          { question: 'Patients or doctors?', answer: 'Patients' },
+          {
+            question: 'Should archived records show?',
+            answer: 'No preference. Choose what fits the project best.',
+          },
+        ],
+      }),
+    );
+    expect(decompose.mock.lastCall?.[0]).not.toHaveProperty('noQuestions');
+  });
+
+  it('keeps earlier answers for the next round, and plans without asking when skipped', async () => {
+    const decompose = vi
+      .fn()
+      .mockResolvedValueOnce(ASKED)
+      .mockResolvedValueOnce({
+        ...ASKED,
+        questions: [{ question: 'Fuzzy matching too?', options: [] }],
+      })
+      .mockResolvedValueOnce(PLANNED);
+    const { user } = open({}, { 'relay.decompose': decompose });
+    await ask(user);
+    await user.type(screen.getByRole('textbox', { name: 'Patients or doctors?' }), 'Doctors');
+    await user.click(screen.getByRole('button', { name: /Plan with these answers/ }));
+
+    expect(await screen.findByText('Fuzzy matching too?')).toBeInTheDocument();
+    expect(screen.getByText('2 earlier answers')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Plan without answering' }));
+
+    await screen.findByRole('list', { name: 'Proposed changes' });
+    expect(decompose).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        noQuestions: true,
+        answers: [
+          { question: 'Patients or doctors?', answer: 'Doctors' },
+          expect.objectContaining({ question: 'Should archived records show?' }),
+        ],
+      }),
+    );
+  });
+
+  it('drops the questions on discard and starts the request over', async () => {
+    const decompose = vi.fn().mockResolvedValueOnce(ASKED).mockResolvedValueOnce(PLANNED);
+    const { user } = open({}, { 'relay.decompose': decompose });
+    await ask(user);
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(
+      screen.queryByRole('region', { name: 'Questions before planning' }),
+    ).not.toBeInTheDocument();
+    await plan(user);
+    expect(decompose.mock.lastCall?.[0]).not.toHaveProperty('answers');
+  });
+
+  it('lists the questions a plan leaves open, not just how many', async () => {
+    const planned = {
+      ...PLANNED,
+      proposal: { ...PROPOSAL, questions: [{ title: 'Fuzzy?', question: 'Typos too?' }] },
+    };
+    const { user } = open({}, { 'relay.decompose': async () => planned });
+    await plan(user);
+    expect(screen.getByText('Questions the plan leaves open')).toBeInTheDocument();
+    expect(screen.getByText('Fuzzy?')).toBeInTheDocument();
+    expect(screen.getByText(': Typos too?')).toBeInTheDocument();
+  });
+
   it('never uses the native title attribute', async () => {
     const { user } = open();
     await plan(user);

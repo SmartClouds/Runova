@@ -74,6 +74,8 @@ data class TaskIntents(
     val redo: (String, String?, Boolean) -> Unit = { _, _, _ -> },
     val split: (String, Boolean) -> Unit = { _, _ -> },
     val cancelSplit: () -> Unit = {},
+    val answerSplit: (List<String>) -> Unit = {},
+    val splitWithoutAnswers: () -> Unit = {},
     val addSplit: () -> Unit = {},
     val discardSplit: () -> Unit = {},
     val start: () -> Unit = {},
@@ -363,6 +365,9 @@ private fun Split(split: TaskSplitView, intents: TaskIntents) {
                 split.error?.let { RunovaText(it, style = RunovaType.small, color = colors.destructive) }
             }
         }
+        if (split.questions.isNotEmpty()) {
+            item(key = "questions") { SplitQuestions(split, intents) }
+        }
         split.summary?.let { summary ->
             item(key = "result") {
                 RunovaCard(Modifier.fillMaxWidth()) {
@@ -376,6 +381,54 @@ private fun Split(split: TaskSplitView, intents: TaskIntents) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** What the planner asks before it plans; a suggested answer fills the box with one tap. */
+@Composable
+private fun SplitQuestions(split: TaskSplitView, intents: TaskIntents) {
+    val colors = RunovaTheme.colors
+    var answers by remember(split.questions) { mutableStateOf(split.questions.map { "" }) }
+    RunovaCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RunovaText("The planner has questions before it plans", style = RunovaType.labelStrong)
+            RunovaText(
+                "Your answers go to the planner with the request. Leave one blank to let it choose.",
+                style = RunovaType.small,
+                color = colors.mutedForeground,
+            )
+            split.answered.forEach { earlier ->
+                RunovaText("${earlier.heading}: ${earlier.text}", style = RunovaType.small, color = colors.mutedForeground)
+            }
+            split.questions.forEachIndexed { index, asked ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RunovaText(asked.question, style = RunovaType.body)
+                    if (asked.options.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            asked.options.forEach { option ->
+                                val picked = answers.getOrNull(index)?.trim() == option
+                                RunovaChip(
+                                    option,
+                                    { answers = answers.mapIndexed { at, text -> if (at == index) option else text } },
+                                    Modifier.semantics { selected = picked },
+                                    tone = if (picked) ChipTone.Primary else ChipTone.Soft,
+                                )
+                            }
+                        }
+                    }
+                    RunovaTextField(
+                        answers.getOrNull(index).orEmpty(),
+                        { value -> answers = answers.mapIndexed { at, text -> if (at == index) value else text } },
+                        "Your answer",
+                        label = asked.question,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RunovaButton("Plan with these answers", { intents.answerSplit(answers) }, icon = RunovaIcons.Sparkles)
+                RunovaButton("Plan without answering", intents.splitWithoutAnswers, kind = ButtonKind.Ghost)
             }
         }
     }

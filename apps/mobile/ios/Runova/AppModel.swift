@@ -237,6 +237,8 @@ final class AppModel: NSObject, ObservableObject {
                 redo: { [weak self] in self?.engine?.tasksRedo(taskId: $0, agent: $1, keepLearnings: $2) },
                 split: { [weak self] in self?.engine?.tasksSplit(request: $0, planOnly: $1) },
                 cancelSplit: { [weak self] in self?.engine?.tasksCancelSplit() },
+                answerSplit: { [weak self] in self?.engine?.tasksAnswerSplit(answers: $0) },
+                splitWithoutAnswers: { [weak self] in self?.engine?.tasksSplitWithoutAnswers() },
                 addSplit: { [weak self] in self?.engine?.tasksAddSplit() },
                 discardSplit: { [weak self] in self?.engine?.tasksDiscardSplit() },
                 start: { [weak self] in self?.engine?.tasksStart() },

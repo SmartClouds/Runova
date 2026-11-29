@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseHandoff, parseTaskFile, renderTaskFile } from './parse.js';
-import { applyProposal, diffProposal, parsePlanProposal, withBudget } from './proposal.js';
+import {
+  applyProposal,
+  diffProposal,
+  parsePlannerAnswer,
+  parsePlanProposal,
+  withBudget,
+} from './proposal.js';
 import type { RelayTask } from './types.js';
 
 function existing(
@@ -56,6 +62,62 @@ describe('parsePlanProposal', () => {
       ok: false,
       error: expect.any(String),
     });
+  });
+});
+
+describe('parsePlannerAnswer', () => {
+  it('reads the questions a planner asks before it plans', () => {
+    const answer = [
+      'I need to know two things first.',
+      '```json',
+      JSON.stringify({
+        clarify: [
+          { question: 'Which search page?', options: ['Patients', 'Doctors'] },
+          { question: 'Should archived records show?' },
+        ],
+      }),
+      '```',
+    ].join('\n');
+    expect(parsePlannerAnswer(answer)).toEqual({
+      ok: true,
+      questions: [
+        { question: 'Which search page?', options: ['Patients', 'Doctors'] },
+        { question: 'Should archived records show?', options: [] },
+      ],
+    });
+  });
+
+  it('keeps at most five questions a round', () => {
+    const clarify = Array.from({ length: 8 }, (_, index) => ({ question: `Q${index}?` }));
+    const result = parsePlannerAnswer(JSON.stringify({ clarify }));
+    expect(result.ok && 'questions' in result ? result.questions.length : 0).toBe(5);
+  });
+
+  it('reads a plan as a plan, also when the planner sends an empty question list', () => {
+    const plan = { summary: 'One task.', add: [{ id: 'T001', title: 'Schema' }] };
+    for (const data of [plan, { ...plan, clarify: [] }]) {
+      const result = parsePlannerAnswer(JSON.stringify(data));
+      expect(result.ok && 'proposal' in result ? result.proposal.add[0].title : null).toBe(
+        'Schema',
+      );
+    }
+  });
+
+  it('keeps a question asked in prose instead of throwing it away', () => {
+    expect(parsePlannerAnswer('  Do you mean the patient search or the doctor search?\n')).toEqual({
+      ok: true,
+      questions: [
+        { question: 'Do you mean the patient search or the doctor search?', options: [] },
+      ],
+    });
+  });
+
+  it('says what is wrong with questions it can not read, and with an empty answer', () => {
+    expect(parsePlannerAnswer('{"clarify": [{"question": 5}]}')).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^The questions do not have the expected shape/),
+    });
+    expect(parsePlannerAnswer('   ')).toEqual({ ok: false, error: 'The answer was empty.' });
   });
 });
 

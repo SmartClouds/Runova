@@ -1259,7 +1259,7 @@ export const IPC = {
     // (projectId) -> void, and unwatch: keep the board live while it is on screen
     watch: 'relay:watch',
     unwatch: 'relay:unwatch',
-    // (RelayDecomposeInput) -> RelayPlannerResult, nothing written
+    // (RelayDecomposeInput) -> RelayDecomposeResult (a plan or questions), nothing written
     decompose: 'relay:decompose',
     // (RelayReviseInput) -> RelayPlannerResult, nothing written
     revise: 'relay:revise',

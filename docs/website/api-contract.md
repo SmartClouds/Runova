@@ -878,8 +878,8 @@ it. Neither the token nor the tag is ever returned.
 the statuses the category has (see the table in the source: pipelines has `failed`, `passed`,
 `fixed`, `attention`, `gave-up`; tasks has `finished`, `failed`, `needs-input`, `added`; deploys has
 `critical`, `warning`, `info`, `review`; monitors has `failed`, `recovered`; relay has `attention`,
-`finished`, `planner-ready`, `planner-failed`; ai-limits has `threshold`, `reset`; remote has
-`connected`, `locked`; the others have none). `itemId` is the desktop's id of the project
+`finished`, `planner-ready`, `planner-questions`, `planner-failed`; ai-limits has `threshold`,
+`reset`; remote has `connected`, `locked`; the others have none). `itemId` is the desktop's id of the project
 or target, up to 64 letters, digits, dots, dashes or underscores.
 
 A push is sent through FCM (Android) or APNs (iOS) with the line as its text and `category`,

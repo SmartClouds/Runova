@@ -26,7 +26,8 @@ redo a part with another agent, and start or pause a relay.
   it needs no Markdown parser. The demo computer answers every method.
 - Android and iOS get a Tasks section under More: Overview with milestone progress and run
   controls, the task list with a new-task field, the task on its own screen (status moves, criteria,
-  spec, handoff, journal, edit, redo), the records by kind, and Split into tasks.
+  spec, handoff, journal, edit, redo), the records by kind, and Split into tasks (which shows the
+  planner's questions and sends the answers since E125).
 - Left on the desktop: reordering tasks, editing a whole spec in Markdown and the roadmap view.
 
 ## Tasks

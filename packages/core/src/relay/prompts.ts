@@ -6,6 +6,7 @@ import {
   tasksFolderRelPath,
 } from './format.js';
 import { TIGHT_ESTIMATE_SHARE } from './graph.js';
+import { PLANNER_QUESTIONS_PER_ROUND, type PlannerAnswer } from './proposal.js';
 import type { RelayTaskStatus } from './types.js';
 
 export interface LegPromptInput {
@@ -148,6 +149,48 @@ export interface DecomposeInput {
   keepRolling?: boolean;
   firstId: string;
   existing: { id: string; title: string; status: RelayTaskStatus }[];
+  /** What the user answered in earlier question rounds. */
+  answers?: PlannerAnswer[];
+  /** The user wants the plan now: the planner may not ask anything. */
+  noQuestions?: boolean;
+}
+
+/** The JSON a planner answers with when it needs the user to settle something before it plans. */
+export const PLANNER_CLARIFY_SHAPE = `{
+  "clarify": [
+    { "question": "What you need the user to decide, and why it changes the plan", "options": ["One answer", "Another answer"] }
+  ]
+}`;
+
+/**
+ * When a planner may ask before it plans (the split dialog), and what it was told already. The
+ * answers go in every later round, so a rerun plans with all of them.
+ */
+function clarifyRules(
+  answers: PlannerAnswer[] | undefined,
+  noQuestions: boolean | undefined,
+  assumptions: string,
+): string {
+  const lines: string[] = [];
+  if (answers && answers.length > 0) {
+    lines.push(
+      'You asked the user some questions before planning. Their answers:',
+      answers.map((entry) => `Q: ${entry.question.trim()}\nA: ${entry.answer.trim()}`).join('\n\n'),
+      '',
+    );
+  }
+  if (noQuestions) {
+    lines.push(
+      `Do not ask the user anything. Where the request is still unclear, choose the most reasonable reading and ${assumptions}.`,
+    );
+  } else {
+    lines.push(
+      `${answers && answers.length > 0 ? 'Plan with these answers. Ask again only about something they leave open that would change the plan.' : 'Before you plan, check the request for anything unclear.'} If something would change the plan and the repository does not settle it, do not guess: answer instead with only the JSON below (at most ${PLANNER_QUESTIONS_PER_ROUND} questions, each with the likely answers as "options" when there are any), and nothing else. Ask only what you need; if nothing is unclear, plan right away.`,
+      '',
+      PLANNER_CLARIFY_SHAPE,
+    );
+  }
+  return lines.join('\n');
 }
 
 /** Asks a planner to break a request into context-sized tasks. Answered as JSON, nothing written. */
@@ -172,7 +215,9 @@ The request:
 ${input.request.trim()}
 """
 
-Answer with only the JSON below, filling in "add" and leaving the other lists empty. No prose before or after it.
+${clarifyRules(input.answers, input.noQuestions, 'say which reading you chose in the summary')}
+
+${input.noQuestions ? 'Answer' : 'When you plan, answer'} with only the JSON below, filling in "add" and leaving the other lists empty. No prose before or after it.
 
 ${RELAY_PROPOSAL_SHAPE}`;
 }
@@ -231,6 +276,10 @@ export interface PlanRequestInput {
   existing: { id: string; title: string; status: RelayTaskStatus }[];
   /** Milestones the project already has, so new parts can join them. */
   milestones: { id: string; title: string }[];
+  /** What the user answered in earlier question rounds. */
+  answers?: PlannerAnswer[];
+  /** The user wants the plan now: the planner may not ask anything. */
+  noQuestions?: boolean;
 }
 
 /**
@@ -268,7 +317,9 @@ The job:
 ${input.request.trim()}
 """
 
-Answer with only the JSON below, filling in every list that applies. No prose before or after it.
+${clarifyRules(input.answers, input.noQuestions, 'add what you assumed to the questions in the plan, so the user can check it')}
+
+${input.noQuestions ? 'Answer' : 'When you plan, answer'} with only the JSON below, filling in every list that applies. No prose before or after it.
 
 ${PLAN_PROPOSAL_SHAPE}`;
 }

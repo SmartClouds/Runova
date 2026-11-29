@@ -1,5 +1,5 @@
 import type { RelayProposal } from '@runova/core';
-import type { RelayPlannerResult } from '@shared/relayTypes';
+import type { RelayDecomposeResult, RelayPlannerQuestion } from '@shared/relayTypes';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -16,6 +16,7 @@ export type PlannerRunState =
   | { status: 'idle' }
   | { status: 'running'; requestId: string; startedAt: number }
   | { status: 'done'; result: PlannedResult }
+  | { status: 'questions'; questions: RelayPlannerQuestion[] }
   | { status: 'failed'; error: string };
 
 export interface PlanJobRun {
@@ -26,7 +27,7 @@ export interface PlanJobRun {
   elapsed: number;
   start: (
     start: PlanJobStart,
-    run: (requestId: string) => Promise<RelayPlannerResult>,
+    run: (requestId: string) => Promise<RelayDecomposeResult>,
   ) => Promise<void>;
   /** Stops a running planner, or drops a finished result. */
   cancel: () => void;
@@ -36,10 +37,20 @@ export interface PlanJobRun {
 function stateOf(job: PlanJob | null): PlannerRunState {
   if (!job) return { status: 'idle' };
   if (job.status === 'running') {
-    return { status: 'running', requestId: job.requestId, startedAt: job.startedAt };
+    return {
+      status: 'running',
+      requestId: job.requestId,
+      startedAt: job.startedAt,
+    };
   }
   if (job.status === 'done' && job.result) return { status: 'done', result: job.result };
-  return { status: 'failed', error: job.error ?? 'The planner did not answer.' };
+  if (job.status === 'questions' && job.questions) {
+    return { status: 'questions', questions: job.questions };
+  }
+  return {
+    status: 'failed',
+    error: job.error ?? 'The planner did not answer.',
+  };
 }
 
 /**

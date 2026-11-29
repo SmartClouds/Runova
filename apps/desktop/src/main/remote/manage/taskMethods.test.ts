@@ -205,6 +205,11 @@ describe('the tasks methods', () => {
       ['tasks.redo', { projectId: 'p1', taskIds: ['T001; rm -rf'] }],
       ['tasks.applyProposal', { projectId: 'p1', proposal: 'DROP TABLE' }],
       ['tasks.board', { projectId: '' }],
+      ['tasks.split', { projectId: 'p1', request: 'x', requestId: 'r', answers: 'yes' }],
+      [
+        'tasks.split',
+        { projectId: 'p1', request: 'x', requestId: 'r', answers: [{ answer: 'y' }] },
+      ],
     ] as const;
     for (const [method, params] of hostile) {
       await expect(
@@ -276,5 +281,46 @@ describe('the tasks methods', () => {
     await calls['tasks.resume']({ projectId: 'p1' }, context);
     expect(fake.pause).toHaveBeenCalledWith('r1');
     expect(fake.resume).toHaveBeenCalledWith('r1');
+  });
+
+  it('hand the planner questions to the phone, and its answers back to the planner', async () => {
+    const { calls, fake } = deps({
+      decompose: vi.fn(async () => ({
+        ok: true as const,
+        questions: [{ question: 'CSV or PDF?', options: ['CSV', 'PDF'] }],
+        cliName: 'Claude Code',
+      })),
+    });
+    const asked = (await calls['tasks.split'](
+      { projectId: 'p1', request: 'Export', requestId: 'phone-2' },
+      context,
+    )) as Record<string, unknown>;
+    expect(asked).toEqual({
+      ok: true,
+      error: null,
+      summary: '',
+      entries: [],
+      extras: null,
+      proposal: null,
+      questions: [{ question: 'CSV or PDF?', options: ['CSV', 'PDF'] }],
+    });
+    await calls['tasks.split'](
+      {
+        projectId: 'p1',
+        request: 'Export',
+        requestId: 'phone-3',
+        answers: [{ question: 'CSV or PDF?', answer: 'CSV' }],
+        noQuestions: true,
+      },
+      context,
+    );
+    expect(fake.decompose).toHaveBeenLastCalledWith({
+      requestId: 'phone-3',
+      projectId: 'p1',
+      request: 'Export',
+      mode: 'fit',
+      answers: [{ question: 'CSV or PDF?', answer: 'CSV' }],
+      noQuestions: true,
+    });
   });
 });

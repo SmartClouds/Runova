@@ -1,5 +1,5 @@
 import { IPC } from '../../shared/ipcChannels';
-import type { RelayPlannerResult } from '../../shared/relayTypes';
+import type { RelayDecomposeResult } from '../../shared/relayTypes';
 import { broadcastToWindows } from '../ipc/send';
 import { focusMainWindow, getMainWindow } from '../mainWindow';
 import { forwardNotification } from '../notifications/forward';
@@ -27,23 +27,30 @@ const READY_TITLE: Record<PlannerKind, string> = {
 export async function announcePlannerResult(
   kind: PlannerKind,
   input: { requestId: string; projectId: string },
-  result: RelayPlannerResult,
+  result: RelayDecomposeResult,
 ): Promise<void> {
   if (!result.ok && result.cancelled) return;
   if (getMainWindow()?.isFocused()) return;
   const project = await findProjectScope(input.projectId).catch(() => null);
   const where = project?.name ?? 'Relay';
-  const title = result.ok ? READY_TITLE[kind] : 'Planning stopped';
-  const body = result.ok
-    ? `${where}: ${
-        kind === 'split'
-          ? plural(result.proposal.add.length, 'task')
-          : plural(result.entries.length, 'change')
-      } to look over.`
-    : `${where}: ${result.error}`;
+  const asking = result.ok && 'questions' in result;
+  const title = !result.ok
+    ? 'Planning stopped'
+    : asking
+      ? `${result.cliName ?? 'The planner'} has questions before it plans`
+      : READY_TITLE[kind];
+  const body = !result.ok
+    ? `${where}: ${result.error}`
+    : 'questions' in result
+      ? `${where}: ${plural(result.questions.length, 'question')} to answer.`
+      : `${where}: ${
+          kind === 'split'
+            ? plural(result.proposal.add.length, 'task')
+            : plural(result.entries.length, 'change')
+        } to look over.`;
   forwardNotification({
     category: 'relay',
-    status: result.ok ? 'planner-ready' : 'planner-failed',
+    status: !result.ok ? 'planner-failed' : asking ? 'planner-questions' : 'planner-ready',
     project: where,
     itemId: input.projectId,
   });

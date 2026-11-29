@@ -15,6 +15,8 @@ struct TaskIntents {
     var redo: (String, String?, Bool) -> Void = { _, _, _ in }
     var split: (String, Bool) -> Void = { _, _ in }
     var cancelSplit: () -> Void = {}
+    var answerSplit: ([String]) -> Void = { _ in }
+    var splitWithoutAnswers: () -> Void = {}
     var addSplit: () -> Void = {}
     var discardSplit: () -> Void = {}
     var start: () -> Void = {}
@@ -333,6 +335,9 @@ private struct SplitView: View {
                     }
                 }
                 if let error = split.error { RunovaText(error, style: RunovaType.small, color: palette.destructive) }
+                if !split.questions.isEmpty {
+                    SplitQuestionsCard(split: split, intents: intents).id(split.questions)
+                }
                 if let summary = split.summary {
                     RunovaCard {
                         VStack(alignment: .leading, spacing: 6) {
@@ -351,6 +356,66 @@ private struct SplitView: View {
                 }
             }
             .padding(16)
+        }
+    }
+}
+
+/// What the planner asks before it plans; a suggested answer fills the box with one tap.
+private struct SplitQuestionsCard: View {
+    let split: TaskSplitView
+    let intents: TaskIntents
+    @State private var answers: [String]
+    @Environment(\.palette) private var palette
+
+    init(split: TaskSplitView, intents: TaskIntents) {
+        self.split = split
+        self.intents = intents
+        _answers = State(initialValue: split.questions.map { _ in "" })
+    }
+
+    private func answer(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { index < answers.count ? answers[index] : "" },
+            set: { value in if index < answers.count { answers[index] = value } })
+    }
+
+    var body: some View {
+        RunovaCard {
+            VStack(alignment: .leading, spacing: 10) {
+                RunovaText("The planner has questions before it plans", style: RunovaType.labelStrong)
+                RunovaText(
+                    "Your answers go to the planner with the request. Leave one blank to let it choose.",
+                    style: RunovaType.small, color: palette.mutedForeground)
+                ForEach(Array(split.answered.enumerated()), id: \.offset) { _, earlier in
+                    RunovaText("\(earlier.heading): \(earlier.text)", style: RunovaType.small, color: palette.mutedForeground)
+                }
+                ForEach(Array(split.questions.enumerated()), id: \.offset) { index, asked in
+                    VStack(alignment: .leading, spacing: 6) {
+                        RunovaText(asked.question)
+                        if !asked.options.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(asked.options, id: \.self) { option in
+                                        let picked = trimmed(answer(index).wrappedValue) == option
+                                        RunovaChip(text: option, tone: picked ? .primary : .soft) {
+                                            answer(index).wrappedValue = option
+                                        }
+                                        .accessibilityAddTraits(picked ? .isSelected : [])
+                                    }
+                                }
+                            }
+                        }
+                        RunovaTextField(value: answer(index), placeholder: "Your answer", label: asked.question)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    RunovaButton(text: "Plan with these answers", icon: RunovaIcons.sparkles) {
+                        intents.answerSplit(answers)
+                    }
+                    RunovaButton(text: "Plan without answering", kind: .ghost, action: intents.splitWithoutAnswers)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

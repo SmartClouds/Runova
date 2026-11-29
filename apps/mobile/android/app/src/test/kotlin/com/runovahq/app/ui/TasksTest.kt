@@ -32,6 +32,7 @@ import uniffi.runova_ffi.TaskRefView
 import uniffi.runova_ffi.TaskRowView
 import uniffi.runova_ffi.TaskRunView
 import uniffi.runova_ffi.TaskSectionView
+import uniffi.runova_ffi.TaskSplitQuestionView
 import uniffi.runova_ffi.TaskSplitView
 import uniffi.runova_ffi.TasksOverviewView
 import uniffi.runova_ffi.TasksScreen
@@ -75,7 +76,7 @@ private val detail = TaskDetailView(
     listOf(TaskMoveView("todo", "To do"), TaskMoveView("done", "Done")),
 )
 
-private val noSplit = TaskSplitView(false, false, null, emptyList(), null, null)
+private val noSplit = TaskSplitView(false, false, null, emptyList(), null, null, emptyList(), emptyList())
 
 private fun screen(
     detailView: TaskDetailView? = null,
@@ -184,7 +185,7 @@ class TasksTest {
     fun aSplitIsPlannedAndAdded() {
         var asked: Pair<String, Boolean>? = null
         var added = false
-        val planned = TaskSplitView(false, true, "Two parts.", listOf("T008 Balance lookup", "T009 Balance page"), "Also writes 1 milestone.", null)
+        val planned = TaskSplitView(false, true, "Two parts.", listOf("T008 Balance lookup", "T009 Balance page"), "Also writes 1 milestone.", null, emptyList(), emptyList())
         show(onTasks(screen(split = planned)), TaskIntents(split = { request, planOnly -> asked = request to planOnly }, addSplit = { added = true }))
         compose.onNodeWithText("Split").performClick()
         compose.onNodeWithText("What should the tasks deliver?").performTextInput("Gift card balance")
@@ -195,5 +196,38 @@ class TasksTest {
 
         assertEquals("Gift card balance" to true, asked)
         assertEquals(true, added)
+    }
+
+    @Test
+    fun thePlannerAsksFirstAndGetsTheAnswers() {
+        var answered: List<String>? = null
+        var skipped = false
+        val asking = TaskSplitView(
+            false,
+            false,
+            null,
+            emptyList(),
+            null,
+            null,
+            listOf(
+                TaskSplitQuestionView("Gift cards or vouchers?", listOf("Gift cards", "Vouchers")),
+                TaskSplitQuestionView("Show expired ones?", emptyList()),
+            ),
+            listOf(TaskSectionView("Which shop?", "The web shop.")),
+        )
+        show(
+            onTasks(screen(split = asking)),
+            TaskIntents(answerSplit = { answered = it }, splitWithoutAnswers = { skipped = true }),
+        )
+        compose.onNodeWithText("Split").performClick()
+        compose.onNodeWithText("The planner has questions before it plans").assertExists()
+        compose.onNodeWithText("Which shop?: The web shop.").assertExists()
+        compose.onNodeWithText("Gift cards").performClick()
+        snapshot("tasks-split-questions")
+        compose.onNodeWithText("Plan with these answers").performScrollTo().performClick()
+        compose.onNodeWithText("Plan without answering").performScrollTo().performClick()
+
+        assertEquals(listOf("Gift cards", ""), answered)
+        assertEquals(true, skipped)
     }
 }

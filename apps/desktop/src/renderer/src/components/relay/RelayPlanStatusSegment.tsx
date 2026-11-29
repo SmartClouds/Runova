@@ -6,9 +6,9 @@ import { cn } from '@/lib/utils';
 import { openPlanJob, type PlanJob, useRelayPlanJobsStore } from '@/stores/relayPlanJobsStore';
 import { formatElapsed } from './usePlanJob';
 
-/** A result waiting on the user beats a failure, which beats one still running. */
+/** A result or questions waiting on the user beat a failure, which beats one still running. */
 function rank(job: PlanJob): number {
-  if (job.status === 'done') return 0;
+  if (job.status === 'done' || job.status === 'questions') return 0;
   if (job.status === 'failed') return 1;
   return 2;
 }
@@ -47,15 +47,19 @@ export function RelayPlanStatusSegment(): React.JSX.Element | null {
   const text =
     job.status === 'done'
       ? 'Tasks ready'
-      : job.status === 'failed'
-        ? 'Planning failed'
-        : `${WORD[job.kind]} ${formatElapsed(Math.max(0, Math.floor((now - job.startedAt) / 1000)))}`;
+      : job.status === 'questions'
+        ? 'Planner asks'
+        : job.status === 'failed'
+          ? 'Planning failed'
+          : `${WORD[job.kind]} ${formatElapsed(Math.max(0, Math.floor((now - job.startedAt) / 1000)))}`;
   const label =
     job.status === 'done'
       ? `The plan for ${where} is ready to review`
-      : job.status === 'failed'
-        ? `Planning for ${where} stopped: ${job.error ?? 'no answer'}`
-        : `Planning tasks for ${where} in the background`;
+      : job.status === 'questions'
+        ? `The planner has questions about ${where} before it plans`
+        : job.status === 'failed'
+          ? `Planning for ${where} stopped: ${job.error ?? 'no answer'}`
+          : `Planning tasks for ${where} in the background`;
   const more = list.length - 1;
 
   return (
@@ -69,7 +73,7 @@ export function RelayPlanStatusSegment(): React.JSX.Element | null {
         onClick={() => openPlanJob(job.key)}
         className={cn(
           segmentClass,
-          job.status === 'done' && 'text-primary',
+          (job.status === 'done' || job.status === 'questions') && 'text-primary',
           job.status === 'failed' && 'text-destructive',
         )}
       >

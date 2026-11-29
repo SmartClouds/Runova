@@ -131,6 +131,7 @@ Plan: docs/ROADMAP.md
 | E97 | Limit by IP address | Complete | see git log | Only listed addresses and ranges can open a name, one path on it, or every name of a zone; everyone else gets Cloudflare's block page. A WAF custom rule the app can read back, change, pause and delete from the Access tab, with this computer's address one click away and a warning when it is left out. Certificate checks stay open. Tested against the recorded Cloudflare fake; not yet against the real Cloudflare API or edge |
 | E98 | Cloudflare on the phone | In progress | see git log | A Cloudflare entry in More, behind a new `cloudflare` scope: accounts with their tokens' state (a pasted token leaves only after the phone's biometric check), domains, adding one, the quick switches, DNS records of every type the desktop edits, and pointing a domain at a saved server after a preview. All through the computer's own Cloudflare service. Desktop, Rust and Android tested; iOS written but not compiled yet (needs the Mobile iOS CI job). E99 to E101 bring the rest |
 | E99 | Cloudflare settings and rules on the phone | In progress | see git log | The domain's SSL/TLS, Caching (with purge) and Security tabs on the phone: every setting as a switch or a choice in the desktop's words, the security level and AI bots, WAF custom rules from the desktop's builder, IP access rules. Desktop, Rust and Android tested; iOS written but not compiled yet |
+| E125 | The planner asks before it plans | In progress | see git log | Split into tasks may ask before it plans: the planner answers with `clarify` questions (or a question in prose, which is kept) instead of guessing, the dialog and the phone show them with suggested answers, and the next run carries every answer; Plan without answering asks for the plan now. The toast, OS notification, push line and status bar say the planner is asking, and a plan-mode proposal lists its open questions. Revise and catch-up are unchanged. Desktop, Rust and Android tested; iOS written but not compiled yet |
 | E100 | Cloudflare Access on the phone | In progress | see git log | The domain's Access tab on the phone: each name with its email code switch (turn on proxy, let the computer through, gates made elsewhere left alone), email codes turned on once with a team name, the gate form with people typed or pasted and a session, and IP limits with the computer's own address one tap away. Desktop, Rust and Android tested; iOS written but not compiled yet |
 | E101 | Turnstile and DNS tokens on the phone | In progress | see git log | The domain's Turnstile tab (widgets made, changed, rotated and deleted, keys and the HTML snippet to copy, a secret shown only after the phone's biometric check and wiped when it leaves the screen) and Servers tab (a DNS token per server, made on the computer or pasted after the check). Desktop, Rust and Android tested; iOS written but not compiled yet |
 | E102 | Cloudflare-only origin on the phone | In progress | see git log | Each saved server's Cloudflare Tunnel or IP lock on the phone: the tunnel set up step by step (each step's state, Try again from where it stopped, names outside the account acknowledged), the IP lock on and off after a preview, SSH access changed after the computer tests the new route (closing it takes the phrase and password), break-glass, turning the tunnel off with clean-up at Cloudflare, and a waiting firewall change kept or reverted. Desktop, Rust and Android tested; iOS written but not compiled yet |
@@ -160,6 +161,11 @@ Plan: docs/ROADMAP.md
 Status values: Not started, In progress, Blocked, Complete.
 
 ## Unverified criteria
+
+**E125 The planner asks before it plans**
+
+- iOS (the questions card) is unverified until the Mobile iOS CI job builds it.
+- Not tried with a real CLI asking a real question; the e2e uses the fake CLI's `clarify` scenario.
 
 **E124 Tasks on the phone**
 

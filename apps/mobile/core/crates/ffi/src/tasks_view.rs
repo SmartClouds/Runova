@@ -146,6 +146,17 @@ pub struct TaskSplitView {
     pub entries: Vec<String>,
     pub extras: Option<String>,
     pub error: Option<String>,
+    /// What the planner asks before it plans, when the request leaves something open.
+    pub questions: Vec<TaskSplitQuestionView>,
+    /// What was answered in earlier rounds: the question as heading, the answer as text.
+    pub answered: Vec<TaskSectionView>,
+}
+
+/// One thing the planner needs settled before it plans, with the answers it suggests.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct TaskSplitQuestionView {
+    pub question: String,
+    pub options: Vec<String>,
 }
 
 /// What the phone's edit sheet hands over for a task.

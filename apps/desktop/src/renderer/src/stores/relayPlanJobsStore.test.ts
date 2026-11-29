@@ -12,7 +12,7 @@ import {
   useRelayPlanJobsStore,
 } from './relayPlanJobsStore';
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
 const PROPOSAL: RelayProposal = {
@@ -62,6 +62,7 @@ function pending() {
 beforeEach(() => {
   toast.success.mockClear();
   toast.error.mockClear();
+  toast.info.mockClear();
 });
 
 describe('relayPlanJobsStore', () => {
@@ -202,6 +203,27 @@ describe('relayPlanJobsStore', () => {
     const requestId = planner.run.mock.calls[0][0];
     expect(findPlanJobByRequestId(requestId)?.key).toBe(KEY);
     expect(findPlanJobByRequestId('relay-plan-unknown')).toBeUndefined();
+  });
+
+  it('waits on the user when the planner asks first, with the answers it was started from', async () => {
+    const answers = [{ question: 'Which search?', answer: 'Patients.' }];
+    await startPlanJob({ ...SPLIT, answers }, async () => ({
+      ok: true,
+      cliName: 'Codex',
+      questions: [{ question: 'Archived too?', options: ['Yes', 'No'] }],
+    }));
+    expect(job()).toMatchObject({
+      status: 'questions',
+      answers,
+      questions: [{ question: 'Archived too?', options: ['Yes', 'No'] }],
+      result: null,
+      proposal: null,
+    });
+    expect(toast.info).toHaveBeenCalledWith(
+      'Codex has questions before it plans',
+      expect.objectContaining({ description: '1 question about Apollo to answer first.' }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('keeps the edits the user made to the proposal', async () => {

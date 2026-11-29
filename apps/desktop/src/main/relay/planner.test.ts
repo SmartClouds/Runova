@@ -122,10 +122,79 @@ describe('decomposeRequest', () => {
       error: 'No CLI.',
       cancelled: undefined,
     });
-    cli.run.mockResolvedValueOnce({ ok: true, text: 'Sorry.', cliName: 'Codex' });
+    cli.run.mockResolvedValueOnce({ ok: true, text: '{"clarify": 5}', cliName: 'Codex' });
     const failed = await decomposeRequest({ requestId: 'r3', projectId: 'p1', request: 'x' });
-    expect(failed).toEqual({ ok: false, error: expect.stringMatching(/^Codex answered, but/) });
+    expect(failed).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Codex answered, but the questions do not have/),
+    });
     expect(cli.run.mock.calls[0][2]).toMatchObject({ strictCli: false, runArgs: [] });
+  });
+
+  it('may ask before it plans, and hands the questions back instead of a plan', async () => {
+    cli.run.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify({
+        clarify: [{ question: 'Patients or doctors?', options: ['Patients', 'Doctors'] }],
+      }),
+      cliName: 'Claude Code',
+    });
+    const { decomposeRequest } = await import('./planner');
+    const result = await decomposeRequest({ requestId: 'q1', projectId: 'p1', request: 'Search' });
+    expect(cli.run.mock.calls[0][0]).toContain('"clarify"');
+    expect(result).toEqual({
+      ok: true,
+      cliName: 'Claude Code',
+      questions: [{ question: 'Patients or doctors?', options: ['Patients', 'Doctors'] }],
+    });
+  });
+
+  it('keeps a question asked in prose, so the user still sees it', async () => {
+    cli.run.mockResolvedValue({
+      ok: true,
+      text: 'Which search do you mean, patients or doctors?',
+      cliName: 'Codex',
+    });
+    const { decomposeRequest } = await import('./planner');
+    expect(await decomposeRequest({ requestId: 'q2', projectId: 'p1', request: 'x' })).toEqual({
+      ok: true,
+      cliName: 'Codex',
+      questions: [{ question: 'Which search do you mean, patients or doctors?', options: [] }],
+    });
+  });
+
+  it('sends the answers so far with the next run, in both modes', async () => {
+    cli.run.mockResolvedValue({ ok: true, text: ANSWER, cliName: 'Claude Code' });
+    const { decomposeRequest } = await import('./planner');
+    const answers = [{ question: 'Patients or doctors?', answer: 'Patients.' }];
+    const fit = await decomposeRequest({ requestId: 'q3', projectId: 'p1', request: 'x', answers });
+    expect(cli.run.mock.calls[0][0]).toContain('Q: Patients or doctors?\nA: Patients.');
+    expect(fit).toMatchObject({ ok: true, entries: [{ id: 'T002' }] });
+    await decomposeRequest({
+      requestId: 'q4',
+      projectId: 'p1',
+      request: 'x',
+      mode: 'plan',
+      answers,
+    });
+    expect(cli.run.mock.calls[1][0]).toContain('Q: Patients or doctors?\nA: Patients.');
+  });
+
+  it('asks nothing once the user skips the questions, and wants a plan back', async () => {
+    cli.run.mockResolvedValue({ ok: true, text: 'Sorry, which search?', cliName: 'Codex' });
+    const { decomposeRequest } = await import('./planner');
+    const result = await decomposeRequest({
+      requestId: 'q5',
+      projectId: 'p1',
+      request: 'x',
+      noQuestions: true,
+    });
+    expect(cli.run.mock.calls[0][0]).toMatch(/Do not ask the user anything/);
+    expect(cli.run.mock.calls[0][0]).not.toContain('"clarify"');
+    expect(result).toEqual({
+      ok: false,
+      error: 'Codex answered, but the answer had no JSON plan in it.',
+    });
   });
 });
 
@@ -137,6 +206,12 @@ describe('reviseBoard', () => {
     expect(cli.run.mock.calls[0][0]).toContain('T001 Login [done]');
     expect(cli.run.mock.calls[0][0]).toContain('Add archive.');
     expect(result).toMatchObject({ ok: true, entries: [] });
+    expect(cli.run.mock.calls[0][0]).not.toContain('"clarify"');
+    cli.run.mockResolvedValueOnce({ ok: true, text: 'Which docs?', cliName: 'Codex' });
+    expect(await reviseBoard({ requestId: 'r6', projectId: 'p1' })).toEqual({
+      ok: false,
+      error: 'Codex answered, but the answer had no JSON plan in it.',
+    });
     cancelPlanner('r4');
     expect(cli.cancel).toHaveBeenCalledWith('r4');
   });

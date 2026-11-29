@@ -49,6 +49,8 @@ interface FakeEntry {
   by?: string;
   mode?: string;
   args?: string[];
+  /** What a headless planner run was told the user answered. */
+  answers?: string[];
 }
 
 function write(root: string, path: string, content: string): void {
@@ -359,6 +361,56 @@ test('splits a request with the planner and runs it after a task the relay is wo
   expect(order).toEqual(['T001', 'T002', 'T003']);
   await openTasksTab(page);
   await expect(page.getByRole('listitem', { name: /T003 Search page, Done/ })).toBeVisible();
+});
+
+test('the planner asks before it splits, and plans with the answers from Prompt Builder', async () => {
+  test.setTimeout(150_000);
+  launched = await launchRelayApp();
+  const { page, projectDir } = launched;
+  seedTasks(projectDir, [['T001', 'Login', []]]);
+  write(
+    projectDir,
+    '.fake-relay.json',
+    JSON.stringify({
+      clarify: [{ question: 'Search patients or doctors?', options: ['Patients', 'Doctors'] }],
+      proposal: {
+        summary: 'One task for patient search.',
+        add: [{ id: 'T002', title: 'Patient search', depends: ['T001'], estimate: 60000 }],
+        change: [],
+        split: [],
+        remove: [],
+      },
+    }),
+  );
+  await openWorkspace(launched);
+  await page.evaluate(() => {
+    location.hash = '#/prompt-builder';
+  });
+  await page.getByLabel('Your request').fill('Add search.');
+  await page.getByRole('button', { name: 'Split into tasks' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Split into tasks' });
+  await dialog.getByRole('combobox', { name: 'Project' }).click();
+  await page.getByRole('option', { name: /e2e project/ }).click();
+  const plan = dialog.getByRole('button', { name: 'Plan tasks' });
+  await expect(plan).toBeEnabled({ timeout: 15_000 });
+  await plan.click();
+
+  const questions = dialog.getByRole('region', { name: 'Questions before planning' });
+  await expect(questions.getByText('Search patients or doctors?')).toBeVisible({ timeout: 30_000 });
+  await questions.getByRole('button', { name: 'Patients', exact: true }).click();
+  await questions.getByRole('button', { name: 'Plan with these answers' }).click();
+
+  await expect(dialog.getByRole('listitem', { name: /New task T002/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  const runs = fakeLog(projectDir).filter((entry) => entry.kind === 'headless');
+  // Other headless runs (a commit message, say) may sit between the two, so only these are checked.
+  expect(runs[0]?.answers).toEqual([]);
+  expect(runs.map((entry) => entry.answers)).toContainEqual(['Patients']);
+  await dialog.getByRole('button', { name: 'Add 1 task to board' }).click();
+  await expect(dialog.getByText('Added T002 to the board.')).toBeVisible();
+  expect(statusOf(projectDir, 'T002')).toBe('todo');
 });
 
 test('picks up a project in progress, then carries on from the half-done task', async () => {

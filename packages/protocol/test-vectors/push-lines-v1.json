@@ -163,6 +163,14 @@
     },
     {
       "category": "relay",
+      "status": "planner-questions",
+      "agent": null,
+      "project": "Shop",
+      "subject": null,
+      "line": "The planner has questions in Shop"
+    },
+    {
+      "category": "relay",
       "status": "planner-failed",
       "agent": null,
       "project": "Shop",

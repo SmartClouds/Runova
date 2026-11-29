@@ -310,7 +310,9 @@ func fixtureView(
 /// The Tasks section with nothing loaded (E124).
 let noTasks = TasksScreen(
     overview: nil, tasks: [], loading: false, openTask: nil, detail: nil, recordsKind: nil, records: [],
-    split: TaskSplitView(running: false, planOnly: false, summary: nil, entries: [], extras: nil, error: nil))
+    split: TaskSplitView(
+        running: false, planOnly: false, summary: nil, entries: [], extras: nil, error: nil, questions: [],
+        answered: []))
 
 /// Nothing sent to the phone, and it takes files once it knows where (E114).
 let noReceives = ReceiveScreen(

@@ -91,4 +91,24 @@ final class TasksTests: XCTestCase {
         XCTAssertEqual(split?.0, "Gift card balance")
         XCTAssertEqual(split?.1, true)
     }
+
+    func testThePlannerQuestionsAndTheirAnswersGoBack() {
+        var answered: [String]?
+        var skipped = false
+        let intents = TaskIntents(
+            answerSplit: { answered = $0 },
+            splitWithoutAnswers: { skipped = true })
+        intents.answerSplit(["Gift cards", ""])
+        intents.splitWithoutAnswers()
+        XCTAssertEqual(answered, ["Gift cards", ""])
+        XCTAssertTrue(skipped)
+
+        let asking = TaskSplitView(
+            running: false, planOnly: false, summary: nil, entries: [], extras: nil, error: nil,
+            questions: [TaskSplitQuestionView(question: "Gift cards or vouchers?", options: ["Gift cards", "Vouchers"])],
+            answered: [TaskSectionView(heading: "Which shop?", text: "The web shop.")])
+        let view = onTasks(screen(split: asking))
+        XCTAssertEqual(view.tasks.split.questions.first?.options, ["Gift cards", "Vouchers"])
+        XCTAssertEqual(view.tasks.split.answered.first?.text, "The web shop.")
+    }
 }

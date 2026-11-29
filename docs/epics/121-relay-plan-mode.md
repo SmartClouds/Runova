@@ -109,6 +109,8 @@ tasks/
 - **Redo.** `relay:redo` archives handoff and journal into `handoffs/archive/T###-attempt-N.md`,
   raises `attempt`, clears the timestamps, unticks the criteria, sets `agent` and `learnFrom`, and
   can start the tasks. A task in progress is refused. The task detail has a Redo button.
+- **Questions.** Since E125 a plan-mode split may also ask before it plans, and the review lists
+  the questions the plan leaves open instead of only counting them.
 - **UI.** `PlanModePicker` (Fit the context budget / Plan only) in Split into tasks and on the
   Blueprint review step; plan mode hides the budget and the over-budget options. The Blueprint
   prompt with Relay on now asks for PLAN.md, `milestones/`, `risks/` and `questions/` instead of

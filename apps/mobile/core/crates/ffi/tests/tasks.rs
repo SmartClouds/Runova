@@ -262,6 +262,105 @@ async fn a_split_is_planned_on_the_computer_and_added_on_request() {
     );
 }
 
+async fn split_sent(world: &World, count: usize) -> Value {
+    for _ in 0..200 {
+        let sent = world.computer.params_of("tasks.split");
+        if sent.len() >= count {
+            return sent[count - 1].clone().unwrap();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("tasks.split was not sent {count} times");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_planner_may_ask_first_and_plans_with_the_answers() {
+    let world = on_tasks(Value::Null).await;
+    world.computer.answer(
+        "tasks.split",
+        json!({"ok": true, "error": null, "summary": "", "entries": [], "extras": null,
+        "proposal": null, "questions": [
+            {"question": "Patients or doctors?", "options": ["Patients", "Doctors"]},
+            {"question": "Archived too?", "options": []},
+        ]}),
+    );
+    world.engine.tasks_split("Search".to_owned(), false);
+    let view = world
+        .until(|v| !v.tasks.split.questions.is_empty(), "the questions")
+        .await;
+    assert!(!view.tasks.split.running);
+    assert_eq!(
+        view.tasks.split.questions[0].question,
+        "Patients or doctors?"
+    );
+    assert_eq!(
+        view.tasks.split.questions[0].options,
+        vec!["Patients", "Doctors"]
+    );
+    assert!(view.tasks.split.summary.is_none());
+
+    world.computer.answer(
+        "tasks.split",
+        json!({"ok": true, "error": null, "summary": "One.",
+            "entries": [{"kind": "add", "id": "T003", "title": "A"}],
+            "extras": null, "proposal": {"summary": "One.", "add": [{"title": "A"}]}}),
+    );
+    world
+        .engine
+        .tasks_answer_split(vec!["Patients".to_owned(), "  ".to_owned()]);
+    let view = world
+        .until(|v| v.tasks.split.summary.is_some(), "the plan")
+        .await;
+    assert!(view.tasks.split.questions.is_empty());
+    assert_eq!(view.tasks.split.entries, vec!["T003 A"]);
+    assert_eq!(view.tasks.split.answered.len(), 2);
+    let asked = split_sent(&world, 2).await;
+    assert_eq!(asked["request"], "Search");
+    assert_eq!(asked["mode"], "fit");
+    assert_eq!(
+        asked["answers"],
+        json!([
+            {"question": "Patients or doctors?", "answer": "Patients"},
+            {"question": "Archived too?", "answer": runova_ffi::tasks::NO_PREFERENCE},
+        ])
+    );
+    assert!(asked.get("noQuestions").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn skipping_the_questions_asks_for_the_plan_now() {
+    let world = on_tasks(Value::Null).await;
+    world.computer.answer(
+        "tasks.split",
+        json!({"ok": true, "error": null, "summary": "", "entries": [], "proposal": null,
+            "questions": [{"question": "Which search?"}]}),
+    );
+    world.engine.tasks_split("Search".to_owned(), true);
+    world
+        .until(|v| !v.tasks.split.questions.is_empty(), "the questions")
+        .await;
+    world.computer.answer(
+        "tasks.split",
+        json!({"ok": true, "error": null, "summary": "One.", "entries": [],
+            "extras": null, "proposal": {"summary": "One."}}),
+    );
+    world.engine.tasks_split_without_answers();
+    world
+        .until(|v| v.tasks.split.summary.is_some(), "the plan")
+        .await;
+    let asked = split_sent(&world, 2).await;
+    assert_eq!(asked["noQuestions"], true);
+    assert_eq!(asked["mode"], "plan");
+    assert!(asked.get("answers").is_none());
+
+    world.engine.tasks_discard_split();
+    let view = world
+        .until(|v| v.tasks.split.summary.is_none(), "cleared")
+        .await;
+    assert!(view.tasks.split.questions.is_empty());
+    assert!(view.tasks.split.answered.is_empty());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_split_says_why() {
     let world = on_tasks(Value::Null).await;

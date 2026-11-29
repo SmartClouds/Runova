@@ -7,7 +7,7 @@ use crate::ops::asking;
 use crate::view::{
     TaskCheckView, TaskDetailView, TaskEditInput, TaskHandoffView, TaskJournalView,
     TaskMilestoneView, TaskMoveView, TaskRecordView, TaskRefView, TaskRowView, TaskRunView,
-    TaskSectionView, TaskSplitView, TasksOverviewView,
+    TaskSectionView, TaskSplitQuestionView, TaskSplitView, TasksOverviewView,
 };
 use runova_rpc::RpcError;
 use serde::Deserialize;
@@ -16,11 +16,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_SPLIT: AtomicU64 = AtomicU64::new(1);
 
+/// What goes back to the planner for a question the user left blank.
+pub const NO_PREFERENCE: &str = "No preference. Choose what fits the project best.";
+
 /// What the runner keeps between calls: the task open, and a planned split until it is added.
 #[derive(Default)]
 pub(crate) struct TasksState {
     proposal: Option<Value>,
     request: Option<String>,
+    /// The request being split and its mode, kept for the rounds after the planner asks.
+    asked: Option<(String, bool)>,
 }
 
 #[derive(Deserialize, Clone)]
@@ -155,13 +160,25 @@ struct EntryDto {
 }
 
 #[derive(Deserialize)]
+struct QuestionDto {
+    question: String,
+    #[serde(default)]
+    options: Vec<String>,
+}
+
+#[derive(Deserialize)]
 struct SplitDto {
     ok: bool,
     error: Option<String>,
+    #[serde(default)]
     summary: String,
+    #[serde(default)]
     entries: Vec<EntryDto>,
     extras: Option<String>,
     proposal: Option<Value>,
+    /// Questions the planner asks before it plans; an older computer never sends them.
+    #[serde(default)]
+    questions: Vec<QuestionDto>,
 }
 
 const STATUSES: &[(&str, &str)] = &[
@@ -488,6 +505,34 @@ impl Runner {
     }
 
     fn split(&mut self, request: String, plan_only: bool) {
+        self.tasks.asked = Some((request, plan_only));
+        self.view.tasks.split.answered.clear();
+        self.run_split(false);
+    }
+
+    /// Answers the planner's questions, in order; a blank answer leaves the choice to it.
+    fn answer_split(&mut self, answers: Vec<String>) {
+        let questions = std::mem::take(&mut self.view.tasks.split.questions);
+        for (index, asked) in questions.into_iter().enumerate() {
+            let typed = answers.get(index).map(|text| text.trim()).unwrap_or("");
+            self.view.tasks.split.answered.push(TaskSectionView {
+                heading: asked.question,
+                text: if typed.is_empty() {
+                    NO_PREFERENCE.to_owned()
+                } else {
+                    typed.to_owned()
+                },
+            });
+        }
+        self.run_split(false);
+    }
+
+    /// Runs the planner on the request being split, with every answer so far. `no_questions`
+    /// asks for the plan now, on the planner's own reading of what is still unclear.
+    fn run_split(&mut self, no_questions: bool) {
+        let Some((request, plan_only)) = self.tasks.asked.clone() else {
+            return;
+        };
         let Some(project) = self.view.selected_project.clone() else {
             self.view.tasks.split.error = Some("Choose a project first.".to_owned());
             return;
@@ -498,15 +543,26 @@ impl Runner {
         let request_id = format!("phone-split-{}", NEXT_SPLIT.fetch_add(1, Ordering::Relaxed));
         self.tasks.request = Some(request_id.clone());
         self.tasks.proposal = None;
-        self.view.tasks.split = TaskSplitView {
-            running: true,
-            plan_only,
-            ..Default::default()
-        };
-        let params = json!({
+        let answered = std::mem::take(&mut self.view.tasks.split.answered);
+        let mut params = json!({
             "projectId": project, "request": request, "requestId": request_id,
             "mode": if plan_only { "plan" } else { "fit" },
         });
+        if !answered.is_empty() {
+            params["answers"] = answered
+                .iter()
+                .map(|entry| json!({"question": entry.heading, "answer": entry.text}))
+                .collect();
+        }
+        if no_questions {
+            params["noQuestions"] = json!(true);
+        }
+        self.view.tasks.split = TaskSplitView {
+            running: true,
+            plan_only,
+            answered,
+            ..Default::default()
+        };
         let attempt = self.attempt;
         let done = self.done_tx.clone();
         tokio::spawn(async move {
@@ -518,6 +574,16 @@ impl Runner {
                 runner.tasks.request = None;
                 runner.view.tasks.split.running = false;
                 match outcome.map(serde_json::from_value::<SplitDto>) {
+                    Ok(Ok(dto)) if dto.ok && !dto.questions.is_empty() => {
+                        runner.view.tasks.split.questions = dto
+                            .questions
+                            .into_iter()
+                            .map(|asked| TaskSplitQuestionView {
+                                question: asked.question,
+                                options: asked.options,
+                            })
+                            .collect();
+                    }
                     Ok(Ok(dto)) if dto.ok => {
                         runner.tasks.proposal = dto.proposal;
                         runner.view.tasks.split.summary = Some(dto.summary);
@@ -674,6 +740,19 @@ impl Engine {
         self.run(move |r| r.split(request, plan_only));
     }
 
+    /// Answers the questions the planner asked before planning, in their order, and plans again.
+    pub fn tasks_answer_split(&self, answers: Vec<String>) {
+        self.run(move |r| r.answer_split(answers));
+    }
+
+    /// Plans without answering: the planner picks the likeliest reading of what is unclear.
+    pub fn tasks_split_without_answers(&self) {
+        self.run(|r| {
+            r.view.tasks.split.questions.clear();
+            r.run_split(true);
+        });
+    }
+
     pub fn tasks_cancel_split(&self) {
         self.run(|r| {
             r.view.tasks.split.running = false;
@@ -699,6 +778,7 @@ impl Engine {
             } else {
                 "fit"
             };
+            r.tasks.asked = None;
             r.view.tasks.split = TaskSplitView::default();
             r.tasks_op(
                 "tasks.applyProposal",
@@ -710,6 +790,7 @@ impl Engine {
     pub fn tasks_discard_split(&self) {
         self.run(|r| {
             r.tasks.proposal = None;
+            r.tasks.asked = None;
             r.view.tasks.split = TaskSplitView::default();
         });
     }

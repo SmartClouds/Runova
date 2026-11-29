@@ -1,6 +1,8 @@
 import type {
   AwaitReason,
   LegPhase,
+  PlannerAnswer,
+  PlannerQuestion,
   ProposalEntry,
   RelayAfterPlanMode,
   RelayFinished,
@@ -163,6 +165,10 @@ export interface RelayDecomposeInput extends RelayPlannerInput {
   request: string;
   /** `plan` breaks the job into specced parts with no context budget (E121). */
   mode?: RelayPlanModeChoice;
+  /** What the user answered when the planner asked before planning, in every round so far. */
+  answers?: PlannerAnswer[];
+  /** The user wants the plan now: the planner may not ask anything. */
+  noQuestions?: boolean;
 }
 
 export interface RelayReviseInput extends RelayPlannerInput {
@@ -186,6 +192,20 @@ export type RelayPlannerResult =
       cliName: string | null;
     }
   | { ok: false; error: string; cancelled?: boolean };
+
+/** Something the split planner needs the user to settle before it plans. */
+export type RelayPlannerQuestion = PlannerQuestion;
+export type RelayPlannerAnswer = PlannerAnswer;
+
+/** The planner asked before it planned: nothing is proposed until the user answers or skips. */
+export interface RelayPlannerQuestions {
+  ok: true;
+  questions: RelayPlannerQuestion[];
+  cliName: string | null;
+}
+
+/** Splitting a request may end in a plan, or in questions the planner needs answered first. */
+export type RelayDecomposeResult = RelayPlannerResult | RelayPlannerQuestions;
 
 export interface RelayApplyResult {
   written: string[];

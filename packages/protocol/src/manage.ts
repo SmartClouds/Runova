@@ -616,7 +616,8 @@ export interface ManageBarPlan {
   key: string;
   kind: 'split' | 'revise' | 'catch-up';
   projectName: string;
-  status: 'running' | 'done' | 'failed';
+  /** `questions`: the planner asked before planning and waits for the user's answers. */
+  status: 'running' | 'done' | 'failed' | 'questions';
   elapsedMs: number;
   error: string | null;
 }

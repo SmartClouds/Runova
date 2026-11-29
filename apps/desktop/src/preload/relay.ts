@@ -15,6 +15,7 @@ import type {
   RelayCloseTabEvent,
   RelayContextEvent,
   RelayDecomposeInput,
+  RelayDecomposeResult,
   RelayItemInput,
   RelayLegTabEvent,
   RelayMcpProposal,
@@ -73,7 +74,7 @@ export function createRelay() {
       ipcRenderer.invoke(IPC.relay.runs, projectId),
     watch: (projectId: string): Promise<void> => ipcRenderer.invoke(IPC.relay.watch, projectId),
     unwatch: (projectId: string): Promise<void> => ipcRenderer.invoke(IPC.relay.unwatch, projectId),
-    decompose: (input: RelayDecomposeInput): Promise<RelayPlannerResult> =>
+    decompose: (input: RelayDecomposeInput): Promise<RelayDecomposeResult> =>
       ipcRenderer.invoke(IPC.relay.decompose, input),
     revise: (input: RelayReviseInput): Promise<RelayPlannerResult> =>
       ipcRenderer.invoke(IPC.relay.revise, input),

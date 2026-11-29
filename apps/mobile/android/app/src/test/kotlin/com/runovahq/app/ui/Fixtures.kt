@@ -204,7 +204,7 @@ fun appView(
     receive: ReceiveScreen = noReceives,
     accounts: AccountsView = noAccounts,
     demo: Boolean = false,
-    tasks: TasksScreen = TasksScreen(null, emptyList(), false, null, null, null, emptyList(), TaskSplitView(false, false, null, emptyList(), null, null)),
+    tasks: TasksScreen = TasksScreen(null, emptyList(), false, null, null, null, emptyList(), TaskSplitView(false, false, null, emptyList(), null, null, emptyList(), emptyList())),
 ) = AppView(
     auth,
     true,

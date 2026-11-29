@@ -1,5 +1,7 @@
 import {
   bodySection,
+  PLANNER_QUESTION_MAX,
+  type PlannerAnswer,
   RELAY_ITEM_KINDS,
   RELAY_ITEM_SPECS,
   RELAY_LEVELS,
@@ -15,8 +17,8 @@ import type {
   RelayApplyResult,
   RelayBoard,
   RelayDecomposeInput,
+  RelayDecomposeResult,
   RelayItemInput,
-  RelayPlannerResult,
   RelayRedoInput,
   RelayRedoResult,
   RelayRunView,
@@ -47,7 +49,7 @@ export interface ManageTaskDeps {
   board(projectId: string): Promise<RelayBoard>;
   detail(projectId: string, taskId: string): Promise<RelayTaskDetail | null>;
   setStatus(projectId: string, taskId: string, status: RelayTaskStatus): Promise<void>;
-  decompose(input: RelayDecomposeInput): Promise<RelayPlannerResult>;
+  decompose(input: RelayDecomposeInput): Promise<RelayDecomposeResult>;
   cancelPlanner(requestId: string): void;
   applyProposal(
     projectId: string,
@@ -99,6 +101,21 @@ function choice<T extends string>(value: unknown, allowed: readonly T[], what: s
     throw new ManageError('bad-params', `That is not a ${what}.`);
   }
   return value as T;
+}
+
+/** What the phone answered in the planner's question rounds so far. */
+function plannerAnswers(value: unknown): PlannerAnswer[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > 20) {
+    throw new ManageError('bad-params', 'The answers are not a list.');
+  }
+  return value.map((entry) => {
+    const fields = params(entry);
+    return {
+      question: text(fields.question, 'question', PLANNER_QUESTION_MAX, true) as string,
+      answer: text(fields.answer, 'answer', PLANNER_QUESTION_MAX) ?? '',
+    };
+  });
 }
 
 async function run<T>(work: () => Promise<T>): Promise<T> {
@@ -412,9 +429,36 @@ export function taskMethods(deps: ManageTaskDeps): ManageMethods['calls'] {
         const request = text(params(p).request, 'request', 100_000, true) as string;
         const requestId = matching(params(p).requestId, REQUEST, 'request id');
         const mode = choice(params(p).mode, ['fit', 'plan'] as const, 'mode') ?? 'fit';
-        const result = await deps.decompose({ requestId, projectId, request, mode });
+        const answers = plannerAnswers(params(p).answers);
+        const noQuestions = params(p).noQuestions === true;
+        const result = await deps.decompose({
+          requestId,
+          projectId,
+          request,
+          mode,
+          ...(answers ? { answers } : {}),
+          ...(noQuestions ? { noQuestions } : {}),
+        });
         if (!result.ok)
-          return { ok: false, error: result.error, summary: '', entries: [], proposal: null };
+          return {
+            ok: false,
+            error: result.error,
+            summary: '',
+            entries: [],
+            proposal: null,
+            questions: [],
+          };
+        // The planner asks before it plans: the phone shows the questions and sends the answers.
+        if ('questions' in result)
+          return {
+            ok: true,
+            error: null,
+            summary: '',
+            entries: [],
+            extras: null,
+            proposal: null,
+            questions: result.questions,
+          };
         const proposal = result.proposal;
         const extras = [
           proposal.plan ? 'the plan' : null,
@@ -433,6 +477,7 @@ export function taskMethods(deps: ManageTaskDeps): ManageMethods['calls'] {
           })),
           extras: extras.length > 0 ? `Also writes ${extras.join(', ')}.` : null,
           proposal,
+          questions: [],
         };
       }),
     'tasks.cancelSplit': (p) => {

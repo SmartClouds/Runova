@@ -7,6 +7,7 @@ import {
   buildPlanRequest,
   buildReviseRequest,
   PLAN_PROPOSAL_SHAPE,
+  PLANNER_CLARIFY_SHAPE,
   RELAY_PROPOSAL_SHAPE,
 } from './prompts.js';
 
@@ -136,6 +137,44 @@ describe('buildDecomposeRequest', () => {
     expect(request).toContain('200K');
     expect(request).not.toContain('—');
   });
+
+  const vague = {
+    projectName: 'CuraLink',
+    request: 'Make search better',
+    docsFolder: 'docs',
+    budget: 200_000,
+    firstId: 'T014',
+    existing: [],
+  };
+
+  it('lets the planner ask before it plans instead of guessing', () => {
+    const request = buildDecomposeRequest(vague);
+    expect(request).toContain(PLANNER_CLARIFY_SHAPE);
+    expect(request).toMatch(/do not guess/);
+    expect(request).toMatch(/at most 5 questions/);
+    expect(request).toMatch(/if nothing is unclear, plan right away/);
+    expect(request).toContain(RELAY_PROPOSAL_SHAPE);
+    expect(request).not.toMatch(/Their answers/);
+    expect(request).not.toContain('—');
+  });
+
+  it('sends back what the user answered and plans with it', () => {
+    const request = buildDecomposeRequest({
+      ...vague,
+      answers: [{ question: 'Which search?', answer: 'The patient search.' }],
+    });
+    expect(request).toContain('Q: Which search?\nA: The patient search.');
+    expect(request).toMatch(/Plan with these answers/);
+    expect(request).toContain(PLANNER_CLARIFY_SHAPE);
+  });
+
+  it('asks nothing when the user wants the plan now', () => {
+    const request = buildDecomposeRequest({ ...vague, noQuestions: true });
+    expect(request).not.toContain(PLANNER_CLARIFY_SHAPE);
+    expect(request).toMatch(/Do not ask the user anything/);
+    expect(request).toMatch(/in the summary/);
+    expect(request).toContain(RELAY_PROPOSAL_SHAPE);
+  });
 });
 
 describe('buildReviseRequest', () => {
@@ -250,6 +289,35 @@ describe('buildPlanRequest', () => {
     expect(request).toContain(PLAN_PROPOSAL_SHAPE);
     expect(request).toMatch(/do not guess the answers/);
     expect(request).not.toContain('—');
+  });
+
+  it('may ask before it plans, and plans with the answers', () => {
+    expect(request).toContain(PLANNER_CLARIFY_SHAPE);
+    const answered = buildPlanRequest({
+      projectName: 'CuraLink',
+      request: 'Move the clinic from paper charts to the app',
+      docsFolder: 'docs',
+      firstId: 'T030',
+      existing: [],
+      milestones: [],
+      answers: [{ question: 'One clinic or all?', answer: 'One clinic first.' }],
+    });
+    expect(answered).toContain('Q: One clinic or all?\nA: One clinic first.');
+    expect(answered).not.toMatch(/estimate/i);
+  });
+
+  it('puts its assumptions in the questions when it may not ask', () => {
+    const skipped = buildPlanRequest({
+      projectName: 'CuraLink',
+      request: 'Move the clinic from paper charts to the app',
+      docsFolder: 'docs',
+      firstId: 'T030',
+      existing: [],
+      milestones: [],
+      noQuestions: true,
+    });
+    expect(skipped).not.toContain(PLANNER_CLARIFY_SHAPE);
+    expect(skipped).toMatch(/add what you assumed to the questions in the plan/);
   });
 });
 

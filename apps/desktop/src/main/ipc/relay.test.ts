@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipcChannels';
 import type {
   RelayBoard,
+  RelayDecomposeResult,
   RelayPlannerResult,
   RelaySingleRun,
   RelayTaskDetail,
@@ -487,6 +488,57 @@ describe('planning', () => {
     await vi.waitFor(() =>
       expect(JSON.stringify(electronState.notifications)).toContain('Tasks are ready to review'),
     );
+  });
+
+  it('hands back the questions the planner asks first, and says so to a user elsewhere', async () => {
+    await load();
+    electronState.notifications.length = 0;
+    cli.run.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify({ clarify: [{ question: 'CSV or PDF?', options: ['CSV', 'PDF'] }] }),
+      cliName: 'Claude Code',
+    });
+    const asked = await invoke<RelayDecomposeResult>(IPC.relay.decompose, {
+      requestId: 'q10',
+      projectId: 'p1',
+      request: 'Export',
+    });
+    expect(asked).toEqual({
+      ok: true,
+      cliName: 'Claude Code',
+      questions: [{ question: 'CSV or PDF?', options: ['CSV', 'PDF'] }],
+    });
+    await vi.waitFor(() =>
+      expect(JSON.stringify(electronState.notifications)).toContain(
+        'Claude Code has questions before it plans',
+      ),
+    );
+  });
+
+  it('sends the answers on, and refuses answers that are not text', async () => {
+    await load();
+    cli.run.mockResolvedValue({
+      ok: true,
+      text: JSON.stringify({ summary: 'x', add: [{ title: 'Export' }] }),
+      cliName: 'Claude Code',
+    });
+    await invoke(IPC.relay.decompose, {
+      requestId: 'q11',
+      projectId: 'p1',
+      request: 'Export',
+      answers: [{ question: 'CSV or PDF?', answer: 'CSV' }],
+      noQuestions: true,
+    });
+    expect(cli.run.mock.calls[0][0]).toContain('A: CSV');
+    expect(cli.run.mock.calls[0][0]).toMatch(/Do not ask the user anything/);
+    await expect(
+      invoke(IPC.relay.decompose, {
+        requestId: 'q12',
+        projectId: 'p1',
+        request: 'Export',
+        answers: [{ question: 'CSV or PDF?', answer: 5 }],
+      }),
+    ).rejects.toThrow();
   });
 
   it('catches up a project in progress, and refuses a request without the done choice', async () => {

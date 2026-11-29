@@ -173,6 +173,7 @@ async fn relay_plans_count_up_and_call_for_attention_when_finished() {
         {"key": "catch-up:c", "kind": "catch-up", "projectName": "Blog", "status": "done", "elapsedMs": 1, "error": null},
         {"key": "split:d", "kind": "split", "projectName": "Api", "status": "failed", "elapsedMs": 1, "error": "out of credit"},
         {"key": "split:e", "kind": "split", "projectName": "Mail", "status": "failed", "elapsedMs": 1, "error": null},
+        {"key": "split:f", "kind": "split", "projectName": "Shop", "status": "questions", "elapsedMs": 1, "error": null},
     ]}))
     .await;
 
@@ -203,6 +204,16 @@ async fn relay_plans_count_up_and_call_for_attention_when_finished() {
             .as_deref()
             .expect("detail")
             .ends_with("no answer")
+    );
+    let asking = found(&items, "plan:split:f");
+    assert_eq!(asking.value, "Planner asks");
+    assert!(asking.attention);
+    assert!(
+        asking
+            .detail
+            .as_deref()
+            .expect("detail")
+            .contains("questions about Shop")
     );
 }
 

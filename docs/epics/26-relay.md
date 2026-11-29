@@ -77,7 +77,8 @@ switch the session to auto mode once the plan is ready.
 - [x] T14 Blueprint "Split into Relay tasks" with a budget, the guide written before the run, and
   the Tasks ready banner.
 - [x] T15 The AI flows:
-  - Split into tasks from Build Prompt and Prompt Builder, with start choices;
+  - Split into tasks from Build Prompt and Prompt Builder, with start choices (since E125 the
+    planner may ask its questions before it plans);
   - Revise with AI with a reviewed proposal;
   - approval of proposals agents send over MCP.
 - [x] T16 e2e (`e2e/relay.e2e.ts`): a fake Claude (`e2e/fixtures/fakeRelayClaude.cjs`) that parses

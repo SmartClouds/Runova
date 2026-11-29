@@ -449,6 +449,8 @@ class MainActivity : FragmentActivity(), ViewListener {
                 redo = { id, agent, keep -> engine.tasksRedo(id, agent, keep) },
                 split = { request, planOnly -> engine.tasksSplit(request, planOnly) },
                 cancelSplit = { engine.tasksCancelSplit() },
+                answerSplit = { answers -> engine.tasksAnswerSplit(answers) },
+                splitWithoutAnswers = { engine.tasksSplitWithoutAnswers() },
                 addSplit = { engine.tasksAddSplit() },
                 discardSplit = { engine.tasksDiscardSplit() },
                 start = { engine.tasksStart() },

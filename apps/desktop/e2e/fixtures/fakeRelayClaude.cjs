@@ -6,10 +6,12 @@
 // The scenario lives in <cwd>/.fake-relay.json:
 //   { "legs": { "T002": ["continue", "done"], "T003": [{ "outcome": "blocked" }] },
 //     "plan": { "T004": "questions" }, "context": { "T005": [170000, 20000] },
-//     "delay": { "T006": 8000 }, "proposal": { ... } }
+//     "delay": { "T006": 8000 }, "proposal": { ... },
+//     "clarify": [{ "question": "...", "options": ["..."] }] }
 // A task with no entry finishes in one leg with outcome done and tests passed. "context" is the
 // context each leg of a task reports in its transcript; a leg the guard speaks to hands off with
-// outcome continue, as a real agent told to would.
+// outcome continue, as a real agent told to would. With "clarify", a planner that may ask asks
+// those questions first, and plans once its prompt carries the user's answers.
 // Everything it does is appended to <cwd>/.fake-relay.log (one JSON object per line).
 'use strict';
 const { spawnSync } = require('node:child_process');
@@ -52,9 +54,15 @@ if (HEADLESS) {
     input += chunk;
   });
   process.stdin.on('end', () => {
-    log({ kind: 'headless', args, length: input.length });
-    const proposal = scenario().proposal;
-    if (proposal && /only the JSON/.test(input)) {
+    const answers = input
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('A: '))
+      .map((line) => line.slice(3));
+    log({ kind: 'headless', args, length: input.length, answers });
+    const { proposal, clarify } = scenario();
+    if (clarify && input.includes('"clarify"') && answers.length === 0) {
+      process.stdout.write(`${JSON.stringify({ clarify })}\n`);
+    } else if (proposal && /only the JSON/.test(input)) {
       process.stdout.write(`${JSON.stringify(proposal)}\n`);
     } else {
       process.stdout.write('feat: e2e change\n');

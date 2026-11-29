@@ -6,12 +6,14 @@ import {
   diffProposal,
   type EffortLevel,
   nextTaskId,
+  parsePlannerAnswer,
   parsePlanProposal,
   runArgsFor,
 } from '@runova/core';
 import type {
   RelayCatchUpInput,
   RelayDecomposeInput,
+  RelayDecomposeResult,
   RelayPlannerInput,
   RelayPlannerResult,
   RelayReviseInput,
@@ -46,23 +48,39 @@ async function context(projectId: string) {
   return { project, settings, folder, board };
 }
 
-async function plan(
+/** "X answered, but the answer had no JSON plan in it." */
+function answeredBut(cliName: string | null | undefined, error: string): string {
+  return `${cliName ?? 'The CLI'} answered, but ${error.charAt(0).toLowerCase()}${error.slice(1)}`;
+}
+
+type Board = Awaited<ReturnType<typeof readBoardFiles>>;
+
+async function runPlanner(
   input: RelayPlannerInput,
   prompt: string,
-  board: Awaited<ReturnType<typeof readBoardFiles>>,
   cwd: string,
-  timeoutMs = PLANNER_TIMEOUT_MS,
-): Promise<RelayPlannerResult> {
+  timeoutMs: number,
+) {
   const cliId = input.cliId ?? null;
   // The planner picker sends the run profile's model id, the same as Build Prompt's run choice.
   const runArgs = runArgsFor(cliId, input.model, (input.effort ?? null) as EffortLevel | null);
-  const result = await runHeadlessCliPrompt(prompt, cwd, {
+  return runHeadlessCliPrompt(prompt, cwd, {
     requestId: input.requestId,
     preferredCliId: cliId,
     strictCli: Boolean(cliId),
     runArgs,
     timeoutMs,
   });
+}
+
+async function plan(
+  input: RelayPlannerInput,
+  prompt: string,
+  board: Board,
+  cwd: string,
+  timeoutMs = PLANNER_TIMEOUT_MS,
+): Promise<RelayPlannerResult> {
+  const result = await runPlanner(input, prompt, cwd, timeoutMs);
   if (!result.ok) {
     return {
       ok: false,
@@ -71,14 +89,48 @@ async function plan(
     };
   }
   const parsed = parsePlanProposal(result.text);
-  if (!parsed.ok) {
-    return { ok: false, error: `${result.cliName ?? 'The CLI'} answered, but ${parsed.error}` };
-  }
+  if (!parsed.ok) return { ok: false, error: answeredBut(result.cliName, parsed.error) };
   return {
     ok: true,
     proposal: parsed.proposal,
     entries: diffProposal(board.files, parsed.proposal),
     cliName: result.cliName,
+  };
+}
+
+/**
+ * A split may ask before it plans: the planner answers with questions when the request leaves
+ * something open that would change the plan, and the user's answers go into the next run.
+ */
+async function planOrAsk(
+  input: RelayDecomposeInput,
+  prompt: string,
+  board: Board,
+  cwd: string,
+): Promise<RelayDecomposeResult> {
+  const result = await runPlanner(input, prompt, cwd, PLANNER_TIMEOUT_MS);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error ?? 'The planner did not answer.',
+      cancelled: result.cancelled,
+    };
+  }
+  const parsed = parsePlannerAnswer(result.text);
+  if (!parsed.ok) return { ok: false, error: answeredBut(result.cliName, parsed.error) };
+  const cliName = result.cliName ?? null;
+  if ('questions' in parsed) {
+    // Skipping the questions means the plan is wanted now: prose is not a question then.
+    if (input.noQuestions) {
+      return { ok: false, error: answeredBut(cliName, 'The answer had no JSON plan in it.') };
+    }
+    return { ok: true, questions: parsed.questions, cliName };
+  }
+  return {
+    ok: true,
+    proposal: parsed.proposal,
+    entries: diffProposal(board.files, parsed.proposal),
+    cliName,
   };
 }
 
@@ -93,7 +145,7 @@ function boardTasks(board: Awaited<ReturnType<typeof readBoardFiles>>) {
 }
 
 /** Breaks a request into context-sized tasks that continue the board's numbering. */
-export async function decomposeRequest(input: RelayDecomposeInput): Promise<RelayPlannerResult> {
+export async function decomposeRequest(input: RelayDecomposeInput): Promise<RelayDecomposeResult> {
   const { project, settings, folder, board } = await context(input.projectId);
   const existing = board.files.map((file) => ({
     id: file.task.id,
@@ -109,8 +161,10 @@ export async function decomposeRequest(input: RelayDecomposeInput): Promise<Rela
       firstId: nextTaskId(board.files.map((file) => file.task.id)),
       existing,
       milestones: milestones.map((milestone) => ({ id: milestone.id, title: milestone.title })),
+      answers: input.answers,
+      noQuestions: input.noQuestions,
     });
-    return plan(input, prompt, board, project.folderPath);
+    return planOrAsk(input, prompt, board, project.folderPath);
   }
   const prompt = buildDecomposeRequest({
     projectName: project.name,
@@ -119,13 +173,11 @@ export async function decomposeRequest(input: RelayDecomposeInput): Promise<Rela
     budget: input.budget ?? settings.options.defaultBudget,
     keepRolling: input.keepRolling ?? settings.options.keepRolling,
     firstId: nextTaskId(board.files.map((file) => file.task.id)),
-    existing: board.files.map((file) => ({
-      id: file.task.id,
-      title: file.task.title,
-      status: file.task.status,
-    })),
+    existing,
+    answers: input.answers,
+    noQuestions: input.noQuestions,
   });
-  return plan(input, prompt, board, project.folderPath);
+  return planOrAsk(input, prompt, board, project.folderPath);
 }
 
 /** Compares the board with the docs and proposes what should change. */

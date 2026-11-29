@@ -221,6 +221,77 @@ export function parsePlanProposal(
   return { ok: true, proposal: parsed.data as RelayProposal };
 }
 
+/** The longest question a planner may ask, and the most it may ask in one round. */
+export const PLANNER_QUESTION_MAX = 4000;
+export const PLANNER_QUESTIONS_PER_ROUND = 5;
+
+const plannerQuestion = z.object({
+  question: z.string().trim().min(1).max(PLANNER_QUESTION_MAX),
+  options: z.array(z.string().trim().min(1).max(500)).max(6).optional().default([]),
+});
+
+const clarifySchema = z.object({
+  clarify: z.array(plannerQuestion).min(1),
+});
+
+/** Something a planner needs the user to settle before it plans, with the answers it suggests. */
+export interface PlannerQuestion {
+  question: string;
+  options: string[];
+}
+
+/** A question the user answered in an earlier round, sent back with the next run. */
+export interface PlannerAnswer {
+  question: string;
+  answer: string;
+}
+
+export type PlannerAnswerResult =
+  | { ok: true; proposal: RelayProposal }
+  | { ok: true; questions: PlannerQuestion[] }
+  | { ok: false; error: string };
+
+/**
+ * Reads a planner's answer that may be a plan or questions it needs answered first. A `clarify`
+ * object is a question round. An answer with no JSON at all is taken as a question in prose, so
+ * whatever the planner asked still reaches the user instead of being thrown away.
+ */
+export function parsePlannerAnswer(answer: string): PlannerAnswerResult {
+  const json = extractJson(answer);
+  if (!json) {
+    const prose = answer.trim();
+    if (prose === '') return { ok: false, error: 'The answer was empty.' };
+    return {
+      ok: true,
+      questions: [{ question: prose.slice(0, PLANNER_QUESTION_MAX), options: [] }],
+    };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return parsePlanProposal(answer);
+  }
+  const asked =
+    typeof data === 'object' && data !== null && 'clarify' in data
+      ? (data as { clarify: unknown }).clarify
+      : undefined;
+  // An empty list means the planner had nothing to ask: what else it sent is the plan.
+  if (asked === undefined || asked === null || (Array.isArray(asked) && asked.length === 0)) {
+    return parsePlanProposal(answer);
+  }
+  const clarify = clarifySchema.safeParse(data);
+  if (!clarify.success) {
+    const issue = clarify.error.issues[0];
+    const where = issue.path.length > 0 ? ` (at ${issue.path.join('.')})` : '';
+    return {
+      ok: false,
+      error: `The questions do not have the expected shape: ${issue.message}${where}`,
+    };
+  }
+  return { ok: true, questions: clarify.data.clarify.slice(0, PLANNER_QUESTIONS_PER_ROUND) };
+}
+
 export interface BoardFile {
   file: string;
   content: string;

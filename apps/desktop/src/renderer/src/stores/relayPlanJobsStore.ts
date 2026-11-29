@@ -1,5 +1,11 @@
 import type { RelayProposal } from '@runova/core';
-import type { RelayPlanModeChoice, RelayPlannerResult } from '@shared/relayTypes';
+import type {
+  RelayDecomposeResult,
+  RelayPlanModeChoice,
+  RelayPlannerAnswer,
+  RelayPlannerQuestion,
+  RelayPlannerResult,
+} from '@shared/relayTypes';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { type RelayPlanKind, useRelayPlanDialogStore } from './relayPlanDialogStore';
@@ -30,8 +36,13 @@ export interface PlanJob {
   /** Plan mode (E121): parts with full specs and no budget. */
   mode?: RelayPlanModeChoice;
   recordDone?: boolean;
-  status: 'running' | 'done' | 'failed';
+  /** What the user answered in the split planner's question rounds so far, sent with each run. */
+  answers?: RelayPlannerAnswer[];
+  /** `questions`: the split planner asked before planning and waits for the user's answers. */
+  status: 'running' | 'done' | 'failed' | 'questions';
   result: PlannedResult | null;
+  /** What the planner asked, while the job waits for answers. */
+  questions: RelayPlannerQuestion[] | null;
   /** The proposal as the user has trimmed and corrected it so far. */
   proposal: RelayProposal | null;
   error: string | null;
@@ -48,6 +59,7 @@ export type PlanJobStart = Pick<
   | 'runPastBudget'
   | 'mode'
   | 'recordDone'
+  | 'answers'
 >;
 
 interface RelayPlanJobsState {
@@ -72,7 +84,9 @@ function getJob(key: string): PlanJob | undefined {
 }
 
 function putJob(key: string, job: PlanJob | undefined): void {
-  useRelayPlanJobsStore.setState((state) => ({ jobs: { ...state.jobs, [key]: job } }));
+  useRelayPlanJobsStore.setState((state) => ({
+    jobs: { ...state.jobs, [key]: job },
+  }));
 }
 
 function patchJob(key: string, patch: Partial<PlanJob>): void {
@@ -110,7 +124,10 @@ function readyText(job: PlanJob, result: PlannedResult): { title: string; descri
     };
   }
   if (result.entries.length === 0) {
-    return { title: `Nothing to change on ${where}'s board`, description: 'Open it to see why.' };
+    return {
+      title: `Nothing to change on ${where}'s board`,
+      description: 'Open it to see why.',
+    };
   }
   return {
     title:
@@ -122,10 +139,15 @@ function readyText(job: PlanJob, result: PlannedResult): { title: string; descri
 }
 
 /** Tells the user a run has ended, unless they are looking at it already. */
-function announce(job: PlanJob, result: RelayPlannerResult): void {
+function announce(job: PlanJob, result: RelayDecomposeResult): void {
   if (useRelayPlanJobsStore.getState().shownKey === job.key) return;
   const action = { label: 'Review', onClick: () => openPlanJob(job.key) };
-  if (result.ok) {
+  if (result.ok && 'questions' in result) {
+    toast.info(`${result.cliName ?? 'The planner'} has questions before it plans`, {
+      description: `${plural(result.questions.length, 'question')} about ${job.projectName || 'the project'} to answer first.`,
+      action: { ...action, label: 'Answer' },
+    });
+  } else if (result.ok) {
     const { title, description } = readyText(job, result);
     toast.success(title, { description, action });
   } else {
@@ -142,7 +164,7 @@ function announce(job: PlanJob, result: RelayPlannerResult): void {
  */
 export async function startPlanJob(
   start: PlanJobStart,
-  run: (requestId: string) => Promise<RelayPlannerResult>,
+  run: (requestId: string) => Promise<RelayDecomposeResult>,
 ): Promise<void> {
   const key = planJobKey(start.kind, start.projectId);
   const previous = getJob(key);
@@ -155,20 +177,26 @@ export async function startPlanJob(
     startedAt: Date.now(),
     status: 'running',
     result: null,
+    questions: null,
     proposal: null,
     error: null,
   });
 
-  let result: RelayPlannerResult;
+  let result: RelayDecomposeResult;
   try {
     result = await run(requestId);
   } catch (error) {
-    result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+    result = {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
   const job = getJob(key);
   // Cancelled, discarded or replaced while it ran.
   if (job?.requestId !== requestId) return;
-  if (result.ok) patchJob(key, { status: 'done', result, proposal: result.proposal });
+  if (result.ok && 'questions' in result)
+    patchJob(key, { status: 'questions', questions: result.questions });
+  else if (result.ok) patchJob(key, { status: 'done', result, proposal: result.proposal });
   else if (result.cancelled) putJob(key, undefined);
   else patchJob(key, { status: 'failed', error: result.error });
   if (!result.ok && result.cancelled) return;

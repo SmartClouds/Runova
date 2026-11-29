@@ -4,7 +4,7 @@ import {
   taskIdFromFileName,
   withBudget,
 } from '@runova/core';
-import type { RelayPlanModeChoice } from '@shared/relayTypes';
+import type { RelayPlanModeChoice, RelayPlannerAnswer } from '@shared/relayTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -30,6 +30,7 @@ import { BudgetPicker } from './BudgetPicker';
 import { OverBudgetOptions, type OverBudgetValue } from './OverBudgetOptions';
 import { PlanModePicker } from './PlanModePicker';
 import { PlannerProgress } from './PlannerProgress';
+import { PlannerQuestions } from './PlannerQuestions';
 import { ProposalReview } from './ProposalReview';
 import { RelayPlannerFields, useRelayPlanner } from './RelayPlannerPicker';
 import {
@@ -160,8 +161,17 @@ export function SplitIntoTasksDialog({
   const running = run.state.status === 'running';
   const canPlan =
     Boolean(targetId) && text.trim() !== '' && Boolean(planner.input.cliId) && !running;
+  // What the user answered so far belongs to the request it was asked about: a new one starts over.
+  const answered = run.job && run.job.text === text.trim() ? (run.job.answers ?? []) : [];
 
-  async function plan(): Promise<void> {
+  /**
+   * Runs the planner. It may ask questions before it plans; each round's answers are added to the
+   * ones before and all go with the next run. `noQuestions` asks for the plan now.
+   */
+  async function plan(
+    answers: RelayPlannerAnswer[] = answered,
+    noQuestions = false,
+  ): Promise<void> {
     if (!canPlan) return;
     await run.start(
       {
@@ -172,6 +182,7 @@ export function SplitIntoTasksDialog({
         budget,
         ...overBudget,
         mode,
+        answers,
       },
       (requestId) =>
         window.runova.relay.decompose({
@@ -181,6 +192,8 @@ export function SplitIntoTasksDialog({
           budget,
           keepRolling: overBudget.keepRolling,
           ...(planOnly ? { mode } : {}),
+          ...(answers.length > 0 ? { answers } : {}),
+          ...(noQuestions ? { noQuestions } : {}),
           ...planner.input,
         }),
     );
@@ -354,6 +367,18 @@ export function SplitIntoTasksDialog({
                 </Notice>
               ) : null}
 
+              {run.state.status === 'questions' ? (
+                <PlannerQuestions
+                  key={run.job?.requestId}
+                  cliName={planner.cliName}
+                  questions={run.state.questions}
+                  asked={answered}
+                  disabled={!canPlan}
+                  onAnswer={(answers) => void plan([...answered, ...answers])}
+                  onSkip={() => void plan(answered, true)}
+                />
+              ) : null}
+
               {proposal && planned ? (
                 <section aria-label="Proposed tasks" className="space-y-4">
                   <ProposalReview
@@ -364,6 +389,23 @@ export function SplitIntoTasksDialog({
                   />
                   {planExtras(proposal) ? (
                     <p className="text-xs text-muted-foreground">{planExtras(proposal)}</p>
+                  ) : null}
+                  {proposal.questions?.length ? (
+                    <div className="space-y-1 text-xs">
+                      <p className="font-medium text-muted-foreground">
+                        Questions the plan leaves open
+                      </p>
+                      <ul className="list-disc space-y-0.5 pl-4">
+                        {proposal.questions.map((question, index) => (
+                          <li key={`${index}:${question.title}`}>
+                            <span className="font-medium">{question.title}</span>
+                            {question.question ? (
+                              <span className="text-muted-foreground">: {question.question}</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ) : null}
                   <RelayStartChoice
                     projectId={targetId}
@@ -395,7 +437,8 @@ export function SplitIntoTasksDialog({
             >
               {added || running ? 'Close' : 'Cancel'}
             </Button>
-            {!added && (proposal || run.state.status === 'failed') ? (
+            {!added &&
+            (proposal || run.state.status === 'failed' || run.state.status === 'questions') ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -409,7 +452,7 @@ export function SplitIntoTasksDialog({
                 Discard
               </Button>
             ) : null}
-            {added ? null : proposal ? (
+            {added || run.state.status === 'questions' ? null : proposal ? (
               <>
                 <Button
                   type="button"

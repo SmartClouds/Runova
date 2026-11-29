@@ -283,6 +283,11 @@ fn plan_item(plan: PlanDto) -> ComputerItemView {
             format!("The plan for {place} is ready to review on this computer"),
             true,
         ),
+        "questions" => (
+            "Planner asks".to_owned(),
+            format!("The planner has questions about {place} to answer on this computer"),
+            true,
+        ),
         "failed" => (
             "Planning failed".to_owned(),
             format!(

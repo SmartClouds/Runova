@@ -99,6 +99,7 @@ internal static partial class PushContent
             ["attention"] = new($"A Relay task needs you in {Project}", "warning"),
             ["finished"] = new($"A relay finished in {Project}"),
             ["planner-ready"] = new($"A plan is ready to review in {Project}"),
+            ["planner-questions"] = new($"The planner has questions in {Project}"),
             ["planner-failed"] = new($"Planning failed in {Project}", "warning"),
         },
         [NotificationCategories.AiLimits] = new()
