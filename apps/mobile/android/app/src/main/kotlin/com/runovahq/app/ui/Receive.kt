@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -99,6 +100,7 @@ fun IncomingOfferSheet(offer: IncomingOfferView, intents: ReceiveIntents) {
     ) {
         Column(
             Modifier
+                .navigationBarsPadding()
                 .padding(12.dp)
                 .fillMaxWidth()
                 .clip(shape)

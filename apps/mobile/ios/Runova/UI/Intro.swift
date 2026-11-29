@@ -270,27 +270,106 @@ private struct Backdrop: View, Animatable {
     }
 }
 
-/// What fills the screen while the app gets going.
+/// The mark, with a slanted band of light crossing it, painted only where the mark is.
+private struct SweptLogo: View {
+    let size: CGFloat
+    let progress: Double?
+
+    var body: some View {
+        RunovaLogo(size: size)
+            .overlay {
+                if let progress, progress >= 0 && progress <= 1 {
+                    LightBand(progress: progress).mask(RunovaLogo(size: size))
+                }
+            }
+    }
+}
+
+/// A bright arc round `center` that fades in towards its glowing head, turned `degrees`.
+private func orbitArc(
+    _ context: GraphicsContext, center: CGPoint, radius: CGFloat, degrees: Double, color: Color, width: CGFloat
+) {
+    var spin = context
+    spin.translateBy(x: center.x, y: center.y)
+    spin.rotate(by: .degrees(degrees))
+    spin.stroke(
+        circle(.zero, radius),
+        with: .conicGradient(Gradient(colors: [Color.clear, color.opacity(0.9)]), center: .zero),
+        style: StrokeStyle(lineWidth: width, lineCap: .round))
+    let head = CGPoint(x: radius, y: 0)
+    spin.fill(
+        circle(head, 7),
+        with: .radialGradient(Gradient(colors: [color, Color.clear]), center: head, startRadius: 0, endRadius: 7))
+    spin.fill(circle(head, 1.8), with: .color(Color.white))
+}
+
+/// What fills the screen while the app gets going: the mark arrives with a bounce, a light passes
+/// over it, and an arc runs round it for as long as the wait lasts.
 struct RunovaSplash: View {
-    @State private var lit = false
+    @State private var entered = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         MotionReader { motion in
+            let shown = entered || !motion
             ZStack {
                 Aurora(motion: motion, tint: palette.primary)
-                VStack(spacing: 12) {
-                    RunovaLogo(size: 132)
-                        .scaleEffect(lit || !motion ? 1 : 0.94)
-                        .opacity(lit || !motion ? 1 : 0.65)
+                Particles(motion: motion, tint: palette.primary)
+                VStack(spacing: 0) {
+                    Ticking(on: motion) { date in
+                        SplashMark(date: date)
+                    }
+                    .scaleEffect(shown ? 1 : 0.7)
+                    .opacity(shown ? 1 : 0)
+                    Spacer().frame(height: 16)
                     RunovaText("Runova", style: RunovaType.heading)
+                        .rise(true, 0.25)
+                    Spacer().frame(height: 4)
+                    RunovaText("Getting things ready", style: RunovaType.small, color: palette.mutedForeground)
+                        .rise(true, 0.4)
                 }
             }
             .onAppear {
                 guard motion else { return }
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { lit = true }
+                withAnimation(.spring(response: 0.8, dampingFraction: 0.55)) { entered = true }
             }
         }
+    }
+}
+
+/// One frame of the splash's mark and its rings, at `date`, or the still picture without one.
+private struct SplashMark: View {
+    let date: Date?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let halo = swing(date, 0.65, 1, 1.4)
+        let spin = flow(date, 1.3)
+        let drift = flow(date, 30)
+        let sweep = (flow(date, 2.6) - 0.15) / 0.4
+        let primary = palette.primary
+        let faint = palette.foreground.opacity(0.14)
+        ZStack {
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                context.fill(
+                    circle(center, size.width / 2),
+                    with: .radialGradient(
+                        Gradient(colors: [primary.opacity(0.32 * halo), Color.clear]), center: center, startRadius: 0,
+                        endRadius: size.width * CGFloat(0.3 + 0.06 * halo)))
+                var ring = context
+                ring.translateBy(x: center.x, y: center.y)
+                ring.rotate(by: .degrees(drift * 360))
+                ring.stroke(
+                    circle(.zero, 96), with: .color(faint),
+                    style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 8]))
+                context.stroke(circle(center, 110), with: .color(primary.opacity(0.1)), lineWidth: 2.5)
+                orbitArc(context, center: center, radius: 110, degrees: spin * 360, color: primary, width: 2.5)
+            }
+            SweptLogo(size: 124, progress: date == nil ? nil : sweep)
+        }
+        .frame(width: 240, height: 240)
     }
 }
 
@@ -336,6 +415,8 @@ struct IntroScreen: View {
         RunovaTheme(dark: true) {
             IntroBody(onDone: onDone, page: startPage)
         }
+        // Light text in the status bar, as the intro is always dark.
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -597,12 +678,7 @@ private struct WelcomeScene: View {
         let sweep = (flow(date, 4.8) - 0.06) / 0.3
         ZStack {
             rings
-            RunovaLogo(size: mark)
-                .overlay {
-                    if date != nil && sweep >= 0 && sweep <= 1 {
-                        LightBand(progress: sweep).mask(RunovaLogo(size: mark))
-                    }
-                }
+            SweptLogo(size: mark, progress: date == nil ? nil : sweep)
                 .scaleEffect(shown ? 1 : 0.55)
             ForEach(orbiters.indices, id: \.self) { index in
                 tile(orbiters[index])
@@ -704,21 +780,7 @@ private struct Beacon: View {
                             with: .color(palette.primary.opacity(0.4 * (1 - travel))), lineWidth: 1.5)
                     }
                     if orbit {
-                        var spin = context
-                        spin.translateBy(x: center.x, y: center.y)
-                        spin.rotate(by: .degrees(turn * 360))
-                        spin.stroke(
-                            circle(.zero, 50),
-                            with: .conicGradient(
-                                Gradient(colors: [.clear, palette.primary.opacity(0.9)]), center: .zero),
-                            style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        let head = CGPoint(x: 50, y: 0)
-                        spin.fill(
-                            circle(head, 7),
-                            with: .radialGradient(
-                                Gradient(colors: [palette.primary, .clear]), center: head, startRadius: 0,
-                                endRadius: 7))
-                        spin.fill(circle(head, 1.8), with: .color(.white))
+                        orbitArc(context, center: center, radius: 50, degrees: turn * 360, color: palette.primary, width: 2)
                     }
                 }
             }

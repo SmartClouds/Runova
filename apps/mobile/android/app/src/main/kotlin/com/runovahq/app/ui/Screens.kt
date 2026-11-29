@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -139,8 +142,12 @@ fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: App
         when (view.auth) {
             AuthState.STARTING -> StartingScreen()
             AuthState.SIGNED_OUT ->
-                if (view.showIntro) IntroScreen(intents.finishIntro) else SignInFlow(view, intents, adding = false)
-            AuthState.SIGNED_IN -> Column(Modifier.fillMaxSize()) {
+                if (view.showIntro) {
+                    IntroScreen(intents.finishIntro)
+                } else {
+                    SignInFlow(view, intents, adding = false)
+                }
+            AuthState.SIGNED_IN -> Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 if (view.demo) DemoBanner()
                 val connection = view.connection
                 val remote = view.remote
@@ -161,14 +168,18 @@ fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: App
             }
         }
         view.notifications.banner?.let {
-            Box(Modifier.align(Alignment.TopCenter)) {
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) {
                 NotificationBanner(it, view.connection != null, intents.notifications, onTab)
             }
         }
         // What the core says about a switch, over the tabs (a connected computer has its own bar).
         if (view.auth == AuthState.SIGNED_IN && view.connection == null && view.accounts.switching == null) {
             view.notice?.let { notice ->
-                AccountToast(notice, intents.dismissNotice, Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
+                AccountToast(
+                    notice,
+                    intents.dismissNotice,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
+                )
             }
         }
         if (switcherOpen && view.auth == AuthState.SIGNED_IN && !view.accounts.adding) {
@@ -289,20 +300,23 @@ private fun SignInFlow(view: AppView, intents: AppIntents, adding: Boolean) {
             view.continueInBrowser?.let { provider ->
                 LaunchedEffect(provider) { intents.signInInBrowser(provider) }
             }
-            SignInScreen(
-                view.error,
-                intents.signIn,
-                onScanQr = { scanning = true },
-                onPasskey = intents.signInWithPasskey,
-                passkeyWaiting = passkey != null,
-                onGoogle = { intents.signInWithProvider("google") },
-                googleWaiting = sheet?.provider == "google",
-                onBrowserProvider = intents.signInInBrowser,
-                adding = if (adding) view.accounts else null,
-                onCancelAdding = intents.accounts.cancelAdd,
-                signedOut = if (!adding && view.accounts.items.isNotEmpty()) view.accounts else null,
-                onSwitch = intents.accounts.switchTo,
-            )
+            // The QR screens paint under the bars themselves; this one sits on the chrome.
+            Box(Modifier.systemBarsPadding()) {
+                SignInScreen(
+                    view.error,
+                    intents.signIn,
+                    onScanQr = { scanning = true },
+                    onPasskey = intents.signInWithPasskey,
+                    passkeyWaiting = passkey != null,
+                    onGoogle = { intents.signInWithProvider("google") },
+                    googleWaiting = sheet?.provider == "google",
+                    onBrowserProvider = intents.signInInBrowser,
+                    adding = if (adding) view.accounts else null,
+                    onCancelAdding = intents.accounts.cancelAdd,
+                    signedOut = if (!adding && view.accounts.items.isNotEmpty()) view.accounts else null,
+                    onSwitch = intents.accounts.switchTo,
+                )
+            }
         }
     }
 }

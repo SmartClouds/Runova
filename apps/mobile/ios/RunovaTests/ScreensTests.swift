@@ -57,6 +57,11 @@ final class ScreensTests: XCTestCase {
         try render(fixtureView(auth: .signedOut, showIntro: true), "intro-welcome")
     }
 
+    func testSplash() throws {
+        try render(fixtureView(auth: .starting), "splash")
+        try render(fixtureView(auth: .starting), "splash-light", dark: false)
+    }
+
     func testIntroPages() throws {
         for (page, name) in [(1, "intro-computers"), (2, "intro-agents"), (3, "intro-ship"), (4, "intro-private")] {
             try renderSnapshot(IntroScreen(onDone: {}, startPage: page), name)

@@ -14,7 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -114,6 +114,9 @@ class MainActivity : FragmentActivity(), ViewListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The app draws its own colour under both bars, so the system adds no scrim over the
+        // three-button navigation bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         core = RunovaCore(
             CoreConfig(site = SITE, platform = "android", appVersion = BuildConfig.VERSION_NAME),
             AndroidSecureStore(applicationContext),
@@ -501,7 +504,9 @@ class MainActivity : FragmentActivity(), ViewListener {
         )
         setContent {
             RunovaTheme {
-                Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                // Edge to edge: each screen paints under the status and navigation bars, and keeps its
+                // content clear of them itself.
+                Box(Modifier.fillMaxSize().background(RunovaTheme.colors.card)) {
                     val current = view
                     if (current == null) {
                         StartingScreen()

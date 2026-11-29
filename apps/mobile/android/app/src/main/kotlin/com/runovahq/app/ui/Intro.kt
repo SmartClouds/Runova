@@ -1,5 +1,7 @@
 package com.runovahq.app.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -39,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -59,12 +63,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
@@ -75,6 +81,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.runovahq.app.R
 import com.runovahq.app.design.BadgeTone
 import com.runovahq.app.design.RunovaBadge
@@ -247,25 +254,114 @@ private fun Aurora(motion: Boolean, tint: () -> Color) {
     }
 }
 
-/** What fills the screen while the app gets going. */
+/** The mark, with a slanted band of light crossing it, painted only where the mark is. */
+@Composable
+private fun SweptLogo(size: Dp, progress: () -> Float?, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(size)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val across = progress()
+                if (across != null && across in 0f..1f) {
+                    val band = this.size.width * 0.3f
+                    val middle = Offset(-band + across * (this.size.width + band * 2), this.size.height / 2)
+                    val slant = Offset(1f, 0.55f) * band
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.75f), Color.Transparent),
+                            middle - slant,
+                            middle + slant,
+                        ),
+                        blendMode = BlendMode.SrcAtop,
+                    )
+                }
+            },
+    ) { RunovaLogo(size) }
+}
+
+/** A bright arc round the middle that fades in towards its glowing head, turned [degrees]. */
+private fun DrawScope.orbitArc(color: Color, radius: Float, degrees: Float, width: Float) {
+    rotate(degrees) {
+        drawCircle(
+            Brush.sweepGradient(listOf(Color.Transparent, color.copy(alpha = 0.9f)), center),
+            radius,
+            style = Stroke(width, cap = StrokeCap.Round),
+        )
+        val head = center + Offset(radius, 0f)
+        drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), head, 7.dp.toPx()), 7.dp.toPx(), head)
+        drawCircle(Color.White, 1.8.dp.toPx(), head)
+    }
+}
+
+/**
+ * What fills the screen while the app gets going: the mark arrives with a bounce, a light passes
+ * over it, and an arc runs round it for as long as the wait lasts.
+ */
 @Composable
 fun RunovaSplash() {
+    val colors = RunovaTheme.colors
     val motion = motionOn()
-    val primary = RunovaTheme.colors.primary
-    val scale = swing(motion, 0.94f, 1f, 1400)
-    val glow = swing(motion, 0.65f, 1f, 1400)
+    val primary = colors.primary
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val enter by animateFloatAsState(
+        if (!motion || entered) 1f else 0f,
+        spring(dampingRatio = 0.55f, stiffness = 140f),
+        label = "splash",
+    )
+    val halo = swing(motion, 0.65f, 1f, 1400)
+    val spin = flow(motion, 1300)
+    val drift = flow(motion, 30_000)
+    val sweep = flow(motion, 2600)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Aurora(motion) { primary }
+        Particles(motion) { primary }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.graphicsLayer {
+                Modifier.size(240.dp).graphicsLayer {
+                    alpha = enter.coerceIn(0f, 1f)
+                    val scale = 0.7f + 0.3f * enter
                     scaleX = scale
                     scaleY = scale
-                    alpha = glow
                 },
-            ) { RunovaLogo(132.dp) }
-            Spacer(Modifier.height(12.dp))
-            RunovaText("Runova", style = RunovaType.heading)
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(primary.copy(alpha = 0.32f * halo), Color.Transparent),
+                            center,
+                            size.minDimension * (0.3f + 0.06f * halo),
+                        ),
+                        size.minDimension / 2,
+                    )
+                    rotate(drift * 360f) {
+                        drawCircle(
+                            colors.foreground.copy(alpha = 0.14f),
+                            96.dp.toPx(),
+                            style = Stroke(
+                                1.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 8.dp.toPx())),
+                            ),
+                        )
+                    }
+                    drawCircle(primary.copy(alpha = 0.1f), 110.dp.toPx(), style = Stroke(2.5.dp.toPx()))
+                    orbitArc(primary, 110.dp.toPx(), spin * 360f, 2.5.dp.toPx())
+                }
+                SweptLogo(124.dp, { if (motion) (sweep - 0.15f) / 0.4f else null })
+            }
+            Spacer(Modifier.height(16.dp))
+            RunovaText("Runova", Modifier.then(rise(true, motion, 250)), RunovaType.heading)
+            Spacer(Modifier.height(4.dp))
+            RunovaText(
+                "Getting things ready",
+                Modifier.then(rise(true, motion, 400)),
+                RunovaType.small,
+                colors.mutedForeground,
+            )
         }
     }
 }
@@ -314,10 +410,11 @@ fun IntroScreen(onDone: () -> Unit, startPage: Int = 0) {
             val from = at.toInt().coerceAtMost(IntroPages.lastIndex - 1)
             lerp(tints[from], tints[from + 1], at - from)
         }
+        LightBarIcons()
         Box(Modifier.fillMaxSize().background(colors.background)) {
             Aurora(motion, tint)
             Particles(motion, tint)
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -399,6 +496,26 @@ fun IntroScreen(onDone: () -> Unit, startPage: Int = 0) {
                     if (last && motion) Shine(Modifier.matchParentSize())
                 }
             }
+        }
+    }
+}
+
+/** Light status and navigation bar icons while on screen, as the intro is always dark. */
+@Composable
+private fun LightBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var context = view.context
+        while (context !is Activity && context is ContextWrapper) context = context.baseContext
+        val window = (context as? Activity)?.window ?: return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, view)
+        val status = bars.isAppearanceLightStatusBars
+        val navigation = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = status
+            bars.isAppearanceLightNavigationBars = navigation
         }
     }
 }
@@ -592,34 +709,15 @@ private fun WelcomeArt(active: Boolean, motion: Boolean) {
                     drawCircle(Color.White.copy(alpha = 0.9f), 1.5.dp.toPx(), spot)
                 }
             }
-            Box(
-                Modifier
-                    .size(mark)
-                    .graphicsLayer {
-                        val scale = 0.55f + 0.45f * enter
-                        scaleX = scale
-                        scaleY = scale
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        val progress = (sweep - 0.06f) / 0.3f
-                        if (moving && progress in 0f..1f) {
-                            // A slanted band of light, painted only where the mark is.
-                            val band = size.width * 0.3f
-                            val middle = Offset(-band + progress * (size.width + band * 2), size.height / 2)
-                            val slant = Offset(1f, 0.55f) * band
-                            drawRect(
-                                Brush.linearGradient(
-                                    listOf(Color.Transparent, Color.White.copy(alpha = 0.75f), Color.Transparent),
-                                    middle - slant,
-                                    middle + slant,
-                                ),
-                                blendMode = BlendMode.SrcAtop,
-                            )
-                        }
-                    },
-            ) { RunovaLogo(mark) }
+            SweptLogo(
+                mark,
+                { if (moving) (sweep - 0.06f) / 0.3f else null },
+                Modifier.graphicsLayer {
+                    val scale = 0.55f + 0.45f * enter
+                    scaleX = scale
+                    scaleY = scale
+                },
+            )
             Orbiters.forEachIndexed { index, orbiter ->
                 val radius = if (orbiter.outer) outer else inner
                 val direction = if (orbiter.outer) -1f else 1f
@@ -668,19 +766,7 @@ private fun Beacon(icon: String, active: Boolean, motion: Boolean, orbit: Boolea
                     style = Stroke(1.5.dp.toPx()),
                 )
             }
-            if (orbit) {
-                val radius = 50.dp.toPx()
-                rotate(turn * 360f) {
-                    drawCircle(
-                        Brush.sweepGradient(listOf(Color.Transparent, colors.primary.copy(alpha = 0.9f)), center),
-                        radius,
-                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                    val head = center + Offset(radius, 0f)
-                    drawCircle(Brush.radialGradient(listOf(colors.primary, Color.Transparent), head, 7.dp.toPx()), 7.dp.toPx(), head)
-                    drawCircle(Color.White, 1.8.dp.toPx(), head)
-                }
-            }
+            if (orbit) orbitArc(colors.primary, 50.dp.toPx(), turn * 360f, 2.dp.toPx())
         }
         RunovaHeroIcon(icon)
     }

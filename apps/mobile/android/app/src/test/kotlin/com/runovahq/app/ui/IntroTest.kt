@@ -153,6 +153,22 @@ class IntroTest {
     }
 
     @Test
+    fun theSplashLooksRight() {
+        show(appView(AuthState.STARTING))
+        snapshot("splash")
+    }
+
+    @Test
+    fun theSplashLooksRightInTheLightTheme() {
+        compose.setContent {
+            CompositionLocalProvider(LocalMotion provides false) {
+                RunovaTheme(dark = false) { AppRoot(appView(AuthState.STARTING), "account", {}, AppIntents()) }
+            }
+        }
+        snapshot("splash-light")
+    }
+
+    @Test
     fun aboutOpensFromMoreAndCloses() {
         val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
         show(appView(connection = computer, appVersion = "1.4.2"), tab = "more")

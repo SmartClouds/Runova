@@ -209,8 +209,14 @@ struct AppRoot: View {
 }
 
 struct StartingScreen: View {
+    @Environment(\.palette) private var palette
+
     var body: some View {
-        RunovaSplash()
+        ZStack {
+            // Before the core answers there is no app chrome behind it yet, so it brings its own.
+            palette.card.ignoresSafeArea()
+            RunovaSplash()
+        }
     }
 }
 
