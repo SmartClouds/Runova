@@ -745,26 +745,29 @@ private fun RenderCard(render: StudioRenderView, canFetch: Boolean, intents: Stu
 @Composable
 private fun VideoActions(video: StudioVideoView, busy: Boolean, intents: StudioIntents) {
     val animate = video.animateAllLabel
-    if (video.scenes.isNotEmpty()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RunovaChip("Voice", intents.openVoice, icon = RunovaIcons.Mic)
-            RunovaChip("Timeline", intents.openTimeline, icon = RunovaIcons.Scenes)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (video.scenes.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RunovaChip("Voice", intents.openVoice, icon = RunovaIcons.Mic)
+                RunovaChip("Timeline", intents.openTimeline, icon = RunovaIcons.Scenes)
+            }
         }
-    }
-    if (animate == null && !video.canRender) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (animate != null) {
-            RunovaButton(
-                animate,
-                onClick = intents.animateAll,
-                Modifier.weight(1f),
-                kind = ButtonKind.Tint,
-                enabled = !busy,
-                icon = RunovaIcons.Sparkles,
-            )
-        }
-        if (video.canRender) {
-            RunovaButton("Render", onClick = intents.openRender, Modifier.weight(1f), enabled = !busy, icon = RunovaIcons.Video)
+        if (animate != null || video.canRender) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (animate != null) {
+                    RunovaButton(
+                        animate,
+                        onClick = intents.animateAll,
+                        Modifier.weight(1f),
+                        kind = ButtonKind.Tint,
+                        enabled = !busy,
+                        icon = RunovaIcons.Sparkles,
+                    )
+                }
+                if (video.canRender) {
+                    RunovaButton("Render", onClick = intents.openRender, Modifier.weight(1f), enabled = !busy, icon = RunovaIcons.Video)
+                }
+            }
         }
     }
 }

@@ -449,23 +449,31 @@ struct StudioVideoScreen: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if !video.scenes.isEmpty {
-            HStack(spacing: 6) {
-                RunovaChip(text: "Voice", icon: RunovaIcons.mic, action: intents.openVoice)
-                RunovaChip(text: "Timeline", icon: RunovaIcons.scenes, action: intents.openTimeline)
-            }
+        if !video.scenes.isEmpty || video.animateAllLabel != nil || video.canRender {
+            actionRows
         }
-        if video.animateAllLabel != nil || video.canRender {
-            HStack(spacing: 8) {
-                if let animate = video.animateAllLabel {
-                    RunovaButton(
-                        text: animate, kind: .tint, enabled: !busy, icon: RunovaIcons.sparkles, action: intents.animateAll
-                    )
-                    .frame(maxWidth: .infinity)
+    }
+
+    private var actionRows: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !video.scenes.isEmpty {
+                HStack(spacing: 8) {
+                    RunovaChip(text: "Voice", icon: RunovaIcons.mic, action: intents.openVoice)
+                    RunovaChip(text: "Timeline", icon: RunovaIcons.scenes, action: intents.openTimeline)
                 }
-                if video.canRender {
-                    RunovaButton(text: "Render", enabled: !busy, icon: RunovaIcons.video, action: intents.openRender)
+            }
+            if video.animateAllLabel != nil || video.canRender {
+                HStack(spacing: 10) {
+                    if let animate = video.animateAllLabel {
+                        RunovaButton(
+                            text: animate, kind: .tint, enabled: !busy, icon: RunovaIcons.sparkles, action: intents.animateAll
+                        )
                         .frame(maxWidth: .infinity)
+                    }
+                    if video.canRender {
+                        RunovaButton(text: "Render", enabled: !busy, icon: RunovaIcons.video, action: intents.openRender)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
