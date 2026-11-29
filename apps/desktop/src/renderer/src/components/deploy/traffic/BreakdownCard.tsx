@@ -23,9 +23,10 @@ const SHOWN = 8;
 
 /**
  * Cards side by side in a report row share the tallest one's height. The card and its body are
- * flex columns, so the body takes the spare room and "See all" stays at the foot.
+ * flex columns, so the body takes the spare room and "See all" stays at the foot. min-w-0 lets a
+ * card in a single-column grid shrink to the column instead of growing to its longest value.
  */
-export const FILL_CARD = 'flex flex-col';
+export const FILL_CARD = 'flex min-w-0 flex-col';
 export const FILL_BODY = 'flex flex-1 flex-col';
 const MONO: ReadonlySet<TrafficDimension> = new Set([
   'page',
@@ -96,7 +97,7 @@ export function ValueLabel({
   if (dimension === 'device') return <span>{DEVICE_LABELS[value.toLowerCase()] ?? value}</span>;
   if (dimension === 'statusCode') {
     return (
-      <span className="truncate">
+      <span className="block truncate">
         <span className="font-mono">{value}</span>
         {STATUS_WORDS[value] && (
           <span className="text-muted-foreground"> {STATUS_WORDS[value]}</span>
@@ -105,7 +106,8 @@ export function ValueLabel({
     );
   }
   return (
-    <span className={cn('truncate', MONO.has(dimension) && 'font-mono text-[12px]')}>
+    // Block, since an inline span ignores overflow and a long URL would spill out of the card.
+    <span className={cn('block truncate', MONO.has(dimension) && 'font-mono text-[12px]')}>
       {value === '' ? '(none)' : value}
     </span>
   );

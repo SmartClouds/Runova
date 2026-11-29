@@ -176,6 +176,23 @@ describe('BreakdownCard', () => {
     expect(await within(dialog).findByText('Nothing matches “zzz”.')).toBeInTheDocument();
   });
 
+  it('clips a long value inside the card instead of letting it spill out', () => {
+    const long = `/fa/forum/t/8214/${'%D8%AA%D8%A7'.repeat(40)}`;
+    renderWithProviders(
+      <BreakdownCard
+        serverId={SERVER.id}
+        siteId="blog"
+        range={RANGE}
+        breakdown={{ dimension: 'entryPage', total: 10, top: [{ value: long, count: 10 }] }}
+        icon={null}
+      />,
+      { bridge: trafficBridge(trafficFake()) },
+    );
+    // An inline span ignores overflow, so the ellipsis only works on a block.
+    const label = screen.getByText(long);
+    expect(label).toHaveClass('block', 'truncate');
+  });
+
   it('says when a breakdown is empty or its page failed', async () => {
     const { user } = renderWithProviders(
       <>
