@@ -5,6 +5,7 @@ import type {
   ManageErrorList,
   ManageJobLog,
   ManageLocalMonitor,
+  ManagePipelineOverview,
   ManagePipelineRun,
   ManagePipelineStatus,
 } from '@runova/protocol';
@@ -18,6 +19,7 @@ import type {
   GithubWorkflowRefsResult,
   GithubWorkflowRunInfo,
   ProjectPipelineStatus,
+  ProjectsLatestRuns,
 } from '../../../shared/apiTypes';
 import type {
   ErrorIssueDetail,
@@ -38,6 +40,8 @@ export interface ManageMonitoringDeps {
 
 export interface ManagePipelineDeps {
   status(projectId: string): Promise<ProjectPipelineStatus>;
+  /** Every GitHub project's latest run of each workflow. */
+  overview(): Promise<ProjectsLatestRuns>;
   /** `owner/repo` for a project, or null when it is not on GitHub. */
   repoOf(projectId: string): Promise<string | null>;
   details(input: { repo: string; runId: number }): Promise<GithubRunDetailsResult>;
@@ -58,6 +62,8 @@ export interface ManageErrorTrackingDeps {
 }
 
 const MAX_LOG_LINES = 2000;
+/** A project rarely has more workflows than this, and the phone shows a summary of them. */
+const MAX_OVERVIEW_RUNS = 20;
 const MAX_INPUTS = 25;
 const MAX_INPUT_CHARS = 4096;
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,99}$/;
@@ -200,6 +206,12 @@ function statusProblem(status: ProjectPipelineStatus): string | null {
   return status.error ?? null;
 }
 
+function overviewProblem(latest: ProjectsLatestRuns): string | null {
+  if (!latest.cliAvailable) return "GitHub CLI isn't installed on this computer.";
+  if (!latest.authenticated) return "GitHub CLI isn't signed in on this computer.";
+  return latest.ok ? null : (latest.error ?? null);
+}
+
 async function repository(deps: ManagePipelineDeps, projectId: string): Promise<string> {
   const repo = await deps.repoOf(projectId);
   if (!repo) throw new ManageError('failed', "This project isn't on GitHub.");
@@ -262,6 +274,20 @@ export function opsMethods(
             run: run ? runOf(run) : null,
           };
         }),
+      };
+    },
+    'pipelines.overview': async (): Promise<ManagePipelineOverview> => {
+      const latest = await pipelines.overview();
+      return {
+        problem: overviewProblem(latest),
+        projects: latest.projects.map((one) => ({
+          projectId: one.projectId,
+          projectName: one.projectName,
+          problem: one.error === undefined ? null : shorten(one.error, MAX_FAILURE),
+          runs: one.runs
+            .slice(0, MAX_OVERVIEW_RUNS)
+            .map((run) => ({ ...runOf(run), workflowName: run.name })),
+        })),
       };
     },
     'pipelines.run': async (params) => {

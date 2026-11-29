@@ -48,6 +48,15 @@ pub struct ProjectView {
     pub has_repository: bool,
     pub icon_bg_color: Option<String>,
     pub icon_color: Option<String>,
+    /// How its GitHub Actions stand, once the computer has said. `None` with no runs to show.
+    pub ci: Option<ProjectCiView>,
+}
+
+/// One project's pipelines at a glance: the most pressing state among its workflows' latest runs.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectCiView {
+    pub state: PipelineRunState,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -133,6 +142,8 @@ pub enum Section {
     Deploy,
     Monitoring,
     Pipelines,
+    /// The project list, which keeps each project's pipeline badge fresh.
+    Projects,
     Account,
     Notifications,
     Studio,
@@ -472,6 +483,34 @@ pub struct JobLogView {
     pub lines: Vec<LogLineView>,
 }
 
+/// The newest run in a project, across its workflows.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OverviewRunView {
+    pub workflow_name: String,
+    pub title: String,
+    /// "#42 on main".
+    pub detail: String,
+    pub state: PipelineRunState,
+    pub state_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PipelineProjectView {
+    pub project_id: String,
+    pub name: String,
+    pub ci: Option<ProjectCiView>,
+    /// "3 workflows · 1 failed", or why this project's runs could not be read.
+    pub summary: String,
+    pub latest: Option<OverviewRunView>,
+}
+
+/// Every project's pipelines on one screen, failures first.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PipelinesOverviewView {
+    pub problem: Option<String>,
+    pub projects: Vec<PipelineProjectView>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
 pub struct PipelinesScreen {
     pub status: Option<PipelinesStatusView>,
@@ -479,6 +518,11 @@ pub struct PipelinesScreen {
     pub run: Option<PipelineRunDetailView>,
     pub log: Option<JobLogView>,
     pub dispatch_form: Option<DispatchFormView>,
+    /// Every project at once, which is what shows with no project chosen.
+    pub overview: Option<PipelinesOverviewView>,
+    pub overview_loading: bool,
+    /// The overview stays on show even with a project chosen.
+    pub show_all: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

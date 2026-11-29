@@ -700,6 +700,78 @@ describe('fetchDashboardActionsActivity', () => {
   });
 });
 
+describe('fetchProjectsLatestRuns', () => {
+  const RUNS = 'repos/acme/demo/actions/runs?per_page=30';
+
+  it('asks the user to install the CLI when it is not there', async () => {
+    scenario.ghAvailable = false;
+
+    const latest = await actions.fetchProjectsLatestRuns();
+
+    expect(latest).toMatchObject({ ok: false, cliAvailable: false, projects: [] });
+    expect(latest.error).toMatch(/Install the GitHub CLI/);
+  });
+
+  it('keeps only the newest run of each workflow, newest first', async () => {
+    storeState.projects = [project()];
+    scenario.gitRemote = 'https://github.com/acme/demo';
+    scenario.api[RUNS] = {
+      workflow_runs: [
+        ghRun({ id: 3, workflow_id: 100, status: 'in_progress', conclusion: null }),
+        ghRun({ id: 2, workflow_id: 200, name: 'Nightly', conclusion: 'failure' }),
+        // An older CI run, already superseded by run 3.
+        ghRun({ id: 1, workflow_id: 100, conclusion: 'failure' }),
+      ],
+    };
+
+    const latest = await actions.fetchProjectsLatestRuns();
+
+    expect(latest.ok).toBe(true);
+    expect(latest.projects).toHaveLength(1);
+    expect(latest.projects[0]).toMatchObject({ projectId: 'proj-1', projectName: 'Demo' });
+    expect(latest.projects[0].runs.map((run) => [run.id, run.name])).toEqual([
+      [3, 'CI'],
+      [2, 'Nightly'],
+    ]);
+  });
+
+  it('asks a shared repo once and lists it under each project, leaving archived ones out', async () => {
+    storeState.projects = [
+      project({ id: 'a', name: 'A', folderPath: '/work/a' }),
+      project({ id: 'b', name: 'B', folderPath: '/work/b' }),
+      project({ id: 'c', name: 'C', folderPath: '/work/c', archived: true }),
+    ];
+    scenario.gitRemote = 'https://github.com/acme/demo';
+    scenario.api[RUNS] = { workflow_runs: [ghRun()] };
+
+    const latest = await actions.fetchProjectsLatestRuns();
+
+    expect(latest.projects.map((one) => one.projectId)).toEqual(['a', 'b']);
+    expect(latest.projects.every((one) => one.runs.length === 1)).toBe(true);
+    expect(ghCalls().filter((args) => args[0] === 'api')).toHaveLength(1);
+  });
+
+  it('skips projects with no GitHub origin', async () => {
+    storeState.projects = [project()];
+    scenario.gitRemote = null;
+
+    const latest = await actions.fetchProjectsLatestRuns();
+
+    expect(latest).toMatchObject({ ok: true, projects: [] });
+  });
+
+  it('reports a sign-in problem when every repo is turned down', async () => {
+    storeState.projects = [project()];
+    scenario.gitRemote = 'https://github.com/acme/demo';
+    scenario.apiErrors[RUNS] = 'HTTP 401: Bad credentials';
+
+    const latest = await actions.fetchProjectsLatestRuns();
+
+    expect(latest).toMatchObject({ ok: false, cliAvailable: true, authenticated: false });
+    expect(latest.error).toMatch(/gh auth login/);
+  });
+});
+
 describe('dispatchWorkflow', () => {
   beforeEach(() => {
     scenario.gh['workflow run 100 --repo acme/demo --ref main'] = { stdout: '', stderr: '' };

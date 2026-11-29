@@ -42,14 +42,14 @@ private val SCREENSHOTS = RoborazziOptions(
 )
 
 private val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
-private val project = ProjectView("p1", "Website", emptyList(), true, true, null, null)
+private val project = ProjectView("p1", "Website", emptyList(), true, true, null, null, null)
 
 private fun run(state: PipelineRunState) =
     PipelineRunView(41, "Fix login", "main", 41u, state, "Failed", false)
 
 private fun pipelines(state: PipelineRunState) = PipelinesScreen(
     PipelinesStatusView(null, listOf(WorkflowView(7, "CI", true, run(state), emptyList()))),
-    false, null, null, null,
+    false, null, null, null, null, false, false,
 )
 
 private fun session(

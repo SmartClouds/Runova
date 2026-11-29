@@ -42,7 +42,7 @@ private val SCREENSHOTS = RoborazziOptions(
 )
 
 private val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
-private val project = ProjectView("p1", "Northwind shop", emptyList(), true, true, null, null)
+private val project = ProjectView("p1", "Northwind shop", emptyList(), true, true, null, null, null)
 
 private fun row(id: String, title: String, status: String, label: String) =
     TaskRowView(id, title, status, label, "P1 · M001 · 1 of 3 criteria")

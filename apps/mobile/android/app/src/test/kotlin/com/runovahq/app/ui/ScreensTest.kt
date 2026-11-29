@@ -52,7 +52,7 @@ private fun connection(
     error: String? = null,
 ) = ConnectionView(1, "Sam's desk", phase, "483921".takeIf { phase == ConnectionPhase.CONNECTED }, true.takeIf { phase == ConnectionPhase.CONNECTED }, error)
 
-private val project = ProjectView("p1", "Website", listOf("web", "astro"), true, true, null, null)
+private val project = ProjectView("p1", "Website", listOf("web", "astro"), true, true, null, null, null)
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

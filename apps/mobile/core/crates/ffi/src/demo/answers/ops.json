@@ -176,6 +176,112 @@
       ]
     }
   },
+  "pipelines.overview": {
+    "result": {
+      "problem": null,
+      "projects": [
+        {
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "problem": null,
+          "runs": [
+            {
+              "id": 19873598003,
+              "title": "Add gift cards to checkout",
+              "branch": "main",
+              "number": 58,
+              "status": "queued",
+              "conclusion": null,
+              "workflowName": "Lighthouse"
+            },
+            {
+              "id": 19873511890,
+              "title": "Deploy v1.42.0 to production",
+              "branch": "main",
+              "number": 131,
+              "status": "in_progress",
+              "conclusion": null,
+              "workflowName": "Deploy"
+            },
+            {
+              "id": 19873450112,
+              "title": "Add gift cards to checkout",
+              "branch": "main",
+              "number": 482,
+              "status": "completed",
+              "conclusion": "success",
+              "workflowName": "CI"
+            },
+            {
+              "id": 19869004417,
+              "title": "Nightly e2e",
+              "branch": "main",
+              "number": 77,
+              "status": "completed",
+              "conclusion": "failure",
+              "workflowName": "Nightly e2e"
+            },
+            {
+              "id": 19861122750,
+              "title": "Bump vite from 7.1.2 to 7.1.4",
+              "branch": "dependabot/npm_and_yarn/vite-7.1.4",
+              "number": 214,
+              "status": "completed",
+              "conclusion": "success",
+              "workflowName": "Dependabot updates"
+            }
+          ]
+        },
+        {
+          "projectId": "northwind-api",
+          "projectName": "northwind-api",
+          "problem": null,
+          "runs": [
+            {
+              "id": 19872210448,
+              "title": "Rate limit the export endpoint",
+              "branch": "main",
+              "number": 903,
+              "status": "in_progress",
+              "conclusion": null,
+              "workflowName": "CI"
+            },
+            {
+              "id": 19866530021,
+              "title": "Publish image",
+              "branch": "main",
+              "number": 245,
+              "status": "completed",
+              "conclusion": "success",
+              "workflowName": "Docker"
+            }
+          ]
+        },
+        {
+          "projectId": "marketing-site",
+          "projectName": "marketing-site",
+          "problem": null,
+          "runs": [
+            {
+              "id": 19870981205,
+              "title": "New pricing page",
+              "branch": "main",
+              "number": 166,
+              "status": "completed",
+              "conclusion": "success",
+              "workflowName": "Build and deploy"
+            }
+          ]
+        },
+        {
+          "projectId": "infra",
+          "projectName": "infra",
+          "problem": null,
+          "runs": []
+        }
+      ]
+    }
+  },
   "pipelines.run": {
     "result": {
       "jobs": [

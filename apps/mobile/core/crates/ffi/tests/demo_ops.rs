@@ -703,3 +703,34 @@ async fn a_split_asks_first_and_plans_once_answered() {
         )
         .await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_pipelines_overview_and_project_badges_show_made_up_runs() {
+    let demo = connected_demo().await;
+    let world = &demo.world;
+    world
+        .until(|v| !v.projects.is_empty(), "the projects")
+        .await;
+
+    world.engine.open_section(Some(Section::Projects));
+    let view = world
+        .until(|v| v.projects.iter().any(|p| p.ci.is_some()), "the badges")
+        .await;
+    no_error(&view);
+    let shop = view
+        .projects
+        .iter()
+        .find(|p| p.id == "northwind-shop")
+        .unwrap();
+    assert_eq!(shop.ci.as_ref().unwrap().state, PipelineRunState::Failed);
+
+    world.engine.open_section(Some(Section::Pipelines));
+    let view = world
+        .until(|v| v.pipelines.overview.is_some(), "the overview")
+        .await;
+    no_error(&view);
+    let overview = view.pipelines.overview.unwrap();
+    assert_eq!(overview.problem, None);
+    assert_eq!(overview.projects[0].project_id, "northwind-shop");
+    assert_eq!(overview.projects[1].project_id, "northwind-api");
+}

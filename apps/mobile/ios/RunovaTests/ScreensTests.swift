@@ -87,7 +87,7 @@ final class ScreensTests: XCTestCase {
     func testProjects() throws {
         let project = ProjectView(
             id: "p1", name: "Website", tags: ["web", "astro"], pinned: true, hasRepository: true,
-            iconBgColor: nil, iconColor: nil)
+            iconBgColor: nil, iconColor: nil, ci: nil)
         try render(view(connection: connection(.connected), projects: [project]), "projects")
     }
 

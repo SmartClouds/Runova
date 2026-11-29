@@ -151,6 +151,11 @@ impl Runner {
             return;
         }
         self.view.selected_project = project_id;
+        // Another project's workflows and runs must not show under this one, even for a moment.
+        self.view.pipelines.status = None;
+        self.view.pipelines.run = None;
+        self.view.pipelines.log = None;
+        self.view.pipelines.dispatch_form = None;
         self.view.git = GitScreen::default();
         self.view.git_tools = Default::default();
         self.view.git_more = Default::default();

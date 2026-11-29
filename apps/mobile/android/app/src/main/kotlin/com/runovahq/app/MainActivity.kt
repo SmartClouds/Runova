@@ -363,6 +363,8 @@ class MainActivity : FragmentActivity(), ViewListener {
                 autoFixCommit = { engine.autoFixCommit(it) },
                 autoFixDismiss = { engine.autoFixDismiss(it) },
                 watchAgent = { core.openTerminal(it) },
+                showAll = { engine.pipelinesShowAll(it) },
+                openProject = { engine.pipelinesOpenProject(it) },
             ),
             accounts = AccountsIntents(
                 add = { engine.addAccount() },

@@ -5,9 +5,11 @@ use crate::engine::{Done, Engine, Runner};
 use crate::labels::percent_label;
 use crate::view::{
     AppView, ConfirmView, DispatchFormView, JobLogView, LogLineView, MonitorSource, MonitorState,
-    MonitorView, PipelineJobView, PipelineRunDetailView, PipelineRunState, PipelineRunView,
-    PipelinesStatusView, WorkflowInputKind, WorkflowInputView, WorkflowView,
+    MonitorView, OverviewRunView, PipelineJobView, PipelineProjectView, PipelineRunDetailView,
+    PipelineRunState, PipelineRunView, PipelinesOverviewView, PipelinesStatusView, ProjectCiView,
+    WorkflowInputKind, WorkflowInputView, WorkflowView,
 };
+use runova_rpc::RpcError;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -16,6 +18,10 @@ const CLOUD_MONITORS: &str = "/api/v1/cloud-monitors";
 /// Runova's own numbers change slowly, and this is a request to its servers.
 const CLOUD_EVERY_TICKS: u32 = 4;
 const OFFLINE_NOTE: &str = "Connect to a computer to see the monitors it runs.";
+/// The project list's badges are a glance, and each read costs the computer a GitHub call per repo.
+const BADGES_EVERY_TICKS: u32 = 4;
+const OUTDATED_FOR_OVERVIEW: &str =
+    "Update Runova on this computer to see every project's pipelines here.";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,6 +107,34 @@ struct StatusDto {
     problem: Option<String>,
     #[serde(default)]
     workflows: Vec<WorkflowDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OverviewRunDto {
+    #[serde(flatten)]
+    run: RunDto,
+    workflow_name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OverviewProjectDto {
+    project_id: String,
+    project_name: String,
+    #[serde(default)]
+    problem: Option<String>,
+    /// Each workflow's latest run, newest first.
+    #[serde(default)]
+    runs: Vec<OverviewRunDto>,
+}
+
+#[derive(Deserialize)]
+struct OverviewDto {
+    #[serde(default)]
+    problem: Option<String>,
+    #[serde(default)]
+    projects: Vec<OverviewProjectDto>,
 }
 
 #[derive(Deserialize)]
@@ -221,6 +255,103 @@ fn run_of(dto: RunDto) -> PipelineRunView {
     }
 }
 
+/// Lower is more pressing: a failure is what the user most needs to see.
+fn urgency(state: PipelineRunState) -> u8 {
+    match state {
+        PipelineRunState::Failed => 0,
+        PipelineRunState::Running => 1,
+        PipelineRunState::Queued => 2,
+        PipelineRunState::Success => 3,
+        PipelineRunState::Other => 4,
+    }
+}
+
+fn ci_of(states: &[(PipelineRunState, &'static str)]) -> Option<ProjectCiView> {
+    states
+        .iter()
+        .min_by_key(|(state, _)| urgency(*state))
+        .map(|(state, label)| ProjectCiView {
+            state: *state,
+            label: (*label).to_owned(),
+        })
+}
+
+fn summary_of(states: &[(PipelineRunState, &'static str)]) -> String {
+    let count = |wanted: &[PipelineRunState]| {
+        states
+            .iter()
+            .filter(|(state, _)| wanted.contains(state))
+            .count()
+    };
+    let mut parts = vec![match states.len() {
+        0 => return "No runs yet".to_owned(),
+        1 => "1 workflow".to_owned(),
+        n => format!("{n} workflows"),
+    }];
+    let failed = count(&[PipelineRunState::Failed]);
+    if failed > 0 {
+        parts.push(format!("{failed} failed"));
+    }
+    let going = count(&[PipelineRunState::Running, PipelineRunState::Queued]);
+    if going > 0 {
+        parts.push(format!("{going} running"));
+    }
+    parts.join(" · ")
+}
+
+fn overview_project_of(dto: OverviewProjectDto) -> PipelineProjectView {
+    let states: Vec<_> = dto
+        .runs
+        .iter()
+        .map(|r| run_state(&r.run.status, r.run.conclusion.as_deref()))
+        .collect();
+    let latest = dto.runs.into_iter().next().map(|r| {
+        let (state, label) = run_state(&r.run.status, r.run.conclusion.as_deref());
+        OverviewRunView {
+            workflow_name: r.workflow_name,
+            title: r.run.title,
+            detail: if r.run.branch.is_empty() {
+                format!("#{}", r.run.number)
+            } else {
+                format!("#{} on {}", r.run.number, r.run.branch)
+            },
+            state,
+            state_label: label.to_owned(),
+        }
+    });
+    PipelineProjectView {
+        project_id: dto.project_id,
+        name: dto.project_name,
+        ci: ci_of(&states),
+        summary: dto.problem.unwrap_or_else(|| summary_of(&states)),
+        latest,
+    }
+}
+
+fn overview_of(dto: OverviewDto) -> PipelinesOverviewView {
+    let mut projects: Vec<_> = dto.projects.into_iter().map(overview_project_of).collect();
+    // Stable, so projects that stand alike keep the computer's order.
+    projects.sort_by_key(|p| p.ci.as_ref().map_or(u8::MAX, |ci| urgency(ci.state)));
+    PipelinesOverviewView {
+        problem: dto.problem,
+        projects,
+    }
+}
+
+/// Puts the overview's state on each project in the list, for its badge.
+pub(crate) fn badge_projects(view: &mut AppView) {
+    let Some(overview) = view.pipelines.overview.as_ref() else {
+        return;
+    };
+    for project in &mut view.projects {
+        project.ci = overview
+            .projects
+            .iter()
+            .find(|p| p.project_id == project.id)
+            .and_then(|p| p.ci.clone());
+    }
+}
+
 fn input_of(dto: InputDto) -> WorkflowInputView {
     WorkflowInputView {
         kind: match dto.kind.as_str() {
@@ -333,22 +464,70 @@ impl Runner {
     }
 
     pub(crate) fn refresh_pipelines(&mut self) {
-        let Some(project) = self.view.selected_project.clone() else {
+        let chosen = self
+            .view
+            .selected_project
+            .clone()
+            .filter(|_| !self.view.pipelines.show_all);
+        let Some(project) = chosen else {
+            self.load_pipeline_overview();
             return;
         };
         self.view.pipelines.loading = self.view.pipelines.status.is_none();
+        let asked_for = project.clone();
         self.call(
             "pipelines.status",
             Some(json!({ "projectId": project })),
-            |view: &mut AppView, dto: StatusDto| {
+            move |view: &mut AppView, dto: StatusDto| {
                 view.pipelines.loading = false;
-                view.pipelines.status = Some(status_of(dto));
+                // A slow answer about a project that is no longer the chosen one is not shown.
+                if view.selected_project.as_deref() == Some(asked_for.as_str()) {
+                    view.pipelines.status = Some(status_of(dto));
+                }
             },
             |view| view.pipelines.loading = false,
         );
         self.refresh_auto_fix();
         self.refresh_prompts();
         self.load_run();
+    }
+
+    pub(crate) fn refresh_project_badges(&mut self) {
+        let tick = self.ticks;
+        self.ticks = self.ticks.wrapping_add(1);
+        if tick.is_multiple_of(BADGES_EVERY_TICKS) {
+            self.load_pipeline_overview();
+        }
+    }
+
+    fn load_pipeline_overview(&mut self) {
+        self.view.pipelines.overview_loading = self.view.pipelines.overview.is_none();
+        self.call_quiet(
+            "pipelines.overview",
+            None,
+            |view: &mut AppView, dto: OverviewDto| {
+                view.pipelines.overview_loading = false;
+                view.pipelines.overview = Some(overview_of(dto));
+                badge_projects(view);
+            },
+            |view, error| {
+                view.pipelines.overview_loading = false;
+                let problem = match error {
+                    None => return,
+                    Some(RpcError::Refused { code, .. }) if code == "unknown-method" => {
+                        OUTDATED_FOR_OVERVIEW.to_owned()
+                    }
+                    Some(error) => error.to_string(),
+                };
+                // A list already on show is kept through a failed refresh.
+                if view.pipelines.overview.is_none() {
+                    view.pipelines.overview = Some(PipelinesOverviewView {
+                        problem: Some(problem),
+                        projects: Vec::new(),
+                    });
+                }
+            },
+        );
     }
 
     fn load_run(&mut self) {
@@ -502,6 +681,26 @@ impl Engine {
                 Runner::refresh_section,
             ),
             MonitorSource::Cloud => r.set_cloud_paused(id, paused),
+        });
+    }
+
+    /// Shows every project at once, or goes back to the chosen one.
+    pub fn pipelines_show_all(&self, show: bool) {
+        self.run(move |r| {
+            r.view.pipelines.show_all = show;
+            r.refresh_section();
+        });
+    }
+
+    /// Chooses a project from the overview or its badge, and shows its workflows.
+    pub fn pipelines_open_project(&self, project_id: String) {
+        self.run(move |r| {
+            r.view.pipelines.show_all = false;
+            let same = r.view.selected_project.as_deref() == Some(project_id.as_str());
+            r.select_project(Some(project_id));
+            if same {
+                r.refresh_section();
+            }
         });
     }
 

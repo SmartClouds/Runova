@@ -407,3 +407,202 @@ async fn dispatch_and_cancel_ask_first() {
         vec![Some(json!({"projectId": "p1", "runId": 100}))]
     );
 }
+
+fn overview() -> Value {
+    json!({"problem": null, "projects": [
+        {"projectId": "p1", "projectName": "Website", "problem": null, "runs": [
+            {"id": 1, "title": "Polish", "branch": "main", "number": 9, "status": "completed",
+             "conclusion": "success", "workflowName": "CI"},
+        ]},
+        {"projectId": "p2", "projectName": "API", "problem": null, "runs": [
+            {"id": 2, "title": "Ship it", "branch": "main", "number": 41, "status": "in_progress",
+             "conclusion": null, "workflowName": "CI"},
+            {"id": 3, "title": "Nightly build", "branch": "", "number": 7, "status": "completed",
+             "conclusion": "failure", "workflowName": "Nightly"},
+            {"id": 4, "title": "Lint", "branch": "main", "number": 12, "status": "completed",
+             "conclusion": "success", "workflowName": "Lint"},
+        ]},
+        {"projectId": "p3", "projectName": "Docs", "problem": null, "runs": []},
+        {"projectId": "p4", "projectName": "Infra", "problem": "HTTP 404: Not Found", "runs": []},
+        {"projectId": "p5", "projectName": "App", "problem": null, "runs": [
+            {"id": 5, "title": "Bump", "branch": "dev", "number": 3, "status": "queued",
+             "conclusion": null, "workflowName": "Release"},
+        ]},
+    ]})
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_project_chosen_pipelines_show_every_project_failures_first() {
+    let world = connected().await;
+    world.computer.answer("pipelines.overview", overview());
+
+    world.engine.open_section(Some(Section::Pipelines));
+    let view = world
+        .until(|v| v.pipelines.overview.is_some(), "the overview")
+        .await;
+
+    let overview = view.pipelines.overview.unwrap();
+    assert_eq!(overview.problem, None);
+    let order: Vec<_> = overview.projects.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(order, ["API", "App", "Website", "Docs", "Infra"]);
+
+    let api = &overview.projects[0];
+    let ci = api.ci.as_ref().unwrap();
+    // A failure outranks a run still going in another workflow.
+    assert_eq!(ci.state, PipelineRunState::Failed);
+    assert_eq!(ci.label, "Failed");
+    assert_eq!(api.summary, "3 workflows · 1 failed · 1 running");
+    let latest = api.latest.as_ref().unwrap();
+    assert_eq!(latest.workflow_name, "CI");
+    assert_eq!(latest.title, "Ship it");
+    assert_eq!(latest.detail, "#41 on main");
+    assert_eq!(latest.state, PipelineRunState::Running);
+
+    assert_eq!(overview.projects[1].ci.as_ref().unwrap().label, "Queued");
+    assert_eq!(overview.projects[2].ci.as_ref().unwrap().label, "Passed");
+    assert_eq!(overview.projects[2].summary, "1 workflow");
+    assert_eq!(overview.projects[3].ci, None);
+    assert_eq!(overview.projects[3].summary, "No runs yet");
+    assert_eq!(overview.projects[4].summary, "HTTP 404: Not Found");
+    assert_eq!(overview.projects[4].latest, None);
+
+    assert_eq!(world.computer.params_of("pipelines.overview")[0], None);
+    assert!(world.computer.params_of("pipelines.status").is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_project_list_carries_each_projects_pipeline_badge() {
+    let world = signed_in().await;
+    world.computer.answer(
+        "projects.list",
+        json!([{"id": "p1", "name": "Website", "tags": []},
+               {"id": "p2", "name": "API", "tags": []},
+               {"id": "p9", "name": "Notes", "tags": []}]),
+    );
+    world.computer.answer("pipelines.overview", overview());
+    world.engine.connect(5);
+    world.until(|v| v.projects.len() == 3, "the projects").await;
+
+    world.engine.open_section(Some(Section::Projects));
+    let view = world
+        .until(|v| v.projects.iter().any(|p| p.ci.is_some()), "the badges")
+        .await;
+
+    let ci = |id: &str| {
+        view.projects
+            .iter()
+            .find(|p| p.id == id)
+            .unwrap()
+            .ci
+            .clone()
+    };
+    assert_eq!(ci("p1").unwrap().state, PipelineRunState::Success);
+    assert_eq!(ci("p2").unwrap().state, PipelineRunState::Failed);
+    assert_eq!(ci("p9"), None);
+    // The badges are a background read, so a failure never lands on the error line.
+    assert_eq!(view.error, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_project_list_asks_for_badges_only_now_and_then() {
+    let world = connected().await;
+    world.computer.answer("pipelines.overview", overview());
+
+    let started = std::time::Instant::now();
+    world.engine.open_section(Some(Section::Projects));
+    world
+        .until(|v| v.pipelines.overview.is_some(), "the first answer")
+        .await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+    // Ticks are at least 20 ms apart in tests, so this bounds how many there were. One read
+    // every fourth tick, plus the first, is the most there may be.
+    let ticks = started.elapsed().as_millis() / 20;
+    let asked = world.computer.params_of("pipelines.overview").len() as u128;
+    assert!(ticks >= 10, "only {ticks} ticks");
+    assert!(
+        asked >= 1 && asked <= 1 + ticks / 4,
+        "asked {asked} times in {ticks} ticks"
+    );
+    assert!(asked < ticks, "asked on every tick");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_computer_too_old_for_the_overview_says_to_update_it_quietly() {
+    let world = connected().await;
+    world.computer.refuse(
+        "pipelines.overview",
+        "unknown-method",
+        "This computer does not know that command.",
+    );
+
+    world.engine.open_section(Some(Section::Pipelines));
+    let view = world
+        .until(|v| v.pipelines.overview.is_some(), "the overview")
+        .await;
+
+    assert_eq!(
+        view.pipelines.overview.unwrap().problem.as_deref(),
+        Some("Update Runova on this computer to see every project's pipelines here.")
+    );
+    assert_eq!(view.error, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_a_project_from_the_overview_shows_its_workflows_and_back_again() {
+    let world = connected().await;
+    world.computer.answer("pipelines.overview", overview());
+    world.computer.answer("pipelines.status", status());
+    world.engine.open_section(Some(Section::Pipelines));
+    world
+        .until(|v| v.pipelines.overview.is_some(), "the overview")
+        .await;
+
+    world.engine.pipelines_open_project("p2".into());
+    let view = world
+        .until(|v| v.pipelines.status.is_some(), "the project")
+        .await;
+    assert_eq!(view.selected_project.as_deref(), Some("p2"));
+    assert!(!view.pipelines.show_all);
+    assert_eq!(
+        world
+            .computer
+            .params_of("pipelines.status")
+            .last()
+            .cloned()
+            .flatten(),
+        Some(json!({"projectId": "p2"}))
+    );
+
+    let before = world.computer.params_of("pipelines.overview").len();
+    world.engine.pipelines_show_all(true);
+    world.until(|v| v.pipelines.show_all, "all projects").await;
+    world
+        .until(
+            |_| world.computer.params_of("pipelines.overview").len() > before,
+            "asked again",
+        )
+        .await;
+    // The chosen project stays chosen for the other tabs.
+    assert_eq!(
+        world.latest().unwrap().selected_project.as_deref(),
+        Some("p2")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn choosing_another_project_drops_the_last_ones_workflows() {
+    let world = on_pipelines().await;
+    world.computer.refuse("pipelines.status", "failed", "Slow");
+
+    world.engine.select_project(Some("p2".into()));
+    let view = world
+        .until(
+            |v| v.selected_project.as_deref() == Some("p2"),
+            "the switch",
+        )
+        .await;
+
+    assert_eq!(view.pipelines.status, None);
+    assert_eq!(view.pipelines.run, None);
+}

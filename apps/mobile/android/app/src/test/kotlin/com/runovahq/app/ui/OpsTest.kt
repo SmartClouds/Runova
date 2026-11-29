@@ -37,12 +37,17 @@ import uniffi.runova_ffi.MonitorSource
 import uniffi.runova_ffi.MonitorState
 import uniffi.runova_ffi.MonitorView
 import uniffi.runova_ffi.MonitoringScreen
+import uniffi.runova_ffi.OverviewRunView
 import uniffi.runova_ffi.PipelineJobView
+import uniffi.runova_ffi.PipelineProjectView
 import uniffi.runova_ffi.PipelineRunDetailView
 import uniffi.runova_ffi.PipelineRunState
 import uniffi.runova_ffi.PipelineRunView
+import uniffi.runova_ffi.PipelinesOverviewView
 import uniffi.runova_ffi.PipelinesScreen
 import uniffi.runova_ffi.PipelinesStatusView
+import uniffi.runova_ffi.ProjectCiView
+import uniffi.runova_ffi.ProjectView
 import uniffi.runova_ffi.Section
 import uniffi.runova_ffi.WorkflowView
 
@@ -92,7 +97,23 @@ private fun pipelines(
     run: PipelineRunDetailView? = null,
     log: JobLogView? = null,
     form: DispatchFormView? = null,
-) = PipelinesScreen(PipelinesStatusView(problem, if (problem == null) workflows else emptyList()), false, run, log, form)
+) = PipelinesScreen(PipelinesStatusView(problem, if (problem == null) workflows else emptyList()), false, run, log, form, null, false, false)
+
+private val overview = PipelinesOverviewView(
+    null,
+    listOf(
+        PipelineProjectView(
+            "p2", "API", ProjectCiView(PipelineRunState.FAILED, "Failed"), "3 workflows · 1 failed · 1 running",
+            OverviewRunView("CI", "Ship it", "#41 on main", PipelineRunState.RUNNING, "Running"),
+        ),
+        PipelineProjectView("p3", "Docs", null, "No runs yet", null),
+    ),
+)
+
+private fun everyProject(overview: PipelinesOverviewView? = null, showAll: Boolean = false) =
+    emptyPipelines.copy(overview = overview, showAll = showAll)
+
+private val website = ProjectView("p1", "Website", emptyList(), false, true, null, null, null)
 
 private val inputs = listOf(
     WorkflowInputView("version", "Which version", true, WorkflowInputKind.TEXT, "", emptyList()),
@@ -286,10 +307,61 @@ class OpsTest {
     }
 
     @Test
-    fun pipelinesNeedAProject() {
-        show(appView(connection = connected), "pipelines")
+    fun withNoProjectChosenPipelinesShowEveryProject() {
+        var opened: String? = null
+        show(
+            appView(connection = connected, pipelines = everyProject(overview)),
+            "pipelines",
+            AppIntents(pipelines = PipelineIntents(openProject = { opened = it })),
+        )
 
-        compose.onNodeWithText("Choose a project").assertExists()
+        compose.onNodeWithText("Failed").assertExists()
+        compose.onNodeWithText("3 workflows · 1 failed · 1 running").assertExists()
+        compose.onNodeWithText("CI: Ship it").assertExists()
+        compose.onNodeWithText("No runs yet").assertExists()
+        // With nothing chosen there is nothing to switch between.
+        compose.onNodeWithText("All projects").assertDoesNotExist()
+        snapshot("pipelines-overview")
+
+        compose.onNodeWithText("API").performClick()
+
+        assertEquals("p2", opened)
+    }
+
+    @Test
+    fun theOverviewSaysWhyItIsEmpty() {
+        val problem = "Update Runova on this computer to see every project's pipelines here."
+        show(appView(connection = connected, pipelines = everyProject(PipelinesOverviewView(problem, emptyList()))), "pipelines")
+
+        compose.onNodeWithText(problem).assertExists()
+    }
+
+    @Test
+    fun aChosenProjectCanSwitchToEveryProjectAndBack() {
+        val asked = mutableListOf<Boolean>()
+        val intents = AppIntents(pipelines = PipelineIntents(showAll = { asked += it }))
+        show(appView(connection = connected, projects = listOf(website), selected = "p1", pipelines = pipelines()), "pipelines", intents)
+
+        compose.onNodeWithText("Website").assertExists()
+        compose.onNodeWithText("All projects").performClick()
+
+        assertEquals(listOf(true), asked)
+    }
+
+    @Test
+    fun everyProjectStaysOnShowWithAProjectChosen() {
+        val asked = mutableListOf<Boolean>()
+        val intents = AppIntents(pipelines = PipelineIntents(showAll = { asked += it }))
+        show(
+            appView(connection = connected, projects = listOf(website), selected = "p1", pipelines = everyProject(overview, showAll = true)),
+            "pipelines",
+            intents,
+        )
+
+        compose.onNodeWithText("API").assertExists()
+        compose.onNodeWithText("Website").performClick()
+
+        assertEquals(listOf(false), asked)
     }
 
     @Test

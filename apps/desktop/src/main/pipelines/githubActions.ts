@@ -30,6 +30,7 @@ import type {
   PipelineConclusion,
   PipelineRunStatus,
   ProjectPipelineStatus,
+  ProjectsLatestRuns,
 } from '../../shared/apiTypes';
 import {
   ghApi,
@@ -329,7 +330,7 @@ export async function fetchDashboardActionsActivity(): Promise<GithubActionsActi
     };
   } catch (error) {
     const message = ghErrorMessage(error);
-    const unauthenticated = /401|403|HTTP 401|Bad credentials|not logged in|auth/i.test(message);
+    const unauthenticated = unauthenticatedError(message);
     return emptyActivity({
       ok: false,
       cliAvailable: true,
@@ -339,6 +340,104 @@ export async function fetchDashboardActionsActivity(): Promise<GithubActionsActi
         : message,
     });
   }
+}
+
+/** Enough of a repo's newest runs to reach the latest one of every workflow it runs often. */
+const LATEST_RUNS_PER_REPO = 30;
+
+function unauthenticatedError(message: string): boolean {
+  return /401|403|HTTP 401|Bad credentials|not logged in|auth/i.test(message);
+}
+
+/** The first run of each workflow in a newest-first list, which is that workflow's latest. */
+function latestPerWorkflow(runs: GhRun[]): GithubWorkflowRunInfo[] {
+  const seen = new Set<number>();
+  const latest: GithubWorkflowRunInfo[] = [];
+  for (const run of runs) {
+    if (seen.has(run.workflow_id)) continue;
+    seen.add(run.workflow_id);
+    latest.push(toWorkflowRun(run));
+  }
+  return latest;
+}
+
+/**
+ * The newest run of every workflow, for each project with a GitHub origin. A repo shared by
+ * several projects is asked once and shown under each of them, and at most `MAX_REPOS` repos
+ * are asked at all.
+ */
+export async function fetchProjectsLatestRuns(): Promise<ProjectsLatestRuns> {
+  if (!(await isGhCliAvailable())) {
+    return {
+      ok: false,
+      cliAvailable: false,
+      authenticated: false,
+      projects: [],
+      error: 'Install the GitHub CLI and sign in to see GitHub Actions.',
+    };
+  }
+
+  const linked: { project: Project; key: string }[] = [];
+  const repos = new Map<string, string>();
+  for (const project of await store.getProjects()) {
+    if (project.archived) continue;
+    const github = await githubRepoForFolder(project.folderPath);
+    if (!github) continue;
+    const key = `${github.owner}/${github.repo}`.toLowerCase();
+    if (!repos.has(key)) {
+      if (repos.size >= MAX_REPOS) continue;
+      repos.set(key, `${github.owner}/${github.repo}`);
+    }
+    linked.push({ project, key });
+  }
+
+  type RepoAnswer = { runs: GithubWorkflowRunInfo[]; error?: string };
+  const answers = new Map<string, RepoAnswer>(
+    await Promise.all(
+      [...repos].map(async ([key, repo]): Promise<[string, RepoAnswer]> => {
+        try {
+          const payload = await ghApi<{ workflow_runs?: GhRun[] }>(
+            `repos/${repo}/actions/runs?per_page=${LATEST_RUNS_PER_REPO}`,
+          );
+          return [key, { runs: latestPerWorkflow(payload.workflow_runs ?? []) }];
+        } catch (error) {
+          return [key, { runs: [], error: ghErrorMessage(error) }];
+        }
+      }),
+    ),
+  );
+
+  const failures = [...answers.values()].flatMap((answer) =>
+    answer.error === undefined ? [] : [answer.error],
+  );
+  if (answers.size > 0 && failures.length === answers.size) {
+    const message = failures[0] ?? '';
+    const unauthenticated = unauthenticatedError(message);
+    return {
+      ok: false,
+      cliAvailable: true,
+      authenticated: !unauthenticated,
+      projects: [],
+      error: unauthenticated
+        ? 'Not signed in to the GitHub CLI. Run "gh auth login" first.'
+        : message,
+    };
+  }
+
+  return {
+    ok: true,
+    cliAvailable: true,
+    authenticated: true,
+    projects: linked.map(({ project, key }) => {
+      const answer = answers.get(key) ?? { runs: [] };
+      return {
+        projectId: project.id,
+        projectName: project.name,
+        runs: answer.runs,
+        ...(answer.error === undefined ? {} : { error: answer.error }),
+      };
+    }),
+  };
 }
 
 /** A workflow's latest runs, newest first. `status` narrows them, e.g. to `success`. */

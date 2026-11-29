@@ -86,6 +86,13 @@ function pipelines(change: Partial<ManagePipelineDeps> = {}): ManagePipelineDeps
         workflows: [workflow],
         runsByWorkflowId: { 7: run },
       }) as never,
+    overview: async () =>
+      ({
+        ok: true,
+        cliAvailable: true,
+        authenticated: true,
+        projects: [{ projectId: 'p1', projectName: 'site', runs: [run] }],
+      }) as never,
     repoOf: async () => 'sam/site',
     details: async () => ({ ok: true, jobs: [job] }) as never,
     jobLog: async () =>
@@ -501,6 +508,59 @@ describe('pipeline methods', () => {
     await expect(
       call('pipelines.status', { projectId: 'p1' }, monitoring(), pipelines({ status })),
     ).resolves.toMatchObject({ problem: "GitHub CLI isn't signed in on this computer." });
+  });
+
+  it('lists every project with the latest run of each workflow', async () => {
+    const result = await call('pipelines.overview', undefined);
+
+    expect(result).toEqual({
+      problem: null,
+      projects: [
+        {
+          projectId: 'p1',
+          projectName: 'site',
+          problem: null,
+          runs: [
+            {
+              id: 100,
+              title: 'Fix it',
+              branch: 'master',
+              number: 12,
+              status: 'in_progress',
+              conclusion: null,
+              workflowName: 'CI',
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('keeps a project whose repo was turned down, with the reason', async () => {
+    const overview = async () => ({
+      ok: true,
+      cliAvailable: true,
+      authenticated: true,
+      projects: [{ projectId: 'p1', projectName: 'site', runs: [], error: 'HTTP 404' }],
+    });
+
+    await expect(
+      call('pipelines.overview', undefined, monitoring(), pipelines({ overview })),
+    ).resolves.toMatchObject({ problem: null, projects: [{ problem: 'HTTP 404', runs: [] }] });
+  });
+
+  it('says when gh is not signed in for the overview', async () => {
+    const overview = async () => ({
+      ok: false,
+      cliAvailable: true,
+      authenticated: false,
+      projects: [],
+      error: 'Not signed in',
+    });
+
+    await expect(
+      call('pipelines.overview', undefined, monitoring(), pipelines({ overview })),
+    ).resolves.toEqual({ problem: "GitHub CLI isn't signed in on this computer.", projects: [] });
   });
 
   it('shows the jobs of a run', async () => {

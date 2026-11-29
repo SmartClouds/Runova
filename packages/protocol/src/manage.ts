@@ -207,6 +207,7 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'monitoring.check': { scope: 'ops', risk: 'write' },
   'monitoring.pause': { scope: 'ops', risk: 'write' },
   'pipelines.status': { scope: 'ops', risk: 'read' },
+  'pipelines.overview': { scope: 'ops', risk: 'read' },
   'pipelines.run': { scope: 'ops', risk: 'read' },
   'pipelines.jobLog': { scope: 'ops', risk: 'read' },
   'pipelines.dispatch': { scope: 'ops', risk: 'danger' },
@@ -524,6 +525,19 @@ export interface ManagePipelineStatus {
       default: string;
       options: string[];
     }[];
+  }[];
+}
+
+/** Each GitHub project's latest run of every workflow, for the phone's overview and project badges. */
+export interface ManagePipelineOverview {
+  problem: string | null;
+  projects: {
+    projectId: string;
+    projectName: string;
+    /** Why this one project's runs could not be read, while the others could. */
+    problem: string | null;
+    /** Newest first. */
+    runs: (ManagePipelineRun & { workflowName: string })[];
   }[];
 }
 

@@ -2,6 +2,7 @@ package com.runovahq.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -136,6 +140,7 @@ fun DeviceShell(
         section == "cloudflare" -> Section.CLOUDFLARE
         section == "monitoring" -> Section.MONITORING
         section == "pipelines" -> Section.PIPELINES
+        section == "projects" -> Section.PROJECTS
         section == "notifications" -> Section.NOTIFICATIONS
         section == "studio" -> Section.STUDIO
         section == "prompts" -> Section.PROMPTS
@@ -261,7 +266,13 @@ private fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) -
         )
         else -> LazyColumn(contentPadding = PaddingValues(16.dp)) {
             items(view.projects, key = { it.id }) { project ->
-                ProjectRow(project) {
+                ProjectRow(
+                    project,
+                    onPipelines = {
+                        intents.pipelines.openProject(project.id)
+                        onTab("pipelines")
+                    },
+                ) {
                     intents.selectProject(project.id)
                     onTab("clis")
                 }
@@ -271,13 +282,27 @@ private fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) -
 }
 
 @Composable
-private fun ProjectRow(project: ProjectView, onClick: () -> Unit) {
+private fun ProjectRow(project: ProjectView, onPipelines: () -> Unit, onClick: () -> Unit) {
     RunovaListRow(
         title = project.name,
         detail = project.tags.joinToString(", ").ifEmpty { null },
         icon = RunovaIcons.Folder,
         iconTone = BadgeTone.Primary,
         onClick = onClick,
+        trailing = project.ci?.let { ci ->
+            {
+                // Its own target, so a glance at a failure is one tap from the runs.
+                RunovaBadge(
+                    ci.label,
+                    runTone(ci.state),
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable(onClickLabel = "Open pipelines", role = Role.Button, onClick = onPipelines)
+                        .semantics { contentDescription = "Pipelines ${ci.label}" },
+                    dot = true,
+                )
+            }
+        },
     )
 }
 

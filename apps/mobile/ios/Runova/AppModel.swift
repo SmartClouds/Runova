@@ -183,7 +183,9 @@ final class AppModel: NSObject, ObservableObject {
                 autoFixRetry: { [weak self] in self?.engine?.autoFixRetry(id: $0) },
                 autoFixCommit: { [weak self] in self?.engine?.autoFixCommit(id: $0) },
                 autoFixDismiss: { [weak self] in self?.engine?.autoFixDismiss(id: $0) },
-                watchAgent: { [weak self] in self?.core?.openTerminal(sessionId: $0) }),
+                watchAgent: { [weak self] in self?.core?.openTerminal(sessionId: $0) },
+                showAll: { [weak self] in self?.engine?.pipelinesShowAll(show: $0) },
+                openProject: { [weak self] in self?.engine?.pipelinesOpenProject(projectId: $0) }),
             account: AccountIntents(
                 setName: { [weak self] in self?.engine?.accountSetName(name: $0) },
                 endSession: { [weak self] in self?.engine?.accountEndSession(id: $0) },

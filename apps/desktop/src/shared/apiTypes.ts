@@ -3671,6 +3671,24 @@ export interface GithubActionsActivity {
   error?: string;
 }
 
+/** One project's newest run of each workflow, newest first. */
+export interface ProjectLatestRuns {
+  projectId: string;
+  projectName: string;
+  runs: GithubWorkflowRunInfo[];
+  /** Set when GitHub turned this project's repo down; the other projects still have their runs. */
+  error?: string;
+}
+
+/** Every GitHub project's latest runs, for the phone's pipelines overview. */
+export interface ProjectsLatestRuns {
+  ok: boolean;
+  cliAvailable: boolean;
+  authenticated: boolean;
+  projects: ProjectLatestRuns[];
+  error?: string;
+}
+
 /**
  * How a self-hosted runner looks right now. `seen` means GitHub would not tell us its live
  * state (an org runner without org admin access), so all we know is that it ran a job lately.

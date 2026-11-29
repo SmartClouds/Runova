@@ -10,7 +10,7 @@ final class TasksTests: XCTestCase {
         systemId: 1, systemName: "Sam's desk", phase: .connected, safetyCode: "483921", direct: true, error: nil)
     private let project = ProjectView(
         id: "p1", name: "Northwind shop", tags: [], pinned: true, hasRepository: true, iconBgColor: nil,
-        iconColor: nil)
+        iconColor: nil, ci: nil)
 
     private func row(_ id: String, _ title: String, _ status: String, _ label: String) -> TaskRowView {
         TaskRowView(id: id, title: title, status: status, statusLabel: label, meta: "P1 · M001 · 1 of 3 criteria")

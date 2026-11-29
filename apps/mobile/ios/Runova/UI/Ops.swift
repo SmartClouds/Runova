@@ -29,6 +29,8 @@ struct PipelineIntents {
     var autoFixCommit: (String) -> Void = { _ in }
     var autoFixDismiss: (String) -> Void = { _ in }
     var watchAgent: (String) -> Void = { _ in }
+    var showAll: (Bool) -> Void = { _ in }
+    var openProject: (String) -> Void = { _ in }
 }
 
 private func monitorBadge(_ state: MonitorState) -> RunovaBadge {
@@ -50,7 +52,7 @@ private func monitorTone(_ state: MonitorState) -> BadgeTone {
     }
 }
 
-private func runTone(_ state: PipelineRunState) -> BadgeTone {
+func runTone(_ state: PipelineRunState) -> BadgeTone {
     switch state {
     case .success: return .success
     case .failed: return .danger
@@ -77,7 +79,7 @@ private func levelTone(_ level: ErrorLevel) -> BadgeTone {
     }
 }
 
-private func runBadge(_ label: String, _ state: PipelineRunState) -> RunovaBadge {
+func runBadge(_ label: String, _ state: PipelineRunState) -> RunovaBadge {
     switch state {
     case .success: return RunovaBadge(text: label, tone: .success, dot: true)
     case .failed: return RunovaBadge(text: label, tone: .danger, dot: true)
@@ -416,14 +418,107 @@ struct PipelinesTab: View {
     let view: AppView
     let intents: PipelineIntents
 
+    private var showAll: Bool { view.selectedProject == nil || view.pipelines.showAll }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let selected = view.selectedProject {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        RunovaChip(
+                            text: "All projects", icon: RunovaIcons.pipelines, tone: showAll ? .primary : .soft
+                        ) { intents.showAll(true) }
+                        RunovaChip(
+                            text: view.projects.first { $0.id == selected }?.name ?? "This project",
+                            icon: RunovaIcons.folder, tone: showAll ? .soft : .primary
+                        ) { intents.showAll(false) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                }
+            }
+            Group {
+                if showAll {
+                    PipelinesOverview(view: view, intents: intents)
+                } else {
+                    ProjectPipelines(view: view, intents: intents)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+private struct PipelinesOverview: View {
+    let view: AppView
+    let intents: PipelineIntents
+
+    var body: some View {
+        if let overview = view.pipelines.overview {
+            if let problem = overview.problem {
+                RunovaEmptyState(icon: RunovaIcons.warning, title: problem, detail: "")
+            } else if overview.projects.isEmpty {
+                RunovaEmptyState(
+                    icon: RunovaIcons.pipelines, title: "No projects on GitHub",
+                    detail: "Projects whose code is on GitHub show their pipelines here.")
+            } else {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(overview.projects, id: \.projectId) { project in
+                            Button {
+                                intents.openProject(project.projectId)
+                            } label: {
+                                ProjectPipelineCard(project: project).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+        } else {
+            LoadingRows()
+        }
+    }
+}
+
+private struct ProjectPipelineCard: View {
+    let project: PipelineProjectView
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        RunovaCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    RunovaIconTile(icon: RunovaIcons.pipelines, tone: project.ci.map { runTone($0.state) } ?? .neutral)
+                    VStack(alignment: .leading, spacing: 0) {
+                        RunovaText(project.name, style: RunovaType.title, maxLines: 1)
+                        RunovaText(project.summary, style: RunovaType.small, color: palette.mutedForeground, maxLines: 2)
+                    }
+                    Spacer(minLength: 0)
+                    if let ci = project.ci { runBadge(ci.label, ci.state) }
+                }
+                if let run = project.latest {
+                    RunovaText("\(run.workflowName): \(run.title)", maxLines: 1)
+                    RunovaText(
+                        "\(run.detail) · \(run.stateLabel)", style: RunovaType.small,
+                        color: palette.mutedForeground, maxLines: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct ProjectPipelines: View {
+    let view: AppView
+    let intents: PipelineIntents
+
     @State private var sheet: FixSheet?
 
     var body: some View {
-        if view.selectedProject == nil {
-            RunovaEmptyState(
-                icon: RunovaIcons.pipelines, title: "Choose a project",
-                detail: "Pick one in Projects to see its pipelines.")
-        } else if let status = view.pipelines.status {
+        if let status = view.pipelines.status {
             if let problem = status.problem {
                 RunovaEmptyState(icon: RunovaIcons.warning, title: problem, detail: "")
             } else if status.workflows.isEmpty {

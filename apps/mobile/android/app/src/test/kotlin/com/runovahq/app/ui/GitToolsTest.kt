@@ -47,7 +47,7 @@ private val SCREENSHOTS = RoborazziOptions(
 )
 
 private val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
-private val project = ProjectView("p1", "Website", emptyList(), true, true, null, null)
+private val project = ProjectView("p1", "Website", emptyList(), true, true, null, null, null)
 
 private fun file(path: String, group: GitGroup, conflict: String? = null) =
     GitFileView(path, null, group, "M", conflict, 3u, 1u, false)

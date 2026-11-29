@@ -2,6 +2,7 @@ package com.runovahq.app.ui
 
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,8 @@ import uniffi.runova_ffi.ConnectionView
 import uniffi.runova_ffi.CursorView
 import uniffi.runova_ffi.FrameView
 import uniffi.runova_ffi.LineView
+import uniffi.runova_ffi.PipelineRunState
+import uniffi.runova_ffi.ProjectCiView
 import uniffi.runova_ffi.ProjectView
 import uniffi.runova_ffi.RunView
 import uniffi.runova_ffi.Section
@@ -39,7 +42,7 @@ private val SCREENSHOTS = RoborazziOptions(
 )
 
 private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
-private val project = ProjectView("p1", "Website", listOf("web"), true, true, null, null)
+private val project = ProjectView("p1", "Website", listOf("web"), true, true, null, null, null)
 private val claude = TerminalItem("t1", "Claude", "p1", "claude", AgentState.NEEDS_INPUT, 5)
 private val shell = TerminalItem("t2", "Terminal", null, null, null, 6)
 
@@ -151,6 +154,35 @@ class DeviceTest {
 
         assertEquals("p1", selected)
         assertEquals("clis", tab)
+    }
+
+    @Test
+    fun aProjectsPipelineBadgeOpensItsPipelines() {
+        var opened: String? = null
+        var selected: String? = null
+        var tab = ""
+        val sections = mutableListOf<Section?>()
+        val failing = project.copy(ci = ProjectCiView(PipelineRunState.FAILED, "Failed"))
+        show(
+            appView(connection = connected, projects = listOf(failing)),
+            tab = "projects",
+            intents = AppIntents(
+                selectProject = { selected = it },
+                openSection = { sections += it },
+                pipelines = PipelineIntents(openProject = { opened = it }),
+            ),
+            onTab = { tab = it },
+        )
+
+        compose.onNodeWithContentDescription("Pipelines Failed").performClick()
+
+        assertEquals("p1", opened)
+        assertEquals("pipelines", tab)
+        // The badge is its own target; the row behind it does not open the project's CLIs.
+        assertEquals(null, selected)
+        // The list keeps its badges fresh while it is on show.
+        assertEquals(listOf<Section?>(Section.PROJECTS), sections)
+        snapshot("projects-badges")
     }
 
     @Test

@@ -209,9 +209,37 @@ final class DeviceTests: XCTestCase {
             canCancel: true)
         let status = PipelinesStatusView(
             problem: nil, workflows: [WorkflowView(id: 7, name: "CI", canDispatch: true, run: run, inputs: [])])
-        let pipelines = PipelinesScreen(status: status, loading: false, run: nil, log: nil, dispatchForm: nil)
+        let pipelines = PipelinesScreen(
+            status: status, loading: false, run: nil, log: nil, dispatchForm: nil, overview: nil,
+            overviewLoading: false, showAll: false)
         try renderSnapshot(
             fixtureView(connection: connected, selected: "p1", pipelines: pipelines), "pipelines", tab: "pipelines")
+    }
+
+    func testPipelinesOverview() throws {
+        let overview = PipelinesOverviewView(
+            problem: nil,
+            projects: [
+                PipelineProjectView(
+                    projectId: "p2", name: "API", ci: ProjectCiView(state: .failed, label: "Failed"),
+                    summary: "3 workflows · 1 failed · 1 running",
+                    latest: OverviewRunView(
+                        workflowName: "CI", title: "Ship it", detail: "#41 on main", state: .running,
+                        stateLabel: "Running")),
+                PipelineProjectView(projectId: "p3", name: "Docs", ci: nil, summary: "No runs yet", latest: nil),
+            ])
+        let pipelines = PipelinesScreen(
+            status: nil, loading: false, run: nil, log: nil, dispatchForm: nil, overview: overview,
+            overviewLoading: false, showAll: false)
+        try renderSnapshot(
+            fixtureView(connection: connected, pipelines: pipelines), "pipelines-overview", tab: "pipelines")
+    }
+
+    func testProjectBadges() throws {
+        let project = ProjectView(
+            id: "p1", name: "Website", tags: ["web"], pinned: true, hasRepository: true, iconBgColor: nil,
+            iconColor: nil, ci: ProjectCiView(state: .failed, label: "Failed"))
+        try renderSnapshot(fixtureView(connection: connected, projects: [project]), "projects-badges", tab: "projects")
     }
 
     func testAccount() throws {
@@ -265,7 +293,9 @@ func fixtureView(
     monitoring: MonitoringScreen = MonitoringScreen(local: [], cloud: [], loading: false, localNote: nil, open: nil),
     errors: ErrorsScreen = ErrorsScreen(
         open: false, loading: false, issues: [], note: nil, problems: [], cutNote: nil, detail: nil),
-    pipelines: PipelinesScreen = PipelinesScreen(status: nil, loading: false, run: nil, log: nil, dispatchForm: nil),
+    pipelines: PipelinesScreen = PipelinesScreen(
+        status: nil, loading: false, run: nil, log: nil, dispatchForm: nil, overview: nil, overviewLoading: false,
+        showAll: false),
     account: AccountScreen = AccountScreen(
         profile: nil, loading: false, sessions: [], activity: [], teams: [], invitations: [], team: nil, stepUp: nil),
     notifications: NotificationsScreen = NotificationsScreen(

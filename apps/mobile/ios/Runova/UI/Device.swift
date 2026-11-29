@@ -65,6 +65,7 @@ struct DeviceShell: View {
         case "cloudflare": return .cloudflare
         case "monitoring": return .monitoring
         case "pipelines": return .pipelines
+        case "projects": return .projects
         case "notifications": return .notifications
         case "studio": return .studio
         case "prompts": return .prompts
@@ -275,6 +276,21 @@ private struct ProjectsScreen: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .overlay(alignment: .trailing) {
+                            // Its own target, so a glance at a failure is one tap from the runs.
+                            if let ci = project.ci {
+                                Button {
+                                    intents.pipelines.openProject(project.id)
+                                    tab = "pipelines"
+                                } label: {
+                                    runBadge(ci.label, ci.state)
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.trailing, 16)
+                                .accessibilityLabel("Pipelines \(ci.label)")
+                                .accessibilityHint("Opens this project's pipelines")
+                            }
+                        }
                     }
                 }
                 .padding(16)

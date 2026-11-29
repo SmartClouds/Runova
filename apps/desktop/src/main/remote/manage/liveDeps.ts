@@ -22,6 +22,7 @@ import {
   cancelWorkflowRun,
   dispatchWorkflow,
   fetchJobLog,
+  fetchProjectsLatestRuns,
   fetchRunDetails,
   fetchWorkflowRefs,
   githubRepoForFolder,
@@ -41,7 +42,11 @@ import { liveDeploy, liveTraffic } from './liveDeploy';
 import { liveGit } from './liveGit';
 import { liveTasks } from './liveTasks';
 import type { ManageMethodDeps } from './methods';
+import { reuseFor } from './reuseFor';
 import { statusFeed } from './statusFeed';
+
+/** One `gh api` call per repo, so phones polling the overview share an answer this long. */
+const OVERVIEW_REUSE_MS = 15_000;
 
 async function listTerminals(): Promise<ManageTerminal[]> {
   const { sessions } = await terminalUsage();
@@ -140,6 +145,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
   },
   pipelines: {
     status: refreshProjectPipelineStatus,
+    overview: reuseFor(OVERVIEW_REUSE_MS, fetchProjectsLatestRuns),
     repoOf: async (projectId) => {
       const project = (await store.getProjects()).find((one) => one.id === projectId);
       const repo = project ? await githubRepoForFolder(project.folderPath) : null;

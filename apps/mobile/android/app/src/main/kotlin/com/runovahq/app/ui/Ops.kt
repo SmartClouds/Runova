@@ -1,6 +1,8 @@
 package com.runovahq.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.runovahq.app.design.BadgeTone
 import com.runovahq.app.design.ButtonKind
@@ -61,6 +64,7 @@ import uniffi.runova_ffi.WorkflowInputKind
 import uniffi.runova_ffi.MonitorSource
 import uniffi.runova_ffi.MonitorState
 import uniffi.runova_ffi.MonitorView
+import uniffi.runova_ffi.PipelineProjectView
 import uniffi.runova_ffi.PipelineRunDetailView
 import uniffi.runova_ffi.PipelineRunState
 import uniffi.runova_ffi.PipelinesStatusView
@@ -95,6 +99,8 @@ data class PipelineIntents(
     val autoFixCommit: (String) -> Unit = {},
     val autoFixDismiss: (String) -> Unit = {},
     val watchAgent: (String) -> Unit = {},
+    val showAll: (Boolean) -> Unit = {},
+    val openProject: (String) -> Unit = {},
 )
 
 private fun monitorBadge(state: MonitorState) = when (state) {
@@ -112,7 +118,7 @@ private fun levelTone(level: ErrorLevel) = when (level) {
     ErrorLevel.DEBUG -> BadgeTone.Neutral
 }
 
-private fun runTone(state: PipelineRunState) = when (state) {
+internal fun runTone(state: PipelineRunState) = when (state) {
     PipelineRunState.SUCCESS -> BadgeTone.Success
     PipelineRunState.FAILED -> BadgeTone.Danger
     PipelineRunState.RUNNING -> BadgeTone.Primary
@@ -403,13 +409,87 @@ fun PipelineOverlay(view: AppView, intents: PipelineIntents): Boolean {
 
 @Composable
 fun PipelinesTab(view: AppView, intents: PipelineIntents) {
+    val selected = view.selectedProject
+    val showAll = selected == null || view.pipelines.showAll
+    Column(Modifier.fillMaxSize()) {
+        if (selected != null) {
+            val name = view.projects.firstOrNull { it.id == selected }?.name ?: "This project"
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ScopeChip("All projects", RunovaIcons.Pipelines, showAll) { intents.showAll(true) }
+                ScopeChip(name, RunovaIcons.Folder, !showAll) { intents.showAll(false) }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (showAll) PipelinesOverview(view, intents) else ProjectPipelines(view, intents)
+        }
+    }
+}
+
+@Composable
+private fun ScopeChip(text: String, icon: String, on: Boolean, onClick: () -> Unit) {
+    RunovaChip(text, onClick, icon = icon, tone = if (on) ChipTone.Primary else ChipTone.Soft)
+}
+
+@Composable
+private fun PipelinesOverview(view: AppView, intents: PipelineIntents) {
+    val overview = view.pipelines.overview
+    when {
+        overview == null -> LoadingRows()
+        overview.problem != null -> RunovaEmptyState(RunovaIcons.Warning, overview.problem!!, "")
+        overview.projects.isEmpty() -> RunovaEmptyState(
+            RunovaIcons.Pipelines,
+            "No projects on GitHub",
+            "Projects whose code is on GitHub show their pipelines here.",
+        )
+        else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(overview.projects, key = { it.projectId }) { project ->
+                ProjectPipelineCard(project) { intents.openProject(project.projectId) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectPipelineCard(project: PipelineProjectView, onClick: () -> Unit) {
+    val colors = RunovaTheme.colors
+    val ci = project.ci
+    RunovaCard(
+        Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RunovaIconTile(RunovaIcons.Pipelines, ci?.let { runTone(it.state) } ?: BadgeTone.Neutral)
+                Column(Modifier.weight(1f)) {
+                    RunovaText(project.name, style = RunovaType.title, maxLines = 1)
+                    RunovaText(project.summary, style = RunovaType.small, color = colors.mutedForeground, maxLines = 2)
+                }
+                ci?.let { RunovaBadge(it.label, runTone(it.state), dot = true) }
+            }
+            project.latest?.let { run ->
+                RunovaText(
+                    "${run.workflowName}: ${run.title}",
+                    style = RunovaType.body,
+                    maxLines = 1,
+                )
+                RunovaText(
+                    "${run.detail} · ${run.stateLabel}",
+                    style = RunovaType.small,
+                    color = colors.mutedForeground,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectPipelines(view: AppView, intents: PipelineIntents) {
     val status = view.pipelines.status
     when {
-        view.selectedProject == null -> RunovaEmptyState(
-            RunovaIcons.Pipelines,
-            "Choose a project",
-            "Pick one in Projects to see its pipelines.",
-        )
         status == null -> LoadingRows()
         status.problem != null -> RunovaEmptyState(RunovaIcons.Warning, status.problem!!, "")
         status.workflows.isEmpty() -> RunovaEmptyState(

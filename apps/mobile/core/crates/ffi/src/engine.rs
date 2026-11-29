@@ -592,6 +592,7 @@ impl Runner {
             Some(Section::Cloudflare) => self.refresh_cloudflare(),
             Some(Section::Monitoring) => self.refresh_monitoring(),
             Some(Section::Pipelines) => self.refresh_pipelines(),
+            Some(Section::Projects) => self.refresh_project_badges(),
             Some(Section::Account) => self.refresh_account(),
             Some(Section::Notifications) => self.refresh_notifications(),
             Some(Section::Studio) => self.refresh_studio(),
@@ -640,6 +641,45 @@ impl Runner {
                         failed(view);
                         view.error = Some(error.to_string());
                     }
+                }
+            });
+            let _ = done.send(Done::Apply { attempt, apply });
+        });
+    }
+
+    /// Like `call`, for work the user did not ask for: a failure goes to `failed` with the
+    /// reason, or `None` when the link ended, and never to the error line.
+    pub(crate) fn call_quiet<T, Ok, Failed>(
+        &mut self,
+        method: &'static str,
+        params: Option<Value>,
+        ok: Ok,
+        failed: Failed,
+    ) where
+        T: DeserializeOwned + Send + 'static,
+        Ok: FnOnce(&mut AppView, T) + Send + 'static,
+        Failed: FnOnce(&mut AppView, Option<RpcError>) + Send + 'static,
+    {
+        let Some(client) = self.client() else {
+            failed(&mut self.view, None);
+            return;
+        };
+        let attempt = self.attempt;
+        let done = self.done_tx.clone();
+        tokio::spawn(async move {
+            let outcome = client.call(method, params).await;
+            let apply: Apply = Box::new(move |view| {
+                match outcome.map(|value| serde_json::from_value::<T>(value)) {
+                    Ok(Ok(value)) => ok(view, value),
+                    Ok(Err(_)) => failed(
+                        view,
+                        Some(RpcError::Refused {
+                            code: "unreadable".to_owned(),
+                            message: UNREADABLE.to_owned(),
+                        }),
+                    ),
+                    Err(RpcError::Closed) => failed(view, None),
+                    Err(error) => failed(view, Some(error)),
                 }
             });
             let _ = done.send(Done::Apply { attempt, apply });
@@ -942,6 +982,7 @@ impl Runner {
                                 has_repository: p.has_repository,
                                 icon_bg_color: p.icon_bg_color,
                                 icon_color: p.icon_color,
+                                ci: None,
                             })
                             .collect()
                     })
@@ -1033,7 +1074,10 @@ impl Runner {
             Done::Projects { attempt, result } if attempt == self.attempt => {
                 self.view.projects_loading = false;
                 match result {
-                    Ok(projects) => self.view.projects = projects,
+                    Ok(projects) => {
+                        self.view.projects = projects;
+                        crate::ops::badge_projects(&mut self.view);
+                    }
                     Err(message) => self.view.error = Some(message),
                 }
             }
