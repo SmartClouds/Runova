@@ -17,12 +17,15 @@ import {
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SegmentedChoice } from '../fields';
+import { GuardPhrase } from './GuardPhrase';
 import { GuidedFix } from './GuidedFix';
 
 /**
  * Turning the tunnel off. SSH opens to everyone again, and ports 80 and 443 either open to
  * everyone or stay for the IP lock to take over. cloudflared stops once that change is kept;
- * then the names point straight at the server again and the tunnel goes at Cloudflare.
+ * then the names point straight at the server again and the tunnel goes at Cloudflare. With SSH
+ * closed the change comes over the core domain, so the server's SSH check asks for its phrase and
+ * the password again.
  */
 
 type After = 'open' | 'lock';
@@ -47,10 +50,14 @@ export function TunnelOffDialog({
   const [loadError, setLoadError] = useState<unknown>(null);
   const [applyError, setApplyError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [phrase, setPhrase] = useState('');
+  const [password, setPassword] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setApplyError(null);
+    setPhrase('');
+    setPassword('');
   }, [open]);
 
   useEffect(() => {
@@ -74,6 +81,7 @@ export function TunnelOffDialog({
       const result = await window.runova.cloudflareTunnel.turnOff({
         serverId,
         reopenWeb: after === 'open',
+        ...(needsPhrase ? { overrideConfirmation: phrase, password } : {}),
       });
       onApplied(result.changeSet, pointBack);
     } catch (error) {
@@ -84,6 +92,10 @@ export function TunnelOffDialog({
   }
 
   const commands = preview?.firewall?.commands ?? [];
+  const guard = preview?.firewall?.guard;
+  const needsPhrase = guard?.blocked === true;
+  const ready =
+    !busy && !!preview && (!needsPhrase || (phrase.trim().length > 0 && password.length > 0));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
@@ -145,6 +157,17 @@ export function TunnelOffDialog({
               )}
             </section>
           )}
+          {needsPhrase && (
+            <GuardPhrase
+              id={id}
+              message={`${guard?.reasons.join(' ') ?? ''} Type the phrase to go ahead.`.trim()}
+              confirmationPhrase={guard?.confirmationPhrase}
+              phrase={phrase}
+              password={password}
+              onPhrase={setPhrase}
+              onPassword={setPassword}
+            />
+          )}
           {applyError ? <GuidedFix error={applyError} /> : null}
         </div>
         <DialogFooter>
@@ -154,7 +177,7 @@ export function TunnelOffDialog({
           <Button
             type="button"
             variant="destructive"
-            disabled={busy || !preview}
+            disabled={!ready}
             onClick={() => void apply()}
           >
             {busy && <Spinner className="h-3.5 w-3.5 motion-safe:animate-spin" />}

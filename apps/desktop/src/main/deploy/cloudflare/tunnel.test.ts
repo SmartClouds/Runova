@@ -7,7 +7,10 @@ import {
   tunnelIdOf,
 } from '../../../shared/deploy/testing/fakeCloudflareTunnelCore';
 import { FAKE_CORE_PASSWORD, FakeCore } from '../../../shared/deploy/testing/fakeCore';
-import { FAKE_GUARD_PHRASE } from '../../../shared/deploy/testing/fakeFirewall';
+import {
+  FAKE_GUARD_PHRASE,
+  FAKE_UNKNOWN_PHRASE,
+} from '../../../shared/deploy/testing/fakeFirewall';
 import { CoreLinks } from '../live/coreLinks';
 import { fakeLiveHubs } from '../testing/fakeLiveHub';
 import { overCoreDomain } from '../testing/overCoreDomain';
@@ -106,6 +109,8 @@ async function setup(
   let route: SshRoute | undefined;
   const reset = vi.fn();
   const sshConnection: { value: string | undefined } = { value: PUBLIC_SSH };
+  /** No SSH connection gets in, as with SSH closed to everyone. */
+  const sshDown = { value: false };
   const lasting: Pick<CoreLinks, 'call'> = options.linkOverCoreDomain
     ? { call: (serverId, work) => ssh.call(serverId, (hub) => work(overCoreDomain(hub))) }
     : ssh;
@@ -115,7 +120,9 @@ async function setup(
     roles: () => core.roles,
     // The call rides the SSH connection the value was read on, never the lasting link.
     onLinkConnection: (serverId, work) =>
-      work(sshConnection.value, (call) => ssh.call(serverId, call)),
+      sshDown.value
+        ? Promise.reject(new Error('connect ETIMEDOUT 203.0.113.10:22'))
+        : work(sshConnection.value, (call) => ssh.call(serverId, call)),
     serverName: async () => 'prod',
     addresses: async () => ({ ipv4: ['203.0.113.10'], ipv6: [] }),
     tunnelSsh: {
@@ -143,6 +150,7 @@ async function setup(
     lasting,
     reset,
     sshConnection,
+    sshDown,
     kept: () => kept,
     route: () => route,
     ...harness,
@@ -435,6 +443,71 @@ describe('CloudflareTunnelOps', () => {
 
     expect(applied.changeSet?.state).toBe('awaitingConfirmation');
     expect(core.stepUpUntil).toBeGreaterThan(Date.now());
+  });
+
+  /** Closes SSH to everyone and keeps it; from then on no SSH connection gets in. */
+  async function closeSsh(ops: CloudflareTunnelOps, core: FakeCore, sshDown: { value: boolean }) {
+    await ops.setUp({ serverId: 'srv-1', cloudflareAccountId: CF_ACCOUNT_ID, sshHostname: null });
+    await confirm(core, (await ops.closePorts('srv-1')).changeSet?.id ?? '');
+    const closed = await ops.applySsh({
+      serverId: 'srv-1',
+      mode: 'closed',
+      password: FAKE_CORE_PASSWORD,
+      overrideConfirmation: FAKE_GUARD_PHRASE,
+    });
+    await confirm(core, closed.changeSet?.id ?? '');
+    expect((await ops.status('srv-1')).sshMode).toBe('closed');
+    core.stepUpUntil = 0;
+    sshDown.value = true;
+  }
+
+  it('opens SSH again from Closed over the core domain, with the phrase and a step-up', async () => {
+    const { ops, core, sshDown } = await setup();
+    await closeSsh(ops, core, sshDown);
+
+    const preview = await ops.previewSsh({ serverId: 'srv-1', mode: 'open' });
+    await expect(ops.applySsh({ serverId: 'srv-1', mode: 'open' })).rejects.toThrow(
+      /could not tell which SSH connection.*apply without the ssh check/,
+    );
+    const opened = await ops.applySsh({
+      serverId: 'srv-1',
+      mode: 'open',
+      overrideConfirmation: FAKE_UNKNOWN_PHRASE,
+      password: FAKE_CORE_PASSWORD,
+    });
+
+    expect(preview.firewall?.guard).toMatchObject({
+      blocked: true,
+      confirmationPhrase: FAKE_UNKNOWN_PHRASE,
+    });
+    expect(opened.changeSet?.state).toBe('awaitingConfirmation');
+    expect(core.firewall.rules.some((rule) => rule.port === 22 && !rule.source)).toBe(true);
+  });
+
+  it('turns the tunnel off from Closed over the core domain, with the phrase and a step-up', async () => {
+    const { ops, core, sshDown } = await setup();
+    await closeSsh(ops, core, sshDown);
+
+    const preview = await ops.previewOff({ serverId: 'srv-1', reopenWeb: true });
+    const off = await ops.turnOff({
+      serverId: 'srv-1',
+      reopenWeb: true,
+      overrideConfirmation: FAKE_UNKNOWN_PHRASE,
+      password: FAKE_CORE_PASSWORD,
+    });
+
+    expect(preview.firewall?.guard.blocked).toBe(true);
+    expect(off.changeSet?.state).toBe('awaitingConfirmation');
+    expect(core.firewall.rules.some((rule) => rule.port === 80)).toBe(true);
+  });
+
+  it('still tries SSH for a change that is not made from Closed', async () => {
+    const { ops, core, sshDown } = await setup();
+    await ops.setUp({ serverId: 'srv-1', cloudflareAccountId: CF_ACCOUNT_ID, sshHostname: null });
+    sshDown.value = true;
+
+    await expect(ops.closePorts('srv-1')).rejects.toThrow(/ETIMEDOUT/);
+    expect(core.firewall.pending).toBeUndefined();
   });
 
   it('asks for the guard’s phrase before closing SSH, and passes a refused code on', async () => {

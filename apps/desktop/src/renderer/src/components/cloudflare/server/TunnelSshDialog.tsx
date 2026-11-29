@@ -6,7 +6,7 @@ import type {
   TunnelSshMode,
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { useEffect, useId, useState } from 'react';
-import { CircleCheck, CircleX, ExternalLink, Spinner, TriangleAlert } from '@/components/icons';
+import { CircleCheck, CircleX, ExternalLink, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,9 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { GuardPhrase } from './GuardPhrase';
 import { GuidedFix } from './GuidedFix';
 
 /**
@@ -26,6 +25,7 @@ import { GuidedFix } from './GuidedFix';
  * only and Mesh are applied over that route, and only after a test connection over it got in, so
  * the server's lockout check sees the way in that stays. Closed is the Owner's: it goes over the
  * core domain with the check's phrase and the password again, since no SSH remains to check.
+ * Opening SSH again from Closed goes the same way, for the same reason.
  */
 
 /** Cloudflare's guide for the Cloudflare One Client on a computer. */
@@ -178,7 +178,7 @@ export function TunnelSshDialog({
       const result = await window.runova.cloudflareTunnel.applySsh({
         serverId,
         mode,
-        ...(mode === 'closed' ? { overrideConfirmation: phrase, password } : {}),
+        ...(needsPhrase ? { overrideConfirmation: phrase, password } : {}),
       });
       onApplied(result.changeSet);
     } catch (error) {
@@ -190,14 +190,17 @@ export function TunnelSshDialog({
 
   const routed = mode === 'cloudflare' || mode === 'mesh';
   const commands = preview?.firewall?.commands ?? [];
-  const confirmationPhrase = preview?.firewall?.guard.confirmationPhrase;
+  const guard = preview?.firewall?.guard;
+  // Cloudflare only and Mesh are judged again over their own route once it is switched to, so
+  // only Closed, and Open while no SSH gets in (from Closed), take the phrase here.
+  const needsPhrase = mode === 'closed' || (mode === 'open' && guard?.blocked === true);
   const ready =
     !!preview &&
     !busy &&
     !unavailable(mode) &&
     (mode !== status.sshMode || commands.length > 0) &&
     (!routed || probe?.ok === true) &&
-    (mode !== 'closed' || (phrase.trim().length > 0 && password.length > 0));
+    (!needsPhrase || (phrase.trim().length > 0 && password.length > 0));
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
@@ -360,35 +363,20 @@ export function TunnelSshDialog({
               )
             )}
 
-            {mode === 'closed' && preview && (
-              <div className="space-y-2 rounded-xl bg-destructive/[0.05] px-3 py-2.5 ring-1 ring-inset ring-destructive/20">
-                <p className="flex items-start gap-2 text-xs text-destructive">
-                  <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" />
-                  No SSH connection will reach this server. Type the phrase to go ahead.
-                </p>
-                <Label htmlFor={`${id}-phrase`} className="text-xs text-muted-foreground">
-                  Type <span className="font-mono text-foreground">{confirmationPhrase}</span>
-                </Label>
-                <Input
-                  id={`${id}-phrase`}
-                  value={phrase}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => setPhrase(event.target.value)}
-                  className="h-8 font-mono text-xs"
-                />
-                <Label htmlFor={`${id}-password`} className="text-xs text-muted-foreground">
-                  Your password on the server core
-                </Label>
-                <Input
-                  id={`${id}-password`}
-                  type="password"
-                  value={password}
-                  autoComplete="current-password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="h-8 text-xs"
-                />
-              </div>
+            {needsPhrase && preview && (
+              <GuardPhrase
+                id={id}
+                message={
+                  mode === 'closed'
+                    ? 'No SSH connection will reach this server. Type the phrase to go ahead.'
+                    : `No SSH connection gets in now, so this goes over the core domain. ${guard?.reasons.join(' ') ?? ''}`.trim()
+                }
+                confirmationPhrase={guard?.confirmationPhrase}
+                phrase={phrase}
+                password={password}
+                onPhrase={setPhrase}
+                onPassword={setPassword}
+              />
             )}
             {applyError ? <GuidedFix error={applyError} /> : null}
           </div>

@@ -2,6 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import type { SshRoute } from '../../shared/apiTypes';
 import type {
   CloudflareTunnelBreakGlassInput,
+  CloudflareTunnelGuardConsent,
   CloudflareTunnelOffInput,
   CloudflareTunnelSetupInput,
   CloudflareTunnelSshInput,
@@ -119,11 +120,26 @@ export function sshInput(value: unknown): CloudflareTunnelSshInput {
   };
 }
 
+/** The guard's phrase and the step-up, each only when given. */
+export function consentInput(value: unknown): CloudflareTunnelGuardConsent {
+  if (value === undefined || value === null) return {};
+  const input = object(value, 'the phrase and password');
+  const overrideConfirmation = optionalText(input.overrideConfirmation, 'the phrase');
+  const password = optionalText(input.password, 'a password');
+  const totpCode = optionalText(input.totpCode, 'a code');
+  return {
+    ...(overrideConfirmation ? { overrideConfirmation } : {}),
+    ...(password ? { password } : {}),
+    ...(totpCode ? { totpCode } : {}),
+  };
+}
+
 function offInput(value: unknown): CloudflareTunnelOffInput {
   const input = object(value, 'how to turn the tunnel off');
   return {
     serverId: serverId(input.serverId),
     reopenWeb: flag(input.reopenWeb, 'Say whether ports 80 and 443 open to everyone again.'),
+    ...consentInput(input),
   };
 }
 
@@ -173,7 +189,9 @@ export function registerCloudflareTunnelHandlers({
   handle(IPC.cloudflareTunnel.plan, (id) => ops.plan(serverId(id)));
   handle(IPC.cloudflareTunnel.setUp, (input) => ops.setUp(setupInput(input)));
   handle(IPC.cloudflareTunnel.route, (id) => ops.route(serverId(id)));
-  handle(IPC.cloudflareTunnel.closePorts, (id) => ops.closePorts(serverId(id)));
+  handle(IPC.cloudflareTunnel.closePorts, (id, consent) =>
+    ops.closePorts(serverId(id), consentInput(consent)),
+  );
   handle(IPC.cloudflareTunnel.previewSsh, (input) => ops.previewSsh(sshInput(input)));
   handle(IPC.cloudflareTunnel.probeSsh, (id, which) => ops.probeSsh(serverId(id), route(which)));
   handle(IPC.cloudflareTunnel.applySsh, (input) => ops.applySsh(sshInput(input)));

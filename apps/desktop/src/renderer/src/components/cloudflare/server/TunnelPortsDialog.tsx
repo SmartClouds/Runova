@@ -1,6 +1,6 @@
 import type { CloudflareTunnelPlan } from '@shared/cloudflareTypes';
 import type { FirewallChangeSetInfo } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CircleInfo, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,12 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { GuardPhrase } from './GuardPhrase';
 import { GuidedFix } from './GuidedFix';
 
 /**
  * Closing ports 80 and 443 once the tunnel is connected, on its own: after a setup that stopped
  * before this step, or when a rule opened them again. The exact commands first, then the change
- * set the countdown banner keeps.
+ * set the countdown banner keeps. With SSH closed the change comes over the core domain, so the
+ * server's SSH check asks for its phrase and the password again.
  */
 export function TunnelPortsDialog({
   open,
@@ -32,7 +34,10 @@ export function TunnelPortsDialog({
   onOpenChange: (open: boolean) => void;
   onApplied: (change: FirewallChangeSetInfo | undefined) => void;
 }): React.JSX.Element {
+  const id = useId();
   const [plan, setPlan] = useState<CloudflareTunnelPlan | null>(null);
+  const [phrase, setPhrase] = useState('');
+  const [password, setPassword] = useState('');
   const [loadError, setLoadError] = useState<unknown>(null);
   const [applyError, setApplyError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +48,8 @@ export function TunnelPortsDialog({
     setPlan(null);
     setLoadError(null);
     setApplyError(null);
+    setPhrase('');
+    setPassword('');
     window.runova.cloudflareTunnel
       .plan(serverId)
       .then((result) => current && setPlan(result))
@@ -56,7 +63,12 @@ export function TunnelPortsDialog({
     setBusy(true);
     setApplyError(null);
     try {
-      const result = await window.runova.cloudflareTunnel.closePorts(serverId);
+      const result = needsPhrase
+        ? await window.runova.cloudflareTunnel.closePorts(serverId, {
+            overrideConfirmation: phrase,
+            password,
+          })
+        : await window.runova.cloudflareTunnel.closePorts(serverId);
       onApplied(result.changeSet);
     } catch (error) {
       setApplyError(error);
@@ -66,6 +78,10 @@ export function TunnelPortsDialog({
   }
 
   const commands = plan?.ports.firewall?.commands ?? [];
+  const guard = plan?.ports.firewall?.guard;
+  const needsPhrase = guard?.blocked === true;
+  const ready =
+    !busy && !!plan && (!needsPhrase || (phrase.trim().length > 0 && password.length > 0));
   const unrouted = plan?.domains.filter((domain) => !domain.routed) ?? [];
 
   return (
@@ -109,13 +125,24 @@ export function TunnelPortsDialog({
               ))}
             </>
           )}
+          {needsPhrase && (
+            <GuardPhrase
+              id={id}
+              message={`${guard?.reasons.join(' ') ?? ''} Type the phrase to go ahead.`.trim()}
+              confirmationPhrase={guard?.confirmationPhrase}
+              phrase={phrase}
+              password={password}
+              onPhrase={setPhrase}
+              onPassword={setPassword}
+            />
+          )}
           {applyError ? <GuidedFix error={applyError} /> : null}
         </div>
         <DialogFooter>
           <Button type="button" variant="soft" disabled={busy} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" disabled={busy || !plan} onClick={() => void apply()}>
+          <Button type="button" disabled={!ready} onClick={() => void apply()}>
             {busy && <Spinner className="h-3.5 w-3.5 motion-safe:animate-spin" />}
             Close the ports
           </Button>

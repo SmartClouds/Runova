@@ -343,6 +343,8 @@ To set it up:
 
 Each SSH change is applied over the way in that will remain, so the server's lockout check proves you can still get in that way.
 
+With SSH closed, every later change (opening SSH again, closing ports that opened again, turning the tunnel off) also goes through the core domain. The server cannot see an SSH connection then, so its lockout check asks for the phrase **apply without the ssh check** and your password before it applies anything. The change is kept over a new connection through the core domain, as before.
+
 **Reopen SSH if the tunnel stays down** (break-glass, Owners only) is off by default. When on, and SSH is not open, the server opens SSH to everyone by itself after the tunnel has been down for the minutes you pick (30 by default), raises an alert, and closes SSH again once the tunnel has been back for a few minutes. With it off, a tunnel that fails while SSH is closed can only be fixed from your provider's console.
 
 **Turn off** opens SSH to everyone again and either opens ports 80 and 443 to everyone or keeps them closed for the IP lock. cloudflared stops once you keep the change; then the names point straight at the server again (proxied, if you leave that ticked) and the tunnel, SSH's Access application and the Mesh node are removed at Cloudflare. To move to the IP lock without the sites going dark, turn the IP lock on first while the tunnel still runs, then turn the tunnel off and keep the ports closed for the lock.

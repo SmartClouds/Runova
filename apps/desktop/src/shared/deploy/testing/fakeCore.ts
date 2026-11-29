@@ -192,6 +192,7 @@ export class FakeCore {
         `A firewall change nobody confirmed was rolled back: ${change.summary}.`,
       ),
     );
+    this.firewall.seesSsh = () => !this.overCoreDomain;
     this.cloudflare = new FakeCloudflareCore({ now, firewall: this.firewall, nginx: this.nginx });
     this.tunnel = new FakeCloudflareTunnelCore({
       now,

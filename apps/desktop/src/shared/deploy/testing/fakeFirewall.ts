@@ -23,6 +23,10 @@ import type {
 
 export const FAKE_SSH_PORT = 22;
 export const FAKE_GUARD_PHRASE = `block ssh on port ${FAKE_SSH_PORT}`;
+/** The core's phrase when it cannot tell which SSH connection a change came over. */
+export const FAKE_UNKNOWN_PHRASE = 'apply without the ssh check';
+const NO_SSH_SEEN =
+  'The core could not tell which SSH connection this change came over, so it cannot be sure the confirmation comes over a new one.';
 const WINDOW_SECONDS = 60;
 
 /** Who asks: the connection it came over (any object), and whether they stepped up. */
@@ -83,6 +87,11 @@ export class FakeFirewall {
   private readonly snapshots = new Map<string, Snapshot>();
   private ruleCount = 0;
   private setCount = 0;
+  /**
+   * Whether the core can see the SSH connection a call came over. The fake core says no while a
+   * call comes through the core domain, and then, as the real guard does, every change is blocked.
+   */
+  seesSsh: () => boolean = () => true;
 
   constructor(
     private readonly now: () => number,
@@ -224,12 +233,12 @@ export class FakeFirewall {
       const typed = request.overrideConfirmation?.trim();
       if (!typed) {
         throw new Error(
-          `This change would cut this computer off from SSH. ${guard.reasons.join(' ')} To apply it anyway, type "${FAKE_GUARD_PHRASE}".`,
+          `This change would cut this computer off from SSH. ${guard.reasons.join(' ')} To apply it anyway, type "${guard.confirmationPhrase}".`,
         );
       }
-      if (typed.toLowerCase() !== FAKE_GUARD_PHRASE) {
+      if (typed.toLowerCase() !== guard.confirmationPhrase) {
         throw new Error(
-          `That is not the phrase. To apply this change anyway, type "${FAKE_GUARD_PHRASE}".`,
+          `That is not the phrase. To apply this change anyway, type "${guard.confirmationPhrase}".`,
         );
       }
       if (!caller.steppedUp) {
@@ -398,6 +407,17 @@ export class FakeFirewall {
   }
 
   private guard(plan: Plan, sshConnection?: string): FirewallGuardVerdict {
+    const verdict = this.judge(plan, sshConnection);
+    if (this.seesSsh()) return verdict;
+    return {
+      blocked: true,
+      reasons: [NO_SSH_SEEN, ...verdict.reasons],
+      checked: verdict.checked,
+      confirmationPhrase: verdict.confirmationPhrase ?? FAKE_UNKNOWN_PHRASE,
+    };
+  }
+
+  private judge(plan: Plan, sshConnection?: string): FirewallGuardVerdict {
     const checked = [`SSH on port ${FAKE_SSH_PORT}`];
     if (allowsSsh(plan)) return { blocked: false, reasons: [], checked };
     // As the real guard sees it: loopback always gets in (SSH through the tunnel's cloudflared),

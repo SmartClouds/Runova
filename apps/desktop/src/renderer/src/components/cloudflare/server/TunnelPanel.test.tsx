@@ -340,4 +340,96 @@ describe('TunnelPanel', () => {
     });
     await waitFor(() => expect(onApplied).toHaveBeenCalledWith(CHANGE));
   });
+
+  describe('with SSH closed, where changes come over the core domain', () => {
+    const CLOSED: CloudflareTunnelStatus = { ...CONNECTED, sshMode: 'closed' };
+    const NO_SSH = 'The core could not tell which SSH connection this change came over.';
+    const BLOCKED = {
+      ...PLAN.ports,
+      firewall: {
+        ...PLAN.ports.firewall!,
+        guard: {
+          blocked: true,
+          reasons: [NO_SSH],
+          checked: [],
+          confirmationPhrase: 'apply without the ssh check',
+        },
+      },
+    };
+
+    async function consent(
+      user: ReturnType<typeof render>['user'],
+      dialog: HTMLElement,
+      apply: string,
+    ) {
+      const button = within(dialog).getByRole('button', { name: apply });
+      expect(await within(dialog).findByText(new RegExp(NO_SSH))).toBeTruthy();
+      expect(button).toHaveProperty('disabled', true);
+      await user.type(within(dialog).getByLabelText(/Type/), 'apply without the ssh check');
+      await user.type(within(dialog).getByLabelText('Your password on the server core'), 'pw');
+      expect(button).toHaveProperty('disabled', false);
+      await user.click(button);
+    }
+
+    it('opens SSH again with the phrase and the password', async () => {
+      const { user, bridge, onApplied } = render({
+        'cloudflareTunnel.status': async () => CLOSED,
+        'cloudflareTunnel.previewSsh': async () => BLOCKED,
+        'cloudflareTunnel.applySsh': async () => ({ status: CLOSED, changeSet: CHANGE }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Change SSH access' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Who may open SSH' });
+      await user.click(within(dialog).getByRole('radio', { name: /Open as the firewall has it/ }));
+      await consent(user, dialog, 'Apply');
+
+      expect(bridge.$fn('cloudflareTunnel.applySsh')).toHaveBeenCalledWith({
+        serverId: 'srv-1',
+        mode: 'open',
+        overrideConfirmation: 'apply without the ssh check',
+        password: 'pw',
+      });
+      await waitFor(() => expect(onApplied).toHaveBeenCalledWith(CHANGE));
+    });
+
+    it('turns the tunnel off with the phrase and the password', async () => {
+      const { user, bridge } = render({
+        'cloudflareTunnel.status': async () => CLOSED,
+        'cloudflareTunnel.previewOff': async () => BLOCKED,
+        'cloudflareTunnel.turnOff': async () => ({ status: CLOSED, changeSet: CHANGE }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Turn off' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Turn the tunnel off on Production',
+      });
+      await consent(user, dialog, 'Turn off');
+
+      expect(bridge.$fn('cloudflareTunnel.turnOff')).toHaveBeenCalledWith({
+        serverId: 'srv-1',
+        reopenWeb: true,
+        overrideConfirmation: 'apply without the ssh check',
+        password: 'pw',
+      });
+    });
+
+    it('closes ports that opened again with the phrase and the password', async () => {
+      const { user, bridge } = render({
+        'cloudflareTunnel.status': async () => ({ ...CLOSED, state: 'drifted' }),
+        'cloudflareTunnel.plan': async () => ({ ...PLAN, ports: BLOCKED }),
+        'cloudflareTunnel.closePorts': async () => ({ status: CLOSED, changeSet: CHANGE }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Close ports 80 and 443' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Close ports 80 and 443 on Production',
+      });
+      await consent(user, dialog, 'Close the ports');
+
+      expect(bridge.$fn('cloudflareTunnel.closePorts')).toHaveBeenCalledWith('srv-1', {
+        overrideConfirmation: 'apply without the ssh check',
+        password: 'pw',
+      });
+    });
+  });
 });

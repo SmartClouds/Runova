@@ -465,9 +465,16 @@ export interface CloudflareTunnelRouteResult {
 export interface CloudflareTunnelSshInput {
   serverId: string;
   mode: TunnelSshMode;
-  /** The lockout guard's phrase, needed when no SSH remains (Closed). */
+  /** The lockout guard's phrase, needed when no SSH remains (closing it, or opening it from Closed). */
   overrideConfirmation?: string;
-  /** For the step-up Closed asks for. */
+  /** For the step-up the guard's phrase comes with. */
+  password?: string;
+  totpCode?: string;
+}
+
+/** The lockout guard's phrase and the step-up it comes with, for a change made with SSH closed. */
+export interface CloudflareTunnelGuardConsent {
+  overrideConfirmation?: string;
   password?: string;
   totpCode?: string;
 }
@@ -476,6 +483,11 @@ export interface CloudflareTunnelOffInput {
   serverId: string;
   /** False when the origin lock takes over the web ports. */
   reopenWeb: boolean;
+  /** The lockout guard's phrase, needed with SSH closed, where the change comes over the core domain. */
+  overrideConfirmation?: string;
+  /** For the step-up the guard's phrase comes with. */
+  password?: string;
+  totpCode?: string;
 }
 
 export interface CloudflareTunnelBreakGlassInput {

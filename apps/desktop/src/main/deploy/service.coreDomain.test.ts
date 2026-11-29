@@ -9,6 +9,7 @@ import type {
 } from '../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { FAKE_CORE_TLS_PIN, FakeCore } from '../../shared/deploy/testing/fakeCore';
 import type { DeployCoreRecord } from '../../shared/deployTypes';
+import { VaultLockedError } from '../ssh/vaultErrors';
 import { createDeviceKey } from './auth/deviceKey';
 import { CoreRequestTooLargeError } from './connection/coreHttp';
 import type { LiveHubSession } from './connection/liveHub';
@@ -451,6 +452,37 @@ describe('DeployService with the core domain', () => {
     expect(shortOver).toEqual(['streamlocal']);
     expect(pool.acquire).toHaveBeenCalledTimes(1);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a firewall change over the domain when no SSH connection gets in', async () => {
+    const { service, pool, shortOver } = await setup({ domainMode: 'cloudflare', direct: false });
+    await service.links.call('srv-1', (hub) => hub.ping());
+    pool.acquire.mockRejectedValue(new Error('Connection to prod.example:22 timed out.'));
+
+    const seen = await service.onLinkConnection('srv-1', async (ssh, call) => {
+      await call((hub) => hub.ping());
+      return ssh;
+    });
+
+    // No SSH connection to name, so the core's guard asks for its phrase and a step-up.
+    expect(seen).toBeUndefined();
+    expect(service.connection('srv-1').transport).toBe('core-domain');
+    expect(shortOver).toEqual([]);
+  });
+
+  it('says why SSH failed when no other way in answers, and never gets past a locked vault', async () => {
+    const none = await setup({ domain: false, direct: false });
+    none.pool.acquire.mockRejectedValue(new Error('Connection to prod.example:22 timed out.'));
+    const work = vi.fn();
+    await expect(none.service.onLinkConnection('srv-1', work)).rejects.toThrow(/timed out/);
+
+    const locked = await setup({ domainMode: 'cloudflare', direct: false });
+    await locked.service.links.call('srv-1', (hub) => hub.ping());
+    locked.pool.acquire.mockRejectedValue(new VaultLockedError());
+    await expect(locked.service.onLinkConnection('srv-1', work)).rejects.toBeInstanceOf(
+      VaultLockedError,
+    );
+    expect(work).not.toHaveBeenCalled();
   });
 
   it('sends a firewall change on the link when the link rides SSH', async () => {

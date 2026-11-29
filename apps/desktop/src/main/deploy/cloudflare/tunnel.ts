@@ -6,6 +6,7 @@ import type {
   CloudflareTunnelAccount,
   CloudflareTunnelBreakGlassInput,
   CloudflareTunnelDomain,
+  CloudflareTunnelGuardConsent,
   CloudflareTunnelOffInput,
   CloudflareTunnelPlan,
   CloudflareTunnelRouteResult,
@@ -105,6 +106,23 @@ export function planTunnelRecords(
   return { deletes, patches, posts };
 }
 
+/** The step-up a change the guard refused needs, on the hub the change then goes over. */
+async function stepUp(
+  hub: ICoreHub,
+  input: { password?: string; totpCode?: string },
+): Promise<void> {
+  if (!input.password && !input.totpCode) return;
+  await hub.stepUp({
+    ...(input.password ? { password: input.password } : {}),
+    ...(input.totpCode ? { totpCode: input.totpCode } : {}),
+  });
+}
+
+/** The guard's phrase, when the person typed it. */
+function override(input: { overrideConfirmation?: string }): { overrideConfirmation?: string } {
+  return input.overrideConfirmation ? { overrideConfirmation: input.overrideConfirmation } : {};
+}
+
 /** The client address in `$SSH_CONNECTION` ("client port server port"). */
 function clientOf(sshConnection: string): string | null {
   const client = sshConnection.trim().split(/\s+/)[0];
@@ -132,7 +150,7 @@ export class CloudflareTunnelOps {
   async plan(serverId: string): Promise<CloudflareTunnelPlan> {
     const status = await this.status(serverId);
     const coreDomain = await this.core(serverId, (hub) => hub.getCoreDomain()).catch(() => null);
-    const ports = await this.deps.onLinkConnection(serverId, (sshConnection, call) =>
+    const ports = await this.wayIn(serverId, status, (sshConnection, call) =>
       this.sshCore(serverId, call, (hub) =>
         hub.previewCloudflareTunnelPorts(sshConnection ? { sshConnection } : {}),
       ),
@@ -313,12 +331,19 @@ export class CloudflareTunnelOps {
     return { routed, skipped };
   }
 
-  async closePorts(serverId: string): Promise<CloudflareTunnelResult> {
+  async closePorts(
+    serverId: string,
+    consent: CloudflareTunnelGuardConsent = {},
+  ): Promise<CloudflareTunnelResult> {
     this.requireAdmin(serverId);
-    return this.deps.onLinkConnection(serverId, (sshConnection, call) =>
-      this.sshCore(serverId, call, (hub) =>
-        hub.closeCloudflareTunnelPorts(sshConnection ? { sshConnection } : {}),
-      ),
+    return this.wayIn(serverId, null, (sshConnection, call) =>
+      this.sshCore(serverId, call, async (hub) => {
+        await stepUp(hub, consent);
+        return hub.closeCloudflareTunnelPorts({
+          ...(sshConnection ? { sshConnection } : {}),
+          ...override(consent),
+        });
+      }),
     );
   }
 
@@ -328,7 +353,7 @@ export class CloudflareTunnelOps {
         hub.previewTunnelSsh({ mode: 'closed' }),
       );
     }
-    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+    return this.sshWay(input, (sshConnection, call) =>
       this.sshCore(input.serverId, call, (hub) =>
         hub.previewTunnelSsh({ mode: input.mode, ...(sshConnection ? { sshConnection } : {}) }),
       ),
@@ -367,24 +392,15 @@ export class CloudflareTunnelOps {
   /**
    * Who may open SSH. Cloudflare only and Mesh are applied over that route, after a test
    * connection over it worked, so the core's lockout guard sees the connection that remains.
-   * Closed goes over the core domain with the guard's phrase and a step-up.
+   * Closed goes over the core domain with the guard's phrase and a step-up, and so does opening
+   * SSH again from Closed, where no SSH connection gets in to apply it.
    */
   async applySsh(input: CloudflareTunnelSshInput): Promise<CloudflareTunnelResult> {
     this.requireAdmin(input.serverId);
     if (input.mode === 'closed') {
       return this.deps.withCoreDomainHub(input.serverId, async (hub) => {
-        if (input.password || input.totpCode) {
-          await hub.stepUp({
-            ...(input.password ? { password: input.password } : {}),
-            ...(input.totpCode ? { totpCode: input.totpCode } : {}),
-          });
-        }
-        return hub.applyTunnelSsh({
-          mode: 'closed',
-          ...(input.overrideConfirmation
-            ? { overrideConfirmation: input.overrideConfirmation }
-            : {}),
-        });
+        await stepUp(hub, input);
+        return hub.applyTunnelSsh({ mode: 'closed', ...override(input) });
       });
     }
     if (input.mode === 'cloudflare' || input.mode === 'mesh') {
@@ -393,15 +409,20 @@ export class CloudflareTunnelOps {
       await this.deps.tunnelSsh.update(input.serverId, (current) => current, input.mode);
       this.deps.resetSsh(input.serverId);
     }
-    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
-      this.sshCore(input.serverId, call, (hub) =>
-        hub.applyTunnelSsh({ mode: input.mode, ...(sshConnection ? { sshConnection } : {}) }),
-      ),
+    return this.sshWay(input, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, async (hub) => {
+        await stepUp(hub, input);
+        return hub.applyTunnelSsh({
+          mode: input.mode,
+          ...(sshConnection ? { sshConnection } : {}),
+          ...override(input),
+        });
+      }),
     );
   }
 
   async previewOff(input: CloudflareTunnelOffInput): Promise<CloudflareTunnelPreview> {
-    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+    return this.wayIn(input.serverId, null, (sshConnection, call) =>
       this.sshCore(input.serverId, call, (hub) =>
         hub.previewCloudflareTunnelOff({
           reopenWeb: input.reopenWeb,
@@ -414,13 +435,15 @@ export class CloudflareTunnelOps {
   /** Opens what the tunnel closed; the core stops cloudflared once that is kept. */
   async turnOff(input: CloudflareTunnelOffInput): Promise<CloudflareTunnelResult> {
     this.requireAdmin(input.serverId);
-    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
-      this.sshCore(input.serverId, call, (hub) =>
-        hub.turnOffCloudflareTunnel({
+    return this.wayIn(input.serverId, null, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, async (hub) => {
+        await stepUp(hub, input);
+        return hub.turnOffCloudflareTunnel({
           reopenWeb: input.reopenWeb,
           ...(sshConnection ? { sshConnection } : {}),
-        }),
-      ),
+          ...override(input),
+        });
+      }),
     );
   }
 
@@ -693,6 +716,36 @@ export class CloudflareTunnelOps {
 
   private core<T>(serverId: string, work: (hub: ICoreHub) => Promise<T>): Promise<T> {
     return callCore({ links: this.deps.links, roles: this.deps.roles }, serverId, work);
+  }
+
+  /**
+   * Where a change to who may open SSH goes: Cloudflare only and Mesh over their own route (just
+   * switched to), so the guard sees it; Open over the way in that remains.
+   */
+  private sshWay<T>(
+    input: CloudflareTunnelSshInput,
+    work: (sshConnection: string | undefined, call: HubCall) => Promise<T>,
+  ): Promise<T> {
+    return input.mode === 'open'
+      ? this.wayIn(input.serverId, null, work)
+      : this.deps.onLinkConnection(input.serverId, work);
+  }
+
+  /**
+   * The way in that remains. With SSH closed behind the tunnel no SSH connection gets in, so the
+   * change goes over a new core-domain connection, where the core's guard asks for its phrase
+   * and a step-up. Otherwise over SSH as any firewall change.
+   */
+  private async wayIn<T>(
+    serverId: string,
+    known: CloudflareTunnelStatus | null,
+    work: (sshConnection: string | undefined, call: HubCall) => Promise<T>,
+  ): Promise<T> {
+    const status = known ?? (await this.status(serverId).catch(() => null));
+    if (status?.sshMode === 'closed') {
+      return work(undefined, (fn) => this.deps.withCoreDomainHub(serverId, fn));
+    }
+    return this.deps.onLinkConnection(serverId, work);
   }
 
   /** A guarded firewall call, over the SSH connection `onLinkConnection` read. */

@@ -121,6 +121,15 @@ Desktop:
   link are reset so every connection takes it.
 - Keeping a firewall change falls back to a new core-domain connection when no SSH connection gets
   in. The core refuses that for a change applied over SSH, so it never keeps one it should not.
+- Every guarded change (the tunnel's firewall steps, the origin lock, the Firewall section) goes
+  over the pooled SSH connection `onLinkConnection` read `$SSH_CONNECTION` on, never `links.call`:
+  the tunnel needs the core domain Through Cloudflare, the lasting link then rides it, and over it
+  the core sees no SSH connection and refuses every change. When no SSH connection gets in and a
+  way in without SSH answers, `onLinkConnection` hands over that way in with no `$SSH_CONNECTION`,
+  so the guard asks for its phrase and a step-up.
+- With SSH Closed, opening it again, closing ports that opened again, and turning the tunnel off
+  go straight over a new core-domain connection, with the guard's phrase and a step-up the
+  dialogs ask for. The phone shows the guard's refusal there but cannot send the phrase yet.
 - UI: the Cloudflare-only origin card has a **Cloudflare Tunnel / Cloudflare IPs only** choice;
   the one that is on wins, else the last one looked at (per server, local storage), the tunnel at
   first. The setup dialog shows each name's fate (a name that will stop answering needs a tick),

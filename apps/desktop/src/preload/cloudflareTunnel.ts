@@ -3,6 +3,7 @@ import type { SshRoute } from '../shared/apiTypes';
 import type {
   CloudflareSshProbe,
   CloudflareTunnelBreakGlassInput,
+  CloudflareTunnelGuardConsent,
   CloudflareTunnelOffInput,
   CloudflareTunnelPlan,
   CloudflareTunnelRouteResult,
@@ -33,8 +34,13 @@ export const cloudflareTunnel = {
   /** Points the server's names at the tunnel, and SSH's name behind Cloudflare Access. */
   route: (serverId: string): Promise<CloudflareTunnelRouteResult> =>
     ipcRenderer.invoke(IPC.cloudflareTunnel.route, serverId),
-  closePorts: (serverId: string): Promise<CloudflareTunnelResult> =>
-    ipcRenderer.invoke(IPC.cloudflareTunnel.closePorts, serverId),
+  closePorts: (
+    serverId: string,
+    consent?: CloudflareTunnelGuardConsent,
+  ): Promise<CloudflareTunnelResult> =>
+    consent
+      ? ipcRenderer.invoke(IPC.cloudflareTunnel.closePorts, serverId, consent)
+      : ipcRenderer.invoke(IPC.cloudflareTunnel.closePorts, serverId),
   previewSsh: (input: CloudflareTunnelSshInput): Promise<CloudflareTunnelPreview> =>
     ipcRenderer.invoke(IPC.cloudflareTunnel.previewSsh, input),
   /** Tries a new SSH connection over the route and says from where the server saw it. */

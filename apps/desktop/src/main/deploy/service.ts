@@ -1039,6 +1039,12 @@ export class DeployService {
    * link may ride the core domain or direct TLS, where the core cannot tell which SSH connection
    * a call came over, and its lockout guard then refuses every firewall change. The DevHost has
    * no SSH, so it gets undefined and its link.
+   *
+   * When no SSH connection gets in at all (SSH closed behind the Cloudflare Tunnel, E95) and a
+   * way in without SSH answers, `work` gets undefined and a call over that way in. The core's
+   * guard then sees no SSH connection and asks for its phrase and a step-up, so nothing is
+   * applied that way without the person saying so. A locked vault or a coded refusal is thrown
+   * as it is.
    */
   async onLinkConnection<T>(
     serverId: string,
@@ -1047,27 +1053,48 @@ export class DeployService {
     if (this.isDevHost(serverId)) {
       return work(undefined, (fn) => this.links.call(serverId, fn));
     }
-    return this.withLease(serverId, async (lease) => {
-      const printed = await lease.connection.exec('echo "$SSH_CONNECTION"');
-      const value = printed.stdout.trim();
-      const call: HubCall = async (fn) => {
-        if (this.linkOverSsh(serverId)) return this.links.call(serverId, fn);
-        const record = await this.deps.state.get(serverId);
-        if (!record) throw new Error('The server core is not installed on this server yet.');
-        const session = await this.openHub(
-          serverId,
-          record.transport === 'bridge'
-            ? bridgeTransport(lease.connection)
-            : streamLocalTransport(lease.connection),
-        );
-        try {
-          return await fn(session.hub);
-        } finally {
-          await session.stop().catch(() => undefined);
-        }
-      };
-      return work(value.length > 0 ? value : undefined, call);
-    });
+    let lease: DeployLease;
+    try {
+      lease = await this.deps.pool.acquire(serverId);
+    } catch (error) {
+      if (!this.worthSsh(error)) throw error;
+      const offSsh =
+        this.linkedRoute(serverId) !== null ||
+        (await this.directRoute(serverId, { probe: true })) !== null;
+      if (!offSsh) throw error;
+      return work(undefined, (fn) => this.withHub(serverId, fn));
+    }
+    try {
+      return await this.onLease(serverId, lease, work);
+    } finally {
+      lease.release();
+    }
+  }
+
+  private async onLease<T>(
+    serverId: string,
+    lease: DeployLease,
+    work: (sshConnection: string | undefined, call: HubCall) => Promise<T>,
+  ): Promise<T> {
+    const printed = await lease.connection.exec('echo "$SSH_CONNECTION"');
+    const value = printed.stdout.trim();
+    const call: HubCall = async (fn) => {
+      if (this.linkOverSsh(serverId)) return this.links.call(serverId, fn);
+      const record = await this.deps.state.get(serverId);
+      if (!record) throw new Error('The server core is not installed on this server yet.');
+      const session = await this.openHub(
+        serverId,
+        record.transport === 'bridge'
+          ? bridgeTransport(lease.connection)
+          : streamLocalTransport(lease.connection),
+      );
+      try {
+        return await fn(session.hub);
+      } finally {
+        await session.stop().catch(() => undefined);
+      }
+    };
+    return work(value.length > 0 ? value : undefined, call);
   }
 
   /** Whether the server's lasting link is online over SSH (not the core domain or direct TLS). */
