@@ -661,8 +661,12 @@ async fn running_a_workflow_succeeds_and_changes_nothing() {
 async fn a_split_asks_first_and_plans_once_answered() {
     let demo = connected_demo().await;
     let world = &demo.world;
-    let project = world.latest().unwrap().projects[0].id.clone();
-    world.engine.select_project(Some(project));
+    let view = world
+        .until(|v| !v.projects.is_empty(), "the projects")
+        .await;
+    world
+        .engine
+        .select_project(Some(view.projects[0].id.clone()));
     world.engine.open_section(Some(Section::Tasks));
     world
         .engine
