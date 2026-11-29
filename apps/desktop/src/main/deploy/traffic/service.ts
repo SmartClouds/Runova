@@ -14,7 +14,9 @@ import {
   checkTrafficSettings,
 } from '../../../shared/deploy/trafficValidation';
 import type {
+  DeployAttackInput,
   DeployAttackListInput,
+  DeployAttackResult,
   DeployAttackSettingsInput,
   DeployAutoBlockInput,
   DeployBlockInput,
@@ -95,6 +97,16 @@ export class DeployTraffic {
 
   attacks({ serverId, ...query }: DeployAttackListInput): Promise<AttackSummary> {
     return this.call(serverId, (hub) => hub.listAttacks(query));
+  }
+
+  /** One attack in full; no details from a core that only lists attacks. */
+  async attack({ serverId, id }: DeployAttackInput): Promise<DeployAttackResult> {
+    try {
+      return { details: await callCore(this.deps, serverId, (hub) => hub.getAttack(id)) };
+    } catch (error) {
+      if (error instanceof Error && MISSING_METHOD.test(error.message)) return { details: null };
+      throw error;
+    }
   }
 
   async saveAttackSettings({

@@ -116,4 +116,48 @@ export const SECURITY_TEXT = {
   unblockedToast: (address: string) => `${address} can reach the sites again.`,
   forGood: 'For good',
   automatic: 'Automatic',
+  showDetails: (address: string) => `Show details for ${address}`,
+} as const;
+
+/** The details of one attack (E126). */
+export const ATTACK_DETAILS_TEXT = {
+  explain: {
+    scan: 'Asked for files and admin pages that ordinary visitors never ask for.',
+    bruteForce: 'Sent password after password to a login page.',
+    flood: 'Sent more requests a minute than the flood limit allows.',
+    injection: 'Hid database, script or shell commands in the address or the user agent.',
+  },
+  active: 'Active now',
+  quietFor: (age: string) => `Quiet for ${age}`,
+  glance: 'At a glance',
+  requests: 'Requests',
+  lasted: 'Lasted',
+  pace: 'Pace',
+  site: 'Site',
+  everySite: 'Every site',
+  openSite: (domain: string) => `Open ${domain} in the browser`,
+  answeredProbes: 'Answered probes',
+  answeredBody: (count: number, paths: number) =>
+    `${count === 1 ? 'One' : count} of these requests got an answer (2xx). Check that ${paths === 1 ? 'this path does' : 'these paths do'} not serve anything private.`,
+  strip: (count: number, from: string, to: string) =>
+    `${count} ${count === 1 ? 'request' : 'requests'} from ${from} to ${to}`,
+  stripCaption: (kept: number, total: number) =>
+    kept < total ? `Newest ${kept} of ${total.toLocaleString()} requests` : `All ${kept} requests`,
+  answers: 'How the server answered',
+  log: 'Newest requests',
+  logHeads: { time: 'Time', method: 'Method', status: 'Answer', path: 'Path' },
+  agents: 'User agents',
+  noAgent: 'Sent no user agent.',
+  others: 'Other attacks from this address',
+  noOthers: 'No other attacks from this address in the last 7 days.',
+  tried: 'Paths it tried',
+  olderCore:
+    'This server runs an older core that does not keep the requests of an attack. Update the core from the Overview to see each one.',
+  noRequests:
+    'This attack was recorded before the core kept each request, so only the paths it tried are here.',
+  previous: 'Previous attack',
+  next: 'Next attack',
+  position: (index: number, total: number) => `${index} of ${total}`,
+  unblock: (address: string) => `Unblock ${address}`,
+  block: (address: string) => `Block ${address}`,
 } as const;

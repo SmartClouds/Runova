@@ -79,6 +79,19 @@ public sealed class UserAgentClassifierTests
     }
 
     [Fact]
+    public void The_agent_keeps_its_own_words_clipped_and_none_has_none()
+    {
+        var classifier = new UserAgentClassifier();
+        var scanner = classifier.Classify("zgrab/0.x"u8);
+        var long_ = classifier.Classify(Encoding.UTF8.GetBytes("Mozilla/5.0 " + new string('x', 400)));
+        var none = classifier.Classify("-"u8);
+
+        Assert.Equal("zgrab/0.x", scanner.Text);
+        Assert.Equal(300, long_.Text!.Length);
+        Assert.Null(none.Text);
+    }
+
+    [Fact]
     public void A_known_agent_comes_from_the_cache_and_the_cache_stays_bounded()
     {
         var classifier = new UserAgentClassifier(capacity: 4);

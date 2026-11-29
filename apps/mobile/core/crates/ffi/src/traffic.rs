@@ -7,11 +7,13 @@
 use crate::engine::{Engine, Runner};
 use crate::labels::ago_label;
 use crate::view::{
-    ConfirmView, TrafficAttackView, TrafficAttacksView, TrafficBlockedItemView, TrafficBlockedView,
-    TrafficBreakdownView, TrafficChangeView, TrafficChartView, TrafficDimensionView,
-    TrafficGranularityView, TrafficKpiView, TrafficPointView, TrafficRange, TrafficRangeView,
-    TrafficRowView, TrafficScreen, TrafficSettingsView, TrafficSiteView, TrafficTab, TrafficTone,
-    TrafficTrend,
+    ConfirmView, TrafficAgentView, TrafficAnswerBand, TrafficAnswerView, TrafficAttackDetailView,
+    TrafficAttackState, TrafficAttackTileView, TrafficAttackView, TrafficAttacksView,
+    TrafficBlockedItemView, TrafficBlockedView, TrafficBreakdownView, TrafficChangeView,
+    TrafficChartView, TrafficDimensionView, TrafficGranularityView, TrafficKpiView,
+    TrafficPointView, TrafficRange, TrafficRangeView, TrafficRelatedView, TrafficRequestView,
+    TrafficRowView, TrafficScreen, TrafficSettingsView, TrafficSiteView, TrafficStrikeView,
+    TrafficTab, TrafficTone, TrafficTrend,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -45,6 +47,8 @@ pub(crate) struct TrafficState {
     asked: u64,
     status: Option<StatusDto>,
     dimension_offset: u32,
+    /// The attacks read so far, from the list and from details, to open one at once (E126).
+    attacks: Vec<AttackDto>,
     /// Where a notification asked to go, before there was a computer to ask.
     pub(crate) pending: Option<(String, Option<String>)>,
 }
@@ -156,15 +160,19 @@ struct PageDto {
     items: Vec<CountDto>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct AttackDto {
     id: i64,
     site_id: String,
+    #[serde(default)]
+    kind: String,
     kind_label: String,
     address: String,
     country_name: Option<String>,
     country: Option<String>,
+    #[serde(default)]
+    first_seen: i64,
     last_seen: i64,
     #[serde(default)]
     count: u64,
@@ -182,6 +190,52 @@ struct AttacksDto {
     addresses: u32,
     #[serde(default)]
     blocked: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RequestDto {
+    at: Option<i64>,
+    #[serde(default)]
+    time: String,
+    #[serde(default)]
+    method: String,
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    status: i64,
+    host: Option<String>,
+    user_agent: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TallyDto {
+    value: String,
+    #[serde(default)]
+    count: u32,
+}
+
+impl RequestDto {
+    fn at_or(&self, now: i64) -> i64 {
+        self.at.unwrap_or(now)
+    }
+}
+
+/// One attack in full; no event from a core too old to keep requests (E126).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AttackDetailsDto {
+    #[serde(default)]
+    older_core: bool,
+    event: Option<AttackDto>,
+    #[serde(default)]
+    requests: Vec<RequestDto>,
+    #[serde(default)]
+    statuses: Vec<TallyDto>,
+    #[serde(default)]
+    agents: Vec<TallyDto>,
+    #[serde(default)]
+    related: Vec<AttackDto>,
 }
 
 #[derive(Deserialize)]
@@ -236,6 +290,24 @@ struct StatusDto {
 struct OkDto {
     #[serde(default)]
     message: String,
+}
+
+/// Keeps the newest word on an attack, so one opens at once from what the phone last read.
+fn remember(known: &mut Vec<AttackDto>, event: &AttackDto) {
+    match known.iter_mut().find(|e| e.id == event.id) {
+        Some(old) => *old = event.clone(),
+        None => known.push(event.clone()),
+    }
+}
+
+fn site_label(id: &str, sites: &[(String, String)]) -> String {
+    if id == "*" {
+        return "every site".to_owned();
+    }
+    sites
+        .iter()
+        .find(|(known, _)| known == id)
+        .map_or_else(|| id.to_owned(), |(_, label)| label.clone())
 }
 
 impl TrafficState {
@@ -640,6 +712,331 @@ fn kind_words(kind: &str) -> &str {
     }
 }
 
+// ---- An attack in full (E126), as the desktop's details dialog says it ----
+
+const MINUTE_MS: i64 = 60_000;
+const HOUR_MS: i64 = 60 * MINUTE_MS;
+const DAY_MS: i64 = 24 * HOUR_MS;
+/// An attack with a request this recent is going on, as the core's alerts count it.
+const ACTIVE_FOR_MS: i64 = 10 * MINUTE_MS;
+const OLDER_CORE_NOTE: &str = "This server runs an older core that does not keep the requests of an attack. Update the core from the Overview to see each one.";
+const NO_REQUESTS_NOTE: &str = "This attack was recorded before the core kept each request, so only the paths it tried are here.";
+
+fn explain(kind: &str) -> &'static str {
+    match kind {
+        "scan" => "Asked for files and admin pages that ordinary visitors never ask for.",
+        "bruteForce" => "Sent password after password to a login page.",
+        "flood" => "Sent more requests a minute than the flood limit allows.",
+        "injection" => "Hid database, script or shell commands in the address or the user agent.",
+        _ => "Looked like an attack to the server.",
+    }
+}
+
+pub(crate) fn band_of(status: i64) -> TrafficAnswerBand {
+    match status {
+        200..=299 => TrafficAnswerBand::Answered,
+        300..=399 => TrafficAnswerBand::Redirected,
+        400..=499 => TrafficAnswerBand::Refused,
+        500..=599 => TrafficAnswerBand::Failed,
+        _ => TrafficAnswerBand::Other,
+    }
+}
+
+fn band_label(band: TrafficAnswerBand) -> &'static str {
+    match band {
+        TrafficAnswerBand::Answered => "Answered",
+        TrafficAnswerBand::Redirected => "Redirected",
+        TrafficAnswerBand::Refused => "Refused or not found",
+        TrafficAnswerBand::Failed => "Server errors",
+        TrafficAnswerBand::Other => "Other",
+    }
+}
+
+/// Status codes added up by what the server did, most first (ties in the order first seen).
+fn answers(statuses: &[TallyDto]) -> Vec<TrafficAnswerView> {
+    let mut bands: Vec<TrafficAnswerView> = Vec::new();
+    for tally in statuses {
+        let code = if tally.value.len() == 3 {
+            tally.value.parse().unwrap_or(0)
+        } else {
+            0
+        };
+        let band = band_of(code);
+        match bands.iter_mut().find(|b| b.band == band) {
+            Some(known) => known.count += tally.count,
+            None => bands.push(TrafficAnswerView {
+                band,
+                label: band_label(band).to_owned(),
+                count: tally.count,
+            }),
+        }
+    }
+    bands.sort_by_key(|b| std::cmp::Reverse(b.count));
+    bands
+}
+
+/// "Under a minute", "7m", "2h 58m", "2d 1h".
+pub(crate) fn lasted_label(span_ms: i64) -> String {
+    let span = span_ms.max(0);
+    if span < MINUTE_MS {
+        "Under a minute".to_owned()
+    } else if span < HOUR_MS {
+        format!("{}m", span / MINUTE_MS)
+    } else if span < DAY_MS {
+        let minutes = (span % HOUR_MS) / MINUTE_MS;
+        let hours = span / HOUR_MS;
+        if minutes > 0 {
+            format!("{hours}h {minutes}m")
+        } else {
+            format!("{hours}h")
+        }
+    } else {
+        let hours = (span % DAY_MS) / HOUR_MS;
+        let days = span / DAY_MS;
+        if hours > 0 {
+            format!("{days}d {hours}h")
+        } else {
+            format!("{days}d")
+        }
+    }
+}
+
+fn pace_number(value: f64) -> String {
+    if value < 10.0 {
+        one_decimal(value)
+    } else {
+        format!("{}", value.round())
+    }
+}
+
+/// Requests a minute over the attack, or an hour when that is under one a minute.
+pub(crate) fn pace_label(count: u64, span_ms: i64) -> String {
+    let minutes = (span_ms as f64 / MINUTE_MS as f64).max(1.0);
+    let per_minute = count as f64 / minutes;
+    if per_minute >= 1.0 {
+        format!("{} a minute", pace_number(per_minute))
+    } else {
+        format!("{} an hour", pace_number(per_minute * 60.0))
+    }
+}
+
+/// "4h", "2d": how long since, in its biggest unit.
+fn age_label(ms: i64) -> String {
+    let minutes = (ms / MINUTE_MS).max(1);
+    let (days, hours) = (minutes / 1440, minutes / 60);
+    if days > 0 {
+        format!("{days}d")
+    } else if hours > 0 {
+        format!("{hours}h")
+    } else {
+        format!("{minutes}m")
+    }
+}
+
+/// Everything about one attack: the row it opened from, then what the computer sent.
+fn attack_detail(
+    event: &AttackDto,
+    details: Option<&AttackDetailsDto>,
+    site: &str,
+    sites: &[(String, String)],
+    can_admin: bool,
+    now: i64,
+) -> TrafficAttackDetailView {
+    let site_of = |id: &str| -> String {
+        if id == "*" {
+            return "every site".to_owned();
+        }
+        sites
+            .iter()
+            .find(|(known, _)| known == id)
+            .map_or_else(|| id.to_owned(), |(_, label)| label.clone())
+    };
+    let (state, state_label) = if event.blocked {
+        (TrafficAttackState::Blocked, "Blocked".to_owned())
+    } else if now - event.last_seen < ACTIVE_FOR_MS {
+        (TrafficAttackState::Active, "Active now".to_owned())
+    } else {
+        (
+            TrafficAttackState::Quiet,
+            format!("Quiet for {}", age_label(now - event.last_seen)),
+        )
+    };
+    let span = event.last_seen - event.first_seen.min(event.last_seen);
+    let mut view = TrafficAttackDetailView {
+        id: event.id,
+        loading: details.is_none(),
+        problem: None,
+        address: event.address.clone(),
+        kind: event.kind.clone(),
+        kind_label: event.kind_label.clone(),
+        headline: format!("{} on {site}", event.kind_label),
+        explain: explain(&event.kind).to_owned(),
+        country: event.country_name.clone(),
+        flag: event.country.as_deref().and_then(flag),
+        state,
+        state_label,
+        tiles: vec![
+            TrafficAttackTileView {
+                label: "Requests".to_owned(),
+                value: compact(event.count as f64),
+            },
+            TrafficAttackTileView {
+                label: "Lasted".to_owned(),
+                value: lasted_label(span),
+            },
+            TrafficAttackTileView {
+                label: "Pace".to_owned(),
+                value: pace_label(event.count, span),
+            },
+            TrafficAttackTileView {
+                label: "Site".to_owned(),
+                value: if event.site_id == "*" {
+                    "Every site".to_owned()
+                } else {
+                    site.to_owned()
+                },
+            },
+        ],
+        warning: None,
+        warning_paths: Vec::new(),
+        answers: Vec::new(),
+        strikes: Vec::new(),
+        strip_from: String::new(),
+        strip_to: String::new(),
+        strip_caption: String::new(),
+        requests: Vec::new(),
+        agents: Vec::new(),
+        tried: Vec::new(),
+        related: Vec::new(),
+        note: None,
+        can_block: can_admin && !event.blocked,
+    };
+    let Some(details) = details else {
+        return view;
+    };
+    if details.older_core {
+        view.note = Some(OLDER_CORE_NOTE.to_owned());
+        view.tried.clone_from(&event.sample_paths);
+        return view;
+    }
+    view.related = details
+        .related
+        .iter()
+        .map(|other| TrafficRelatedView {
+            id: other.id,
+            kind: other.kind.clone(),
+            kind_label: other.kind_label.clone(),
+            site: site_of(&other.site_id),
+            count_label: counted(other.count as f64, "request", "requests"),
+            when_label: ago_label(now - other.last_seen),
+        })
+        .collect();
+    if details.requests.is_empty() {
+        view.note = Some(NO_REQUESTS_NOTE.to_owned());
+        view.tried.clone_from(&event.sample_paths);
+        return view;
+    }
+    if event.kind == "scan" || event.kind == "injection" {
+        let answered: Vec<&RequestDto> = details
+            .requests
+            .iter()
+            .filter(|r| band_of(r.status) == TrafficAnswerBand::Answered)
+            .collect();
+        for request in &answered {
+            if !view.warning_paths.contains(&request.path) {
+                view.warning_paths.push(request.path.clone());
+            }
+        }
+        if !answered.is_empty() {
+            let count = if answered.len() == 1 {
+                "One".to_owned()
+            } else {
+                answered.len().to_string()
+            };
+            let which = if view.warning_paths.len() == 1 {
+                "this path does"
+            } else {
+                "these paths do"
+            };
+            view.warning = Some(format!(
+                "{count} of these requests got an answer (2xx). Check that {which} not serve anything private."
+            ));
+        }
+    }
+    view.answers = answers(&details.statuses);
+    // The requests come newest first; the strip runs from the oldest.
+    let first = details
+        .requests
+        .iter()
+        .map(|r| r.at_or(now))
+        .min()
+        .unwrap_or(now);
+    let last = details
+        .requests
+        .iter()
+        .map(|r| r.at_or(now))
+        .max()
+        .unwrap_or(now);
+    let width = (last - first) as f32;
+    view.strikes = details
+        .requests
+        .iter()
+        .rev()
+        .map(|r| TrafficStrikeView {
+            at: if width > 0.0 {
+                (r.at_or(now) - first) as f32 / width
+            } else {
+                0.5
+            },
+            band: band_of(r.status),
+        })
+        .collect();
+    view.strip_from = details
+        .requests
+        .last()
+        .map(|r| r.time.clone())
+        .unwrap_or_default();
+    view.strip_to = details
+        .requests
+        .first()
+        .map(|r| r.time.clone())
+        .unwrap_or_default();
+    let kept = details.requests.len() as u64;
+    view.strip_caption = if kept < event.count {
+        format!("Newest {kept} of {} requests", grouped(event.count as i64))
+    } else {
+        format!("All {kept} requests")
+    };
+    view.requests = details
+        .requests
+        .iter()
+        .map(|r| TrafficRequestView {
+            time: r.time.clone(),
+            method: r.method.clone(),
+            status: if r.status > 0 {
+                r.status.to_string()
+            } else {
+                "-".to_owned()
+            },
+            band: band_of(r.status),
+            path: r.path.clone(),
+            host: r.host.clone(),
+            agent: r.user_agent.clone(),
+        })
+        .collect();
+    let agents_total: u32 = details.agents.iter().map(|a| a.count).sum();
+    view.agents = details
+        .agents
+        .iter()
+        .map(|a| TrafficAgentView {
+            agent: a.value.clone(),
+            count_label: grouped(i64::from(a.count)),
+            share: a.count as f32 / agents_total.max(1) as f32,
+        })
+        .collect();
+    view
+}
+
 fn and_list(items: &[&str]) -> String {
     match items {
         [] => String::new(),
@@ -780,6 +1177,7 @@ impl Runner {
             },
             settings: None,
             dimension: None,
+            attack: None,
         });
         self.redraw_traffic();
         self.tr_load_report();
@@ -797,6 +1195,7 @@ impl Runner {
         }
         if tick.is_multiple_of(LIST_EVERY_TICKS) {
             self.tr_load_tab();
+            self.tr_load_attack();
         }
     }
 
@@ -961,6 +1360,9 @@ impl Runner {
                 attacks.loading = false;
                 match result {
                     Ok(dto) => {
+                        for event in &dto.events {
+                            remember(&mut r.traffic.attacks, event);
+                        }
                         attacks.problem = None;
                         attacks.summary = if dto.addresses == 0 {
                             "No attacks in the last 7 days.".to_owned()
@@ -1080,21 +1482,120 @@ impl Runner {
     fn tr_after_block(&mut self) {
         self.tr_load_attacks();
         self.tr_load_blocked();
+        self.tr_load_attack();
+    }
+
+    fn tr_sites(&self) -> Vec<(String, String)> {
+        self.traffic
+            .report
+            .as_ref()
+            .map(|rep| {
+                rep.sites
+                    .iter()
+                    .map(|s| (s.id.clone(), s.label.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Opens an attack from the list or from another one's details, at once from what is known.
+    fn tr_open_attack(&mut self, id: i64) {
+        let Some(event) = self.traffic.attacks.iter().find(|e| e.id == id).cloned() else {
+            return;
+        };
+        let sites = self.tr_sites();
+        let site = site_label(&event.site_id, &sites);
+        let Some(view) = self.view.deploy.traffic.as_mut() else {
+            return;
+        };
+        view.attack = Some(attack_detail(
+            &event,
+            None,
+            &site,
+            &sites,
+            view.can_admin,
+            now_ms(),
+        ));
+        self.tr_load_attack();
+    }
+
+    fn tr_load_attack(&mut self) {
+        let Some(id) = self
+            .view
+            .deploy
+            .traffic
+            .as_ref()
+            .and_then(|t| t.attack.as_ref())
+            .map(|a| a.id)
+        else {
+            return;
+        };
+        let Some(server) = self.traffic_server() else {
+            return;
+        };
+        self.cf(
+            "deploy.trafficAttack",
+            Some(json!({"serverId": server, "id": id})),
+            move |r, result: Result<AttackDetailsDto, String>| {
+                let sites = r.tr_sites();
+                let seed = r.traffic.attacks.iter().find(|e| e.id == id).cloned();
+                if let Ok(details) = &result {
+                    for event in details.event.iter().chain(details.related.iter()) {
+                        remember(&mut r.traffic.attacks, event);
+                    }
+                }
+                let Some(view) = r.view.deploy.traffic.as_mut() else {
+                    return;
+                };
+                let can_admin = view.can_admin;
+                let Some(attack) = view.attack.as_mut().filter(|a| a.id == id) else {
+                    return;
+                };
+                match result {
+                    // An answer about another attack is a late one; the newer question is on its way.
+                    Ok(details) if details.event.as_ref().is_some_and(|e| e.id != id) => {}
+                    Ok(details) => {
+                        let Some(event) = details.event.clone().or(seed) else {
+                            return;
+                        };
+                        let site = site_label(&event.site_id, &sites);
+                        *attack = attack_detail(
+                            &event,
+                            Some(&details),
+                            &site,
+                            &sites,
+                            can_admin,
+                            now_ms(),
+                        );
+                    }
+                    Err(problem) => {
+                        attack.loading = false;
+                        attack.problem = Some(problem);
+                    }
+                }
+            },
+        );
     }
 
     fn tr_block(&mut self, event_id: i64) {
         let Some(view) = self.view.deploy.traffic.as_ref() else {
             return;
         };
-        let Some(event) = view
+        let listed = view
             .attacks
             .items
             .iter()
             .find(|e| e.id == event_id && e.can_block)
-        else {
+            .map(|e| (e.address.clone(), e.site_id.clone()));
+        let opened = view
+            .attack
+            .as_ref()
+            .filter(|a| a.id == event_id && a.can_block)
+            .and_then(|_| self.traffic.attacks.iter().find(|e| e.id == event_id))
+            .map(|e| (e.address.clone(), e.site_id.clone()));
+        let Some((address, site)) = listed.or(opened) else {
             return;
         };
-        let (address, site) = (event.address.clone(), event.site_id.clone());
         let server = view.server_id.clone();
         self.ask(
             ConfirmView {
@@ -1484,6 +1985,19 @@ impl Engine {
         self.run(Runner::tr_save_settings);
     }
 
+    /// One attack in full, from the list or from another attack's details (E126).
+    pub fn traffic_open_attack(&self, event_id: i64) {
+        self.run(move |r| r.tr_open_attack(event_id));
+    }
+
+    pub fn traffic_close_attack(&self) {
+        self.run(|r| {
+            if let Some(view) = r.view.deploy.traffic.as_mut() {
+                view.attack = None;
+            }
+        });
+    }
+
     /// "See all" for one breakdown, a page at a time.
     pub fn traffic_open_dimension(&self, dimension: String) {
         self.run(move |r| r.tr_open_dimension(dimension));
@@ -1577,5 +2091,118 @@ mod tests {
         assert_eq!(in_label(0), "1m");
         assert_eq!(and_list(&["a", "b", "c"]), "a, b and c");
         assert_eq!(grouped(-1_234_567), "-1,234,567");
+    }
+
+    #[test]
+    fn an_attack_reads_its_time_pace_and_answers_like_the_desktop() {
+        const MINUTE: i64 = 60_000;
+        assert_eq!(lasted_label(30_000), "Under a minute");
+        assert_eq!(lasted_label(7 * MINUTE), "7m");
+        assert_eq!(lasted_label(120 * MINUTE), "2h");
+        assert_eq!(lasted_label(178 * MINUTE), "2h 58m");
+        assert_eq!(lasted_label(2 * 1440 * MINUTE), "2d");
+        assert_eq!(lasted_label((2 * 1440 + 90) * MINUTE), "2d 1h");
+        assert_eq!(pace_label(412, 178 * MINUTE), "2.3 a minute");
+        assert_eq!(pace_label(9120, 60 * MINUTE), "152 a minute");
+        assert_eq!(pace_label(17, 60 * MINUTE), "17 an hour");
+        assert_eq!(pace_label(20, 10_000), "20 a minute");
+        assert_eq!(age_label(30_000), "1m");
+        assert_eq!(age_label(5 * 3_600_000), "5h");
+        assert_eq!(band_of(204), TrafficAnswerBand::Answered);
+        assert_eq!(band_of(301), TrafficAnswerBand::Redirected);
+        assert_eq!(band_of(503), TrafficAnswerBand::Failed);
+        assert_eq!(band_of(0), TrafficAnswerBand::Other);
+        assert_eq!(explain("other"), "Looked like an attack to the server.");
+        let tallies = [
+            TallyDto {
+                value: "404".into(),
+                count: 3,
+            },
+            TallyDto {
+                value: "Other".into(),
+                count: 4,
+            },
+            TallyDto {
+                value: "499".into(),
+                count: 2,
+            },
+        ];
+        let bands: Vec<(TrafficAnswerBand, u32)> = answers(&tallies)
+            .iter()
+            .map(|a| (a.band, a.count))
+            .collect();
+        assert_eq!(
+            bands,
+            [
+                (TrafficAnswerBand::Refused, 5),
+                (TrafficAnswerBand::Other, 4)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_attack_on_every_site_and_one_all_kept_read_as_such() {
+        let event = AttackDto {
+            id: 1,
+            site_id: "*".into(),
+            kind: "flood".into(),
+            kind_label: "Floods".into(),
+            address: "192.0.2.1".into(),
+            country_name: None,
+            country: None,
+            first_seen: 0,
+            last_seen: 30 * 60_000,
+            count: 2,
+            sample_paths: vec!["/".into()],
+            blocked: true,
+        };
+        let request = |status| RequestDto {
+            at: None,
+            time: "10:00:00".into(),
+            method: "GET".into(),
+            path: "/".into(),
+            status,
+            host: None,
+            user_agent: None,
+        };
+        let details = AttackDetailsDto {
+            older_core: false,
+            event: None,
+            requests: vec![request(200), request(0)],
+            statuses: Vec::new(),
+            agents: Vec::new(),
+            related: vec![AttackDto {
+                site_id: "gone".into(),
+                ..event.clone()
+            }],
+        };
+
+        let view = attack_detail(&event, Some(&details), "every site", &[], true, 40 * 60_000);
+
+        assert_eq!(view.state, TrafficAttackState::Blocked);
+        assert!(!view.can_block);
+        assert_eq!(view.tiles[3].value, "Every site");
+        assert!(view.warning.is_none());
+        assert_eq!(view.strip_caption, "All 2 requests");
+        assert_eq!(
+            view.strikes.iter().map(|s| s.at).collect::<Vec<_>>(),
+            [0.5, 0.5]
+        );
+        assert_eq!(view.requests[1].status, "-");
+        assert_eq!(view.related[0].site, "gone");
+        assert_eq!(site_label("*", &[]), "every site");
+        let quiet = attack_detail(
+            &AttackDto {
+                blocked: false,
+                ..event
+            },
+            None,
+            "x",
+            &[],
+            false,
+            5 * 3_600_000,
+        );
+        assert_eq!(quiet.state_label, "Quiet for 4h");
+        assert!(quiet.loading);
     }
 }

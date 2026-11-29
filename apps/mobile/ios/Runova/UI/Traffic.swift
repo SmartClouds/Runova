@@ -22,6 +22,8 @@ struct TrafficIntents {
     var openDimension: (String) -> Void = { _ in }
     var moreDimension: () -> Void = {}
     var closeDimension: () -> Void = {}
+    var openAttack: (Int64) -> Void = { _ in }
+    var closeAttack: () -> Void = {}
 }
 
 private let tabs: [(TrafficTab, String)] = [(.overview, "Overview"), (.attacks, "Attacks"), (.blocked, "Blocked")]
@@ -68,7 +70,10 @@ struct TrafficOverlay: View {
         } else if let settings = traffic.settings {
             TrafficSettingsScreen(settings: settings, server: traffic.serverName, intents: intents)
         } else {
-            TrafficMain(traffic: traffic, error: error, intents: intents)
+            ZStack {
+                TrafficMain(traffic: traffic, error: error, intents: intents)
+                if let attack = traffic.attack { AttackSheet(attack: attack, intents: intents) }
+            }
         }
     }
 }
@@ -545,13 +550,21 @@ private struct TrafficAttacks: View {
                                     .accessibilityLabel("Block \(attack.address)")
                             }
                         }
-                        Muted("\(attack.countLabel), last \(attack.whenLabel)")
+                        HStack(spacing: 3) {
+                            Muted("\(attack.countLabel), last \(attack.whenLabel)")
+                            Spacer()
+                            RunovaText("Details", style: RunovaType.caption, color: palette.primary)
+                            RunovaIcon(glyph: RunovaIcons.right, size: 11, color: palette.primary)
+                        }
                         ForEach(attack.paths, id: \.self) { path in
                             RunovaText(path, style: RunovaType.mono, color: palette.mutedForeground, maxLines: 1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { intents.openAttack(attack.id) }
+                .accessibilityAction(named: "Show details for \(attack.address)") { intents.openAttack(attack.id) }
             }
         }
     }

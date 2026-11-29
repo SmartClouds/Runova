@@ -8,9 +8,22 @@ namespace Runova.ServerCore.Traffic;
 /// window on the request that crossed the threshold, then one each. A site-wide flood names every
 /// address in it, but none of them alone was over the rate, so auto-block leaves them alone.
 /// Address is who the attack is counted under: an IPv4 address, or the first address of an IPv6
-/// /64 (<see cref="IpKey.Visitor"/>).
+/// /64 (<see cref="IpKey.Visitor"/>). Method, Status, Host and Agent are the request that raised
+/// it, kept for the attack's details (E126).
 /// </summary>
-internal readonly record struct AttackHit(string Site, AttackKind Kind, IpKey Address, long AtUnixMs, string Path, string? Country, int Count, bool SiteWide);
+internal readonly record struct AttackHit(
+    string Site,
+    AttackKind Kind,
+    IpKey Address,
+    long AtUnixMs,
+    string Path,
+    string? Country,
+    int Count,
+    bool SiteWide,
+    string Method = "GET",
+    int Status = 0,
+    string? Host = null,
+    string? Agent = null);
 
 /// <summary>
 /// Spots attacks in a site's requests (E110), like <see cref="Alerts.CrashLoopDetector"/> does for
@@ -168,7 +181,7 @@ internal sealed class AttackDetector
         var flooding = Check(ref tracked.Flood, AttackKind.Flood, rate >= _thresholds.FloodRequestsPerMinute, rate, request, visitor, path, hits);
         if (!flooding && SiteFlooding(request.Site, at))
         {
-            hits.Add(new AttackHit(request.Site, AttackKind.Flood, visitor, at, path, request.Geo.Country, 1, SiteWide: true));
+            hits.Add(HitOf(request, AttackKind.Flood, visitor, path, 1, siteWide: true));
         }
     }
 
@@ -301,10 +314,23 @@ internal sealed class AttackDetector
             return false;
         }
 
-        hits.Add(new AttackHit(request.Site, kind, visitor, request.AtUnixMs, path, request.Geo.Country, flagged ? 1 : count, SiteWide: false));
+        hits.Add(HitOf(request, kind, visitor, path, flagged ? 1 : count, siteWide: false));
         flagged = true;
         return true;
     }
+
+    private static AttackHit HitOf(in TrafficRequest request, AttackKind kind, IpKey visitor, string path, int count, bool siteWide) =>
+        new(request.Site, kind, visitor, request.AtUnixMs, path, request.Geo.Country, count, siteWide, MethodName(request.Method), request.Status, request.Host is null ? null : TrafficSites.Clip(request.Host), request.Agent.Text);
+
+    /// <summary>The method as the log wrote it, as far as the tailer keeps it.</summary>
+    public static string MethodName(TrafficMethod method) => method switch
+    {
+        TrafficMethod.Get => "GET",
+        TrafficMethod.Head => "HEAD",
+        TrafficMethod.Post => "POST",
+        TrafficMethod.Other => "OTHER",
+        _ => "-",
+    };
 
     /// <summary>The site's requests this minute against ten times its average over the hour before.</summary>
     private bool SiteFlooding(string site, long at)

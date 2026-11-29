@@ -215,6 +215,15 @@ internal sealed class AttackEvent
     /// <summary>JSON array of up to five paths it asked for.</summary>
     public string SamplePaths { get; set; } = "[]";
 
+    /// <summary>JSON array of its newest requests, newest first (E126).</summary>
+    public string Requests { get; set; } = "[]";
+
+    /// <summary>JSON array of status codes with how many requests had each, most first.</summary>
+    public string Statuses { get; set; } = "[]";
+
+    /// <summary>JSON array of user agents with how many requests had each, most first.</summary>
+    public string Agents { get; set; } = "[]";
+
     public bool Blocked { get; set; }
 }
 
@@ -293,6 +302,9 @@ internal static class TrafficModel
             attack.Property(a => a.Address).HasMaxLength(64);
             attack.Property(a => a.Country).HasMaxLength(2);
             attack.Property(a => a.SamplePaths).HasMaxLength(4000);
+            attack.Property(a => a.Requests).HasMaxLength(32_000);
+            attack.Property(a => a.Statuses).HasMaxLength(1000);
+            attack.Property(a => a.Agents).HasMaxLength(4000);
             attack.HasIndex(a => a.LastSeenAt);
             attack.HasIndex(a => new { a.SiteId, a.LastSeenAt });
         });

@@ -2,12 +2,14 @@ package com.runovahq.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -49,8 +52,10 @@ import com.runovahq.app.design.RunovaButton
 import com.runovahq.app.design.RunovaCard
 import com.runovahq.app.design.RunovaChip
 import com.runovahq.app.design.RunovaEmptyState
+import com.runovahq.app.design.RunovaIcon
 import com.runovahq.app.design.RunovaIcons
 import com.runovahq.app.design.RunovaScreen
+import com.runovahq.app.design.RunovaShape
 import com.runovahq.app.design.RunovaSectionTitle
 import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
@@ -90,6 +95,8 @@ data class TrafficIntents(
     val openDimension: (String) -> Unit = {},
     val moreDimension: () -> Unit = {},
     val closeDimension: () -> Unit = {},
+    val openAttack: (Long) -> Unit = {},
+    val closeAttack: () -> Unit = {},
 )
 
 private val TABS = listOf(TrafficTab.OVERVIEW to "Overview", TrafficTab.ATTACKS to "Attacks", TrafficTab.BLOCKED to "Blocked")
@@ -116,7 +123,10 @@ internal fun TrafficOverlay(traffic: TrafficScreen?, error: String?, intents: Tr
     when {
         dimension != null -> DimensionScreen(dimension, intents)
         settings != null -> SettingsScreen(settings, traffic.serverName, intents)
-        else -> TrafficMain(traffic, error, intents)
+        else -> Box(Modifier.fillMaxSize()) {
+            TrafficMain(traffic, error, intents)
+            traffic.attack?.let { AttackSheet(it, intents) }
+        }
     }
     return true
 }
@@ -464,7 +474,13 @@ private fun LazyListScope.attacks(traffic: TrafficScreen, intents: TrafficIntent
 
 @Composable
 private fun AttackCard(attack: TrafficAttackView, intents: TrafficIntents) {
-    RunovaCard(Modifier.fillMaxWidth()) {
+    RunovaCard(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(RunovaShape.lg + 2.dp))
+            .clickable(role = Role.Button) { intents.openAttack(attack.id) }
+            .semantics { contentDescription = "Show details for ${attack.address}" },
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 attack.flag?.let { RunovaText(it, style = RunovaType.title) }
@@ -483,7 +499,11 @@ private fun AttackCard(attack: TrafficAttackView, intents: TrafficIntents) {
                     )
                 }
             }
-            Muted("${attack.countLabel}, last ${attack.whenLabel}")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted("${attack.countLabel}, last ${attack.whenLabel}", Modifier.weight(1f))
+                RunovaText("Details", style = RunovaType.caption, color = RunovaTheme.colors.primary)
+                RunovaIcon(RunovaIcons.Right, size = 11.dp, color = RunovaTheme.colors.primary)
+            }
             attack.paths.forEach {
                 RunovaText(it, style = RunovaType.mono, color = RunovaTheme.colors.mutedForeground, maxLines = 1)
             }

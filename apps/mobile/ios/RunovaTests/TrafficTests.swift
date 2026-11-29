@@ -13,8 +13,62 @@ final class TrafficTests: XCTestCase {
         TrafficRowView(label: label, value: value, share: share, shareLabel: "\(Int((share * 100).rounded()))%", flag: flag)
     }
 
+    private func request(
+        _ time: String, _ method: String, _ status: String, _ band: TrafficAnswerBand, _ path: String, _ agent: String
+    ) -> TrafficRequestView {
+        TrafficRequestView(
+            time: time, method: method, status: status, band: band, path: path, host: "blog.example.com", agent: agent)
+    }
+
+    /// One attack in full (E126), as `TrafficTest.kt` has it: a scan with one probe the server answered.
+    private var attack: TrafficAttackDetailView {
+        let strikes = (0..<25).map { (i: Int) -> TrafficStrikeView in
+            let at: Float = i < 12 ? Float(i) / 60 : 0.2 + Float(i - 12) / 15.6
+            let band: TrafficAnswerBand = i % 5 == 2 ? .answered : (i == 24 ? .failed : .refused)
+            return TrafficStrikeView(at: at, band: band)
+        }
+        return TrafficAttackDetailView(
+            id: 41, loading: false, problem: nil, address: "198.51.100.23", kind: "scan", kindLabel: "Scans",
+            headline: "Scans on blog.example.com",
+            explain: "Asked for files and admin pages that ordinary visitors never ask for.",
+            country: "Netherlands", flag: "\u{1F1F3}\u{1F1F1}", state: .active, stateLabel: "Active now",
+            tiles: [
+                TrafficAttackTileView(label: "Requests", value: "412"),
+                TrafficAttackTileView(label: "Lasted", value: "2h 58m"),
+                TrafficAttackTileView(label: "Pace", value: "2.3 a minute"),
+                TrafficAttackTileView(label: "Site", value: "blog.example.com"),
+            ],
+            warning:
+                "One of these requests got an answer (2xx). Check that this path does not serve anything private.",
+            warningPaths: ["/wp-config.php.bak"],
+            answers: [
+                TrafficAnswerView(band: .refused, label: "Refused or not found", count: 19),
+                TrafficAnswerView(band: .answered, label: "Answered", count: 5),
+                TrafficAnswerView(band: .failed, label: "Server errors", count: 1),
+            ],
+            strikes: strikes, stripFrom: "11:32:08", stripTo: "14:28:00", stripCaption: "Newest 25 of 412 requests",
+            requests: [
+                request("14:28:00", "GET", "404", .refused, "/.env", "Mozilla/5.0 zgrab/0.x"),
+                request("14:21:04", "HEAD", "404", .refused, "/.git/config", "curl/8.5.0"),
+                request("14:14:09", "GET", "200", .answered, "/wp-config.php.bak", "Mozilla/5.0 zgrab/0.x"),
+                request("14:07:13", "GET", "404", .refused, "/phpmyadmin/index.php?route=/server/sql", "curl/8.5.0"),
+            ],
+            agents: [
+                TrafficAgentView(agent: "Mozilla/5.0 zgrab/0.x", countLabel: "13", share: 0.52),
+                TrafficAgentView(agent: "curl/8.5.0", countLabel: "12", share: 0.48),
+            ],
+            tried: [],
+            related: [
+                TrafficRelatedView(
+                    id: 30, kind: "injection", kindLabel: "Injection probes", site: "shop.example.com",
+                    countLabel: "24 requests", whenLabel: "2d ago")
+            ],
+            note: nil, canBlock: true)
+    }
+
     private func traffic(
-        tab: TrafficTab = .overview, settings: TrafficSettingsView? = nil, dimension: TrafficDimensionView? = nil
+        tab: TrafficTab = .overview, settings: TrafficSettingsView? = nil, dimension: TrafficDimensionView? = nil,
+        attack: TrafficAttackDetailView? = nil
     ) -> TrafficScreen {
         let ranges: [(TrafficRange, String)] = [
             (.today, "Today"), (.week, "7 days"), (.month, "30 days"), (.quarter, "90 days"), (.year, "12 months"),
@@ -109,7 +163,7 @@ final class TrafficTests: XCTestCase {
                     row("Germany", "6,150", 0.15, flag: "\u{1F1E9}\u{1F1EA}"), row("Unknown", "100", 0.01),
                 ]),
             countrySources: "82% from Cloudflare, 18% from DB-IP", attacks: attacks, blocked: blocked,
-            settings: settings, dimension: dimension)
+            settings: settings, dimension: dimension, attack: attack)
     }
 
     private func view(_ screen: TrafficScreen) -> AppView {
@@ -135,6 +189,15 @@ final class TrafficTests: XCTestCase {
 
     func testTrafficAttacks() throws {
         try renderSnapshot(view(traffic(tab: .attacks)), "traffic-attacks", tab: "deploy")
+    }
+
+    func testTrafficAttackDetail() throws {
+        try renderSnapshot(view(traffic(tab: .attacks, attack: attack)), "traffic-attack-detail", tab: "deploy")
+    }
+
+    func testTrafficAttackDetailLight() throws {
+        try renderSnapshot(
+            view(traffic(tab: .attacks, attack: attack)), "traffic-attack-detail-light", tab: "deploy", dark: false)
     }
 
     func testTrafficBlocked() throws {

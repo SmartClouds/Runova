@@ -28,6 +28,24 @@ Each kind opens one alert per site, naming the busiest addresses with their coun
 
 At the bottom of **Traffic**, the **Security** card shows the attacks of the last 7 days by kind, the recent addresses with their country, what they did, how often and the paths they tried, and the blocked addresses.
 
+### An attack in full
+
+Click any row in **Recent attacks** (or press Enter on its address) to see everything the server kept about it:
+
+- **Who and where**: the address with a copy button, its country, the kind of attack and the site it hit, and whether it is still going on.
+- **At a glance**: how many requests it sent, how long it lasted, its pace, and the site, which opens in your browser.
+- **A strip of its newest requests** along their own time, coloured by how the server answered, so a single burst and a slow crawl look different.
+- **How the server answered**: answered, redirected, refused or not found, and server errors.
+- **Newest requests**: the last 25, each with its time in the server's time zone, method, answer, path and host.
+- **User agents**: the tools behind it, such as `zgrab` or `curl`.
+- **Other attacks from this address** over the last 7 days, on any site. Click one to open it.
+
+When a scan or an injection probe got an answer (a 2xx), a warning at the top lists those paths. Check that they do not serve anything private, such as a backup of a config file.
+
+Use **Previous** and **Next**, or the arrow keys, to go through the table. An Admin or Owner can **Block** or **Unblock** the address from here too.
+
+Attacks recorded before your server's core kept requests show the paths they tried instead. A server with an older core says to update it from the **Overview** to see each request. On the phone, tap an attack in the **Attacks** tab for the same details.
+
 ## Block an address
 
 1. In **Recent attacks**, press **Block** beside the address. You need to be an Admin or Owner.

@@ -6,6 +6,7 @@ import type {
   TrafficGranularity,
 } from '../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type {
+  DeployAttackInput,
   DeployAttackListInput,
   DeployAttackSettingsInput,
   DeployAutoBlockInput,
@@ -42,6 +43,7 @@ export interface DeployTrafficHandlerDeps {
     | 'saveSettings'
     | 'deleteData'
     | 'attacks'
+    | 'attack'
     | 'saveAttackSettings'
     | 'saveAutoBlock'
     | 'blocked'
@@ -201,6 +203,14 @@ function attackListInput(value: unknown): DeployAttackListInput {
   };
 }
 
+function attackInput(value: unknown): DeployAttackInput {
+  const input = object(value, 'an attack');
+  return {
+    serverId: serverId(input.serverId),
+    id: count(input.id, 'attack', 1, Number.MAX_SAFE_INTEGER),
+  };
+}
+
 function attackSettingsInput(value: unknown): DeployAttackSettingsInput {
   const input = object(value, 'detection settings');
   const settings = object(input.settings, 'detection settings');
@@ -301,6 +311,7 @@ export function registerDeployTrafficHandlers(deps: DeployTrafficHandlerDeps): v
   );
   handle(IPC.deployTraffic.deleteData, (_owner, value) => traffic.deleteData(deleteInput(value)));
   handle(IPC.deployTraffic.attacks, (_owner, value) => traffic.attacks(attackListInput(value)));
+  handle(IPC.deployTraffic.attack, (_owner, value) => traffic.attack(attackInput(value)));
   handle(IPC.deployTraffic.saveAttackSettings, (_owner, value) =>
     traffic.saveAttackSettings(attackSettingsInput(value)),
   );
@@ -320,4 +331,10 @@ export function registerDeployTrafficHandlers(deps: DeployTrafficHandlerDeps): v
 }
 
 /** The same checks for the phone's bridge (E111), so neither way in takes what the other refuses. */
-export const deployTrafficInputs = { dimensionInput, attackListInput, blockInput, unblockInput };
+export const deployTrafficInputs = {
+  dimensionInput,
+  attackListInput,
+  attackInput,
+  blockInput,
+  unblockInput,
+};

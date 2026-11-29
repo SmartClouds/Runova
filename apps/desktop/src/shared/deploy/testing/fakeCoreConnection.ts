@@ -493,6 +493,7 @@ export class FakeCoreConnection implements ICoreHub {
     });
   listAttacks = async (query: AttackQuery) =>
     this.traffic('ListAttacks', VIEWERS, (t) => t.attacks(query));
+  getAttack = async (id: number) => this.traffic('GetAttack', VIEWERS, (t) => t.attack(id));
   saveAttackSettings = async (settings: AttackSettings) =>
     this.traffic('SaveAttackSettings', ADMINS, (t) => t.saveAttackSettings(settings));
   saveAutoBlock = async (settings: AutoBlockSettings) =>

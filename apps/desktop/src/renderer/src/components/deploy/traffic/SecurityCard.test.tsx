@@ -183,7 +183,7 @@ describe('SecurityCard', () => {
     });
 
     const table = await screen.findByRole('table', { name: 'Recent attacks' });
-    expect(within(table).queryByRole('button')).toBeNull();
+    expect(within(table).queryByRole('button', { name: /^(Block|Unblock) / })).toBeNull();
     expect(within(table).queryByText(/on blog/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Detection settings/ })).toBeNull();
   });

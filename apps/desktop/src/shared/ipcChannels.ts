@@ -1654,6 +1654,8 @@ export const IPC = {
     deleteData: 'deployTraffic:deleteData',
     /** (DeployAttackListInput) -> AttackSummary. */
     attacks: 'deployTraffic:attacks',
+    /** (DeployAttackInput) -> DeployAttackResult: one attack in full (E126). */
+    attack: 'deployTraffic:attack',
     /** (DeployAttackSettingsInput) -> DeployTrafficSaveResult; Admin. */
     saveAttackSettings: 'deployTraffic:saveAttackSettings',
     /** (DeployAutoBlockInput) -> DeployTrafficSaveResult; Owner, may need a step-up. */

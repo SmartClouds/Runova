@@ -157,10 +157,16 @@ Plan: docs/ROADMAP.md
 | E122 | A task manager on the desktop | Complete | see git log | The board has Overview (plan, progress by milestone, what needs you, workarounds that can go, risks, recently done), Board, List (sort and filter), Roadmap and Records views. Tasks, records and PLAN.md are added and edited by hand, acceptance boxes tick in the detail, the journal shows there, and a workaround whose fix is out (by the package check) or whose date has passed is flagged with Fix with AI. Every edit touches only its own lines |
 | E123 | Plan sync through git | Complete | see git log | Each change to the plan folder is committed on its own five quiet seconds later, by pathspec, so other staged work stays out; messages name the ids added, updated and removed; STATUS.md sums up the plan; nothing happens mid-merge or in a repo with no commits, and Run settings can turn it off. The board shows commits to push and to pull with Push and Pull, and renumbers a file whose id another computer also used |
 | E124 | Tasks on the phone | In progress | see git log | A `tasks` scope and seventeen bridge methods bring the plan to the phone: overview with milestones and what needs you, tasks with spec, criteria, handoff and journal, records by kind, split into tasks or a specced plan, redo, and run control. Edits go through the desktop's own writers and are committed there. Desktop, Rust and Android tested; iOS written but not compiled yet |
+| E126 | Attack details | In progress | see git log | A row of the Security card, or an attack on the phone, opens everything known about it: the site, its newest 25 requests with method, status, host and user agent, how the server answered, the tools behind it, how long it lasted and its pace, the other attacks from the address, and Block or Unblock in place. A probe the server answered with a 2xx is called out with its paths. The core keeps the requests and tallies in the attack event (migration `AttackRequests`) and serves them through `GetAttack`; an older core still opens what the row knows. Core, desktop (with `deployTrafficAttacks.e2e.ts` against the DevHost), Rust and Android tested; iOS written but not compiled yet |
 
 Status values: Not started, In progress, Blocked, Complete.
 
 ## Unverified criteria
+
+**E126 Attack details**
+
+- iOS (the attack sheet) is unverified until the Mobile iOS CI job builds it.
+- Not tried against real attack traffic; the e2e uses the DevHost's made-up scan.
 
 **E125 The planner asks before it plans**
 

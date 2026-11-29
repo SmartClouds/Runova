@@ -456,6 +456,536 @@
       "blocked": 1
     }
   },
+  "deploy.trafficAttack": {
+    "result": {
+      "olderCore": false,
+      "event": {
+        "id": 4117,
+        "siteId": "shop",
+        "kind": "scan",
+        "kindLabel": "Scans",
+        "address": "203.0.113.199",
+        "country": "SG",
+        "countryName": "Singapore",
+        "firstSeen": 1795337400000,
+        "lastSeen": 1795338300000,
+        "count": 412,
+        "samplePaths": [
+          "/.env",
+          "/.git/config",
+          "/wp-login.php"
+        ],
+        "blocked": false
+      },
+      "requests": [
+        {
+          "at": 1795338300000,
+          "time": "09:05:00",
+          "method": "GET",
+          "path": "/.env",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795338260000,
+          "time": "09:04:20",
+          "method": "HEAD",
+          "path": "/.git/config",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "curl/8.5.0"
+        },
+        {
+          "at": 1795338205000,
+          "time": "09:03:25",
+          "method": "GET",
+          "path": "/wp-login.php",
+          "status": 200,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795338140000,
+          "time": "09:02:20",
+          "method": "GET",
+          "path": "/.env.backup",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795338070000,
+          "time": "09:01:10",
+          "method": "GET",
+          "path": "/phpinfo.php",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795338000000,
+          "time": "09:00:00",
+          "method": "HEAD",
+          "path": "/.git/HEAD",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "curl/8.5.0"
+        },
+        {
+          "at": 1795337880000,
+          "time": "08:58:00",
+          "method": "GET",
+          "path": "/server-status",
+          "status": 403,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795337690000,
+          "time": "08:54:50",
+          "method": "GET",
+          "path": "/.aws/credentials",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        },
+        {
+          "at": 1795337400000,
+          "time": "08:50:00",
+          "method": "GET",
+          "path": "/.env",
+          "status": 404,
+          "host": "shop.example.com",
+          "userAgent": "Mozilla/5.0 zgrab/0.x"
+        }
+      ],
+      "statuses": [
+        {
+          "value": "404",
+          "count": 7
+        },
+        {
+          "value": "200",
+          "count": 1
+        },
+        {
+          "value": "403",
+          "count": 1
+        }
+      ],
+      "agents": [
+        {
+          "value": "Mozilla/5.0 zgrab/0.x",
+          "count": 7
+        },
+        {
+          "value": "curl/8.5.0",
+          "count": 2
+        }
+      ],
+      "related": []
+    },
+    "by": "id",
+    "cases": {
+      "4121": {
+        "event": {
+          "id": 4121,
+          "siteId": "shop",
+          "kind": "bruteForce",
+          "kindLabel": "Password guessing",
+          "address": "198.51.100.23",
+          "country": "NL",
+          "countryName": "Netherlands",
+          "firstSeen": 1795336200000,
+          "lastSeen": 1795342320000,
+          "count": 862,
+          "samplePaths": [
+            "/account/login",
+            "/admin/login"
+          ],
+          "blocked": true
+        },
+        "requests": [
+          {
+            "at": 1795342320000,
+            "time": "10:12:00",
+            "method": "POST",
+            "path": "/admin/login",
+            "status": 302,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342313000,
+            "time": "10:11:53",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342306000,
+            "time": "10:11:46",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342299000,
+            "time": "10:11:39",
+            "method": "POST",
+            "path": "/admin/login",
+            "status": 302,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342292000,
+            "time": "10:11:32",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342285000,
+            "time": "10:11:25",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342278000,
+            "time": "10:11:18",
+            "method": "POST",
+            "path": "/admin/login",
+            "status": 302,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342271000,
+            "time": "10:11:11",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342264000,
+            "time": "10:11:04",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342257000,
+            "time": "10:10:57",
+            "method": "POST",
+            "path": "/admin/login",
+            "status": 302,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342250000,
+            "time": "10:10:50",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          },
+          {
+            "at": 1795342243000,
+            "time": "10:10:43",
+            "method": "POST",
+            "path": "/account/login",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "python-requests/2.32.3"
+          }
+        ],
+        "statuses": [
+          {
+            "value": "200",
+            "count": 8
+          },
+          {
+            "value": "302",
+            "count": 4
+          }
+        ],
+        "agents": [
+          {
+            "value": "python-requests/2.32.3",
+            "count": 12
+          }
+        ],
+        "related": []
+      },
+      "4102": {
+        "event": {
+          "id": 4102,
+          "siteId": "marketing",
+          "kind": "injection",
+          "kindLabel": "Injection probes",
+          "address": "192.0.2.61",
+          "country": "US",
+          "countryName": "United States",
+          "firstSeen": 1795298400000,
+          "lastSeen": 1795300800000,
+          "count": 57,
+          "samplePaths": [
+            "/search?q=%27%20OR%201%3D1--",
+            "/journal?page=../../etc/passwd"
+          ],
+          "blocked": false
+        },
+        "requests": [
+          {
+            "at": 1795300800000,
+            "time": "22:40:00",
+            "method": "GET",
+            "path": "/search?q=%27%20OR%201%3D1--",
+            "status": 403,
+            "host": "www.example.com",
+            "userAgent": "sqlmap/1.8.2#stable (https://sqlmap.org)"
+          },
+          {
+            "at": 1795300500000,
+            "time": "22:35:00",
+            "method": "GET",
+            "path": "/journal?page=../../etc/passwd",
+            "status": 404,
+            "host": "www.example.com",
+            "userAgent": "sqlmap/1.8.2#stable (https://sqlmap.org)"
+          },
+          {
+            "at": 1795299900000,
+            "time": "22:25:00",
+            "method": "GET",
+            "path": "/search?q=%3Cscript%3Ealert(1)%3C/script%3E",
+            "status": 403,
+            "host": "www.example.com",
+            "userAgent": "sqlmap/1.8.2#stable (https://sqlmap.org)"
+          },
+          {
+            "at": 1795299000000,
+            "time": "22:10:00",
+            "method": "GET",
+            "path": "/search?q=1%20UNION%20SELECT%20NULL--",
+            "status": 500,
+            "host": "www.example.com",
+            "userAgent": "sqlmap/1.8.2#stable (https://sqlmap.org)"
+          }
+        ],
+        "statuses": [
+          {
+            "value": "403",
+            "count": 2
+          },
+          {
+            "value": "404",
+            "count": 1
+          },
+          {
+            "value": "500",
+            "count": 1
+          }
+        ],
+        "agents": [
+          {
+            "value": "sqlmap/1.8.2#stable (https://sqlmap.org)",
+            "count": 4
+          }
+        ],
+        "related": []
+      },
+      "4088": {
+        "event": {
+          "id": 4088,
+          "siteId": "shop",
+          "kind": "flood",
+          "kindLabel": "Floods",
+          "address": "2001:db8::4f",
+          "country": null,
+          "countryName": null,
+          "firstSeen": 1795183200000,
+          "lastSeen": 1795184100000,
+          "count": 9120,
+          "samplePaths": [
+            "/"
+          ],
+          "blocked": false
+        },
+        "requests": [
+          {
+            "at": 1795184100000,
+            "time": "14:15:00",
+            "method": "GET",
+            "path": "/",
+            "status": 503,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184098000,
+            "time": "14:14:58",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184096000,
+            "time": "14:14:56",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184094000,
+            "time": "14:14:54",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184092000,
+            "time": "14:14:52",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184090000,
+            "time": "14:14:50",
+            "method": "GET",
+            "path": "/",
+            "status": 503,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184088000,
+            "time": "14:14:48",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184086000,
+            "time": "14:14:46",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184084000,
+            "time": "14:14:44",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184082000,
+            "time": "14:14:42",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184080000,
+            "time": "14:14:40",
+            "method": "GET",
+            "path": "/",
+            "status": 503,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184078000,
+            "time": "14:14:38",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184076000,
+            "time": "14:14:36",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184074000,
+            "time": "14:14:34",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          },
+          {
+            "at": 1795184072000,
+            "time": "14:14:32",
+            "method": "GET",
+            "path": "/",
+            "status": 200,
+            "host": "shop.example.com",
+            "userAgent": "Go-http-client/1.1"
+          }
+        ],
+        "statuses": [
+          {
+            "value": "200",
+            "count": 12
+          },
+          {
+            "value": "503",
+            "count": 3
+          }
+        ],
+        "agents": [
+          {
+            "value": "Go-http-client/1.1",
+            "count": 15
+          }
+        ],
+        "related": []
+      }
+    }
+  },
   "deploy.trafficBlocked": {
     "result": [
       {

@@ -151,7 +151,8 @@ internal static class FakeTraffic
                 AttackKind.BruteForce => Request(at, address, "POST", "/wp-login.php", 200, "text/html", null, "python-requests/2.32.3", false, place, random).Text,
                 AttackKind.Flood => Request(at, address, "GET", "/?page=" + i.ToString(CultureInfo.InvariantCulture), 200, "text/html", null, "Go-http-client/1.1", false, place, random).Text,
                 AttackKind.Injection => Request(at, address, "GET", _injections[i % _injections.Length], 403, "text/html", null, agent, false, place, random).Text,
-                _ => Request(at, address, "GET", _probes[i % _probes.Length], 404, "text/html", null, agent, false, place, random).Text,
+                // One probe in nine answered, and a second tool, so attack details (E126) have something to show.
+                _ => Request(at, address, i % 3 == 0 ? "HEAD" : "GET", _probes[i % _probes.Length], i % 9 == 4 ? 200 : 404, "text/html", null, i % 3 == 0 ? "curl/8.5.0" : agent, false, place, random).Text,
             });
         }
 

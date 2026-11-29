@@ -328,6 +328,8 @@ export const queryKeys = {
   deployTrafficAttacks: (serverId: string, siteId: string | null) =>
     ['deploy', 'traffic', serverId, 'attacks', siteId ?? '*'] as const,
   deployTrafficBlocked: (serverId: string) => ['deploy', 'traffic', serverId, 'blocked'] as const,
+  deployTrafficAttack: (serverId: string, id: number) =>
+    ['deploy', 'traffic', serverId, 'attack', id] as const,
   deployTrafficGeolocation: (serverId: string) =>
     ['deploy', 'traffic', serverId, 'geolocation'] as const,
   /** Prefix of a server's Backups section (E28): the secret, destinations, plans and runs. */

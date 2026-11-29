@@ -7,8 +7,8 @@ mod common;
 use common::{World, connected, signed_in};
 use runova_ffi::notifications::notification_destination;
 use runova_ffi::view::{
-    ConnectionPhase, NotificationDestination, Section, TrafficRange, TrafficTab, TrafficTone,
-    TrafficTrend,
+    ConnectionPhase, NotificationDestination, Section, TrafficAnswerBand, TrafficAttackDetailView,
+    TrafficAttackState, TrafficRange, TrafficTab, TrafficTone, TrafficTrend,
 };
 use serde_json::{Value, json};
 
@@ -87,6 +87,74 @@ fn attacks(now: i64) -> Value {
         "series": [{"startUnixMs": now - DAY, "scan": 1, "bruteForce": 0, "flood": 1, "injection": 0}],
         "addresses": 2, "blocked": 1,
     })
+}
+
+/// One attack in full, as the computer labels it (E126): three requests, one of them answered.
+fn attack_details(now: i64) -> Value {
+    let request = |ago: i64, time: &str, method: &str, path: &str, status: i64, agent: &str| {
+        json!({"at": now - ago, "time": time, "method": method, "path": path, "status": status,
+               "host": "blog.example.com", "userAgent": agent})
+    };
+    json!({
+        "olderCore": false,
+        "event": {"id": 41, "siteId": "blog", "kind": "scan", "kindLabel": "Scans",
+                  "address": "198.51.100.23", "country": "NL", "countryName": "Netherlands",
+                  "firstSeen": now - 3 * 3_600_000, "lastSeen": now - 2 * 60_000, "count": 412,
+                  "samplePaths": ["/.env", "/.git/config", "/wp-config.php.bak"], "blocked": false},
+        "requests": [
+            request(2 * 60_000, "14:28:00", "GET", "/.env", 404, "Mozilla/5.0 zgrab/0.x"),
+            request(3 * 60_000, "14:27:00", "HEAD", "/wp-config.php.bak", 200, "curl/8.5.0"),
+            request(4 * 60_000, "14:26:00", "GET", "/.git/config", 404, "Mozilla/5.0 zgrab/0.x"),
+        ],
+        "statuses": [{"value": "404", "count": 2}, {"value": "200", "count": 1}],
+        "agents": [{"value": "Mozilla/5.0 zgrab/0.x", "count": 2}, {"value": "curl/8.5.0", "count": 1}],
+        "related": [
+            {"id": 30, "siteId": "shop", "kind": "injection", "kindLabel": "Injection probes",
+             "address": "198.51.100.23", "country": "NL", "countryName": "Netherlands",
+             "firstSeen": now - 2 * DAY - 3_600_000, "lastSeen": now - 2 * DAY, "count": 24,
+             "samplePaths": ["/?s=' OR '1'='1"], "blocked": false},
+        ],
+    })
+}
+
+async fn on_attacks(role: &str) -> World {
+    let world = on_traffic(role).await;
+    world
+        .computer
+        .answer("deploy.trafficAttack", attack_details(now_ms()));
+    world.engine.traffic_set_tab(TrafficTab::Attacks);
+    world
+        .until(
+            |v| {
+                v.deploy
+                    .traffic
+                    .as_ref()
+                    .is_some_and(|t| !t.attacks.items.is_empty())
+            },
+            "the attacks",
+        )
+        .await;
+    world
+}
+
+async fn opened(world: &World) -> TrafficAttackDetailView {
+    world
+        .until(
+            |v| {
+                v.deploy
+                    .traffic
+                    .as_ref()
+                    .and_then(|t| t.attack.as_ref())
+                    .is_some_and(|a| !a.loading)
+            },
+            "the attack",
+        )
+        .await
+        .deploy
+        .traffic
+        .unwrap()
+        .attack
+        .unwrap()
 }
 
 fn blocked(now: i64) -> Value {
@@ -826,4 +894,269 @@ async fn a_period_before_counting_says_there_is_no_earlier_data() {
     assert_eq!(chart.points[2].previous_visitors, None);
     assert_eq!(chart.points[2].previous_readout, None);
     assert_eq!(chart.points[3].previous_visitors, Some(900.0));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attack_opens_with_who_where_its_requests_and_the_others_from_its_address() {
+    let world = on_attacks("admin").await;
+
+    world.engine.traffic_open_attack(41);
+    let attack = opened(&world).await;
+
+    assert_eq!(
+        world.computer.params_of("deploy.trafficAttack"),
+        vec![Some(json!({"serverId": "srv1", "id": 41}))]
+    );
+    assert_eq!(attack.headline, "Scans on blog.example.com");
+    assert_eq!(attack.kind, "scan");
+    assert_eq!(attack.country.as_deref(), Some("Netherlands"));
+    assert_eq!(attack.flag.as_deref(), Some("\u{1F1F3}\u{1F1F1}"));
+    assert!(attack.explain.contains("files and admin pages"));
+    assert_eq!(attack.state, TrafficAttackState::Active);
+    assert_eq!(attack.state_label, "Active now");
+    let tiles: Vec<(&str, &str)> = attack
+        .tiles
+        .iter()
+        .map(|t| (t.label.as_str(), t.value.as_str()))
+        .collect();
+    assert_eq!(
+        tiles,
+        [
+            ("Requests", "412"),
+            ("Lasted", "2h 58m"),
+            ("Pace", "2.3 a minute"),
+            ("Site", "blog.example.com"),
+        ]
+    );
+    assert_eq!(
+        attack.warning.as_deref(),
+        Some(
+            "One of these requests got an answer (2xx). Check that this path does not serve anything private."
+        )
+    );
+    assert_eq!(attack.warning_paths, ["/wp-config.php.bak"]);
+    let answers: Vec<(TrafficAnswerBand, &str, u32)> = attack
+        .answers
+        .iter()
+        .map(|a| (a.band, a.label.as_str(), a.count))
+        .collect();
+    assert_eq!(
+        answers,
+        [
+            (TrafficAnswerBand::Refused, "Refused or not found", 2),
+            (TrafficAnswerBand::Answered, "Answered", 1),
+        ]
+    );
+    assert_eq!(attack.requests.len(), 3);
+    let newest = &attack.requests[0];
+    assert_eq!(
+        (
+            newest.time.as_str(),
+            newest.method.as_str(),
+            newest.status.as_str(),
+            newest.path.as_str()
+        ),
+        ("14:28:00", "GET", "404", "/.env")
+    );
+    assert_eq!(newest.band, TrafficAnswerBand::Refused);
+    assert_eq!(newest.host.as_deref(), Some("blog.example.com"));
+    assert_eq!(attack.requests[1].band, TrafficAnswerBand::Answered);
+    let strikes: Vec<(f32, TrafficAnswerBand)> =
+        attack.strikes.iter().map(|s| (s.at, s.band)).collect();
+    assert_eq!(
+        strikes,
+        [
+            (0.0, TrafficAnswerBand::Refused),
+            (0.5, TrafficAnswerBand::Answered),
+            (1.0, TrafficAnswerBand::Refused),
+        ]
+    );
+    assert_eq!(
+        (attack.strip_from.as_str(), attack.strip_to.as_str()),
+        ("14:26:00", "14:28:00")
+    );
+    assert_eq!(attack.strip_caption, "Newest 3 of 412 requests");
+    let agents: Vec<(&str, &str)> = attack
+        .agents
+        .iter()
+        .map(|a| (a.agent.as_str(), a.count_label.as_str()))
+        .collect();
+    assert_eq!(
+        agents,
+        [("Mozilla/5.0 zgrab/0.x", "2"), ("curl/8.5.0", "1")]
+    );
+    assert!((attack.agents[0].share - 2.0 / 3.0).abs() < 0.001);
+    let other = &attack.related[0];
+    assert_eq!(
+        (
+            other.id,
+            other.kind_label.as_str(),
+            other.site.as_str(),
+            other.when_label.as_str()
+        ),
+        (30, "Injection probes", "shop.example.com", "2d ago")
+    );
+    assert!(attack.note.is_none());
+    assert!(attack.can_block);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blocking_from_an_attack_asks_first_and_reads_it_again() {
+    let world = on_attacks("admin").await;
+    world.computer.answer(
+        "deploy.trafficBlock",
+        OK("Blocked 198.51.100.23. nginx refuses it on every site on this server."),
+    );
+    world.engine.traffic_open_attack(41);
+    opened(&world).await;
+
+    world.engine.traffic_block(41);
+    let confirm = world
+        .until(|v| v.confirm.is_some(), "the question")
+        .await
+        .confirm
+        .unwrap();
+    assert_eq!(confirm.title, "Block 198.51.100.23?");
+    world.engine.confirm();
+    world
+        .until(
+            |_| world.computer.params_of("deploy.trafficAttack").len() == 2,
+            "the attack again",
+        )
+        .await;
+
+    assert_eq!(
+        world.computer.params_of("deploy.trafficBlock"),
+        vec![Some(
+            json!({"serverId": "srv1", "network": "198.51.100.23", "siteId": "blog"})
+        )]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_attack_from_the_address_opens_in_its_place() {
+    let world = on_attacks("admin").await;
+    world.engine.traffic_open_attack(41);
+    opened(&world).await;
+
+    let mut other = attack_details(now_ms());
+    other["event"] = other["related"][0].clone();
+    other["related"] = json!([]);
+    world.computer.answer("deploy.trafficAttack", other);
+    world.engine.traffic_open_attack(30);
+    let attack = world
+        .until(
+            |v| {
+                v.deploy
+                    .traffic
+                    .as_ref()
+                    .and_then(|t| t.attack.as_ref())
+                    .is_some_and(|a| a.id == 30 && !a.loading)
+            },
+            "the other attack",
+        )
+        .await
+        .deploy
+        .traffic
+        .unwrap()
+        .attack
+        .unwrap();
+    assert_eq!(attack.headline, "Injection probes on shop.example.com");
+    assert_eq!(attack.state_label, "Quiet for 2d");
+    assert_eq!(
+        world.computer.params_of("deploy.trafficAttack")[1],
+        Some(json!({"serverId": "srv1", "id": 30}))
+    );
+
+    world.engine.traffic_close_attack();
+    let view = world
+        .until(
+            |v| {
+                v.deploy
+                    .traffic
+                    .as_ref()
+                    .is_some_and(|t| t.attack.is_none())
+            },
+            "closed",
+        )
+        .await;
+    assert!(!view.deploy.traffic.unwrap().attacks.items.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_answer_about_another_attack_is_dropped() {
+    let world = on_attacks("admin").await;
+    let mut other = attack_details(now_ms());
+    other["event"] = other["related"][0].clone();
+    world.computer.answer("deploy.trafficAttack", other);
+
+    world.engine.traffic_open_attack(41);
+    world
+        .until(
+            |_| !world.computer.params_of("deploy.trafficAttack").is_empty(),
+            "the question",
+        )
+        .await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+
+    let attack = world
+        .latest()
+        .unwrap()
+        .deploy
+        .traffic
+        .unwrap()
+        .attack
+        .unwrap();
+    assert_eq!((attack.id, attack.loading), (41, true));
+    assert_eq!(attack.address, "198.51.100.23");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_viewer_reads_an_attack_but_cannot_block_it() {
+    let world = on_attacks("viewer").await;
+
+    world.engine.traffic_open_attack(41);
+    let attack = opened(&world).await;
+
+    assert!(!attack.can_block);
+    assert_eq!(attack.requests.len(), 3);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_core_shows_what_the_list_knows_and_says_how_to_see_more() {
+    let world = on_attacks("admin").await;
+    world.computer.answer(
+        "deploy.trafficAttack",
+        json!({"olderCore": true, "event": null, "requests": [], "statuses": [], "agents": [], "related": []}),
+    );
+
+    world.engine.traffic_open_attack(41);
+    let attack = opened(&world).await;
+
+    assert_eq!(attack.address, "198.51.100.23");
+    assert_eq!(attack.headline, "Scans on blog.example.com");
+    assert!(attack.note.as_deref().unwrap().contains("Update the core"));
+    assert_eq!(attack.tried, ["/.env", "/.git/config"]);
+    assert!(attack.requests.is_empty());
+    assert!(attack.warning.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attack_kept_before_requests_were_says_so() {
+    let world = on_attacks("admin").await;
+    let mut details = attack_details(now_ms());
+    details["requests"] = json!([]);
+    details["statuses"] = json!([]);
+    details["agents"] = json!([]);
+    world.computer.answer("deploy.trafficAttack", details);
+
+    world.engine.traffic_open_attack(41);
+    let attack = opened(&world).await;
+
+    assert!(attack.note.as_deref().unwrap().contains("recorded before"));
+    assert_eq!(
+        attack.tried,
+        ["/.env", "/.git/config", "/wp-config.php.bak"]
+    );
+    assert_eq!(attack.related.len(), 1);
 }

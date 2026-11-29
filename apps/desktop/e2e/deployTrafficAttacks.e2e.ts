@@ -8,8 +8,9 @@ import { type FakeTelegramApi, startFakeTelegramApi } from './fakeTelegramApi';
  * Attack detection and blocking (E110) against the DevHost: Telegram alerts set up with a fake Bot
  * API, statistics (and with them detection) turned on, then the DevHost writes a scan from one
  * address into a site's log. The core opens the alert at once: Telegram gets the message, the app's
- * inbox gets an entry that opens the site's Security view, the Security card lists the address,
- * and an Admin blocks it after reading what that does and lets it back in.
+ * inbox gets an entry that opens the site's Security view, the Security card lists the address
+ * and opens it in full (E126), and an Admin blocks it after reading what that does and lets it
+ * back in.
  */
 
 test.skip(!dotnetAvailable(), 'needs the .NET SDK to build the server core DevHost');
@@ -131,6 +132,20 @@ test('a scan reaches Telegram and the inbox, and the address is blocked and let 
   const row = attacks.getByRole('row').filter({ hasText: ATTACKER });
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(row).toContainText('Scans');
+
+  // The row opens the attack in full (E126): the requests the core kept, how it answered them,
+  // and the probe it answered called out first.
+  await row.getByText(ATTACKER, { exact: true }).click();
+  const details = page.getByRole('dialog');
+  await expect(details.getByRole('heading', { name: ATTACKER })).toBeVisible();
+  await expect(details).toContainText(`Scans on ${BLOG}`);
+  const log = details.getByRole('table', { name: 'Newest requests' });
+  await expect(log.getByRole('row').nth(1)).toBeVisible({ timeout: 30_000 });
+  await expect(log).toContainText('/wp-config.php');
+  await expect(details.getByRole('note', { name: 'Answered probes' })).toBeVisible();
+  await expect(details.getByRole('list', { name: 'User agents' })).toContainText('curl/8.5.0');
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
 
   // Block: the preview says what happens, then nginx refuses the address.
   await row.getByRole('button', { name: `Block ${ATTACKER}` }).click();

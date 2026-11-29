@@ -247,6 +247,25 @@ public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int
 [TranspilationSource]
 public sealed record AttackSummary(AttackEventInfo[] Events, AttackPoint[] Series, int Addresses, int Blocked);
 
+/// <summary>
+/// One request of an attack, as the access log had it (E126). Method is GET, HEAD, POST, OTHER or
+/// "-"; Path carries the query; Host and UserAgent are clipped and absent when the log had none.
+/// </summary>
+[TranspilationSource]
+public sealed record AttackRequestInfo(long AtUnixMs, string Method, string Path, int Status, string? Host = null, string? UserAgent = null);
+
+/// <summary>How many of an attack's requests had a value (a status code or a user agent); "Other" holds the rest.</summary>
+[TranspilationSource]
+public sealed record AttackTally(string Value, int Count);
+
+/// <summary>
+/// An attack in full (E126): the event, its newest requests (newest first), the status codes and
+/// user agents of its requests (most first), and the other attacks from the same address over the
+/// last 7 days (newest first). Attacks recorded before requests were kept have none.
+/// </summary>
+[TranspilationSource]
+public sealed record AttackDetails(AttackEventInfo Event, AttackRequestInfo[] Requests, AttackTally[] Statuses, AttackTally[] Agents, AttackEventInfo[] Related);
+
 /// <summary>Automatic blocks have no CreatedBy. A null ExpiresAtUnixMs is for good.</summary>
 [TranspilationSource]
 public sealed record BlockedAddressInfo(

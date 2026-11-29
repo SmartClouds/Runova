@@ -68,8 +68,8 @@ public sealed class AttackMonitorTests : IAsyncLifetime
         await _database.DisposeAsync();
     }
 
-    private AttackHit Hit(string address = "198.51.100.7", AttackKind kind = AttackKind.Scan, int count = 1, string path = "/.env", string site = "app", bool siteWide = false, string? country = "DE") =>
-        new(site, kind, Key(address), Now, path, country, count, siteWide);
+    private AttackHit Hit(string address = "198.51.100.7", AttackKind kind = AttackKind.Scan, int count = 1, string path = "/.env", string site = "app", bool siteWide = false, string? country = "DE", string method = "GET", int status = 404, string? host = "app.example.com", string? agent = "zgrab/0.x") =>
+        new(site, kind, Key(address), Now, path, country, count, siteWide, method, status, host, agent);
 
     private void Record(params AttackHit[] hits) => _monitor.Record(hits, site => site + ".example.com");
 
@@ -318,6 +318,80 @@ public sealed class AttackMonitorTests : IAsyncLifetime
         _clock.Advance(TimeSpan.FromDays(31));
 
         Assert.Equal(1, await _monitor.PruneAsync(30, Cancel));
+    }
+
+    [Fact]
+    public async Task An_event_keeps_its_newest_requests_and_tallies_its_answers_and_agents()
+    {
+        for (var i = 0; i < 30; i++)
+        {
+            Record(Hit(path: $"/probe-{i}", status: i % 10 == 0 ? 200 : 404, agent: $"agent-{i % 7}", method: i == 29 ? "POST" : "GET"));
+            _clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        await _monitor.FlushAsync(Cancel);
+
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var row = await db.AttackEvents.SingleAsync(Cancel);
+        var details = await _monitor.GetAsync(row.Id, Cancel);
+        Assert.NotNull(details);
+        Assert.Equal(AttackMonitor.KeptRequests, details.Requests.Length);
+        Assert.Equal(("/probe-29", "POST", 404, "app.example.com", "agent-1"), (details.Requests[0].Path, details.Requests[0].Method, details.Requests[0].Status, details.Requests[0].Host, details.Requests[0].UserAgent));
+        Assert.Equal("/probe-5", details.Requests[^1].Path);
+        Assert.True(details.Requests[0].AtUnixMs > details.Requests[^1].AtUnixMs);
+        Assert.Equal([("404", 27), ("200", 3)], details.Statuses.Select(t => (t.Value, t.Count)));
+        Assert.Equal(30, details.Agents.Sum(t => t.Count));
+        Assert.Equal(AttackMonitor.KeptAgents + 1, details.Agents.Length);
+        Assert.Equal(AttackMonitor.Other, details.Agents[^1].Value);
+        Assert.Equal(("agent-0", 5), (details.Agents[0].Value, details.Agents[0].Count));
+    }
+
+    [Fact]
+    public async Task Status_codes_tallied_stay_bounded()
+    {
+        Record([.. Enumerable.Range(0, 40).Select(i => Hit(status: 400 + i))]);
+
+        await _monitor.FlushAsync(Cancel);
+
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var details = await _monitor.GetAsync((await db.AttackEvents.SingleAsync(Cancel)).Id, Cancel);
+        Assert.Equal(AttackMonitor.KeptStatuses + 1, details!.Statuses.Length);
+        Assert.Equal((AttackMonitor.Other, 40 - AttackMonitor.KeptStatuses), (details.Statuses[^1].Value, details.Statuses[^1].Count));
+    }
+
+    [Fact]
+    public async Task Details_name_the_other_attacks_from_the_same_address_newest_first()
+    {
+        Record(Hit(count: 20));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Record(Hit(kind: AttackKind.Injection, count: 5, path: "/?id=1' or 1=1"), Hit(address: "192.0.2.9", count: 20));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Record(Hit(site: "blog", count: 20));
+        await _monitor.FlushAsync(Cancel);
+
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var scan = await db.AttackEvents.SingleAsync(e => e.SiteId == "app" && e.Kind == AttackKind.Scan && e.Address == "198.51.100.7", Cancel);
+        var details = await _monitor.GetAsync(scan.Id, Cancel);
+
+        Assert.Equal(scan.Id, details!.Event.Id);
+        Assert.Equal([("blog", AttackKind.Scan), ("app", AttackKind.Injection)], details.Related.Select(e => (e.SiteId, e.Kind)));
+        Assert.Null(await _monitor.GetAsync(scan.Id + 1000, Cancel));
+    }
+
+    [Fact]
+    public async Task An_event_from_before_requests_were_kept_reads_with_none()
+    {
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var row = new AttackEvent { SiteId = "app", Kind = AttackKind.Scan, Address = "198.51.100.7", FirstSeenAt = Now, LastSeenAt = Now, Count = 20, SamplePaths = "[\"/.env\"]" };
+        db.AttackEvents.Add(row);
+        await db.SaveChangesAsync(Cancel);
+
+        var details = await _monitor.GetAsync(row.Id, Cancel);
+
+        Assert.Equal(["/.env"], details!.Event.SamplePaths);
+        Assert.Empty(details.Requests);
+        Assert.Empty(details.Statuses);
+        Assert.Empty(details.Agents);
     }
 }
 

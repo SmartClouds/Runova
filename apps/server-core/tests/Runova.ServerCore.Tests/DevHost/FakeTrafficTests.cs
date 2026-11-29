@@ -96,4 +96,19 @@ public sealed class FakeTrafficTests
 
         Assert.Contains(hits, hit => hit.Kind == kind && hit.Address.ToString() == "198.51.100.23");
     }
+
+    [Fact]
+    public void A_scan_burst_has_an_answered_probe_and_two_tools_for_the_details()
+    {
+        var detector = new AttackDetector(_thresholds, []);
+        var hits = new List<AttackHit>();
+
+        foreach (var request in Parse(FakeTraffic.Attack(AttackKind.Scan, "198.51.100.23", _thresholds, _now)))
+        {
+            detector.Observe(request, hits);
+        }
+
+        Assert.Contains(hits, hit => hit.Status == 200);
+        Assert.Equal(["Mozilla/5.0 zgrab/0.x", "curl/8.5.0"], hits.Select(hit => hit.Agent).Distinct().Order(StringComparer.Ordinal));
+    }
 }

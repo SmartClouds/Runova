@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
 import { ago, fromNow } from '../security/format';
 import { CARD_BODY, SecurityCard as Card, TABLE_CELL, TABLE_HEAD } from '../security/SecurityCard';
+import { AttackDetailsDialog } from './AttackDetailsDialog';
 import { useAttacks, useBlocked } from './hooks';
 import { SECURITY_TEXT } from './messages';
 import { StackedColumns } from './StackedColumns';
@@ -47,7 +48,8 @@ function Paths({ paths }: { paths: string[] }): React.JSX.Element {
  * Attacks on the server's websites (E110 T7): scans, password guessing, floods and injection probes
  * over the last 7 days, the addresses behind the recent ones with what they tried, and the blocked
  * addresses. An Admin blocks an address after reading what that does, and lets it back the same
- * way. The colours of the kinds are identity only; every kind is also named.
+ * way. The colours of the kinds are identity only; every kind is also named. A row opens the
+ * attack's details (E126), by a click anywhere on it or from the keyboard on its address.
  */
 export const SecurityCard = forwardRef<
   HTMLDivElement,
@@ -70,10 +72,13 @@ export const SecurityCard = forwardRef<
   const attacks = useAttacks(serverId, siteId);
   const blocked = useBlocked(serverId);
   const [busy, setBusy] = useState<string | null>(null);
+  const [opened, setOpened] = useState<AttackEventInfo | null>(null);
   const summary = attacks.data;
   // The core keeps everything-together rows under the site id `*`.
   const siteName = (id: string | undefined) =>
     id && id !== '*' ? (siteNames.get(id) ?? id) : 'every site';
+  const siteDomain = (id: string | undefined) =>
+    id && id !== '*' ? (siteNames.get(id) ?? null) : null;
 
   const chart = useMemo(() => {
     const series = summary?.series ?? [];
@@ -146,6 +151,7 @@ export const SecurityCard = forwardRef<
   }
 
   const events = summary?.events ?? [];
+  const shown = events.slice(0, SHOWN_EVENTS);
   const blocks = blocked.data ?? [];
   return (
     <div ref={ref} id="traffic-security" className="scroll-mt-4">
@@ -212,13 +218,22 @@ export const SecurityCard = forwardRef<
                 </tr>
               </thead>
               <tbody>
-                {events.slice(0, SHOWN_EVENTS).map((event) => (
+                {shown.map((event) => (
                   <tr
                     key={event.id}
-                    className="align-top [&>td]:shadow-[inset_0_1px_0_hsl(var(--foreground)/0.08)]"
+                    onClick={() => setOpened(event)}
+                    className="cursor-pointer align-top transition-colors hover:bg-foreground/[0.03] [&>td]:shadow-[inset_0_1px_0_hsl(var(--foreground)/0.08)]"
                   >
                     <td className={TABLE_CELL}>
-                      <span className="flex items-center gap-1.5 font-mono text-[12px]">
+                      <button
+                        type="button"
+                        aria-label={SECURITY_TEXT.showDetails(event.address)}
+                        onClick={(click) => {
+                          click.stopPropagation();
+                          setOpened(event);
+                        }}
+                        className="-mx-1 flex cursor-pointer items-center gap-1.5 rounded px-1 font-mono text-[12px] underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         {event.country && (
                           <CountryFlag
                             countryCode={event.country}
@@ -226,7 +241,7 @@ export const SecurityCard = forwardRef<
                           />
                         )}
                         {event.address}
-                      </span>
+                      </button>
                       {event.country && (
                         <span className="text-[11px] text-muted-foreground">
                           {countryName(event.country)}
@@ -268,7 +283,10 @@ export const SecurityCard = forwardRef<
                           variant="danger"
                           disabled={busy === event.address}
                           aria-label={`Block ${event.address}`}
-                          onClick={() => void block(event)}
+                          onClick={(click) => {
+                            click.stopPropagation();
+                            void block(event);
+                          }}
                         >
                           {busy === event.address ? (
                             <Spinner className="motion-safe:animate-spin" />
@@ -322,6 +340,23 @@ export const SecurityCard = forwardRef<
           )}
         </div>
       </Card>
+      {opened && (
+        <AttackDetailsDialog
+          serverId={serverId}
+          events={shown}
+          initial={opened}
+          admin={admin}
+          timeZone={timeZone}
+          kindColour={(kind) => categorical[KIND_SLOT[kind]]}
+          siteName={siteName}
+          siteDomain={siteDomain}
+          blocks={blocks}
+          busy={busy}
+          onBlock={block}
+          onUnblock={unblock}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 });

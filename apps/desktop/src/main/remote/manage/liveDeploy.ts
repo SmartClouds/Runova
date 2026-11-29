@@ -38,6 +38,7 @@ export const liveTraffic: ManageTrafficDeps = {
     saveSettings: (input) => liveDeployService('traffic').saveSettings(input),
     saveAttackSettings: (input) => liveDeployService('traffic').saveAttackSettings(input),
     attacks: (input) => liveDeployService('traffic').attacks(input),
+    attack: (input) => liveDeployService('traffic').attack(input),
     blocked: (id) => liveDeployService('traffic').blocked(id),
     block: (input) => liveDeployService('traffic').block(input),
     unblock: (input) => liveDeployService('traffic').unblock(input),

@@ -33,6 +33,20 @@ internal sealed partial class AttackMonitor(
 
     public const int SamplePaths = 5;
 
+    /// <summary>The newest requests each attack event keeps for its details (E126).</summary>
+    public const int KeptRequests = 25;
+
+    /// <summary>Status codes tallied per event; the rest count under <see cref="Other"/>.</summary>
+    public const int KeptStatuses = 12;
+
+    /// <summary>User agents tallied per event; the rest count under <see cref="Other"/>.</summary>
+    public const int KeptAgents = 5;
+
+    public const string Other = "Other";
+
+    /// <summary>Other attacks from the same address that an attack's details name.</summary>
+    public const int MaxRelated = 20;
+
     public const int MaxListed = 1000;
 
     public static readonly TimeSpan QuietToResolve = TimeSpan.FromMinutes(10);
@@ -123,6 +137,8 @@ internal sealed partial class AttackMonitor(
                 {
                     activity.Samples.Add(hit.Path);
                 }
+
+                activity.Keep(new AttackRequestInfo(hit.AtUnixMs, hit.Method, hit.Path, hit.Status, hit.Host, hit.Agent));
 
                 _dirty.Add(activity);
             }
@@ -244,10 +260,10 @@ internal sealed partial class AttackMonitor(
     /// <summary>Writes what changed since the last flush as attack events, carrying on each address's event while its attack lasts.</summary>
     public async Task FlushAsync(CancellationToken cancellationToken)
     {
-        List<(Activity Activity, long? EventId, int Count, long First, long Last, string[] Samples, string? Country)> changes;
+        List<(Activity Activity, long? EventId, int Count, long First, long Last, string[] Samples, string? Country, AttackRequestInfo[] Requests, AttackTally[] Statuses, AttackTally[] Agents)> changes;
         lock (_gate)
         {
-            changes = [.. _dirty.Select(a => (a, a.EventId, a.Count, a.First, a.Last, a.Samples.ToArray(), a.Country))];
+            changes = [.. _dirty.Select(a => (a, a.EventId, a.Count, a.First, a.Last, a.Samples.ToArray(), a.Country, a.NewestFirst(), a.Statuses.Ordered(), a.Agents.Ordered()))];
             _dirty.Clear();
         }
 
@@ -286,6 +302,7 @@ internal sealed partial class AttackMonitor(
             row.LastSeenAt = change.Last;
             row.Count = change.Count;
             row.SamplePaths = TrafficMapper.WriteStrings(change.Samples);
+            TrafficMapper.WriteRequests(row, change.Requests, change.Statuses, change.Agents);
             row.Blocked = blockedNetworks.Any(network => network.Covers(change.Activity.Address.Visitor));
         }
 
@@ -369,6 +386,30 @@ internal sealed partial class AttackMonitor(
             [.. buckets.Select(start => new AttackPoint(start, counts[start][(int)AttackKind.Scan], counts[start][(int)AttackKind.BruteForce], counts[start][(int)AttackKind.Flood], counts[start][(int)AttackKind.Injection]))],
             addresses,
             blocked);
+    }
+
+    /// <summary>
+    /// One attack in full, as last written (at most a minute behind), with the other attacks from its
+    /// address over the last 7 days, newest first. Null when there is no such event.
+    /// </summary>
+    public async Task<AttackDetails?> GetAsync(long id, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var row = await db.AttackEvents.AsNoTracking().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var since = (time.GetUtcNow() - DefaultListRange).ToUnixTimeMilliseconds();
+        var address = row.Address;
+        var related = await db.AttackEvents.AsNoTracking()
+            .Where(e => e.Address == address && e.Id != id && e.LastSeenAt >= since)
+            .OrderByDescending(e => e.LastSeenAt)
+            .ThenByDescending(e => e.Id)
+            .Take(MaxRelated)
+            .ToListAsync(cancellationToken);
+        return TrafficMapper.ToDetails(row, [.. related.Select(TrafficMapper.ToInfo)]);
     }
 
     private static AlertSeverity SeverityOf(Incident incident, AttackThresholds thresholds)
@@ -486,9 +527,68 @@ internal sealed partial class AttackMonitor(
 
         public List<string> Samples { get; } = [];
 
+        public Tally Statuses { get; } = new(KeptStatuses);
+
+        public Tally Agents { get; } = new(KeptAgents);
+
+        private readonly Queue<AttackRequestInfo> _requests = new();
+
+        /// <summary>Keeps the request among the newest and counts its status and user agent.</summary>
+        public void Keep(AttackRequestInfo request)
+        {
+            if (_requests.Count == KeptRequests)
+            {
+                _requests.Dequeue();
+            }
+
+            _requests.Enqueue(request);
+            Statuses.Add(request.Status.ToString(CultureInfo.InvariantCulture));
+            if (request.UserAgent is { } agent)
+            {
+                Agents.Add(agent);
+            }
+        }
+
+        public AttackRequestInfo[] NewestFirst() => [.. _requests.Reverse()];
+
         /// <summary>When the block auto-block saw covering it ends (long.MaxValue: never), so it is offered again after.</summary>
         public long? BlockedUntil { get; set; }
 
         public long? EventId { get; set; }
+    }
+
+    /// <summary>Values counted in the order first seen, up to a cap; the rest together under <see cref="Other"/>.</summary>
+    private sealed class Tally(int cap)
+    {
+        private readonly OrderedDictionary<string, int> _counts = new(StringComparer.Ordinal);
+        private int _other;
+
+        public void Add(string value)
+        {
+            if (_counts.TryGetValue(value, out var count))
+            {
+                _counts[value] = count + 1;
+            }
+            else if (_counts.Count < cap)
+            {
+                _counts.Add(value, 1);
+            }
+            else
+            {
+                _other++;
+            }
+        }
+
+        /// <summary>Most first (ties in the order first seen), Other last.</summary>
+        public AttackTally[] Ordered()
+        {
+            var tallies = _counts.Select(pair => new AttackTally(pair.Key, pair.Value)).OrderByDescending(t => t.Count).ToList();
+            if (_other > 0)
+            {
+                tallies.Add(new AttackTally(Other, _other));
+            }
+
+            return [.. tallies];
+        }
     }
 }

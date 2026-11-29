@@ -1,6 +1,9 @@
 import type {
+  AttackDetails,
   AttackEventInfo,
+  AttackKind,
   AttackQuery,
+  AttackRequestInfo,
   AttackSettings,
   AttackSummary,
   AutoBlockSettings,
@@ -384,6 +387,8 @@ export class FakeTraffic {
   readonly deleted: string[] = [];
   /** While true every report is empty, as on a server that has counted nothing yet. */
   empty = false;
+  /** While true GetAttack is unknown, as on a core from before attack details (E126). */
+  detailsMissing = false;
   geoDatabaseReady = true;
   blocks: BlockedAddressInfo[] = [];
   private nextBlockId = 1;
@@ -535,6 +540,29 @@ export class FakeTraffic {
     };
   }
 
+  /** One attack in full: requests made up from its sample paths, as the core would have kept them. */
+  attack(id: number): AttackDetails {
+    if (this.detailsMissing) throw new Error('Method does not exist.');
+    const now = this.deps.now();
+    const blocked = new Set(this.blocks.map((block) => block.network));
+    const all = [...sampleAttacks(now), ...earlierAttacks(now)].map((event) => ({
+      ...event,
+      blocked: blocked.has(event.address),
+    }));
+    const event = all.find((candidate) => candidate.id === id);
+    if (!event) throw new Error('There is no such attack. It may have been pruned.');
+    const requests = sampleRequests(event);
+    return {
+      event,
+      requests,
+      statuses: tally(requests.map((request) => String(request.status))),
+      agents: tally(requests.flatMap((request) => (request.userAgent ? [request.userAgent] : []))),
+      related: all
+        .filter((other) => other.address === event.address && other.id !== event.id)
+        .sort((a, b) => b.lastSeenAtUnixMs - a.lastSeenAtUnixMs),
+    };
+  }
+
   blocked(): BlockedAddressInfo[] {
     return this.blocks.map((block) => ({ ...block }));
   }
@@ -622,6 +650,64 @@ export function sampleAttacks(now: number): AttackEventInfo[] {
       blocked: false,
     },
   ];
+}
+
+/** Attacks from before the last day, which only an attack's details name (as its address's others). */
+function earlierAttacks(now: number): AttackEventInfo[] {
+  return [
+    {
+      id: 30,
+      siteId: 'shop',
+      kind: 'injection',
+      address: '198.51.100.23',
+      firstSeenAtUnixMs: now - 2 * DAY - HOUR,
+      lastSeenAtUnixMs: now - 2 * DAY,
+      count: 24,
+      samplePaths: ["/?s=' OR '1'='1"],
+      blocked: false,
+      country: 'NL',
+    },
+  ];
+}
+
+const AGENTS: Record<AttackKind, readonly string[]> = {
+  scan: ['Mozilla/5.0 zgrab/0.x', 'curl/8.5.0'],
+  bruteForce: ['python-requests/2.32.3'],
+  flood: ['Go-http-client/1.1'],
+  injection: ['sqlmap/1.8.2#stable (https://sqlmap.org)'],
+};
+
+/** Up to 25 requests, newest first, spread over the attack, cycling through its sample paths. */
+function sampleRequests(event: AttackEventInfo): AttackRequestInfo[] {
+  const shown = Math.min(25, event.count);
+  const span = Math.max(1, event.lastSeenAtUnixMs - event.firstSeenAtUnixMs);
+  const agents = AGENTS[event.kind];
+  return Array.from({ length: shown }, (_, i) => {
+    const path = event.samplePaths[i % event.samplePaths.length] ?? '/';
+    const status =
+      event.kind === 'injection'
+        ? 403
+        : event.kind === 'scan'
+          ? path.startsWith('/wp-config')
+            ? 200
+            : 404
+          : 200;
+    return {
+      atUnixMs: event.lastSeenAtUnixMs - Math.round((span / shown) * i),
+      method: event.kind === 'bruteForce' ? 'POST' : i % 3 === 2 ? 'HEAD' : 'GET',
+      path,
+      status,
+      host: `${event.siteId}.example.com`,
+      userAgent: agents[i % agents.length],
+    };
+  });
+}
+
+/** Most first, ties in the order first seen. */
+function tally(values: string[]): { value: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
 }
 
 export { EMPTY_TOTALS };

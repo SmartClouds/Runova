@@ -68,6 +68,13 @@ internal static partial class TrafficMapper
     [MapProperty(nameof(AttackEvent.SamplePaths), nameof(AttackEventInfo.SamplePaths), Use = nameof(ReadStrings))]
     public static partial AttackEventInfo ToInfo(AttackEvent row);
 
+    /// <summary>An attack in full, with the other attacks from its address that the caller looked up.</summary>
+    [MapPropertyFromSource(nameof(AttackDetails.Event), Use = nameof(EventOf))]
+    [MapProperty(nameof(AttackEvent.Requests), nameof(AttackDetails.Requests), Use = nameof(ReadRequests))]
+    [MapProperty(nameof(AttackEvent.Statuses), nameof(AttackDetails.Statuses), Use = nameof(ReadTallies))]
+    [MapProperty(nameof(AttackEvent.Agents), nameof(AttackDetails.Agents), Use = nameof(ReadTallies))]
+    public static partial AttackDetails ToDetails(AttackEvent row, AttackEventInfo[] related);
+
     /// <summary>CreatedBy is the name of whoever blocked it; automatic blocks have none.</summary>
     [MapProperty(nameof(BlockedAddress.CreatedAt), nameof(BlockedAddressInfo.CreatedAtUnixMs))]
     [MapProperty(nameof(BlockedAddress.ExpiresAt), nameof(BlockedAddressInfo.ExpiresAtUnixMs))]
@@ -80,6 +87,39 @@ internal static partial class TrafficMapper
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<string[]>(json, CoreJson.Options) ?? [];
 
     public static string WriteStrings(string[] values) => JsonSerializer.Serialize(values ?? [], CoreJson.Options);
+
+    /// <summary>Puts an attack's requests and tallies in its row.</summary>
+    public static void WriteRequests(AttackEvent row, AttackRequestInfo[] requests, AttackTally[] statuses, AttackTally[] agents)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        row.Requests = JsonSerializer.Serialize(requests ?? [], CoreJson.Options);
+        row.Statuses = JsonSerializer.Serialize(statuses ?? [], CoreJson.Options);
+        row.Agents = JsonSerializer.Serialize(agents ?? [], CoreJson.Options);
+    }
+
+    private static AttackEventInfo EventOf(AttackEvent row) => ToInfo(row);
+
+    /// <summary>A row from before requests were kept, or one that does not read, has none.</summary>
+    private static AttackRequestInfo[] ReadRequests(string json) => ReadArray<AttackRequestInfo>(json);
+
+    private static AttackTally[] ReadTallies(string json) => ReadArray<AttackTally>(json);
+
+    private static T[] ReadArray<T>(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T[]>(json, CoreJson.Options) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static AttackKind[] ReadKinds(string json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<AttackKind[]>(json, CoreJson.Options) ?? [];

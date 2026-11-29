@@ -6,6 +6,7 @@ using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Security;
+using Runova.ServerCore.Traffic;
 
 namespace Runova.ServerCore.Tests.Traffic;
 
@@ -155,5 +156,31 @@ public sealed class HubTrafficTests
             Assert.Empty(live.PagesNow);
             break;
         }
+    }
+
+    [Fact]
+    public async Task A_viewer_reads_one_attack_in_full_and_an_unknown_one_is_refused()
+    {
+        await using var harness = await AuthHarness.CreateAsync(CoreRoles.Viewer, fakeClock: false);
+        await using var hub = await ConnectAsync(harness, stepUp: false);
+        long id;
+        await using (var scope = harness.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var row = new AttackEvent { SiteId = "app", Kind = AttackKind.Scan, Address = "198.51.100.7", FirstSeenAt = now - 60_000, LastSeenAt = now, Count = 20 };
+            TrafficMapper.WriteRequests(row, [new AttackRequestInfo(now, "GET", "/.env", 404, "app.example.com", "zgrab/0.x")], [new AttackTally("404", 1)], [new AttackTally("zgrab/0.x", 1)]);
+            db.AttackEvents.Add(row);
+            db.AttackEvents.Add(new AttackEvent { SiteId = "blog", Kind = AttackKind.Flood, Address = "198.51.100.7", FirstSeenAt = now - 120_000, LastSeenAt = now - 60_000, Count = 700 });
+            await db.SaveChangesAsync(Cancel);
+            id = row.Id;
+        }
+
+        var details = await hub.InvokeAsync<AttackDetails>(nameof(ICoreHub.GetAttack), id, Cancel);
+        var missing = await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<AttackDetails>(nameof(ICoreHub.GetAttack), id + 100, Cancel));
+
+        Assert.Equal(("app", "/.env", "zgrab/0.x"), (details.Event.SiteId, Assert.Single(details.Requests).Path, details.Requests[0].UserAgent));
+        Assert.Equal(("blog", AttackKind.Flood), (Assert.Single(details.Related).SiteId, details.Related[0].Kind));
+        Assert.Contains("no such attack", missing.Message, StringComparison.Ordinal);
     }
 }

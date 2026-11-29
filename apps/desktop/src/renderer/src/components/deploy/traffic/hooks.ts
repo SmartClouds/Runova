@@ -72,6 +72,17 @@ export function useAttacks(serverId: string, siteId: string | null) {
   });
 }
 
+/** One attack in full (E126); null details when the core is too old to keep requests. */
+export function useAttack(serverId: string, id: number) {
+  return useQuery({
+    queryKey: queryKeys.deployTrafficAttack(serverId, id),
+    queryFn: () => window.runova.deployTraffic.attack({ serverId, id }),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: MINUTE,
+  });
+}
+
 export function useBlocked(serverId: string) {
   return useQuery({
     queryKey: queryKeys.deployTrafficBlocked(serverId),

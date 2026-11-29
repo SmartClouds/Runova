@@ -179,6 +179,27 @@ describe('DeployTraffic', () => {
     expect(await traffic.blocked('srv')).toEqual([]);
   });
 
+  it('reads one attack in full, with its requests and the others from its address', async () => {
+    const { traffic } = setup(['viewer']);
+
+    const { details } = await traffic.attack({ serverId: 'srv', id: 41 });
+    expect(details?.event.address).toBe('198.51.100.23');
+    expect(details?.requests[0]).toMatchObject({
+      method: expect.any(String),
+      status: expect.any(Number),
+    });
+    expect(details?.statuses.map((tally) => tally.value)).toContain('200');
+    expect(details?.related.map((event) => event.address)).toEqual(['198.51.100.23']);
+    await expect(traffic.attack({ serverId: 'srv', id: 999 })).rejects.toThrow(/no such attack/);
+  });
+
+  it('reads no details from a core that only lists attacks', async () => {
+    const { core, traffic } = setup(['viewer']);
+    core.traffic.detailsMissing = true;
+
+    expect(await traffic.attack({ serverId: 'srv', id: 41 })).toEqual({ details: null });
+  });
+
   it('refuses an address that is not one without asking the core', async () => {
     const { core, traffic } = setup(['admin']);
 

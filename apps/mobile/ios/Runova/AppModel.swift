@@ -149,7 +149,9 @@ final class AppModel: NSObject, ObservableObject {
                     saveSettings: { [weak self] in self?.engine?.trafficSettingsSave() },
                     openDimension: { [weak self] in self?.engine?.trafficOpenDimension(dimension: $0) },
                     moreDimension: { [weak self] in self?.engine?.trafficDimensionMore() },
-                    closeDimension: { [weak self] in self?.engine?.trafficCloseDimension() })),
+                    closeDimension: { [weak self] in self?.engine?.trafficCloseDimension() },
+                    openAttack: { [weak self] in self?.engine?.trafficOpenAttack(eventId: $0) },
+                    closeAttack: { [weak self] in self?.engine?.trafficCloseAttack() })),
             cloudflare: cloudflareIntents,
             monitoring: MonitoringIntents(
                 open: { [weak self] in self?.engine?.monitorOpen(id: $0) },

@@ -26,6 +26,7 @@ function harness(trusted = true) {
     saveSettings: vi.fn(async () => ({ problems: [], status: null })),
     deleteData: vi.fn(async () => ({})),
     attacks: vi.fn(async () => ({})),
+    attack: vi.fn(async () => ({ details: null })),
     saveAttackSettings: vi.fn(async () => ({ problems: [], status: null })),
     saveAutoBlock: vi.fn(async () => ({ problems: [], status: null })),
     blocked: vi.fn(async () => []),
@@ -281,6 +282,18 @@ describe('registerDeployTrafficHandlers', () => {
     ).rejects.toThrow();
     await call(IPC.deployTraffic.blocked, 'srv-1');
     expect(traffic.blocked).toHaveBeenCalledWith('srv-1');
+  });
+
+  it('checks which attack to read in full', async () => {
+    const { call, traffic } = harness();
+
+    await call(IPC.deployTraffic.attack, { serverId: 'srv-1', id: 41 });
+    expect(traffic.attack).toHaveBeenCalledWith({ serverId: 'srv-1', id: 41 });
+    for (const id of [0, 1.5, '41', null]) {
+      await expect(call(IPC.deployTraffic.attack, { serverId: 'srv-1', id })).rejects.toThrow();
+    }
+    await expect(call(IPC.deployTraffic.attack, { serverId: '../x', id: 41 })).rejects.toThrow();
+    expect(traffic.attack).toHaveBeenCalledTimes(1);
   });
 
   it('opens and ends live views for the window that asked', async () => {

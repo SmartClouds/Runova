@@ -6,7 +6,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -33,7 +35,16 @@ import uniffi.runova_ffi.DeployScreen
 import uniffi.runova_ffi.DeployServerView
 import uniffi.runova_ffi.NotificationDestination
 import uniffi.runova_ffi.ServerDetailView
+import uniffi.runova_ffi.TrafficAgentView
+import uniffi.runova_ffi.TrafficAnswerBand
+import uniffi.runova_ffi.TrafficAnswerView
+import uniffi.runova_ffi.TrafficAttackDetailView
+import uniffi.runova_ffi.TrafficAttackState
+import uniffi.runova_ffi.TrafficAttackTileView
 import uniffi.runova_ffi.TrafficAttackView
+import uniffi.runova_ffi.TrafficRelatedView
+import uniffi.runova_ffi.TrafficRequestView
+import uniffi.runova_ffi.TrafficStrikeView
 import uniffi.runova_ffi.TrafficAttacksView
 import uniffi.runova_ffi.TrafficBlockedItemView
 import uniffi.runova_ffi.TrafficBlockedView
@@ -151,12 +162,74 @@ private val blocked = TrafficBlockedView(
     ),
 )
 
+private fun request(time: String, method: String, status: String, band: TrafficAnswerBand, path: String, agent: String) =
+    TrafficRequestView(time, method, status, band, path, "blog.example.com", agent)
+
+/** One attack in full (E126), as the core writes it: a scan with one probe the server answered. */
+private val attack = TrafficAttackDetailView(
+    id = 41,
+    loading = false,
+    problem = null,
+    address = "198.51.100.23",
+    kind = "scan",
+    kindLabel = "Scans",
+    headline = "Scans on blog.example.com",
+    explain = "Asked for files and admin pages that ordinary visitors never ask for.",
+    country = "Netherlands",
+    flag = "🇳🇱",
+    state = TrafficAttackState.ACTIVE,
+    stateLabel = "Active now",
+    tiles = listOf(
+        TrafficAttackTileView("Requests", "412"),
+        TrafficAttackTileView("Lasted", "2h 58m"),
+        TrafficAttackTileView("Pace", "2.3 a minute"),
+        TrafficAttackTileView("Site", "blog.example.com"),
+    ),
+    warning = "One of these requests got an answer (2xx). Check that this path does not serve anything private.",
+    warningPaths = listOf("/wp-config.php.bak"),
+    answers = listOf(
+        TrafficAnswerView(TrafficAnswerBand.REFUSED, "Refused or not found", 19u),
+        TrafficAnswerView(TrafficAnswerBand.ANSWERED, "Answered", 5u),
+        TrafficAnswerView(TrafficAnswerBand.FAILED, "Server errors", 1u),
+    ),
+    strikes = (0 until 25).map {
+        TrafficStrikeView(
+            at = if (it < 12) it / 60f else 0.2f + (it - 12) / 15.6f,
+            band = when (it % 5) {
+                2 -> TrafficAnswerBand.ANSWERED
+                4 -> if (it == 24) TrafficAnswerBand.FAILED else TrafficAnswerBand.REFUSED
+                else -> TrafficAnswerBand.REFUSED
+            },
+        )
+    },
+    stripFrom = "11:32:08",
+    stripTo = "14:28:00",
+    stripCaption = "Newest 25 of 412 requests",
+    requests = listOf(
+        request("14:28:00", "GET", "404", TrafficAnswerBand.REFUSED, "/.env", "Mozilla/5.0 zgrab/0.x"),
+        request("14:21:04", "HEAD", "404", TrafficAnswerBand.REFUSED, "/.git/config", "curl/8.5.0"),
+        request("14:14:09", "GET", "200", TrafficAnswerBand.ANSWERED, "/wp-config.php.bak", "Mozilla/5.0 zgrab/0.x"),
+        request("14:07:13", "GET", "404", TrafficAnswerBand.REFUSED, "/phpmyadmin/index.php?route=/server/sql", "curl/8.5.0"),
+    ),
+    agents = listOf(
+        TrafficAgentView("Mozilla/5.0 zgrab/0.x", "13", 0.52f),
+        TrafficAgentView("curl/8.5.0", "12", 0.48f),
+    ),
+    tried = emptyList(),
+    related = listOf(
+        TrafficRelatedView(30, "injection", "Injection probes", "shop.example.com", "24 requests", "2d ago"),
+    ),
+    note = null,
+    canBlock = true,
+)
+
 private fun traffic(
     tab: TrafficTab = TrafficTab.OVERVIEW,
     canAdmin: Boolean = true,
     off: String? = null,
     settings: TrafficSettingsView? = null,
     dimension: TrafficDimensionView? = null,
+    attack: TrafficAttackDetailView? = null,
 ) = TrafficScreen(
     "srv1", "Prod", false, false, null, tab, null, "All websites",
     listOf(
@@ -171,7 +244,7 @@ private fun traffic(
         TrafficGranularityView("week", "Week", false, false, "Pick four weeks or more to see weeks."),
     ),
     canAdmin, off, null, kpis, chart, listOf(pages), devices, countries,
-    "82% from Cloudflare, 18% from DB-IP", attacks, blocked, settings, dimension,
+    "82% from Cloudflare, 18% from DB-IP", attacks, blocked, settings, dimension, attack,
 )
 
 private val settings = TrafficSettingsView(
@@ -285,6 +358,72 @@ class TrafficTest {
         compose.onNodeWithContentDescription("Block 198.51.100.23").performClick()
 
         assertEquals(listOf(41L), blocked)
+    }
+
+    @Test
+    fun anAttackOpensFromItsCard() {
+        val opened = mutableListOf<Long>()
+        show(view(traffic(TrafficTab.ATTACKS)), TrafficIntents(openAttack = { opened += it }))
+
+        compose.onNodeWithContentDescription("Show details for 198.51.100.23").performClick()
+
+        assertEquals(listOf(41L), opened)
+    }
+
+    @Test
+    fun anAttackShowsWhoWhereItsRequestsAndTheOthersFromItsAddress() {
+        val blocked = mutableListOf<Long>()
+        val opened = mutableListOf<Long>()
+        var closed = false
+        show(
+            view(traffic(TrafficTab.ATTACKS, attack = attack)),
+            TrafficIntents(block = { blocked += it }, openAttack = { opened += it }, closeAttack = { closed = true }),
+        )
+
+        compose.onNodeWithText("Scans on blog.example.com").assertExists()
+        compose.onNodeWithText("Active now").assertExists()
+        compose.onNodeWithText(attack.warning!!).assertExists()
+        snapshot("traffic-attack-detail")
+        compose.onAllNodesWithContentDescription("Block 198.51.100.23").onLast().performClick()
+        compose.onNodeWithText("/phpmyadmin/index.php?route=/server/sql").performScrollTo().assertExists()
+        compose.onNodeWithText("curl/8.5.0").performScrollTo().assertExists()
+        snapshot("traffic-attack-detail-requests")
+        compose.onNodeWithContentDescription("Injection probes on shop.example.com, 24 requests, 2d ago")
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithContentDescription("Close attack").performClick()
+
+        assertEquals(listOf(41L), blocked)
+        assertEquals(listOf(30L), opened)
+        assertEquals(true, closed)
+    }
+
+    @Test
+    fun anAttackReadsInTheLightTheme() {
+        show(view(traffic(TrafficTab.ATTACKS, attack = attack)), dark = false)
+
+        snapshot("traffic-attack-detail-light")
+    }
+
+    @Test
+    fun anAttackFromAnOlderCoreShowsWhatItTriedAndNoBlockForAViewer() {
+        val older = attack.copy(
+            warning = null,
+            warningPaths = emptyList(),
+            answers = emptyList(),
+            strikes = emptyList(),
+            requests = emptyList(),
+            agents = emptyList(),
+            related = emptyList(),
+            tried = listOf("/.env", "/.git/config"),
+            note = "This server runs an older core that does not keep the requests of an attack. Update the core from the Overview to see each one.",
+            canBlock = false,
+        )
+        show(view(traffic(TrafficTab.ATTACKS, canAdmin = false, attack = older)))
+
+        compose.onNodeWithText(older.note!!).assertExists()
+        compose.onAllNodesWithText("/.git/config").onLast().assertExists()
+        assertEquals(1, compose.onAllNodesWithContentDescription("Block 198.51.100.23").fetchSemanticsNodes().size)
     }
 
     @Test

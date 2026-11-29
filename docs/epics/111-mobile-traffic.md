@@ -34,6 +34,8 @@ the settings, as the desktop's Traffic section has them.
 
 ## Implementation notes
 
+- **Attack details.** A tapped attack opens in full on the phone since E126 (`docs/epics/126-attack-details.md`).
+
 - **Bridge.** `main/remote/manage/trafficMethods.ts`, registered with the other groups in
   `methods.ts` and wired to the live service in `liveDeploy.ts` (`liveTraffic`). The phone names a
   preset range (`today`, `7d`, `30d`, `90d`, `12m`) and an optional bucket; the computer reads the

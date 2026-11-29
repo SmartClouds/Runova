@@ -232,6 +232,8 @@ class MainActivity : FragmentActivity(), ViewListener {
                     openDimension = { engine.trafficOpenDimension(it) },
                     moreDimension = { engine.trafficDimensionMore() },
                     closeDimension = { engine.trafficCloseDimension() },
+                    openAttack = { engine.trafficOpenAttack(it) },
+                    closeAttack = { engine.trafficCloseAttack() },
                 ),
             ),
             cloudflare = CloudflareIntents(

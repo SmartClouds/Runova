@@ -45,6 +45,7 @@ function deps(change: Partial<ManageTrafficDeps['traffic']> = {}, role = 'Admin'
       blocked: 0,
       query,
     })),
+    attack: vi.fn(async ({ id }) => ({ details: fake.attack(id) })),
     blocked: vi.fn(async (_id: string) => fake.blocked()),
     block: vi.fn(async ({ serverId: _s, ...request }) => fake.block(request)),
     unblock: vi.fn(async ({ blockId }) => fake.unblock(blockId)),
@@ -82,6 +83,7 @@ describe('trafficMethods', () => {
     expect(names.sort()).toEqual(
       [
         'deploy.traffic',
+        'deploy.trafficAttack',
         'deploy.trafficAttacks',
         'deploy.trafficBlock',
         'deploy.trafficBlocked',
@@ -97,7 +99,13 @@ describe('trafficMethods', () => {
     expect(MANAGE_METHODS['deploy.trafficBlock']?.risk).toBe('danger');
     expect(MANAGE_METHODS['deploy.trafficUnblock']?.risk).toBe('danger');
     expect(MANAGE_METHODS['deploy.trafficSaveSettings']?.risk).toBe('write');
-    for (const read of ['traffic', 'trafficDimension', 'trafficStatus', 'trafficAttacks']) {
+    for (const read of [
+      'traffic',
+      'trafficDimension',
+      'trafficStatus',
+      'trafficAttacks',
+      'trafficAttack',
+    ]) {
       expect(MANAGE_METHODS[`deploy.${read}`]?.risk, read).toBe('read');
     }
   });
@@ -407,6 +415,58 @@ describe('trafficMethods', () => {
       blocked: false,
     });
     expect(events[3]).toMatchObject({ country: null, countryName: null });
+  });
+
+  it('reads one attack in full: every sample path, its requests, tallies and the others', async () => {
+    const { deps: d, traffic } = deps({}, 'Viewer');
+
+    const attack = await call(d, 'deploy.trafficAttack', { serverId: 'srv-1', id: 41 });
+
+    expect(traffic.attack).toHaveBeenCalledWith({ serverId: 'srv-1', id: 41 });
+    expect(attack.olderCore).toBe(false);
+    expect(attack.event).toMatchObject({
+      id: 41,
+      kindLabel: 'Scans',
+      countryName: 'Netherlands',
+      samplePaths: ['/.env', '/.git/config', '/wp-config.php.bak', '/phpmyadmin/'],
+    });
+    const requests = attack.requests as Record<string, unknown>[];
+    expect(requests).toHaveLength(25);
+    expect(requests[0]).toEqual({
+      at: NOW - 2 * 60_000,
+      time: '14:28:00',
+      method: 'GET',
+      path: '/.env',
+      status: 404,
+      host: 'blog.example.com',
+      userAgent: 'Mozilla/5.0 zgrab/0.x',
+    });
+    expect(attack.statuses).toEqual([
+      { value: '404', count: 19 },
+      { value: '200', count: 6 },
+    ]);
+    expect((attack.agents as { value: string }[]).map((a) => a.value)).toEqual([
+      'Mozilla/5.0 zgrab/0.x',
+      'curl/8.5.0',
+    ]);
+    expect(attack.related).toEqual([
+      expect.objectContaining({ id: 30, kindLabel: 'Injection probes', siteId: 'shop' }),
+    ]);
+  });
+
+  it('says when the core is too old to tell more about an attack, and checks the id', async () => {
+    const { deps: d } = deps({ attack: vi.fn(async () => ({ details: null })) });
+
+    expect(await call(d, 'deploy.trafficAttack', { serverId: 'srv-1', id: 41 })).toEqual({
+      olderCore: true,
+      event: null,
+      requests: [],
+      statuses: [],
+      agents: [],
+      related: [],
+    });
+    const error = await refused(call(d, 'deploy.trafficAttack', { serverId: 'srv-1', id: -1 }));
+    expect(error.code).toBe('bad-params');
   });
 
   it('blocks an address only once the computer has checked it', async () => {

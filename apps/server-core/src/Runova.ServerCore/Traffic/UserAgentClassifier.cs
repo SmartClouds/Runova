@@ -11,8 +11,11 @@ internal enum TrafficDevice
     Bot,
 }
 
-/// <summary>What a user agent says about the visitor. A bot has a name and is never counted as a person.</summary>
-internal sealed record UserAgentInfo(string Browser, int BrowserMajor, string OperatingSystem, TrafficDevice Device, string? Bot)
+/// <summary>
+/// What a user agent says about the visitor. A bot has a name and is never counted as a person.
+/// Text is the agent in its own words, clipped, for attack details (E126); none when there was none.
+/// </summary>
+internal sealed record UserAgentInfo(string Browser, int BrowserMajor, string OperatingSystem, TrafficDevice Device, string? Bot, string? Text = null)
 {
     public bool IsBot => Bot is not null;
 }
@@ -83,7 +86,8 @@ internal sealed class UserAgentClassifier(int capacity = UserAgentClassifier.Def
             return known;
         }
 
-        var info = Classify(AccessLogParser.Text(agent));
+        var text = AccessLogParser.Text(agent);
+        var info = Classify(text) with { Text = TrafficSites.Clip(text) };
         _cache.Set(key, info);
         return info;
     }

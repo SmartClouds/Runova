@@ -1,4 +1,5 @@
 import type {
+  AttackDetails,
   AttackQuery,
   AttackSettings,
   AttackSummary,
@@ -23,6 +24,7 @@ import type {
  */
 
 export type {
+  AttackDetails,
   AttackSummary,
   BlockAddressResult,
   BlockedAddressInfo,
@@ -59,6 +61,17 @@ export interface DeployTrafficDeleteInput extends DeployTrafficProof {
 
 export interface DeployAttackListInput extends AttackQuery {
   serverId: string;
+}
+
+/** One attack to read in full (E126). */
+export interface DeployAttackInput {
+  serverId: string;
+  id: number;
+}
+
+/** Null details: the server's core lists attacks but is too old to tell more about one. */
+export interface DeployAttackResult {
+  details: AttackDetails | null;
 }
 
 export interface DeployAttackSettingsInput {

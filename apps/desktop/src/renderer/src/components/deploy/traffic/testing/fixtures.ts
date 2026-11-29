@@ -1,5 +1,6 @@
 import { FakeTraffic } from '@shared/deploy/testing/fakeTraffic';
 import type {
+  DeployAttackInput,
   DeployAttackListInput,
   DeployAttackSettingsInput,
   DeployAutoBlockInput,
@@ -84,6 +85,15 @@ export function trafficBridge(fake: FakeTraffic, roles: string[] = ['owner']) {
     'deployTraffic.attacks': vi.fn(async ({ serverId: _, ...query }: DeployAttackListInput) =>
       fake.attacks(query),
     ),
+    // A core without GetAttack reads as no details, as the service turns it (E126).
+    'deployTraffic.attack': vi.fn(async ({ id }: DeployAttackInput) => {
+      try {
+        return { details: fake.attack(id) };
+      } catch (error) {
+        if (/Method does not exist/.test((error as Error).message)) return { details: null };
+        throw error;
+      }
+    }),
     'deployTraffic.saveAttackSettings': vi.fn(async ({ settings }: DeployAttackSettingsInput) => {
       const result = fake.saveAttackSettings(settings);
       return { problems: result.problems, status: result.status ?? null };

@@ -3,7 +3,9 @@ import type {
   AttackSummary,
   BlockAddressResult,
   BlockedAddressInfo,
+  DeployAttackInput,
   DeployAttackListInput,
+  DeployAttackResult,
   DeployAttackSettingsInput,
   DeployAutoBlockInput,
   DeployBlockInput,
@@ -45,6 +47,8 @@ export function createDeployTraffic(subscribe: Subscribe) {
       ipcRenderer.invoke(IPC.deployTraffic.deleteData, input),
     attacks: (input: DeployAttackListInput): Promise<AttackSummary> =>
       ipcRenderer.invoke(IPC.deployTraffic.attacks, input),
+    attack: (input: DeployAttackInput): Promise<DeployAttackResult> =>
+      ipcRenderer.invoke(IPC.deployTraffic.attack, input),
     saveAttackSettings: (input: DeployAttackSettingsInput): Promise<DeployTrafficSaveResult> =>
       ipcRenderer.invoke(IPC.deployTraffic.saveAttackSettings, input),
     saveAutoBlock: (input: DeployAutoBlockInput): Promise<DeployTrafficSaveResult> =>

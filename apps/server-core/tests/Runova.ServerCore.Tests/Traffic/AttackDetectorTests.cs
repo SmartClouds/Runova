@@ -25,8 +25,10 @@ public sealed class AttackDetectorTests
         long at = Start,
         string? query = null,
         string site = "app",
-        bool suspiciousAgent = false) =>
-        new(site, at, IpKey.FromAddress(IPAddress.Parse(address)), method, path, query, status, 100, 5, true, null, "app.test", _browser, new GeoResult("DE", CountrySource.DbIp, null, null), 1, suspiciousAgent);
+        bool suspiciousAgent = false,
+        UserAgentInfo? agent = null,
+        string? host = "app.test") =>
+        new(site, at, IpKey.FromAddress(IPAddress.Parse(address)), method, path, query, status, 100, 5, true, null, host, agent ?? _browser, new GeoResult("DE", CountrySource.DbIp, null, null), 1, suspiciousAgent);
 
     private static List<AttackHit> Feed(AttackDetector detector, IEnumerable<TrafficRequest> requests)
     {
@@ -277,4 +279,25 @@ public sealed class AttackDetectorTests
         Assert.Equal(100, detector.Tracked);
         Assert.Equal(50_000, AttackDetector.DefaultCapacity);
     }
+
+    [Fact]
+    public void A_hit_carries_the_request_as_it_came_method_status_host_and_agent()
+    {
+        var detector = Detector();
+        var scanner = new UserAgentInfo("Other", 0, "Other", TrafficDevice.Bot, "Other bot", "zgrab/0.x");
+
+        var hits = Feed(detector, Enumerable.Range(0, 20).Select(i => Request("/.git/config", method: i == 19 ? TrafficMethod.Head : TrafficMethod.Get, status: i == 19 ? 200 : 404, query: i == 19 ? "x=1" : null, agent: scanner, host: "shop.example.com")));
+
+        var hit = Assert.Single(hits);
+        Assert.Equal(("HEAD", 200, "shop.example.com", "zgrab/0.x", "/.git/config?x=1"), (hit.Method, hit.Status, hit.Host, hit.Agent, hit.Path));
+    }
+
+    [Theory]
+    [InlineData((int)TrafficMethod.Get, "GET")]
+    [InlineData((int)TrafficMethod.Head, "HEAD")]
+    [InlineData((int)TrafficMethod.Post, "POST")]
+    [InlineData((int)TrafficMethod.Other, "OTHER")]
+    [InlineData((int)TrafficMethod.None, "-")]
+    public void Methods_read_as_their_names(int method, string name) =>
+        Assert.Equal(name, AttackDetector.MethodName((TrafficMethod)method));
 }

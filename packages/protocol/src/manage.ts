@@ -131,6 +131,7 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'deploy.trafficStatus': { scope: 'deploy', risk: 'read' },
   'deploy.trafficSaveSettings': { scope: 'deploy', risk: 'write' },
   'deploy.trafficAttacks': { scope: 'deploy', risk: 'read' },
+  'deploy.trafficAttack': { scope: 'deploy', risk: 'read' },
   'deploy.trafficBlocked': { scope: 'deploy', risk: 'read' },
   'deploy.trafficBlock': { scope: 'deploy', risk: 'danger' },
   'deploy.trafficUnblock': { scope: 'deploy', risk: 'danger' },

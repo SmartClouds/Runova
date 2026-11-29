@@ -192,6 +192,117 @@ pub struct TrafficDimensionView {
     pub can_load_more: bool,
 }
 
+/// What the server did with a request, from its status code (E126).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TrafficAnswerBand {
+    /// 2xx: worth a look when a probe got one.
+    Answered,
+    Redirected,
+    Refused,
+    Failed,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TrafficAttackState {
+    /// A request in the last ten minutes.
+    Active,
+    Quiet,
+    Blocked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TrafficAttackTileView {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TrafficAnswerView {
+    pub band: TrafficAnswerBand,
+    pub label: String,
+    pub count: u32,
+}
+
+/// One kept request along the strip: where it falls from the oldest (0) to the newest (1).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrafficStrikeView {
+    pub at: f32,
+    pub band: TrafficAnswerBand,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TrafficRequestView {
+    /// "14:28:05" in the server's time zone.
+    pub time: String,
+    pub method: String,
+    pub status: String,
+    pub band: TrafficAnswerBand,
+    pub path: String,
+    pub host: Option<String>,
+    pub agent: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrafficAgentView {
+    pub agent: String,
+    pub count_label: String,
+    /// Of the requests with an agent, from 0 to 1.
+    pub share: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TrafficRelatedView {
+    pub id: i64,
+    pub kind: String,
+    pub kind_label: String,
+    pub site: String,
+    pub count_label: String,
+    pub when_label: String,
+}
+
+/// One attack in full (E126): who and where at once, then its requests from the computer.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrafficAttackDetailView {
+    pub id: i64,
+    pub loading: bool,
+    pub problem: Option<String>,
+    pub address: String,
+    /// scan, bruteForce, flood or injection, for its colour.
+    pub kind: String,
+    pub kind_label: String,
+    /// "Scans on blog.example.com".
+    pub headline: String,
+    /// What that kind of attack is, in a sentence.
+    pub explain: String,
+    pub country: Option<String>,
+    pub flag: Option<String>,
+    pub state: TrafficAttackState,
+    /// "Active now", "Quiet for 4h" or "Blocked".
+    pub state_label: String,
+    /// Requests, how long it lasted, its pace and the site.
+    pub tiles: Vec<TrafficAttackTileView>,
+    /// A probe the server answered with a 2xx, and the paths that did it.
+    pub warning: Option<String>,
+    pub warning_paths: Vec<String>,
+    /// How the server answered, most first.
+    pub answers: Vec<TrafficAnswerView>,
+    pub strikes: Vec<TrafficStrikeView>,
+    pub strip_from: String,
+    pub strip_to: String,
+    /// "Newest 25 of 412 requests".
+    pub strip_caption: String,
+    /// Newest first.
+    pub requests: Vec<TrafficRequestView>,
+    pub agents: Vec<TrafficAgentView>,
+    /// The paths it tried, when there are no requests to show.
+    pub tried: Vec<String>,
+    pub related: Vec<TrafficRelatedView>,
+    /// Why there are no requests: an older core, or an attack from before they were kept.
+    pub note: Option<String>,
+    pub can_block: bool,
+}
+
 /// A Deploy server's website traffic and attacks, as the desktop's Traffic section has them.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TrafficScreen {
@@ -226,4 +337,6 @@ pub struct TrafficScreen {
     pub blocked: TrafficBlockedView,
     pub settings: Option<TrafficSettingsView>,
     pub dimension: Option<TrafficDimensionView>,
+    /// The attack opened from the list (E126).
+    pub attack: Option<TrafficAttackDetailView>,
 }

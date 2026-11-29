@@ -132,6 +132,10 @@ internal sealed partial class CoreHub
         }
     }
 
+    [Authorize(Policy = CorePolicies.Viewer)]
+    public async Task<AttackDetails> GetAttack(long id) =>
+        await traffic.Attacks.GetAsync(id, Context.ConnectionAborted) ?? throw new HubException("There is no such attack. It may have been pruned.");
+
     [Authorize(Policy = CorePolicies.Admin)]
     public async Task<TrafficSaveResult> SaveAttackSettings(AttackSettings settings)
     {

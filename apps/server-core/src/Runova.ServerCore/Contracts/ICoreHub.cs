@@ -651,6 +651,9 @@ public interface ICoreHub
 
     Task<AttackSummary> ListAttacks(AttackQuery query);
 
+    /// <summary>One attack in full: its requests, how they were answered, its user agents and the other attacks from its address.</summary>
+    Task<AttackDetails> GetAttack(long id);
+
     /// <summary>Detection on or off, its thresholds and the allowlist. Admin.</summary>
     Task<TrafficSaveResult> SaveAttackSettings(AttackSettings settings);
 

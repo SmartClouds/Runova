@@ -3569,6 +3569,44 @@ export type AttackSummary = {
     blocked: number;
 }
 
+/** Transpiled from Runova.ServerCore.Contracts.AttackRequestInfo */
+export type AttackRequestInfo = {
+    /** Transpiled from long */
+    atUnixMs: number;
+    /** Transpiled from string */
+    method: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from int */
+    status: number;
+    /** Transpiled from string? */
+    host?: string;
+    /** Transpiled from string? */
+    userAgent?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.AttackTally */
+export type AttackTally = {
+    /** Transpiled from string */
+    value: string;
+    /** Transpiled from int */
+    count: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.AttackDetails */
+export type AttackDetails = {
+    /** Transpiled from Runova.ServerCore.Contracts.AttackEventInfo */
+    event: AttackEventInfo;
+    /** Transpiled from Runova.ServerCore.Contracts.AttackRequestInfo[] */
+    requests: AttackRequestInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.AttackTally[] */
+    statuses: AttackTally[];
+    /** Transpiled from Runova.ServerCore.Contracts.AttackTally[] */
+    agents: AttackTally[];
+    /** Transpiled from Runova.ServerCore.Contracts.AttackEventInfo[] */
+    related: AttackEventInfo[];
+}
+
 /** Transpiled from Runova.ServerCore.Contracts.BlockedAddressInfo */
 export type BlockedAddressInfo = {
     /** Transpiled from long */

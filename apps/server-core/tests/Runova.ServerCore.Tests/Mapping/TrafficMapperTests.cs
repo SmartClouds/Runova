@@ -119,6 +119,45 @@ public sealed class TrafficMapperTests
     }
 
     [Fact]
+    public void An_attack_reaches_the_app_with_its_requests_tallies_and_the_others_from_its_address()
+    {
+        var related = new AttackEventInfo(9, "blog", AttackKind.Injection, "203.0.113.7", 1, 2, 5, [], false);
+        var row = new AttackEvent
+        {
+            Id = 4,
+            SiteId = "app",
+            Kind = AttackKind.Scan,
+            Address = "203.0.113.7",
+            FirstSeenAt = 10,
+            LastSeenAt = 20,
+            Count = 33,
+            SamplePaths = "[\"/.env\"]",
+        };
+        TrafficMapper.WriteRequests(row, [new AttackRequestInfo(20, "GET", "/.env", 200, "app.example.com", "zgrab/0.x")], [new AttackTally("200", 1)], [new AttackTally("zgrab/0.x", 1)]);
+
+        var details = TrafficMapper.ToDetails(row, [related]);
+
+        Assert.Equal(4L, details.Event.Id);
+        Assert.Equal(["/.env"], details.Event.SamplePaths);
+        Assert.Equal(new AttackRequestInfo(20, "GET", "/.env", 200, "app.example.com", "zgrab/0.x"), Assert.Single(details.Requests));
+        Assert.Equal(new AttackTally("200", 1), Assert.Single(details.Statuses));
+        Assert.Equal(new AttackTally("zgrab/0.x", 1), Assert.Single(details.Agents));
+        Assert.Same(related, Assert.Single(details.Related));
+    }
+
+    [Fact]
+    public void Requests_that_do_not_read_come_back_as_none()
+    {
+        var row = new AttackEvent { SiteId = "app", Address = "203.0.113.7", Requests = "not json", Statuses = "", Agents = "null" };
+
+        var details = TrafficMapper.ToDetails(row, []);
+
+        Assert.Empty(details.Requests);
+        Assert.Empty(details.Statuses);
+        Assert.Empty(details.Agents);
+    }
+
+    [Fact]
     public void A_block_reaches_the_app()
     {
         var info = TrafficMapper.ToInfo(new BlockedAddress

@@ -1,5 +1,6 @@
 import type {
   AttackEventInfo,
+  AttackRequestInfo,
   BlockedAddressInfo,
   TrafficCount,
   TrafficGranularity,
@@ -38,6 +39,7 @@ export interface ManageTrafficDeps {
     | 'saveSettings'
     | 'saveAttackSettings'
     | 'attacks'
+    | 'attack'
     | 'blocked'
     | 'block'
     | 'unblock'
@@ -107,7 +109,7 @@ function point(p: TrafficPoint) {
   return { visitors: p.visitors, pageViews: p.pageViews };
 }
 
-function attackView(event: AttackEventInfo) {
+function attackView(event: AttackEventInfo, paths = SAMPLE_PATHS) {
   return {
     id: event.id,
     siteId: event.siteId,
@@ -119,8 +121,35 @@ function attackView(event: AttackEventInfo) {
     firstSeen: event.firstSeenAtUnixMs,
     lastSeen: event.lastSeenAtUnixMs,
     count: event.count,
-    samplePaths: event.samplePaths.slice(0, SAMPLE_PATHS),
+    samplePaths: event.samplePaths.slice(0, paths),
     blocked: event.blocked,
+  };
+}
+
+/** "14:28:05" in the server's time zone, as the desktop's details show it. */
+function clockIn(unixMs: number, timeZone: string): string {
+  const options = {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  } as const;
+  try {
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(unixMs);
+  } catch {
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(unixMs);
+  }
+}
+
+function requestView(request: AttackRequestInfo, timeZone: string) {
+  return {
+    at: request.atUnixMs,
+    time: clockIn(request.atUnixMs, timeZone),
+    method: request.method,
+    path: request.path,
+    status: request.status,
+    host: request.host ?? null,
+    userAgent: request.userAgent ?? null,
   };
 }
 
@@ -328,10 +357,34 @@ export function trafficMethods(deps: ManageTrafficDeps): ManageMethods['calls'] 
       );
       const summary = await run(() => traffic.attacks(input));
       return {
-        events: summary.events.slice(0, ATTACK_LIMIT).map(attackView),
+        events: summary.events.slice(0, ATTACK_LIMIT).map((event) => attackView(event)),
         series: summary.series,
         addresses: summary.addresses,
         blocked: summary.blocked,
+      };
+    },
+    'deploy.trafficAttack': async (params) => {
+      const input = checked(() => inputs.attackInput(params));
+      const [{ details }, status] = await run(() =>
+        Promise.all([traffic.attack(input), traffic.status(input.serverId)]),
+      );
+      if (!details) {
+        return {
+          olderCore: true,
+          event: null,
+          requests: [],
+          statuses: [],
+          agents: [],
+          related: [],
+        };
+      }
+      return {
+        olderCore: false,
+        event: attackView(details.event, Number.POSITIVE_INFINITY),
+        requests: details.requests.map((request) => requestView(request, zoneOf(status))),
+        statuses: details.statuses,
+        agents: details.agents,
+        related: details.related.map((event) => attackView(event)),
       };
     },
     'deploy.trafficBlocked': async (params) => {
