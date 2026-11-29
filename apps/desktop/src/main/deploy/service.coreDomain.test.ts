@@ -427,6 +427,46 @@ describe('DeployService with the core domain', () => {
     expect(shortOver).toEqual(['streamlocal']);
   });
 
+  it('sends a firewall change over the SSH connection it read, not the link on the domain', async () => {
+    const { service, pool, shortOver } = await setup({ domainMode: 'cloudflare', direct: false });
+    const pooled = {
+      exec: vi.fn(async () => ({
+        stdout: '203.0.113.50 51515 203.0.113.10 22\n',
+        stderr: '',
+        code: 0,
+      })),
+    };
+    const release = vi.fn();
+    pool.acquire.mockResolvedValue({ connection: pooled as never, release });
+    await service.links.call('srv-1', (hub) => hub.ping());
+    expect(service.connection('srv-1').transport).toBe('core-domain');
+
+    const seen = await service.onLinkConnection('srv-1', async (ssh, call) => {
+      await call((hub) => hub.ping());
+      expect(release).not.toHaveBeenCalled();
+      return ssh;
+    });
+
+    expect(seen).toBe('203.0.113.50 51515 203.0.113.10 22');
+    expect(shortOver).toEqual(['streamlocal']);
+    expect(pool.acquire).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a firewall change on the link when the link rides SSH', async () => {
+    const { service, pool, shortOver } = await setup({ domain: false, direct: false });
+    pool.acquire.mockResolvedValue({
+      connection: { exec: async () => ({ stdout: '\n', stderr: '', code: 0 }) } as never,
+      release: () => undefined,
+    });
+    await service.links.call('srv-1', (hub) => hub.ping());
+    expect(service.connection('srv-1').transport).toBe('streamlocal');
+
+    await service.onLinkConnection('srv-1', (_ssh, call) => call((hub) => hub.ping()));
+
+    expect(shortOver).toEqual([]);
+  });
+
   it('starts the link over again after a change to the domain', async () => {
     const { service, opened, state } = await setup({ domain: false, direct: false });
     await service.links.call('srv-1', (hub) => hub.ping());

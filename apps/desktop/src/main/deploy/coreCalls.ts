@@ -17,6 +17,21 @@ const UNAUTHORIZED = /because user is unauthorized/;
 export const OPERATOR_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'operator']);
 export const ADMIN_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
 
+/** A hub call on one particular connection to the core. */
+export type HubCall = <R>(work: (hub: ICoreHub) => Promise<R>) => Promise<R>;
+
+/**
+ * Runs `work` with `$SSH_CONNECTION` as the server prints it on the pooled SSH connection, and a
+ * hub call that rides that same SSH connection, so the core's lockout guard can tell which
+ * connection a firewall change came over. The lasting link may ride the core domain or direct TLS
+ * instead, where the core sees no SSH connection at all, so a guarded change never goes over
+ * `links.call`.
+ */
+export type OnLinkConnection = <T>(
+  serverId: string,
+  work: (sshConnection: string | undefined, call: HubCall) => Promise<T>,
+) => Promise<T>;
+
 export interface CoreCallDeps {
   links: Pick<CoreLinks, 'call'>;
   /** The signed-in user's roles on a server, when this run of the app knows them. */
@@ -39,6 +54,18 @@ export async function callCore<T>(
   } catch (error) {
     throw explainRefusal(deps.roles(serverId), error, options.stepUpFor);
   }
+}
+
+/** `callCore` on a given connection instead of the lasting link. */
+export function callCoreOn<T>(
+  call: HubCall,
+  roles: string[] | null,
+  work: (hub: ICoreHub) => Promise<T>,
+  options: CoreCallOptions = {},
+): Promise<T> {
+  return call(work).catch((error: unknown) => {
+    throw explainRefusal(roles, error, options.stepUpFor);
+  });
 }
 
 export function explainRefusal(

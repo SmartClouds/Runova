@@ -18,7 +18,7 @@ import type {
 } from '../../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { siteNames } from '../../../shared/deploy/siteNames';
-import { ADMIN_ROLES, callCore } from '../coreCalls';
+import { ADMIN_ROLES, callCore, callCoreOn, type OnLinkConnection } from '../coreCalls';
 import type { CoreLinks } from '../live/coreLinks';
 import type { CloudflareService } from './service';
 
@@ -26,8 +26,8 @@ import type { CloudflareService } from './service';
  * Cloudflare work that involves a server's core (E14 T5 to T7). The account token stays in this
  * process: Cloudflare is called from here, and the core only receives what it needs, a signed
  * Origin CA certificate (its key never left the server) or a separate DNS token scoped to one
- * zone. The origin lock's firewall change rides the lasting connection with `$SSH_CONNECTION`
- * read under it, like any firewall change, and is confirmed from the Firewall section.
+ * zone. The origin lock's firewall change rides the pooled SSH connection with `$SSH_CONNECTION`
+ * read on it, like any firewall change, and is confirmed from the Firewall section.
  */
 
 /** Origin CA certificates last up to 15 years; the longest Cloudflare offers. */
@@ -41,10 +41,7 @@ export interface CloudflareServerOpsDeps {
   >;
   links: Pick<CoreLinks, 'call'>;
   roles: (serverId: string) => string[] | null;
-  onLinkConnection: <T>(
-    serverId: string,
-    work: (sshConnection: string | undefined) => Promise<T>,
-  ) => Promise<T>;
+  onLinkConnection: OnLinkConnection;
   serverName: (serverId: string) => Promise<string>;
 }
 
@@ -67,8 +64,8 @@ export class CloudflareServerOps {
 
   /** The core's plan, with what Cloudflare says about each site domain on the server. */
   async previewOriginLock(input: CloudflareOriginLockInput): Promise<CloudflareOriginLockPlan> {
-    const preview = await this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    const preview = await this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      callCoreOn(call, this.deps.roles(input.serverId), (hub) =>
         hub.previewOriginLock({
           enabled: input.enabled,
           authenticatedOriginPulls: input.authenticatedOriginPulls,
@@ -103,8 +100,8 @@ export class CloudflareServerOps {
         );
       }
     }
-    return this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      callCoreOn(call, this.deps.roles(input.serverId), (hub) =>
         hub.applyOriginLock({
           enabled: input.enabled,
           authenticatedOriginPulls: input.authenticatedOriginPulls,

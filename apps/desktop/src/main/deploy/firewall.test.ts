@@ -5,7 +5,9 @@ import type { ICoreHub } from '../../shared/deploy/protocol/generated/TypedSigna
 import { FAKE_CORE_PASSWORD, FakeCore } from '../../shared/deploy/testing/fakeCore';
 import { FAKE_GUARD_PHRASE } from '../../shared/deploy/testing/fakeFirewall';
 import type { DeployFirewallProgressEvent } from '../../shared/deployFirewallTypes';
+import type { OnLinkConnection } from './coreCalls';
 import { DeployFirewall } from './firewall';
+import { overCoreDomain } from './testing/overCoreDomain';
 
 /**
  * Safe apply against the fake core: the change goes over the server's lasting connection with
@@ -20,7 +22,13 @@ const open8080: FirewallChange = {
 };
 
 function setup(
-  options: { fresh?: 'new' | 'same' | 'fails'; roles?: string[]; coreDomain?: boolean } = {},
+  options: {
+    fresh?: 'new' | 'same' | 'fails';
+    roles?: string[];
+    coreDomain?: boolean;
+    /** The lasting link rides the core domain, where the core sees no SSH connection. */
+    linkOverCoreDomain?: boolean;
+  } = {},
 ) {
   let clock = 1_700_000_000_000;
   const core = new FakeCore(() => clock);
@@ -29,12 +37,15 @@ function setup(
   const fresh: ICoreHub[] = [];
   const events: DeployFirewallProgressEvent[] = [];
   const linkReads: string[] = [];
-  const onLinkConnection = async <T>(id: string, work: (ssh: string | undefined) => Promise<T>) => {
+  // The pooled SSH connection the link rides on when it is on SSH.
+  const onLinkConnection: OnLinkConnection = async (id, work) => {
     linkReads.push(id);
-    return work(SSH);
+    return work(SSH, (call) => call(link));
   };
   const firewall = new DeployFirewall({
-    links: { call: async (_id, work) => work(link) },
+    links: {
+      call: async (_id, work) => work(options.linkOverCoreDomain ? overCoreDomain(link) : link),
+    },
     service: {
       onLinkConnection,
       withFreshHub: async (_id, work, step) => {
@@ -95,6 +106,17 @@ describe('DeployFirewall', () => {
     expect(preview.commands).toEqual(['ufw allow 8080 proto tcp']);
     expect(preview.guard.blocked).toBe(false);
     expect(preview.needsStepUp).toBe(false);
+  });
+
+  it('previews and applies over SSH while the lasting link rides the core domain', async () => {
+    const { firewall } = setup({ linkOverCoreDomain: true });
+
+    const preview = await firewall.preview({ serverId: 'srv-1', changes: [open8080] });
+    const change = await firewall.apply({ serverId: 'srv-1', changes: [open8080] });
+
+    expect(preview.guard.blocked).toBe(false);
+    expect(change.state).toBe('awaitingConfirmation');
+    expect(change.appliedFrom).toBe('203.0.113.50');
   });
 
   it('applies over the link, then keeps the change over a new connection', async () => {
@@ -251,7 +273,7 @@ describe('DeployFirewall', () => {
     const firewall = new DeployFirewall({
       links: { call: async () => Promise.reject(coded) },
       service: {
-        onLinkConnection: async (_id, work) => work(undefined),
+        onLinkConnection: async (_id, work) => work(undefined, () => Promise.reject(coded)),
         withFreshHub: async () => Promise.reject(coded),
       },
       roles: () => null,

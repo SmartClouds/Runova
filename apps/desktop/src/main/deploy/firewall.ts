@@ -17,12 +17,14 @@ import type {
   DeployFirewallStep,
 } from '../../shared/deployFirewallTypes';
 import { hubMessage } from './connection/hubErrors';
+import type { OnLinkConnection } from './coreCalls';
 import type { CoreLinks } from './live/coreLinks';
 
 /**
  * The host firewall (E13) with safe apply. Reads ride the server's lasting connection. A change
- * set is applied over that connection too, with `$SSH_CONNECTION` read on the SSH connection
- * under it so the core's lockout guard knows which address and port to keep open. The core then
+ * set is applied over the pooled SSH connection (the lasting link when it rides SSH, never the
+ * core domain or direct TLS), with `$SSH_CONNECTION` read on it so the core's lockout guard
+ * knows which address and port to keep open. The core then
  * waits for a confirmation, which only counts over a brand-new SSH connection (a new login, not
  * only a new tunnel on the pooled one): that is what shows a new login still gets in. If the
  * confirmation fails or never comes, the core's timer puts the old rules back by itself. Each
@@ -37,10 +39,7 @@ const STEP_UP = /\(a step-up\)/;
 export interface DeployFirewallDeps {
   links: Pick<CoreLinks, 'call'>;
   service: {
-    onLinkConnection: <T>(
-      serverId: string,
-      work: (sshConnection: string | undefined) => Promise<T>,
-    ) => Promise<T>;
+    onLinkConnection: OnLinkConnection;
     withFreshHub: <T>(
       serverId: string,
       work: (hub: ICoreHub) => Promise<T>,
@@ -92,8 +91,8 @@ export class DeployFirewall {
   /** The exact commands and the guard's verdict, judged for this connection. Changes nothing. */
   async preview(input: DeployFirewallChangesInput): Promise<FirewallChangePreview> {
     try {
-      return await this.deps.service.onLinkConnection(input.serverId, (sshConnection) =>
-        this.deps.links.call(input.serverId, (hub) =>
+      return await this.deps.service.onLinkConnection(input.serverId, (sshConnection, call) =>
+        call((hub) =>
           hub.previewFirewallChanges({
             changes: input.changes,
             ...(sshConnection ? { sshConnection } : {}),
@@ -111,28 +110,31 @@ export class DeployFirewall {
     let step = 'readingConnection' as DeployFirewallStep;
     report(step, 'running');
     try {
-      return await this.deps.service.onLinkConnection(input.serverId, async (sshConnection) => {
-        report('readingConnection', 'done');
-        step = 'applying';
-        report(step, 'running');
-        const change = await this.deps.links.call(input.serverId, async (hub) => {
-          if (input.password || input.totpCode) {
-            await hub.stepUp({
-              ...(input.password ? { password: input.password } : {}),
-              ...(input.totpCode ? { totpCode: input.totpCode } : {}),
+      return await this.deps.service.onLinkConnection(
+        input.serverId,
+        async (sshConnection, call) => {
+          report('readingConnection', 'done');
+          step = 'applying';
+          report(step, 'running');
+          const change = await call(async (hub) => {
+            if (input.password || input.totpCode) {
+              await hub.stepUp({
+                ...(input.password ? { password: input.password } : {}),
+                ...(input.totpCode ? { totpCode: input.totpCode } : {}),
+              });
+            }
+            return hub.applyFirewallChanges({
+              changes: input.changes,
+              ...(sshConnection ? { sshConnection } : {}),
+              ...(input.overrideConfirmation
+                ? { overrideConfirmation: input.overrideConfirmation }
+                : {}),
             });
-          }
-          return hub.applyFirewallChanges({
-            changes: input.changes,
-            ...(sshConnection ? { sshConnection } : {}),
-            ...(input.overrideConfirmation
-              ? { overrideConfirmation: input.overrideConfirmation }
-              : {}),
           });
-        });
-        report('applying', 'done', { changeSetId: change.id });
-        return change;
-      });
+          report('applying', 'done', { changeSetId: change.id });
+          return change;
+        },
+      );
     } catch (error) {
       const explained = this.explain(input.serverId, error);
       report(step, 'failed', { message: explained.message });

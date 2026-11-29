@@ -4,6 +4,7 @@ import type { SiteSettings } from '../../../shared/deploy/protocol/generated/Run
 import { FakeCore } from '../../../shared/deploy/testing/fakeCore';
 import { CoreLinks } from '../live/coreLinks';
 import { fakeLiveHubs } from '../testing/fakeLiveHub';
+import { overCoreDomain } from '../testing/overCoreDomain';
 import { CloudflareServerOps, zoneOf } from './serverOps';
 import { ALL_GRANTS, type FakeToken } from './testing/fakeCloudflare';
 import { connectedService, makeService, TOKEN } from './testing/harness';
@@ -41,13 +42,21 @@ function site(id: string, domains: string[]): SiteSettings {
   };
 }
 
-async function setup(options: { grants?: FakeToken['grants']; roles?: string[] } = {}) {
+async function setup(
+  options: {
+    grants?: FakeToken['grants'];
+    roles?: string[];
+    /** The lasting link rides the core domain, where the core sees no SSH connection. */
+    linkOverCoreDomain?: boolean;
+  } = {},
+) {
   const core = new FakeCore(() => Date.now());
   if (options.roles) core.roles = options.roles;
   core.nginx.status = { ...core.nginx.status, managed: true };
   core.nginx.saveSite(site('blog', ['blog.example.com', 'www.example.com']));
   const hubs = fakeLiveHubs(core);
-  links = new CoreLinks({ open: () => hubs.open() });
+  const ssh = new CoreLinks({ open: () => hubs.open() });
+  links = ssh;
   const harness = await connectedService({
     token: {
       grants: options.grants ?? { ...ALL_GRANTS, sslCertificates: 'edit', apiTokens: 'edit' },
@@ -80,9 +89,12 @@ async function setup(options: { grants?: FakeToken['grants']; roles?: string[] }
   });
   const ops = new CloudflareServerOps({
     cloudflare: harness.service,
-    links,
+    links: options.linkOverCoreDomain
+      ? { call: (serverId, work) => ssh.call(serverId, (hub) => work(overCoreDomain(hub))) }
+      : ssh,
     roles: () => core.roles,
-    onLinkConnection: (_serverId, work) => work('203.0.113.50 50123 192.0.2.10 22'),
+    onLinkConnection: (serverId, work) =>
+      work('203.0.113.50 50123 192.0.2.10 22', (call) => ssh.call(serverId, call)),
     serverName: async () => 'prod',
   });
   return { core, ops, ...harness };
@@ -167,6 +179,17 @@ describe('the origin lock', () => {
       { domain: 'blog.example.com', zoneId: ZONE_ID, zoneName: 'example.com', proxied: true },
       { domain: 'www.example.com', zoneId: ZONE_ID, zoneName: 'example.com', proxied: false },
     ]);
+  });
+
+  it('previews and applies the lock over SSH while the lasting link rides the core domain', async () => {
+    const { ops } = await setup({ linkOverCoreDomain: true });
+    const input = { serverId: 'srv-1', enabled: true, authenticatedOriginPulls: false };
+
+    const plan = await ops.previewOriginLock(input);
+    const result = await ops.applyOriginLock(input);
+
+    expect(plan.preview.firewall?.guard.blocked).toBe(false);
+    expect(result.changeSet?.state).toBe('awaitingConfirmation');
   });
 
   it('checks the core domain with the site domains, since the lock reaches it too', async () => {
@@ -533,7 +556,8 @@ describe('with several accounts', () => {
       cloudflare: harness.service,
       links,
       roles: () => core.roles,
-      onLinkConnection: (_serverId, work) => work('203.0.113.50 50123 192.0.2.10 22'),
+      onLinkConnection: (serverId, work) =>
+        work('203.0.113.50 50123 192.0.2.10 22', (call) => links!.call(serverId, call)),
       serverName: async () => 'prod',
     });
     return { core, ops, ...harness };

@@ -60,6 +60,7 @@ import {
   devTcpTransport,
   streamLocalTransport,
 } from './connection/transport';
+import type { HubCall } from './coreCalls';
 import {
   type AccessPassLookup,
   cloudflareCoreDomainTransport,
@@ -920,12 +921,7 @@ export class DeployService {
    * learns the direct TLS pin through, so a pin never comes from the connection it protects.
    */
   withSshHub<T>(serverId: string, work: (hub: ICoreHub) => Promise<T>): Promise<T> {
-    const link = this.links.info(serverId);
-    const overSsh =
-      link.transport !== undefined &&
-      link.transport !== 'direct-tls' &&
-      link.transport !== 'core-domain';
-    if (this.links.isOnline(serverId) && overSsh) {
+    if (this.linkOverSsh(serverId)) {
       return this.links.call(serverId, work).catch((error: unknown) => {
         throw new Error(hubMessage(error));
       });
@@ -1037,20 +1033,52 @@ export class DeployService {
   }
 
   /**
-   * Runs `work` with `$SSH_CONNECTION` as the server prints it on the pooled SSH connection, the
-   * one the server's lasting link rides on, and holds that connection for as long as `work`
-   * runs so the link's calls go over it. The DevHost has no SSH, so it gets undefined.
+   * Runs `work` with `$SSH_CONNECTION` as the server prints it on the pooled SSH connection, and
+   * holds that connection for as long as `work` runs. `call` rides that same SSH connection: the
+   * lasting link when it is on SSH, otherwise a short-lived hub over the held connection. The
+   * link may ride the core domain or direct TLS, where the core cannot tell which SSH connection
+   * a call came over, and its lockout guard then refuses every firewall change. The DevHost has
+   * no SSH, so it gets undefined and its link.
    */
   async onLinkConnection<T>(
     serverId: string,
-    work: (sshConnection: string | undefined) => Promise<T>,
+    work: (sshConnection: string | undefined, call: HubCall) => Promise<T>,
   ): Promise<T> {
-    if (this.isDevHost(serverId)) return work(undefined);
+    if (this.isDevHost(serverId)) {
+      return work(undefined, (fn) => this.links.call(serverId, fn));
+    }
     return this.withLease(serverId, async (lease) => {
       const printed = await lease.connection.exec('echo "$SSH_CONNECTION"');
       const value = printed.stdout.trim();
-      return work(value.length > 0 ? value : undefined);
+      const call: HubCall = async (fn) => {
+        if (this.linkOverSsh(serverId)) return this.links.call(serverId, fn);
+        const record = await this.deps.state.get(serverId);
+        if (!record) throw new Error('The server core is not installed on this server yet.');
+        const session = await this.openHub(
+          serverId,
+          record.transport === 'bridge'
+            ? bridgeTransport(lease.connection)
+            : streamLocalTransport(lease.connection),
+        );
+        try {
+          return await fn(session.hub);
+        } finally {
+          await session.stop().catch(() => undefined);
+        }
+      };
+      return work(value.length > 0 ? value : undefined, call);
     });
+  }
+
+  /** Whether the server's lasting link is online over SSH (not the core domain or direct TLS). */
+  private linkOverSsh(serverId: string): boolean {
+    const kind = this.links.info(serverId).transport;
+    return (
+      this.links.isOnline(serverId) &&
+      kind !== undefined &&
+      kind !== 'direct-tls' &&
+      kind !== 'core-domain'
+    );
   }
 
   /**

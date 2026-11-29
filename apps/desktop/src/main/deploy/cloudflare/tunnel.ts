@@ -22,7 +22,13 @@ import type {
 } from '../../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { siteNames } from '../../../shared/deploy/siteNames';
-import { ADMIN_ROLES, callCore } from '../coreCalls';
+import {
+  ADMIN_ROLES,
+  callCore,
+  callCoreOn,
+  type HubCall,
+  type OnLinkConnection,
+} from '../coreCalls';
 import type { CoreLinks } from '../live/coreLinks';
 import { planChanges, type ServerAddresses } from './pointDomain';
 import { zoneOf } from './serverOps';
@@ -33,8 +39,9 @@ import type { CloudflareService } from './service';
  * the tunnel at Cloudflare, routes its names (a proxied CNAME per name, one catch-all ingress that
  * hands everything to nginx's loopback listener), and sets up Cloudflare Access for SSH and the
  * server's Mesh node. The core only ever receives the tunnel's own token and the Mesh node's.
- * Firewall steps ride the lasting connection with `$SSH_CONNECTION` as any firewall change does,
- * except that a change to who may open SSH goes over the way in that will remain, so the core's
+ * Firewall steps ride the pooled SSH connection with `$SSH_CONNECTION` as any firewall change
+ * does (never the lasting link when it rides the core domain, which the tunnel setup needs on and
+ * where the core cannot tell which SSH connection a change came over), except that a change to who may open SSH goes over the way in that will remain, so the core's
  * lockout guard checks exactly that one.
  */
 
@@ -42,10 +49,7 @@ export interface CloudflareTunnelDeps {
   cloudflare: Pick<CloudflareService, 'useApi' | 'allZones' | 'listRecords' | 'status'>;
   links: Pick<CoreLinks, 'call'>;
   roles: (serverId: string) => string[] | null;
-  onLinkConnection: <T>(
-    serverId: string,
-    work: (sshConnection: string | undefined) => Promise<T>,
-  ) => Promise<T>;
+  onLinkConnection: OnLinkConnection;
   serverName: (serverId: string) => Promise<string>;
   /** The server's public addresses, for pointing its names back at it when the tunnel goes. */
   addresses: (serverId: string) => Promise<ServerAddresses>;
@@ -128,8 +132,8 @@ export class CloudflareTunnelOps {
   async plan(serverId: string): Promise<CloudflareTunnelPlan> {
     const status = await this.status(serverId);
     const coreDomain = await this.core(serverId, (hub) => hub.getCoreDomain()).catch(() => null);
-    const ports = await this.deps.onLinkConnection(serverId, (sshConnection) =>
-      this.core(serverId, (hub) =>
+    const ports = await this.deps.onLinkConnection(serverId, (sshConnection, call) =>
+      this.sshCore(serverId, call, (hub) =>
         hub.previewCloudflareTunnelPorts(sshConnection ? { sshConnection } : {}),
       ),
     );
@@ -311,8 +315,8 @@ export class CloudflareTunnelOps {
 
   async closePorts(serverId: string): Promise<CloudflareTunnelResult> {
     this.requireAdmin(serverId);
-    return this.deps.onLinkConnection(serverId, (sshConnection) =>
-      this.core(serverId, (hub) =>
+    return this.deps.onLinkConnection(serverId, (sshConnection, call) =>
+      this.sshCore(serverId, call, (hub) =>
         hub.closeCloudflareTunnelPorts(sshConnection ? { sshConnection } : {}),
       ),
     );
@@ -324,8 +328,8 @@ export class CloudflareTunnelOps {
         hub.previewTunnelSsh({ mode: 'closed' }),
       );
     }
-    return this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, (hub) =>
         hub.previewTunnelSsh({ mode: input.mode, ...(sshConnection ? { sshConnection } : {}) }),
       ),
     );
@@ -389,16 +393,16 @@ export class CloudflareTunnelOps {
       await this.deps.tunnelSsh.update(input.serverId, (current) => current, input.mode);
       this.deps.resetSsh(input.serverId);
     }
-    return this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, (hub) =>
         hub.applyTunnelSsh({ mode: input.mode, ...(sshConnection ? { sshConnection } : {}) }),
       ),
     );
   }
 
   async previewOff(input: CloudflareTunnelOffInput): Promise<CloudflareTunnelPreview> {
-    return this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, (hub) =>
         hub.previewCloudflareTunnelOff({
           reopenWeb: input.reopenWeb,
           ...(sshConnection ? { sshConnection } : {}),
@@ -410,8 +414,8 @@ export class CloudflareTunnelOps {
   /** Opens what the tunnel closed; the core stops cloudflared once that is kept. */
   async turnOff(input: CloudflareTunnelOffInput): Promise<CloudflareTunnelResult> {
     this.requireAdmin(input.serverId);
-    return this.deps.onLinkConnection(input.serverId, (sshConnection) =>
-      this.core(input.serverId, (hub) =>
+    return this.deps.onLinkConnection(input.serverId, (sshConnection, call) =>
+      this.sshCore(input.serverId, call, (hub) =>
         hub.turnOffCloudflareTunnel({
           reopenWeb: input.reopenWeb,
           ...(sshConnection ? { sshConnection } : {}),
@@ -689,5 +693,14 @@ export class CloudflareTunnelOps {
 
   private core<T>(serverId: string, work: (hub: ICoreHub) => Promise<T>): Promise<T> {
     return callCore({ links: this.deps.links, roles: this.deps.roles }, serverId, work);
+  }
+
+  /** A guarded firewall call, over the SSH connection `onLinkConnection` read. */
+  private sshCore<T>(
+    serverId: string,
+    call: HubCall,
+    work: (hub: ICoreHub) => Promise<T>,
+  ): Promise<T> {
+    return callCoreOn(call, this.deps.roles(serverId), work);
   }
 }

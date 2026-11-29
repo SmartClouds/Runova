@@ -10,6 +10,7 @@ import { FAKE_CORE_PASSWORD, FakeCore } from '../../../shared/deploy/testing/fak
 import { FAKE_GUARD_PHRASE } from '../../../shared/deploy/testing/fakeFirewall';
 import { CoreLinks } from '../live/coreLinks';
 import { fakeLiveHubs } from '../testing/fakeLiveHub';
+import { overCoreDomain } from '../testing/overCoreDomain';
 import { ALL_GRANTS, type FakeToken } from './testing/fakeCloudflare';
 import { connectedService, TOKEN } from './testing/harness';
 import { CF_ACCOUNT_ID, dnsRecord, OTHER_ZONE_ID, ZONE_ID } from './testing/recorded';
@@ -50,13 +51,19 @@ function site(id: string, domains: string[]): SiteSettings {
 const PUBLIC_SSH = '203.0.113.50 50123 192.0.2.10 22';
 
 async function setup(
-  options: { grants?: FakeToken['grants']; probe?: (route: SshRoute) => Promise<string> } = {},
+  options: {
+    grants?: FakeToken['grants'];
+    probe?: (route: SshRoute) => Promise<string>;
+    /** The lasting link rides the core domain, as it does once that is on through Cloudflare. */
+    linkOverCoreDomain?: boolean;
+  } = {},
 ) {
   const core = new FakeCore(() => Date.now());
   core.nginx.status = { ...core.nginx.status, managed: true };
   core.nginx.saveSite(site('blog', ['blog.example.com', 'www.example.com', 'shop.example.net']));
   const hubs = fakeLiveHubs(core);
-  links = new CoreLinks({ open: () => hubs.open() });
+  const ssh = new CoreLinks({ open: () => hubs.open() });
+  links = ssh;
   const harness = await connectedService({
     token: {
       grants: options.grants ?? { ...ALL_GRANTS, tunnel: 'edit', access: 'edit', mesh: 'edit' },
@@ -99,11 +106,16 @@ async function setup(
   let route: SshRoute | undefined;
   const reset = vi.fn();
   const sshConnection: { value: string | undefined } = { value: PUBLIC_SSH };
+  const lasting: Pick<CoreLinks, 'call'> = options.linkOverCoreDomain
+    ? { call: (serverId, work) => ssh.call(serverId, (hub) => work(overCoreDomain(hub))) }
+    : ssh;
   const ops = new CloudflareTunnelOps({
     cloudflare: harness.service,
-    links,
+    links: lasting,
     roles: () => core.roles,
-    onLinkConnection: (_serverId, work) => work(sshConnection.value),
+    // The call rides the SSH connection the value was read on, never the lasting link.
+    onLinkConnection: (serverId, work) =>
+      work(sshConnection.value, (call) => ssh.call(serverId, call)),
     serverName: async () => 'prod',
     addresses: async () => ({ ipv4: ['203.0.113.10'], ipv6: [] }),
     tunnelSsh: {
@@ -128,6 +140,7 @@ async function setup(
   return {
     core,
     ops,
+    lasting,
     reset,
     sshConnection,
     kept: () => kept,
@@ -325,6 +338,41 @@ describe('CloudflareTunnelOps', () => {
     expect(closed.status.state).toBe('pending');
     expect((await ops.status('srv-1')).state).toBe('connected');
     expect(core.firewall.rules.some((rule) => rule.port === 80 || rule.port === 443)).toBe(false);
+  });
+
+  it('changes the firewall over SSH while the lasting link rides the core domain', async () => {
+    const probe = vi.fn(async () => '127.0.0.1 40112 127.0.0.1 22');
+    const { ops, core, lasting, sshConnection } = await setup({ probe, linkOverCoreDomain: true });
+    await ops.setUp({
+      serverId: 'srv-1',
+      cloudflareAccountId: CF_ACCOUNT_ID,
+      sshHostname: 'ssh-prod.example.com',
+    });
+    await ops.route('srv-1');
+    // What the dialog hit: the same call on the lasting link is refused by the guard.
+    await expect(
+      lasting.call('srv-1', (hub) => hub.closeCloudflareTunnelPorts({ sshConnection: PUBLIC_SSH })),
+    ).rejects.toThrow(/could not tell which SSH connection/);
+
+    const plan = await ops.plan('srv-1');
+    const closed = await ops.closePorts('srv-1');
+    await confirm(core, closed.changeSet?.id ?? '');
+    const webOpen = core.firewall.rules.some((rule) => rule.port === 80 || rule.port === 443);
+    sshConnection.value = '127.0.0.1 40113 127.0.0.1 22';
+    const sshPreview = await ops.previewSsh({ serverId: 'srv-1', mode: 'cloudflare' });
+    const applied = await ops.applySsh({ serverId: 'srv-1', mode: 'cloudflare' });
+    await confirm(core, applied.changeSet?.id ?? '');
+    const offPreview = await ops.previewOff({ serverId: 'srv-1', reopenWeb: true });
+    const off = await ops.turnOff({ serverId: 'srv-1', reopenWeb: true });
+
+    expect(plan.ports.firewall?.guard.blocked).toBe(false);
+    expect(closed.changeSet?.state).toBe('awaitingConfirmation');
+    expect(webOpen).toBe(false);
+    // Judged by the guard on SSH (the link on the domain would have refused it outright).
+    expect(sshPreview.firewall).toBeDefined();
+    expect(applied.changeSet?.state).toBe('awaitingConfirmation');
+    expect(offPreview.firewall?.guard.blocked).toBe(false);
+    expect(off.changeSet?.state).toBe('awaitingConfirmation');
   });
 
   it('switches SSH to the tunnel only after a test connection got in through it', async () => {

@@ -18,6 +18,7 @@ import {
 } from '../../ssh/vault';
 import { store } from '../../store';
 import { isE2E } from '../../testMode';
+import type { OnLinkConnection } from '../coreCalls';
 import type { AccessPassLookup } from '../coreDomain/transport';
 import { setLiveDeployServices } from '../liveServices';
 import { CloudflareEmailGateOps, type EmailGateServer } from './emailGate';
@@ -39,10 +40,7 @@ import { CloudflareTunnelOps, tunnelTarget } from './tunnel';
 export interface CloudflareCoreAccess {
   call: <T>(serverId: string, work: (hub: ICoreHub) => Promise<T>) => Promise<T>;
   roles: (serverId: string) => string[] | null;
-  onLinkConnection: <T>(
-    serverId: string,
-    work: (sshConnection: string | undefined) => Promise<T>,
-  ) => Promise<T>;
+  onLinkConnection: OnLinkConnection;
   serverName: (serverId: string) => Promise<string>;
   /** The saved servers, for what each name on the Access tab is (E96). */
   servers: () => Promise<EmailGateServer[]>;
