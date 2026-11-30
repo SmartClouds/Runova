@@ -290,6 +290,22 @@ describe('SkillsPage installing', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('keeps the project search at its full height however long the list gets', async () => {
+    const { user } = renderPage(seeded);
+    await openTab(user, /^Repositories/);
+    await screen.findByText('Changelog Writer');
+
+    await user.click(
+      within(skillCard('Changelog Writer')).getByRole('button', { name: /Install/ }),
+    );
+    const search = within(await screen.findByRole('dialog')).getByRole('textbox', {
+      name: 'Search projects',
+    });
+
+    // jsdom has no layout, so this pins the class that stops the dialog's column squashing it.
+    expect(search.closest('.search-pill')).toHaveClass('h-9', 'shrink-0');
+  });
+
   it('keeps the picker open and reports the failure when the install is refused', async () => {
     const { user } = renderPage({
       ...seeded,

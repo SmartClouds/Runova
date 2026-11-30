@@ -1704,7 +1704,9 @@ export default function SkillsPage(): React.JSX.Element {
             placeholder="Search projects…"
             value={installPickerSearch}
             onValueChange={setInstallPickerSearch}
-            className="h-9"
+            // A long project list makes this column shrink its children, and an empty box has
+            // less content than its height, so without shrink-0 it gets squashed.
+            className="h-9 shrink-0"
           />
           <label className={pickerRow(installGlobally)}>
             <Checkbox
