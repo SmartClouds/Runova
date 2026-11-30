@@ -112,6 +112,13 @@ describe('certificates', () => {
     });
     expect(certificateBadge(cert({ notAfterUnixMs: NOW - DAY_MS }), NOW).label).toBe('Expired');
     expect(certificateBadge(cert({ state: 'revoked' }), NOW)).toMatchObject({ label: 'Revoked' });
+    expect(certificateBadge(undefined, NOW, true)).toMatchObject({
+      label: 'HTTPS by Cloudflare',
+      tone: 'ok',
+    });
+    expect(certificateBadge(cert({ state: 'expired' }), NOW, true).label).toBe(
+      'HTTPS by Cloudflare',
+    );
   });
 
   it('says what renewal will do next', () => {
@@ -128,6 +135,8 @@ describe('certificates', () => {
       /^Renews automatically around /,
     );
     expect(renewalText(cert(), NOW)).toBe('Renews automatically before it runs out.');
+    expect(renewalText(cert(), NOW, true)).toMatch(/^Paused while the Cloudflare Tunnel is on/);
+    expect(renewalText(cert({ source: 'uploaded' }), NOW, true)).toMatch(/Uploaded by hand/);
     expect(relative(NOW - 20_000, NOW)).toBe('less than a minute ago');
     expect(relative(NOW + 5 * 60_000, NOW)).toBe('in 5 minutes');
     expect(relative(NOW - 3 * DAY_MS, NOW)).toBe('3 days ago');

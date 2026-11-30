@@ -6,7 +6,9 @@ namespace Runova.ServerCore.Tests.Nginx;
 /// E95 in nginx: with the Cloudflare Tunnel on, every site (and the core domain) also answers on a
 /// plain-HTTP listener on 127.0.0.2 that only cloudflared on this machine reaches. That listener,
 /// and only it, takes the visitor's address from CF-Connecting-IP and the scheme from
-/// X-Forwarded-Proto, still answers ACME challenges, and answers no name it does not know.
+/// X-Forwarded-Proto, and answers no name it does not know. Cloudflare's edge serves HTTPS there,
+/// so Force HTTPS needs no certificate. The ACME challenge prefix stays on the webroot even though
+/// Let's Encrypt is paused, since an email gate lets that prefix past Cloudflare Access.
 /// </summary>
 public sealed class NginxTunnelRendererTests
 {
@@ -89,6 +91,17 @@ public sealed class NginxTunnelRendererTests
         Assert.DoesNotContain("real-ip", rest, StringComparison.Ordinal);
         Assert.DoesNotContain("$runova_tunnel_scheme", rest, StringComparison.Ordinal);
         Assert.Contains("listen 443 ssl;", rest, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Force_https_through_the_tunnel_needs_no_certificate()
+    {
+        var block = TunnelBlock(File(Render(new NginxTunnel(18080), Site(tls: false, redirect: true)), "sites/app.conf"));
+
+        Assert.Contains("if ($runova_tunnel_scheme = \"http\")", block, StringComparison.Ordinal);
+        Assert.Contains("return 301 https://$host$request_uri;", block, StringComparison.Ordinal);
+        Assert.Contains("location ^~ /.well-known/acme-challenge/", block, StringComparison.Ordinal);
+        Assert.DoesNotContain("ssl_", block, StringComparison.Ordinal);
     }
 
     [Fact]

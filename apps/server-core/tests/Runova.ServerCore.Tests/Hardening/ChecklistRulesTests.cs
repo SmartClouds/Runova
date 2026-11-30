@@ -119,6 +119,16 @@ public sealed class ChecklistRulesTests
     }
 
     [Fact]
+    public void Through_the_cloudflare_tunnel_certificates_pass_and_offer_no_renewal()
+    {
+        var item = ChecklistRules.Certificates([Certificate("blog", Now - Day), Certificate("shop", Now + (5 * Day), failures: 3)], Now, throughTunnel: true);
+
+        Assert.Equal(ChecklistStatus.Pass, item.Status);
+        Assert.Equal(ChecklistFix.None, item.Fix);
+        Assert.Contains("Cloudflare Tunnel", item.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Certificates_close_to_their_end_or_failing_can_be_renewed()
     {
         var expiring = ChecklistRules.Certificates([Certificate("blog", Now + (5 * Day)), Certificate("shop", Now + (80 * Day))], Now);

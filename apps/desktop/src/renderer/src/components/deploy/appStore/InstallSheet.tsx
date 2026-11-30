@@ -37,6 +37,7 @@ import {
 import { releaseOptions } from '@/lib/deploy/appStore/releases';
 import { useLimitsHost } from '../limits/useLimitsHost';
 import { FieldError, TextField } from '../sites/fields';
+import { useTunnelOn } from '../sites/hooks';
 import { ExposeFields, ParamFields, SecretRows } from './InstallFields';
 import { InstallLimitsDialog } from './InstallLimitsDialog';
 
@@ -115,6 +116,7 @@ export function InstallSheet({
   const [tried, setTried] = useState(false);
   const [step, setStep] = useState<'sheet' | 'limits'>('sheet');
   const limitsHost = useLimitsHost(serverId);
+  const tunneled = useTunnelOn(serverId);
   // The template with the line on the picked release, so the badges and the preview show it.
   const resolved = useMemo(
     () => templateAtRelease(template, draft.version, draft.release, releases.data) ?? template,
@@ -249,6 +251,7 @@ export function InstallSheet({
                   draft={draft}
                   problems={problems}
                   canAdmin={canAdmin}
+                  tunneled={tunneled}
                   onChange={change}
                 />
               </div>

@@ -23,6 +23,9 @@ internal sealed record ChecklistFacts
 
     public CertificateInfo[]? Certificates { get; init; }
 
+    /// <summary>The Cloudflare Tunnel is on: Cloudflare serves HTTPS, so no certificate here is shown to anyone.</summary>
+    public bool ThroughTunnel { get; init; }
+
     public IReadOnlyList<OwnerFact>? Owners { get; init; }
 
     public required string CoreVersion { get; init; }
@@ -56,7 +59,7 @@ internal static class ChecklistRules
             AutomaticUpdates(facts.Updates),
             Reboot(facts.RebootRequired ?? facts.Updates?.RebootRequired),
             Exposure(facts.Exposure, facts.SshPorts),
-            Certificates(facts.Certificates, facts.NowUnixMs),
+            Certificates(facts.Certificates, facts.NowUnixMs, facts.ThroughTunnel),
             CoreVersion(facts.CoreVersion, facts.AvailableCoreVersion),
             OwnersTwoFactor(facts.Owners),
         ];
@@ -202,9 +205,14 @@ internal static class ChecklistRules
             [.. containers, .. sockets]);
     }
 
-    public static ChecklistItem Certificates(CertificateInfo[]? certificates, long nowUnixMs)
+    public static ChecklistItem Certificates(CertificateInfo[]? certificates, long nowUnixMs, bool throughTunnel = false)
     {
         const string title = "Certificates healthy";
+        if (throughTunnel)
+        {
+            return Item("certificates", title, ChecklistStatus.Pass, 2, "The Cloudflare Tunnel is on, so Cloudflare serves HTTPS for the sites and Let's Encrypt renewal is paused.");
+        }
+
         if (certificates is null)
         {
             return Item("certificates", title, ChecklistStatus.Unknown, 2, "The core could not read its certificates.");

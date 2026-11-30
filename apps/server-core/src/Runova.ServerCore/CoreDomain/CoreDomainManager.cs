@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Runova.ServerCore.Cloudflare;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.DirectTls;
@@ -286,7 +287,7 @@ internal sealed partial class CoreDomainManager(
     private async Task<bool> TunneledAsync(CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        return await db.CloudflareTunnel.AsNoTracking().AnyAsync(setting => setting.Id == CloudflareTunnelSetting.SingletonId && setting.Enabled, cancellationToken);
+        return await db.TunnelOnAsync(cancellationToken);
     }
 
 

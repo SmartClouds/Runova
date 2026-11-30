@@ -172,8 +172,11 @@ export function CoreDomainCard({
     const blocked = blockedBy(status);
     const mode = status.mode ?? 'direct';
     const throughCloudflare = mode === 'cloudflare';
+    // Through the Cloudflare Tunnel, Cloudflare serves HTTPS and the core pauses Let's Encrypt.
     const needsCertificate =
-      status.enabled && (!status.certificate || certificateProblem(status) !== null);
+      status.enabled &&
+      !status.tunneled &&
+      (!status.certificate || certificateProblem(status) !== null);
     body = (
       <div className={`${CARD_BODY} space-y-4`}>
         {blocked === 'nginx' && (

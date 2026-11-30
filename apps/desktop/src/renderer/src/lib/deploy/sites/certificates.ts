@@ -39,10 +39,23 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
+/**
+ * With the Cloudflare Tunnel on, Cloudflare's edge serves HTTPS and the server's own certificate is
+ * never shown, so the badge says that instead of the certificate's state.
+ */
 export function certificateBadge(
   certificate: CertificateInfo | undefined,
   now: number,
+  tunneled = false,
 ): CertificateBadge {
+  if (tunneled) {
+    return {
+      label: 'HTTPS by Cloudflare',
+      tone: 'ok',
+      description:
+        'The Cloudflare Tunnel is on, so Cloudflare serves HTTPS and this server needs no certificate.',
+    };
+  }
   if (!certificate) {
     return { label: 'No SSL', tone: 'warn', description: 'Served over plain HTTP only.' };
   }
@@ -74,7 +87,10 @@ export function certificateBadge(
 }
 
 /** What the renewal service will do next, or why it is not doing anything. */
-export function renewalText(certificate: CertificateInfo, now: number): string {
+export function renewalText(certificate: CertificateInfo, now: number, tunneled = false): string {
+  if (tunneled && certificate.source === 'acme') {
+    return 'Paused while the Cloudflare Tunnel is on. It renews again once the tunnel is off.';
+  }
   if (certificate.source === 'uploaded') {
     return 'Uploaded by hand, so it does not renew by itself. Upload a new one before it runs out.';
   }

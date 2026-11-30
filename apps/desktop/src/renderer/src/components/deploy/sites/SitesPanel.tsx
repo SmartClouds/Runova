@@ -15,7 +15,7 @@ import { JobLogDialog } from '../overview/JobLogDialog';
 import { SignInGate } from '../SignInGate';
 import { hasRole } from '../security/format';
 import { ApplyBar } from './ApplyBar';
-import { useNginxStatus, useRefreshWeb, useSites, useStreams } from './hooks';
+import { useNginxStatus, useRefreshWeb, useSites, useStreams, useTunnelOn } from './hooks';
 import { NginxCard } from './NginxCard';
 import { SiteEditor } from './SiteEditor';
 import { SitesCard } from './SitesCard';
@@ -59,6 +59,7 @@ export function SitesPanel({ server }: { server: DeployServer }): React.JSX.Elem
   const status = useNginxStatus(server.id, signedIn);
   const sites = useSites(server.id, signedIn);
   const streams = useStreams(server.id, signedIn);
+  const tunneled = useTunnelOn(server.id, signedIn);
   const refresh = useRefreshWeb(server.id);
   const [params, setParams] = useSearchParams();
   const linkedDomains = domainsFrom(params.get('newSite'));
@@ -187,6 +188,7 @@ export function SitesPanel({ server }: { server: DeployServer }): React.JSX.Elem
             error={sites.error ? coreErrorMessage(sites.error) : null}
             admin={admin}
             managed={managed}
+            tunneled={tunneled}
             onOpen={(siteId, tab) => setEditing({ siteId, tab })}
             onAdd={() => setEditing({ siteId: null, tab: 'domains' })}
           />

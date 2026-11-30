@@ -28,6 +28,22 @@ export function useSites(serverId: string, enabled = true) {
   });
 }
 
+/**
+ * Whether the server's Cloudflare Tunnel is on (E95). Cloudflare serves HTTPS then, so the sites
+ * need no certificate of their own and the core pauses Let's Encrypt. Shares the tunnel card's
+ * query; a status the core cannot give counts as off.
+ */
+export function useTunnelOn(serverId: string, enabled = true): boolean {
+  const tunnel = useQuery({
+    queryKey: queryKeys.cloudflareTunnel(serverId),
+    queryFn: () => window.runova.cloudflareTunnel.status(serverId),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+  return tunnel.data?.enabled === true;
+}
+
 export function useStreams(serverId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.deployStreams(serverId),

@@ -118,6 +118,20 @@ describe('exposeOnDomain', () => {
     expect(() => bridge.$fn('deployCerts.issue')).toThrow();
   });
 
+  it('skips the certificate through the Cloudflare Tunnel, where Cloudflare serves HTTPS', async () => {
+    const { bridge, outcome, state } = await run({
+      'deploySites.save': SAVED,
+      'deploySites.applyChanges': APPLIED,
+      'cloudflareTunnel.status': { enabled: true, state: 'connected' },
+    });
+    expect(outcome.ok).toBe(true);
+    expect(state('certificate')).toMatchObject({
+      state: 'skipped',
+      detail: 'Cloudflare serves HTTPS through the tunnel, so the site needs no certificate.',
+    });
+    expect(() => bridge.$fn('deployCerts.issue')).toThrow();
+  });
+
   it('stops at the site when the core refuses it, with its reasons', async () => {
     const { bridge, outcome, state } = await run({
       'deploySites.save': {

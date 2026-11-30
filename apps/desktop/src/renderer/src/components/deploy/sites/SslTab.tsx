@@ -32,12 +32,15 @@ import { JobLogDialog } from '../overview/JobLogDialog';
 import { useProofStepUp } from '../overview/useProofStepUp';
 import { IssueDialog, UploadDialog } from './CertificateDialogs';
 import { FieldError, Section, TextField, ToggleRow } from './fields';
+import { useTunnelOn } from './hooks';
 import { RemoveCertificateDialog } from './RemoveCertificateDialog';
 import type { SiteTabProps } from './tabTypes';
 
 /**
  * A site's certificate: its state and countdown, renewal, the last attempt and its log, issuing,
  * uploading and removing one, and the HTTPS options that need a certificate to mean anything.
+ * With the Cloudflare Tunnel on, Cloudflare serves HTTPS: Let's Encrypt is paused on the core, so
+ * issuing and renewing are hidden and the HTTPS options work without a certificate.
  */
 
 const TONE = { ok: 'text-success', warn: 'text-warning', bad: 'text-destructive' } as const;
@@ -73,8 +76,11 @@ export function SslTab({
   const proof = useProofStepUp(server);
   const now = Date.now();
   const certificate = site?.certificate;
-  const badge = certificateBadge(certificate, now);
-  const Mark = certificate ? Lock : LockOpen;
+  const tunneled = useTunnelOn(server.id);
+  const badge = certificateBadge(certificate, now, tunneled);
+  const Mark = certificate || tunneled ? Lock : LockOpen;
+  const httpsReady = Boolean(certificate) || tunneled;
+  const httpsBlocked = readOnly || !httpsReady;
 
   async function attempt(kind: 'renew' | 'log', work: () => Promise<JobInfo>): Promise<void> {
     setBusy(kind);
@@ -174,6 +180,16 @@ export function SslTab({
               <span className={cn('text-sm font-semibold', TONE[badge.tone])}>{badge.label}</span>
               <span className="text-sm text-muted-foreground">{badge.description}</span>
             </div>
+            {tunneled && (
+              <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                <CloudflareMark className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Visitors reach this site through the Cloudflare Tunnel, and Cloudflare serves
+                  HTTPS for it. Let's Encrypt is paused on this server until the tunnel is off, so
+                  there is nothing to issue or renew here.
+                </span>
+              </p>
+            )}
             {certificate && (
               <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                 <dt className="text-muted-foreground">Covers</dt>
@@ -193,7 +209,7 @@ export function SslTab({
                   {formatDay(certificate.notAfterUnixMs)}
                 </dd>
                 <dt className="text-muted-foreground">Renewal</dt>
-                <dd>{renewalText(certificate, now)}</dd>
+                <dd>{renewalText(certificate, now, tunneled)}</dd>
                 {certificate.lastAttemptAtUnixMs && (
                   <>
                     <dt className="text-muted-foreground">Last attempt</dt>
@@ -232,11 +248,13 @@ export function SslTab({
             )}
             {admin && (
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={() => setIssuing(true)}>
-                  <Lock className="h-3.5 w-3.5" />
-                  {certificate ? 'Issue a new certificate' : 'Issue a certificate'}
-                </Button>
-                {certificate?.source === 'acme' && (
+                {!tunneled && (
+                  <Button type="button" size="sm" onClick={() => setIssuing(true)}>
+                    <Lock className="h-3.5 w-3.5" />
+                    {certificate ? 'Issue a new certificate' : 'Issue a certificate'}
+                  </Button>
+                )}
+                {certificate?.source === 'acme' && !tunneled && (
                   <Button
                     type="button"
                     size="sm"
@@ -290,22 +308,29 @@ export function SslTab({
           </div>
         )}
       </Section>
-      <Section title="HTTPS" description="Takes effect once the site has a certificate.">
+      <Section
+        title="HTTPS"
+        description={
+          tunneled
+            ? 'Cloudflare serves HTTPS through the tunnel, so these work without a certificate.'
+            : 'Takes effect once the site has a certificate.'
+        }
+      >
         <ToggleRow
           label="Force HTTPS"
           description="Sends every plain HTTP visitor to the HTTPS address."
           checked={draft.redirectToHttps}
           onChange={(redirectToHttps) => set({ redirectToHttps })}
-          disabled={readOnly || !certificate}
-          disabledReason={certificate ? undefined : 'Needs a certificate first.'}
+          disabled={httpsBlocked}
+          disabledReason={httpsReady ? undefined : 'Needs a certificate first.'}
         />
         <ToggleRow
           label="HSTS"
           description="Tells browsers to use HTTPS only, for as long as the max-age says. Hard to take back."
           checked={draft.hsts}
           onChange={(hsts) => set({ hsts })}
-          disabled={readOnly || !certificate}
-          disabledReason={certificate ? undefined : 'Needs a certificate first.'}
+          disabled={httpsBlocked}
+          disabledReason={httpsReady ? undefined : 'Needs a certificate first.'}
         />
         {draft.hsts && (
           <div className="space-y-2 pl-1">
@@ -315,20 +340,20 @@ export function SslTab({
               onChange={(hstsMaxAge) => set({ hstsMaxAge })}
               suffix="seconds"
               inputMode="numeric"
-              disabled={readOnly || !certificate}
+              disabled={httpsBlocked}
             />
             <ToggleRow
               label="Include subdomains"
               checked={draft.hstsSubdomains}
               onChange={(hstsSubdomains) => set({ hstsSubdomains })}
-              disabled={readOnly || !certificate}
+              disabled={httpsBlocked}
             />
             <ToggleRow
               label="Preload"
               description="Asks to be built into browsers. Needs subdomains included and a year or more."
               checked={draft.hstsPreload}
               onChange={(hstsPreload) => set({ hstsPreload })}
-              disabled={readOnly || !certificate}
+              disabled={httpsBlocked}
             />
           </div>
         )}

@@ -84,14 +84,17 @@ function Wire(): React.JSX.Element {
 export function RouteMap({
   site,
   now,
+  tunneled = false,
   onOpen,
 }: {
   site: SiteInfo;
   now: number;
+  /** The Cloudflare Tunnel is on, so Cloudflare serves HTTPS whatever the certificate says. */
+  tunneled?: boolean;
   onOpen: (tab: SiteTab) => void;
 }): React.JSX.Element {
-  const badge = certificateBadge(site.certificate, now);
-  const Mark = site.certificate ? Lock : LockOpen;
+  const badge = certificateBadge(site.certificate, now, tunneled);
+  const Mark = site.certificate || tunneled ? Lock : LockOpen;
   const domain = site.settings.domains[0] ?? site.settings.id;
   const more = site.settings.domains.length - 1;
   const chips = siteChips(site);

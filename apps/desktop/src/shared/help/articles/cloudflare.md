@@ -351,6 +351,8 @@ With SSH closed, every later change (opening SSH again, closing ports that opene
 
 While the tunnel is on, **Point domain to a server** points a name at the tunnel with a proxied CNAME instead of at the server's addresses.
 
+While the tunnel is on, Cloudflare serves HTTPS for every name on it, so the sites need no Let's Encrypt certificate. The server pauses Let's Encrypt: it issues and renews nothing, raises no renewal alerts, and keeps the certificates it already has until the tunnel is off. **Force HTTPS** and **HSTS** work without a certificate. See [Behind the Cloudflare Tunnel](deploy-websites-certificates.md#behind-the-cloudflare-tunnel).
+
 The tunnel's token never leaves the server once it is sent: the server keeps it encrypted and writes it only for cloudflared, readable by root alone. The account token stays in this app.
 
 ### Cloudflare IPs only

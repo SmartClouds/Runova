@@ -198,13 +198,24 @@ public sealed class NginxRedirectTests
     }
 
     [Fact]
-    public void Through_the_tunnel_redirected_names_keep_the_visitors_scheme()
+    public void Through_the_tunnel_redirected_names_keep_the_visitors_scheme_unless_the_site_forces_https()
     {
-        var site = Proxied() with { RedirectDomains = ["www.runovahq.com"] };
+        var site = Proxied() with { RedirectDomains = ["www.runovahq.com"], RedirectToHttps = false };
         var content = SiteFile(new NginxConfiguration([site], []) { Tunnel = new NginxTunnel(18080) }, site.Id);
 
         Assert.Equal(2, CountOf(content, "server_name www.runovahq.com;"));
         Assert.Contains("return 301 $runova_tunnel_scheme://runovahq.com$request_uri;", content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Through_the_tunnel_redirected_names_go_on_over_https_without_a_certificate_when_the_site_forces_it()
+    {
+        var site = Proxied() with { RedirectDomains = ["www.runovahq.com"], RedirectToHttps = true };
+        var content = SiteFile(new NginxConfiguration([site], []) { Tunnel = new NginxTunnel(18080) }, site.Id);
+
+        Assert.Null(site.Certificate);
+        Assert.Contains("return 301 https://runovahq.com$request_uri;", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("$runova_tunnel_scheme://", content, StringComparison.Ordinal);
     }
 
     [Fact]

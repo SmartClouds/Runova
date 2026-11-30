@@ -198,8 +198,11 @@ internal static class NginxRenderer
     /// <summary>
     /// The site as cloudflared reaches it: plain HTTP on loopback (Cloudflare ended TLS at its edge
     /// and the tunnel itself is encrypted), the visitor's address and scheme from Cloudflare's
-    /// headers, ACME challenges answered so certificates still renew, and visitors who came over
-    /// plain HTTP sent to HTTPS when the site asks for that.
+    /// headers, and visitors who came over plain HTTP sent to HTTPS when the site asks for that.
+    /// Cloudflare's edge holds the certificate visitors see, so neither the redirect nor HSTS waits
+    /// for one here. Let's Encrypt is paused while the tunnel is on, but the challenge prefix still
+    /// stays on the (empty) webroot: an email gate lets that prefix past Cloudflare Access, so it
+    /// must never reach the app.
     /// </summary>
     private static void WriteTunnelSite(ConfigWriter writer, NginxSite site, NginxLayout layout, UpstreamPolicy upstreams, string directory, NginxTunnel tunnel, string domains)
     {
@@ -208,7 +211,7 @@ internal static class NginxRenderer
         writer.Section($"include {directory}/{NginxCloudflare.TunnelRealIpFile};");
         WriteBlocked(writer, layout);
         WriteAcmeLocation(writer, layout);
-        if (site.Certificate is not null && site.RedirectToHttps && site.Upstream is not NginxRedirectUpstream)
+        if (site.RedirectToHttps && site.Upstream is not NginxRedirectUpstream)
         {
             writer.Open($"if ({TunnelSchemeVariable(layout)} = \"http\")");
             writer.Section("return 301 https://$host$request_uri;");
@@ -355,7 +358,8 @@ internal static class NginxRenderer
     /// The names that send visitors on to the site's first domain, keeping the path: over HTTPS
     /// once the site has a certificate (which covers these names too), with the site's HSTS so a
     /// browser remembers to use HTTPS for them as well. ACME challenges are answered over HTTP,
-    /// so the names can be validated for that certificate.
+    /// so the names can be validated for that certificate. Through the Cloudflare Tunnel they go
+    /// on over HTTPS whenever the site forces it, since Cloudflare's edge serves HTTPS for them.
     /// </summary>
     private static void WriteRedirectedNames(ConfigWriter writer, NginxSite site, NginxLayout layout, string directory, NginxOriginLock? originLock, NginxTunnel? tunnel)
     {
@@ -388,7 +392,7 @@ internal static class NginxRenderer
 
         if (tunnel is not null)
         {
-            var tunnelScheme = site.Certificate is not null && site.RedirectToHttps ? "https" : TunnelSchemeVariable(layout);
+            var tunnelScheme = site.RedirectToHttps ? "https" : TunnelSchemeVariable(layout);
             writer.Open("server", "# Through the Cloudflare Tunnel: only cloudflared on this machine reaches this listener.");
             writer.Section(new[] { $"listen {TunnelListen(tunnel)};", $"server_name {names};", "server_tokens off;" }.Concat(Logs(site, layout)));
             writer.Section($"include {directory}/{NginxCloudflare.TunnelRealIpFile};");

@@ -357,6 +357,18 @@ describe('CoreDomainCard', () => {
     expect(screen.queryByRole('button', { name: /Get a certificate/ })).toBeNull();
   });
 
+  it('asks for no certificate through the Cloudflare Tunnel', async () => {
+    renderCard({
+      'deployCoreDomain.status': async () =>
+        info({ ...ON, mode: 'cloudflare', tunneled: true, ready: false }),
+    });
+
+    expect(await screen.findByText('On, but not ready yet')).toBeTruthy();
+    expect(screen.queryByText('On, waiting for a certificate')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Get a certificate/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Cloudflare Origin CA/ })).toBeNull();
+  });
+
   it('shows a ready domain and checks it from this computer', async () => {
     const { user, bridge } = renderCard({
       'deploy.connection': async () => ({

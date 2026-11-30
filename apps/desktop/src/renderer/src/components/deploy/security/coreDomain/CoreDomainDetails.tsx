@@ -30,7 +30,9 @@ export function stateOf(status: CoreDomainStatus): {
   if (!status.listening)
     return { label: "On, but the core's port for nginx is not open", tone: 'problem' };
   if (!status.siteApplied) return { label: 'On, but nginx does not serve it yet', tone: 'problem' };
-  if (!status.certificate) return { label: 'On, waiting for a certificate', tone: 'problem' };
+  // Through the Cloudflare Tunnel, Cloudflare serves HTTPS, so no certificate is waited for.
+  if (!status.certificate && !status.tunneled)
+    return { label: 'On, waiting for a certificate', tone: 'problem' };
   return { label: 'On, but not ready yet', tone: 'problem' };
 }
 

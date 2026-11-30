@@ -36,6 +36,7 @@ internal sealed partial class CoreHub
             Exposure = await TryReadAsync(() => firewall.Exposure.ReadAsync(token)),
             SshPorts = ports.Ports,
             Certificates = await TryReadAsync(() => web.Certificates.ListAsync(token)),
+            ThroughTunnel = await web.Certificates.PausedByTunnelAsync(token),
             Owners = await OwnersAsync(),
             CoreVersion = CoreVersion.Current,
             AvailableCoreVersion = available,

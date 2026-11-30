@@ -166,6 +166,7 @@ export function ExposeFields({
   draft,
   problems,
   canAdmin,
+  tunneled = false,
   onChange,
 }: {
   template: AnyCatalogTemplate;
@@ -174,6 +175,8 @@ export function ExposeFields({
   draft: InstallDraft;
   problems: Record<string, string>;
   canAdmin: boolean;
+  /** The Cloudflare Tunnel is on: Cloudflare serves HTTPS, so no certificate is asked for. */
+  tunneled?: boolean;
   onChange: (next: Partial<InstallDraft>) => void;
 }): React.JSX.Element {
   const certificateId = useId();
@@ -202,25 +205,36 @@ export function ExposeFields({
             value={draft.domain}
             onChange={(domain) => onChange({ domain })}
             placeholder="app.example.com"
-            hint="Point its DNS at this server first, so the certificate can be issued."
+            hint={
+              tunneled
+                ? 'Point it at the tunnel from the Cloudflare page.'
+                : 'Point its DNS at this server first, so the certificate can be issued.'
+            }
             error={problems.domain}
             mono
           />
-          <div className="flex items-start gap-2">
-            <Checkbox
-              id={certificateId}
-              checked={draft.certificate}
-              onCheckedChange={(checked) => onChange({ certificate: checked === true })}
-              className="mt-px"
-            />
-            <Label
-              htmlFor={certificateId}
-              className="cursor-pointer text-xs font-normal leading-snug text-muted-foreground"
-            >
-              Get a free certificate from Let's Encrypt for HTTPS. Asking for one accepts Let's
-              Encrypt's terms of service.
-            </Label>
-          </div>
+          {tunneled ? (
+            <p className="text-xs text-muted-foreground">
+              The Cloudflare Tunnel is on, so Cloudflare serves HTTPS for the domain and it needs no
+              certificate.
+            </p>
+          ) : (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id={certificateId}
+                checked={draft.certificate}
+                onCheckedChange={(checked) => onChange({ certificate: checked === true })}
+                className="mt-px"
+              />
+              <Label
+                htmlFor={certificateId}
+                className="cursor-pointer text-xs font-normal leading-snug text-muted-foreground"
+              >
+                Get a free certificate from Let's Encrypt for HTTPS. Asking for one accepts Let's
+                Encrypt's terms of service.
+              </Label>
+            </div>
+          )}
         </div>
       )}
     </section>

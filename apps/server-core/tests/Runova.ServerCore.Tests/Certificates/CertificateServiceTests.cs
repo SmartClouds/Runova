@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +48,22 @@ public sealed class CertificateServiceTests
         {
             await using var scope = Harness.Services.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<CoreDbContext>().Certificates.AsNoTracking().SingleAsync(Cancel);
+        }
+
+        /// <summary>Turns the Cloudflare Tunnel on or off the way the core records it, without cloudflared.</summary>
+        public async Task SetTunnelAsync(bool on)
+        {
+            await using var scope = Harness.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+            var row = await db.CloudflareTunnel.FirstOrDefaultAsync(Cancel);
+            if (row is null)
+            {
+                row = new CloudflareTunnelSetting();
+                db.CloudflareTunnel.Add(row);
+            }
+
+            row.Enabled = on;
+            await db.SaveChangesAsync(Cancel);
         }
 
         public async ValueTask DisposeAsync()
@@ -264,6 +281,39 @@ public sealed class CertificateServiceTests
         Assert.Equal(1, await ca.Renewals.RunOnceAsync(Cancel));
         Assert.Empty(await alerts.OpenAsync(AlertKind.CertificateRenewalFailed, Cancel));
         Assert.Equal(0, (await ca.RowAsync()).FailedAttempts);
+    }
+
+    [Fact]
+    public async Task While_the_cloudflare_tunnel_is_on_lets_encrypt_is_refused_and_renewal_pauses_until_it_is_off()
+    {
+        await using var ca = await StartAsync();
+        await IssueAsync(ca);
+        await ca.Renewals.RunOnceAsync(Cancel);
+        var alerts = ca.Harness.Services.GetRequiredService<AlertCenter>();
+        await alerts.RaiseAsync(AlertKind.CertificateRenewalFailed, "blog", AlertSeverity.Warning, "Renewing the certificate of blog failed.", Cancel);
+
+        await ca.SetTunnelAsync(on: true);
+
+        var issue = await Assert.ThrowsAsync<HubException>(() => ca.Hub.InvokeAsync<JobInfo>(
+            nameof(ICoreHub.IssueCertificate),
+            new CertificateIssueRequest("blog", AcceptTermsOfService: true),
+            Cancel));
+        var renew = await Assert.ThrowsAsync<HubException>(() => ca.Hub.InvokeAsync<JobInfo>(nameof(ICoreHub.RenewCertificate), "blog", Cancel));
+        Assert.Contains("The Cloudflare Tunnel is on", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("The Cloudflare Tunnel is on", renew.Message, StringComparison.Ordinal);
+
+        // Past the renewal window nothing is asked of the CA, and the old alert goes away.
+        var due = DateTimeOffset.FromUnixTimeMilliseconds((await ca.RowAsync()).WindowEnd!.Value);
+        ca.Clock.Advance(due - ca.Clock.GetUtcNow() + TimeSpan.FromMinutes(1));
+        var requestsBefore = ca.Server.Requests.Count;
+        Assert.Equal(0, await ca.Renewals.RunOnceAsync(Cancel));
+        Assert.Equal(requestsBefore, ca.Server.Requests.Count);
+        Assert.Empty(await alerts.OpenAsync(AlertKind.CertificateRenewalFailed, Cancel));
+        Assert.Equal(CertificateViews.AcmeSource, (await ca.RowAsync()).Source);
+
+        // Once the tunnel is off the first pass catches up.
+        await ca.SetTunnelAsync(on: false);
+        Assert.Equal(1, await ca.Renewals.RunOnceAsync(Cancel));
     }
 
     [Fact]

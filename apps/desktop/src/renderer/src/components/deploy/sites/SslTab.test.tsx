@@ -120,6 +120,30 @@ describe('SslTab status', () => {
   });
 });
 
+describe('SslTab through the Cloudflare Tunnel', () => {
+  const TUNNEL = { 'cloudflareTunnel.status': { enabled: true, state: 'connected' } };
+
+  it("says Cloudflare serves HTTPS and offers no Let's Encrypt issue or renewal", async () => {
+    renderTab(site(), TUNNEL);
+    expect(await screen.findByText('HTTPS by Cloudflare')).toBeInTheDocument();
+    expect(screen.getByText(/Let's Encrypt is paused on this server/)).toBeInTheDocument();
+    expect(screen.getByText(/^Paused while the Cloudflare Tunnel is on/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Issue/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Renew now/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Upload a certificate/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Remove/ })).toBeInTheDocument();
+  });
+
+  it('lets Force HTTPS and HSTS be set without a certificate', async () => {
+    renderTab(SHOP, TUNNEL);
+    await screen.findByText('HTTPS by Cloudflare');
+    expect(screen.getByRole('switch', { name: 'Force HTTPS' })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: 'HSTS' })).toBeEnabled();
+    expect(screen.queryByText('Needs a certificate first.')).toBeNull();
+    expect(screen.getByText(/these work without a certificate/)).toBeInTheDocument();
+  });
+});
+
 describe('SslTab actions', () => {
   it('issues only once the terms are accepted, then follows the job', async () => {
     const { user, bridge } = renderTab(SHOP, {

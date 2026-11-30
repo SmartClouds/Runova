@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Runova.ServerCore.Alerts;
 using Runova.ServerCore.Certificates.Acme;
+using Runova.ServerCore.Cloudflare;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Jobs;
@@ -16,7 +17,9 @@ namespace Runova.ServerCore.Certificates;
 /// Certificates for sites: issuing and renewing over ACME as jobs (with each step in the log and
 /// errors a person can act on), uploading one by hand, and taking one off a site, revoked or not.
 /// Every change that touches nginx goes through <see cref="WebSites.ApplyAsync"/>, so a failing
-/// configuration never goes live.
+/// configuration never goes live. While the Cloudflare Tunnel is on, Let's Encrypt is paused:
+/// Cloudflare serves HTTPS and the origin's certificate is never shown, so issuing and renewing
+/// are refused and existing certificates wait until the tunnel is off.
 /// </summary>
 internal sealed partial class CertificateService(
     IDbContextFactory<CoreDbContext> contexts,
@@ -54,6 +57,7 @@ internal sealed partial class CertificateService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var site = await RequireSiteAsync(request.SiteId, cancellationToken);
+        await RefuseThroughTunnelAsync(cancellationToken);
         if (request.ContactEmail is { } email)
         {
             AcmeClient.ToMailto(email);
@@ -74,6 +78,11 @@ internal sealed partial class CertificateService(
             if (row is null || row.Source != CertificateViews.AcmeSource || row.RevokedAt is not null)
             {
                 throw new ArgumentException("This site has no Let's Encrypt certificate to renew.", nameof(siteId));
+            }
+
+            if (await db.TunnelOnAsync(cancellationToken))
+            {
+                throw new ArgumentException(CloudflareTunnelQueries.LetsEncryptPaused);
             }
         }
 
@@ -170,6 +179,34 @@ internal sealed partial class CertificateService(
         return await sites.ApplyAsync(who, cancellationToken);
     }
 
+    /// <summary>Whether Let's Encrypt is paused because the Cloudflare Tunnel is on.</summary>
+    public async Task<bool> PausedByTunnelAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.TunnelOnAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Clears the renewal alerts of every Let's Encrypt certificate. The renewal service calls it
+    /// while the Cloudflare Tunnel is on, since nothing renews then and nothing needs to.
+    /// </summary>
+    public async Task ResolveRenewalAlertsAsync(CancellationToken cancellationToken)
+    {
+        List<string> siteIds;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
+        {
+            siteIds = await db.Certificates.AsNoTracking()
+                .Where(c => c.Source == CertificateViews.AcmeSource)
+                .Select(c => c.SiteId)
+                .ToListAsync(cancellationToken);
+        }
+
+        foreach (var siteId in siteIds)
+        {
+            await alerts.ResolveAsync(AlertKind.CertificateRenewalFailed, siteId, cancellationToken);
+        }
+    }
+
     /// <summary>A plain sentence for what went wrong, saying what to do where the CA's answer allows.</summary>
     public static string Describe(Exception error)
     {
@@ -196,6 +233,7 @@ internal sealed partial class CertificateService(
     private async Task IssueAsync(CertificateIssueRequest request, Requester who, JobContext job, CancellationToken cancellationToken)
     {
         var site = await RequireSiteAsync(request.SiteId, cancellationToken);
+        await FailThroughTunnelAsync(cancellationToken);
         var domains = SiteNames.All(site.Settings);
         var wildcard = domains.Any(domain => domain.StartsWith("*.", StringComparison.Ordinal));
         if ((wildcard || request.PreferDns01) && !await issuers.CanAnswerDns01Async(domains, cancellationToken))
@@ -241,6 +279,8 @@ internal sealed partial class CertificateService(
             row = await db.Certificates.AsNoTracking().FirstOrDefaultAsync(c => c.SiteId == siteId, cancellationToken)
                 ?? throw new JobFailedException("The site no longer has a certificate.");
         }
+
+        await FailThroughTunnelAsync(cancellationToken);
 
         var issuer = issuers.For(new Uri(row.DirectoryUrl ?? throw new JobFailedException("This certificate was not issued over ACME.")));
         try
@@ -338,6 +378,23 @@ internal sealed partial class CertificateService(
             {
                 job.Log($"Warning: {domain} does not resolve from this server yet. If its DNS record is new, the CA may not see it either.", JobLogSource.Err);
             }
+        }
+    }
+
+    private async Task RefuseThroughTunnelAsync(CancellationToken cancellationToken)
+    {
+        if (await PausedByTunnelAsync(cancellationToken))
+        {
+            throw new ArgumentException(CloudflareTunnelQueries.LetsEncryptPaused);
+        }
+    }
+
+    /// <summary>For a job that waited for its lock while someone turned the tunnel on.</summary>
+    private async Task FailThroughTunnelAsync(CancellationToken cancellationToken)
+    {
+        if (await PausedByTunnelAsync(cancellationToken))
+        {
+            throw new JobFailedException(CloudflareTunnelQueries.LetsEncryptPaused);
         }
     }
 

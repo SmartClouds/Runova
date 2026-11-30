@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Runova.ServerCore.Certificates.Acme;
+using Runova.ServerCore.Cloudflare;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Jobs;
 
@@ -15,7 +16,9 @@ internal sealed record CertificateRenewalOptions(bool RunInBackground = true);
 /// (ARI, RFC 9773) when the last answer said to, picks one moment inside the window and keeps it
 /// until the window moves, and renews once that moment has passed. A CA without ARI gets the
 /// usual rule: two thirds into the certificate's lifetime. A failed renewal waits longer each time
-/// (see <see cref="CertificateService"/>), raises an alert, and is tried again.
+/// (see <see cref="CertificateService"/>), raises an alert, and is tried again. While the
+/// Cloudflare Tunnel is on a pass does nothing but clear the renewal alerts: Cloudflare serves
+/// HTTPS then, so the certificates wait, and the first pass after the tunnel is off catches up.
 /// </summary>
 internal sealed partial class CertificateRenewals(
     CertificateRenewalOptions options,
@@ -40,6 +43,12 @@ internal sealed partial class CertificateRenewals(
         List<SiteCertificate> rows;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
+            if (await db.TunnelOnAsync(cancellationToken))
+            {
+                await certificates.ResolveRenewalAlertsAsync(cancellationToken);
+                return 0;
+            }
+
             rows = await db.Certificates.AsNoTracking()
                 .Where(c => c.Source == CertificateViews.AcmeSource && c.AutoRenew && c.RevokedAt == null && c.DirectoryUrl != null)
                 .OrderBy(c => c.SiteId)

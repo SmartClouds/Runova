@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { type ExposeRun, exposeKey, useDeployExposeStore } from '@/stores/deployExposeStore';
 import { ExposeStepList } from '../sites/ExposeSteps';
 import { TextField, ToggleRow } from '../sites/fields';
+import { useTunnelOn } from '../sites/hooks';
 
 /**
  * Puts one published port of an app on a domain: a site in Websites that forwards the domain to
@@ -62,6 +63,8 @@ export function ProxyRouteDialog({
   const kept = useDeployExposeStore((state): ExposeRun | undefined => state.runs[key]);
   const [domain, setDomain] = useState('');
   const [certificate, setCertificate] = useState(true);
+  // Cloudflare serves HTTPS through the tunnel, so there is no certificate to ask for.
+  const tunneled = useTunnelOn(serverId, open);
   const [websocket, setWebsocket] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const phase: Phase = kept?.phase ?? 'form';
@@ -99,7 +102,7 @@ export function ProxyRouteDialog({
         domain: value,
         service: `${route.stack}-${route.service}`,
         port: route.port,
-        certificate,
+        certificate: certificate && !tunneled,
         websocket,
       },
       () => void queryClient.invalidateQueries({ queryKey: queryKeys.deployWeb(serverId) }),
@@ -112,7 +115,7 @@ export function ProxyRouteDialog({
     onClose();
   }
 
-  const url = `${kept?.certificate ? 'https' : 'http'}://${live}`;
+  const url = `${kept?.certificate || tunneled ? 'https' : 'http'}://${live}`;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !working && close()}>
       <DialogContent className="max-w-lg">
@@ -160,12 +163,19 @@ export function ProxyRouteDialog({
               mono
               autoFocus
             />
-            <ToggleRow
-              label="Get an HTTPS certificate"
-              description="Asks Let's Encrypt once nginx serves the domain, which accepts its terms of service. Renewal is automatic."
-              checked={certificate}
-              onChange={setCertificate}
-            />
+            {tunneled ? (
+              <p className="py-1 text-xs text-muted-foreground">
+                The Cloudflare Tunnel is on, so Cloudflare serves HTTPS for the domain and it needs
+                no certificate.
+              </p>
+            ) : (
+              <ToggleRow
+                label="Get an HTTPS certificate"
+                description="Asks Let's Encrypt once nginx serves the domain, which accepts its terms of service. Renewal is automatic."
+                checked={certificate}
+                onChange={setCertificate}
+              />
+            )}
             <ToggleRow
               label="WebSockets"
               description="Lets live connections through, for apps that push updates."

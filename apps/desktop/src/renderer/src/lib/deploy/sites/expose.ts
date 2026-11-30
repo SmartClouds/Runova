@@ -4,7 +4,8 @@ import { suggestId } from './draft';
 /**
  * Putting a port of this server on a domain: a site in Websites that forwards the domain to
  * 127.0.0.1 on that port, nginx applied, then a Let's Encrypt certificate. Each is its own step,
- * so the screen can say how far it got and which one failed.
+ * so the screen can say how far it got and which one failed. With the Cloudflare Tunnel on the
+ * certificate step is skipped: Cloudflare serves HTTPS, and the core pauses Let's Encrypt.
  */
 
 export type ExposeStepState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
@@ -50,6 +51,15 @@ export function withStep(
   return steps.map((step) => (step.id === id ? { ...step, ...next } : step));
 }
 
+/** Whether the server's Cloudflare Tunnel is on; a status the core cannot give counts as off. */
+async function tunnelOn(serverId: string): Promise<boolean> {
+  try {
+    return (await window.runova.cloudflareTunnel.status(serverId))?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function exposeOnDomain(
   request: ExposeRequest,
   onStep: (id: ExposeStep['id'], next: Partial<ExposeStep>) => void,
@@ -89,6 +99,13 @@ export async function exposeOnDomain(
       onStep('certificate', {
         state: 'skipped',
         detail: "Add one later from the site's SSL tab in Websites.",
+      });
+      return { ok: true, siteId };
+    }
+    if (await tunnelOn(serverId)) {
+      onStep('certificate', {
+        state: 'skipped',
+        detail: 'Cloudflare serves HTTPS through the tunnel, so the site needs no certificate.',
       });
       return { ok: true, siteId };
     }

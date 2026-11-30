@@ -86,6 +86,26 @@ describe('ProxyRouteDialog', () => {
     expect(within(dialog).getByText(/http:\/\/api\.example\.com/)).toBeInTheDocument();
   });
 
+  it('asks for no certificate through the Cloudflare Tunnel, and links over HTTPS', async () => {
+    const { user, bridge, dialog } = renderDialog({
+      'deploySites.save': SAVED,
+      'deploySites.applyChanges': APPLIED,
+      'cloudflareTunnel.status': { enabled: true, state: 'connected' },
+    });
+    expect(
+      await within(dialog).findByText(/Cloudflare serves HTTPS for the domain/),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('switch', { name: 'Get an HTTPS certificate' })).toBeNull();
+    await user.type(within(dialog).getByLabelText('Domain'), 'api.example.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Add the domain' }));
+    const steps = await within(dialog).findByRole('list', { name: 'Steps' });
+    expect(
+      await within(steps).findByRole('listitem', { name: 'Ask for a certificate' }),
+    ).toHaveTextContent('(skipped)');
+    expect(() => bridge.$fn('deployCerts.issue')).toThrow();
+    expect(within(dialog).getByText(/https:\/\/api\.example\.com/)).toBeInTheDocument();
+  });
+
   it('marks the step that failed and lets the domain be tried again', async () => {
     const { user, dialog } = renderDialog({
       'deploySites.save': {

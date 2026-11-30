@@ -173,6 +173,18 @@ The Renewal line tells you what happens next: renews automatically around a date
 
 Certificates renew by themselves. **Renew now** appears for Let's Encrypt certificates if you want to renew immediately.
 
+### Behind the Cloudflare Tunnel
+
+When the server runs the [Cloudflare Tunnel](cloudflare.md#cloudflare-tunnel), visitors reach every site through Cloudflare, and Cloudflare serves HTTPS for them. The server's own certificate is never shown to anyone, so Let's Encrypt is paused for as long as the tunnel is on:
+
+- The badge says **HTTPS by Cloudflare**, and the SSL tab explains why there is nothing to issue or renew. **Issue a certificate** and **Renew now** are hidden, and the server core refuses both.
+- Automatic renewal waits, and no renewal alerts are raised. A certificate the site already has is kept as it is, and its Renewal line reads "Paused while the Cloudflare Tunnel is on".
+- **Force HTTPS** and **HSTS** work without a certificate.
+- Putting an app on a domain (from Apps or the App Store) skips the certificate step.
+- The security checklist counts certificates as healthy.
+
+Once you turn the tunnel off, renewal picks up again within six hours, or right away with **Renew now**. Upload and Cloudflare Origin CA stay available the whole time.
+
 > [!TIP]
 > If issuing fails over port 80, check that the domain really points at this server, that the firewall lets port 80 through, and that Cloudflare's proxy is not in the way. With a Cloudflare DNS token you can use DNS validation instead.
 
@@ -190,7 +202,7 @@ Click **Remove**. The site is served over plain HTTP afterwards and Force HTTPS 
 
 ### HTTPS options
 
-These switches work once the site has a certificate and take effect with the next apply:
+These switches work once the site has a certificate (or while the Cloudflare Tunnel is on) and take effect with the next apply:
 
 - **Force HTTPS** sends every plain HTTP visitor to the HTTPS address.
 - **HSTS** tells browsers to use HTTPS only for as long as the **Max-age** (seconds, default one year) says. **Include subdomains** and **Preload** are optional. Preload asks to be built into browsers and needs subdomains and a year or more.

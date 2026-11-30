@@ -41,6 +41,7 @@ export function SitesCard({
   error,
   admin,
   managed,
+  tunneled = false,
   onOpen,
   onAdd,
 }: {
@@ -50,6 +51,8 @@ export function SitesCard({
   admin: boolean;
   /** Sites can be added once Runova looks after nginx. */
   managed: boolean;
+  /** The Cloudflare Tunnel is on: Cloudflare serves HTTPS for every site. */
+  tunneled?: boolean;
   onOpen: (siteId: string, tab: SiteTab) => void;
   onAdd: () => void;
 }): React.JSX.Element {
@@ -111,7 +114,12 @@ export function SitesCard({
                 className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/[0.03]"
               >
                 <div className="min-w-0 flex-1">
-                  <RouteMap site={site} now={now} onOpen={(tab) => onOpen(site.settings.id, tab)} />
+                  <RouteMap
+                    site={site}
+                    now={now}
+                    tunneled={tunneled}
+                    onOpen={(tab) => onOpen(site.settings.id, tab)}
+                  />
                 </div>
                 <AppliedChip applied={site.applied} />
                 {site.settings.domains.length > 0 && (
