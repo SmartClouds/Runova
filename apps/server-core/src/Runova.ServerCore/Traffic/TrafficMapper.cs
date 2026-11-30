@@ -75,10 +75,13 @@ internal static partial class TrafficMapper
     [MapProperty(nameof(AttackEvent.Agents), nameof(AttackDetails.Agents), Use = nameof(ReadTallies))]
     public static partial AttackDetails ToDetails(AttackEvent row, AttackEventInfo[] related);
 
-    /// <summary>CreatedBy is the name of whoever blocked it; automatic blocks have none.</summary>
+    /// <summary>
+    /// CreatedBy is the name of whoever blocked it; automatic blocks have none. The country and the
+    /// newest attack from the address are the caller's to find.
+    /// </summary>
     [MapProperty(nameof(BlockedAddress.CreatedAt), nameof(BlockedAddressInfo.CreatedAtUnixMs))]
     [MapProperty(nameof(BlockedAddress.ExpiresAt), nameof(BlockedAddressInfo.ExpiresAtUnixMs))]
-    public static partial BlockedAddressInfo ToInfo(BlockedAddress row);
+    public static partial BlockedAddressInfo ToInfo(BlockedAddress row, string? country, AttackEventInfo? attack);
 
     /// <summary>The flat threshold columns as the app's record.</summary>
     private static partial AttackThresholds ToThresholds(TrafficSetting row);

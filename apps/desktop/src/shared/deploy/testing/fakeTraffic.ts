@@ -563,8 +563,21 @@ export class FakeTraffic {
     };
   }
 
+  /** As the core lists them: each with the newest attack kept from it, and its country. */
   blocked(): BlockedAddressInfo[] {
-    return this.blocks.map((block) => ({ ...block }));
+    const now = this.deps.now();
+    const attacks = [...sampleAttacks(now), ...earlierAttacks(now)];
+    return this.blocks.map((block) => {
+      const attack = attacks
+        .filter((event) => event.address === block.network)
+        .sort((a, b) => b.lastSeenAtUnixMs - a.lastSeenAtUnixMs)[0];
+      const country = attack?.country ?? block.country;
+      return {
+        ...block,
+        ...(country ? { country } : {}),
+        ...(attack ? { attack: { ...attack, blocked: true } } : {}),
+      };
+    });
   }
 
   block(request: BlockAddressRequest): BlockAddressResult {

@@ -160,6 +160,8 @@ public sealed class TrafficMapperTests
     [Fact]
     public void A_block_reaches_the_app()
     {
+        var attack = new AttackEventInfo(4, "app", AttackKind.Scan, "198.51.100.0/24", 10, 20, 30, ["/.env"], true, "NL");
+
         var info = TrafficMapper.ToInfo(new BlockedAddress
         {
             Id = 9,
@@ -169,8 +171,18 @@ public sealed class TrafficMapperTests
             CreatedAt = 100,
             SiteId = "app",
             ExpiresAt = 200,
-        });
+        },
+        "NL",
+        attack);
 
-        Assert.Equal(new BlockedAddressInfo(9, "198.51.100.0/24", "Scan on app.example.com", true, 100, "app", null, 200), info);
+        Assert.Equal(new BlockedAddressInfo(9, "198.51.100.0/24", "Scan on app.example.com", true, 100, "app", null, 200, "NL", attack), info);
+    }
+
+    [Fact]
+    public void A_block_without_a_country_or_an_attack_has_neither()
+    {
+        var info = TrafficMapper.ToInfo(new BlockedAddress { Id = 3, Network = "192.0.2.1", Reason = "By hand", CreatedAt = 5, CreatedBy = "maria" }, null, null);
+
+        Assert.Equal(new BlockedAddressInfo(3, "192.0.2.1", "By hand", false, 5, null, "maria", null, null, null), info);
     }
 }

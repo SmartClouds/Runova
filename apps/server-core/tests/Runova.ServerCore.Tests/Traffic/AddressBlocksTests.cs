@@ -221,6 +221,37 @@ public sealed class AddressBlocksTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_list_tells_where_each_block_is_and_the_newest_attack_from_it()
+    {
+        var geo = new GeoCountry();
+        geo.UseDatabase(new FixedCountries(new Dictionary<string, string> { ["192.0.2.1"] = "FR", ["203.0.113.0"] = "JP", ["198.51.100.7"] = "DE", ["198.18.0.0"] = "GB" }));
+        using var blocks = new AddressBlocks(_database.Contexts, new BlockList(_kit.Control, _kit.Applier, NginxKit.Ubuntu, NullLogger<BlockList>.Instance), _clock, NullLogger<AddressBlocks>.Instance, geo);
+        await using (var db = await _database.Contexts.CreateDbContextAsync(Cancel))
+        {
+            db.AttackEvents.AddRange(
+                new AttackEvent { SiteId = "app", Kind = AttackKind.Scan, Address = "198.51.100.7", Country = "NL", FirstSeenAt = 1, LastSeenAt = 50, Count = 3, SamplePaths = "[\"/.env\"]" },
+                new AttackEvent { SiteId = "shop", Kind = AttackKind.Injection, Address = "198.51.100.7", Country = "NL", FirstSeenAt = 60, LastSeenAt = 90, Count = 7, SamplePaths = "[\"/?id=1'\"]" },
+                new AttackEvent { SiteId = "app", Kind = AttackKind.Flood, Address = "198.51.100.8", Country = "US", FirstSeenAt = 1, LastSeenAt = 99, Count = 9 });
+            await db.SaveChangesAsync(Cancel);
+        }
+
+        await blocks.BlockAsync(new BlockAddressRequest("198.51.100.7"), "maria", null, Cancel);
+        await blocks.BlockAsync(new BlockAddressRequest("192.0.2.1"), "maria", null, Cancel);
+        await blocks.BlockAsync(new BlockAddressRequest("203.0.113.0/24"), "maria", null, Cancel);
+        await blocks.BlockAsync(new BlockAddressRequest("198.18.0.0/15"), "maria", null, Cancel);
+
+        var listed = (await blocks.ListAsync(Cancel)).ToDictionary(b => b.Network);
+
+        // The attack's own country wins over the file, and the newest attack is the one shown.
+        Assert.Equal("NL", listed["198.51.100.7"].Country);
+        Assert.Equal((AttackKind.Injection, "shop", 7, true), (listed["198.51.100.7"].Attack!.Kind, listed["198.51.100.7"].Attack!.SiteId, listed["198.51.100.7"].Attack!.Count, listed["198.51.100.7"].Attack!.Blocked));
+        Assert.Equal(("FR", null), (listed["192.0.2.1"].Country, listed["192.0.2.1"].Attack));
+        Assert.Equal("JP", listed["203.0.113.0/24"].Country);
+        // A network wider than a /24 can span countries, so it is placed in none.
+        Assert.Null(listed["198.18.0.0/15"].Country);
+    }
+
+    [Fact]
     public async Task The_file_is_rewritten_from_the_database_on_start()
     {
         await _blocks.BlockAsync(new BlockAddressRequest("198.51.100.7"), "maria", null, Cancel);
@@ -231,4 +262,10 @@ public sealed class AddressBlocksTests : IAsyncLifetime
         Assert.True(outcome.Applied);
         Assert.Contains("198.51.100.7", BlockedFile, StringComparison.Ordinal);
     }
+}
+
+/// <summary>A country file that knows a few addresses.</summary>
+file sealed class FixedCountries(Dictionary<string, string> countries) : IGeoDatabase
+{
+    public string? Country(IpKey key) => countries.GetValueOrDefault(key.ToString());
 }

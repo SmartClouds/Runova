@@ -18,7 +18,8 @@ internal sealed record AutoBlocked(IpKey Address, long? ExpiresAt);
 /// blocked, so nobody shuts themselves out. Expired blocks stop counting at once and are deleted by
 /// <see cref="PruneExpiredAsync"/>.
 /// </summary>
-internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> contexts, BlockList nginx, TimeProvider time, ILogger<AddressBlocks> logger) : IDisposable
+/// <param name="geo">Places blocked addresses in countries; none leaves a block without one unless an attack from it had one.</param>
+internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> contexts, BlockList nginx, TimeProvider time, ILogger<AddressBlocks> logger, GeoCountry? geo = null) : IDisposable
 {
     public const int MaxBlocks = 100_000;
 
@@ -28,6 +29,11 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
     public const int MinIpv4Prefix = 8;
 
     public const int MinIpv6Prefix = 16;
+
+    /// <summary>The widest networks a block is placed in a country for.</summary>
+    public const int NarrowIpv4Prefix = 24;
+
+    public const int NarrowIpv6Prefix = 48;
 
     /// <summary>How often a full auto-block list is logged while candidates keep coming.</summary>
     private const long CapWarningEveryMs = 10 * 60_000;
@@ -40,18 +46,54 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
 
     public void Dispose() => _gate.Dispose();
 
-    /// <summary>Blocks in force, newest first.</summary>
+    /// <summary>
+    /// Blocks in force, newest first, each with the country it is in and the newest attack kept
+    /// from it, so the app can say where an address is and what it did.
+    /// </summary>
     public async Task<BlockedAddressInfo[]> ListAsync(CancellationToken cancellationToken)
     {
         var now = Now;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        return [.. (await db.BlockedAddresses.AsNoTracking()
+        var rows = await db.BlockedAddresses.AsNoTracking()
             .Where(b => b.ExpiresAt == null || b.ExpiresAt > now)
             .OrderByDescending(b => b.CreatedAt)
             .ThenByDescending(b => b.Id)
-            .ToListAsync(cancellationToken))
-            .Select(TrafficMapper.ToInfo)];
+            .ToListAsync(cancellationToken);
+        var attacks = await NewestAttacksAsync(db, [.. rows.Select(row => row.Network)], cancellationToken);
+        return [.. rows.Select(row => Info(row, attacks.GetValueOrDefault(row.Network)))];
     }
+
+    /// <summary>The newest attack from each of the networks, by address; only the chosen rows are read in full.</summary>
+    private static async Task<Dictionary<string, AttackEvent>> NewestAttacksAsync(CoreDbContext db, string[] networks, CancellationToken cancellationToken)
+    {
+        if (networks.Length == 0)
+        {
+            return [];
+        }
+
+        var seen = await db.AttackEvents.AsNoTracking()
+            .Where(e => networks.Contains(e.Address))
+            .Select(e => new { e.Id, e.Address, e.LastSeenAt })
+            .ToListAsync(cancellationToken);
+        long[] newest = [.. seen.GroupBy(e => e.Address).Select(group => group.MaxBy(e => (e.LastSeenAt, e.Id))!.Id)];
+        return newest.Length == 0
+            ? []
+            : await db.AttackEvents.AsNoTracking().Where(e => newest.Contains(e.Id)).ToDictionaryAsync(e => e.Address, cancellationToken);
+    }
+
+    private BlockedAddressInfo Info(BlockedAddress row, AttackEvent? attack) =>
+        TrafficMapper.ToInfo(row, attack?.Country ?? Country(row.Network), attack is null ? null : TrafficMapper.ToInfo(attack));
+
+    /// <summary>
+    /// Where a block is, from the country file: an address, or a network narrow enough to sit in
+    /// one country (an IPv4 /24 or an IPv6 /48 at the widest). Null otherwise.
+    /// </summary>
+    private string? Country(string network) =>
+        geo is not null
+        && IpNetwork.TryParse(network, out var parsed)
+        && parsed.Prefix >= (parsed.Base.IsV4 ? NarrowIpv4Prefix : NarrowIpv6Prefix)
+            ? geo.Lookup(parsed.Base)
+            : null;
 
     /// <param name="caller">The address the person asking is connected from, when the core can tell.</param>
     public async Task<BlockAddressResult> BlockAsync(BlockAddressRequest request, string by, IpKey? caller, CancellationToken cancellationToken)
@@ -115,7 +157,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
 
             await db.SaveChangesAsync(cancellationToken);
             await db.AttackEvents.Where(e => e.Address == canonical).ExecuteUpdateAsync(update => update.SetProperty(e => e.Blocked, true), cancellationToken);
-            return new BlockAddressResult([], TrafficMapper.ToInfo(row));
+            return new BlockAddressResult([], Info(row, null));
         }
         finally
         {

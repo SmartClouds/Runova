@@ -117,6 +117,19 @@ export const SECURITY_TEXT = {
   forGood: 'For good',
   automatic: 'Automatic',
   showDetails: (address: string) => `Show details for ${address}`,
+  blockHeads: { address: 'Address', why: 'Why', since: 'Blocked', ends: 'Ends' },
+  blockedBy: (automatic: boolean, by: string | undefined) =>
+    automatic ? 'Automatic' : `by ${by ?? 'someone'}`,
+} as const;
+
+/** The details of a block with no attack kept from its address. */
+export const BLOCK_DETAILS_TEXT = {
+  glance: 'The block at a glance',
+  since: 'Blocked',
+  by: 'By',
+  ends: 'Ends',
+  site: 'Seen on',
+  noAttack: 'No attack from this address is kept, so there are no requests to show.',
 } as const;
 
 /** The details of one attack (E126). */
@@ -160,4 +173,7 @@ export const ATTACK_DETAILS_TEXT = {
   position: (index: number, total: number) => `${index} of ${total}`,
   unblock: (address: string) => `Unblock ${address}`,
   block: (address: string) => `Block ${address}`,
+  /** "Blocked automatically 2h ago, ends in 1h." */
+  blockedLine: (automatic: boolean, by: string | undefined, since: string, ends: string | null) =>
+    `Blocked ${automatic ? 'automatically' : `by ${by ?? 'someone'}`} ${since}, ${ends ? `ends ${ends}` : 'for good'}.`,
 } as const;

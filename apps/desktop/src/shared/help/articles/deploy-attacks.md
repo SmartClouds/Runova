@@ -52,7 +52,7 @@ Attacks recorded before your server's core kept requests show the paths they tri
 2. Read what happens: nginx refuses the address on every site on this server and answers nothing at all.
 3. Press **Block**.
 
-Blocking writes one small file and reloads nginx. It does not apply pending site changes, and it works behind Cloudflare too, where a firewall rule would only see Cloudflare. The address shows under **Blocked addresses**; **Unblock** lets it back in within seconds.
+Blocking writes one small file and reloads nginx. It does not apply pending site changes, and it works behind Cloudflare too, where a firewall rule would only see Cloudflare. The address shows under **Blocked addresses** with its country, why and when it was blocked, and when the block ends. Click it to open the newest attack from it in full, or the block alone if no attack from it is kept. **Unblock** lets it back in within seconds.
 
 The address your app connects from, loopback and networks wider than /8 cannot be blocked, so you never lock yourself out.
 

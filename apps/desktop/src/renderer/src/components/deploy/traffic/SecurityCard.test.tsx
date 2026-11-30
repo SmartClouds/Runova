@@ -93,13 +93,68 @@ describe('SecurityCard', () => {
       }),
     );
     expect(toast.success).toHaveBeenCalledWith('198.51.100.23 is blocked on every site.');
-    const blocked = await screen.findByRole('list', { name: 'Blocked addresses' });
-    expect(within(blocked).getByText('198.51.100.23')).toBeInTheDocument();
-    expect(within(blocked).getByText(/maria · For good/)).toBeInTheDocument();
-    const row = within(screen.getByRole('table'))
+    const blocked = await screen.findByRole('table', { name: 'Blocked addresses' });
+    const entry = within(blocked).getByText('198.51.100.23').closest('tr') as HTMLElement;
+    expect(within(entry).getByText('Netherlands')).toBeInTheDocument();
+    expect(within(entry).getByText('by maria')).toBeInTheDocument();
+    expect(within(entry).getByText('For good')).toBeInTheDocument();
+    const row = within(screen.getByRole('table', { name: 'Recent attacks' }))
       .getByText('198.51.100.23')
       .closest('tr') as HTMLElement;
     expect(within(row).getByText('Blocked')).toBeInTheDocument();
+  });
+
+  it('opens a blocked address as the newest attack from it, saying how it was blocked', async () => {
+    const { user } = renderCard({ prepare: (fake) => fake.block({ network: '198.51.100.23' }) });
+
+    const blocked = await screen.findByRole('table', { name: 'Blocked addresses' });
+    await user.click(
+      await within(blocked).findByRole('button', { name: 'Show details for 198.51.100.23' }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '198.51.100.23' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Scans on blog.example.com')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Blocked by maria just now, for good\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Unblock 198.51.100.23' })).toBeEnabled();
+  });
+
+  it('opens a block with no attack kept on its own, and closes it once let back in', async () => {
+    const { user, bridge } = renderCard({
+      prepare: (fake) =>
+        fake.blocks.push({
+          id: 7,
+          network: '192.0.2.0/24',
+          reason: 'Blocked by hand',
+          automatic: false,
+          createdBy: 'maria',
+          createdAtUnixMs: Date.now() - 2 * 3_600_000,
+          country: 'DE',
+        }),
+    });
+
+    const blocked = await screen.findByRole('table', { name: 'Blocked addresses' });
+    const entry = within(blocked).getByText('192.0.2.0/24').closest('tr') as HTMLElement;
+    expect(within(entry).getByText('Germany')).toBeInTheDocument();
+    await user.click(within(entry).getByText('Blocked by hand'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '192.0.2.0/24' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Germany')).toBeInTheDocument();
+    const glance = within(dialog).getByRole('list', { name: 'The block at a glance' });
+    expect(within(glance).getByText('2h ago')).toBeInTheDocument();
+    expect(within(glance).getByText('maria')).toBeInTheDocument();
+    expect(within(glance).getByText('For good')).toBeInTheDocument();
+    expect(within(dialog).getByText(/No attack from this address is kept/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Unblock 192.0.2.0/24' }));
+    await waitFor(() =>
+      expect(bridge.$fn('deployTraffic.unblock')).toHaveBeenCalledWith({
+        serverId: SERVER.id,
+        blockId: 7,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('keeps the address when the block is cancelled, and says why one failed', async () => {
@@ -141,9 +196,12 @@ describe('SecurityCard', () => {
       },
     });
 
-    const list = await screen.findByRole('list', { name: 'Blocked addresses' });
-    expect(within(list).getByText(/Automatic · For good/)).toBeInTheDocument();
-    expect(within(list).getByText(/ends in/)).toBeInTheDocument();
+    const list = await screen.findByRole('table', { name: 'Blocked addresses' });
+    const automatic = within(list).getByText('10.8.8.8').closest('tr') as HTMLElement;
+    expect(within(automatic).getByText('Automatic')).toBeInTheDocument();
+    expect(within(automatic).getByText('For good')).toBeInTheDocument();
+    const timed = within(list).getByText('10.9.9.9').closest('tr') as HTMLElement;
+    expect(within(timed).getByText(/^in \d+(m|h)$/)).toBeInTheDocument();
     await user.click(within(list).getByRole('button', { name: 'Unblock 10.9.9.9' }));
     await waitFor(() =>
       expect(bridge.$fn('deployTraffic.unblock')).toHaveBeenCalledWith({

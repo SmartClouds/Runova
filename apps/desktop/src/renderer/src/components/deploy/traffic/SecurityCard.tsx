@@ -22,6 +22,7 @@ import { confirmDialog } from '@/stores/confirmStore';
 import { ago, fromNow } from '../security/format';
 import { CARD_BODY, SecurityCard as Card, TABLE_CELL, TABLE_HEAD } from '../security/SecurityCard';
 import { AttackDetailsDialog } from './AttackDetailsDialog';
+import { BlockDetailsDialog } from './BlockDetailsDialog';
 import { useAttacks, useBlocked } from './hooks';
 import { SECURITY_TEXT } from './messages';
 import { StackedColumns } from './StackedColumns';
@@ -49,7 +50,8 @@ function Paths({ paths }: { paths: string[] }): React.JSX.Element {
  * over the last 7 days, the addresses behind the recent ones with what they tried, and the blocked
  * addresses. An Admin blocks an address after reading what that does, and lets it back the same
  * way. The colours of the kinds are identity only; every kind is also named. A row opens the
- * attack's details (E126), by a click anywhere on it or from the keyboard on its address.
+ * attack's details (E126), by a click anywhere on it or from the keyboard on its address. A blocked
+ * address opens the newest attack from it the same way, or the block alone when none is kept.
  */
 export const SecurityCard = forwardRef<
   HTMLDivElement,
@@ -72,7 +74,12 @@ export const SecurityCard = forwardRef<
   const attacks = useAttacks(serverId, siteId);
   const blocked = useBlocked(serverId);
   const [busy, setBusy] = useState<string | null>(null);
-  const [opened, setOpened] = useState<AttackEventInfo | null>(null);
+  /** The attack open in full, and the list Previous and Next walk: the attacks or the blocks. */
+  const [opened, setOpened] = useState<{
+    event: AttackEventInfo;
+    from: 'attacks' | 'blocks';
+  } | null>(null);
+  const [openedBlock, setOpenedBlock] = useState<number | null>(null);
   const summary = attacks.data;
   // The core keeps everything-together rows under the site id `*`.
   const siteName = (id: string | undefined) =>
@@ -153,6 +160,14 @@ export const SecurityCard = forwardRef<
   const events = summary?.events ?? [];
   const shown = events.slice(0, SHOWN_EVENTS);
   const blocks = blocked.data ?? [];
+  const blockAttacks = blocks.flatMap((entry) => (entry.attack ? [entry.attack] : []));
+  // Gone once it is unblocked, which closes its dialog.
+  const shownBlock = openedBlock === null ? null : blocks.find((entry) => entry.id === openedBlock);
+
+  function openBlock(entry: BlockedAddressInfo): void {
+    if (entry.attack) setOpened({ event: entry.attack, from: 'blocks' });
+    else setOpenedBlock(entry.id);
+  }
   return (
     <div ref={ref} id="traffic-security" className="scroll-mt-4">
       <Card
@@ -221,7 +236,7 @@ export const SecurityCard = forwardRef<
                 {shown.map((event) => (
                   <tr
                     key={event.id}
-                    onClick={() => setOpened(event)}
+                    onClick={() => setOpened({ event, from: 'attacks' })}
                     className="cursor-pointer align-top transition-colors hover:bg-foreground/[0.03] [&>td]:shadow-[inset_0_1px_0_hsl(var(--foreground)/0.08)]"
                   >
                     <td className={TABLE_CELL}>
@@ -230,7 +245,7 @@ export const SecurityCard = forwardRef<
                         aria-label={SECURITY_TEXT.showDetails(event.address)}
                         onClick={(click) => {
                           click.stopPropagation();
-                          setOpened(event);
+                          setOpened({ event, from: 'attacks' });
                         }}
                         className="-mx-1 flex cursor-pointer items-center gap-1.5 rounded px-1 font-mono text-[12px] underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
@@ -303,48 +318,106 @@ export const SecurityCard = forwardRef<
             </table>
           </div>
         )}
-        <div className={cn(CARD_BODY, 'space-y-2')}>
+        <div className={cn(CARD_BODY, 'space-y-2', blocks.length > 0 && 'pb-1')}>
           <h4 className={SECTION_HEADING}>{SECURITY_TEXT.blockedTitle}</h4>
           {blocked.isPending ? (
             <Skeleton className="h-8 w-full" />
           ) : blocks.length === 0 ? (
             <p className="text-xs text-muted-foreground">{SECURITY_TEXT.noneBlocked}</p>
-          ) : (
-            <ul aria-label={SECURITY_TEXT.blockedTitle} className="settings-rows">
-              {blocks.map((entry) => (
-                <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <span className="font-mono text-[12px]">{entry.network}</span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {entry.reason}
-                    {' · '}
-                    {entry.automatic ? SECURITY_TEXT.automatic : (entry.createdBy ?? 'someone')}
-                    {' · '}
-                    {entry.expiresAtUnixMs
-                      ? `ends ${fromNow(entry.expiresAtUnixMs)}`
-                      : SECURITY_TEXT.forGood}
-                  </span>
-                  {admin && (
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      disabled={busy === entry.network}
-                      aria-label={`Unblock ${entry.network}`}
-                      onClick={() => void unblock(entry)}
-                    >
-                      {SECURITY_TEXT.unblock}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
         </div>
+        {blocks.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs" aria-label={SECURITY_TEXT.blockedTitle}>
+              <thead className="text-left">
+                <tr>
+                  <th className={TABLE_HEAD}>{SECURITY_TEXT.blockHeads.address}</th>
+                  <th className={TABLE_HEAD}>{SECURITY_TEXT.blockHeads.why}</th>
+                  <th className={TABLE_HEAD}>{SECURITY_TEXT.blockHeads.since}</th>
+                  <th className={TABLE_HEAD}>{SECURITY_TEXT.blockHeads.ends}</th>
+                  <th className={TABLE_HEAD}>
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {blocks.map((entry) => (
+                  <tr
+                    key={entry.id}
+                    onClick={() => openBlock(entry)}
+                    className="cursor-pointer align-top transition-colors hover:bg-foreground/[0.03] [&>td]:shadow-[inset_0_1px_0_hsl(var(--foreground)/0.08)]"
+                  >
+                    <td className={TABLE_CELL}>
+                      <button
+                        type="button"
+                        aria-label={SECURITY_TEXT.showDetails(entry.network)}
+                        onClick={(click) => {
+                          click.stopPropagation();
+                          openBlock(entry);
+                        }}
+                        className="-mx-1 flex cursor-pointer items-center gap-1.5 rounded px-1 font-mono text-[12px] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {entry.country && (
+                          <CountryFlag
+                            countryCode={entry.country}
+                            className="h-2.5 w-[15px] shrink-0 rounded-[2px]"
+                          />
+                        )}
+                        {entry.network}
+                      </button>
+                      {entry.country && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {countryName(entry.country)}
+                        </span>
+                      )}
+                    </td>
+                    <td className={TABLE_CELL}>
+                      <span className="block max-w-[18rem] truncate" title={entry.reason}>
+                        {entry.reason}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {SECURITY_TEXT.blockedBy(entry.automatic, entry.createdBy)}
+                      </span>
+                    </td>
+                    <td className={cn(TABLE_CELL, 'whitespace-nowrap text-muted-foreground')}>
+                      {ago(entry.createdAtUnixMs)}
+                    </td>
+                    <td className={cn(TABLE_CELL, 'whitespace-nowrap text-muted-foreground')}>
+                      {entry.expiresAtUnixMs
+                        ? fromNow(entry.expiresAtUnixMs)
+                        : SECURITY_TEXT.forGood}
+                    </td>
+                    <td className={cn(TABLE_CELL, 'text-right')}>
+                      {admin && (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          disabled={busy === entry.network}
+                          aria-label={`Unblock ${entry.network}`}
+                          onClick={(click) => {
+                            click.stopPropagation();
+                            void unblock(entry);
+                          }}
+                        >
+                          {busy === entry.network && (
+                            <Spinner className="motion-safe:animate-spin" />
+                          )}
+                          {SECURITY_TEXT.unblock}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
       {opened && (
         <AttackDetailsDialog
           serverId={serverId}
-          events={shown}
-          initial={opened}
+          events={opened.from === 'blocks' ? blockAttacks : shown}
+          initial={opened.event}
           admin={admin}
           timeZone={timeZone}
           kindColour={(kind) => categorical[KIND_SLOT[kind]]}
@@ -355,6 +428,16 @@ export const SecurityCard = forwardRef<
           onBlock={block}
           onUnblock={unblock}
           onClose={() => setOpened(null)}
+        />
+      )}
+      {shownBlock && (
+        <BlockDetailsDialog
+          entry={shownBlock}
+          admin={admin}
+          busy={busy}
+          siteName={siteName}
+          onUnblock={unblock}
+          onClose={() => setOpenedBlock(null)}
         />
       )}
     </div>

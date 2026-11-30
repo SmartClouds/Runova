@@ -266,7 +266,10 @@ public sealed record AttackTally(string Value, int Count);
 [TranspilationSource]
 public sealed record AttackDetails(AttackEventInfo Event, AttackRequestInfo[] Requests, AttackTally[] Statuses, AttackTally[] Agents, AttackEventInfo[] Related);
 
-/// <summary>Automatic blocks have no CreatedBy. A null ExpiresAtUnixMs is for good.</summary>
+/// <summary>
+/// Automatic blocks have no CreatedBy. A null ExpiresAtUnixMs is for good. Country is ISO 3166
+/// alpha-2 when known; Attack is the newest attack kept from the address, when there is one.
+/// </summary>
 [TranspilationSource]
 public sealed record BlockedAddressInfo(
     long Id,
@@ -276,7 +279,9 @@ public sealed record BlockedAddressInfo(
     long CreatedAtUnixMs,
     string? SiteId = null,
     string? CreatedBy = null,
-    long? ExpiresAtUnixMs = null);
+    long? ExpiresAtUnixMs = null,
+    string? Country = null,
+    AttackEventInfo? Attack = null);
 
 /// <summary>An address or CIDR range to block on every site. Minutes null or 0 blocks it for good.</summary>
 [TranspilationSource]

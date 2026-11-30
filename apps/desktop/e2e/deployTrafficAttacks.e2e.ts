@@ -152,9 +152,17 @@ test('a scan reaches Telegram and the inbox, and the address is blocked and let 
   const confirm = page.getByRole('dialog', { name: `Block ${ATTACKER}?` });
   await expect(confirm).toContainText('on every site on this server');
   await confirm.getByRole('button', { name: 'Block', exact: true }).click();
-  const blocked = page.getByRole('list', { name: 'Blocked addresses' });
+  const blocked = page.getByRole('table', { name: 'Blocked addresses' });
   await expect(blocked.getByText(ATTACKER, { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(row).toContainText('Blocked', { timeout: 30_000 });
+
+  // The blocked address opens the attack behind it, saying how it was blocked.
+  await blocked.getByText(ATTACKER, { exact: true }).click();
+  await expect(details.getByRole('heading', { name: ATTACKER })).toBeVisible();
+  await expect(details).toContainText(`Scans on ${BLOG}`);
+  await expect(details).toContainText('for good.');
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
 
   // Unblock asks too, then the list is empty again.
   await blocked.getByRole('button', { name: `Unblock ${ATTACKER}` }).click();

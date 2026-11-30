@@ -44,7 +44,7 @@ import {
 } from '@/lib/deploy/traffic/attackDetails';
 import { shortAge } from '@/lib/time';
 import { cn } from '@/lib/utils';
-import { ago, dateTime } from '../security/format';
+import { ago, dateTime, fromNow } from '../security/format';
 import { useAttack } from './hooks';
 import { ATTACK_DETAILS_TEXT as TEXT } from './messages';
 
@@ -230,7 +230,8 @@ function AttackBody({
   const query = useAttack(serverId, row.id);
   const details = query.data?.details ?? null;
   const event = details?.event ?? row;
-  const blocked = event.blocked || blocks.some((block) => block.network === event.address);
+  const entry = blocks.find((block) => block.network === event.address);
+  const blocked = event.blocked || entry !== undefined;
   const colour = kindColour(event.kind);
 
   return (
@@ -275,6 +276,17 @@ function AttackBody({
               </div>
             </DialogDescription>
             <p className="text-xs text-muted-foreground">{TEXT.explain[event.kind]}</p>
+            {entry && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3">
+                <Ban aria-hidden />
+                {TEXT.blockedLine(
+                  entry.automatic,
+                  entry.createdBy,
+                  ago(entry.createdAtUnixMs),
+                  entry.expiresAtUnixMs ? fromNow(entry.expiresAtUnixMs) : null,
+                )}
+              </p>
+            )}
           </div>
         </div>
       </DialogHeader>

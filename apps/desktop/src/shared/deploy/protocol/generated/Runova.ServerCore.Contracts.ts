@@ -3625,6 +3625,10 @@ export type BlockedAddressInfo = {
     createdBy?: string;
     /** Transpiled from long */
     expiresAtUnixMs?: number;
+    /** Transpiled from string? */
+    country?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.AttackEventInfo? */
+    attack?: AttackEventInfo;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.BlockAddressRequest */
