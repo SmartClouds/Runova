@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { SecretInput } from '@/components/ui/secret-input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { RDP_PROXY_SHORT_LABEL, RdpProxyChoice } from './RdpProxyChoice';
 
 const RESOLUTIONS = [
   { value: 'fitWindow', label: 'Fit the window (follows resizing)' },
@@ -143,6 +144,7 @@ export function RdpServerFormDialog({
   const [secret, setSecret] = useState('');
   const [options, setOptions] = useState<RdpServerOptions>(DEFAULT_RDP_OPTIONS);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showProxy, setShowProxy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -156,6 +158,7 @@ export function RdpServerFormDialog({
     // A server saved by an older version lacks newer options, which would otherwise read as off.
     setOptions(withRdpDefaults(initial?.options));
     setShowAdvanced(false);
+    setShowProxy(false);
     setSubmitting(false);
   }, [open, initial]);
 
@@ -365,6 +368,38 @@ export function RdpServerFormDialog({
                 hint="Signs in before the session starts. Windows Server requires it unless an admin turned it off."
                 checked={options.nla}
                 onChange={(checked) => patchOptions({ nla: checked })}
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowProxy((v) => !v)}
+            aria-expanded={showProxy}
+            className="flex items-center gap-1.5 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronDown
+              className={cn('h-3 w-3 transition-transform', !showProxy && '-rotate-90')}
+            />
+            Proxy
+            <span
+              className={cn(
+                'rounded-full px-1.5 text-[10px] font-medium leading-4',
+                options.proxy === 'app'
+                  ? 'bg-foreground/[0.06] text-muted-foreground'
+                  : 'bg-primary/15 text-primary',
+              )}
+            >
+              {RDP_PROXY_SHORT_LABEL[options.proxy]}
+            </span>
+          </button>
+
+          {showProxy && (
+            <div className="rounded-lg border border-border/70 bg-secondary/20 p-4">
+              <RdpProxyChoice
+                value={options.proxy}
+                onChange={(proxy) => patchOptions({ proxy })}
+                onOpenSettings={() => onOpenChange(false)}
               />
             </div>
           )}

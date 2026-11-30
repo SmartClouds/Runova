@@ -40,6 +40,7 @@ const savedServer: RdpSavedServer = {
     clipboard: true,
     fileTransfer: true,
     nla: true,
+    proxy: 'app',
   },
   createdAt: 0,
   lastConnectedAt: null,

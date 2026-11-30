@@ -18,6 +18,7 @@ function server(overrides: Partial<StoredRdpServer> = {}): StoredRdpServer {
       clipboard: true,
       fileTransfer: false,
       nla: true,
+      proxy: 'direct',
     },
     createdAt: 1,
     lastConnectedAt: 7,

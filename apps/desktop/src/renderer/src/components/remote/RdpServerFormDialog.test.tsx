@@ -13,6 +13,7 @@ const options: RdpServerOptions = {
   clipboard: true,
   fileTransfer: true,
   nla: true,
+  proxy: 'app',
 };
 
 const saved: RdpSavedServer = {
@@ -112,5 +113,95 @@ describe('RdpServerFormDialog open mode', () => {
       fullscreenOnConnect: false,
       maximizeOnConnect: true,
     });
+  });
+});
+
+describe('RdpServerFormDialog proxy choice', () => {
+  type Status = { mode: 'direct' | 'system' | 'manual'; effectiveServer: string | null };
+
+  /** Opens the dialog with the Network settings in `status`, and the Proxy section shown. */
+  async function openProxySection(
+    initial: RdpSavedServer | null = saved,
+    status: Status = { mode: 'direct', effectiveServer: null },
+  ) {
+    const view = renderWithProviders(
+      <RdpServerFormDialog
+        open
+        onOpenChange={() => undefined}
+        initial={initial ?? undefined}
+        onSaved={() => undefined}
+      />,
+      {
+        route: '/remote',
+        path: '*',
+        bridge: {
+          'rdp.saveServer': async () => saved,
+          'proxy.status': async () => ({ ...status, systemServer: null }),
+        },
+      },
+    );
+    await view.user.click(await screen.findByRole('button', { name: /^Proxy/ }));
+    return view;
+  }
+
+  it('follows the Network settings for a new server', async () => {
+    await openProxySection(null);
+
+    expect(screen.getByRole('radio', { name: /Follow Network settings/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Connect directly/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Always use the proxy/ })).not.toBeChecked();
+  });
+
+  it('shows the choice a server was saved with, on the section heading too', async () => {
+    await openProxySection({ ...saved, options: { ...options, proxy: 'direct' } });
+
+    expect(screen.getByRole('radio', { name: /Connect directly/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: /^Proxy/ })).toHaveTextContent('No proxy');
+  });
+
+  it.each([
+    ['Connect directly', 'direct'],
+    ['Always use the proxy', 'always'],
+  ] as const)('saves %s', async (label, expected) => {
+    const { user, bridge } = await openProxySection(saved, {
+      mode: 'manual',
+      effectiveServer: 'socks5://10.0.0.1:1080',
+    });
+
+    await user.click(screen.getByRole('radio', { name: new RegExp(label) }));
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+
+    await waitFor(() => expect(bridge.$fn('rdp.saveServer')).toHaveBeenCalled());
+    expect(savedOptions(bridge).proxy).toBe(expected);
+  });
+
+  it('says which proxy the Network settings use right now', async () => {
+    await openProxySection(saved, { mode: 'manual', effectiveServer: 'socks5://10.0.0.1:1080' });
+
+    expect(await screen.findByText('socks5://10.0.0.1:1080')).toBeInTheDocument();
+  });
+
+  it('warns that an always-proxy server will not connect while no proxy is on, and links to the setting', async () => {
+    const { user } = await openProxySection(saved, { mode: 'direct', effectiveServer: null });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: /Always use the proxy/ }));
+
+    const warning = await screen.findByRole('alert');
+    expect(warning).toHaveTextContent(/won't connect until you turn a proxy on/);
+    expect(screen.getByRole('link', { name: /Open Network settings/ }).getAttribute('href')).toBe(
+      '/settings?tab=network',
+    );
+  });
+
+  it('notes that connecting directly skips a proxy that is on', async () => {
+    const { user } = await openProxySection(saved, {
+      mode: 'manual',
+      effectiveServer: 'http://10.0.0.1:8080',
+    });
+
+    await user.click(screen.getByRole('radio', { name: /Connect directly/ }));
+
+    expect(screen.getByText(/skips http:\/\/10\.0\.0\.1:8080/)).toBeInTheDocument();
   });
 });

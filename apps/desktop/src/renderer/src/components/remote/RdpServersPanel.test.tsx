@@ -21,6 +21,7 @@ const options = {
   clipboard: true,
   fileTransfer: true,
   nla: true,
+  proxy: 'app' as const,
 };
 
 const withCertificate: RdpSavedServer = {
@@ -180,5 +181,24 @@ describe('RdpServersPanel connect errors', () => {
     await user.click((await screen.findAllByRole('button', { name: /Connect/ }))[0]);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not open the session.'));
+  });
+});
+
+describe('RdpServersPanel proxy choice', () => {
+  it('marks a server that skips or requires the proxy, and leaves the default unmarked', async () => {
+    renderWithProviders(<RdpServersPanel />, {
+      bridge: {
+        'rdp.listServers': [
+          { ...withCertificate, options: { ...options, proxy: 'direct' } },
+          { ...withoutCertificate, options: { ...options, proxy: 'always' } },
+          { ...withCertificate, id: 'server-3', nickname: 'Plain box' },
+        ],
+        'ssh.vaultStatus': { hasPasskey: false, unlocked: false },
+      },
+    });
+
+    expect(await screen.findByText('Build box')).toBeInTheDocument();
+    expect(screen.getAllByText('No proxy')).toHaveLength(1);
+    expect(screen.getAllByText('Proxy only')).toHaveLength(1);
   });
 });

@@ -9,6 +9,8 @@ export const DEFAULT_RDP_OPTIONS: RdpServerOptions = {
   clipboard: true,
   fileTransfer: true,
   nla: true,
+  // Servers saved before the choice existed went through the Network settings, so they still do.
+  proxy: 'app',
 };
 
 /** Fills in options a record saved by an older version doesn't have yet. */

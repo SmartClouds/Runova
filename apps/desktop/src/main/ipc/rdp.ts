@@ -139,7 +139,8 @@ function send(session: RdpSession, channel: string, payload: unknown): void {
 
 /**
  * Sessions and certificate checks both go through the proxy from the Network settings when one
- * is on, so a certificate checked here is the one the session will see.
+ * is on, so a certificate checked here is the one the session will see. Each server's own proxy
+ * choice (follow those settings, connect directly, or always use the proxy) applies to both.
  */
 const handshakeDeps: HandshakeDeps = { ...directHandshakeDeps, route: resolveTunnelRoute };
 
@@ -285,6 +286,7 @@ export function registerRdpHandlers(): void {
       host: server.host,
       port: server.port,
       expectedFingerprint: server.certFingerprint,
+      proxy: withRdpDefaults(server.options).proxy,
     };
     // `DOMAIN\user` is how people type it on Windows; the engine wants the parts apart.
     // A `user@domain` name is passed through as is, which Windows accepts.
@@ -328,7 +330,12 @@ export function registerRdpHandlers(): void {
 
       let certificate: RdpCertificateInfo;
       try {
-        certificate = await fetchServerCertificate(server.host, server.port, handshakeDeps);
+        certificate = await fetchServerCertificate(
+          server.host,
+          server.port,
+          handshakeDeps,
+          withRdpDefaults(server.options).proxy,
+        );
       } catch (error) {
         return { ok: false, failure: toFailureInfo(error, server.host, server.port) };
       }

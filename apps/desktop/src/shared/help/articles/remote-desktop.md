@@ -3,7 +3,7 @@ title: Remote Desktop
 category: Connect
 order: 20
 summary: Sign in to Windows servers and PCs over RDP in their own window, with shared clipboard, file copy, full screen, and an AI that can do tasks on the remote desktop for you.
-keywords: rdp, remote desktop, windows server, windows, mstsc, nla, clipboard, file copy, full screen, ctrl+alt+del, certificate, reinstall, forget certificate, tls, key usage, proxy, socks, ask ai, session window, resolution, connection quality, signal bars, latency, speed, download, upload, slow
+keywords: rdp, bypass proxy, connect directly, always use proxy, remote desktop, windows server, windows, mstsc, nla, clipboard, file copy, full screen, ctrl+alt+del, certificate, reinstall, forget certificate, tls, key usage, proxy, socks, ask ai, session window, resolution, connection quality, signal bars, latency, speed, download, upload, slow
 ---
 
 Remote Desktop lets you sign in to a Windows Server or Windows PC that has Remote Desktop (RDP) turned on. Each connection opens in its own window, like the Windows Remote Desktop Connection app. You can share the clipboard, copy files in both directions, go full screen, and even ask an AI to carry out a task on the remote desktop by looking at the screen and using the mouse and keyboard.
@@ -39,6 +39,18 @@ Each row shows the account, the computer (and port if it is not 3389), the resol
 
 The defaults are: fit the window, windowed, clipboard on, file copy on, Network Level Authentication on.
 
+### Proxy
+
+Open **Proxy** in the server's dialog to choose how this one server uses the proxy from [Settings > Network](settings.md#proxy). The heading shows the current choice, and the list of servers marks any server that is not on the default.
+
+| Choice | What it does |
+| --- | --- |
+| **Follow Network settings** | The default. Goes through the proxy when one is on, and connects straight to servers on its **Skip the proxy for** list. |
+| **Connect directly** (shown as **No proxy**) | Never uses a proxy for this server, even when one is on. Good for computers on your own network or VPN. |
+| **Always use the proxy** (shown as **Proxy only**) | Only connects through the proxy, even when the server is on the **Skip the proxy for** list. If no proxy is on, the connection fails instead of going out directly. |
+
+Under the choices you can see which proxy the Network settings use right now, with a **Change** link to them. Choosing **Always use the proxy** while no proxy is on shows a warning, since the server won't connect until you turn one on. The choice applies to sessions and to **Get the certificate again** alike, and it syncs with the server to your other computers.
+
 ## Connect
 
 Click **Connect** on a server row. A new window opens and shows "Connecting to (name)..." while it signs in. If you set an optional servers passkey (see [Remote](remote.md#the-servers-passkey)) and it is locked, Runova asks you to unlock it first, then connects.
@@ -54,9 +66,10 @@ The window shows what went wrong in plain words, a short list under **What you c
 - "Security settings don't match". Edit the server and switch **Network Level Authentication** under **Display and sharing**.
 - "Couldn't set up a secure connection". The server's TLS settings may not match what Runova supports. If the server was just reinstalled, restart Remote Desktop Services on it.
 - "The server's certificate can't be used". See below.
-- "Couldn't connect through the proxy". A proxy is on in Settings > Network and it could not be reached, turned down the username and password, or would not open the connection. Many HTTP proxies only allow port 443, and Remote Desktop uses 3389, so a SOCKS5 proxy is usually the better fit. To connect to a server without the proxy, add its address to **Skip the proxy for**.
+- "Couldn't connect through the proxy". A proxy is on in Settings > Network and it could not be reached, turned down the username and password, or would not open the connection. Many HTTP proxies only allow port 443, and Remote Desktop uses 3389, so a SOCKS5 proxy is usually the better fit. To connect to a server without the proxy, edit it and choose **Connect directly** under **Proxy**, or add its address to **Skip the proxy for**.
+- "This server only connects through a proxy". The server is set to **Always use the proxy** and no proxy is on. Turn one on in Settings > Network, or edit the server and pick another choice under **Proxy**.
 
-When a proxy is on in [Settings > Network](settings.md#proxy), Remote Desktop goes through it too, both for sessions and for **Get the certificate again**. Servers on the **Skip the proxy for** list, and any your PAC script sends direct, connect straight. `<local>` only covers plain names and this computer, so add LAN ranges (for example `192.168.0.0/16`) yourself if those servers should skip the proxy.
+When a proxy is on in [Settings > Network](settings.md#proxy), Remote Desktop goes through it too, both for sessions and for **Get the certificate again**. Servers on the **Skip the proxy for** list, and any your PAC script sends direct, connect straight, unless the server is set to **Always use the proxy**. A server set to **Connect directly** skips the proxy whatever these settings say (see [Proxy](#proxy) above). `<local>` only covers plain names and this computer, so add LAN ranges (for example `192.168.0.0/16`) yourself if those servers should skip the proxy.
 
 If the session ends later, the window says "Disconnected" with the reason and the same two buttons. **Reconnect** starts again with a fresh sign-in.
 

@@ -394,6 +394,84 @@ describe('resolveTunnelRoute', () => {
   });
 });
 
+describe('resolveTunnelRoute with a server of its own choice', () => {
+  it('connects directly, without asking, for a server set to skip the proxy', async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { session } = await import('electron');
+    const resolve = vi.spyOn(session.defaultSession, 'resolveProxy');
+    await applyProxySettings(manual());
+    resolve.mockClear();
+
+    await expect(resolveTunnelRoute('rdp.example', 3389, 'direct')).resolves.toBeNull();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('follows the Network settings for a server set to follow them', async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { session } = await import('electron');
+    vi.spyOn(session.defaultSession, 'resolveProxy').mockResolvedValue('DIRECT');
+    await applyProxySettings(manual({ bypassList: ['192.168.1.5'] }));
+
+    await expect(resolveTunnelRoute('192.168.1.5', 3389, 'app')).resolves.toBeNull();
+  });
+
+  it('uses the manual proxy even for a host on the bypass list when the server always wants it', async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { session } = await import('electron');
+    // Chromium says the bypass list skips this host.
+    vi.spyOn(session.defaultSession, 'resolveProxy').mockResolvedValue('DIRECT');
+    await applyProxySettings(
+      manual({ protocol: 'socks5', port: 1080, username: 'me', password: 'pw' }),
+    );
+
+    await expect(resolveTunnelRoute('192.168.1.5', 3389, 'always')).resolves.toEqual({
+      protocol: 'socks5',
+      host: '10.0.0.1',
+      port: 1080,
+      username: 'me',
+      password: 'pw',
+    });
+  });
+
+  it("falls back to the machine's proxy when the system settings skip this host", async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { session } = await import('electron');
+    await applyProxySettings({ ...defaultProxySettings(), mode: 'system' });
+    vi.spyOn(session.defaultSession, 'resolveProxy').mockImplementation(async (url: string) =>
+      url.includes('192.168.1.5') ? 'DIRECT' : 'PROXY 192.168.1.9:3128',
+    );
+
+    await expect(resolveTunnelRoute('192.168.1.5', 3389, 'always')).resolves.toMatchObject({
+      protocol: 'http',
+      host: '192.168.1.9',
+      port: 3128,
+    });
+  });
+
+  it('refuses to go out directly when the server always wants a proxy and none is on', async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { TunnelError } = await import('./tunnel');
+    await applyProxySettings(defaultProxySettings());
+
+    const failure = await resolveTunnelRoute('rdp.example', 3389, 'always').catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(TunnelError);
+    expect((failure as InstanceType<typeof TunnelError>).reason).toBe('no-proxy');
+  });
+
+  it('refuses as well when the machine settings have no proxy to offer', async () => {
+    const { applyProxySettings, resolveTunnelRoute } = await loadProxy();
+    const { session } = await import('electron');
+    await applyProxySettings({ ...defaultProxySettings(), mode: 'system' });
+    vi.spyOn(session.defaultSession, 'resolveProxy').mockResolvedValue('DIRECT');
+
+    await expect(resolveTunnelRoute('rdp.example', 3389, 'always')).rejects.toMatchObject({
+      reason: 'no-proxy',
+    });
+  });
+});
+
 describe('installProxyFetch', () => {
   it('leaves fetch on Node while the proxy is off', async () => {
     server = await startHttpServer((_request, response) => json(response, { via: 'node' }));

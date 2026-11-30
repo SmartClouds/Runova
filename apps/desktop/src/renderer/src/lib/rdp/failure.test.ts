@@ -14,6 +14,7 @@ const CODES: RdpProxyErrorCode[] = [
   'certificate-changed',
   'certificate-new',
   'proxy-failed',
+  'proxy-required',
   'other',
 ];
 
@@ -62,6 +63,18 @@ describe('describeProxyFailure', () => {
     const { hints } = describeProxyFailure({ code: 'certificate-changed', message: 'x' });
     expect(hints[0]).toMatch(/reinstalled/);
     expect(hints[1]).toMatch(/don't trust/i);
+  });
+
+  it('says where to turn a proxy on, or how to stop requiring one, when a server must use a proxy', () => {
+    const failure = describeProxyFailure({ code: 'proxy-required', message: 'x' });
+    expect(failure.title).toBe('This server only connects through a proxy');
+    expect(failure.hints.join(' ')).toMatch(/Settings, under Network/);
+    expect(failure.hints.join(' ')).toMatch(/Follow Network settings|Connect directly/);
+  });
+
+  it('offers connecting directly when the proxy is the problem', () => {
+    const { hints } = describeProxyFailure({ code: 'proxy-failed', message: 'x' });
+    expect(hints.join(' ')).toMatch(/Connect directly/);
   });
 
   it('falls back to the general advice for a code it does not know', () => {

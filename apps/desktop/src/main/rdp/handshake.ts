@@ -5,7 +5,12 @@ import {
   type TLSSocket,
   connect as tlsConnect,
 } from 'node:tls';
-import type { RdpCertificateInfo, RdpFailureInfo, RdpProxyErrorCode } from '../../shared/apiTypes';
+import type {
+  RdpCertificateInfo,
+  RdpFailureInfo,
+  RdpProxyErrorCode,
+  RdpProxyPolicy,
+} from '../../shared/apiTypes';
 import { openTunnel, TunnelError, type TunnelRoute } from '../network/tunnel';
 import { tpktRemaining } from './rdcleanpath';
 
@@ -52,8 +57,9 @@ export interface HandshakeDeps {
   /**
    * The proxy to go through, asked again for every connection so a proxy saved in between
    * applies to the next one. Null, or no `route` at all, connects straight to the server.
+   * `policy` is the server's own proxy choice; a route that can't honour it throws.
    */
-  route?: (host: string, port: number) => Promise<TunnelRoute | null>;
+  route?: (host: string, port: number, policy: RdpProxyPolicy) => Promise<TunnelRoute | null>;
 }
 
 /** Straight to the server. The app adds its proxy settings on top of these. */
@@ -179,6 +185,7 @@ function attempt(
   x224Request: Buffer,
   tlsOptions: Pick<ConnectionOptions, 'maxVersion' | 'ciphers'>,
   deps: HandshakeDeps,
+  policy: RdpProxyPolicy,
 ): Promise<Omit<Handshake, 'keyExchange'>> {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -287,7 +294,12 @@ function attempt(
     };
 
     void (async () => {
-      route = (await deps.route?.(host, port)) ?? null;
+      try {
+        route = (await deps.route?.(host, port, policy)) ?? null;
+      } catch (error) {
+        fail(routeFailure(error));
+        return;
+      }
       if (settled) return;
       if (!route) {
         const socket = deps.netConnect({ host, port }, () => socket.write(x224Request));
@@ -310,6 +322,18 @@ function attempt(
       socket.write(x224Request);
     })().catch((error: unknown) => fail(error instanceof Error ? error : new Error(String(error))));
   });
+}
+
+/** The route could not be worked out, so nothing was opened at all. */
+function routeFailure(error: unknown): Error {
+  if (error instanceof TunnelError && error.reason === 'no-proxy') {
+    return new RdpHandshakeError(
+      'proxy-required',
+      'This server is set to always connect through a proxy, but no proxy is turned on in the Network settings.',
+      error.message,
+    );
+  }
+  return error instanceof Error ? error : new Error(String(error));
 }
 
 /** A failure on the way through the proxy, in words that say which side it was. */
@@ -378,13 +402,17 @@ export async function handshake(
   port: number,
   x224Request: Buffer,
   deps: HandshakeDeps = directHandshakeDeps,
+  policy: RdpProxyPolicy = 'app',
 ): Promise<Handshake> {
   try {
-    return { ...(await attempt(host, port, x224Request, {}, deps)), keyExchange: 'default' };
+    return {
+      ...(await attempt(host, port, x224Request, {}, deps, policy)),
+      keyExchange: 'default',
+    };
   } catch (first) {
     if (!(first instanceof RdpHandshakeError) || first.code !== 'tls-key-usage') throw first;
     try {
-      const retried = await attempt(host, port, x224Request, RSA_KEY_EXCHANGE_TLS, deps);
+      const retried = await attempt(host, port, x224Request, RSA_KEY_EXCHANGE_TLS, deps, policy);
       return { ...retried, keyExchange: 'rsa' };
     } catch (second) {
       // The server being gone says more than the TLS failure before it. Anything else on the
@@ -415,8 +443,9 @@ export async function fetchServerCertificate(
   host: string,
   port: number,
   deps?: HandshakeDeps,
+  policy: RdpProxyPolicy = 'app',
 ): Promise<RdpCertificateInfo> {
-  const result = await handshake(host, port, buildProbeConnectionRequest(), deps);
+  const result = await handshake(host, port, buildProbeConnectionRequest(), deps, policy);
   result.tlsSocket.destroy();
   return result.cert;
 }

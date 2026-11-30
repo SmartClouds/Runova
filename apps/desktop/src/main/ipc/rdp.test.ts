@@ -11,6 +11,7 @@ import type {
   StoredRdpServer,
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
+import { withRdpDefaults } from '../../shared/rdpDefaults';
 import { FakeBrowserWindow } from '../../test/main/electronMock';
 import { tempDir } from '../../test/main/fixtures';
 import { invoke, invokeFrom, loadIpc, useTempUserData } from '../../test/main/ipcHarness';
@@ -28,6 +29,8 @@ const fakes = vi.hoisted(() => ({
   fetchServerCertificate: vi.fn(),
   hooks: null as null | RdpProxyHooks,
   proxyDeps: undefined as HandshakeDeps | undefined,
+  /** Every target a one-time session URL was issued for. */
+  issued: [] as RdpProxyTarget[],
   /** The OS boundary of the files copied on the server: the folder and the Windows clipboard. */
   staging: { supported: true, folder: '' },
   putFilesOnClipboard: vi.fn(),
@@ -64,7 +67,8 @@ vi.mock('../rdp/proxy', () => ({
       fakes.hooks = hooks;
       fakes.proxyDeps = deps;
     }
-    async issueUrl(): Promise<string> {
+    async issueUrl(target: RdpProxyTarget): Promise<string> {
+      fakes.issued.push(target);
       return 'ws://127.0.0.1:1/token';
     }
     closeSession = (): undefined => undefined;
@@ -126,8 +130,59 @@ beforeEach(async () => {
   fakes.onClosed.length = 0;
   fakes.hooks = null;
   fakes.linkStats.clear();
+  fakes.issued.length = 0;
   writeServer();
   await load();
+});
+
+describe("a server's proxy choice", () => {
+  it('connects a session the way the server is set to', async () => {
+    writeServer({ options: withRdpDefaults({ proxy: 'always' }) });
+    await load();
+    const sessionId = await invoke<string>(IPC.rdp.openSession, 'server-1');
+    const window = FakeBrowserWindow.instances.at(-1) as FakeBrowserWindow;
+
+    await invokeFrom(window.webContents, IPC.rdp.getTicket, sessionId);
+
+    expect(fakes.issued.at(-1)).toMatchObject({ host: '10.0.0.5', port: 3389, proxy: 'always' });
+  });
+
+  it('follows the Network settings for a server saved before the choice existed', async () => {
+    const sessionId = await invoke<string>(IPC.rdp.openSession, 'server-1');
+    const window = FakeBrowserWindow.instances.at(-1) as FakeBrowserWindow;
+
+    await invokeFrom(window.webContents, IPC.rdp.getTicket, sessionId);
+
+    expect(fakes.issued.at(-1)).toMatchObject({ proxy: 'app' });
+  });
+
+  it('checks the certificate the same way the session will connect', async () => {
+    writeServer({ options: withRdpDefaults({ proxy: 'direct' }) });
+    await load();
+    fakes.fetchServerCertificate.mockResolvedValue(NEW_CERTIFICATE);
+
+    await invoke(IPC.rdp.checkCertificate, 'server-1');
+
+    expect(fakes.fetchServerCertificate).toHaveBeenCalledWith(
+      '10.0.0.5',
+      3389,
+      expect.objectContaining({ route: expect.any(Function) }),
+      'direct',
+    );
+  });
+
+  it('keeps the choice when the server is saved', async () => {
+    await invoke(IPC.rdp.saveServer, {
+      id: 'server-1',
+      nickname: 'Build box',
+      host: '10.0.0.5',
+      port: 3389,
+      username: 'admin',
+      options: withRdpDefaults({ proxy: 'direct' }),
+    });
+
+    expect(savedServer().options.proxy).toBe('direct');
+  });
 });
 
 describe('a Remote Desktop session window', () => {
@@ -329,6 +384,7 @@ describe('getting a server certificate again', () => {
       '10.0.0.5',
       3389,
       expect.objectContaining({ route: expect.any(Function) }),
+      'app',
     );
     const [, , deps] = fakes.fetchServerCertificate.mock.calls[0] as [
       string,
@@ -535,6 +591,7 @@ describe('reordering saved servers', () => {
       clipboard: true,
       fileTransfer: true,
       nla: true,
+      proxy: 'app',
     },
     createdAt: 0,
     lastConnectedAt: null,

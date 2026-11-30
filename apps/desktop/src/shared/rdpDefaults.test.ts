@@ -22,6 +22,7 @@ describe('withRdpDefaults', () => {
       clipboard: false,
       fileTransfer: false,
       nla: false,
+      proxy: 'always',
     };
     expect(withRdpDefaults(saved)).toEqual(saved);
   });
@@ -65,6 +66,7 @@ describe('withRdpDefaults', () => {
         'fullscreenOnConnect',
         'maximizeOnConnect',
         'nla',
+        'proxy',
         'resolution',
       ].sort(),
     );
@@ -86,6 +88,12 @@ describe('defaults', () => {
       clipboard: true,
       fileTransfer: true,
       nla: true,
+      proxy: 'app',
     });
+  });
+
+  it('follows the Network settings for a server saved before the proxy choice existed', () => {
+    // Older records connected through whatever the app was set to, so that is what they keep.
+    expect(withRdpDefaults({ nla: false }).proxy).toBe('app');
   });
 });

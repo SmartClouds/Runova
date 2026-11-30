@@ -2675,7 +2675,17 @@ export interface RdpServerOptions {
   fileTransfer: boolean;
   /** Network Level Authentication (CredSSP). Windows Server requires it by default. */
   nla: boolean;
+  /** Whether this server's connection goes through the proxy from the Network settings. */
+  proxy: RdpProxyPolicy;
 }
+
+/**
+ * How one Remote Desktop server uses the proxy from the Network settings. 'app' does whatever
+ * those settings say (bypass list included), 'direct' never uses a proxy, and 'always' only
+ * connects through one, ignoring the bypass list and refusing to fall back to a direct
+ * connection when no proxy is on.
+ */
+export type RdpProxyPolicy = 'app' | 'direct' | 'always';
 
 /** A saved Remote Desktop server. The password never leaves the main process for listing. */
 export interface RdpSavedServer {
@@ -2977,6 +2987,8 @@ export type RdpProxyErrorCode =
   | 'certificate-new'
   /** The proxy from the Network settings could not be reached or would not connect. */
   | 'proxy-failed'
+  /** The server only connects through a proxy, and the Network settings have none on. */
+  | 'proxy-required'
   | 'other';
 
 /** A reason the proxy gave up. `message` is one plain sentence; `detail` is for support. */

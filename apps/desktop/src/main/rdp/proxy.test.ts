@@ -195,6 +195,36 @@ describe('RdpProxy link stats', () => {
   });
 });
 
+describe('RdpProxy and the proxy choice of a server', () => {
+  it("asks for the route with the server's own proxy choice", async () => {
+    server = await startFakeRdpServer(windows);
+    const hooks = makeHooks();
+    const route = vi.fn<NonNullable<HandshakeDeps['route']>>(async () => null);
+
+    await openSession(
+      hooks,
+      { netConnect, tlsConnect, route },
+      { port: server.port, expectedFingerprint: fingerprint, proxy: 'direct' },
+    );
+
+    expect(route).toHaveBeenCalledWith('127.0.0.1', server.port, 'direct');
+  });
+
+  it('follows the Network settings for a target that names no choice', async () => {
+    server = await startFakeRdpServer(windows);
+    const hooks = makeHooks();
+    const route = vi.fn<NonNullable<HandshakeDeps['route']>>(async () => null);
+
+    await openSession(
+      hooks,
+      { netConnect, tlsConnect, route },
+      { port: server.port, expectedFingerprint: fingerprint },
+    );
+
+    expect(route).toHaveBeenCalledWith('127.0.0.1', server.port, 'app');
+  });
+});
+
 describe('RdpProxy errors', () => {
   it('names a refused connection without the system error code', async () => {
     server = await startFakeRdpServer(windows);

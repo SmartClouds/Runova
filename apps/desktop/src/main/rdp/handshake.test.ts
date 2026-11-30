@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events';
 import { type AddressInfo, createServer, connect as netConnect, type Socket } from 'node:net';
 import { type ConnectionOptions, type TLSSocket, connect as tlsConnect } from 'node:tls';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { RdpProxyPolicy } from '../../shared/apiTypes';
+import { TunnelError } from '../network/tunnel';
 import {
   buildProbeConnectionRequest,
   cleanTlsDetail,
@@ -336,6 +338,49 @@ describe('handshake through a proxy', () => {
 
     expect(result.address).toBe('127.0.0.1');
     expect(server.connections()).toBe(1);
+  });
+
+  it("hands the server's proxy choice to the route, for the session and the certificate check", async () => {
+    const server = await serve(signing);
+    const policies: (RdpProxyPolicy | undefined)[] = [];
+    const deps: HandshakeDeps = {
+      netConnect,
+      tlsConnect,
+      route: async (_host, _port, policy) => {
+        policies.push(policy);
+        return null;
+      },
+    };
+
+    const result = await handshake('127.0.0.1', server.port, request, deps, 'direct');
+    result.tlsSocket.destroy();
+    await fetchServerCertificate('127.0.0.1', server.port, deps, 'always');
+    await fetchServerCertificate('127.0.0.1', server.port, deps);
+
+    // Without a choice, a server follows the Network settings like it always did.
+    expect(policies).toEqual(['direct', 'always', 'app']);
+  });
+
+  it('never falls back to a direct connection when the server must use a proxy and none is on', async () => {
+    const server = await serve(signing);
+    const deps: HandshakeDeps = {
+      netConnect,
+      tlsConnect,
+      route: async () => {
+        throw new TunnelError('no-proxy', 'No proxy is turned on');
+      },
+    };
+
+    const failure = (await handshake('127.0.0.1', server.port, request, deps, 'always').catch(
+      (error: unknown) => error,
+    )) as RdpHandshakeError;
+
+    expect(failure).toBeInstanceOf(RdpHandshakeError);
+    expect(failure.code).toBe('proxy-required');
+    expect(failure.message).toBe(
+      'This server is set to always connect through a proxy, but no proxy is turned on in the Network settings.',
+    );
+    expect(server.connections()).toBe(0);
   });
 
   it('blames the proxy, not the server, when the proxy is not there', async () => {

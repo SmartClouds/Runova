@@ -9,9 +9,9 @@ import {
   proxyServerUrl,
 } from '@runova/core';
 import { app, net, type Session, session } from 'electron';
-import type { ProxyStatus, ProxyTestResult } from '../../shared/apiTypes';
+import type { ProxyStatus, ProxyTestResult, RdpProxyPolicy } from '../../shared/apiTypes';
 import { store } from '../store';
-import { parseProxyUrl, type TunnelRoute } from './tunnel';
+import { parseProxyUrl, TunnelError, type TunnelRoute } from './tunnel';
 
 /**
  * electron-updater does its downloads on a session of its own (its
@@ -199,11 +199,22 @@ export async function applyProxySettings(settings: ProxySettings): Promise<void>
  * their own sockets (Remote Desktop). Asking the default session means the bypass list, the
  * system settings and any PAC script all count, the same as for every request Chromium makes.
  * Null means connect straight there: no proxy is on, or this host skips it.
+ *
+ * `policy` is the server's own choice on top of that. 'direct' never asks. 'always' ignores the
+ * bypass list (and a PAC script's DIRECT) and throws a `TunnelError` with reason 'no-proxy'
+ * rather than answer null, because a person who said "always" would sooner see the connection
+ * fail than have it quietly leave without the proxy.
  */
-export async function resolveTunnelRoute(host: string, port: number): Promise<TunnelRoute | null> {
+export async function resolveTunnelRoute(
+  host: string,
+  port: number,
+  policy: RdpProxyPolicy = 'app',
+): Promise<TunnelRoute | null> {
+  if (policy === 'direct') return null;
+  if (policy === 'always') return requiredTunnelRoute(host, port);
   if (!isProxyActive(current) || !app.isReady()) return null;
   const credentials = { username: current.username, password: current.password };
-  const target = `https://${host.includes(':') ? `[${host}]` : host}:${port}`;
+  const target = tunnelTarget(host, port);
   let resolved: string;
   try {
     resolved = await session.defaultSession.resolveProxy(target);
@@ -213,6 +224,47 @@ export async function resolveTunnelRoute(host: string, port: number): Promise<Tu
     return server ? parseProxyUrl(server, credentials) : null;
   }
   const url = proxyUrlFromResolution(resolved);
+  return url ? parseProxyUrl(url, credentials) : null;
+}
+
+/** The URL Chromium is asked about for a raw connection. IPv6 hosts need their brackets. */
+function tunnelTarget(host: string, port: number): string {
+  return `https://${host.includes(':') ? `[${host}]` : host}:${port}`;
+}
+
+/** The proxy a server set to "always use the proxy" goes through, whatever the bypass list says. */
+async function requiredTunnelRoute(host: string, port: number): Promise<TunnelRoute> {
+  const credentials = { username: current.username, password: current.password };
+  const manual = proxyServerUrl(current);
+  const route = manual
+    ? parseProxyUrl(manual, credentials)
+    : current.mode === 'system' && app.isReady()
+      ? await systemTunnelRoute(host, port, credentials)
+      : null;
+  if (!route) {
+    throw new TunnelError('no-proxy', 'No proxy is turned on in the Network settings');
+  }
+  return route;
+}
+
+/**
+ * The machine's proxy for this host, or, when its settings (or PAC script) send this host
+ * direct, the one it uses for the internet at large.
+ */
+async function systemTunnelRoute(
+  host: string,
+  port: number,
+  credentials: { username: string; password: string },
+): Promise<TunnelRoute | null> {
+  let url: string | null = null;
+  try {
+    url = proxyUrlFromResolution(
+      await session.defaultSession.resolveProxy(tunnelTarget(host, port)),
+    );
+  } catch {
+    // Asked again below for the internet at large, which has its own fallback.
+  }
+  url ??= await resolveSystemProxy();
   return url ? parseProxyUrl(url, credentials) : null;
 }
 

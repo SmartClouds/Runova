@@ -32,7 +32,9 @@ export type TunnelFailure =
   | 'proxy-protocol'
   /** The proxy reports that the far end refused, or could not be reached. */
   | 'target-refused'
-  | 'target-unreachable';
+  | 'target-unreachable'
+  /** The caller insisted on a proxy and there is none to use, so nothing was opened. */
+  | 'no-proxy';
 
 export class TunnelError extends Error {
   constructor(

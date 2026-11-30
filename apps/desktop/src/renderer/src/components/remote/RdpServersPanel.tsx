@@ -12,6 +12,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { timeAgo } from '@/lib/time';
 import { confirmDialog } from '@/stores/confirmStore';
 import { RdpCertificateDialog } from './RdpCertificateDialog';
+import { RDP_PROXY_SHORT_LABEL } from './RdpProxyChoice';
 import { RdpServerFormDialog } from './RdpServerFormDialog';
 import {
   REMOTE_CARD,
@@ -92,6 +93,18 @@ function SavedRdpServerRow({
           <span className="shrink-0 rounded-full bg-foreground/[0.06] px-1.5 text-[10px] font-medium leading-4">
             {resolutionLabel(server)}
           </span>
+          {server.options.proxy && server.options.proxy !== 'app' ? (
+            <span
+              className="shrink-0 rounded-full bg-primary/10 px-1.5 text-[10px] font-medium leading-4 text-primary"
+              title={
+                server.options.proxy === 'direct'
+                  ? 'Connects directly, even when a proxy is on'
+                  : 'Only connects through the proxy from the Network settings'
+              }
+            >
+              {RDP_PROXY_SHORT_LABEL[server.options.proxy]}
+            </span>
+          ) : null}
           {server.lastConnectedAt ? (
             <span className="truncate">
               last connected {timeAgo(new Date(server.lastConnectedAt).toISOString())}

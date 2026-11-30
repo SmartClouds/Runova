@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { TLSSocket } from 'node:tls';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
-import type { RdpCertificateInfo, RdpFailureInfo, RdpLinkStats } from '../../shared/apiTypes';
+import type {
+  RdpCertificateInfo,
+  RdpFailureInfo,
+  RdpLinkStats,
+  RdpProxyPolicy,
+} from '../../shared/apiTypes';
 import { type HandshakeDeps, handshake, toFailureInfo } from './handshake';
 import { LinkMeter } from './linkMeter';
 import {
@@ -31,6 +36,8 @@ export interface RdpProxyTarget {
   port: number;
   /** The certificate fingerprint saved last time, if any. */
   expectedFingerprint?: string;
+  /** The server's own proxy choice. Left out, it follows the Network settings. */
+  proxy?: RdpProxyPolicy;
 }
 
 export interface RdpProxyHooks {
@@ -183,7 +190,13 @@ export class RdpProxy {
 
       let result: Awaited<ReturnType<typeof handshake>>;
       try {
-        result = await handshake(host, port, request.x224ConnectionRequest, this.deps);
+        result = await handshake(
+          host,
+          port,
+          request.x224ConnectionRequest,
+          this.deps,
+          target.proxy ?? 'app',
+        );
       } catch (error) {
         sendError(toFailureInfo(error, host, port));
         return;
