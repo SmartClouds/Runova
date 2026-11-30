@@ -1,6 +1,22 @@
 import type { GitChangeEntry, Project } from '@runova/core';
 import type { GitDiffSide } from '@shared/apiTypes';
 import {
+  Check,
+  CodeCompare,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  FolderTree,
+  Link,
+  Minus,
+  Plus,
+  Route,
+  Sparkles,
+  StopCircle,
+  Trash2,
+  Undo,
+} from '@/components/icons';
+import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
@@ -12,17 +28,20 @@ import { revealLabel } from './explorer/keys';
 
 function Item({
   label,
+  icon: Icon,
   onSelect,
   disabled,
   tone,
 }: {
   label: string;
+  icon: React.ComponentType<{ className?: string }>;
   onSelect: () => void;
   disabled?: boolean;
   tone?: 'default' | 'danger';
 }): React.JSX.Element {
   return (
     <ContextMenuItem onSelect={onSelect} disabled={disabled} tone={tone}>
+      <Icon className={tone === 'danger' ? undefined : 'text-muted-foreground'} />
       <span className="truncate">{label}</span>
     </ContextMenuItem>
   );
@@ -66,28 +85,32 @@ export function GitFileMenu({
 
   return (
     <ContextMenuContent className="min-w-[14rem]">
-      <Item label="Open Changes" onSelect={onOpen} />
-      <Item label="Open File" disabled={deleted} onSelect={onOpenFile} />
+      <Item label="Open Changes" icon={CodeCompare} onSelect={onOpen} />
+      <Item label="Open File" icon={FileText} disabled={deleted} onSelect={onOpenFile} />
       <Item
         label="Open With Default App"
+        icon={ExternalLink}
         disabled={deleted}
         onSelect={() => void window.runova.shell.openPath(absolute)}
       />
       <ContextMenuSeparator />
       <Item
         label={revealLabel()}
+        icon={FolderOpen}
         disabled={deleted || !inProject}
         onSelect={() => inProject && revealInOs(project, inProject)}
       />
       <Item
         label="Reveal in Explorer View"
+        icon={FolderTree}
         disabled={deleted || !inProject}
         onSelect={() => inProject && revealInPanel(inProject)}
       />
       <ContextMenuSeparator />
-      <Item label="Copy Path" onSelect={() => copyPaths(project, [absolute], false)} />
+      <Item label="Copy Path" icon={Link} onSelect={() => copyPaths(project, [absolute], false)} />
       <Item
         label="Copy Relative Path"
+        icon={Route}
         onSelect={() =>
           inProject
             ? copyPaths(project, [inProject], true)
@@ -98,16 +121,22 @@ export function GitFileMenu({
       {onResolveWithAi ? (
         <Item
           label={aiResolving ? 'Stop Resolving with AI' : 'Resolve with AI'}
+          icon={aiResolving ? StopCircle : Sparkles}
           onSelect={onResolveWithAi}
         />
       ) : null}
       {onStage ? (
-        <Item label={side === 'conflict' ? 'Mark as Resolved' : 'Stage'} onSelect={onStage} />
+        <Item
+          label={side === 'conflict' ? 'Mark as Resolved' : 'Stage'}
+          icon={side === 'conflict' ? Check : Plus}
+          onSelect={onStage}
+        />
       ) : null}
-      {onUnstage ? <Item label="Unstage" onSelect={onUnstage} /> : null}
+      {onUnstage ? <Item label="Unstage" icon={Minus} onSelect={onUnstage} /> : null}
       {onDiscard ? (
         <Item
           label={side === 'untracked' ? 'Delete File' : 'Discard Changes'}
+          icon={side === 'untracked' ? Trash2 : Undo}
           tone="danger"
           onSelect={onDiscard}
         />

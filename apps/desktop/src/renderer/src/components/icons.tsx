@@ -125,6 +125,7 @@ import {
   faNewspaper,
   faPaperclip,
   faPaperPlane,
+  faPaste,
   faPause,
   faPaw,
   faPen,
@@ -142,6 +143,7 @@ import {
   faRotateRight,
   faRoute,
   faSatelliteDish,
+  faScissors,
   faServer,
   faShield,
   faShieldHalved,
@@ -513,3 +515,5 @@ export const Burst = makeIcon(faBurst);
 export const Newspaper = makeIcon(faNewspaper);
 export const CalendarX = makeIcon(faCalendarXmark);
 export const ChevronLeft = makeIcon(faChevronLeft);
+export const Scissors = makeIcon(faScissors);
+export const Paste = makeIcon(faPaste);

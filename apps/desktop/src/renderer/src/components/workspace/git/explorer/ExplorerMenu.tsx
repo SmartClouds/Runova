@@ -1,5 +1,25 @@
 import { baseName, getCliDefinition, type Project, splitExtension } from '@runova/core';
 import {
+  CollapseAll,
+  Copy,
+  ExternalLink,
+  EyeOff,
+  FileCode,
+  File as FileIcon,
+  FilePlus,
+  FolderOpen,
+  FolderPlus,
+  Link,
+  MessageSquarePlus,
+  Paste,
+  Pencil,
+  Route,
+  Scissors,
+  SplitView,
+  TerminalSquare,
+  Trash2,
+} from '@/components/icons';
+import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
@@ -35,12 +55,14 @@ export interface ExplorerMenuTarget {
 
 function Item({
   label,
+  icon: Icon,
   command,
   onSelect,
   disabled,
   tone,
 }: {
   label: string;
+  icon: React.ComponentType<{ className?: string }>;
   command?: ExplorerCommand;
   onSelect: () => void;
   disabled?: boolean;
@@ -48,6 +70,7 @@ function Item({
 }): React.JSX.Element {
   return (
     <ContextMenuItem onSelect={onSelect} disabled={disabled} tone={tone}>
+      <Icon className={tone === 'danger' ? undefined : 'text-muted-foreground'} />
       <span className="truncate">{label}</span>
       {command ? <ContextMenuShortcut>{explorerShortcutLabel(command)}</ContextMenuShortcut> : null}
     </ContextMenuItem>
@@ -102,6 +125,7 @@ export function ExplorerMenu({
         <>
           <Item
             label={addToChatLabel}
+            icon={MessageSquarePlus}
             command="addToChat"
             onSelect={later(() => sendPathsToAgent(project, paths))}
           />
@@ -111,9 +135,14 @@ export function ExplorerMenu({
 
       {!multi && (target.isDirectory || isRoot) ? (
         <>
-          <Item label="New File…" onSelect={later(() => startCreate(project, 'newFile', folder))} />
+          <Item
+            label="New File…"
+            icon={FilePlus}
+            onSelect={later(() => startCreate(project, 'newFile', folder))}
+          />
           <Item
             label="New Folder…"
+            icon={FolderPlus}
             onSelect={later(() => startCreate(project, 'newFolder', folder))}
           />
           <ContextMenuSeparator />
@@ -122,9 +151,14 @@ export function ExplorerMenu({
 
       {!multi && path && !target.isDirectory ? (
         <>
-          <Item label="Open to the Side" onSelect={() => openToSide(project, path)} />
+          <Item
+            label="Open to the Side"
+            icon={SplitView}
+            onSelect={() => openToSide(project, path)}
+          />
           <Item
             label="Open With Default App"
+            icon={ExternalLink}
             onSelect={() => void window.runova.shell.openPath(path)}
           />
         </>
@@ -133,11 +167,13 @@ export function ExplorerMenu({
         <>
           <Item
             label={revealLabel()}
+            icon={FolderOpen}
             command="reveal"
             onSelect={() => revealInOs(project, path ?? root)}
           />
           <Item
             label="Open in Integrated Terminal"
+            icon={TerminalSquare}
             onSelect={() => openInTerminal(project, path ?? root, target.isDirectory || isRoot)}
           />
           <ContextMenuSeparator />
@@ -146,26 +182,39 @@ export function ExplorerMenu({
 
       {!isRoot ? (
         <>
-          <Item label="Cut" command="cut" onSelect={() => copyToClipboard(project, paths, 'cut')} />
+          <Item
+            label="Cut"
+            icon={Scissors}
+            command="cut"
+            onSelect={() => copyToClipboard(project, paths, 'cut')}
+          />
           <Item
             label="Copy"
+            icon={Copy}
             command="copy"
             onSelect={() => copyToClipboard(project, paths, 'copy')}
           />
         </>
       ) : null}
       {!multi ? (
-        <Item label="Paste" command="paste" onSelect={() => void pasteInto(project, folder)} />
+        <Item
+          label="Paste"
+          icon={Paste}
+          command="paste"
+          onSelect={() => void pasteInto(project, folder)}
+        />
       ) : null}
       <ContextMenuSeparator />
 
       <Item
         label="Copy Path"
+        icon={Link}
         command="copyPath"
         onSelect={() => copyPaths(project, paths, false)}
       />
       <Item
         label="Copy Relative Path"
+        icon={Route}
         command="copyRelativePath"
         onSelect={() => copyPaths(project, paths, true)}
       />
@@ -176,18 +225,24 @@ export function ExplorerMenu({
           {multi || target.isDirectory ? (
             <Item
               label="Add to .gitignore"
+              icon={EyeOff}
               onSelect={() => void addToGitignore(project, paths, 'path')}
             />
           ) : (
             <ContextMenuSub>
-              <ContextMenuSubTrigger>Add to .gitignore</ContextMenuSubTrigger>
+              <ContextMenuSubTrigger>
+                <EyeOff className="text-muted-foreground" />
+                Add to .gitignore
+              </ContextMenuSubTrigger>
               <ContextMenuSubContent className="min-w-[11rem]">
                 <Item
                   label="This file"
+                  icon={FileIcon}
                   onSelect={() => void addToGitignore(project, paths, 'path')}
                 />
                 <Item
                   label={extension ? `All *${extension} files` : 'All files with this extension'}
+                  icon={FileCode}
                   disabled={!extension}
                   onSelect={() => void addToGitignore(project, paths, 'extension')}
                 />
@@ -199,12 +254,19 @@ export function ExplorerMenu({
 
       <ContextMenuSeparator />
       {isRoot ? (
-        <Item label="Collapse Folders" onSelect={() => collapseAll(project.id)} />
+        <Item
+          label="Collapse Folders"
+          icon={CollapseAll}
+          onSelect={() => collapseAll(project.id)}
+        />
       ) : (
         <>
-          {!multi ? <Item label="Rename…" command="rename" onSelect={rename} /> : null}
+          {!multi ? (
+            <Item label="Rename…" icon={Pencil} command="rename" onSelect={rename} />
+          ) : null}
           <Item
             label="Delete"
+            icon={Trash2}
             command="delete"
             tone="danger"
             onSelect={later(() => void deleteEntries(project, paths, { permanent: false }))}

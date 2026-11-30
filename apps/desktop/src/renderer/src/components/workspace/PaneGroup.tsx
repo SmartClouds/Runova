@@ -6,6 +6,8 @@ import { CliLogo } from '@/components/cliLogos';
 import {
   ArrowLeft,
   ArrowRight,
+  Ban,
+  Clock,
   CodeCompare,
   Compress,
   Expand,
@@ -14,10 +16,12 @@ import {
   Globe,
   ImageIcon,
   MessageSquare,
+  Pencil,
   Plus,
   RefreshCw,
   SplitView,
   TerminalSquare,
+  Wifi,
   X,
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -589,6 +593,7 @@ function PaneTab({
             renameRequested.current = true;
           }}
         >
+          <Pencil className="text-muted-foreground" />
           Rename
         </ContextMenuItem>
         {tab.cliId ? (
@@ -601,8 +606,12 @@ function PaneTab({
                 if (mode === 'cli' || mode === 'chat') setViewMode(projectId, tab.id, mode);
               }}
             >
-              <ContextMenuRadioItem value="cli">CLI</ContextMenuRadioItem>
+              <ContextMenuRadioItem value="cli">
+                <TerminalSquare className="text-muted-foreground" />
+                CLI
+              </ContextMenuRadioItem>
               <ContextMenuRadioItem value="chat" disabled={!canShowChat(tab)}>
+                <MessageSquare className="text-muted-foreground" />
                 Chat
               </ContextMenuRadioItem>
             </ContextMenuRadioGroup>
@@ -624,6 +633,7 @@ function PaneTab({
                 setAutoContinue(projectId, tab.id, { afterLimitReset: checked })
               }
             >
+              <Clock className="text-muted-foreground" />
               After the usage limit resets
             </ContextMenuCheckboxItem>
             <ContextMenuCheckboxItem
@@ -633,6 +643,7 @@ function PaneTab({
                 setAutoContinue(projectId, tab.id, { afterNetworkError: checked })
               }
             >
+              <Wifi className="text-muted-foreground" />
               After a network error
             </ContextMenuCheckboxItem>
             {autoContinuePending ? (
@@ -643,6 +654,7 @@ function PaneTab({
                 <ContextMenuItem
                   onSelect={() => void window.runova.agents.cancelAutoContinue(tab.id)}
                 >
+                  <Ban className="text-muted-foreground" />
                   Cancel scheduled continue
                 </ContextMenuItem>
               </>
@@ -651,6 +663,7 @@ function PaneTab({
         ) : null}
         <ContextMenuSeparator />
         <ContextMenuItem tone="danger" onSelect={onClose}>
+          <X />
           Close
         </ContextMenuItem>
       </ContextMenuContent>

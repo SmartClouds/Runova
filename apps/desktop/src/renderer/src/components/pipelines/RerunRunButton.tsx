@@ -2,7 +2,7 @@ import type { GithubWorkflowRunInfo } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronDown, RotateCw, Spinner } from '@/components/icons';
+import { ChevronDown, CircleX, Layers, RotateCw, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -11,8 +11,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/lib/queryKeys';
+import { cn } from '@/lib/utils';
 import { RerunConfirmDialog, RERUN_SCOPES as SCOPES } from './RerunConfirmDialog';
 import type { RerunScope } from './rerunPlan';
+
+/** The picture beside each choice in the menu: the whole stack of jobs, or just the ones that broke. */
+const CHOICE_ICONS: Record<RerunScope, { icon: React.JSX.Element; tile: string }> = {
+  all: { icon: <Layers />, tile: 'bg-primary/12 text-primary' },
+  failed: { icon: <CircleX />, tile: 'bg-destructive/12 text-destructive' },
+};
 
 /** GitHub shows the new attempt within a few seconds, so look again soon rather than on the 30s tick. */
 const START_POLL_MS = 3_000;
@@ -143,10 +150,19 @@ export function RerunRunButton({
             <ChevronDown />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" collisionPadding={8} className="w-[17rem]">
+        <DropdownMenuContent align="start" collisionPadding={8} className="w-[19.5rem]">
           {(['all', 'failed'] as const).map((choice) => (
             <DropdownMenuItem key={choice} onSelect={() => ask(choice)}>
-              <span className="flex flex-col">
+              <span
+                aria-hidden
+                className={cn(
+                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-md [&_svg]:size-3.5',
+                  CHOICE_ICONS[choice].tile,
+                )}
+              >
+                {CHOICE_ICONS[choice].icon}
+              </span>
+              <span className="flex min-w-0 flex-col">
                 <span className="text-[13px] font-medium">{SCOPES[choice].label}</span>
                 <span className="text-[11px] text-muted-foreground">{SCOPES[choice].hint}</span>
               </span>
