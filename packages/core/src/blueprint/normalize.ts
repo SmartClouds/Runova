@@ -120,10 +120,16 @@ export function normalizeBlueprintRelay(value: unknown): BlueprintRelaySetting {
     Number.isInteger(budget) &&
     budget >= RELAY_BUDGET_MIN &&
     budget <= RELAY_BUDGET_MAX;
-  return {
+  const relay: BlueprintRelaySetting = {
     enabled: rec.enabled === true,
     budgetTokens: usable ? budget : DEFAULT_RELAY_BUDGET,
   };
+  // The over-budget options (E120) and the plan mode (E121) are optional, but once the user has
+  // picked them they have to survive every read, or the picker snaps back to its default.
+  if (typeof rec.keepRolling === 'boolean') relay.keepRolling = rec.keepRolling;
+  if (typeof rec.runPastBudget === 'boolean') relay.runPastBudget = rec.runPastBudget;
+  if (rec.mode === 'fit' || rec.mode === 'plan') relay.mode = rec.mode;
+  return relay;
 }
 
 /**

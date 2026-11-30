@@ -261,6 +261,48 @@ describe('withBlueprintDefaults', () => {
     ).toEqual({ enabled: true, budgetTokens: 200_000 });
   });
 
+  it('keeps the plan mode and the over-budget options the user picked', () => {
+    expect(
+      withBlueprintDefaults(
+        asBlueprint({
+          relay: {
+            enabled: true,
+            budgetTokens: 200_000,
+            mode: 'plan',
+            keepRolling: true,
+            runPastBudget: false,
+          },
+        }),
+      ).relay,
+    ).toEqual({
+      enabled: true,
+      budgetTokens: 200_000,
+      mode: 'plan',
+      keepRolling: true,
+      runPastBudget: false,
+    });
+    expect(
+      withBlueprintDefaults(
+        asBlueprint({ relay: { enabled: true, budgetTokens: 200_000, mode: 'fit' } }),
+      ).relay?.mode,
+    ).toBe('fit');
+  });
+
+  it('drops a plan mode or over-budget option it does not know', () => {
+    const relay = withBlueprintDefaults(
+      asBlueprint({
+        relay: {
+          enabled: true,
+          budgetTokens: 200_000,
+          mode: 'everything',
+          keepRolling: 'yes',
+          runPastBudget: 1,
+        },
+      }),
+    ).relay;
+    expect(relay).toStrictEqual({ enabled: true, budgetTokens: 200_000 });
+  });
+
   it('dates a record with no timestamps from one moment, not two', () => {
     const blueprint = withBlueprintDefaults(asBlueprint({}));
     expect(blueprint.updatedAt).toBe(blueprint.createdAt);

@@ -54,6 +54,22 @@ describe('blueprints:setRelay', () => {
     ).rejects.toThrow();
   });
 
+  it('keeps the plan mode and over-budget options on every later read', async () => {
+    await register();
+    const relay = {
+      enabled: true,
+      budgetTokens: 200_000,
+      mode: 'plan',
+      keepRolling: true,
+      runPastBudget: true,
+    };
+    await invoke<ProjectBlueprint>(IPC.blueprints.setRelay, 'p1', relay);
+    // Generating writes the final prompt, which reads the blueprint back and saves it again.
+    await invoke<ProjectBlueprint>(IPC.blueprints.setFinalPrompt, 'p1', '# Plan');
+    const again = await invoke<ProjectBlueprint>(IPC.blueprints.get, 'p1');
+    expect(again.relay).toEqual(relay);
+  });
+
   it('refuses a value that is not a Relay setting', async () => {
     await register();
     await expect(
