@@ -22,6 +22,7 @@ import type {
   GitStatus,
   GitTagInfo,
   SkillUpdateInfo,
+  VersionFileChange,
 } from '@shared/apiTypes';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -118,11 +119,7 @@ import { SecurityTab } from '@/components/projects/security/SecurityTab';
 import { ProjectUsageTab } from '@/components/projects/usage/ProjectUsageTab';
 import { useProjectDeployBadge } from '@/components/projects/useProjectDeployBadge';
 import { useProjectRun } from '@/components/projects/useProjectRun';
-import {
-  fileDecision,
-  VersionChangeReview,
-  type VersionReviews,
-} from '@/components/projects/VersionChangeReview';
+import { VersionChangeReview } from '@/components/projects/VersionChangeReview';
 import { LinkWordPressDialog } from '@/components/projects/wordpress/LinkWordPressDialog';
 import { useUnlinkWordPressProject } from '@/components/projects/wordpress/useUnlinkWordPressProject';
 import { WordPressProjectSection } from '@/components/projects/wordpress/WordPressProjectSection';
@@ -174,6 +171,13 @@ import { sanitizeCommitMessage, splitGitPath } from '@/lib/git';
 import { rememberable, restoreTarget } from '@/lib/projectDetailTab';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import {
+  fileDecision,
+  onDiskMatches,
+  revertAll,
+  type VersionReviews,
+  writeVersionReview,
+} from '@/lib/versionReview';
 import { useApplyVersionLogStore } from '@/stores/applyVersionLogStore';
 import { confirmDialog } from '@/stores/confirmStore';
 import { usePageHeader } from '@/stores/pageHeaderStore';
@@ -185,6 +189,7 @@ import {
   type ReleaseChannel,
   useVersionDialogStore,
 } from '@/stores/versionDialogStore';
+import { EMPTY_RUN_REVIEW, useVersionReviewStore } from '@/stores/versionReviewStore';
 
 /**
  * The route element. The page is unmounted whenever the user leaves it, so this keeps what they
@@ -2989,6 +2994,28 @@ function GitTab({
   );
 }
 
+/** How the review's commit button ended: `stage` says whether a revert or the commit failed. */
+interface FinishReviewResult {
+  ok: boolean;
+  stage: 'write' | 'commit';
+  message: string;
+}
+
+/** The line next to the review's commit button, saying what clicking it will do. */
+function finishHint(undecided: number, kept: number, toRevert: number): string {
+  if (undecided > 0) {
+    return `Keep or revert ${undecided === 1 ? 'the last file' : `the ${undecided} files left`} to commit. Nothing changes on disk until then, and tagging stays locked.`;
+  }
+  const reverts =
+    toRevert > 0
+      ? `the changes marked Revert in ${toRevert} file${toRevert === 1 ? '' : 's'} go back`
+      : '';
+  if (kept === 0) return `When you click Revert, ${reverts}. Nothing is committed.`;
+  return reverts
+    ? `When you commit, ${reverts} first. Tagging is locked until the kept files are committed.`
+    : 'Tagging is locked until the kept files are committed.';
+}
+
 /**
  * Runs the version bump in place and reports back here, rather than handing the user off
  * to a terminal. The CLI edits files with its write flags enabled, so the "Files changed"
@@ -3077,13 +3104,47 @@ function ApplyVersionDialog({
 
   // The tag lands on HEAD, so the version bump this dialog just wrote has to be committed first
   // or the tag points at a commit that still has the old version (TagVersionDialog checks).
-  // Only the files the user kept go in, so nothing else lying around the tree gets swept up.
+  // Keep and Revert are only marks until now: this writes them to disk (the reverted files go
+  // back to how they were) and then commits the kept ones, so nothing else lying around the tree
+  // gets swept up. With nothing kept, putting the reverted files back is the whole job.
   const commitMutation = useMutation({
-    mutationFn: ({ message, paths }: { message: string; paths: string[] }) =>
-      window.runova.git.commit(projectId, message, paths),
+    mutationFn: async (input: {
+      requestId: string;
+      message: string;
+      changes: VersionFileChange[];
+      reviews: VersionReviews;
+      paths: string[];
+    }): Promise<FinishReviewResult> => {
+      const { requestId } = input;
+      const written = await writeVersionReview({
+        projectId,
+        changes: input.changes,
+        reviews: input.reviews,
+        // Read fresh, not from the render: an earlier try may have written some files since.
+        disk: useVersionReviewStore.getState().runs[requestId]?.disk ?? {},
+        git: window.runova.git,
+        onWritten: (path, state) =>
+          useVersionReviewStore.getState().setDisk(requestId, path, state),
+      });
+      if (!written.ok) return { ok: false, stage: 'write', message: written.message };
+      if (input.paths.length === 0) {
+        const count = input.changes.length;
+        return {
+          ok: true,
+          stage: 'write',
+          message: `Reverted ${count} file${count === 1 ? '' : 's'}. Nothing to commit.`,
+        };
+      }
+      const result = await window.runova.git.commit(projectId, input.message, input.paths);
+      // Recorded here rather than in onSuccess so it holds even if the dialog has gone.
+      if (result.ok) useVersionReviewStore.getState().markCommitted(requestId);
+      return { ...result, stage: 'commit' };
+    },
     onSuccess: (result) => {
       if (result.ok) toast.success(result.message);
       else toast.error(result.message);
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.gitStatus(projectId) });
     },
     meta: GIT_OP_META,
@@ -3116,64 +3177,83 @@ function ApplyVersionDialog({
 
   const result = currentRun?.data;
   const changes = result?.changes ?? [];
-  // Decisions belong to one run's file list; a fresh run starts the review over.
-  const [reviews, setReviews] = useState<VersionReviews>({});
-  // Choices show before they reach disk, and a commit in between would miss them.
-  const [savingReview, setSavingReview] = useState(false);
-  useEffect(() => {
-    if (result) setReviews({});
-  }, [result]);
-  // A file with only some of its changes kept is committed as it now sits on disk.
+  // The picks belong to one run, by its requestId, so a fresh run starts the review over. They
+  // live in a store because this dialog is unmounted all the time, and a review that reset on
+  // every remount used to forget which files it had already rewritten on disk.
+  const runReview =
+    useVersionReviewStore((s) => (runRequestId ? s.runs[runRequestId] : undefined)) ??
+    EMPTY_RUN_REVIEW;
+  const setRunReviews = useVersionReviewStore((s) => s.setReviews);
+  const { reviews, disk, committed } = runReview;
+  const decisions = changes.map((change) => fileDecision(change, reviews[change.path]));
+  // A file with only some of its changes kept is committed as it sits on disk after the write.
   const keptPaths = changes
-    .filter((change) => {
-      const decision = fileDecision(change, reviews[change.path]);
-      return decision === 'keep' || decision === 'partial';
-    })
+    .filter((_, index) => decisions[index] === 'keep' || decisions[index] === 'partial')
     .map((change) => change.path);
-  const undecidedCount = changes.filter(
-    (change) => !fileDecision(change, reviews[change.path]),
+  const undecidedCount = decisions.filter((decision) => !decision).length;
+  // Files that still need a line or all of them put back before the commit.
+  const toRevertCount = changes.filter(
+    (change, index) =>
+      (decisions[index] === 'revert' || decisions[index] === 'partial') &&
+      !onDiskMatches(change, reviews[change.path], disk[change.path]),
   ).length;
-  const committed = commitMutation.isSuccess && commitMutation.data.ok;
+  // Every pick is already on disk: after a revert-only finish there is nothing left to do.
+  const allWritten = changes.every((change) =>
+    onDiskMatches(change, reviews[change.path], disk[change.path]),
+  );
   // A failed commit stays on screen until the next try. As a toast alone it was easy to miss,
   // and then "Back to tag" led straight into tagging a commit without the new version.
-  const commitError =
+  const commitError: Omit<FinishReviewResult, 'ok'> | null =
     commitMutation.isSuccess && !commitMutation.data.ok
-      ? commitMutation.data.message
+      ? commitMutation.data
       : commitMutation.isError
-        ? commitMutation.error.message
+        ? { stage: 'commit', message: commitMutation.error.message }
         : null;
+
+  function handleFinish(): void {
+    if (!tag || !runRequestId) return;
+    commitMutation.mutate({
+      requestId: runRequestId,
+      message: releaseCommitMessage(tag),
+      changes,
+      reviews,
+      paths: keptPaths,
+    });
+  }
 
   const isApplying = currentRun?.status === 'pending';
   const failed = currentRun?.status === 'error' || (result && !result.ok && !result.cancelled);
   const didNothing = !!result?.ok && changes.length === 0 && !result.committedByCli;
 
   // The run's edits still on disk and not committed. A new run would find the version already
-  // set in them and leave them out of its review, so they go back to how they were first.
+  // set in them and leave them out of its review, so they go back to how they were first. What
+  // is on disk comes from what was written, not from the picks, which are only marks.
+  const revertedAll = revertAll(changes);
   const leftover = committed
     ? []
-    : changes.filter((change) => fileDecision(change, reviews[change.path]) !== 'revert');
+    : changes.filter(
+        (change) => !onDiskMatches(change, revertedAll[change.path], disk[change.path]),
+      );
   const [undoingRun, setUndoingRun] = useState(false);
 
   async function undoLeftover(): Promise<boolean> {
+    const requestId = runRequestId;
+    if (!requestId) return true;
     try {
-      for (const change of leftover) {
-        const diskId = reviews[change.path]?.diskId;
-        const swap = await window.runova.git.swapVersionFile({
-          projectId,
-          path: change.path,
-          fromId: diskId !== undefined ? diskId : change.afterId,
-          toId: change.beforeId,
-          toRawId: change.beforeRawId,
-        });
-        if (!swap.ok) {
-          toast.error(`Could not run again: ${swap.message}`);
-          return false;
-        }
+      const undone = await writeVersionReview({
+        projectId,
+        changes: leftover,
+        reviews: revertedAll,
+        disk: useVersionReviewStore.getState().runs[requestId]?.disk ?? {},
+        git: window.runova.git,
+        onWritten: (path, state) =>
+          useVersionReviewStore.getState().setDisk(requestId, path, state),
+      });
+      if (!undone.ok) {
+        toast.error(`Could not run again: ${undone.message}`);
+        return false;
       }
       return true;
-    } catch (error) {
-      toast.error(`Could not run again: ${(error as Error).message}`);
-      return false;
     } finally {
       void queryClient.invalidateQueries({ queryKey: queryKeys.gitStatus(projectId) });
     }
@@ -3205,7 +3285,7 @@ function ApplyVersionDialog({
   // Shown after every run, not just a failed one: a run can also finish and still get it
   // wrong (a missed file, an edit in the wrong place), and the user wants a second go.
   const retryLabel = failed || result?.cancelled || didNothing ? 'Try again' : 'Run again';
-  const retryDisabled = undoingRun || savingReview || commitMutation.isPending;
+  const retryDisabled = undoingRun || commitMutation.isPending;
   const cliOutput = result?.output ? displayCliOutput(result.output) : '';
   const warningText = result?.warning ? displayCliOutput(result.warning) : '';
   const errorText = displayCliOutput(
@@ -3219,8 +3299,8 @@ function ApplyVersionDialog({
           <DialogTitle>Update version in files</DialogTitle>
           <DialogDescription>
             Setting the version to <span className="font-mono">{tag}</span> in every file of the
-            repository. Keep what belongs to this release and revert the rest, a whole file or one
-            change inside it at a time.
+            repository. Mark what belongs to this release to keep and the rest to revert, a whole
+            file or one change inside it at a time. Nothing is reverted until you commit.
           </DialogDescription>
         </DialogHeader>
 
@@ -3323,11 +3403,11 @@ function ApplyVersionDialog({
           {result && changes.length > 0 && (
             <div className="space-y-2">
               <VersionChangeReview
-                projectId={projectId}
                 changes={changes}
                 reviews={reviews}
-                onReviewsChange={setReviews}
-                onSavingChange={setSavingReview}
+                onReviewsChange={(update) => {
+                  if (runRequestId) setRunReviews(runRequestId, update);
+                }}
                 locked={committed || commitMutation.isPending}
               />
               {commitError && !commitMutation.isPending && (
@@ -3336,11 +3416,13 @@ function ApplyVersionDialog({
                   className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2.5"
                 >
                   <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
-                    <TriangleAlert className="h-3.5 w-3.5 shrink-0" /> The commit failed, so nothing
-                    was committed
+                    <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+                    {commitError.stage === 'write'
+                      ? 'A file could not be reverted, so nothing was committed'
+                      : 'The commit failed, so nothing was committed'}
                   </p>
                   <pre className="max-h-32 overflow-y-auto overscroll-contain text-[11px] break-words whitespace-pre-wrap text-muted-foreground">
-                    {commitError}
+                    {commitError.message}
                   </pre>
                 </div>
               )}
@@ -3351,7 +3433,7 @@ function ApplyVersionDialog({
                     Committed. Tagging is unlocked. Use "Back to tag" to continue.
                   </p>
                 </div>
-              ) : undecidedCount === 0 && keptPaths.length === 0 ? (
+              ) : undecidedCount === 0 && keptPaths.length === 0 && allWritten ? (
                 <div className="flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2.5">
                   <Undo className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <p className="text-xs text-muted-foreground">
@@ -3362,38 +3444,24 @@ function ApplyVersionDialog({
               ) : (
                 <div className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 sm:flex-row sm:items-center">
                   <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                    {undecidedCount > 0
-                      ? `Keep or revert ${undecidedCount === 1 ? 'the last file' : `the ${undecidedCount} files left`} to commit. Tagging stays locked until then.`
-                      : 'Tagging is locked until the kept files are committed.'}
+                    {finishHint(undecidedCount, keptPaths.length, toRevertCount)}
                   </p>
                   <SimpleTooltip
-                    label={
-                      undecidedCount > 0
-                        ? 'Review every file first.'
-                        : savingReview
-                          ? 'Saving your picks to disk…'
-                          : null
-                    }
+                    label={undecidedCount > 0 ? 'Review every file first.' : null}
                     wrapTrigger
                   >
                     <GitOpButton
                       size="sm"
-                      icon={GitCommit}
+                      icon={keptPaths.length > 0 ? GitCommit : Undo}
                       label={
                         keptPaths.length > 0
                           ? `Commit ${keptPaths.length} kept file${keptPaths.length === 1 ? '' : 's'}`
-                          : 'Commit version bump'
+                          : `Revert ${changes.length} file${changes.length === 1 ? '' : 's'}`
                       }
-                      pendingLabel="Committing…"
+                      pendingLabel={keptPaths.length > 0 ? 'Committing…' : 'Reverting…'}
                       pending={commitMutation.isPending}
-                      disabled={undecidedCount > 0 || keptPaths.length === 0 || savingReview}
-                      onClick={() =>
-                        tag &&
-                        commitMutation.mutate({
-                          message: releaseCommitMessage(tag),
-                          paths: keptPaths,
-                        })
-                      }
+                      disabled={undecidedCount > 0}
+                      onClick={handleFinish}
                     />
                   </SimpleTooltip>
                 </div>

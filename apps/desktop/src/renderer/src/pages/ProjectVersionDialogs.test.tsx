@@ -1,4 +1,5 @@
-import type { GitStatus, GitTagInfo } from '@shared/apiTypes';
+import type { GitStatus, GitTagInfo, VersionFileChange } from '@shared/apiTypes';
+import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../test/renderer/renderWithProviders';
@@ -67,9 +68,10 @@ const failedRun = { ok: false, output: '', changes: [], error: 'The CLI exited w
 
 type Bridge = Record<string, unknown>;
 
-function renderDialogs(bridge: Bridge = {}) {
+function renderDialogs(bridge: Bridge = {}, queryClient?: QueryClient) {
   return renderWithProviders(<ProjectVersionDialogs projectId="p1" open onOpenChange={vi.fn()} />, {
     bridge: { 'git.status': status, 'git.tags': tags, ...bridge },
+    queryClient,
   });
 }
 
@@ -331,6 +333,178 @@ describe('ProjectVersionDialogs', () => {
     );
     expect(applyVersion).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('group', { name: 'Decision for package.json' })).toBeTruthy();
+  });
+
+  describe('reviewing the changed files', () => {
+    // Keep and Revert used to write to disk on every click, and the picks lived in the dialog's
+    // own state. Any remount (switching Workspace projects, following the run's toast, Back to
+    // tag) threw the picks away while the files stayed reverted, so the next Revert named the
+    // wrong version as the file's current one and git refused it ("changed again after the
+    // run"). Now the picks are marks kept per run, and the commit button writes them.
+    const pkg: VersionFileChange = {
+      path: 'package.json',
+      kind: 'modified',
+      beforeId: 'a'.repeat(40),
+      afterId: 'b'.repeat(40),
+      beforeRawId: 'c'.repeat(40),
+      afterRawId: null,
+      additions: 1,
+      deletions: 1,
+      diff: '@@ -1 +1 @@\n-{ "version": "1.0.0" }\n+{ "version": "1.1.0" }',
+    };
+    const plist: VersionFileChange = {
+      path: 'app/ios/Info.plist',
+      kind: 'modified',
+      beforeId: 'd'.repeat(40),
+      afterId: 'e'.repeat(40),
+      beforeRawId: null,
+      afterRawId: 'f'.repeat(40),
+      additions: 1,
+      deletions: 1,
+      diff: '@@ -1 +1 @@\n-<string>1.0.0</string>\n+<string>1.1.0</string>',
+    };
+    const ok = { ok: true, message: 'Done.' };
+    type User = ReturnType<typeof renderDialogs>['user'];
+
+    function decision(path: string): HTMLElement {
+      return screen.getByRole('group', { name: `Decision for ${path}` });
+    }
+
+    function revertPressed(path: string): string | null {
+      return within(decision(path))
+        .getByRole('button', { name: 'Revert' })
+        .getAttribute('aria-pressed');
+    }
+
+    async function pick(user: User, path: string, choice: 'Keep' | 'Revert'): Promise<void> {
+      await user.click(within(decision(path)).getByRole('button', { name: choice }));
+    }
+
+    async function startRun(user: User): Promise<void> {
+      await user.type(await screen.findByLabelText('Version'), '1.1.0');
+      await user.click(screen.getByRole('button', { name: /Update version in files/ }));
+      await screen.findByRole('group', { name: `Decision for ${pkg.path}` });
+    }
+
+    it('only marks Keep and Revert, and writes them when the commit button is clicked', async () => {
+      const swapVersionFile = vi.fn(async () => ok);
+      const commit = vi.fn(async () => ok);
+      const { user } = renderDialogs({
+        'git.applyVersion': async () => ({ ok: true, output: '', changes: [pkg, plist] }),
+        'git.swapVersionFile': swapVersionFile,
+        'git.commit': commit,
+      });
+      await startRun(user);
+
+      // A wrong click is taken back with the other button, and none of it reaches the disk.
+      await pick(user, pkg.path, 'Keep');
+      await pick(user, pkg.path, 'Revert');
+      await pick(user, plist.path, 'Revert');
+      await pick(user, plist.path, 'Keep');
+      expect(revertPressed(pkg.path)).toBe('true');
+      expect(revertPressed(plist.path)).toBe('false');
+      expect(screen.getByText(/1 to keep · 1 to revert/)).toBeTruthy();
+      expect(screen.getByText(/the changes marked Revert in 1 file go back first/)).toBeTruthy();
+      expect(swapVersionFile).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: /Commit 1 kept file/ }));
+
+      await waitFor(() => expect(commit).toHaveBeenCalled());
+      expect(swapVersionFile).toHaveBeenCalledTimes(1);
+      expect(swapVersionFile).toHaveBeenCalledWith({
+        projectId: 'p1',
+        path: pkg.path,
+        fromId: pkg.afterId,
+        toId: pkg.beforeId,
+        toRawId: pkg.beforeRawId,
+      });
+      expect(commit).toHaveBeenCalledWith('p1', expect.any(String), [plist.path]);
+      // The revert lands before the commit, so the commit sees the tree the user asked for.
+      expect(swapVersionFile.mock.invocationCallOrder[0]).toBeLessThan(
+        commit.mock.invocationCallOrder[0],
+      );
+      expect(await screen.findByText(/Committed\. Tagging is unlocked/)).toBeTruthy();
+    });
+
+    it('reverts every file and commits nothing when nothing is kept', async () => {
+      const swapVersionFile = vi.fn(async () => ok);
+      const commit = vi.fn(async () => ok);
+      const { user } = renderDialogs({
+        'git.applyVersion': async () => ({ ok: true, output: '', changes: [pkg, plist] }),
+        'git.swapVersionFile': swapVersionFile,
+        'git.commit': commit,
+      });
+      await startRun(user);
+
+      await user.click(screen.getByRole('button', { name: /Revert the rest/ }));
+      expect(swapVersionFile).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: /Revert 2 files/ }));
+
+      expect(await screen.findByText(/Every change was reverted/)).toBeTruthy();
+      expect(swapVersionFile).toHaveBeenCalledTimes(2);
+      expect(commit).not.toHaveBeenCalled();
+    });
+
+    it('shows a revert that fails, commits nothing and keeps the picks', async () => {
+      const commit = vi.fn(async () => ok);
+      const { user } = renderDialogs({
+        'git.applyVersion': async () => ({ ok: true, output: '', changes: [pkg, plist] }),
+        'git.swapVersionFile': async () => ({
+          ok: false,
+          message: 'package.json changed again after the run, so it was left as it is.',
+        }),
+        'git.commit': commit,
+      });
+      await startRun(user);
+
+      await pick(user, pkg.path, 'Revert');
+      await pick(user, plist.path, 'Keep');
+      await user.click(screen.getByRole('button', { name: /Commit 1 kept file/ }));
+
+      expect(await screen.findByText(/A file could not be reverted/)).toBeTruthy();
+      expect(screen.getByText(/changed again after the run/)).toBeTruthy();
+      expect(commit).not.toHaveBeenCalled();
+      expect(revertPressed(pkg.path)).toBe('true');
+    });
+
+    it('keeps the picks and what was written through a remount', async () => {
+      const swapVersionFile = vi.fn(async () => ok);
+      const bridge = {
+        'git.applyVersion': async () => ({ ok: true, output: '', changes: [pkg, plist] }),
+        'git.swapVersionFile': swapVersionFile,
+        'git.commit': async () => ({ ok: false, message: 'index.lock exists' }),
+      };
+      const first = renderDialogs(bridge);
+      await startRun(first.user);
+
+      // The revert lands, then the commit fails, so package.json is back to its old self.
+      await pick(first.user, pkg.path, 'Revert');
+      await pick(first.user, plist.path, 'Keep');
+      await first.user.click(screen.getByRole('button', { name: /Commit 1 kept file/ }));
+      expect(await screen.findByText(/The commit failed/)).toBeTruthy();
+      expect(swapVersionFile).toHaveBeenCalledTimes(1);
+      first.unmount();
+
+      const second = renderDialogs(bridge, first.queryClient);
+      await screen.findByRole('group', { name: `Decision for ${pkg.path}` });
+      expect(revertPressed(pkg.path)).toBe('true');
+
+      // Running again only puts back what still holds the run's result. package.json is
+      // already reverted, and swapping it again from the run's version is what git refused.
+      await second.user.click(screen.getByRole('button', { name: /Run again/ }));
+      await waitFor(() => expect(useConfirmStore.getState().open).toBe(true));
+      expect(useConfirmStore.getState().items).toEqual([{ name: plist.path }]);
+      resolveConfirm(true);
+
+      await waitFor(() => expect(swapVersionFile).toHaveBeenCalledTimes(2));
+      expect(swapVersionFile).toHaveBeenLastCalledWith({
+        projectId: 'p1',
+        path: plist.path,
+        fromId: plist.afterId,
+        toId: plist.beforeId,
+        toRawId: plist.beforeRawId,
+      });
+    });
   });
 
   it('refreshes the commit lists after creating a tag, since HEAD does not move', async () => {

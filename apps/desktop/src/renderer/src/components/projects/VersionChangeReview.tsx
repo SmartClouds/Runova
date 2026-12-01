@@ -1,59 +1,18 @@
 import type { VersionFileChange, VersionHunk, VersionLineEdit } from '@shared/apiTypes';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { Check, ChevronDown, Spinner, Undo } from '@/components/icons';
+import { useRef, useState } from 'react';
+import { Check, ChevronDown, Undo } from '@/components/icons';
 import { SEGMENT_TRACK } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-
-/** What the user said about one changed file, or one changed line inside it. */
-export type VersionFileDecision = 'keep' | 'revert';
-
-type Choices = (VersionFileDecision | undefined)[];
-
-/**
- * The review of one changed file. `choices` has an entry per changed line for a file split
- * into lines, or a single entry for a file reviewed whole; a missing entry is still to review,
- * and its edit stays on disk until then. `diskId` is the blob the file holds now, once a revert
- * has moved it off the run's result.
- */
-export interface VersionFileReview {
-  choices: Choices;
-  diskId?: string | null;
-}
-
-export type VersionReviews = Record<string, VersionFileReview>;
-
-/** A file reviewed whole counts as one change. */
-function choiceCount(change: VersionFileChange): number {
-  return change.hunks?.reduce((sum, hunk) => sum + hunk.edits.length, 0) ?? 1;
-}
-
-function choicesOf(change: VersionFileChange, review: VersionFileReview | undefined): Choices {
-  return Array.from({ length: choiceCount(change) }, (_, index) => review?.choices[index]);
-}
-
-/** The single choice a run of lines shares, or undefined when they differ or some are open. */
-function sharedChoice(choices: Choices): VersionFileDecision | undefined {
-  const first = choices[0];
-  return choices.every((choice) => choice === first) ? first : undefined;
-}
-
-/**
- * Where a file stands: undefined while any of its lines is undecided, and 'partial' once some
- * are kept and the rest reverted. Keep and partial files both go into the commit.
- */
-export function fileDecision(
-  change: VersionFileChange,
-  review: VersionFileReview | undefined,
-): VersionFileDecision | 'partial' | undefined {
-  const choices = choicesOf(change, review);
-  if (choices.some((choice) => !choice)) return undefined;
-  return sharedChoice(choices) ?? 'partial';
-}
+import {
+  type Choices,
+  choicesOf,
+  fileDecision,
+  sharedChoice,
+  type VersionFileDecision,
+  type VersionReviews,
+} from '@/lib/versionReview';
 
 /** Diffs this short open on their own; anything longer waits for a click. */
 const AUTO_EXPAND_LINES = 40;
@@ -119,14 +78,12 @@ function ChoiceButtons({
   choice,
   label,
   disabled,
-  busy,
   small,
   onChoose,
 }: {
   choice: VersionFileDecision | undefined;
   label: string;
   disabled: boolean;
-  busy?: boolean;
   small?: boolean;
   onChoose: (next: VersionFileDecision) => void;
 }): React.JSX.Element {
@@ -153,7 +110,7 @@ function ChoiceButtons({
         )}
       >
         <Check className={iconClass} />
-        {choice === 'keep' ? 'Kept' : 'Keep'}
+        Keep
       </button>
       <button
         type="button"
@@ -167,12 +124,8 @@ function ChoiceButtons({
             : idleClass,
         )}
       >
-        {busy ? (
-          <Spinner className={cn(iconClass, 'animate-spin')} />
-        ) : (
-          <Undo className={iconClass} />
-        )}
-        {choice === 'revert' ? 'Reverted' : 'Revert'}
+        <Undo className={iconClass} />
+        Revert
       </button>
     </div>
   );
@@ -498,46 +451,28 @@ function LineReview({
   );
 }
 
-/** The revert set a list of choices puts on disk, as a comparable key. */
-function revertKey(choices: Choices): string {
-  return choices.flatMap((choice, index) => (choice === 'revert' ? [index] : [])).join();
-}
-
-interface DiskState {
-  /** The blob on disk, or undefined while it is still the run's result. */
-  id: string | null | undefined;
-  choices: Choices;
-}
-
 /**
  * The version bump's edits, one file at a time, each with its diff and a Keep or Revert
  * choice. The CLI is free to edit anything (and other tools can write during the run), so the
  * user decides which files belong to the release instead of the app guessing up front. A file
  * can also be picked apart line by line, keeping some lines and reverting the others.
  *
- * A choice shows straight away and is written to disk behind it, one write per file at a time,
- * so clicking through lines quickly never waits on git. Revert can be taken back with Keep,
- * since both versions of the file are held in git's object store.
+ * A choice here is only a mark. Nothing touches the disk until the dialog's commit button
+ * writes the whole review in one go (see writeVersionReview), so a wrong click is undone by
+ * clicking the other button and never has to be put right by hand.
  */
 export function VersionChangeReview({
-  projectId,
   changes,
   reviews,
   onReviewsChange,
-  onSavingChange,
   locked,
 }: {
-  projectId: string;
   changes: VersionFileChange[];
   reviews: VersionReviews;
   onReviewsChange: (update: (prev: VersionReviews) => VersionReviews) => void;
-  /** True while choices are still being written to disk, when committing would miss them. */
-  onSavingChange?: (saving: boolean) => void;
-  /** Set once the kept files are committed, when changing a decision no longer means anything. */
+  /** Set while the review is written and once it is committed, when picks can't change. */
   locked: boolean;
 }): React.JSX.Element {
-  const queryClient = useQueryClient();
-  const [savingPaths, setSavingPaths] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -547,40 +482,11 @@ export function VersionChangeReview({
       ),
   );
 
-  // What each file holds on disk, what the user last asked for, and the queue of writes that
-  // turns one into the other. All per path, and all about this run's files only.
-  const disk = useRef(new Map<string, DiskState>());
-  const wanted = useRef(new Map<string, Choices>());
-  const queues = useRef(new Map<string, Promise<void>>());
-  const pending = useRef(new Map<string, number>());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new file list is a new run.
-  useEffect(() => {
-    disk.current.clear();
-    wanted.current.clear();
-  }, [changes]);
-
-  useEffect(() => {
-    onSavingChange?.(savingPaths.size > 0);
-  }, [savingPaths, onSavingChange]);
-
   const decisions = changes.map((change) => fileDecision(change, reviews[change.path]));
   const undecided = changes.filter((_, index) => !decisions[index]);
   const keptCount = decisions.filter((decision) => decision === 'keep').length;
   const partialCount = decisions.filter((decision) => decision === 'partial').length;
   const revertedCount = decisions.filter((decision) => decision === 'revert').length;
-
-  function trackSaving(path: string, delta: number): void {
-    const count = (pending.current.get(path) ?? 0) + delta;
-    if (count > 0) pending.current.set(path, count);
-    else pending.current.delete(path);
-    setSavingPaths((prev) => {
-      if (prev.has(path) === count > 0) return prev;
-      const next = new Set(prev);
-      if (count > 0) next.add(path);
-      else next.delete(path);
-      return next;
-    });
-  }
 
   function toggleExpanded(path: string): void {
     setExpanded((prev) => {
@@ -591,103 +497,16 @@ export function VersionChangeReview({
     });
   }
 
-  /**
-   * Brings the file on disk in line with the latest choices asked for. Only lines moving in or
-   * out of "revert" touch the file; keeping an undecided line is a mark, since its edit is
-   * already there. On failure the choices fall back to what the file really holds.
-   */
-  async function flush(change: VersionFileChange): Promise<void> {
-    const { path } = change;
-    const target = wanted.current.get(path);
-    const state = disk.current.get(path);
-    if (!target || !state) return;
-    if (revertKey(target) === revertKey(state.choices)) {
-      disk.current.set(path, { ...state, choices: target });
-      return;
-    }
-
-    const fromId = state.id !== undefined ? state.id : change.afterId;
-    const reverted = target.flatMap((choice, index) => (choice === 'revert' ? [index] : []));
-    let failure: string | null = null;
-    let diskId: string | null | undefined;
-    try {
-      if (change.hunks && change.beforeId && change.afterId && fromId) {
-        const result = await window.runova.git.writeVersionHunks({
-          projectId,
-          path,
-          fromId,
-          beforeId: change.beforeId,
-          afterId: change.afterId,
-          beforeRawId: change.beforeRawId,
-          afterRawId: change.afterRawId,
-          revertEdits: reverted,
-        });
-        if (result.ok && result.id) diskId = result.id;
-        else failure = result.message;
-      } else {
-        const toRevert = reverted.length > 0;
-        const result = await window.runova.git.swapVersionFile({
-          projectId,
-          path,
-          fromId,
-          toId: toRevert ? change.beforeId : change.afterId,
-          toRawId: toRevert ? change.beforeRawId : change.afterRawId,
-        });
-        if (result.ok) diskId = toRevert ? change.beforeId : change.afterId;
-        else failure = result.message;
-      }
-    } catch (error) {
-      failure = (error as Error).message;
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.gitStatus(projectId) });
-    }
-
-    if (failure !== null) {
-      toast.error(failure);
-      wanted.current.set(path, state.choices);
-      onReviewsChange((prev) => ({
-        ...prev,
-        [path]: { choices: state.choices, diskId: state.id },
-      }));
-      return;
-    }
-    disk.current.set(path, { id: diskId, choices: target });
+  /** Builds on the latest picks, so two clicks before a render both count. */
+  function updateChoices(change: VersionFileChange, update: (choices: Choices) => Choices): void {
     onReviewsChange((prev) => ({
       ...prev,
-      [path]: { choices: prev[path]?.choices ?? target, diskId },
+      [change.path]: { choices: update(choicesOf(change, prev[change.path])) },
     }));
-  }
-
-  function setChoices(change: VersionFileChange, next: Choices): void {
-    const { path } = change;
-    if (!disk.current.has(path)) {
-      const review = reviews[path];
-      disk.current.set(path, { id: review?.diskId, choices: choicesOf(change, review) });
-    }
-    wanted.current.set(path, next);
-    onReviewsChange((prev) => ({
-      ...prev,
-      [path]: { ...prev[path], choices: next },
-    }));
-
-    trackSaving(path, 1);
-    const queued = (queues.current.get(path) ?? Promise.resolve())
-      .then(() => flush(change))
-      .finally(() => trackSaving(path, -1));
-    queues.current.set(path, queued);
-  }
-
-  /** The choices to build on: the latest asked for, which may not have reached the render yet. */
-  function latestChoices(change: VersionFileChange): Choices {
-    const asked = wanted.current.get(change.path);
-    return asked ? [...asked] : choicesOf(change, reviews[change.path]);
   }
 
   function chooseFile(change: VersionFileChange, next: VersionFileDecision): void {
-    setChoices(
-      change,
-      choicesOf(change, undefined).map(() => next),
-    );
+    updateChoices(change, (choices) => choices.map(() => next));
   }
 
   function chooseLines(
@@ -696,18 +515,15 @@ export function VersionChangeReview({
     to: number,
     next: VersionFileDecision,
   ): void {
-    const choices = latestChoices(change);
-    for (let index = from; index < to; index += 1) choices[index] = next;
-    setChoices(change, choices);
+    updateChoices(change, (choices) =>
+      choices.map((choice, index) => (index >= from && index < to ? next : choice)),
+    );
   }
 
   /** Settles every change still waiting for review, leaving the ones already decided alone. */
   function chooseRest(next: VersionFileDecision): void {
     for (const change of undecided) {
-      setChoices(
-        change,
-        latestChoices(change).map((choice) => choice ?? next),
-      );
+      updateChoices(change, (choices) => choices.map((choice) => choice ?? next));
     }
   }
 
@@ -718,8 +534,8 @@ export function VersionChangeReview({
           Review changes ({changes.length})
           <span className="font-normal">
             {' · '}
-            {keptCount} kept
-            {partialCount > 0 ? ` · ${partialCount} partly kept` : ''} · {revertedCount} reverted
+            {keptCount} to keep
+            {partialCount > 0 ? ` · ${partialCount} partly kept` : ''} · {revertedCount} to revert
             {undecided.length > 0 ? ` · ${undecided.length} to review` : ''}
           </span>
         </p>
@@ -747,7 +563,6 @@ export function VersionChangeReview({
           const { dir, name } = splitPath(change.path);
           const decision = decisions[changeIndex];
           const choices = choicesOf(change, reviews[change.path]);
-          const saving = savingPaths.has(change.path);
           const open = expanded.has(change.path);
           const badge = KIND_BADGE[change.kind];
           const hunks = change.hunks;
@@ -842,7 +657,6 @@ export function VersionChangeReview({
                   choice={decision === 'partial' ? undefined : decision}
                   label={`Decision for ${change.path}`}
                   disabled={locked}
-                  busy={saving}
                   onChoose={(next) => chooseFile(change, next)}
                 />
               </div>
