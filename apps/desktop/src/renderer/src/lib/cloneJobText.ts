@@ -6,12 +6,6 @@ import type { CloneJob } from '@shared/apiTypes';
  * toasts so a clone is called the same thing everywhere it shows up.
  */
 
-/**
- * Where main's progress moves from one git phase to the next (GitHub preparing, downloading,
- * unpacking, writing files). The bar draws a faint notch at each, so it shows which step is on.
- */
-export const PHASE_MARKS = [10, 75, 92] as const;
-
 export function clonePhaseLabel(job: CloneJob): string {
   switch (job.status) {
     case 'succeeded':

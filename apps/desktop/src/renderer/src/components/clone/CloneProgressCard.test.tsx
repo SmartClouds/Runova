@@ -37,6 +37,12 @@ describe('CloneProgressCard', () => {
     expect(bar).toHaveAttribute('aria-valuetext', 'Downloading, 58%');
   });
 
+  it('draws the bar of a running clone unbroken, with no lines across it', () => {
+    renderWithProviders(<CloneProgressCard job={job({ percent: 31 })} variant="compact" />);
+
+    expect(screen.getByRole('progressbar').querySelector('[data-mark]')).toBeNull();
+  });
+
   it('stops a running clone', async () => {
     const { user, bridge } = renderWithProviders(
       <CloneProgressCard job={job()} variant="compact" />,

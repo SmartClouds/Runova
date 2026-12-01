@@ -1,6 +1,6 @@
 import type { CloneJob } from '@shared/apiTypes';
 import { describe, expect, it } from 'vitest';
-import { cloneHeadline, clonePhaseLabel, cloneTransferText, PHASE_MARKS } from './cloneJobText';
+import { cloneHeadline, clonePhaseLabel, cloneTransferText } from './cloneJobText';
 
 function job(overrides: Partial<CloneJob> = {}): CloneJob {
   return {
@@ -60,11 +60,5 @@ describe('cloneHeadline', () => {
     expect(cloneHeadline(job({ status: 'failed' }))).toBe("Couldn't clone My app");
     expect(cloneHeadline(job({ status: 'cancelled' }))).toBe('Stopped cloning My app');
     expect(cloneHeadline(job())).toBe('Cloning My app');
-  });
-});
-
-describe('PHASE_MARKS', () => {
-  it('sits where main hands one git phase to the next', () => {
-    expect(PHASE_MARKS).toEqual([10, 75, 92]);
   });
 });

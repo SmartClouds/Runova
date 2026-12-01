@@ -6,7 +6,7 @@ import { CircleCheck, CircleX, Github, RefreshCw, StopCircle, X } from '@/compon
 import { Button } from '@/components/ui/button';
 import { ProgressBar, type ProgressTone } from '@/components/ui/progress-bar';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { clonePhaseLabel, cloneTransferText, PHASE_MARKS } from '@/lib/cloneJobText';
+import { clonePhaseLabel, cloneTransferText } from '@/lib/cloneJobText';
 import { cn } from '@/lib/utils';
 import { cancelClone, dismissClone, useCloneJobsStore } from '@/stores/cloneJobsStore';
 import { runClone } from './runClone';
@@ -14,8 +14,8 @@ import { runClone } from './runClone';
 /**
  * One background clone, as a strip at the foot of a project card (`compact`) or as a card of its
  * own on the Git tab and in the status bar panel (`full`). It follows the job through every state:
- * the bar fills while git works (with notches where git moves on to its next step), turns green
- * when it is done, red with the reason when it fails, and grey when the user stopped it.
+ * the bar fills while git works, turns green when it is done, red with the reason when it fails,
+ * and grey when the user stopped it.
  */
 
 const TONE: Record<CloneJob['status'], ProgressTone> = {
@@ -127,7 +127,6 @@ export function CloneProgressCard({
       valueText={running ? `${phase}, ${percent}%` : phase}
       tone={TONE[job.status]}
       size={variant === 'full' ? 'md' : 'sm'}
-      marks={running ? PHASE_MARKS : undefined}
       live={running}
     />
   );
