@@ -187,9 +187,15 @@
   },
   {
     "name": "relay",
-    "route": "/projects/ee282ee1-8f6e-462f-8da1-9798ef59eae4",
+    "route": "/projects/9094e5c3-d419-41ed-828d-a2f3d3ef0116",
     "theme": "dark",
-    "alt": "The Relay board for the admin portal's wholesale work: tasks move from To do through In progress and Testing to Done as agent sessions pick them up."
+    "alt": "The Relay board for the admin portal's wholesale work, with Overview, List, Roadmap and Records beside it: tasks move from To do through In progress and Testing to Done as agent sessions pick them up."
+  },
+  {
+    "name": "relay-questions",
+    "route": "/prompt-builder",
+    "theme": "dark",
+    "alt": "Split into tasks on the Prompt Builder: before it plans the standing-order pause for the admin portal, Claude Code asks whether invoices stop too and who may pause an order, with suggested answers to pick."
   },
   {
     "name": "usage",

@@ -3,7 +3,7 @@ title: Runova on your phone
 category: Connect
 order: 14
 summary: The Runova app for Android and iOS reaches your computers from anywhere. Follow and answer agents, commit, deploy, watch traffic and monitors, send files and open the Vault, with everything running on your computer.
-keywords: phone, mobile, android, ios, app, sign in, passkey, google, apple, microsoft, qr code, approve phone, trusted phones, notifications, inbox, app lock, passcode, biometrics, face id, fingerprint, manage, scopes, forget phone
+keywords: phone, mobile, android, ios, app, sign in, passkey, google, apple, microsoft, qr code, approve phone, trusted phones, notifications, inbox, app lock, passcode, biometrics, face id, fingerprint, manage, scopes, forget phone, pipelines, pipeline badges, all projects, spend chart, daily cost
 ---
 
 The Runova app for Android and iOS is a remote for your computers. The work still happens on the computer: the phone shows what is going on there and sends what you ask for, over the same encrypted link as [Runova Anywhere](remote-anywhere.md). The apps are coming to Google Play and the App Store.
@@ -36,9 +36,9 @@ Change these later, or click **Forget** to remove the phone, in **Remote**, **An
 
 - **Agents and terminals**: see the CLIs running on the computer, read them live, answer them and see their processes. Pick the CLI, model and effort for a new agent, and send a prompt from the Prompt Builder.
 - **Git**: changes and diffs, stage, commit, branches, sync, tags, pull requests and the AI help from the computer.
-- **Status**: the limits for Claude, Codex and Cursor, CPU and RAM, project runs and Relay plans.
+- **Status**: the limits for Claude, Codex and Cursor, CPU and RAM, project runs and Relay plans. Open a provider for its daily cost as a chart with a scale and the daily average, and touch a day to read its cost.
 - **Deploy**: servers and what runs on them, [traffic and attacks](deploy-traffic.md#on-your-phone), and Cloudflare through the tokens saved on the computer. The phone never holds a Cloudflare token.
-- **Monitoring and pipelines**: monitors and their history (cloud monitors even while the computer is off), and CI runs, including a fix with an agent.
+- **Monitoring and pipelines**: monitors and their history (cloud monitors even while the computer is off), and CI runs, including a fix with an agent. Each project in the Projects list carries a badge for its most pressing latest run, failures first. With no project chosen, Pipelines shows every project whose code is on GitHub at once, and the **All projects** chip switches back to that view. Tap a badge or a project to open its workflows. A computer on an older Runova asks you to update it instead.
 - **Studio**: start a video from a sentence, follow the work, ask for changes and bring the finished film to the phone.
 - **Tasks**: a project's [plan and tasks](relay.md#on-your-phone): progress by milestone, what needs you, each task's spec, criteria, handoff and journal, the decisions, workarounds, risks and questions, and splitting a request into tasks or a specced plan. Change a status, tick a criterion, answer a question, redo a task with another agent, or start and pause the relay. The files stay on the computer, which commits each change.
 - **Remote**: see and control a computer's screen.

@@ -3,7 +3,7 @@ title: Relay tasks
 category: Build
 order: 15
 summary: Break work into tasks that each fit one AI session, run them one after another in fresh sessions, and carry what each session learned to the next through a handoff file.
-keywords: relay, tasks, task board, board, handoff, baton, context, context budget, 200k, session, split into tasks, split into relay tasks, revise with ai, plan first, auto mode, run relay, schedule, after a task, sdd, kanban, trello, mcp, runova_relay, finish_leg, over budget, keep handing off, run past the budget, session limit, plan mode, plan only, plan.md, milestones, decisions, workarounds, risks, questions, journal, redo, another agent, attempt, review each task, overview, list, roadmap, records, priority, milestone, new task, edit task, acceptance criteria, fix with ai, commit, git history, status.md, push, pull, duplicate id, renumber
+keywords: relay, tasks, task board, board, handoff, baton, context, context budget, 200k, session, split into tasks, split into relay tasks, revise with ai, plan first, auto mode, run relay, schedule, after a task, sdd, kanban, trello, mcp, runova_relay, finish_leg, over budget, keep handing off, run past the budget, session limit, planner questions, clarify, plan without answering, no preference, plan mode, plan only, plan.md, milestones, decisions, workarounds, risks, questions, journal, redo, another agent, attempt, review each task, overview, list, roadmap, records, priority, milestone, new task, edit task, acceptance criteria, fix with ai, commit, git history, status.md, push, pull, duplicate id, renumber
 route: /workspace
 ---
 
@@ -19,6 +19,14 @@ Tasks are Markdown files in your project, in `docs/tasks/` (or the docs folder y
 - **Split into tasks.** In the **Build Prompt** dialog or on the [Prompt Builder](prompt-builder.md) page, click **Split into tasks**. An AI planner reads your project and proposes tasks sized to the budget. You review them (leave some out, edit titles and estimates) before anything is written, then choose to add them, run them now, or start them at a time, after a task, or after a running session.
 - **Plan the rest with AI.** For a project that is already under way. Click **Plan the rest with AI** in an empty Tasks tab or board, or **Catch up** on the board's toolbar. The AI reads the code, your plans (README, roadmap, backlog, epics, status notes) and the git history, and works out what is finished, half done and left. Finished work can go on the board as done tasks (turn off **Put finished work on the board** if you only want what is left). Half-done work gets a handoff that says what exists and what comes next, so its first session carries on instead of starting over. A strip shows how the project stands before you apply anything, and a handoff a session already wrote is never replaced.
 - **Revise with AI.** On the board, **Revise with AI** compares the tasks with your docs (the docs are the source of truth) and proposes tasks to add, change, split or remove. You see every change before you apply it, and a task that is done is never touched.
+
+### When the planner asks
+
+If something in your request would change the plan and the project does not settle it, the planner asks before it plans instead of guessing (up to five questions). The dialog then says **(agent) has questions before it plans** and lists them. Click a suggested answer to put it in the box, or write your own, then click **Plan with these answers**. A question left blank goes to the planner as "No preference". If it asks again, your earlier answers are under **earlier answers** and go with every new round.
+
+**Plan without answering** makes the plan right away. The planner picks the reading it thinks fits best and says which in its summary. In **Plan only** mode it adds those assumptions to the plan's questions, and the review lists the questions the plan leaves open.
+
+While the planner waits for you, the status bar shows **Planner asks** and you get a notification, so you can close the dialog and answer later. **Revise with AI** and **Catch up** never ask.
 
 ### Planning in the background
 
@@ -102,7 +110,7 @@ Pushing stays yours. The board shows how many commits are not pushed yet and how
 
 ## On your phone
 
-With the **Tasks and plans** permission, the phone app's **Tasks** section (under **More**) shows the same plan: an overview with progress by milestone, what needs you and the run, with **Pause**, **Go on** or **Run the tasks**; every task with its spec, acceptance criteria, handoff and journal; the records; and **Split** to plan a request into tasks or a specced plan on this computer. Changes made on the phone are written and committed by this computer, as edits made here are.
+With the **Tasks and plans** permission, the phone app's **Tasks** section (under **More**) shows the same plan: an overview with progress by milestone, what needs you and the run, with **Pause**, **Go on** or **Run the tasks**; every task with its spec, acceptance criteria, handoff and journal; the records; and **Split** to plan a request into tasks or a specced plan on this computer. When the planner has questions, the phone shows them with the same suggested answers, and you can answer or plan without answering there too. Changes made on the phone are written and committed by this computer, as edits made here are.
 
 ## Redo with another agent
 

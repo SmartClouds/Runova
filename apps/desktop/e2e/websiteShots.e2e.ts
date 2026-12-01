@@ -662,6 +662,9 @@ function installFakeCli(root: string, tool: 'gh' | 'docker', answers: FakeCliAns
  * demo bin folder and the system tools a workspace needs (Node.js for the scripted CLI, git), so
  * no CLI the machine has installed shows up.
  */
+/** The file under the demo root the scripted claude reads its headless answer from. */
+const HEADLESS_ANSWER = 'headless-answer.txt';
+
 function demoEnv(root: string, sandbox: DevSetupSandbox): Record<string, string> {
   const home = join(root, 'home');
   const temp = join(root, 'tmp');
@@ -684,6 +687,8 @@ function demoEnv(root: string, sandbox: DevSetupSandbox): Record<string, string>
     RUNOVA_E2E_IP_GEO: JSON.stringify(DEMO_IP_GEO),
     // The answers of the fake gh and docker, which the Pipelines and Docker tests put on PATH.
     SHOTS_FAKE_CLI_DATA: join(root, 'fake-cli.json'),
+    // What the scripted claude answers a headless run with, while a test has written the file.
+    WEBSITE_SHOTS_ANSWER: join(root, HEADLESS_ANSWER),
     HOME: home,
     USERPROFILE: home,
     APPDATA: join(home, 'AppData', 'Roaming'),
@@ -1826,11 +1831,62 @@ test('relay', async () => {
     name: 'relay',
     route,
     theme: 'dark',
-    alt: "The Relay board for the admin portal's wholesale work: tasks move from To do through In progress and Testing to Done as agent sessions pick them up.",
+    alt: "The Relay board for the admin portal's wholesale work, with Overview, List, Roadmap and Records beside it: tasks move from To do through In progress and Testing to Done as agent sessions pick them up.",
   });
   // The board sits over every page, so it is closed before the next shot.
   await p.getByRole('button', { name: 'Close the board' }).click();
   await expect(inProgress).toBeHidden();
+});
+
+/** What the planner asks before it plans the standing-order pause, with suggested answers. */
+const PLANNER_QUESTIONS = {
+  clarify: [
+    {
+      question: 'While a standing order is paused, should its invoices stop too?',
+      options: ['Stop the invoices', 'Keep billing the cafe'],
+    },
+    {
+      question: 'Who may pause an order: the cafe itself, or only the wholesale team?',
+      options: ['The cafe', 'Only the wholesale team', 'Both'],
+    },
+  ],
+};
+
+test('relay-questions', async () => {
+  const p = page();
+  if (!drive) throw new Error('No demo drive');
+  const answerFile = join(drive.root, 'northwind', HEADLESS_ANSWER);
+  writeFileSync(answerFile, JSON.stringify(PLANNER_QUESTIONS));
+  try {
+    await openRoute(p, '/prompt-builder');
+    await p
+      .getByLabel('Your request')
+      .fill('Let a cafe pause its standing order for a few weeks and pick it up again later.');
+    await p.getByRole('button', { name: 'Split into tasks' }).click();
+    const dialog = p.getByRole('dialog', { name: 'Split into tasks' });
+    await dialog.getByRole('combobox', { name: 'Project' }).click();
+    await p.getByRole('option', { name: /admin-portal/ }).click();
+    const plan = dialog.getByRole('button', { name: 'Plan tasks' });
+    await expect(plan).toBeEnabled({ timeout: 15_000 });
+    await plan.click();
+    const questions = dialog.getByRole('region', { name: 'Questions before planning' });
+    await expect(questions.getByText(/should its invoices stop too/)).toBeVisible({
+      timeout: 30_000,
+    });
+    await questions.getByRole('button', { name: 'Stop the invoices', exact: true }).click();
+    await capture(p, secrets, {
+      name: 'relay-questions',
+      route: '/prompt-builder',
+      theme: 'dark',
+      alt: 'Split into tasks on the Prompt Builder: before it plans the standing-order pause for the admin portal, Claude Code asks whether invoices stop too and who may pause an order, with suggested answers to pick.',
+    });
+    // The plan job would stay in the status bar of every later shot, so it is dropped.
+    await dialog.getByRole('button', { name: 'Discard' }).click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    rmSync(answerFile, { force: true });
+  }
 });
 
 const DAY_MS = 86_400_000;
