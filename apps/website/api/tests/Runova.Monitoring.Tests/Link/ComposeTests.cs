@@ -137,6 +137,21 @@ public sealed partial class ComposeTests
     }
 
     [Fact]
+    public void The_gateway_link_is_plain_http_so_it_is_only_ever_on_loopback()
+    {
+        // TLS ends at nginx (or Cloudflare in front of it); the gateway's own port must never be
+        // reachable from outside the machine, and it holds no certificate of its own.
+        foreach (var file in new[] { "compose.yaml", "docker-compose.production.yaml" })
+        {
+            var gateway = Services(file)["monitoring-gateway"];
+
+            Assert.All(Published(gateway), port => Assert.StartsWith("127.0.0.1:", port, StringComparison.Ordinal));
+            Assert.NotEmpty(Published(gateway));
+            Assert.DoesNotContain(gateway, line => line.Contains("Gateway__Server", StringComparison.Ordinal) || line.Contains("/tls", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public void The_node_and_the_gateway_run_locked_down()
     {
         var node = Services("monitoring-node.compose.yaml")["node"];

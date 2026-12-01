@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Core.Identity;
 using Runova.Website.Data;
 using Runova.Website.Data.Monitoring;

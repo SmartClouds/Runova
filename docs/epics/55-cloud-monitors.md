@@ -109,8 +109,8 @@ toward the limit).
   it now just stops.
 - **Tests.** 43 rule unit tests; 28 API integration tests: the endpoints and access (15), the
   results, second opinion, alerts, retention, enforcement and rebalancing (11), the hub push, and
-  the end to end run (the API on Wolverine with PostgreSQL and RabbitMQ, the real gateway over
-  mutual TLS, a real node that enrolls and checks a health server on this machine through a
+  the end to end run (the API on Wolverine with PostgreSQL and RabbitMQ, the real gateway over its
+  link (mutual TLS then, a WebSocket with a signed challenge since E54 T13), a real node that enrolls and checks a health server on this machine through a
   down and an up). The integration tests now reference the gateway and the node and share the link
   tests' PKI, gateway harness and HTTP server; .NET 10 makes a web app's `Program` public, so the
   API's is named through an `api` alias there.

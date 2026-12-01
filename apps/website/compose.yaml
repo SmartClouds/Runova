@@ -8,9 +8,10 @@
 #     dotnet Runova.Website.Api.dll admin create-owner --email <email> --name "<display name>"
 #
 # Online monitoring (E54) is the "monitoring" profile: RabbitMQ and the Monitoring Gateway. Neither
-# RabbitMQ nor PostgreSQL ever gets a published port; only the gateway's node port is published.
-# Put the gateway's certificate in apps/website/monitoring-tls (fullchain.pem, privkey.pem), set
-# RABBITMQ_PASSWORD, and start it with:
+# RabbitMQ nor PostgreSQL ever gets a published port; only the gateway's node port is published, on
+# loopback, since the link is plain WebSocket until a proxy puts TLS in front. A node joined to this
+# stack's network (runova-website_default) reaches it with
+# NODE_GATEWAY_ADDRESS=ws://monitoring-gateway:8043. Set RABBITMQ_PASSWORD and start it with:
 #   COMPOSE_PROFILES=monitoring docker compose -f apps/website/compose.yaml up -d --build --wait
 name: runova-website
 
@@ -101,14 +102,10 @@ services:
     image: runova-website-monitoring-gateway:${VERSION:-4.5.0}
     environment:
       RabbitMq__Uri: amqp://runova:${RABBITMQ_PASSWORD:-runova}@rabbitmq:5672
-      Gateway__ServerCertificatePath: /tls/fullchain.pem
-      Gateway__ServerKeyPath: /tls/privkey.pem
       Sentry__Dsn: ${SENTRY_DSN:-}
     ports:
-      # Nodes connect here; nothing else of the stack is open to them.
-      - ${MONITORING_GATEWAY_PORT:-7443}:8043
-    volumes:
-      - ./monitoring-tls:/tls:ro
+      # Nodes connect here; nothing else of the stack is open to them. Loopback only: plain HTTP.
+      - 127.0.0.1:${MONITORING_GATEWAY_PORT:-8043}:8043
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

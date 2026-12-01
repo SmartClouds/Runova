@@ -4,28 +4,18 @@ using Runova.Monitoring.Contracts;
 
 namespace Runova.Monitoring.Tests.Link;
 
-/// <summary>Certificates for the link tests: a Node CA, node certificates good and bad, and the gateway's server certificate.</summary>
+/// <summary>Certificates for the link tests: a Node CA and node certificates good and bad, each with its key.</summary>
 public sealed class TestPki : IDisposable
 {
     private readonly ECDsa _caKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-    private readonly ECDsa _gatewayCaKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
     public TestPki()
     {
         Ca = MakeCa("CN=Test Node CA", _caKey);
-        GatewayCa = MakeCa("CN=Test Gateway CA", _gatewayCaKey);
-        Server = Issue(GatewayCa, _gatewayCaKey, "CN=localhost", ServerExtensions, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
     }
 
     /// <summary>The Node CA the gateway trusts.</summary>
     public X509Certificate2 Ca { get; }
-
-    /// <summary>The CA the gateway's server certificate chains to; nodes are told to trust it.</summary>
-    public X509Certificate2 GatewayCa { get; }
-
-    public X509Certificate2 Server { get; }
-
-    public string GatewayCaPem => GatewayCa.ExportCertificatePem();
 
     public NodeTrust Trust(IReadOnlyList<string>? revokedSerials = null, IReadOnlyList<long>? revokedNodes = null) =>
         new(Ca.RawData, revokedSerials ?? [], revokedNodes ?? []);
@@ -57,10 +47,7 @@ public sealed class TestPki : IDisposable
     public void Dispose()
     {
         Ca.Dispose();
-        GatewayCa.Dispose();
-        Server.Dispose();
         _caKey.Dispose();
-        _gatewayCaKey.Dispose();
     }
 
     private static X509Certificate2 MakeCa(string subject, ECDsa key)
@@ -85,17 +72,7 @@ public sealed class TestPki : IDisposable
         }
     }
 
-    private static void ServerExtensions(CertificateRequest request)
-    {
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
-        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], true));
-        var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName("localhost");
-        request.CertificateExtensions.Add(san.Build(true));
-    }
-
-    /// <summary>A leaf with its own key, through PKCS#12 so TLS can use the key on Windows too.</summary>
+    /// <summary>A leaf with its own key, through PKCS#12 so the key stays usable on every platform.</summary>
     private static X509Certificate2 Issue(X509Certificate2 ca, ECDsa caKey, string subject, Action<CertificateRequest> extensions, DateTimeOffset notBefore, DateTimeOffset notAfter)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

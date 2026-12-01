@@ -376,7 +376,7 @@
         "dependencies": {
           "HtmlSanitizer": "[9.2.1039, )",
           "Markdig": "[1.5.1, )",
-          "Runova.Monitoring.Core": "[4.0.0, )",
+          "Runova.Monitoring.Core": "[4.5.0, )",
           "SkiaSharp": "[4.154.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.154.0, )"
         }

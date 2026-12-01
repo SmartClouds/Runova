@@ -1,6 +1,8 @@
+using Google.Protobuf;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Api.Monitoring;
 using Runova.Website.Core.Monitoring;
 using Runova.Website.Data;
@@ -44,6 +46,7 @@ internal sealed class MonitorAssigner(
         }
 
         Dictionary<long, long> versions;
+        Dictionary<long, byte[]?> sealKeys;
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockKey})", ct);
@@ -106,6 +109,7 @@ internal sealed class MonitorAssigner(
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             versions = nodes.ToDictionary(n => n.Id, n => n.AssignmentVersion);
+            sealKeys = nodes.ToDictionary(n => n.Id, n => n.SealKey);
         }
 
         foreach (var (nodeId, (upserts, gone)) in deltas)
@@ -116,7 +120,7 @@ internal sealed class MonitorAssigner(
             }
 
             var delta = new AssignmentDelta { AssignmentVersion = version };
-            delta.Upserts.AddRange(await DefinitionsAsync(upserts, ct));
+            delta.Upserts.AddRange(await DefinitionsAsync(sealKeys.GetValueOrDefault(nodeId), upserts, ct));
             delta.Removed.AddRange(gone);
             await bus.SendAsync(nodeId, new ServerMessage { Delta = delta }, ct);
         }
@@ -124,15 +128,16 @@ internal sealed class MonitorAssigner(
 
     public async Task<IReadOnlyList<MonitorDefinition>> ForNodeAsync(long nodeId, CancellationToken ct = default)
     {
+        var sealKey = await db.MonitoringNodes.AsNoTracking().Where(n => n.Id == nodeId).Select(n => n.SealKey).SingleOrDefaultAsync(ct);
         var ids = await (from s in db.CloudMonitorStatuses
                          join m in db.CloudMonitors on s.MonitorId equals m.Id
                          where s.NodeId == nodeId && !m.Paused
                          select m.Id).ToListAsync(ct);
-        return await DefinitionsAsync(ids, ct);
+        return await DefinitionsAsync(sealKey, ids, ct);
     }
 
-    /// <summary>What a node checks with, the access key opened for it.</summary>
-    public async Task<IReadOnlyList<MonitorDefinition>> DefinitionsAsync(IReadOnlyCollection<long> ids, CancellationToken ct = default)
+    /// <summary>What a node checks with, each access key sealed to that node's <paramref name="sealKey"/>.</summary>
+    public async Task<IReadOnlyList<MonitorDefinition>> DefinitionsAsync(byte[]? sealKey, IReadOnlyCollection<long> ids, CancellationToken ct = default)
     {
         if (ids.Count == 0)
         {
@@ -140,11 +145,21 @@ internal sealed class MonitorAssigner(
         }
 
         var monitors = await db.CloudMonitors.AsNoTracking().Where(m => ids.Contains(m.Id)).OrderBy(m => m.Id).ToListAsync(ct);
-        return [.. monitors.Select(Definition)];
+        return [.. monitors.Select(m => Definition(m, sealKey))];
     }
 
-    public MonitorDefinition Definition(CloudMonitor monitor) =>
-        CloudMonitorMapper.ToDefinition(monitor, secrets.Open(monitor.SealedSecret) ?? "");
+    /// <summary>
+    /// What one node checks with. The access key is opened from the database and sealed again to
+    /// that node's seal key alone, so the gateway, nginx and Cloudflare in between only ever carry
+    /// ciphertext. A node with no seal key yet (it has not connected) gets no access key.
+    /// </summary>
+    public MonitorDefinition Definition(CloudMonitor monitor, byte[]? sealKey) =>
+        CloudMonitorMapper.ToDefinition(monitor, SealFor(monitor, sealKey));
+
+    private ByteString SealFor(CloudMonitor monitor, byte[]? sealKey) =>
+        sealKey is null || secrets.Open(monitor.SealedSecret) is not { Length: > 0 } secret
+            ? ByteString.Empty
+            : ByteString.CopyFrom(MonitorSecretSeal.Seal(sealKey, monitor.Id, secret));
 
     /// <summary>
     /// A node takes monitors while it is not drained and was heard from lately. One that just

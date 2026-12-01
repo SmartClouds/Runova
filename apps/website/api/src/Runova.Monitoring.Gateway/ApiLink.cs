@@ -1,6 +1,6 @@
 using Google.Protobuf;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Wolverine;
 
 namespace Runova.Monitoring.Gateway;

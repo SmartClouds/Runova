@@ -18,10 +18,9 @@ COPY src/Runova.Website.Data/Runova.Website.Data.csproj src/Runova.Website.Data/
 COPY src/Runova.Website.Api/Runova.Website.Api.csproj src/Runova.Website.Api/packages.lock.json src/Runova.Website.Api/
 RUN dotnet restore src/Runova.Website.Api/Runova.Website.Api.csproj --locked-mode
 
-# SYSTEM_PROTOC=1 compiles the gRPC contracts with the distribution's protoc instead of the one
-# Grpc.Tools bundles, whose linux_arm64 build crashed (exit code 139) in the arm64 VM the Website
-# CI job runs in (compose.test.yaml sets it there). The distribution has no C# gRPC plugin, so
-# Grpc.Tools' own stays. Empty, as in CD, changes nothing.
+# SYSTEM_PROTOC=1 compiles node.proto (the monitoring link's messages) with the distribution's protoc
+# instead of the one Grpc.Tools bundles, whose linux_arm64 build crashed (exit code 139) in the arm64
+# VM the Website CI job runs in (compose.test.yaml sets it there). Empty, as in CD, changes nothing.
 ARG SYSTEM_PROTOC=
 RUN if [ -n "$SYSTEM_PROTOC" ]; then \
       apt-get update -q && apt-get install -y -q --no-install-recommends protobuf-compiler \

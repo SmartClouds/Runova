@@ -2,7 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Monitoring;
 using Runova.Website.Api.Telegram;
@@ -126,7 +126,7 @@ public sealed class CloudMonitorResultsTests(PostgresFixture postgres) : IAsyncL
         Assert.Empty(await IncidentsAsync(id));
         var confirm = Assert.Single(ConfirmsTo(us));
         Assert.Equal(id, confirm.Monitor.Id);
-        Assert.Equal("s3cret-bearer-key", confirm.Monitor.Secret);
+        Assert.Equal("s3cret-bearer-key", TestNodeKeys.OpenSecret(confirm.Monitor));
         Assert.Empty(await NotificationsAsync(ownerClient));
 
         await IngestAsync(_factory, us, Result(id, "unreachable", Now.AddMinutes(5.5), confirmId: confirm.ConfirmId));
@@ -374,6 +374,6 @@ public sealed class CloudMonitorResultsTests(PostgresFixture postgres) : IAsyncL
             return await scope2.ServiceProvider.GetRequiredService<IAssignmentSource>().ForNodeAsync(us, TestContext.Current.CancellationToken);
         });
         Assert.Equal(ids.Order(), snapshot.Select(m => m.Id).Order());
-        Assert.All(snapshot, m => Assert.Equal("s3cret-bearer-key", m.Secret));
+        Assert.All(snapshot, m => Assert.Equal("s3cret-bearer-key", TestNodeKeys.OpenSecret(m)));
     }
 }

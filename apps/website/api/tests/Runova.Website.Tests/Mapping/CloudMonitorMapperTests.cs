@@ -74,16 +74,29 @@ public class CloudMonitorMapperTests
     }
 
     [Fact]
-    public void A_definition_carries_the_opened_key_and_no_mode_for_none()
+    public void A_definition_carries_the_key_sealed_for_the_node_and_no_mode_for_none()
     {
-        var definition = CloudMonitorMapper.ToDefinition(Monitor(), "token");
+        var sealedForNode = Google.Protobuf.ByteString.CopyFrom(1, 2, 3);
+        var definition = CloudMonitorMapper.ToDefinition(Monitor(), sealedForNode);
         var open = Monitor();
         open.AuthMode = CloudAuthModes.None;
 
         Assert.Equal(
-            (9L, 3L, "https://shop.example.com/health", 60, 10, "bearer", "token", true),
-            (definition.Id, definition.Version, definition.Url, definition.IntervalSec, definition.TimeoutSec, definition.AuthMode, definition.Secret, definition.AllowInsecure));
-        Assert.Equal("", CloudMonitorMapper.ToDefinition(open, "").AuthMode);
+            (9L, 3L, "https://shop.example.com/health", 60, 10, "bearer", sealedForNode, true),
+            (definition.Id, definition.Version, definition.Url, definition.IntervalSec, definition.TimeoutSec, definition.AuthMode, definition.SealedSecret, definition.AllowInsecure));
+        Assert.Equal("", CloudMonitorMapper.ToDefinition(open, Google.Protobuf.ByteString.Empty).AuthMode);
+    }
+
+    [Fact]
+    public void A_definition_never_carries_the_key_stored_for_the_monitor()
+    {
+        var monitor = Monitor();
+        monitor.SealedSecret = "stored-sealed-with-the-site-key";
+
+        var definition = CloudMonitorMapper.ToDefinition(monitor, Google.Protobuf.ByteString.Empty);
+
+        Assert.True(definition.SealedSecret.IsEmpty);
+        Assert.DoesNotContain("stored-sealed", definition.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

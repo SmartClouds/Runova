@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Api.Monitoring;
 using Runova.Website.Core.Identity;
 using Runova.Website.Data;
@@ -61,7 +61,7 @@ public sealed class NodeEventsTests(PostgresFixture postgres) : IAsyncLifetime
     private Task<MonitoringNode> NodeAsync(long id) => WithAsync((_, db) => db.MonitoringNodes.AsNoTracking().SingleAsync(n => n.Id == id));
 
     private NodeConnected Connected(long id, X509Certificate2 certificate, string gateway = "gw-1", string address = "203.0.113.7") =>
-        new(id, gateway, "1.0.0", 0, 64, address, certificate.SerialNumber, _clock.GetUtcNow());
+        new(id, gateway, "1.0.0", 0, 64, address, certificate.SerialNumber, TestNodeKeys.SealKey, _clock.GetUtcNow());
 
     [Fact]
     public async Task A_good_node_goes_online_and_gets_its_snapshot()
@@ -75,6 +75,7 @@ public sealed class NodeEventsTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("gw-1", node.GatewayId);
         Assert.Equal("203.0.113.7", node.RemoteAddress);
         Assert.Equal("1.0.0", node.SoftwareVersion);
+        Assert.Equal(TestNodeKeys.SealKey, node.SealKey);
         var (nodeId, message) = Assert.Single(_bus.Sent);
         Assert.Equal(id, nodeId);
         Assert.Equal(1, message.Snapshot.AssignmentVersion);
@@ -94,6 +95,27 @@ public sealed class NodeEventsTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(["00AB"], serials);
         Assert.Equal(NodeStatuses.Offline, (await NodeAsync(id)).Status);
         Assert.Empty(_bus.Sent);
+    }
+
+    [Fact]
+    public async Task A_seal_key_that_is_not_a_p256_key_is_closed_and_not_kept()
+    {
+        var (id, _, certificate) = await EnrolledNodeAsync();
+        using var p384 = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP384);
+        byte[][] bad = [[], "'; DROP TABLE \"MonitoringNodes\"; --"u8.ToArray(), p384.ExportSubjectPublicKeyInfo()];
+
+        foreach (var sealKey in bad)
+        {
+            var accepted = await WithAsync((events, _) => events.ConnectedAsync(Connected(id, certificate) with { SealKey = sealKey }));
+            Assert.False(accepted.Accepted);
+        }
+
+        Assert.Equal(3, _bus.Closed.Count);
+        Assert.Empty(_bus.Sent);
+        var node = await NodeAsync(id);
+        Assert.Null(node.SealKey);
+        Assert.NotEqual(NodeStatuses.Online, node.Status);
+        Assert.Equal(1, await WithAsync((_, db) => db.MonitoringNodes.CountAsync()));
     }
 
     [Fact]

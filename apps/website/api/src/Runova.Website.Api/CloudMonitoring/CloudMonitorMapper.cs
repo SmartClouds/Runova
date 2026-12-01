@@ -1,6 +1,6 @@
 using System.Globalization;
 using Riok.Mapperly.Abstractions;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Core.Monitoring;
 using Runova.Website.Data.Monitoring;
 
@@ -44,10 +44,13 @@ internal static partial class CloudMonitorMapper
     [MapPropertyFromSource(nameof(CloudMonitorHourDto.MaxLatencyMs), Use = nameof(MaxLatency))]
     public static partial CloudMonitorHourDto ToDto(CloudMonitorHour hour);
 
-    /// <summary>What a node checks. The caller opens the access key and passes it, empty for none.</summary>
+    /// <summary>
+    /// What a node checks. The caller passes the access key already sealed to the receiving node
+    /// (empty for none); the key stored for the monitor is never copied as it is.
+    /// </summary>
     [MapProperty(nameof(CloudMonitor.DefinitionVersion), nameof(MonitorDefinition.Version))]
     [MapProperty(nameof(CloudMonitor.AuthMode), nameof(MonitorDefinition.AuthMode), Use = nameof(WireAuthMode))]
-    public static partial MonitorDefinition ToDefinition(CloudMonitor monitor, string secret);
+    public static partial MonitorDefinition ToDefinition(CloudMonitor monitor, Google.Protobuf.ByteString sealedSecret);
 
     public static partial MonitorLabel ToLabel(CloudMonitor monitor);
 

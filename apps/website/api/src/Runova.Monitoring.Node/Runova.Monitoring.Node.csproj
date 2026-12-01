@@ -1,14 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
-  <!-- A monitoring node (E54): enrolls once, then holds one gRPC stream to the gateway over mutual
-       TLS, checks the monitors it is given on its own timer and keeps results in SQLite until the
-       gateway acks them. -->
+  <!-- A monitoring node (E54): enrolls once, then holds one WebSocket link to the gateway (proving
+       itself with its key on the link, so it works behind Cloudflare), checks the monitors it is
+       given on its own timer and keeps results in SQLite until the gateway acks them. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId />
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Grpc.Net.Client" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Http" />

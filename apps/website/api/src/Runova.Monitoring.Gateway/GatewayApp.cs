@@ -1,8 +1,7 @@
 using System.Net;
-using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Connections.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
-using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Resources;
@@ -13,13 +12,13 @@ using Wolverine.RabbitMQ;
 
 namespace Runova.Monitoring.Gateway;
 
-/// <summary>Where the server certificate comes from: the PEM files in production, a test's own in tests.</summary>
-public sealed record GatewayServerCertificate(X509Certificate2 Certificate);
-
 /// <summary>Builds the gateway, so the tests start the same app on their own ports.</summary>
 public static class GatewayApp
 {
     public const string RabbitMqUriKey = "RabbitMq:Uri";
+
+    /// <summary>Marks a connection that came in on the node port, so <c>/link</c> answers there only.</summary>
+    private const string NodePortItem = "runova-node-port";
 
     public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null)
     {
@@ -33,13 +32,10 @@ public static class GatewayApp
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<GatewayTrust>();
         services.AddSingleton<NodeSessions>();
+        services.AddSingleton<NodeLink>();
         services.AddHostedService<TrustLoader>();
-        services.AddGrpc(grpc =>
-        {
-            grpc.MaxReceiveMessageSize = 1024 * 1024;
-            grpc.MaxSendMessageSize = 4 * 1024 * 1024;
-            grpc.EnableDetailedErrors = false;
-        });
+        services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<GatewayOptions>>((forwarded, gateway) =>
+            KnownProxies(forwarded, gateway.Value.KnownProxies));
 
         AddTelemetry(builder);
         AddWolverine(builder, gatewayId);
@@ -48,36 +44,31 @@ public static class GatewayApp
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
             var options = kestrel.ApplicationServices.GetRequiredService<IOptions<GatewayOptions>>().Value;
-            var trust = kestrel.ApplicationServices.GetRequiredService<GatewayTrust>();
             kestrel.AddServerHeader = false;
-            kestrel.Limits.Http2.MaxStreamsPerConnection = 4;
-            kestrel.Limits.Http2.KeepAlivePingDelay = TimeSpan.FromSeconds(30);
-            kestrel.Limits.Http2.KeepAlivePingTimeout = TimeSpan.FromSeconds(20);
             kestrel.Limits.MaxRequestBodySize = 1024 * 1024;
+            kestrel.Limits.MaxRequestHeadersTotalSize = 16 * 1024;
 
+            // WebSockets ride on HTTP/1.1, which is what nginx and Cloudflare pass on.
             kestrel.Listen(IPAddress.IPv6Any, options.NodePort, listen =>
             {
-                listen.Protocols = HttpProtocols.Http2;
-                listen.UseHttps(https =>
+                listen.Protocols = HttpProtocols.Http1;
+                listen.Use(next => connection =>
                 {
-                    https.ServerCertificate = ServerCertificate(kestrel.ApplicationServices, options);
-                    https.SslProtocols = SslProtocols.Tls13;
-                    https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
-                    https.CheckCertificateRevocation = false;
-                    https.HandshakeTimeout = TimeSpan.FromSeconds(10);
-                    // The chain the TLS stack built is ignored: only the Node CA counts.
-                    https.ClientCertificateValidation = (certificate, _, _) => trust.Accepts(certificate, out _, out _);
+                    connection.Items[NodePortItem] = true;
+                    return next(connection);
                 });
             });
             kestrel.Listen(IPAddress.IPv6Any, options.HealthPort, listen => listen.Protocols = HttpProtocols.Http1);
         });
 
         var app = builder.Build();
-        // gRPC only over the node port's TLS, /healthz only over the internal plain port.
-        app.MapGrpcService<NodeLinkService>().AddEndpointFilter(async (context, next) =>
-            context.HttpContext.Request.IsHttps ? await next(context) : Results.NotFound());
+        app.UseForwardedHeaders();
+        app.UseWebSockets();
+        // The link only on the node port, /healthz only on the internal health port.
+        app.Map(LinkFrames.Path, (HttpContext http, NodeLink link) =>
+            OnNodePort(http) ? link.HandleAsync(http) : NotFound(http));
         app.MapGet("/healthz", (HttpContext http, GatewayTrust trust, NodeSessions sessions) =>
-            http.Request.IsHttps
+            OnNodePort(http)
                 ? Results.NotFound()
                 : trust.Ready
                     ? Results.Ok(new { status = "ready", nodes = sessions.Count })
@@ -85,21 +76,34 @@ public static class GatewayApp
         return app;
     }
 
-    private static X509Certificate2 ServerCertificate(IServiceProvider services, GatewayOptions options)
+    private static bool OnNodePort(HttpContext http) =>
+        http.Features.Get<IConnectionItemsFeature>()?.Items.ContainsKey(NodePortItem) == true;
+
+    private static Task NotFound(HttpContext http)
     {
-        if (services.GetService<GatewayServerCertificate>() is { } given)
-        {
-            return given.Certificate;
-        }
+        http.Response.StatusCode = StatusCodes.Status404NotFound;
+        return Task.CompletedTask;
+    }
 
-        if (string.IsNullOrWhiteSpace(options.ServerCertificatePath) || string.IsNullOrWhiteSpace(options.ServerKeyPath))
+    /// <summary>The proxies trusted for X-Forwarded-For, besides loopback (CIDR ranges or addresses).</summary>
+    private static void KnownProxies(ForwardedHeadersOptions options, string? configured)
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        foreach (var entry in (configured ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            throw new InvalidOperationException("Set Gateway__ServerCertificatePath and Gateway__ServerKeyPath to the PEM files for the node address.");
+            if (entry.Contains('/', StringComparison.Ordinal) && System.Net.IPNetwork.TryParse(entry, out var network))
+            {
+                options.KnownIPNetworks.Add(network);
+            }
+            else if (IPAddress.TryParse(entry, out var address))
+            {
+                options.KnownProxies.Add(address);
+            }
+            else
+            {
+                throw new InvalidOperationException($"Gateway:KnownProxies has \"{entry}\", which is not an address or a CIDR range.");
+            }
         }
-
-        // Re-imported so Windows keeps the key usable for TLS; harmless elsewhere.
-        using var pem = X509Certificate2.CreateFromPemFile(options.ServerCertificatePath, options.ServerKeyPath);
-        return X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null);
     }
 
     private static void AddWolverine(WebApplicationBuilder builder, string gatewayId)

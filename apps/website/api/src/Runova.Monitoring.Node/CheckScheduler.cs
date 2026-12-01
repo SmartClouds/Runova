@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.Options;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Monitoring.Core.Health;
 using Runova.Monitoring.Core.Net;
 
@@ -13,8 +15,15 @@ public interface IMonitorProbe
     Task<HealthReport> ProbeAsync(MonitorDefinition monitor, CancellationToken ct);
 }
 
-internal sealed class SafeMonitorProbe(HealthProber prober, TimeProvider time) : IMonitorProbe
+/// <summary>
+/// The real probe. It opens the monitor's sealed access key right before the check and keeps the
+/// opened key in memory only, for as long as the monitor's sealed key stays the same.
+/// </summary>
+internal sealed partial class SafeMonitorProbe(
+    HealthProber prober, IMonitorSecrets secrets, TimeProvider time, ILogger<SafeMonitorProbe> logger) : IMonitorProbe
 {
+    private readonly ConcurrentDictionary<long, (ByteString Sealed, string? Secret)> _opened = new();
+
     public Task<HealthReport> ProbeAsync(MonitorDefinition monitor, CancellationToken ct)
     {
         if (!Uri.TryCreate(monitor.Url, UriKind.Absolute, out var url))
@@ -22,11 +31,43 @@ internal sealed class SafeMonitorProbe(HealthProber prober, TimeProvider time) :
             return Task.FromResult(HealthParser.ProbeFailure("The monitor's address is not a URL.", time.GetUtcNow(), HealthProbeState.Invalid));
         }
 
+        string? secret;
+        try
+        {
+            secret = Secret(monitor);
+        }
+        catch (CryptographicException)
+        {
+            NotOpened(logger, monitor.Id);
+            return Task.FromResult(HealthParser.ProbeFailure("The monitor's access key could not be opened on this node.", time.GetUtcNow(), HealthProbeState.Invalid));
+        }
+
         return prober.ProbeAsync(
-            new ProbeRequest(url, string.IsNullOrEmpty(monitor.AuthMode) ? null : monitor.AuthMode, monitor.Secret, monitor.TimeoutSec, monitor.AllowInsecure),
+            new ProbeRequest(url, string.IsNullOrEmpty(monitor.AuthMode) ? null : monitor.AuthMode, secret, monitor.TimeoutSec, monitor.AllowInsecure),
             time,
             ct);
     }
+
+    private string? Secret(MonitorDefinition monitor)
+    {
+        if (monitor.SealedSecret.IsEmpty)
+        {
+            _opened.TryRemove(monitor.Id, out _);
+            return null;
+        }
+
+        if (_opened.TryGetValue(monitor.Id, out var cached) && cached.Sealed.Equals(monitor.SealedSecret))
+        {
+            return cached.Secret;
+        }
+
+        var secret = secrets.Open(monitor);
+        _opened[monitor.Id] = (monitor.SealedSecret, secret);
+        return secret;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Monitor {MonitorId}'s access key was not sealed for this node's seal key.")]
+    private static partial void NotOpened(ILogger logger, long monitorId);
 }
 
 /// <summary>

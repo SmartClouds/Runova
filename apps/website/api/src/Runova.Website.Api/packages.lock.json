@@ -719,8 +719,7 @@
       "runova.monitoring.contracts": {
         "type": "Project",
         "dependencies": {
-          "Google.Protobuf": "[3.36.2, )",
-          "Grpc.Core.Api": "[2.80.0, )"
+          "Google.Protobuf": "[3.36.2, )"
         }
       },
       "runova.monitoring.core": {
@@ -731,7 +730,7 @@
         "dependencies": {
           "HtmlSanitizer": "[9.2.1039, )",
           "Markdig": "[1.5.1, )",
-          "Runova.Monitoring.Core": "[4.0.0, )",
+          "Runova.Monitoring.Core": "[4.5.0, )",
           "SkiaSharp": "[4.154.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.154.0, )"
         }
@@ -742,7 +741,7 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.0-rc.3.26522.148, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.0-rc.3.26522.148, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0-rc.3, )",
-          "Runova.Website.Core": "[4.0.0, )"
+          "Runova.Website.Core": "[4.5.0, )"
         }
       },
       "Google.Protobuf": {
@@ -750,12 +749,6 @@
         "requested": "[3.36.2, )",
         "resolved": "3.36.2",
         "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
-      },
-      "Grpc.Core.Api": {
-        "type": "CentralTransitive",
-        "requested": "[2.80.0, )",
-        "resolved": "2.80.0",
-        "contentHash": "i/8s+MOrYa6n7BmZ5bilcbHk+EMJDQHm2MKLhwGAT+urQqlZ6cpjvSivYvuULjebuX+UKieLYZbLRCmVQxFRkw=="
       },
       "HtmlSanitizer": {
         "type": "CentralTransitive",

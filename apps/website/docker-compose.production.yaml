@@ -17,9 +17,11 @@
 #     dotnet Runova.Website.Api.dll admin create-owner --email <email> --name "<display name>"
 #
 # Online monitoring (E54) is the "monitoring" profile (COMPOSE_PROFILES=monitoring): an internal
-# RabbitMQ with no published port, and the Monitoring Gateway on 127.0.0.1:MONITORING_GATEWAY_PORT,
-# which the server's nginx passes nodes.runovahq.com to by SNI without ending TLS (the gateway must
-# see the nodes' client certificates). See docs/epics/54-monitoring-nodes.md, Setting it up.
+# RabbitMQ with no published port, and the Monitoring Gateway on 127.0.0.1:MONITORING_GATEWAY_PORT.
+# It is a website like the others: a site in Deploy, Websites for nodes.runovahq.com, pointing at
+# that port with WebSockets on, behind the Cloudflare Tunnel or a Let's Encrypt certificate. TLS
+# ends there; each node proves itself on the link with its own key, and monitor secrets travel
+# sealed to the node. No port is opened. See docs/epics/54-monitoring-nodes.md, Setting it up.
 name: runova-website
 
 services:
@@ -131,17 +133,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       RabbitMq__Uri: amqp://runova:${RABBITMQ_PASSWORD:-}@rabbitmq:5672
-      Gateway__ServerCertificatePath: /tls/fullchain.pem
-      Gateway__ServerKeyPath: /tls/privkey.pem
+      # nginx reaches the published port from the Docker bridge and says where the node really is.
+      Gateway__KnownProxies: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       Sentry__Dsn: ${SENTRY_DSN:-}
       Sentry__Environment: ${SENTRY_ENVIRONMENT:-production}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     ports:
-      # Loopback only: nginx passes nodes.runovahq.com:443 here by SNI.
+      # Loopback only, plain HTTP: the nginx site for nodes.runovahq.com passes the link here.
       - 127.0.0.1:${MONITORING_GATEWAY_PORT:-8043}:8043
-    volumes:
-      # The node address's certificate, readable by uid 1654 (copied there by a certbot deploy hook).
-      - ${MONITORING_TLS_DIR:-/etc/runova/monitoring-tls}:/tls:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

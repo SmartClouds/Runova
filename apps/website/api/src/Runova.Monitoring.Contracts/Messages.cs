@@ -3,9 +3,13 @@ using System.Globalization;
 namespace Runova.Monitoring.Contracts;
 
 // The records the gateway and the API exchange through Wolverine on the internal RabbitMQ. The
-// gateway stamps NodeId from the node's verified certificate; nothing a node sends can set it.
+// gateway stamps NodeId from the certificate the node proved it holds the key for (LinkProof);
+// nothing a node sends can set it.
 
-/// <summary>A node opened its stream on a gateway.</summary>
+/// <summary>
+/// A node opened its link on a gateway. <see cref="SealKey"/> is the node's seal key
+/// (SubjectPublicKeyInfo DER), covered by the node's proof: the API seals monitor secrets to it.
+/// </summary>
 public sealed record NodeConnected(
     long NodeId,
     string GatewayId,
@@ -14,6 +18,7 @@ public sealed record NodeConnected(
     int Concurrency,
     string? RemoteAddress,
     string CertificateSerial,
+    byte[] SealKey,
     DateTimeOffset At);
 
 /// <summary>The API's answer to <see cref="NodeConnected"/>; a refused node's stream is closed at once.</summary>

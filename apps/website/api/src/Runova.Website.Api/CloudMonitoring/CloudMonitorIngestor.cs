@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Monitoring.Core.Health;
 using Runova.Website.Api.Monitoring;
 using Runova.Website.Core.Monitoring;
@@ -48,6 +48,7 @@ internal sealed class CloudMonitorIngestor(
         List<long> touched;
         List<long> strays;
         long? assignmentVersion;
+        Dictionary<long, byte[]?> sealKeys;
 
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
@@ -59,6 +60,7 @@ internal sealed class CloudMonitorIngestor(
                 .Where(n => n.Status != NodeStatuses.Revoked && n.Status != NodeStatuses.Pending)
                 .ToListAsync(ct);
             var region = nodes.ToDictionary(n => n.Id, n => n.Region);
+            sealKeys = nodes.ToDictionary(n => n.Id, n => n.SealKey);
             assignmentVersion = nodes.FirstOrDefault(n => n.Id == batch.NodeId)?.AssignmentVersion;
             // Monitors the node checks but should not (deleted, paused or moved while it was away).
             strays = [.. batch.Results
@@ -95,7 +97,7 @@ internal sealed class CloudMonitorIngestor(
         {
             await bus.SendAsync(nodeId, new ServerMessage
             {
-                Confirm = new ConfirmCheck { ConfirmId = confirmId.ToString(), Monitor = assigner.Definition(monitor) },
+                Confirm = new ConfirmCheck { ConfirmId = confirmId.ToString(), Monitor = assigner.Definition(monitor, sealKeys.GetValueOrDefault(nodeId)) },
             }, ct);
         }
 

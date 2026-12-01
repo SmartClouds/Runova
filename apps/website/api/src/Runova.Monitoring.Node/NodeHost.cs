@@ -33,9 +33,11 @@ public static class NodeHost
                     o.Concurrency = concurrency;
                 }
 
-                o.GatewayCaPath ??= configuration["NODE_GATEWAY_CA_PATH"];
+                o.GatewayAddress ??= configuration["NODE_GATEWAY_ADDRESS"] is { Length: > 0 } gateway ? gateway : null;
             })
             .Validate(o => !o.AllowPrivateAddresses || builder.Environment.IsDevelopment(), "Private addresses can only be allowed in Development.")
+            .Validate(o => !o.AllowInsecureApi || builder.Environment.IsDevelopment(), "Plain HTTP to the API can only be allowed in Development.")
+            .Validate(o => o.GatewayAddress is null || GatewayConnection.LinkAddress(o.GatewayAddress, allowPlain: true) is not null, "NODE_GATEWAY_ADDRESS must be an http, https, ws or wss address.")
             .ValidateOnStart();
 
         services.AddSingleton(TimeProvider.System);
@@ -56,6 +58,7 @@ public static class NodeHost
         services.AddSingleton<IMonitorProbe, SafeMonitorProbe>();
         services.AddSingleton<ResultOutbox>();
         services.AddSingleton<NodeIdentityStore>();
+        services.AddSingleton<IMonitorSecrets>(provider => provider.GetRequiredService<NodeIdentityStore>());
         // First, so the SQLite file and its tables exist before anything else starts using them.
         services.AddHostedService<NodeDbSetup>();
         services.AddSingleton<CheckScheduler>();

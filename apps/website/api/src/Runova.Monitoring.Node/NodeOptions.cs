@@ -18,11 +18,14 @@ public sealed class NodeOptions
     /// <summary>How many checks run at the same time.</summary>
     public int Concurrency { get; set; } = 64;
 
-    /// <summary>An extra CA (PEM) the gateway's server certificate may chain to, for a self-signed gateway.</summary>
-    public string? GatewayCaPath { get; set; }
-
-    /// <summary>The same, given inline; for tests.</summary>
-    public string? GatewayCaPem { get; set; }
+    /// <summary>
+    /// Where to open the link instead of the address the API gave at enrollment, such as
+    /// <c>ws://monitoring-gateway:8043</c> for a node on the website's own Docker network. Unlike the
+    /// enrolled address it may be plain <c>ws://</c> or <c>http://</c>: set it only for a network
+    /// that stays inside the machine or the private network, since the link's traffic (but not the
+    /// monitor secrets, which are sealed) is then not encrypted.
+    /// </summary>
+    public string? GatewayAddress { get; set; }
 
     /// <summary>
     /// Lets checks reach private addresses. For tests and a local stack only; refused outside
@@ -30,7 +33,7 @@ public sealed class NodeOptions
     /// </summary>
     public bool AllowPrivateAddresses { get; set; }
 
-    /// <summary>Plain HTTP for enrollment, for tests only, refused outside Development.</summary>
+    /// <summary>Plain HTTP for enrollment and the enrolled gateway address, for tests only, refused outside Development.</summary>
     public bool AllowInsecureApi { get; set; }
 
     /// <summary>The most results kept while the gateway is away; the oldest go first past it.</summary>

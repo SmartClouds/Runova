@@ -3418,6 +3418,10 @@ namespace Runova.Website.Data.Migrations
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<byte[]>("SealKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("bytea");
+
                     b.Property<string>("SoftwareVersion")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");

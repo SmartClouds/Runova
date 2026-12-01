@@ -16,6 +16,7 @@ internal static class MonitoringModel
             node.Property(n => n.SoftwareVersion).HasMaxLength(40);
             node.Property(n => n.GatewayId).HasMaxLength(100);
             node.Property(n => n.RemoteAddress).HasMaxLength(64);
+            node.Property(n => n.SealKey).HasMaxLength(256);
             node.Property(n => n.Version).IsRowVersion();
             node.HasIndex(n => n.Name).IsUnique();
             node.HasIndex(n => n.EnrollmentTokenHash).IsUnique().HasFilter("\"EnrollmentTokenHash\" IS NOT NULL");

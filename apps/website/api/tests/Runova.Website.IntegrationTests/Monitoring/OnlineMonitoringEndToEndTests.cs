@@ -86,7 +86,6 @@ public sealed class OnlineMonitoringEndToEndTests(PostgresFixture postgres) : IA
                     o.EnrollmentToken = token;
                     o.DataPath = _data;
                     o.AllowPrivateAddresses = true;
-                    o.GatewayCaPem = _pki.GatewayCaPem;
                     o.HeartbeatEvery = TimeSpan.FromMilliseconds(500);
                     o.BatchEvery = TimeSpan.FromMilliseconds(100);
                     o.StartSpread = TimeSpan.Zero;
@@ -98,8 +97,16 @@ public sealed class OnlineMonitoringEndToEndTests(PostgresFixture postgres) : IA
             await Eventually.TrueAsync(() => NodeStatus(nodeId) == NodeStatuses.Online, TimeSpan.FromSeconds(60));
 
             // Made as the API makes one, but for an address on this machine, which only a test may check.
+            // It has an access key: stored sealed with the site's key, sent sealed to this node's
+            // seal key through RabbitMQ and the gateway, and opened only on the node.
             var (user, client) = await AccountAsync(_factory);
             var scope = await PersonalScopeAsync(client);
+            string storedKey;
+            using (var services = _factory.Services.CreateScope())
+            {
+                storedKey = services.ServiceProvider.GetRequiredService<Runova.Website.Api.CloudMonitoring.CloudMonitorSecrets>().Seal("s3cret-bearer-key");
+            }
+
             var monitorId = await WithDbAsync(_factory, async db =>
             {
                 var monitor = new CloudMonitor
@@ -113,6 +120,8 @@ public sealed class OnlineMonitoringEndToEndTests(PostgresFixture postgres) : IA
                     IntervalSec = 15,
                     TimeoutSec = 5,
                     AllowInsecure = true,
+                    AuthMode = CloudAuthModes.Bearer,
+                    SealedSecret = storedKey,
                     CreatedAt = DateTimeOffset.UtcNow,
                     UpdatedAt = DateTimeOffset.UtcNow,
                     CreatedBy = user.Id,
@@ -134,6 +143,8 @@ public sealed class OnlineMonitoringEndToEndTests(PostgresFixture postgres) : IA
             Assert.Equal("down", body.GetProperty("status").GetProperty("verdict").GetString());
             Assert.Equal("eu-central", body.GetProperty("status").GetProperty("region").GetString());
             Assert.Equal(503, body.GetProperty("status").GetProperty("httpStatus").GetInt32());
+            Assert.NotEmpty(_health.Requests);
+            Assert.All(_health.Requests, r => Assert.Equal("Bearer s3cret-bearer-key", r.Headers["Authorization"]));
 
             // Up again.
             Volatile.Write(ref _healthBody, """{ "status": "pass" }""");

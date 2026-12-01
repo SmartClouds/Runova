@@ -1,8 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Google.Protobuf;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.IntegrationTests.Infrastructure;
 using static Runova.Website.IntegrationTests.Infrastructure.TestCloudMonitors;
 using static Runova.Website.IntegrationTests.Infrastructure.TestDependencies;
@@ -50,11 +51,33 @@ public sealed class CloudMonitorsTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.Equal(id, upsert.Id);
         Assert.Equal(Url, upsert.Url);
         Assert.Equal("bearer", upsert.AuthMode);
-        Assert.Equal("s3cret-bearer-key", upsert.Secret);
+        Assert.Equal("s3cret-bearer-key", TestNodeKeys.OpenSecret(upsert));
+        Assert.DoesNotContain("s3cret", upsert.ToByteString().ToStringUtf8(), StringComparison.Ordinal);
         Assert.Equal(300, upsert.IntervalSec);
 
         var list = await ApiClient.ReadJsonAsync(await client.GetAsync($"/api/v1/cloud-monitors?scopeId={scope}"), HttpStatusCode.OK);
         Assert.Equal(id, Assert.Single(list.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+    }
+
+    [Fact]
+    public async Task A_node_that_never_proved_a_seal_key_gets_no_access_key()
+    {
+        var node = await OnlineNodeAsync(_factory, "eu-1", "eu-central", _clock.GetUtcNow());
+        await WithDbAsync(_factory, async db =>
+        {
+            var row = await db.MonitoringNodes.SingleAsync(n => n.Id == node);
+            row.SealKey = null;
+            return await db.SaveChangesAsync();
+        });
+        var (_, client) = await AccountAsync(_factory);
+        var scope = await PersonalScopeAsync(client);
+
+        await ApiClient.ReadJsonAsync(await CreateAsync(client, Monitor(scope)), HttpStatusCode.Created);
+
+        var upsert = Assert.Single(Assert.Single(DeltasFor(node)).Upserts);
+        Assert.Equal("bearer", upsert.AuthMode);
+        Assert.True(upsert.SealedSecret.IsEmpty);
+        Assert.DoesNotContain("s3cret", upsert.ToByteString().ToStringUtf8(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -242,7 +265,7 @@ public sealed class CloudMonitorsTests(PostgresFixture postgres) : IAsyncLifetim
 
         Assert.Equal(HttpStatusCode.NoContent, replaced.StatusCode);
         var upsert = Assert.Single(DeltasFor(node).Last().Upserts);
-        Assert.Equal("rotated-key-123", upsert.Secret);
+        Assert.Equal("rotated-key-123", TestNodeKeys.OpenSecret(upsert));
         Assert.Equal(2, upsert.Version);
         var (body, _) = await ReadAsync(client, id);
         Assert.DoesNotContain("rotated", body.GetRawText(), StringComparison.Ordinal);
@@ -336,6 +359,6 @@ public sealed class CloudMonitorsTests(PostgresFixture postgres) : IAsyncLifetim
         await RebalanceAsync(_factory);
 
         Assert.Equal(node, await AssignedNodeAsync(_factory, id));
-        Assert.Contains(DeltasFor(node), d => d.Upserts.Any(m => m.Id == id && m.Secret == "s3cret-bearer-key"));
+        Assert.Contains(DeltasFor(node), d => d.Upserts.Any(m => m.Id == id && TestNodeKeys.OpenSecret(m) == "s3cret-bearer-key"));
     }
 }

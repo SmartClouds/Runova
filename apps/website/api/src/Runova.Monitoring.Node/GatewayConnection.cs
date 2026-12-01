@@ -1,29 +1,69 @@
-using System.Net.Security;
-using System.Security.Cryptography.X509Certificates;
-using Grpc.Core;
-using Grpc.Net.Client;
+using System.Net.WebSockets;
+using Google.Protobuf;
 using Microsoft.Extensions.Options;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts;
+using Runova.Monitoring.Contracts.Link;
 
 namespace Runova.Monitoring.Node;
 
 /// <summary>
-/// The node's one stream to the gateway (E54): Hello, then heartbeats and result batches out,
-/// assignments, confirms and acks in. It reconnects with a growing, jittered wait, renews the
-/// certificate before it runs out, and touches <c>healthz</c> so Docker knows the loop is alive.
+/// The node's one link to the gateway (E54): a WebSocket at <c>wss://&lt;gateway&gt;/link</c>, so it
+/// passes through Cloudflare and nginx. The gateway challenges first and the node answers with its
+/// certificate and a signature (<see cref="LinkProof"/>); then heartbeats and result batches go out
+/// and assignments, confirms and acks come in. It reconnects with a growing, jittered wait, renews
+/// the certificate over the link before it runs out, and touches <c>healthz</c> so Docker knows the
+/// loop is alive.
 /// </summary>
 public sealed partial class GatewayConnection(
     NodeIdentityStore identity,
     CheckScheduler scheduler,
     ResultOutbox outbox,
     IOptions<NodeOptions> options,
+    IHostEnvironment environment,
     TimeProvider time,
     ILogger<GatewayConnection> logger) : BackgroundService
 {
+    private static readonly TimeSpan _challengeTimeout = TimeSpan.FromSeconds(10);
+
     public static string Version { get; } = typeof(GatewayConnection).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    /// <summary>True while a stream is open; for tests.</summary>
+    /// <summary>True while a link is open; for tests.</summary>
     public bool Connected { get; private set; }
+
+    /// <summary>
+    /// The link's WebSocket address for a gateway address: https becomes wss and http becomes ws,
+    /// with <c>/link</c> added to the path. Null when it is not an address, or is plain while
+    /// <paramref name="allowPlain"/> is false.
+    /// </summary>
+    public static Uri? LinkAddress(string? address, bool allowPlain)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return null;
+        }
+
+        var scheme = uri.Scheme switch
+        {
+            "https" or "wss" => "wss",
+            "http" or "ws" when allowPlain => "ws",
+            _ => null,
+        };
+        if (scheme is null)
+        {
+            return null;
+        }
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        var builder = new UriBuilder(uri)
+        {
+            Scheme = scheme,
+            Port = uri.IsDefaultPort ? -1 : uri.Port,
+            Path = path.EndsWith(LinkFrames.Path, StringComparison.Ordinal) ? path : path + LinkFrames.Path,
+            Query = "",
+            Fragment = "",
+        };
+        return builder.Uri;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,12 +83,12 @@ public sealed partial class GatewayConnection(
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
-                StreamFailed(logger, e.GetType().Name, e.Message);
+                LinkFailed(logger, e.GetType().Name, e.Message);
                 failures++;
             }
             catch (Exception) when (stoppingToken.IsCancellationRequested)
             {
-                // Stopping: a stream cancelled under it (an RpcException, not an OperationCanceledException) is the expected end.
+                // Stopping: a link cancelled under it is the expected end.
                 break;
             }
             finally
@@ -68,63 +108,109 @@ public sealed partial class GatewayConnection(
         }
     }
 
-    /// <summary>One stream, until it ends. True when it was up long enough to count as a success.</summary>
-    private async Task<bool> RunAsync(NodeState state, CancellationToken stoppingToken)
+    /// <summary>Where to connect: the override when set, else the address the API gave at enrollment.</summary>
+    private Uri Address(NodeState state)
     {
-        using var certificate = identity.ClientCertificate(state);
-        using var channel = GrpcChannel.ForAddress(state.GatewayAddress, new GrpcChannelOptions
+        var settings = options.Value;
+        if (settings.GatewayAddress is { } chosen)
         {
-            HttpHandler = Handler(certificate),
-            MaxReceiveMessageSize = 4 * 1024 * 1024,
-            MaxSendMessageSize = 1024 * 1024,
-        });
-        var client = new NodeLink.NodeLinkClient(channel);
-
-        if (state.NotAfter - time.GetUtcNow() < options.Value.RenewBefore)
-        {
-            await RenewAsync(client, stoppingToken);
-            return true;
+            return LinkAddress(chosen, allowPlain: true)
+                ?? throw new InvalidOperationException("NODE_GATEWAY_ADDRESS is not an http, https, ws or wss address.");
         }
 
-        using var call = client.Connect(cancellationToken: stoppingToken);
-        await call.RequestStream.WriteAsync(new NodeMessage
+        return LinkAddress(state.GatewayAddress, allowPlain: settings.AllowInsecureApi && environment.IsDevelopment())
+            ?? throw new InvalidOperationException($"The gateway address the website gave ({state.GatewayAddress}) is not an https address.");
+    }
+
+    /// <summary>One link, until it ends. True when it was up long enough to count as a success.</summary>
+    private async Task<bool> RunAsync(NodeState state, CancellationToken stoppingToken)
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+        socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(20);
+        socket.Options.SetRequestHeader("User-Agent", $"runova-monitoring-node/{Version}");
+        using (var connect = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
         {
-            Hello = new Hello { Version = Version, AssignmentVersion = scheduler.AssignmentVersion, Concurrency = options.Value.Concurrency },
-        }, stoppingToken);
+            connect.CancelAfter(_challengeTimeout);
+            await socket.ConnectAsync(Address(state), connect.Token);
+        }
+
+        await ProveAsync(socket, state, stoppingToken);
         await outbox.ResetInFlightAsync(stoppingToken);
         Connected = true;
         var opened = time.GetUtcNow();
-        StreamOpened(logger, state.NodeId);
+        LinkOpened(logger, state.NodeId);
 
-        using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var reader = ReadAsync(call.ResponseStream, session.Token);
+        using var link = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        var reader = ReadAsync(socket, link.Token);
         try
         {
-            await WriteAsync(call.RequestStream, state, reader, session.Token);
+            await WriteAsync(socket, state, reader, link.Token);
         }
         finally
         {
-            await session.CancelAsync();
+            await link.CancelAsync();
             await reader.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
-        await reader;
+        if (reader.IsFaulted && !stoppingToken.IsCancellationRequested)
+        {
+            await reader;
+        }
+
+        if (socket.CloseStatus is { } status && status != WebSocketCloseStatus.NormalClosure)
+        {
+            LinkClosed(logger, status.ToString(), socket.CloseStatusDescription ?? "");
+        }
+
+        await LinkFrames.CloseAsync(socket, WebSocketCloseStatus.NormalClosure, "Bye.");
         return time.GetUtcNow() - opened > TimeSpan.FromSeconds(30);
     }
 
-    /// <summary>Heartbeats and batches; the one place that writes to the stream, so writes never overlap.</summary>
-    private async Task WriteAsync(IClientStreamWriter<NodeMessage> stream, NodeState state, Task reader, CancellationToken ct)
+    /// <summary>Waits for the gateway's challenge and answers it with the node's proof and Hello.</summary>
+    private async Task ProveAsync(WebSocket socket, NodeState state, CancellationToken ct)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(_challengeTimeout);
+        var first = await LinkFrames.ReceiveAsync(socket, ServerMessage.Parser, LinkFrames.MaxToNode, wait.Token);
+        if (first?.BodyCase != ServerMessage.BodyOneofCase.Challenge || first.Challenge.Nonce.Length != LinkProof.NonceBytes)
+        {
+            throw new InvalidOperationException(first is null
+                ? $"The gateway closed the link: {socket.CloseStatusDescription}"
+                : "The gateway did not start with a challenge.");
+        }
+
+        var hello = new Hello { Version = Version, AssignmentVersion = scheduler.AssignmentVersion, Concurrency = options.Value.Concurrency };
+        await LinkFrames.SendAsync(socket, new NodeMessage { Auth = identity.Prove(state, first.Challenge.Nonce.Span, hello) }, ct);
+    }
+
+    /// <summary>Heartbeats, renewals and batches; the one place that writes to the link, so sends never overlap.</summary>
+    private async Task WriteAsync(WebSocket socket, NodeState state, Task reader, CancellationToken ct)
     {
         var settings = options.Value;
         var nextBeat = time.GetUtcNow();
-        var nextRenewCheck = time.GetUtcNow().AddHours(1);
+        var nextRenewCheck = time.GetUtcNow();
+        var renewAsked = false;
         while (!ct.IsCancellationRequested && !reader.IsCompleted)
         {
             var now = time.GetUtcNow();
+            if (now >= nextRenewCheck)
+            {
+                nextRenewCheck = now.AddHours(1);
+                if (!renewAsked && state.NotAfter - now < settings.RenewBefore)
+                {
+                    renewAsked = true;
+                    await LinkFrames.SendAsync(socket, new NodeMessage
+                    {
+                        Renew = new RenewCertificateRequest { Csr = ByteString.CopyFrom(identity.RenewalRequest()) },
+                    }, ct);
+                }
+            }
+
             if (now >= nextBeat)
             {
                 Healthz.Touch(settings.DataPath);
-                await stream.WriteAsync(new NodeMessage
+                await LinkFrames.SendAsync(socket, new NodeMessage
                 {
                     Heartbeat = new Heartbeat
                     {
@@ -139,20 +225,10 @@ public sealed partial class GatewayConnection(
 
             while (await outbox.TakeBatchAsync(settings.BatchSize, ct) is { } batch)
             {
-                await stream.WriteAsync(new NodeMessage { Results = batch }, ct);
+                await LinkFrames.SendAsync(socket, new NodeMessage { Results = batch }, ct);
                 if (batch.Results.Count < settings.BatchSize)
                 {
                     break;
-                }
-            }
-
-            if (now >= nextRenewCheck)
-            {
-                nextRenewCheck = now.AddHours(1);
-                if (state.NotAfter - now < settings.RenewBefore)
-                {
-                    // Reconnect: the next stream renews first and then uses the fresh certificate.
-                    return;
                 }
             }
 
@@ -160,11 +236,10 @@ public sealed partial class GatewayConnection(
         }
     }
 
-    private async Task ReadAsync(IAsyncStreamReader<ServerMessage> stream, CancellationToken ct)
+    private async Task ReadAsync(WebSocket socket, CancellationToken ct)
     {
-        while (await stream.MoveNext(ct))
+        while (await LinkFrames.ReceiveAsync(socket, ServerMessage.Parser, LinkFrames.MaxToNode, ct) is { } message)
         {
-            var message = stream.Current;
             switch (message.BodyCase)
             {
                 case ServerMessage.BodyOneofCase.Snapshot:
@@ -182,83 +257,46 @@ public sealed partial class GatewayConnection(
                 case ServerMessage.BodyOneofCase.Ack:
                     await outbox.AckAsync(message.Ack.BatchId, ct);
                     break;
+                case ServerMessage.BodyOneofCase.Renewed:
+                    await RenewedAsync(message.Renewed, ct);
+                    break;
             }
         }
     }
 
-    private async Task RenewAsync(NodeLink.NodeLinkClient client, CancellationToken ct)
+    private async Task RenewedAsync(CertificateRenewal renewal, CancellationToken ct)
     {
-        var response = await client.RenewCertificateAsync(
-            new RenewCertificateRequest { Csr = Google.Protobuf.ByteString.CopyFrom(identity.RenewalRequest()) },
-            deadline: time.GetUtcNow().UtcDateTime.AddSeconds(30),
-            cancellationToken: ct);
+        if (!string.IsNullOrEmpty(renewal.Refused) || renewal.Certificate.IsEmpty)
+        {
+            RenewRefused(logger, renewal.Refused);
+            return;
+        }
+
+        // The next link presents it; this one stays on the certificate it proved itself with.
         await identity.SaveRenewedAsync(
-            response.Certificate.ToByteArray(),
-            response.CaCertificates.Count > 0 ? response.CaCertificates[0].ToByteArray() : null,
+            renewal.Certificate.ToByteArray(),
+            renewal.CaCertificates.Count > 0 ? renewal.CaCertificates[0].ToByteArray() : null,
             ct);
         Renewed(logger);
     }
 
-    /// <summary>TLS 1.3 with the client certificate. The gateway's own certificate must chain to a system root or the configured extra CA.</summary>
-    private SocketsHttpHandler Handler(X509Certificate2 certificate)
-    {
-        var extra = ExtraGatewayCa();
-        return new SocketsHttpHandler
-        {
-            EnableMultipleHttp2Connections = false,
-            KeepAlivePingDelay = TimeSpan.FromSeconds(20),
-            KeepAlivePingTimeout = TimeSpan.FromSeconds(20),
-            KeepAlivePingPolicy = HttpKeepAlivePingPolicy.Always,
-            PooledConnectionIdleTimeout = Timeout.InfiniteTimeSpan,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            SslOptions = new SslClientAuthenticationOptions
-            {
-                ClientCertificates = [certificate],
-                EnabledSslProtocols = System.Security.Authentication.SslProtocols.Tls13,
-                CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-                RemoteCertificateValidationCallback = (_, server, _, errors) =>
-                    errors == SslPolicyErrors.None || (extra is not null && server is X509Certificate2 cert && ChainsTo(cert, extra, errors)),
-            },
-        };
-    }
-
-    private static bool ChainsTo(X509Certificate2 server, X509Certificate2 ca, SslPolicyErrors errors)
-    {
-        if (errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) || errors.HasFlag(SslPolicyErrors.RemoteCertificateNotAvailable))
-        {
-            return false;
-        }
-
-        using var chain = new X509Chain();
-        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore.Add(ca);
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        return chain.Build(server);
-    }
-
-    private X509Certificate2? ExtraGatewayCa()
-    {
-        var settings = options.Value;
-        var pem = settings.GatewayCaPem;
-        if (string.IsNullOrWhiteSpace(pem) && !string.IsNullOrWhiteSpace(settings.GatewayCaPath) && File.Exists(settings.GatewayCaPath))
-        {
-            pem = File.ReadAllText(settings.GatewayCaPath);
-        }
-
-        return string.IsNullOrWhiteSpace(pem) ? null : X509Certificate2.CreateFromPem(pem);
-    }
-
     [LoggerMessage(Level = LogLevel.Information, Message = "Connected to the gateway as node {NodeId}.")]
-    private static partial void StreamOpened(ILogger logger, long nodeId);
+    private static partial void LinkOpened(ILogger logger, long nodeId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The gateway stream ended ({Kind}): {Message}")]
-    private static partial void StreamFailed(ILogger logger, string kind, string message);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The gateway link ended ({Kind}): {Message}")]
+    private static partial void LinkFailed(ILogger logger, string kind, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The gateway closed the link ({Status}): {Reason}")]
+    private static partial void LinkClosed(ILogger logger, string status, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Message}")]
     private static partial void EnrollmentFailed(ILogger logger, string message);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The node's certificate was renewed.")]
     private static partial void Renewed(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The website refused to renew the node's certificate: {Reason}")]
+    private static partial void RenewRefused(ILogger logger, string reason);
 }
 
 /// <summary>The file Docker's healthcheck reads: the node loop touched it in the last 90 seconds.</summary>

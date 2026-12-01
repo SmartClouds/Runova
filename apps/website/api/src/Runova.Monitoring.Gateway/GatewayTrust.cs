@@ -43,9 +43,9 @@ public sealed class GatewayTrust(TimeProvider time)
     }
 
     /// <summary>
-    /// Checks a client certificate the way the handshake and every new stream do: it chains to the
-    /// Node CA, is within its dates, is for client authentication, names a node, and neither it nor
-    /// its node is revoked.
+    /// Checks the certificate a node presents on every new link (whether it holds the key is
+    /// <see cref="LinkProof"/>'s check): it chains to the Node CA, is within its dates, is for
+    /// client authentication, names a node, and neither it nor its node is revoked.
     /// </summary>
     public bool Accepts(X509Certificate2? certificate, out long nodeId, out string reason)
     {
@@ -58,7 +58,7 @@ public sealed class GatewayTrust(TimeProvider time)
 
         if (certificate is null)
         {
-            reason = "No client certificate.";
+            reason = "No certificate.";
             return false;
         }
 

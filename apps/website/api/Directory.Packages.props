@@ -30,12 +30,10 @@
     <PackageVersion Include="Stripe.net" Version="53.0.0" />
   </ItemGroup>
   <ItemGroup Label="Monitoring">
-    <!-- The node link (E54): gRPC between the nodes and the gateway, Wolverine over the internal
-         RabbitMQ between the gateway and the API, EF Core SQLite for a node's own outbox. -->
+    <!-- The node link (E54): protobuf messages over a WebSocket between the nodes and the gateway
+         (Grpc.Tools only compiles node.proto), Wolverine over the internal RabbitMQ between the
+         gateway and the API, EF Core SQLite for a node's own outbox. -->
     <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
-    <PackageVersion Include="Grpc.AspNetCore" Version="2.80.0" />
-    <PackageVersion Include="Grpc.Core.Api" Version="2.80.0" />
-    <PackageVersion Include="Grpc.Net.Client" Version="2.80.0" />
     <PackageVersion Include="Grpc.Tools" Version="2.80.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0-rc.3.26522.148" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />

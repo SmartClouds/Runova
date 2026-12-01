@@ -7,10 +7,11 @@
 # /admin/monitoring-nodes, press Add node and paste the token into NODE_ENROLLMENT_TOKEN before the
 # first deploy. The token works once, within 24 hours.
 #
-# The node makes its own key, enrolls once with the token, and from then on only opens one outbound
-# connection to the gateway at nodes.runovahq.com. It publishes no port, so nothing goes behind the
-# proxy and no nginx site is needed. Its key, certificate and the results waiting to be sent live in
-# the node-data volume: keep it across deploys, or the node has to enroll again with a new token.
+# The node makes its own keys, enrolls once with the token, and from then on only opens one outbound
+# WebSocket to the gateway at wss://nodes.runovahq.com/link (through Cloudflare like any site). It
+# publishes no port, so nothing goes behind the proxy and no nginx site is needed for the node. Its
+# keys, its certificate and the results waiting to be sent live in the node-data volume: keep it
+# across deploys, or the node has to enroll again with a new token.
 #
 # The image is the one CD pushes to GitHub Container Registry on every release. "latest" is pulled
 # on every deploy, so redeploying the app picks up the newest release.
@@ -25,6 +26,10 @@ services:
       RUNOVA_API_URL: ${RUNOVA_API_URL:-https://runovahq.com}
       # Only read until the node has enrolled; it is useless afterwards.
       NODE_ENROLLMENT_TOKEN: ${NODE_ENROLLMENT_TOKEN:-}
+      # Empty uses the address the website gives at enrollment (wss://nodes.runovahq.com/link).
+      # Set it only for a node on the website's own Docker network, such as
+      # ws://monitoring-gateway:8043: plain ws is allowed here, so keep it to that network.
+      NODE_GATEWAY_ADDRESS: ${NODE_GATEWAY_ADDRESS:-}
       NODE_CONCURRENCY: ${NODE_CONCURRENCY:-64}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}

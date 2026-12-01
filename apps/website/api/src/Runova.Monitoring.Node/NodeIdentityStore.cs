@@ -1,26 +1,42 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Google.Protobuf;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Runova.Monitoring.Contracts;
+using Runova.Monitoring.Contracts.Link;
 
 namespace Runova.Monitoring.Node;
 
 /// <summary>Enrollment could not finish; the message says what to do.</summary>
 public sealed class EnrollmentException(string message) : Exception(message);
 
+/// <summary>Opens the monitor secrets the API sealed to this node.</summary>
+public interface IMonitorSecrets
+{
+    /// <summary>The monitor's access key, or null when it has none. Throws when it can not be opened.</summary>
+    string? Open(MonitorDefinition monitor);
+}
+
 /// <summary>
-/// The node's key and certificate (E54). The key is made here and never leaves the machine: it is a
-/// PEM file only its owner can read, next to the SQLite file. Enrolling sends a CSR and the
-/// one-time token to the API over HTTPS; renewing goes through the gateway with the current
-/// certificate.
+/// The node's keys and certificate (E54). Both keys are made here and never leave the machine: PEM
+/// files only their owner can read, next to the SQLite file. The node key (ECDSA P-256) is the one
+/// its certificate is for and signs the gateway's challenge on every link; the seal key (ECDH
+/// P-256) is the one the API seals monitor secrets to. Enrolling sends a CSR and the one-time token
+/// to the API over HTTPS; renewing goes over the link with the current certificate.
 /// </summary>
 public sealed class NodeIdentityStore(
-    IDbContextFactory<NodeDb> factory, IHttpClientFactory http, IOptions<NodeOptions> options, IHostEnvironment environment)
+    IDbContextFactory<NodeDb> factory, IHttpClientFactory http, IOptions<NodeOptions> options, IHostEnvironment environment) : IMonitorSecrets, IDisposable
 {
     public const string EnrollmentClient = "enrollment";
 
+    private readonly Lock _sealLock = new();
+    private ECDiffieHellman? _sealKey;
+
     private string KeyPath => Path.Combine(options.Value.DataPath, "node.key");
+
+    private string SealKeyPath => Path.Combine(options.Value.DataPath, "seal.key");
 
     /// <summary>The state once enrolled; enrolls first when there is none.</summary>
     public async Task<NodeState> EnsureEnrolledAsync(CancellationToken ct)
@@ -36,15 +52,27 @@ public sealed class NodeIdentityStore(
         return await EnrollAsync(ct);
     }
 
-    /// <summary>The client certificate with its private key, ready for TLS.</summary>
-    public X509Certificate2 ClientCertificate(NodeState state)
+    /// <summary>
+    /// The answer to a gateway's challenge: the certificate, the seal key's public half, and the
+    /// node key's signature over the nonce and that seal key.
+    /// </summary>
+    public LinkAuth Prove(NodeState state, ReadOnlySpan<byte> nonce, Hello hello)
     {
         using var key = LoadKey();
-        using var certificate = X509CertificateLoader.LoadCertificate(state.Certificate);
-        using var withKey = certificate.CopyWithPrivateKey(key);
-        // Through PKCS#12 so the key stays usable for TLS on every platform.
-        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        var sealKey = MonitorSecretSeal.PublicKey(SealKey());
+        return new LinkAuth
+        {
+            Certificate = ByteString.CopyFrom(state.Certificate),
+            SealKey = ByteString.CopyFrom(sealKey),
+            Signature = ByteString.CopyFrom(LinkProof.Sign(key, nonce, sealKey)),
+            Hello = hello,
+        };
     }
+
+    public string? Open(MonitorDefinition monitor) =>
+        MonitorSecretSeal.Open(SealKey(), monitor.Id, monitor.SealedSecret.Span);
+
+    public void Dispose() => _sealKey?.Dispose();
 
     /// <summary>A CSR for the key the node already has, for renewing.</summary>
     public byte[] RenewalRequest()
@@ -106,7 +134,7 @@ public sealed class NodeIdentityStore(
         var certificate = Convert.FromBase64String(enrolled.Certificate);
         using var parsed = X509CertificateLoader.LoadCertificate(certificate);
 
-        WriteKey(key);
+        WriteKey(KeyPath, key.ExportPkcs8PrivateKeyPem());
         var state = new NodeState
         {
             NodeId = enrolled.NodeId,
@@ -122,10 +150,37 @@ public sealed class NodeIdentityStore(
         return state;
     }
 
-    private void WriteKey(ECDsa key)
+    /// <summary>The seal key, made the first time it is needed and kept with the node key.</summary>
+    private ECDiffieHellman SealKey()
     {
-        var pem = key.ExportPkcs8PrivateKeyPem();
-        var temporary = KeyPath + ".new";
+        lock (_sealLock)
+        {
+            if (_sealKey is { } loaded)
+            {
+                return loaded;
+            }
+
+            var key = ECDiffieHellman.Create();
+            if (File.Exists(SealKeyPath))
+            {
+                key.ImportFromPem(File.ReadAllText(SealKeyPath));
+            }
+            else
+            {
+                key.Dispose();
+                key = MonitorSecretSeal.NewKey();
+                Directory.CreateDirectory(options.Value.DataPath);
+                WriteKey(SealKeyPath, key.ExportPkcs8PrivateKeyPem());
+            }
+
+            _sealKey = key;
+            return key;
+        }
+    }
+
+    private static void WriteKey(string path, string pem)
+    {
+        var temporary = path + ".new";
         if (OperatingSystem.IsWindows())
         {
             File.WriteAllText(temporary, pem);
@@ -142,7 +197,7 @@ public sealed class NodeIdentityStore(
             writer.Write(pem);
         }
 
-        File.Move(temporary, KeyPath, overwrite: true);
+        File.Move(temporary, path, overwrite: true);
     }
 
     private ECDsa LoadKey()

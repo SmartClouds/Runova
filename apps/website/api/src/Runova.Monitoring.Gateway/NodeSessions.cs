@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 
 namespace Runova.Monitoring.Gateway;
 
-/// <summary>One node's open stream.</summary>
+/// <summary>One node's open link.</summary>
 public sealed class NodeSession(long nodeId, string serial) : IDisposable
 {
     private readonly CancellationTokenSource _closed = new();
@@ -13,7 +13,7 @@ public sealed class NodeSession(long nodeId, string serial) : IDisposable
 
     public string Serial { get; } = serial;
 
-    /// <summary>What to write to the node. One writer drains it, since gRPC writes may not overlap.</summary>
+    /// <summary>What to write to the node. One writer drains it, since WebSocket sends may not overlap.</summary>
     public Channel<ServerMessage> Outbound { get; } = Channel.CreateBounded<ServerMessage>(
         new BoundedChannelOptions(1_000) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
 

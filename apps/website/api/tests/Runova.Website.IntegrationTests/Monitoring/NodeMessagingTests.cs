@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Core.Identity;
 using Runova.Website.Data;
 using Runova.Website.Data.Monitoring;
@@ -70,7 +70,7 @@ public sealed class NodeMessagingTests(PostgresFixture postgres) : IAsyncLifetim
 
         var trust = await Bus.InvokeAsync<NodeTrust>(new GetNodeTrust("gw-test"), TestContext.Current.CancellationToken, timeout);
         var accepted = await Bus.InvokeAsync<NodeAccepted>(
-            new NodeConnected(id, "gw-test", "1.0.0", 0, 16, "203.0.113.9", certificate.SerialNumber, DateTimeOffset.UtcNow),
+            new NodeConnected(id, "gw-test", "1.0.0", 0, 16, "203.0.113.9", certificate.SerialNumber, TestNodeKeys.SealKey, DateTimeOffset.UtcNow),
             TestContext.Current.CancellationToken, timeout);
         var stored = await Bus.InvokeAsync<BatchStored>(new CheckResultBatch(id, "batch-1", []), TestContext.Current.CancellationToken, timeout);
 
@@ -90,7 +90,7 @@ public sealed class NodeMessagingTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.Equal(ServerMessage.BodyOneofCase.Snapshot, snapshot.BodyCase);
 
         var refused = await Bus.InvokeAsync<NodeAccepted>(
-            new NodeConnected(id, "gw-test", "1.0.0", 0, 16, "203.0.113.9", "00DEAD", DateTimeOffset.UtcNow),
+            new NodeConnected(id, "gw-test", "1.0.0", 0, 16, "203.0.113.9", "00DEAD", TestNodeKeys.SealKey, DateTimeOffset.UtcNow),
             TestContext.Current.CancellationToken, timeout);
         Assert.False(refused.Accepted);
 

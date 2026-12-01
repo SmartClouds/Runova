@@ -1,4 +1,4 @@
-# E54 Monitoring nodes, gateway and the gRPC link
+# E54 Monitoring nodes, gateway and the node link
 
 Milestone: standalone (Website). Depends on: E41 (the website API), E22 (the Runova Health
 Protocol the nodes speak).
@@ -10,9 +10,10 @@ containers in several regions. An Admin adds a node on `/admin/monitoring-nodes`
 token and a ready compose file, starts it, and watches it come online. The server spreads the
 checks across the nodes and moves them when a node goes away.
 
-The rule that shapes everything: nothing inside the website is reachable from the internet. Nodes
-only open an outbound gRPC connection with mutual TLS to one service, the **Monitoring Gateway**.
-RabbitMQ, Postgres and the API's internal endpoints have no published ports.
+The rule that shapes everything: nothing inside the website is reachable from the internet, and no
+port is opened for the nodes. Nodes only open an outbound WebSocket to one service, the **Monitoring
+Gateway**, at `wss://nodes.runovahq.com/link`: a site like any other, behind the server's nginx and
+the Cloudflare Tunnel. RabbitMQ, Postgres and the API's internal endpoints have no published ports.
 
 ## Design
 
@@ -23,8 +24,10 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
      ▲ │ Wolverine over AMQP, internal network only
   RabbitMQ (no published port)
      ▲ │
-  Gateway (gRPC, Kestrel mTLS, no database)
-     ▲   nodes.runovahq.com:443, TLS 1.3, HTTP/2, client certificates
+  Gateway (WebSocket on 127.0.0.1:8043, no database)
+     ▲   nginx site for nodes.runovahq.com, WebSockets on
+     ▲   Cloudflare (Tunnel) or Let's Encrypt: TLS ends here
+     ▲   wss://nodes.runovahq.com/link, the node proves itself on the link
   Nodes (worker, SQLite outbox)
   ```
 
@@ -32,10 +35,13 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
   and then as changes. The node runs each check on its own timer wheel and sends results back in
   batches (200 results or 2 seconds). Hangfire can not run thousands of 30 second schedules
   cleanly, so the node uses a `BackgroundService`; Hangfire stays the job system of the API.
-- **gRPC** (`node.proto`). `Connect` is one bidirectional stream per node. The node sends
-  `Hello`, `Heartbeat` (every 10 seconds), `ResultBatch` and `ConfirmResult`; the gateway sends
-  `AssignmentSnapshot`, `AssignmentDelta`, `ConfirmCheck`, `Drain` and `BatchAck`.
-  `RenewCertificate` gives a node a fresh certificate.
+- **The link** (`node.proto`). One WebSocket per node, one protobuf message per binary frame (1 MB
+  from a node, 4 MB to it). The gateway starts with `LinkChallenge`; the node answers with
+  `LinkAuth` (its certificate, its seal key, a signature and `Hello`), then sends `Heartbeat` (every
+  10 seconds), `ResultBatch` and, once a week, `RenewCertificateRequest`. The gateway sends
+  `AssignmentSnapshot`, `AssignmentDelta`, `ConfirmCheck`, `Drain`, `BatchAck` and
+  `CertificateRenewal`. Pings both ways every 20 seconds keep Cloudflare and nginx from closing a
+  quiet link.
 - **At least once.** A batch stays in the node's SQLite outbox until `BatchAck`. The gateway asks
   the API with the batch (a Wolverine request) and acks only once the API answers `BatchStored`.
   Every result has a UUIDv7 id, so the API stores it once.
@@ -43,8 +49,19 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
   Protection. Enrolling: the Admin makes a one-time token (24 hours, kept hashed); the node makes
   its own key, sends a CSR and the token to `POST /monitoring-node-enrollments` over HTTPS, and gets
   a 7 day certificate with `urn:runova:node:{id}` as its URI, the CA bundle and the gateway
-  address. The key never leaves the node. It renews every day. The gateway takes the node id from
-  the verified certificate, never from a message, and stamps it on what it forwards.
+  address. The key never leaves the node. It renews every day.
+- **The node proves itself on the link, not in TLS.** TLS ends at Cloudflare or nginx, so a client
+  certificate would never reach the gateway. Instead the gateway sends 32 random bytes on every new
+  link, and the node signs them, together with its seal key, with the key its certificate is for
+  (`LinkProof`, ECDSA P-256). The gateway checks that the certificate chains to the Node CA, is in
+  its dates and is not revoked, and that the signature matches it. A signature is good for one link
+  only, and nothing in between can put its own seal key in. The gateway takes the node id from that
+  certificate, never from a message, and stamps it on what it forwards.
+- **Monitor secrets are sealed to the node.** Cloudflare and nginx see the link in the clear, so the
+  API never puts an access key on it as it is. Each node keeps a second key, its **seal key** (ECDH
+  P-256), and proves it on every link; the API stores the public half on the node's row and seals
+  every access key to it (`MonitorSecretSeal`: ECIES with HKDF-SHA256 and AES-256-GCM, the monitor
+  id bound in), so only that node can open it. The node opens it into memory right before a check.
 - **Revoke.** The API marks the node revoked and its certificate serials denied and tells every
   gateway, which closes the stream at once. Gateways ask the API for the trust list (the CA and what
   is revoked) when they start and every 5 minutes, and refuse every node until they have it.
@@ -75,46 +92,41 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
 - [x] T11 Web: `/admin/monitoring-nodes` with live status, the create dialog with the token and
   compose file, drain and revoke.
 - [ ] T12 Run a real node on another server against runovahq.com.
+- [x] T13 The link behind Cloudflare: a WebSocket instead of gRPC over mutual TLS (Cloudflare Tunnel
+  carries no gRPC on a public hostname and ends TLS), the challenge proof on the link, monitor
+  secrets sealed to each node's seal key (the `SealKey` column), and no certificate on the gateway.
 
 ## Acceptance criteria
 
-- AC1 The gateway refuses a connection without a client certificate, with one from another CA,
-  with an expired or revoked one.
-- AC2 Revoking a node closes its stream within a second and it can not connect again.
+- AC1 The gateway refuses a link with no proof, a certificate from another CA, an expired or
+  revoked one, one without a node id, a signature not made with the certificate's key, a proof
+  recorded on another link, or a seal key swapped in or not on P-256.
+- AC2 Revoking a node closes its link within a second and it can not connect again.
 - AC3 An enrollment token works once and not after 24 hours.
 - AC4 A node never checks a private, loopback or metadata address, even when DNS changes between
   the check and the connection.
 - AC5 Results made while the gateway is away arrive once it is back, each stored once.
 - AC6 A node silent for 45 seconds is shown offline and its monitors move to the others.
-- AC7 No compose file publishes a RabbitMQ or Postgres port.
+- AC7 No compose file publishes a RabbitMQ or Postgres port, and the gateway only on loopback.
+- AC8 A monitor's access key never travels in the clear: only the node it is sealed to can open
+  it, and a node that has not proved a seal key gets none.
 
 ## Setting it up
 
-- DNS: `nodes.runovahq.com` to the website server.
-- nginx on that server passes it through by SNI, so the gateway itself sees client certificates:
+No port is opened and no certificate is made by hand.
 
-  ```
-  stream {
-    map $ssl_preread_server_name $runova_upstream {
-      nodes.runovahq.com runova_gateway;
-      default            local_https;
-    }
-    upstream runova_gateway { server 127.0.0.1:8043; }
-    upstream local_https    { server 127.0.0.1:8443; }
-    server { listen 443; ssl_preread on; proxy_pass $runova_upstream; }
-  }
-  ```
-
-  Without a `stream` block, publish the gateway on port 7443 instead and open only that port.
-- The gateway needs a normal certificate for `nodes.runovahq.com` (Let's Encrypt). The gateway runs
-  as uid 1654, so a certbot deploy hook copies `fullchain.pem` and `privkey.pem` to
-  `MONITORING_TLS_DIR` (default `/etc/runova/monitoring-tls`) readable by that user.
 - In the app's environment: `COMPOSE_PROFILES=monitoring`, a long random `RABBITMQ_PASSWORD`,
   `RABBITMQ_URI=amqp://runova:<the same password>@rabbitmq:5672` and
   `MONITORING_GATEWAY_ADDRESS=https://nodes.runovahq.com`. Without the profile the stack runs as
-  before, and enrollment answers 503.
+  before, and enrollment answers 503. Deploy the app.
+- In Runova, on the app's route map, add the domain `nodes.runovahq.com` on the monitoring
+  gateway's port (8043) with **WebSockets** on. Behind the Cloudflare Tunnel, Cloudflare serves its
+  HTTPS; without the tunnel, turn on the Let's Encrypt certificate there.
 - A node: on `/admin/monitoring-nodes` press **Add node**, copy the compose file and the `.env`,
-  run `docker compose up -d` on the node's server.
+  run `docker compose up -d` on the node's server (or deploy it as an app in Runova).
+- A node on the website's own server can skip Cloudflare: join it to the website's Docker network
+  and set `NODE_GATEWAY_ADDRESS=ws://monitoring-gateway:8043`. Plain `ws` is only taken from that
+  setting, never from the address the website hands out.
 
 ## Implementation notes
 
@@ -127,9 +139,20 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
 - **No internal HTTP endpoint for the deny list.** The gateway asks for `NodeTrust` over the same
   internal queue, so the API has no extra surface for it. Revocations are also pushed at once on the
   fanout exchange.
-- **The gateway's own certificate** is a normal one (Let's Encrypt) checked against the system roots
-  and the host name. A node can trust one more CA (`NODE_GATEWAY_CA_PATH`) for a self-signed gateway;
-  the tests use that.
+- **Why the link left gRPC and mutual TLS** (T13). The website runs behind a Cloudflare Tunnel with
+  no open port. Cloudflare Tunnel carries gRPC only over private networks, not on a public hostname,
+  and Runova's tunnel hands every request to nginx's plain HTTP listener; and wherever TLS ends
+  before the gateway, a client certificate can not reach it. So the link became a WebSocket (which
+  the tunnel and nginx pass as they are) and the node proves its key on the link itself, the way the
+  desktop's core domain already works behind Cloudflare. The Node CA, enrollment and revocation did
+  not change. The gateway no longer has a certificate; its port is plain HTTP on loopback.
+- **The seal key is its own key.** The node key signs and the seal key only agrees keys, so no key
+  is used for two things. A node that loses `seal.key` (but not `node.key`) makes a new one and
+  proves it on the next link; the API takes the new one and seals to it from then on.
+- **A timed-out receive aborts a .NET WebSocket**, so a node that never answers the challenge
+  would not hear why. The gateway races the receive against the timeout instead and sends its close
+  frame first. Windows refuses a point off the curve with `PlatformNotSupportedException`, OpenSSL
+  with `CryptographicException`; the seal key check takes both.
 - **RabbitMQ 4** has no transient shared queues. Each gateway's queue is durable, expires 10 minutes
   after its gateway goes (`x-expires`), and drops a message for a node after a minute
   (`x-message-ttl`). The gateway declares the API's queue too: RabbitMQ confirms a message it can not
@@ -138,8 +161,8 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
   the handlers at start. The API's handlers take scoped services registered with factories, so the
   API sets `ServiceLocationPolicy.AlwaysAllowed`. A gateway that asks before Wolverine has started
   is left with a route it keeps, so the trust loader waits for the host to start.
-- **gRPC 2.80.** The 2.85 packages would not download here (the connection kept breaking), so all
-  gRPC packages are pinned to 2.80.0, the newest the cache had.
+- **Grpc.Tools 2.80** only compiles `node.proto` now (no services). The 2.85 packages would not
+  download here (the connection kept breaking), so it stays pinned to 2.80.0.
 - **Without RabbitMQ** (`RabbitMq__Uri` empty) the API runs without Wolverine: the admin pages and
   enrollment work and no gateway is told anything. The existing 830 API tests run that way; the
   messaging tests start a RabbitMQ container.
@@ -157,7 +180,12 @@ RabbitMQ, Postgres and the API's internal endpoints have no published ports.
 ## Known limits
 
 - T12 is open: no node ran on another server against runovahq.com yet, and the stack has not run
-  with the monitoring profile end to end in Docker (the images build; the link ran in process).
+  with the monitoring profile end to end in Docker (the images build; the link ran in process,
+  over plain ws, so Cloudflare's own handling of a long-lived WebSocket is not tested here).
+- Cloudflare and nginx see the link's messages (results, heartbeats, monitor URLs) in the clear,
+  like any site behind them; only the access keys are sealed. Something in between could also hold
+  a node's link after it proved itself and change what passes; that is the trust the website
+  already puts in Cloudflare for everything else.
 - RabbitMQ has one user (`runova`, no guest) shared by the API and the gateway, not one each with
   narrower rights: RabbitMQ's definitions file takes password hashes only, so that waits for a
   small setup step.

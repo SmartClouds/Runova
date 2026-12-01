@@ -995,13 +995,15 @@ Rules:
 ### Monitoring nodes (Admin)
 
 Online checks (E54, E55) run on **monitoring nodes**: small services in Docker that connect out to
-the Monitoring Gateway over gRPC with mutual TLS. Nothing else of the website is open to them. An
+the Monitoring Gateway over a WebSocket (`wss://<gateway address>/link`, through nginx and
+Cloudflare like any site) and prove on every link that they hold the key of their certificate.
+Nothing else of the website is open to them. An
 Admin adds a node here and gets a one-time enrollment token (24 hours, kept as its SHA-256 only);
 the node makes its own ECDSA key, sends a certificate request with the token to
 `/monitoring-node-enrollments`, and gets a 7 day client certificate from the private Node CA with
 `urn:runova:node:{id}` in its subject alternative name. The private key never leaves the node, and
-the CA's key never leaves the API. A node renews through the gateway with the certificate it has,
-for the key it has.
+the CA's key never leaves the API. A node renews over its link with the certificate it has, for the
+key it has. Monitor access keys reach a node sealed to its own seal key, never in the clear.
 
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|

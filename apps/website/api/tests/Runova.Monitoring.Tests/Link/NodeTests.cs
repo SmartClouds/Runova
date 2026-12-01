@@ -12,7 +12,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Monitoring.Core.Health;
 using Runova.Monitoring.Node;
 using Runova.Monitoring.Tests.Net;
@@ -279,7 +279,6 @@ public sealed class NodeTests : IDisposable
                 o.EnrollmentToken = "rnn_test";
                 o.DataPath = _data;
                 o.AllowPrivateAddresses = true;
-                o.GatewayCaPem = pki.GatewayCaPem;
                 o.HeartbeatEvery = TimeSpan.FromMilliseconds(500);
                 o.BatchEvery = TimeSpan.FromMilliseconds(100);
                 o.StartSpread = TimeSpan.Zero;
@@ -290,14 +289,27 @@ public sealed class NodeTests : IDisposable
             await Eventually.TrueAsync(() => gateway.Link.Of<NodeConnected>().Any(c => c.NodeId == 77));
             Assert.Equal("rnn_test", Assert.Single(api.Tokens));
 
-            // The API gives it a monitor; the first check runs at once and its result comes back.
+            // The API gives it a monitor with an access key sealed to the seal key the node proved
+            // on its link; the first check runs at once, with the key opened, and its result comes back.
+            var sealKey = gateway.Link.Of<NodeConnected>().First(c => c.NodeId == 77).SealKey;
             var snapshot = new AssignmentSnapshot { AssignmentVersion = 1 };
-            snapshot.Monitors.Add(new MonitorDefinition { Id = 5, Version = 1, Url = health.Url().ToString(), IntervalSec = 60, TimeoutSec = 5, AllowInsecure = true });
+            snapshot.Monitors.Add(new MonitorDefinition
+            {
+                Id = 5,
+                Version = 1,
+                Url = health.Url().ToString(),
+                IntervalSec = 60,
+                TimeoutSec = 5,
+                AllowInsecure = true,
+                AuthMode = "bearer",
+                SealedSecret = Google.Protobuf.ByteString.CopyFrom(MonitorSecretSeal.Seal(sealKey, 5, "s3cret-bearer-key")),
+            });
             await gateway.Sessions.DeliverAsync(77, new ServerMessage { Snapshot = snapshot }, TestContext.Current.CancellationToken);
             await Eventually.TrueAsync(() => gateway.Link.Of<CheckResultBatch>().SelectMany(b => b.Results).Any(r => r.MonitorId == 5));
             var first = gateway.Link.Of<CheckResultBatch>().SelectMany(b => b.Results).First(r => r.MonitorId == 5);
             Assert.Equal("pass", first.State);
             Assert.Equal(200, first.HttpStatus);
+            Assert.Equal("Bearer s3cret-bearer-key", (await health.FirstRequest).Headers["Authorization"]);
             Assert.All(gateway.Link.Of<CheckResultBatch>(), b => Assert.Equal(77, b.NodeId));
             await Eventually.TrueAsync(() => gateway.Link.Of<NodeHeartbeat>().Any(h => h.Monitors == 1));
 
@@ -368,6 +380,67 @@ public sealed class NodeTests : IDisposable
 
         var refused = Assert.Throws<OptionsValidationException>(() => node.Services.GetRequiredService<IOptions<NodeOptions>>().Value);
         Assert.Contains("Development", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_production_node_can_not_be_allowed_plain_http_to_the_api()
+    {
+        using var node = NodeHost.Build(
+            ["--environment", "Production"],
+            builder => builder.Services.Configure<NodeOptions>(o =>
+            {
+                o.DataPath = _data;
+                o.AllowInsecureApi = true;
+            }));
+
+        var refused = Assert.Throws<OptionsValidationException>(() => node.Services.GetRequiredService<IOptions<NodeOptions>>().Value);
+        Assert.Contains("Development", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://nodes.runovahq.com", false, "wss://nodes.runovahq.com/link")]
+    [InlineData("https://nodes.runovahq.com/", false, "wss://nodes.runovahq.com/link")]
+    [InlineData("https://runovahq.com:8443/monitoring", false, "wss://runovahq.com:8443/monitoring/link")]
+    [InlineData("wss://nodes.runovahq.com/link", false, "wss://nodes.runovahq.com/link")]
+    [InlineData("http://nodes.runovahq.com", false, null)]
+    [InlineData("ws://monitoring-gateway:8043", false, null)]
+    [InlineData("http://monitoring-gateway:8043", true, "ws://monitoring-gateway:8043/link")]
+    [InlineData("ws://monitoring-gateway:8043", true, "ws://monitoring-gateway:8043/link")]
+    [InlineData("ftp://nodes.runovahq.com", true, null)]
+    [InlineData("https://user:pass@nodes.runovahq.com", false, null)]
+    [InlineData("nodes.runovahq.com", true, null)]
+    public void The_link_address_is_wss_unless_plain_is_chosen(string address, bool allowPlain, string? expected) =>
+        Assert.Equal(expected, GatewayConnection.LinkAddress(address, allowPlain)?.ToString());
+
+    [Fact]
+    public async Task A_key_sealed_for_another_node_is_never_sent_to_the_site()
+    {
+        await using var site = TestHttpServer.Answering(200, """{ "status": "pass" }""");
+        using var mine = MonitorSecretSeal.NewKey();
+        using var theirs = MonitorSecretSeal.NewKey();
+        var probe = new SafeMonitorProbe(
+            new Runova.Monitoring.Core.Net.HealthProber(new HttpClient()), new KeyRing(mine), TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SafeMonitorProbe>.Instance);
+        var monitor = new MonitorDefinition
+        {
+            Id = 5,
+            Url = site.Url().ToString(),
+            TimeoutSec = 5,
+            AllowInsecure = true,
+            AuthMode = "bearer",
+            SealedSecret = Google.Protobuf.ByteString.CopyFrom(MonitorSecretSeal.Seal(MonitorSecretSeal.PublicKey(theirs), 5, "s3cret")),
+        };
+
+        var report = await probe.ProbeAsync(monitor, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HealthProbeState.Invalid, report.State);
+        Assert.Empty(site.Requests);
+    }
+
+    /// <summary>Opens secrets with one seal key, as the node's identity store does.</summary>
+    private sealed class KeyRing(System.Security.Cryptography.ECDiffieHellman key) : IMonitorSecrets
+    {
+        public string? Open(MonitorDefinition monitor) => MonitorSecretSeal.Open(key, monitor.Id, monitor.SealedSecret.Span);
     }
 
     /// <summary>Answers each probe once the test opens the gate, and counts how many ran at once.</summary>

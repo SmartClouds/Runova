@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- The Monitoring Gateway (E54): the only service monitoring nodes can reach. It holds their gRPC
-       streams over mutual TLS and passes what they say to the API through Wolverine on the internal
-       RabbitMQ. It keeps no database. -->
+  <!-- The Monitoring Gateway (E54): the only service monitoring nodes can reach. It holds their
+       WebSocket links (behind nginx and Cloudflare, each node proving itself with its Node CA key)
+       and passes what they say to the API through Wolverine on the internal RabbitMQ. It keeps no
+       database. -->
   <PropertyGroup>
     <UserSecretsId />
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

@@ -80,6 +80,7 @@ internal static class TestCloudMonitors
             ConnectedAt = now,
             LastSeenAt = now,
             GatewayId = "gw-1",
+            SealKey = TestNodeKeys.SealKey,
             CreatedAt = now,
         };
         db.MonitoringNodes.Add(node);

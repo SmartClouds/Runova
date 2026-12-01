@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.EntityFrameworkCore;
 using Runova.Monitoring.Contracts;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Data;
 using Runova.Website.Data.Monitoring;
 
@@ -36,6 +36,13 @@ public sealed class NodeEvents(
             return new NodeAccepted(false, "This certificate is not good.");
         }
 
+        // The gateway checked it already; the API never seals a secret to anything else.
+        if (!MonitorSecretSeal.IsSealKey(message.SealKey))
+        {
+            await bus.CloseAsync(node.Id, "The node's seal key is not a P-256 public key.", ct);
+            return new NodeAccepted(false, "The node's seal key is not a P-256 public key.");
+        }
+
         if (!AddressAllowed(node.AllowedAddresses, message.RemoteAddress))
         {
             logger.AddressRefused(node.Id, message.RemoteAddress);
@@ -47,6 +54,7 @@ public sealed class NodeEvents(
         node.Status = NodeStatuses.Online;
         node.GatewayId = message.GatewayId;
         node.RemoteAddress = message.RemoteAddress;
+        node.SealKey = message.SealKey;
         node.SoftwareVersion = Trim(message.Version, 40);
         node.ConnectedAt = now;
         node.LastSeenAt = now;

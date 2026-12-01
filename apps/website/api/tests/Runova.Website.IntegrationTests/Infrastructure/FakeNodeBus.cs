@@ -3,7 +3,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Runova.Monitoring.Contracts.Grpc;
+using Runova.Monitoring.Contracts;
+using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Api.Monitoring;
 
 namespace Runova.Website.IntegrationTests.Infrastructure;
@@ -46,6 +47,15 @@ public sealed class FakeNodeBus : INodeBus
 /// <summary>Keys and requests a node would make.</summary>
 public static class TestNodeKeys
 {
+    /// <summary>The seal key every test node proves on its link; the API seals monitor secrets to it.</summary>
+    public static ECDiffieHellman Seal { get; } = MonitorSecretSeal.NewKey();
+
+    public static byte[] SealKey { get; } = MonitorSecretSeal.PublicKey(Seal);
+
+    /// <summary>Opens a definition's access key as the node would, or null when it has none.</summary>
+    public static string? OpenSecret(MonitorDefinition definition) =>
+        MonitorSecretSeal.Open(Seal, definition.Id, definition.SealedSecret.Span);
+
     public static (ECDsa Key, byte[] Csr) NewCsr(string subject = "CN=test-node")
     {
         var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

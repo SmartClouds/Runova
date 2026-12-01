@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # The Monitoring Gateway (docs/epics/54-monitoring-nodes.md): the one service monitoring nodes
-# reach, over gRPC with client certificates. Chiseled ASP.NET Core runtime: no shell, no package
-# manager, a non-root user. Build from this folder:
+# reach, over a WebSocket behind nginx (and Cloudflare), each node proving itself with its own key.
+# Chiseled ASP.NET Core runtime: no shell, no package manager, a non-root user. Build from this
+# folder:
 #   docker build -f Dockerfile.gateway -t runova-website-monitoring-gateway apps/website/api
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
@@ -28,6 +29,7 @@ ENV Gateway__NodePort=8043 \
     Sentry__Release=${VERSION} \
     DOTNET_EnableDiagnostics=0
 USER 1654
-# 8043 is for nodes (TLS 1.3, client certificates); 8080 only answers /healthz on the internal network.
+# 8043 is the nodes' link (plain HTTP, published on loopback for nginx); 8080 only answers /healthz on
+# the internal network.
 EXPOSE 8043 8080
 ENTRYPOINT ["dotnet", "Runova.Monitoring.Gateway.dll"]

@@ -51,10 +51,17 @@ public sealed class MonitoringNode
 
     public string? SoftwareVersion { get; set; }
 
-    /// <summary>The gateway holding its stream, while it is connected.</summary>
+    /// <summary>The gateway holding its link, while it is connected.</summary>
     public string? GatewayId { get; set; }
 
     public string? RemoteAddress { get; set; }
+
+    /// <summary>
+    /// The node's seal key (P-256, SubjectPublicKeyInfo DER), from its last proven link. Monitor
+    /// secrets go to the node sealed to it, so no hop in between can read them. Null until the node
+    /// first connects.
+    /// </summary>
+    public byte[]? SealKey { get; set; }
 
     public DateTimeOffset? ConnectedAt { get; set; }
 

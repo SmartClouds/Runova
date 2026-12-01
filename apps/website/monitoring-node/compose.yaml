@@ -2,9 +2,9 @@
 #   1. On runovahq.com, /admin/monitoring-nodes, press Add node and copy the token.
 #   2. Copy .env.example to .env next to this file and paste the token in.
 #   3. docker compose up -d
-# The node makes its own key, enrolls once with the token, and from then on only opens one outbound
-# connection to the gateway. It listens on no port. Its key, certificate and the results waiting to
-# be sent live in the node-data volume; keep it, or make a new token on the node's page.
+# The node makes its own keys, enrolls once with the token, and from then on only opens one outbound
+# WebSocket to the gateway. It listens on no port. Its keys, its certificate and the results waiting
+# to be sent live in the node-data volume; keep it, or make a new token on the node's page.
 name: runova-monitoring-node
 
 services:
@@ -15,6 +15,10 @@ services:
       RUNOVA_API_URL: ${RUNOVA_API_URL:-https://runovahq.com}
       # Only read until the node has enrolled; it is useless afterwards.
       NODE_ENROLLMENT_TOKEN: ${NODE_ENROLLMENT_TOKEN:-}
+      # Empty uses the address the website gives at enrollment (wss://nodes.runovahq.com/link).
+      # Set it only for a node on the website's own Docker network, such as
+      # ws://monitoring-gateway:8043: plain ws is allowed here, so keep it to that network.
+      NODE_GATEWAY_ADDRESS: ${NODE_GATEWAY_ADDRESS:-}
       NODE_CONCURRENCY: ${NODE_CONCURRENCY:-64}
       SENTRY_DSN: ${SENTRY_DSN:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
