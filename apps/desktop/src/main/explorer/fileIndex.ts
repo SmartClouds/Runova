@@ -51,30 +51,53 @@ function skipped(relative: string): boolean {
   );
 }
 
-/**
- * The project's files from git, which already knows what is tracked and what .gitignore
- * leaves out. Null when the folder is not a repository, or git is not there to ask.
- */
-async function gitFiles(root: string): Promise<string[] | null> {
-  let stdout: string;
+/** `git ls-files` in the folder, its paths split. Null when git fails or is not there. */
+async function lsFiles(root: string, flags: string[]): Promise<string[] | null> {
   try {
-    ({ stdout } = await execFileAsync(
-      'git',
-      ['-C', root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-      {
-        timeout: GIT_TIMEOUT_MS,
-        windowsHide: true,
-        maxBuffer: GIT_MAX_BUFFER,
-        encoding: 'utf-8',
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-      },
-    ));
+    const { stdout } = await execFileAsync('git', ['-C', root, 'ls-files', '-z', ...flags], {
+      timeout: GIT_TIMEOUT_MS,
+      windowsHide: true,
+      maxBuffer: GIT_MAX_BUFFER,
+      encoding: 'utf-8',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    return stdout.split('\0');
   } catch {
     return null;
   }
+}
+
+/**
+ * Files .gitignore leaves out one by one, such as `.env` or `local.properties`. With
+ * `--directory` git names a fully ignored folder (node_modules, dist, target) once, with a
+ * trailing slash, instead of every file in it, so those entries are dropped and the call stays
+ * cheap however much build output there is.
+ */
+async function ignoredFiles(root: string): Promise<string[]> {
+  const listed = await lsFiles(root, [
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+  ]);
+  return (listed ?? []).filter((path) => path !== '' && !path.endsWith('/'));
+}
+
+/**
+ * The project's files from git, which already knows what is tracked and what .gitignore
+ * leaves out. With `includeIgnored`, single ignored files come after the rest, so a cut at
+ * MAX_INDEXED_FILES drops them first. Null when the folder is not a repository, or git is not
+ * there to ask.
+ */
+async function gitFiles(root: string, includeIgnored: boolean): Promise<string[] | null> {
+  const [listed, ignored] = await Promise.all([
+    lsFiles(root, ['--cached', '--others', '--exclude-standard']),
+    includeIgnored ? ignoredFiles(root) : [],
+  ]);
+  if (!listed) return null;
   // A file in a merge conflict is listed once per stage, so the paths need collapsing.
   const files = new Set<string>();
-  for (const path of stdout.split('\0')) {
+  for (const path of [...listed, ...ignored]) {
     if (!path || skipped(path)) continue;
     files.add(path);
     if (files.size > MAX_INDEXED_FILES) break;
@@ -120,10 +143,17 @@ async function walk(root: string): Promise<string[]> {
  * The project's files as paths relative to its folder, with forward slashes, for the
  * explorer's search box. Built in one pass so matching can then run in the renderer without
  * another trip per keystroke.
+ *
+ * `includeIgnored` adds the files .gitignore keeps out one by one, which is what a search box
+ * wants: `.env` and `.env.production` are ignored in nearly every project, and they are among
+ * the files people open most. Other callers (compose discovery, the symbol index) leave it off.
  */
-export async function indexProjectFiles(folder: string): Promise<ExplorerFileIndex> {
+export async function indexProjectFiles(
+  folder: string,
+  options: { includeIgnored?: boolean } = {},
+): Promise<ExplorerFileIndex> {
   const root = resolve(folder);
-  const files = (await gitFiles(root)) ?? (await walk(root));
+  const files = (await gitFiles(root, options.includeIgnored === true)) ?? (await walk(root));
   return {
     root,
     files: files.length > MAX_INDEXED_FILES ? files.slice(0, MAX_INDEXED_FILES) : files,

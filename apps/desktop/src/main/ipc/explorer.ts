@@ -433,7 +433,8 @@ export function registerExplorerHandlers(): void {
   ipcMain.handle(
     IPC.explorer.listFiles,
     async (_event, projectId: string): Promise<ExplorerFileIndex> => {
-      return indexProjectFiles(await projectFolder(projectId));
+      // The search boxes find gitignored files like .env too, the way the tree shows them.
+      return indexProjectFiles(await projectFolder(projectId), { includeIgnored: true });
     },
   );
 

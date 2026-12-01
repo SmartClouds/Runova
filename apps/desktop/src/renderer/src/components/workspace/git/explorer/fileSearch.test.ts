@@ -169,6 +169,38 @@ describe('searchFiles relevance', () => {
     expect(found('srchprv')).toEqual(['SearchPreview.tsx']);
   });
 
+  it('finds dotfiles like .env by their full name or a piece of it', () => {
+    const files = [
+      'apps/website/.env.production',
+      'apps/website/src/env.ts',
+      '.env',
+      '.env.example',
+      'apps/website/monitoring-node/.env.production',
+      'docs/environment.md',
+    ];
+    const found = (query: string): string[] =>
+      searchFiles(files, query).hits.map((hit) => hit.path);
+
+    expect(found('.env')[0]).toBe('.env');
+    expect(found('.env')).toEqual(
+      expect.arrayContaining([
+        '.env.example',
+        'apps/website/.env.production',
+        'apps/website/monitoring-node/.env.production',
+      ]),
+    );
+    expect(found('.env.production')).toEqual([
+      'apps/website/.env.production',
+      'apps/website/monitoring-node/.env.production',
+    ]);
+    expect(found('env.production')).toContain('apps/website/.env.production');
+    expect(found('website .env.prod')[0]).toBe('apps/website/.env.production');
+    // With patterns on, as the explorer's box has them, a dotfile query is still a plain search.
+    expect(
+      searchFiles(files, '.env.production', { patterns: true }).hits.map((hit) => hit.path),
+    ).toHaveLength(2);
+  });
+
   it('finds the same thing whether typed at once or a letter at a time', () => {
     const many = Array.from(
       { length: 3000 },

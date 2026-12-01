@@ -505,6 +505,24 @@ describe('explorer:listFiles', () => {
     expect(index.files).toContain('src/nested/keep.txt');
   });
 
+  it('includes gitignored files such as .env so Ctrl+P can find them', async () => {
+    writeFileSync(at('.gitignore'), '.env*\n/build/\n', 'utf-8');
+    writeFileSync(at('.env'), 'A=1\n', 'utf-8');
+    writeFileSync(at('.env.production'), 'A=2\n', 'utf-8');
+    mkdirSync(at('build'), { recursive: true });
+    writeFileSync(at('build', 'out.js'), 'x', 'utf-8');
+
+    const index = await invoke<{ root: string; files: string[] }>(
+      IPC.explorer.listFiles,
+      PROJECT_ID,
+    );
+
+    expect(index.files).toContain('.env');
+    expect(index.files).toContain('.env.production');
+    expect(index.files).not.toContain('build/out.js');
+    expect(index.files.some((path) => path.endsWith('/'))).toBe(false);
+  });
+
   it('refuses a project id it does not know', async () => {
     await expect(invoke(IPC.explorer.listFiles, 'nope')).rejects.toThrow(
       'That project no longer exists.',

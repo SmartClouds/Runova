@@ -36,6 +36,65 @@ describe('indexProjectFiles', () => {
     expect(index.truncated).toBe(false);
   });
 
+  it.runIf(hasGit())(
+    'adds ignored files like .env when asked, but not ignored folders',
+    async () => {
+      const repo = initGitRepo({
+        'src/index.ts': 'export const a = 1;\n',
+        '.gitignore': '.env*\n/dist/\nlocal.properties\n',
+      });
+      write(repo.dir, '.env');
+      write(repo.dir, '.env.production');
+      write(repo.dir, 'apps/web/.env.local');
+      // A folder holding nothing but an ignored file still has that file listed.
+      write(repo.dir, 'config/.env');
+      write(repo.dir, 'android/local.properties');
+      write(repo.dir, 'dist/bundle.js');
+      write(repo.dir, 'dist/nested/chunk.js');
+      write(repo.dir, 'node_modules/left-pad/.env');
+
+      const index = await indexProjectFiles(repo.dir, { includeIgnored: true });
+
+      expect(index.files).toEqual(
+        expect.arrayContaining([
+          'src/index.ts',
+          '.gitignore',
+          '.env',
+          '.env.production',
+          'apps/web/.env.local',
+          'config/.env',
+          'android/local.properties',
+        ]),
+      );
+      expect(index.files.some((path) => path.startsWith('dist'))).toBe(false);
+      expect(index.files.some((path) => path.includes('node_modules'))).toBe(false);
+      // Folder entries from git end in a slash; none may reach the search box.
+      expect(index.files.some((path) => path.endsWith('/'))).toBe(false);
+      expect(new Set(index.files).size).toBe(index.files.length);
+      // Tracked and new files first, so a cut at the limit drops ignored ones before them.
+      expect(index.files.indexOf('src/index.ts')).toBeLessThan(index.files.indexOf('.env'));
+    },
+  );
+
+  it.runIf(hasGit())('keeps ignored files out unless asked', async () => {
+    const repo = initGitRepo({ 'src/index.ts': 'x\n', '.gitignore': '.env\n' });
+    write(repo.dir, '.env');
+
+    const index = await indexProjectFiles(repo.dir);
+
+    expect(index.files).toContain('src/index.ts');
+    expect(index.files).not.toContain('.env');
+  });
+
+  it('lists dotfiles in a folder that is not a repository', async () => {
+    const dir = tempDir('runova-index-dot-');
+    writeTree(dir, { '.env': 'x', '.env.production': 'x', 'app/.env.local': 'x' });
+
+    const index = await indexProjectFiles(dir, { includeIgnored: true });
+
+    expect(index.files.sort()).toEqual(['.env', '.env.production', 'app/.env.local']);
+  });
+
   it.runIf(hasGit())('lists a conflicted file once', async () => {
     const repo = initGitRepo({ 'shared.txt': 'base\n' });
     repo.git('checkout', '-b', 'other');
