@@ -16,8 +16,8 @@ export interface TagDraft {
   /** The version itself, without the prefix. */
   version: string;
   /**
-   * Which kind of release the bump buttons and AI suggestions aim at. Starts at stable every
-   * time the flow does, so a beta is never cut by accident on the next release.
+   * Which kind of release the bump buttons and AI suggestions aim at. Back at stable once a
+   * tag is created, so a beta is never cut by accident on the next release.
    */
   channel: ReleaseChannel;
   /** The annotated tag's message. */
@@ -57,7 +57,7 @@ interface VersionDialogState {
   setApplyTag: (projectId: string, tag: string | null) => void;
   /** Merges what changed into the project's draft, leaving the rest of the form alone. */
   patchDraft: (projectId: string, patch: Partial<TagDraft>) => void;
-  /** Throws the form away, for when the user closes the flow or the tag is created. */
+  /** Throws the form away once the tag is created. Closing the dialog keeps it. */
   clearDraft: (projectId: string) => void;
 }
 

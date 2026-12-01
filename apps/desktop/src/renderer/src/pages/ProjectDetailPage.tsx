@@ -3664,6 +3664,8 @@ function TagVersionDialog({
         void queryClient.invalidateQueries({ queryKey: queryKeys.gitStatus(projectId) });
         // The commit lists draw a chip per tag, and tagging HEAD does not move HEAD.
         void queryClient.invalidateQueries({ queryKey: queryKeys.gitBranchHistories(projectId) });
+        // The tag is made, so its form is done with. This is the only place the draft goes.
+        clearDraft(projectId);
         handleOpenChange(false);
       } else {
         toast.error(result.message);
@@ -3763,15 +3765,13 @@ function TagVersionDialog({
     [],
   );
 
-  // Only a dismissal from inside this dialog (Esc, the close button, a finished tag) lands here,
-  // and that is the one thing that throws the form away. Handing off to "Update version in
-  // files" closes the dialog from the parent instead, so the draft is still there, prefix
-  // included, whenever and wherever the user picks the flow back up.
+  // Closing the dialog (Esc, the close button, a click outside) keeps the form. Users close it
+  // to check something and come back, and finding the version, message and AI suggestion gone
+  // meant typing or asking for them all over again. Only a created tag clears the draft.
   function handleOpenChange(next: boolean): void {
     // The shared confirm dialog sits on top of this one. Ignore dismissals
     // that come from clicking it, so the tag form stays put.
     if (!next && confirmingSkipRef.current) return;
-    if (!next) clearDraft(projectId);
     onOpenChange(next);
   }
 

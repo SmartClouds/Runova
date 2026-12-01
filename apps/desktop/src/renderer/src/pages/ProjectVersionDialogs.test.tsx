@@ -1,6 +1,7 @@
 import type { GitStatus, GitTagInfo, VersionFileChange } from '@shared/apiTypes';
 import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../test/renderer/renderWithProviders';
 
@@ -575,14 +576,136 @@ describe('ProjectVersionDialogs', () => {
     expect(toast.success).toHaveBeenCalledWith('Claude suggested v1.1.0-preview.1.');
   });
 
-  it('starts fresh after the user closes the flow', async () => {
-    const { user, unmount } = renderDialogs();
+  describe('closing and opening again', () => {
+    // Closing the dialog used to throw the whole form away, so a user who closed it to check
+    // something came back to empty fields and had to type (or ask the AI for) it all again.
 
-    await user.type(await screen.findByLabelText('Version'), '3.0.0');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    unmount();
+    /** The dialogs behind a real open/closed switch, the way the Git tab and Workspace use them. */
+    function Harness(): React.JSX.Element {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open tag dialog
+          </button>
+          <ProjectVersionDialogs projectId="p1" open={open} onOpenChange={setOpen} />
+        </>
+      );
+    }
 
-    renderDialogs();
-    expect((await screen.findByLabelText('Version')).getAttribute('value')).toBe('');
+    function renderHarness(bridge: Bridge = {}) {
+      return renderWithProviders(<Harness />, {
+        bridge: { 'git.status': status, 'git.tags': tags, ...bridge },
+      });
+    }
+
+    async function reopen(user: ReturnType<typeof renderHarness>['user']): Promise<void> {
+      await waitFor(() => expect(screen.queryByLabelText('Version')).toBeNull());
+      await user.click(screen.getByRole('button', { name: 'Open tag dialog' }));
+      await screen.findByLabelText('Version');
+    }
+
+    it('keeps every field after the close button', async () => {
+      const { user } = renderHarness();
+
+      const prefix = (await screen.findByLabelText('Prefix')) as HTMLInputElement;
+      await waitFor(() => expect(prefix.value).toBe('v'));
+      await user.clear(prefix);
+      await user.type(prefix, 'web-v');
+      await user.click(screen.getByRole('radio', { name: 'Beta' }));
+      await user.type(versionInput(), '2.0.0-beta.1');
+      await user.type(messageInput(), 'The big one');
+
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await reopen(user);
+
+      expect((screen.getByLabelText('Prefix') as HTMLInputElement).value).toBe('web-v');
+      expect(versionInput().value).toBe('2.0.0-beta.1');
+      expect(messageInput().value).toBe('The big one');
+      expect(screen.getByRole('radio', { name: 'Beta' }).getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('keeps the fields after Escape', async () => {
+      const { user } = renderHarness();
+
+      await user.type(await screen.findByLabelText('Version'), '1.2.3');
+      await user.type(messageInput(), 'Fixes');
+      await user.keyboard('{Escape}');
+      await reopen(user);
+
+      expect(versionInput().value).toBe('1.2.3');
+      expect(messageInput().value).toBe('Fixes');
+    });
+
+    it('keeps an AI suggestion and its reason, without asking the CLI again', async () => {
+      const suggestTag = vi.fn(async () => ({
+        ok: true,
+        tag: 'v1.1.0',
+        reason: 'Two features since v1.0.0.',
+        message: 'Adds the widget.',
+        cliName: 'Claude',
+      }));
+      const { user } = renderHarness({ 'git.suggestTag': suggestTag });
+
+      await user.click(await screen.findByRole('button', { name: /Suggest with AI/ }));
+      await waitFor(() => expect(versionInput().value).toBe('1.1.0'));
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await reopen(user);
+
+      expect(versionInput().value).toBe('1.1.0');
+      expect(messageInput().value).toBe('Adds the widget.');
+      expect(screen.getByText('Two features since v1.0.0.')).toBeTruthy();
+      expect(suggestTag).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the fields when the closed dialog is remounted', async () => {
+      // Closing and then switching Workspace projects or pages unmounts the dialog as well.
+      const first = renderDialogs();
+      await first.user.type(await screen.findByLabelText('Version'), '3.0.0');
+      await first.user.click(screen.getByRole('button', { name: 'Close' }));
+      first.unmount();
+
+      renderDialogs();
+      expect((await screen.findByLabelText('Version')).getAttribute('value')).toBe('3.0.0');
+    });
+
+    it('starts fresh once the tag is created', async () => {
+      const createTag = vi.fn(async () => ({ ok: true, message: 'Created tag v1.1.0-beta.1.' }));
+      const { user } = renderHarness({ 'git.createTag': createTag });
+
+      await user.click(await screen.findByRole('radio', { name: 'Beta' }));
+      await user.type(versionInput(), '1.1.0-beta.1');
+      await user.type(messageInput(), 'First beta');
+      await user.click(screen.getByRole('button', { name: /Create & push tag/ }));
+      await waitFor(() =>
+        expect(useConfirmStore.getState().title).toBe('Skip updating version in files?'),
+      );
+      resolveConfirm(true);
+      await waitFor(() => expect(createTag).toHaveBeenCalled());
+      await reopen(user);
+
+      expect(versionInput().value).toBe('');
+      expect(messageInput().value).toBe('');
+      // A beta is never carried over into the next release by accident.
+      expect(screen.getByRole('radio', { name: 'Stable' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+    });
+
+    it('keeps the fields when creating the tag fails', async () => {
+      const createTag = vi.fn(async () => ({ ok: false, message: 'Push rejected.' }));
+      const { user } = renderHarness({ 'git.createTag': createTag });
+
+      await user.type(await screen.findByLabelText('Version'), '1.1.0');
+      await user.click(screen.getByRole('button', { name: /Create & push tag/ }));
+      await waitFor(() => expect(useConfirmStore.getState().open).toBe(true));
+      resolveConfirm(true);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Push rejected.'));
+
+      expect(versionInput().value).toBe('1.1.0');
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await reopen(user);
+      expect(versionInput().value).toBe('1.1.0');
+    });
   });
 });
