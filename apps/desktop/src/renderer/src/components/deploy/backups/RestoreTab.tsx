@@ -28,6 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Radio } from '@/components/ui/radio';
 import { SecretInput } from '@/components/ui/secret-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { offerFirewallRules } from '@/lib/deploy/firewall/restoredRules';
@@ -293,8 +294,7 @@ export function RestoreTab({
                 className="flex flex-wrap gap-4"
               >
                 <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
+                  <Radio
                     name={id('source')}
                     checked={sourceKind === 'destination'}
                     onChange={() => setSourceKind('destination')}
@@ -302,8 +302,7 @@ export function RestoreTab({
                   A backup on a destination
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
+                  <Radio
                     name={id('source')}
                     checked={sourceKind === 'file'}
                     onChange={() => setSourceKind('file')}
@@ -375,8 +374,7 @@ export function RestoreTab({
                     <div role="radiogroup" aria-label="Backups" className="space-y-1">
                       {(stored.data ?? []).map((backup) => (
                         <label key={backup.backupId} className="flex items-center gap-2 text-sm">
-                          <input
-                            type="radio"
+                          <Radio
                             name={id('backup')}
                             checked={backupId === backup.backupId}
                             onChange={() => setBackupId(backup.backupId)}
