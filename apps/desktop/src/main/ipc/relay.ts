@@ -325,7 +325,10 @@ export function registerRelayHandlers(): void {
     IPC.relay.saveSettings,
     async (_event, projectId: unknown, patch: unknown): Promise<RelayProjectSettings> => {
       const project = id.parse(projectId);
-      const saved = await saveRelaySettings(project, settingsPatchSchema.parse(patch));
+      const parsed = settingsPatchSchema.parse(patch);
+      const saved = await saveRelaySettings(project, parsed);
+      // A relay already running on the project starts its next sessions with these, too.
+      await getRelayRuntime()?.settingsSaved(project, parsed);
       changed(project, 'settings');
       return saved;
     },

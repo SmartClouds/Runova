@@ -33,7 +33,7 @@ import { RelayLiveStrip } from './RelayLiveStrip';
 import { RelayRunSettings } from './RelayRunSettings';
 import { RunRelayButton } from './RunRelayButton';
 import {
-  choiceFor,
+  cardChoice,
   choiceLabel,
   columnSpec,
   epicHue,
@@ -275,7 +275,9 @@ function Station({
             </SimpleTooltip>
           ) : null}
           {override ? (
-            <span className="truncate">{choiceLabel(choiceFor(board.settings, task.id))}</span>
+            <span className="truncate">
+              {choiceLabel(cardChoice(board.settings, task, run).choice)}
+            </span>
           ) : null}
           {task.issues.length > 0 ? (
             <SimpleTooltip label={task.issues.map((issue) => issue.message).join(' ')}>

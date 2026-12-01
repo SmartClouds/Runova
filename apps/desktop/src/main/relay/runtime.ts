@@ -2,6 +2,7 @@ import type {
   RelayApplyResult,
   RelayMcpProposal,
   RelayRunView,
+  RelaySettingsPatch,
   RelayStartInput,
   RelayStartResult,
 } from '../../shared/relayTypes';
@@ -16,6 +17,11 @@ export interface RelayRuntime {
   resume(relayId: string): Promise<void>;
   cancel(relayId: string): Promise<void>;
   markDone(relayId: string, taskId: string): Promise<void>;
+  /**
+   * The project's run settings were just saved with this patch. A relay live on the project runs
+   * every session it starts from now on with them; the open session keeps its own.
+   */
+  settingsSaved(projectId: string, patch: RelaySettingsPatch): Promise<void>;
   /** Every relay of a project, newest first. */
   runs(projectId: string): RelayRunView[];
   /** The relay waiting, running or paused on a project, if any. */

@@ -29,6 +29,7 @@ export function card(id: string, overrides: Partial<RelayTaskCard> = {}): RelayT
     handoff: null,
     legCount: 0,
     legPeaks: [],
+    lastRun: null,
     ...overrides,
   };
 }

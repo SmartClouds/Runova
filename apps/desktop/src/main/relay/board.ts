@@ -41,6 +41,10 @@ export async function buildRelayBoard(projectId: string): Promise<RelayBoard> {
         : null;
       const { body: _body, ...card } = task;
       const own = legs.filter((leg) => leg.taskId === task.id);
+      const latest = own.reduce<(typeof own)[number] | null>(
+        (last, leg) => (!last || leg.startedAt >= last.startedAt ? leg : last),
+        null,
+      );
       return {
         ...card,
         handoff,
@@ -50,6 +54,9 @@ export async function buildRelayBoard(projectId: string): Promise<RelayBoard> {
             ? [leg.peakContextTokens]
             : [],
         ),
+        lastRun: latest
+          ? { cliId: latest.cliId, model: latest.model, effort: latest.effort }
+          : null,
       };
     }),
   );

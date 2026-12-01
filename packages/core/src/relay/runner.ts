@@ -235,7 +235,17 @@ export type RelayEvent =
    * More tasks join the end of the queue, for a start asked of a project whose relay is live (a
    * split scheduled after one of its tasks). `tasks` is the board as it is now.
    */
-  | { type: 'extend'; tasks: RelayTaskSnapshot[]; taskIds: string[] };
+  | { type: 'extend'; tasks: RelayTaskSnapshot[]; taskIds: string[] }
+  /**
+   * The person changed the run settings while this relay is live. Every session started from now
+   * on uses them; the one already open keeps its own. `options` holds only the keys they changed.
+   */
+  | {
+      type: 'settingsChanged';
+      defaults?: RelayRunChoice;
+      overrides?: Record<string, RelayTaskOverride>;
+      options?: Partial<RelayOptions>;
+    };
 
 export interface RelayNotice {
   level: 'info' | 'warning' | 'error';
@@ -343,16 +353,27 @@ function launchEffect(leg: RelayLeg): RelayEffect {
   };
 }
 
+/**
+ * What a new session of a task runs with: the relay's settings as they are now, so a change made
+ * while the relay runs reaches the next session too. A task sized per task keeps the pick its
+ * first session was sized to, as long as it stays on the same CLI.
+ */
+function legChoice(state: RelayState, taskId: string, continueFrom?: RelayLeg): RelayRunChoice {
+  const planned = choiceFor(state, taskId);
+  if (continueFrom && planned.autoSize && continueFrom.choice.cliId === planned.cliId) {
+    return { ...continueFrom.choice, autoSize: false };
+  }
+  return planned;
+}
+
 /** Starts a leg of a task: a sizing pass first when the choice asks for one, else the launch. */
 function startLeg(step: Step, taskId: string, now: number, continueFrom?: RelayLeg): void {
   const state = step.state;
   const legNo = (state.legsByTask[taskId] ?? 0) + 1;
-  const choice = continueFrom
-    ? { ...continueFrom.choice, autoSize: false }
-    : choiceFor(state, taskId);
+  const choice = legChoice(state, taskId, continueFrom);
   const caps = relayCapabilities(choice.cliId);
   const wantsPlan = state.overrides[taskId]?.planFirst ?? state.options.planFirst;
-  const sizing = choice.autoSize && !continueFrom;
+  const sizing = choice.autoSize;
   const leg: RelayLeg = {
     legId: legIdFor(state, taskId, legNo, 1),
     taskId,
@@ -1112,6 +1133,15 @@ export function reduceRelay(
       };
       break;
     }
+
+    case 'settingsChanged':
+      step.state = {
+        ...state,
+        defaults: event.defaults ?? state.defaults,
+        overrides: event.overrides ?? state.overrides,
+        options: event.options ? { ...state.options, ...event.options } : state.options,
+      };
+      break;
   }
   return step;
 }

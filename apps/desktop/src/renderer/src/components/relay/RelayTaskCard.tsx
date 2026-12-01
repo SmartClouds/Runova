@@ -6,7 +6,7 @@ import { CircleCheck, CircleX, Flask, TriangleAlert } from '@/components/icons';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { FuelRing } from './FuelRing';
-import { choiceFor, choiceLabel, epicHue, legPhaseLabel } from './relayView';
+import { cardChoice, cardChoiceText, choiceLabel, epicHue, legPhaseLabel } from './relayView';
 import { tokensUsedLabel } from './TokensUsed';
 import { useRelayContext } from './useRelay';
 
@@ -68,7 +68,8 @@ export function RelayTaskCard({
   const budget = card.budget ?? settings.options.defaultBudget;
   const level = budgetLevel(card.estimate, budget);
   const share = card.estimate === null ? 0 : Math.min(1, card.estimate / budget);
-  const choice = choiceFor(settings, card.id);
+  const shown = cardChoice(settings, card, run);
+  const { choice } = shown;
   const leg = run?.current?.taskId === card.id ? run.current : null;
   const context = useRelayContext(leg?.tabId);
 
@@ -209,10 +210,18 @@ export function RelayTaskCard({
                 />
               </span>
             </SimpleTooltip>
-            <span className="inline-flex max-w-[55%] items-center gap-1 rounded-full bg-foreground/[0.05] px-1.5 py-px text-[10px] text-muted-foreground">
-              <CliLogo cliId={choice.cliId} className="h-2.5 w-2.5" />
-              <span className="truncate">{choiceLabel(choice)}</span>
-            </span>
+            <SimpleTooltip label={cardChoiceText(shown)}>
+              <span
+                data-testid="card-run-choice"
+                className="inline-flex max-w-[55%] items-center gap-1 rounded-full bg-foreground/[0.05] px-1.5 py-px text-[10px] text-muted-foreground"
+              >
+                <CliLogo cliId={choice.cliId} className="h-2.5 w-2.5" />
+                <span className="truncate">{choiceLabel(choice)}</span>
+                {shown.next ? (
+                  <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-primary/70" />
+                ) : null}
+              </span>
+            </SimpleTooltip>
             {card.legCount > 0 ? (
               <SimpleTooltip
                 label={`${card.legCount} session${card.legCount === 1 ? '' : 's'} so far`}

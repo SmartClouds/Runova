@@ -66,6 +66,8 @@ export type RelayTaskCard = Omit<RelayTask, 'body'> & {
    * Sessions with no reading (quiet detection, a CLI without a transcript) are left out.
    */
   legPeaks: number[];
+  /** What its latest session ran with, so a card shows that and not today's settings. */
+  lastRun: { cliId: string; model: string | null; effort: string | null } | null;
 };
 
 export interface RelayBoard {

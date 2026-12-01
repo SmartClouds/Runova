@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   BOARD_COLUMNS,
   boardColumns,
+  cardChoice,
+  cardChoiceText,
   choiceFor,
   choiceLabel,
   epicHue,
@@ -86,6 +88,85 @@ describe('choices', () => {
       'plan',
     ]);
     expect(runArgsFor({ ...settings.defaults, cliId: 'codex-cli', model: null }, true)).toEqual([]);
+  });
+});
+
+describe('cardChoice', () => {
+  // The settings were changed to Sonnet after the tasks below ran on Opus.
+  const settings = {
+    ...board().settings,
+    defaults: { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false },
+  };
+  const opus = { cliId: 'claude-code', model: 'opus', effort: 'high' };
+
+  it('shows the settings on a task still to run', () => {
+    expect(cardChoice(settings, card('T001'), null)).toEqual({
+      choice: settings.defaults,
+      source: 'planned',
+      next: null,
+    });
+  });
+
+  it('shows the settings on a task sent back to To do, not its old sessions', () => {
+    const shown = cardChoice(settings, card('T001', { legCount: 2, lastRun: opus }), null);
+    expect(shown.source).toBe('planned');
+    expect(shown.choice.model).toBe('sonnet');
+  });
+
+  it('shows what a finished task ran with, and nothing about a next session', () => {
+    const shown = cardChoice(settings, card('T001', { status: 'done', lastRun: opus }), null);
+    expect(shown).toEqual({ choice: { ...opus, autoSize: false }, source: 'last', next: null });
+    expect(cardChoiceText(shown)).toBe('Its last session ran with Opus 5.5 · High.');
+  });
+
+  it('says an unfinished task runs its next session with the changed settings', () => {
+    const shown = cardChoice(settings, card('T001', { status: 'blocked', lastRun: opus }), null);
+    expect(shown.choice.model).toBe('opus');
+    expect(shown.next).toEqual(settings.defaults);
+    expect(cardChoiceText(shown)).toMatch(/next session runs with Sonnet/);
+  });
+
+  it('says nothing about a next session when the settings did not change', () => {
+    const same = { ...settings, defaults: { ...opus, autoSize: false } };
+    expect(
+      cardChoice(same, card('T001', { status: 'in-progress', lastRun: opus }), null).next,
+    ).toBeNull();
+  });
+
+  it('counts a task still sized per task on the same CLI as unchanged', () => {
+    const auto = { ...settings, defaults: { ...settings.defaults, autoSize: true } };
+    expect(
+      cardChoice(auto, card('T001', { status: 'in-progress', lastRun: opus }), null).next,
+    ).toBeNull();
+  });
+
+  it('shows the open session of a task over its older ones', () => {
+    const live = run({
+      current: {
+        legId: 'l1',
+        taskId: 'T001',
+        legNo: 3,
+        phase: 'executing',
+        tabId: 'tab-1',
+        choice: { cliId: 'claude-code', model: 'haiku', effort: null, autoSize: false },
+        planFirst: false,
+        startedAt: 0,
+        contextTokens: null,
+        peakContextTokens: null,
+        budget: 200_000,
+        guardAt: null,
+        awaiting: null,
+      },
+    });
+    const shown = cardChoice(
+      settings,
+      card('T001', { status: 'in-progress', lastRun: opus }),
+      live,
+    );
+    expect(shown.source).toBe('live');
+    expect(shown.choice.model).toBe('haiku');
+    expect(cardChoiceText(shown)).toMatch(/^This session runs with /);
+    expect(cardChoice(settings, card('T002', { lastRun: opus }), live).source).toBe('planned');
   });
 });
 

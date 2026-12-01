@@ -55,6 +55,7 @@ function runtime(): RelayRuntime {
     resume: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
     markDone: vi.fn(async () => undefined),
+    settingsSaved: vi.fn(async () => undefined),
     runs: vi.fn(() => []),
     active: vi.fn(() => null),
     reconcile: vi.fn(async () => undefined),
@@ -155,6 +156,36 @@ describe('the board', () => {
     ]);
   });
 
+  it('gives each task what its latest session ran with, whatever the settings say now', async () => {
+    await load();
+    const { addLegRecord } = await import('../relay/store');
+    const record = (legId: string, startedAt: number, model: string, effort: string) =>
+      addLegRecord('p1', {
+        legId,
+        relayId: 'r1',
+        taskId: 'T001',
+        legNo: 1,
+        cliId: 'claude-code',
+        model,
+        effort,
+        tabId: null,
+        startedAt,
+        endedAt: startedAt + 1,
+        outcome: null,
+        tests: null,
+        result: 'continue',
+        peakContextTokens: null,
+      });
+    await record('l2', 20, 'opus', 'high');
+    await record('l1', 10, 'haiku', 'low');
+    await invoke(IPC.relay.saveSettings, 'p1', { defaults: { model: 'sonnet', effort: 'xhigh' } });
+    const board = await invoke<RelayBoard>(IPC.relay.board, 'p1');
+    expect(board.tasks.map((task) => [task.id, task.lastRun])).toEqual([
+      ['T001', { cliId: 'claude-code', model: 'opus', effort: 'high' }],
+      ['T002', null],
+    ]);
+  });
+
   it('gives one task with its body, and null for one that is not there', async () => {
     await load();
     const detail = await invoke<RelayTaskDetail>(IPC.relay.task, 'p1', 'T001');
@@ -190,15 +221,31 @@ describe('the board', () => {
     expect(watcher.unwatch).toHaveBeenCalledWith('p1');
   });
 
-  it('saves settings', async () => {
-    await load();
+  it('saves settings and hands them to a live relay', async () => {
+    const { live } = await load();
     const saved = await invoke<{ options: { planFirst: boolean } }>(IPC.relay.saveSettings, 'p1', {
       options: { planFirst: true },
     });
     expect(saved.options.planFirst).toBe(true);
+    expect(live?.settingsSaved).toHaveBeenCalledWith('p1', { options: { planFirst: true } });
+    await invoke(IPC.relay.saveSettings, 'p1', {
+      defaults: { model: 'sonnet', effort: 'xhigh' },
+    });
+    expect(live?.settingsSaved).toHaveBeenLastCalledWith('p1', {
+      defaults: { model: 'sonnet', effort: 'xhigh' },
+    });
     await expect(
       invoke(IPC.relay.saveSettings, 'p1', { options: { guardShare: 5 } }),
     ).rejects.toThrow();
+    expect(live?.settingsSaved).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves settings before the relay runtime is up', async () => {
+    await load(null);
+    const saved = await invoke<{ defaults: { model: string } }>(IPC.relay.saveSettings, 'p1', {
+      defaults: { model: 'sonnet' },
+    });
+    expect(saved.defaults.model).toBe('sonnet');
   });
 });
 

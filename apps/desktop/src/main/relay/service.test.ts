@@ -201,6 +201,67 @@ describe('a relay from start to finish', () => {
     });
   });
 
+  it('runs the next task with run settings saved while the relay is live', async () => {
+    const saved = settings();
+    const h = harness({
+      settings: saved,
+      files: [file('T001'), file('T002'), file('T003', { agent: 'codex-cli' })],
+    });
+    const started = await h.driver.start({
+      projectId: 'p1',
+      trigger: { kind: 'now' },
+      options: { keepRolling: true },
+    });
+    if (!started.ok) throw new Error(started.error);
+    await settle();
+
+    // The person picks Sonnet for every task, a per-task pick for T003 that leaves its agent alone,
+    // and turns on reviews, while T001 runs on Opus.
+    saved.defaults = { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false };
+    saved.overrides = { T003: { effort: 'low' } };
+    await h.driver.settingsSaved('p1', {
+      defaults: saved.defaults,
+      overrides: saved.overrides,
+      options: { whenStuck: 'continue' },
+    });
+    const relay = h.driver.relay(started.run.id);
+    expect(relay?.current?.choice).toMatchObject({ model: 'opus', effort: 'high' });
+    expect(relay?.defaults).toEqual(saved.defaults);
+    expect(relay?.overrides).toEqual({ T003: { effort: 'low', cliId: 'codex-cli' } });
+    expect(relay?.options).toMatchObject({ keepRolling: true, whenStuck: 'continue' });
+
+    h.driver.onAgentStatus('tab-1', 'working');
+    h.advance(5_000);
+    h.writeHandoff('T001');
+    await h.driver.onFilesChanged('p1', ['T001'], false);
+    h.driver.onAgentStatus('tab-1', 'done');
+    await settle();
+
+    expect(h.deps.addLegRecord).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ taskId: 'T001', model: 'opus', effort: 'high' }),
+    );
+    expect(h.deps.launch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        taskId: 'T002',
+        choice: { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false },
+      }),
+    );
+  });
+
+  it('leaves relays alone when no relay is live or nothing about runs changed', async () => {
+    const h = harness();
+    await h.driver.settingsSaved('p1', { defaults: { model: 'sonnet' } });
+    expect(h.deps.saveRelay).not.toHaveBeenCalled();
+    await h.driver.start({ projectId: 'p1', trigger: { kind: 'now' } });
+    await settle();
+    const saves = h.deps.saveRelay.mock.calls.length;
+    await h.driver.settingsSaved('p1', { docsFolder: 'docs' });
+    await h.driver.settingsSaved('p2', { defaults: { model: 'sonnet' } });
+    expect(h.deps.saveRelay).toHaveBeenCalledTimes(saves);
+  });
+
   it('adds tasks started after one of its tasks to the live relay', async () => {
     const h = harness({ files: [file('T001'), file('T002')] });
     const first = await h.driver.start({

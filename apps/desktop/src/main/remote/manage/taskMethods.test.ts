@@ -20,7 +20,7 @@ async function board(): Promise<RelayBoard> {
     guidePresent: files.guidePresent,
     tasks: files.files.map(({ task }) => {
       const { body: _body, ...card } = task;
-      return { ...card, handoff: null, legCount: 0, legPeaks: [] };
+      return { ...card, handoff: null, legCount: 0, legPeaks: [], lastRun: null };
     }),
     order: files.files.map((file) => file.task.id),
     cycles: [],

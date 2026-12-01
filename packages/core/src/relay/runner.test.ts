@@ -920,6 +920,137 @@ describe('joining a live relay', () => {
   });
 });
 
+describe('run settings changed while the relay is live', () => {
+  const sonnet = { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false };
+
+  function finishWith(state: RelayState, meta: HandoffMeta, at = T0 + 5_000) {
+    const tabId = state.current?.tabId ?? '';
+    return feed(
+      state,
+      { type: 'agentStatus', tabId, status: 'working', now: at - 1_000 },
+      { type: 'handoffChanged', taskId: state.current?.taskId ?? '', handoff: meta, now: at },
+      { type: 'agentStatus', tabId, status: 'done', now: at + 500 },
+    );
+  }
+
+  it('runs the next task with the new defaults and leaves the open session alone', () => {
+    const { state } = running();
+    const changed = feed(state, { type: 'settingsChanged', defaults: sonnet });
+    expect(changed.effects).toEqual([]);
+    expect(changed.state.current?.choice).toMatchObject({ model: 'opus', effort: 'high' });
+
+    const next = finishWith(changed.state, handoff());
+    expect(of(next.effects, 'recordLeg')[0].record).toMatchObject({
+      taskId: 'T001',
+      model: 'opus',
+      effort: 'high',
+    });
+    expect(of(next.effects, 'launch')).toEqual([
+      expect.objectContaining({ taskId: 'T002', choice: sonnet }),
+    ]);
+  });
+
+  it('takes a change made before a scheduled relay starts', () => {
+    const changed = feed(relay(), { type: 'settingsChanged', defaults: sonnet });
+    const started = feed(changed.state, { type: 'start', now: T0 });
+    expect(of(started.effects, 'launch')[0].choice).toEqual(sonnet);
+  });
+
+  it('runs the next session of the same task with the new choice', () => {
+    const { state } = running();
+    const changed = feed(state, { type: 'settingsChanged', defaults: sonnet });
+    const next = finishWith(changed.state, handoff({ outcome: 'continue', hash: 'a' }));
+    expect(of(next.effects, 'launch')).toEqual([
+      expect.objectContaining({ taskId: 'T001', legNo: 2, continuation: true, choice: sonnet }),
+    ]);
+  });
+
+  it('resumes a stopped task with the override set while it was paused', () => {
+    const { state } = running();
+    const ended = feed(state, { type: 'ptyExited', tabId: 'tab-1', code: 0, hostLost: false });
+    expect(ended.state.status).toBe('paused');
+    const changed = feed(ended.state, {
+      type: 'settingsChanged',
+      overrides: { T001: { model: 'sonnet', effort: 'xhigh' } },
+    });
+    const resumed = feed(changed.state, { type: 'resume', now: T0 + 10_000 });
+    expect(of(resumed.effects, 'launch')).toEqual([
+      expect.objectContaining({ taskId: 'T001', legNo: 2, choice: sonnet }),
+    ]);
+  });
+
+  it('keeps the sized pick for a task that is still sized per task on the same CLI', () => {
+    const started = feed(relay({ autoSize: true }), { type: 'start', now: T0 });
+    const [assess] = of(started.effects, 'assess');
+    const sized = feed(started.state, {
+      type: 'sized',
+      legId: assess.legId,
+      choice: { cliId: 'claude-code', model: 'sonnet', effort: 'medium' },
+    });
+    const launched = feed(sized.state, {
+      type: 'launched',
+      legId: assess.legId,
+      tabId: 'tab-1',
+      handoffMtimeAtStart: T0 - 1,
+      now: T0,
+    });
+    const next = finishWith(launched.state, handoff({ outcome: 'continue', hash: 'a' }));
+    expect(of(next.effects, 'assess')).toEqual([]);
+    expect(of(next.effects, 'launch')[0].choice).toEqual({
+      cliId: 'claude-code',
+      model: 'sonnet',
+      effort: 'medium',
+      autoSize: false,
+    });
+  });
+
+  it('sizes a continuation again when its task moved to another CLI', () => {
+    const started = feed(relay({ autoSize: true }), { type: 'start', now: T0 });
+    const [assess] = of(started.effects, 'assess');
+    const launched = feed(
+      started.state,
+      {
+        type: 'sized',
+        legId: assess.legId,
+        choice: { cliId: 'claude-code', model: 'sonnet', effort: 'medium' },
+      },
+      {
+        type: 'launched',
+        legId: assess.legId,
+        tabId: 'tab-1',
+        handoffMtimeAtStart: T0 - 1,
+        now: T0,
+      },
+      { type: 'settingsChanged', overrides: { T001: { cliId: 'codex-cli' } } },
+    );
+    const next = finishWith(launched.state, handoff({ outcome: 'continue', hash: 'a' }));
+    expect(of(next.effects, 'assess')).toEqual([
+      expect.objectContaining({
+        taskId: 'T001',
+        choice: expect.objectContaining({ cliId: 'codex-cli' }),
+      }),
+    ]);
+  });
+
+  it('merges changed options and keeps the ones the relay started with', () => {
+    const state = relay({ relayOptions: { keepRolling: true, runPastBudget: true } });
+    const next = feed(state, { type: 'settingsChanged', options: { whenStuck: 'continue' } });
+    expect(next.state.options).toMatchObject({
+      keepRolling: true,
+      runPastBudget: true,
+      whenStuck: 'continue',
+    });
+    expect(next.state.defaults).toBe(state.defaults);
+    expect(next.state.overrides).toBe(state.overrides);
+  });
+
+  it('leaves a relay that is over alone', () => {
+    const { state } = feed(running().state, { type: 'cancel' });
+    const next = feed(state, { type: 'settingsChanged', defaults: sonnet });
+    expect(next.state).toBe(state);
+  });
+});
+
 describe('the context guard', () => {
   it('arms once the context passes the guard share of the budget', () => {
     const { state } = running();

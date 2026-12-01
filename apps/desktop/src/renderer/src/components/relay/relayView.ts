@@ -9,7 +9,12 @@ import {
   type RelayTaskStatus,
   relayPlanArgs,
 } from '@runova/core';
-import type { RelayBoard, RelayProjectSettings, RelayTaskCard } from '@shared/relayTypes';
+import type {
+  RelayBoard,
+  RelayProjectSettings,
+  RelayRunView,
+  RelayTaskCard,
+} from '@shared/relayTypes';
 
 /**
  * Words, colors and groupings the Relay views share. Kept out of the components so the rules
@@ -108,6 +113,55 @@ export function choiceLabel(choice: RelayRunChoice): string {
       effort: (choice.effort ?? undefined) as EffortLevel | undefined,
     }) ?? choice.model
   );
+}
+
+export interface CardChoice {
+  /** What the card's chip shows. */
+  choice: RelayRunChoice;
+  /** Where it comes from: the open session, the latest session, or the settings. */
+  source: 'live' | 'last' | 'planned';
+  /** The settings' pick for the task's next session, when an unfinished task would change. */
+  next: RelayRunChoice | null;
+}
+
+function samePick(a: RelayRunChoice, b: RelayRunChoice): boolean {
+  if (a.cliId !== b.cliId) return false;
+  // A task sized per task keeps its sized pick on the same CLI, so "Auto" is no change.
+  if (b.autoSize) return true;
+  return a.autoSize === b.autoSize && a.model === b.model && a.effort === b.effort;
+}
+
+/**
+ * The run choice a card shows. A task that has run shows what it ran with, so changing the
+ * settings relabels only the tasks still to run (and says what an unfinished one runs with next).
+ */
+export function cardChoice(
+  settings: RelayProjectSettings,
+  card: Pick<RelayTaskCard, 'id' | 'status' | 'lastRun'>,
+  run: RelayRunView | null,
+): CardChoice {
+  const planned = choiceFor(settings, card.id);
+  const live = run?.current?.taskId === card.id ? run.current.choice : null;
+  const last = card.status !== 'todo' && card.lastRun ? { ...card.lastRun, autoSize: false } : null;
+  const past = live ?? last;
+  if (!past) return { choice: planned, source: 'planned', next: null };
+  return {
+    choice: past,
+    source: live ? 'live' : 'last',
+    next: card.status !== 'done' && !samePick(past, planned) ? planned : null,
+  };
+}
+
+/** The tooltip for a card's chip. */
+export function cardChoiceText({ choice, source, next }: CardChoice): string {
+  const label = choiceLabel(choice);
+  const now =
+    source === 'live'
+      ? `This session runs with ${label}.`
+      : source === 'last'
+        ? `Its last session ran with ${label}.`
+        : `Runs with ${label}.`;
+  return next ? `${now} Its next session runs with ${choiceLabel(next)}.` : now;
 }
 
 /** The flags a single "Run in new session" starts the CLI with. */

@@ -39,6 +39,7 @@ import type {
   RelayMcpProposal,
   RelayProjectSettings,
   RelayRunView,
+  RelaySettingsPatch,
   RelayStartInput,
   RelayStartResult,
 } from '../../shared/relayTypes';
@@ -650,6 +651,30 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
     if (tasksChanged) await checkTriggers();
   }
 
+  /**
+   * Hands freshly saved run settings to the relays live on the project. Only what the patch
+   * touched goes over, so options a relay was started with (a split's keepRolling) stay put.
+   */
+  async function settingsSaved(projectId: string, patch: RelaySettingsPatch): Promise<void> {
+    const live = [...relays.values()].filter(
+      (relay) => relay.projectId === projectId && LIVE.has(relay.status),
+    );
+    if (live.length === 0) return;
+    if (!patch.defaults && !patch.overrides && !patch.options) return;
+    const settings = await deps.settings(projectId);
+    for (const relay of live) {
+      const files = patch.overrides
+        ? await deps.boardFiles(projectId, relay.docsFolder).catch(() => [] as BoardFile[])
+        : [];
+      await dispatch(relay.id, {
+        type: 'settingsChanged',
+        ...(patch.defaults ? { defaults: settings.defaults } : {}),
+        ...(patch.overrides ? { overrides: overridesWithAgents(settings.overrides, files) } : {}),
+        ...(patch.options ? { options: patch.options } : {}),
+      });
+    }
+  }
+
   function findRelay(relayId: string): RelayState {
     const relay = relays.get(relayId);
     if (!relay) throw new Error('That relay no longer exists.');
@@ -750,6 +775,7 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
     },
 
     start: startRelay,
+    settingsSaved,
 
     async pause(relayId) {
       findRelay(relayId);

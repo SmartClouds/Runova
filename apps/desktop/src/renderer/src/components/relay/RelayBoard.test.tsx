@@ -127,6 +127,31 @@ describe('RelayBoardHost', () => {
     expect(within(column('Blocked')).queryAllByRole('article')).toEqual([]);
   });
 
+  it('relabels only the cards still to run after the model and effort change', async () => {
+    const opus = { cliId: 'claude-code', model: 'opus', effort: 'high' };
+    const changed = board({
+      tasks: [
+        card('T001', { status: 'done', legCount: 1, lastRun: opus }),
+        card('T002', { status: 'blocked', legCount: 2, lastRun: opus }),
+        card('T003'),
+      ],
+    });
+    // Sonnet for every task now, and a per-task pick on the done one.
+    changed.settings = {
+      ...changed.settings,
+      defaults: { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false },
+      overrides: { T001: { model: 'haiku' } },
+    };
+    open({ 'relay.board': changed });
+    const chip = async (name: string) =>
+      within(await screen.findByRole('article', { name })).getByTestId('card-run-choice');
+
+    expect(await chip('T001 Task T001')).toHaveTextContent(/Opus/);
+    expect(await chip('T002 Task T002')).toHaveTextContent(/Opus/);
+    expect(await chip('T003 Task T003')).toHaveTextContent(/Sonnet/);
+    expect(await chip('T003 Task T003')).not.toHaveTextContent(/Opus/);
+  });
+
   it('catches up with the code, from the toolbar and from an empty board', async () => {
     const { user } = open({ 'relay.board': board({ tasks: [] }) });
     await user.click(await screen.findByRole('button', { name: 'Plan the rest with AI' }));

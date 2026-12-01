@@ -241,6 +241,52 @@ test('keeps handing off past the session limit when told to keep rolling', async
   await expect.poll(async () => (await runsOf(page, projectId))[0]?.status).toBe('done');
 });
 
+test('runs the next task with a model and effort changed while the relay is live', async () => {
+  test.setTimeout(150_000);
+  launched = await launchRelayApp();
+  const { page, projectDir } = launched;
+  seedTasks(projectDir, [
+    ['T001', 'Board columns', []],
+    ['T002', 'Card moves', ['T001']],
+  ]);
+  const projectId = await openWorkspace(launched);
+  // Reviewing each task pauses the relay after T001, so the change lands between the two.
+  const relayId = await startRelay(page, {
+    projectId,
+    trigger: { kind: 'now' },
+    options: { reviewEachTask: true },
+  });
+  await expect.poll(() => statusOf(projectDir, 'T001'), { timeout: 60_000 }).toBe('done');
+  await expect
+    .poll(async () => (await runsOf(page, projectId))[0]?.status, { timeout: 30_000 })
+    .toBe('paused');
+
+  await page.evaluate(
+    async ({ id, run }) => {
+      const api = (
+        window as unknown as {
+          runova: {
+            relay: {
+              saveSettings(projectId: string, patch: unknown): Promise<unknown>;
+              resume(relayId: string): Promise<void>;
+            };
+          };
+        }
+      ).runova.relay;
+      await api.saveSettings(id, { defaults: { model: 'sonnet', effort: 'low' } });
+      await api.resume(run);
+    },
+    { id: projectId, run: relayId },
+  );
+
+  await expect.poll(() => statusOf(projectDir, 'T002'), { timeout: 60_000 }).toBe('done');
+  const launches = launched.claudeLaunches().filter((line) => line.includes('Runova Relay'));
+  expect(launches).toHaveLength(2);
+  expect(launches[0]).not.toContain('sonnet');
+  expect(launches[1]).toMatch(/--model sonnet/);
+  expect(launches[1]).toMatch(/--effort low/);
+});
+
 test('pauses on a blocked handoff and leaves the task blocked', async () => {
   test.setTimeout(120_000);
   launched = await launchRelayApp();
