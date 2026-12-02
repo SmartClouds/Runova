@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Runova.Website.Core.Media;
 using Runova.Website.Core.News;
 
@@ -19,7 +20,16 @@ public sealed record PostListItemDto(
     PostAuthorDto Author,
     DateTimeOffset? PublishedAt,
     DateTimeOffset UpdatedAt,
-    int ReadingTimeMinutes);
+    int ReadingTimeMinutes)
+{
+    /// <summary>Only in a list asked for by status, which staff and API clients that write posts can do.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NewsStatus? Status { get; init; }
+
+    /// <summary>The ETag without quotes, for <c>If-Match</c>. Given with <see cref="Status"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Version { get; init; }
+}
 
 /// <summary>A published post on its own: the list fields and the rendered body.</summary>
 public sealed record PostDto(

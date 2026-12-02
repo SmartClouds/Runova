@@ -48,9 +48,10 @@ internal static class ApiClientEndpoints
     }
 
     private static async Task<Results<Ok<Page<ApiClientDto>>, ValidationProblem>> ListAsync(
-        int? page, int? pageSize, bool? revoked, AppDbContext db, HttpContext http)
+        int? page, int? pageSize, bool? revoked, string? sort, AppDbContext db, HttpContext http)
     {
         var request = PageRequest.Parse(page, pageSize, out var errors);
+        var order = ApiClientSorts.Values.Parse(sort, errors);
         if (errors.Count > 0)
         {
             return ApiProblems.Invalid(errors);
@@ -63,13 +64,23 @@ internal static class ApiClientEndpoints
         }
 
         var total = await query.CountAsync();
-        var clients = await query.OrderBy(c => c.Id).Skip(request.Skip).Take(request.Size).ToListAsync();
+        var clients = await Sorted(query, order).Skip(request.Skip).Take(request.Size).ToListAsync();
 
         var result = Page.Of([.. clients.Select(ApiClientMapper.ToDto)], request, total);
         PageLinks.Set(http, result);
         http.Response.Headers.CacheControl = HttpCaching.Private;
         return TypedResults.Ok(result);
     }
+
+    // The id breaks ties so pages never overlap, and a client never used comes last both ways.
+    private static IOrderedQueryable<ApiClient> Sorted(IQueryable<ApiClient> clients, ApiClientSort sort) => sort switch
+    {
+        ApiClientSort.Name => clients.OrderBy(c => c.Name).ThenBy(c => c.Id),
+        ApiClientSort.NameDescending => clients.OrderByDescending(c => c.Name).ThenByDescending(c => c.Id),
+        ApiClientSort.LastUsed => clients.OrderBy(c => c.LastUsedAt == null).ThenBy(c => c.LastUsedAt).ThenBy(c => c.Id),
+        ApiClientSort.LastUsedDescending => clients.OrderBy(c => c.LastUsedAt == null).ThenByDescending(c => c.LastUsedAt).ThenByDescending(c => c.Id),
+        _ => clients.OrderBy(c => c.Id),
+    };
 
     private static async Task<Results<Created<ApiClientCreatedDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         HttpContext http, AppDbContext db, AuditLog audit, SigningKeys keys, TimeProvider time, IOptions<JsonOptions> json)

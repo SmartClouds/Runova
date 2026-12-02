@@ -56,6 +56,8 @@ public class NewsListQueryTests
     [InlineData("-publishedAt", NewsSort.Newest)]
     [InlineData("publishedAt", NewsSort.Oldest)]
     [InlineData("-severity", NewsSort.Severity)]
+    [InlineData("title", NewsSort.Title)]
+    [InlineData("-title", NewsSort.TitleDescending)]
     public void Sort_takes_the_contract_values(string sort, NewsSort expected)
     {
         Assert.Equal(expected, NewsListQuery.Parse(new NewsListParameters(Sort: sort), out _).Sort);
@@ -95,7 +97,7 @@ public class NewsListQueryTests
     [InlineData("minSeverity", "Unknown severity 'bogus'.")]
     [InlineData("technology", "Unknown technology slug 'bogus'.")]
     [InlineData("status", "Unknown status 'bogus'.")]
-    [InlineData("sort", "sort is -publishedAt, publishedAt or -severity.")]
+    [InlineData("sort", "sort is -publishedAt, publishedAt, -severity, title or -title.")]
     [InlineData("since", "since is an RFC 3339 time, such as 2026-10-30T12:00:00.000Z.")]
     public void An_unknown_value_names_its_parameter(string parameter, string message)
     {

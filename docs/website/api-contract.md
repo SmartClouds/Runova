@@ -283,7 +283,7 @@ or a sign-in in the last 10 minutes.
 
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|
-| GET | `/api/v1/users` | Admin | query `page`, `pageSize`, `q` (email or name), `role` (`Admin`, `Editor`, or `Account` for the users with no staff role), `disabled` | 200 `Page<UserDto>`; 400; 401; 403 |
+| GET | `/api/v1/users` | Admin | query `page`, `pageSize`, `q` (email or name), `role` (`Admin`, `Editor`, or `Account` for the users with no staff role), `disabled`, `sort` (`name`, `-name`, `lastSignInAt`, `-lastSignInAt`; default: oldest account first; a user who never signed in sorts last both ways) | 200 `Page<UserDto>`; 400; 401; 403 |
 | POST | `/api/v1/users` | Admin | `{ "email": string, "displayName": string, "roles": string[] }` | 201 `UserInvitedDto`, `Location: /api/v1/users/{id}`; 400; 401; 403; 409 email taken |
 | GET | `/api/v1/users/{id}` | Admin | none | 200 `UserDto`; 401; 403; 404 |
 | PATCH | `/api/v1/users/{id}` | Admin | merge patch of `displayName`, `roles`, `disabled`; `If-Match` | 200 `UserDto`; 400; 401; 403; 404; 409 last Admin; 412; 428 |
@@ -935,7 +935,7 @@ is on Free. A team's scope uses the type of its owner (the most generous one, wi
 | GET | `/api/v1/users/{id}/subscriptions/current` | Admin | none | 200 `{ "accountType": AccountTypeDto, "subscription": SubscriptionDto or null }`; 401; 403; 404 |
 | PUT | `/api/v1/users/{id}/subscriptions/current` | Admin | `{ "accountTypeId": number, "endsAt": time or null }` | 200 as GET; 400; 401; 403; 404; 409 the account pays by card |
 | DELETE | `/api/v1/users/{id}/subscriptions/current` | Admin | none | 204; 401; 403; 404 none; 409 the account pays by card |
-| GET | `/api/v1/payments` | Admin | query `page`, `pageSize`, `userId`, `status` | 200 `Page<AdminPaymentDto>`; 400; 401; 403 |
+| GET | `/api/v1/payments` | Admin | query `page`, `pageSize`, `userId`, `status`, `sort` (`-createdAt` default, `createdAt`, `amountCents`, `-amountCents`, `email`, `-email`; amounts compare as cents, whatever the currency) | 200 `Page<AdminPaymentDto>`; 400; 401; 403 |
 | GET | `/api/v1/payment-settings` | Admin | none | 200 `PaymentSettingsDto`; 401; 403 |
 | PATCH | `/api/v1/payment-settings` | Admin | merge patch of `stripeEnabled`, `stripePublishableKey`, `stripeSecretKey`, `stripeWebhookSecret`, `nowPaymentsEnabled`, `nowPaymentsApiKey`, `nowPaymentsIpnSecret`, `nowPaymentsSandbox`, `cryptoMonths`; `If-Match` | 200 `PaymentSettingsDto`; 400; 401; 403; 412; 428 |
 | POST | `/api/v1/payment-connection-checks` | Admin | `{ "provider": "stripe" or "nowpayments" }` | 200 `{ "provider", "ok": bool, "detail": string }`; 400; 401; 403 |
@@ -1343,7 +1343,7 @@ single hyphens, unique among news items (archived ones included).
 | `tag` | string, repeatable | Items with any of these tags |
 | `since` | time | `publishedAt` at or after this time |
 | `q` | string, 2 to 100 chars | Full-text search over title, summary and body (PostgreSQL `websearch_to_tsquery`, English) |
-| `sort` | `-publishedAt` (default), `publishedAt`, `-severity` | `-severity` sorts by severity, then newest first |
+| `sort` | `-publishedAt` (default), `publishedAt`, `-severity`, `title`, `-title` | `-severity` sorts by severity, then newest first. Newest first lists drafts (no `publishedAt`) at the top |
 | `status` | status, repeatable | Staff and `news:write` only (401 or 403 otherwise); default is published |
 | `page`, `pageSize` | int | See [Paging](#paging) |
 
@@ -1372,6 +1372,10 @@ status `published` and `publishedAt` at or before now.
   "updatedAt": "2026-10-29T09:30:00.000Z"
 }
 ```
+
+A list asked for with `status` (staff and `news:write`) also gives each item
+`"status": status` and `"version": string`, the ETag without quotes for `If-Match`. A public list
+has neither.
 
 `NewsItemDto` adds `"bodyHtml": string` (rendered by Markdig and cleaned by HtmlSanitizer: no
 script, iframe, object, embed, form, style attribute, event handler attribute or `javascript:`
@@ -1423,7 +1427,7 @@ characters in `a-z0-9-`; `scheduled` needs a future `publishedAt`; `published` w
 
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|
-| GET | `/api/v1/posts` | Anonymous | query `tag`, `q`, `page`, `pageSize`, `status` (staff and `posts:write` only) | 200 `Page<PostListItemDto>`, weak `ETag`; 304; 400 |
+| GET | `/api/v1/posts` | Anonymous | query `tag`, `q`, `sort` (`-publishedAt` default, `publishedAt`, `title`, `-title`), `page`, `pageSize`, `status` (staff and `posts:write` only) | 200 `Page<PostListItemDto>`, weak `ETag`; 304; 400 |
 | GET | `/api/v1/posts/{slug}` | Anonymous | `If-None-Match` | 200 `PostDto`, `ETag`; 304; 404 |
 | GET | `/api/v1/posts/{id}` | Editor or posts:write | none | 200 `PostAdminDto`; 401; 403; 404 |
 | POST | `/api/v1/posts` | Editor or posts:write | `PostWriteDto`; `Idempotency-Key` optional | 201 `PostAdminDto`, `Location: /api/v1/posts/{id}`, `ETag`; 400; 401; 403; 409; 422; 429 |
@@ -1435,7 +1439,9 @@ characters in `a-z0-9-`; `scheduled` needs a future `publishedAt`; `published` w
 `PostListItemDto`: `{ "id", "slug", "url", "title", "excerpt", "coverImage": { "url", "width",
 "height", "alt" } | null, "tags": [{ "slug", "name" }], "author": { "displayName" },
 "publishedAt", "updatedAt", "readingTimeMinutes": int }`. Reading time is the body's word count
-over 230, rounded up, at least 1. `PostDto` adds `bodyHtml` (same sanitizer as news).
+over 230, rounded up, at least 1. A list asked for with `status` also gives each post `status` and
+`version` (the ETag without quotes, for `If-Match`); a public list has neither.
+`PostDto` adds `bodyHtml` (same sanitizer as news).
 `PostAdminDto` adds `bodyMarkdown`, `status`, `createdAt`, `createdBy` and `version`.
 `PostWriteDto`: `slug`, `title` (5 to 160), `excerpt` (20 to 300), `bodyMarkdown`, `coverMediaId`
 (a media id or null), `tags` (names; unknown ones are created), `status`, `publishedAt`. The
@@ -1459,7 +1465,7 @@ Files land in the configured media folder under a random name and are served at
 
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|
-| GET | `/api/v1/api-clients` | Admin | query `page`, `pageSize`, `revoked` | 200 `Page<ApiClientDto>`; 400; 401; 403 |
+| GET | `/api/v1/api-clients` | Admin | query `page`, `pageSize`, `revoked`, `sort` (`name`, `-name`, `lastUsedAt`, `-lastUsedAt`; default: oldest client first; a client never used sorts last both ways) | 200 `Page<ApiClientDto>`; 400; 401; 403 |
 | POST | `/api/v1/api-clients` | Admin | `{ "name": string, "scopes": string[], "ipAllowlist": string[], "expiresAt": time or null }` | 201 `ApiClientCreatedDto`, `Location`; 400; 401; 403; 409 name taken |
 | GET | `/api/v1/api-clients/{id}` | Admin | none | 200 `ApiClientDto`; 401; 403; 404 |
 | PATCH | `/api/v1/api-clients/{id}` | Admin | merge patch of `name`, `scopes`, `ipAllowlist`, `expiresAt`; `If-Match` | 200 `ApiClientDto`; 400; 401; 403; 404; 412; 428 |

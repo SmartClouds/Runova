@@ -40,6 +40,20 @@ internal static class JsonSetup
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// A property that may be null says so itself, but the generator also writes null into the
+    /// enum's own schema, which the properties that can not be null share. This takes it out.
+    /// </summary>
+    public static Task KeepNullOutOfEnums(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is { IsEnum: true } && schema.Enum is { } values)
+        {
+            schema.Enum = [.. values.Where(value => value is not null && value.GetValueKind() == JsonValueKind.String)];
+        }
+
+        return Task.CompletedTask;
+    }
+
     private sealed class UtcTimeConverter : JsonConverter<DateTimeOffset>
     {
         private const string Format = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";

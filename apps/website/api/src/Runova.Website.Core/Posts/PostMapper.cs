@@ -12,7 +12,13 @@ namespace Runova.Website.Core.Posts;
 public static partial class PostMapper
 {
     [MapPropertyFromSource(nameof(PostListItemDto.Author), Use = nameof(Author))]
+    [MapperIgnoreTarget(nameof(PostListItemDto.Status))]
+    [MapperIgnoreTarget(nameof(PostListItemDto.Version))]
     public static partial PostListItemDto ToListItemDto(Post post, string url, CoverImageDto? coverImage);
+
+    /// <summary>The same with the status and the version, for a list only staff can ask for.</summary>
+    [MapPropertyFromSource(nameof(PostListItemDto.Author), Use = nameof(Author))]
+    public static partial PostListItemDto ToStaffListItemDto(Post post, string url, CoverImageDto? coverImage);
 
     /// <summary>For a published post only: one with no <c>publishedAt</c> throws.</summary>
     [MapPropertyFromSource(nameof(PostDto.Author), Use = nameof(Author))]

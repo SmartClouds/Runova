@@ -87,6 +87,8 @@ public sealed class NewsReadTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("sort=-publishedAt", "openssh-crash node-release git-clone python-eol")]
     [InlineData("sort=-severity", "git-clone openssh-crash node-release python-eol")]
     [InlineData("sort=-severity&category=security", "git-clone openssh-crash")]
+    [InlineData("sort=title", "git-clone node-release openssh-crash python-eol")]
+    [InlineData("sort=-title", "python-eol openssh-crash node-release git-clone")]
     public async Task Filters_work_alone_and_combined(string query, string expected)
     {
         await AddFilterSetAsync();
@@ -108,7 +110,7 @@ public sealed class NewsReadTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("technology=node", "technology")]
     [InlineData("q=a", "q")]
     [InlineData("since=yesterday", "since")]
-    [InlineData("sort=title", "sort")]
+    [InlineData("sort=slug", "sort")]
     [InlineData("status=bogus", "status")]
     public async Task A_bad_parameter_answers_400_naming_it(string query, string parameter)
     {
@@ -311,6 +313,28 @@ public sealed class NewsReadTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(["a-scheduled-one", "a-draft"], Slugs(drafts));
         Assert.Equal(JsonValueKind.Null, drafts.GetProperty("items")[1].GetProperty("publishedAt").ValueKind);
         Assert.Equal(["a-published-one"], Slugs(plain));
+    }
+
+    [Fact]
+    public async Task A_staff_list_says_each_status_and_version_and_the_version_archives_the_item()
+    {
+        await TestNews.AddAsync(
+            _factory.Services,
+            TestNews.Item("a-draft", null, NewsStatus.Draft),
+            TestNews.Item("a-published-one", _now.AddHours(-1)));
+        var editor = await TestUsers.SignedInClientAsync(_factory, await TestUsers.CreateAsync(_factory.Services));
+
+        var staff = await ApiClient.ReadJsonAsync(await editor.GetAsync($"{News}?status=draft&status=published&sort=title"), HttpStatusCode.OK);
+        var open = (await ListAsync("")).GetProperty("items")[0];
+
+        var items = staff.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["draft", "published"], items.Select(i => i.GetProperty("status").GetString()));
+        Assert.Equal(_listItemProperties, open.EnumerateObject().Select(p => p.Name));
+
+        var path = $"{News}/{items[0].GetProperty("id").GetInt64()}";
+        var archived = await editor.SendAsync(HttpMethod.Delete, path, ifMatch: $"\"{items[0].GetProperty("version").GetString()}\"");
+
+        Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
     }
 
     [Fact]

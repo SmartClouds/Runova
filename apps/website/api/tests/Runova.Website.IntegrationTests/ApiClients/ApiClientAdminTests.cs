@@ -197,6 +197,37 @@ public sealed class ApiClientAdminTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task The_list_sorts_by_name_or_last_use_and_refuses_any_other_sort()
+    {
+        var admin = await AdminAsync();
+        var (bea, _) = await CreateAsync(admin, "Bea");
+        var (al, _) = await CreateAsync(admin, "Al");
+        var (cy, _) = await CreateAsync(admin, "Cy");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var first = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+            await db.ApiClients.Where(c => c.Id == bea).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastUsedAt, first), TestContext.Current.CancellationToken);
+            await db.ApiClients.Where(c => c.Id == cy).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastUsedAt, first.AddDays(1)), TestContext.Current.CancellationToken);
+        }
+
+        async Task<List<long>> IdsAsync(string sort) =>
+            [.. (await ApiClient.ReadJsonAsync(await admin.GetAsync($"{Clients}?sort={sort}"), HttpStatusCode.OK))
+                .GetProperty("items").EnumerateArray().Select(c => c.GetProperty("id").GetInt64())];
+
+        Assert.Equal([al, bea, cy], await IdsAsync("name"));
+        Assert.Equal([cy, bea, al], await IdsAsync("-name"));
+        Assert.Equal([bea, cy, al], await IdsAsync("lastUsedAt"));
+        Assert.Equal([cy, bea, al], await IdsAsync("-lastUsedAt"));
+
+        var hostile = await admin.GetAsync($"{Clients}?sort={Uri.EscapeDataString("name; DROP TABLE api_clients; --")}");
+        var problem = await ProblemAssert.IsProblemAsync(hostile, HttpStatusCode.BadRequest, ProblemAssert.Type("validation-failed"), Clients);
+
+        Assert.Equal(["sort"], problem.GetProperty("errors").EnumerateObject().Select(p => p.Name));
+        Assert.Equal([al, bea, cy], await IdsAsync("name"));
+    }
+
+    [Fact]
     public async Task An_admin_patches_a_client_with_if_match()
     {
         var admin = await AdminAsync();

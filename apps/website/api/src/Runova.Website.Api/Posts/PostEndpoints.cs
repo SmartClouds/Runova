@@ -44,11 +44,12 @@ internal static class PostEndpoints
         HttpContext http,
         [FromQuery] string[]? tag = null,
         string? q = null,
+        string? sort = null,
         [FromQuery] string[]? status = null,
         int? page = null,
         int? pageSize = null)
     {
-        var query = PostListQuery.Parse(tag, q, status, page, pageSize, out var errors);
+        var query = PostListQuery.Parse(tag, q, sort, status, page, pageSize, out var errors);
         if (errors.Count > 0)
         {
             return ApiProblems.Invalid(errors);
@@ -84,9 +85,11 @@ internal static class PostEndpoints
             return TypedResults.StatusCode(StatusCodes.Status304NotModified);
         }
 
-        var posts = await matching.WithCoverAndTags().Newest().Skip(query.Page.Skip).Take(query.Page.Size).ToListAsync();
+        var posts = await matching.WithCoverAndTags().Sort(query.Sort).Skip(query.Page.Skip).Take(query.Page.Size).ToListAsync();
         var siteUrl = SiteUrl.From(configuration);
-        var result = Page.Of([.. posts.Select(p => PostMapper.ToListItemDto(p, PostUrl(siteUrl, p), CoverImage(siteUrl, p.CoverMedia)))], query.Page, total);
+        // A list asked for by status is the staff's, and says what each post is and its version.
+        Func<Post, string, CoverImageDto?, PostListItemDto> map = query.Statuses.Count > 0 ? PostMapper.ToStaffListItemDto : PostMapper.ToListItemDto;
+        var result = Page.Of([.. posts.Select(p => map(p, PostUrl(siteUrl, p), CoverImage(siteUrl, p.CoverMedia)))], query.Page, total);
         PageLinks.Set(http, result);
         return TypedResults.Ok(result);
     }

@@ -61,6 +61,8 @@ public static class NewsQueries
     {
         NewsSort.Oldest => items.OrderBy(i => i.PublishedAt).ThenBy(i => i.Id),
         NewsSort.Severity => items.OrderByDescending(i => i.Severity).ThenByDescending(i => i.PublishedAt).ThenByDescending(i => i.Id),
+        NewsSort.Title => items.OrderBy(i => i.Title).ThenBy(i => i.Id),
+        NewsSort.TitleDescending => items.OrderByDescending(i => i.Title).ThenByDescending(i => i.Id),
         _ => items.OrderByDescending(i => i.PublishedAt).ThenByDescending(i => i.Id),
     };
 }

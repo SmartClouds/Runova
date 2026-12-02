@@ -57,4 +57,10 @@ public enum NewsSort
 
     /// <summary><c>-severity</c>: the most severe first, then the newest.</summary>
     Severity,
+
+    /// <summary><c>title</c>.</summary>
+    Title,
+
+    /// <summary><c>-title</c>.</summary>
+    TitleDescending,
 }

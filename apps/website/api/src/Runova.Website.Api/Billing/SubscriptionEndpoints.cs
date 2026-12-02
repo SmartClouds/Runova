@@ -199,9 +199,10 @@ internal static class SubscriptionEndpoints
     }
 
     private static async Task<Results<Ok<Page<AdminPaymentDto>>, ValidationProblem>> ListAllAsync(
-        int? page, int? pageSize, long? userId, string? status, HttpContext http, AppDbContext db)
+        int? page, int? pageSize, long? userId, string? status, string? sort, HttpContext http, AppDbContext db)
     {
         var request = PageRequest.Parse(page, pageSize, out var errors);
+        var order = PaymentSorts.Values.Parse(sort, errors);
         if (status is not null && status is not (PaymentStatuses.Pending or PaymentStatuses.Paid or PaymentStatuses.Failed or PaymentStatuses.Expired))
         {
             errors["status"] = ["status is pending, paid, failed or expired."];
@@ -214,11 +215,11 @@ internal static class SubscriptionEndpoints
 
         var query = db.Payments.AsNoTracking().Where(p => (userId == null || p.UserId == userId) && (status == null || p.Status == status));
         var total = await query.CountAsync();
-        var rows = await (from p in query
-                          join t in db.AccountTypes on p.AccountTypeId equals t.Id
-                          join u in db.Users on p.UserId equals u.Id
-                          orderby p.CreatedAt descending, p.Id descending
-                          select new AdminPaymentRow { Payment = p, AccountType = t, User = u })
+        var joined = from p in query
+                     join t in db.AccountTypes on p.AccountTypeId equals t.Id
+                     join u in db.Users on p.UserId equals u.Id
+                     select new AdminPaymentRow { Payment = p, AccountType = t, User = u };
+        var rows = await Sorted(joined, order)
             .ProjectToDto()
             .Skip(request.Skip).Take(request.Size).ToListAsync();
         var result = Page.Of(rows, request, total);
@@ -226,6 +227,17 @@ internal static class SubscriptionEndpoints
         http.Response.Headers.CacheControl = HttpCaching.Private;
         return TypedResults.Ok(result);
     }
+
+    // The id breaks ties so pages never overlap.
+    private static IOrderedQueryable<AdminPaymentRow> Sorted(IQueryable<AdminPaymentRow> rows, PaymentSort sort) => sort switch
+    {
+        PaymentSort.Oldest => rows.OrderBy(r => r.Payment.CreatedAt).ThenBy(r => r.Payment.Id),
+        PaymentSort.Amount => rows.OrderBy(r => r.Payment.AmountCents).ThenBy(r => r.Payment.Id),
+        PaymentSort.AmountDescending => rows.OrderByDescending(r => r.Payment.AmountCents).ThenByDescending(r => r.Payment.Id),
+        PaymentSort.Email => rows.OrderBy(r => r.User.Email).ThenBy(r => r.Payment.Id),
+        PaymentSort.EmailDescending => rows.OrderByDescending(r => r.User.Email).ThenByDescending(r => r.Payment.Id),
+        _ => rows.OrderByDescending(r => r.Payment.CreatedAt).ThenByDescending(r => r.Payment.Id),
+    };
 
     private static async Task<(AccountType Type, Subscription? Subscription)> PlanAsync(AppDbContext db, SubscriptionBook book, long userId, CancellationToken cancellationToken)
     {

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Runova.Website.Core.News;
 
 /// <summary>An affected technology as the contract shows it, with the technology's display name.</summary>
@@ -22,7 +24,16 @@ public sealed record NewsListItemDto(
     decimal? CvssScore,
     IReadOnlyList<string> Tags,
     DateTimeOffset? PublishedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>Only in a list asked for by status, which staff and API clients that write news can do.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NewsStatus? Status { get; init; }
+
+    /// <summary>The ETag without quotes, for <c>If-Match</c>. Given with <see cref="Status"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Version { get; init; }
+}
 
 /// <summary>A published news item on its own: the list fields, the rendered body and the sources.</summary>
 public sealed record NewsItemDto(

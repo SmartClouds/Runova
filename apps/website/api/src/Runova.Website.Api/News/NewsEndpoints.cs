@@ -97,7 +97,9 @@ internal static class NewsEndpoints
 
         var items = await matching.Sort(query.Sort).Skip(query.Page.Skip).Take(query.Page.Size).ToListAsync();
         var siteUrl = SiteUrl.From(configuration);
-        var result = Page.Of([.. items.Select(i => NewsMapper.ToListItemDto(i, ItemUrl(siteUrl, i)))], query.Page, total);
+        // A list asked for by status is the staff's, and says what each item is and its version.
+        Func<NewsItem, string, NewsListItemDto> map = query.Statuses.Count > 0 ? NewsMapper.ToStaffListItemDto : NewsMapper.ToListItemDto;
+        var result = Page.Of([.. items.Select(i => map(i, ItemUrl(siteUrl, i)))], query.Page, total);
         PageLinks.Set(http, result);
         return TypedResults.Ok(result);
     }

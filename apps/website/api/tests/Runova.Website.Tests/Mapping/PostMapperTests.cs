@@ -64,6 +64,21 @@ public class PostMapperTests
     }
 
     [Fact]
+    public void Only_a_staff_list_item_has_the_status_and_version()
+    {
+        var listed = PostMapper.ToListItemDto(Item(), Url, _cover);
+        var staff = PostMapper.ToStaffListItemDto(Item(), Url, _cover);
+
+        Assert.Null(listed.Status);
+        Assert.Null(listed.Version);
+        Assert.Equal(NewsStatus.Published, staff.Status);
+        Assert.Equal("99", staff.Version);
+        Assert.Equal(new PostAuthorDto("Sam Writer"), staff.Author);
+        Assert.Equal(_cover, staff.CoverImage);
+        Assert.Equal([new PostTagDto("docker", "Docker")], staff.Tags);
+    }
+
+    [Fact]
     public void A_tag_takes_its_post_count_from_the_caller()
     {
         Assert.Equal(new TagDto("docker", "Docker", 4), PostMapper.ToTagDto(new Tag { Id = 1, Slug = "docker", Name = "Docker" }, 4));

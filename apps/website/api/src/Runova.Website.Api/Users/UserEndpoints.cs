@@ -59,9 +59,10 @@ internal static class UserEndpoints
     }
 
     private static async Task<Results<Ok<Page<UserDto>>, ValidationProblem>> ListAsync(
-        int? page, int? pageSize, string? q, string? role, bool? disabled, AppDbContext db, TimeProvider time, HttpContext http)
+        int? page, int? pageSize, string? q, string? role, bool? disabled, string? sort, AppDbContext db, TimeProvider time, HttpContext http)
     {
         var request = PageRequest.Parse(page, pageSize, out var errors);
+        var order = UserSorts.Values.Parse(sort, errors);
         if (role is not null && role != AccountRole && !Roles.All.Contains(role))
         {
             errors["role"] = [$"role is Admin, Editor or {AccountRole} (a Runova account with no staff role)."];
@@ -95,7 +96,7 @@ internal static class UserEndpoints
         }
 
         var total = await query.CountAsync();
-        var users = await query.OrderBy(u => u.Id).Skip(request.Skip).Take(request.Size).ToListAsync();
+        var users = await Sorted(query, order).Skip(request.Skip).Take(request.Size).ToListAsync();
         var ids = users.Select(u => u.Id).ToList();
         var roles = (await (from ur in db.UserRoles
                             join r in db.Roles on ur.RoleId equals r.Id
@@ -107,6 +108,16 @@ internal static class UserEndpoints
         PageLinks.Set(http, result);
         return TypedResults.Ok(result);
     }
+
+    // The id breaks ties so pages never overlap, and a user who never signed in comes last both ways.
+    private static IOrderedQueryable<AppUser> Sorted(IQueryable<AppUser> users, UserSort sort) => sort switch
+    {
+        UserSort.Name => users.OrderBy(u => u.DisplayName).ThenBy(u => u.Id),
+        UserSort.NameDescending => users.OrderByDescending(u => u.DisplayName).ThenByDescending(u => u.Id),
+        UserSort.LastSignIn => users.OrderBy(u => u.LastSignInAt == null).ThenBy(u => u.LastSignInAt).ThenBy(u => u.Id),
+        UserSort.LastSignInDescending => users.OrderBy(u => u.LastSignInAt == null).ThenByDescending(u => u.LastSignInAt).ThenByDescending(u => u.Id),
+        _ => users.OrderBy(u => u.Id),
+    };
 
     private static async Task<Results<Created<UserInvitedDto>, ValidationProblem, ProblemHttpResult>> InviteAsync(
         InviteUserRequest request,

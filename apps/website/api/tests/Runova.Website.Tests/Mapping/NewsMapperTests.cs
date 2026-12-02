@@ -99,8 +99,24 @@ public class NewsMapperTests
     {
         string[] hidden = ["BodyMarkdown", "Status", "Version"];
 
-        Assert.DoesNotContain(typeof(NewsListItemDto).GetProperties(), p => hidden.Contains(p.Name));
+        var listed = NewsMapper.ToListItemDto(Item(), Url);
+
+        Assert.Null(listed.Status);
+        Assert.Null(listed.Version);
+        Assert.DoesNotContain(typeof(NewsListItemDto).GetProperties(), p => p.Name == "BodyMarkdown");
         Assert.DoesNotContain(typeof(NewsItemDto).GetProperties(), p => hidden.Contains(p.Name));
+    }
+
+    [Fact]
+    public void A_staff_list_item_adds_the_status_and_version()
+    {
+        var dto = NewsMapper.ToStaffListItemDto(Item(), Url);
+
+        Assert.Equal(NewsStatus.Published, dto.Status);
+        Assert.Equal("1234", dto.Version);
+        Assert.Equal(42, dto.Id);
+        Assert.Equal(Url, dto.Url);
+        Assert.Equal([new AffectedTechnologyDto("openssh", "OpenSSH", ">=9.8.0 <10.3.0", "10.3.0")], dto.Technologies);
     }
 
     [Fact]

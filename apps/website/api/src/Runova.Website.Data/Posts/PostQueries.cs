@@ -36,6 +36,15 @@ public static class PostQueries
         return posts;
     }
 
+    /// <summary>Orders by the query's sort, the id breaking ties so pages never overlap.</summary>
+    public static IOrderedQueryable<Post> Sort(this IQueryable<Post> posts, PostSort sort) => sort switch
+    {
+        PostSort.Oldest => posts.OrderBy(p => p.PublishedAt).ThenBy(p => p.Id),
+        PostSort.Title => posts.OrderBy(p => p.Title).ThenBy(p => p.Id),
+        PostSort.TitleDescending => posts.OrderByDescending(p => p.Title).ThenByDescending(p => p.Id),
+        _ => posts.Newest(),
+    };
+
     /// <summary>Newest first, the id breaking ties so pages never overlap.</summary>
     public static IOrderedQueryable<Post> Newest(this IQueryable<Post> posts) =>
         posts.OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.Id);

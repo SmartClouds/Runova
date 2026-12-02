@@ -6,7 +6,12 @@ namespace Runova.Website.Core.News;
 public static partial class NewsMapper
 {
     /// <summary>The caller passes the item's public URL, which comes from the site's configured origin.</summary>
+    [MapperIgnoreTarget(nameof(NewsListItemDto.Status))]
+    [MapperIgnoreTarget(nameof(NewsListItemDto.Version))]
     public static partial NewsListItemDto ToListItemDto(NewsItem item, string url);
+
+    /// <summary>The same with the status and the version, for a list only staff can ask for.</summary>
+    public static partial NewsListItemDto ToStaffListItemDto(NewsItem item, string url);
 
     /// <summary>For a published item only: one with no <c>publishedAt</c> throws.</summary>
     public static partial NewsItemDto ToDto(NewsItem item, string url);

@@ -97,6 +97,7 @@ public sealed class PostReadTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("page=0", "page")]
     [InlineData("q=a", "q")]
     [InlineData("status=bogus", "status")]
+    [InlineData("sort=%27%3B%20DROP%20TABLE%20x%3B%20--", "sort")]
     public async Task A_bad_parameter_answers_400_naming_it(string query, string parameter)
     {
         var response = await GetAsync($"{Posts}?{query}");
@@ -175,6 +176,36 @@ public sealed class PostReadTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(["a-draft"], Slugs(await ApiClient.ReadJsonAsync(staff, HttpStatusCode.OK)));
         Assert.Equal("private, no-store", CacheControl(staff));
     }
+
+    [Fact]
+    public async Task A_staff_list_sorts_and_says_each_status_and_version()
+    {
+        await TestPosts.AddAsync(
+            _factory.Services,
+            TestPosts.Item("how-agents", _now.AddHours(-1), title: "How we run agents"),
+            TestPosts.Item("docker-tips", _now.AddHours(-3), title: "Docker tips"),
+            TestPosts.Item("security-notes", null, NewsStatus.Draft, title: "Security notes"));
+        var editor = await TestUsers.SignedInClientAsync(_factory, await TestUsers.CreateAsync(_factory.Services));
+
+        var byTitle = await ApiClient.ReadJsonAsync(await editor.GetAsync($"{Posts}?status=draft&status=published&sort=title"), HttpStatusCode.OK);
+
+        Assert.Equal(["docker-tips", "how-agents", "security-notes"], Slugs(byTitle));
+        Assert.Equal(
+            ["published", "published", "draft"],
+            byTitle.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("status").GetString()));
+        Assert.Equal(["security-notes", "how-agents", "docker-tips"], Slugs(await ListSignedInAsync(editor, "status=draft&status=published&sort=-title")));
+        Assert.Equal(["docker-tips", "how-agents"], Slugs(await ListAsync("sort=publishedAt")));
+        Assert.Equal(["how-agents", "docker-tips"], Slugs(await ListAsync("sort=-publishedAt")));
+
+        var first = byTitle.GetProperty("items")[0];
+        var path = $"{Posts}/{first.GetProperty("id").GetInt64()}";
+        var archived = await editor.SendAsync(HttpMethod.Delete, path, ifMatch: $"\"{first.GetProperty("version").GetString()}\"");
+
+        Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+    }
+
+    private static async Task<JsonElement> ListSignedInAsync(ApiClient client, string query) =>
+        await ApiClient.ReadJsonAsync(await client.GetAsync($"{Posts}?{query}"), HttpStatusCode.OK);
 
     [Fact]
     public async Task Tags_count_only_published_posts_and_a_repeat_answers_304()

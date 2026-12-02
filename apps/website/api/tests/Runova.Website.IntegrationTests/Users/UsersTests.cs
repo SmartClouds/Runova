@@ -3,9 +3,11 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Website.Core.Identity;
+using Runova.Website.Data;
 using Runova.Website.Data.Identity;
 using Runova.Website.IntegrationTests.Infrastructure;
 
@@ -186,6 +188,43 @@ public sealed class UsersTests : IDisposable
         Assert.Equal($"{marker}'; DROP TABLE \"AspNetUsers\"; --", read.GetProperty("displayName").GetString());
 
         static string Search(string q) => $"{Users}?q={Uri.EscapeDataString(q)}";
+    }
+
+    [Fact]
+    public async Task sort_orders_by_name_or_last_sign_in_with_never_signed_in_last()
+    {
+        var admin = await AdminClientAsync();
+        var marker = NewMarker();
+        var bea = await TestUsers.CreateAsync(_factory.Services, displayName: $"{marker} Bea");
+        var al = await TestUsers.CreateAsync(_factory.Services, displayName: $"{marker} Al");
+        var cy = await TestUsers.CreateAsync(_factory.Services, displayName: $"{marker} Cy");
+        await SignedInAtAsync(bea.Id, new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
+        await SignedInAtAsync(cy.Id, new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero));
+
+        string Sorted(string sort) => $"{Users}?q={marker}&sort={sort}";
+
+        Assert.Equal([bea.Id, al.Id, cy.Id], await IdsAsync(admin, $"{Users}?q={marker}"));
+        Assert.Equal([al.Id, bea.Id, cy.Id], await IdsAsync(admin, Sorted("name")));
+        Assert.Equal([cy.Id, bea.Id, al.Id], await IdsAsync(admin, Sorted("-name")));
+        Assert.Equal([bea.Id, cy.Id, al.Id], await IdsAsync(admin, Sorted("lastSignInAt")));
+        Assert.Equal([cy.Id, bea.Id, al.Id], await IdsAsync(admin, Sorted("-lastSignInAt")));
+        Assert.Equal([bea.Id], await IdsAsync(admin, $"{Sorted("name")}&pageSize=1&page=2"));
+
+        foreach (var hostile in new[] { "'; DROP TABLE \"AspNetUsers\"; --", "' OR '1'='1", "%", "_", "id" })
+        {
+            var response = await admin.GetAsync($"{Users}?sort={Uri.EscapeDataString(hostile)}");
+            var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, ProblemAssert.Type("validation-failed"), Users);
+            Assert.Equal(["sort"], problem.GetProperty("errors").EnumerateObject().Select(p => p.Name));
+        }
+
+        Assert.Equal([bea.Id, al.Id, cy.Id], await IdsAsync(admin, $"{Users}?q={marker}"));
+    }
+
+    private async Task SignedInAtAsync(long id, DateTimeOffset at)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSignInAt, at), TestContext.Current.CancellationToken);
     }
 
     [Fact]

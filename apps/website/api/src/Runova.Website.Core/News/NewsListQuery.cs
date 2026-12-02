@@ -37,12 +37,13 @@ public sealed record NewsListQuery(
     public const int MinSearch = 2;
     public const int MaxSearch = 100;
 
-    private static readonly Dictionary<string, NewsSort> _sorts = new(StringComparer.Ordinal)
-    {
-        ["-publishedAt"] = NewsSort.Newest,
-        ["publishedAt"] = NewsSort.Oldest,
-        ["-severity"] = NewsSort.Severity,
-    };
+    private static readonly SortValues<NewsSort> _sorts = new(
+        NewsSort.Newest,
+        ("-publishedAt", NewsSort.Newest),
+        ("publishedAt", NewsSort.Oldest),
+        ("-severity", NewsSort.Severity),
+        ("title", NewsSort.Title),
+        ("-title", NewsSort.TitleDescending));
 
     /// <summary>
     /// Every value out of range or unknown is named in <paramref name="errors"/> by its query
@@ -96,11 +97,7 @@ public sealed record NewsListQuery(
             found["q"] = [$"q is {MinSearch} to {MaxSearch} characters."];
         }
 
-        var sort = NewsSort.Newest;
-        if (parameters.Sort is { } sortText && !_sorts.TryGetValue(sortText, out sort))
-        {
-            found["sort"] = ["sort is -publishedAt, publishedAt or -severity."];
-        }
+        var sort = _sorts.Parse(parameters.Sort, found);
 
         return new NewsListQuery(categories, severities, minSeverity, technologies, Distinct(parameters.Tag), since, search, sort, statuses, page);
 
