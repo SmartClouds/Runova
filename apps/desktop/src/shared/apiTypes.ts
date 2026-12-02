@@ -2079,6 +2079,165 @@ export interface GithubRepoLookup {
   error?: string;
 }
 
+/**
+ * What every read of the GitHub view hands back: the data, or the reason there is none. The
+ * reasons are kept apart because each one asks the user for something different.
+ */
+export interface GithubHubResult<T> {
+  ok: boolean;
+  cliAvailable: boolean;
+  authenticated: boolean;
+  /** False when the project has no GitHub remote, so there is nothing to read. */
+  onGithub: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface GithubLanguageShare {
+  name: string;
+  /** GitHub's colour for the language, or null for the few it has none for. */
+  color: string | null;
+  /** Share of the repository's code, 0 to 100. */
+  percent: number;
+}
+
+export interface GithubContributor {
+  login: string;
+  contributions: number;
+}
+
+export interface GithubReleaseSummary {
+  name: string;
+  tagName: string;
+  publishedAt: string | null;
+  url: string;
+}
+
+export interface GithubRepoOverview {
+  fullName: string;
+  url: string;
+  description: string | null;
+  homepageUrl: string | null;
+  isPrivate: boolean;
+  isFork: boolean;
+  isArchived: boolean;
+  defaultBranch: string | null;
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  openPullRequests: number;
+  /** The SPDX id when GitHub knows one, otherwise the licence's name. */
+  license: string | null;
+  topics: string[];
+  /** The biggest languages first. What is left over is everything else. */
+  languages: GithubLanguageShare[];
+  latestRelease: GithubReleaseSummary | null;
+  pushedAt: string | null;
+  contributors: GithubContributor[];
+}
+
+export interface GithubLabel {
+  name: string;
+  /** Six hex digits without the hash, as GitHub stores it. */
+  color: string;
+}
+
+export type GithubPrListState = 'open' | 'closed' | 'merged';
+export type GithubIssueListState = 'open' | 'closed';
+
+export interface GithubListInput<State extends string> {
+  projectId: string;
+  state: State;
+  /** Free text to search titles and bodies for. */
+  search?: string;
+}
+
+export interface GithubPrListItem {
+  number: number;
+  title: string;
+  url: string;
+  state: 'OPEN' | 'CLOSED' | 'MERGED';
+  isDraft: boolean;
+  author: string | null;
+  headRefName: string;
+  baseRefName: string;
+  reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null;
+  additions: number;
+  deletions: number;
+  comments: number;
+  labels: GithubLabel[];
+  updatedAt: string;
+}
+
+export interface GithubIssueListItem {
+  number: number;
+  title: string;
+  url: string;
+  state: 'OPEN' | 'CLOSED';
+  author: string | null;
+  comments: number;
+  labels: GithubLabel[];
+  assignees: string[];
+  updatedAt: string;
+}
+
+export interface GithubReleaseItem {
+  name: string;
+  tagName: string;
+  url: string;
+  isLatest: boolean;
+  isDraft: boolean;
+  isPrerelease: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface GithubReleaseAsset {
+  name: string;
+  size: number;
+  downloadCount: number;
+  url: string;
+}
+
+export interface GithubReleaseDetails {
+  name: string;
+  tagName: string;
+  url: string;
+  author: string | null;
+  /** The release notes as markdown, empty when there are none. */
+  body: string;
+  isDraft: boolean;
+  isPrerelease: boolean;
+  publishedAt: string | null;
+  assets: GithubReleaseAsset[];
+}
+
+export interface GithubReleaseInput {
+  projectId: string;
+  tagName: string;
+}
+
+export interface GithubCreateIssueInput {
+  projectId: string;
+  title: string;
+  body: string;
+}
+
+export interface GithubSetIssueStateInput {
+  projectId: string;
+  number: number;
+  state: GithubIssueListState;
+}
+
+export interface GithubIssueActionResult {
+  ok: boolean;
+  error?: string;
+  /** The issue that was created or changed, when GitHub said which. */
+  number?: number;
+  url?: string;
+}
+
 export interface CreateGithubRepoInput {
   /** A user login or an organization login the account can create repos in. */
   owner: string;

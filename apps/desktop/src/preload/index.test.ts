@@ -198,6 +198,26 @@ describe('arguments reach the main process unchanged', () => {
         channel: IPC.shell.openExternal,
         args: ['https://example.com'],
       },
+      {
+        call: () =>
+          (bridge.github as { createIssue: (input: unknown) => unknown }).createIssue({
+            projectId: 'p1',
+            title: 'Crash',
+            body: '@/etc/passwd',
+          }),
+        channel: IPC.github.createIssue,
+        args: [{ projectId: 'p1', title: 'Crash', body: '@/etc/passwd' }],
+      },
+      {
+        call: () =>
+          (bridge.github as { setIssueState: (input: unknown) => unknown }).setIssueState({
+            projectId: 'p1',
+            number: 3,
+            state: 'closed',
+          }),
+        channel: IPC.github.setIssueState,
+        args: [{ projectId: 'p1', number: 3, state: 'closed' }],
+      },
     ];
 
     for (const { call, channel, args } of cases) {

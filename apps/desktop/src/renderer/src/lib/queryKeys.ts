@@ -161,6 +161,18 @@ export const queryKeys = {
   githubActivity: ['github-activity'] as const,
   githubNotifications: ['github-notifications'] as const,
   githubActionsActivity: ['github-actions-activity'] as const,
+  /** Prefix of everything the source control panel's GitHub view reads for one project. */
+  githubHub: (projectId: string) => ['github-hub', projectId] as const,
+  githubOverview: (projectId: string) => ['github-hub', projectId, 'overview'] as const,
+  githubPrList: (projectId: string, state: string, search: string) =>
+    ['github-hub', projectId, 'pull-requests', state, search] as const,
+  githubIssues: (projectId: string, state: string, search: string) =>
+    ['github-hub', projectId, 'issues', state, search] as const,
+  /** Prefix of a project's issue lists, for refreshing every state and search after a change. */
+  githubIssuesAll: (projectId: string) => ['github-hub', projectId, 'issues'] as const,
+  githubReleases: (projectId: string) => ['github-hub', projectId, 'releases'] as const,
+  githubRelease: (projectId: string, tagName: string) =>
+    ['github-hub', projectId, 'release', tagName] as const,
   /** Self-hosted runners behind the projects' repos, for the Pipelines page. */
   githubRunners: ['github-runners'] as const,
   /** CPU, memory and disk of a runner's machine: `local`, or `ssh:<server id>`. */

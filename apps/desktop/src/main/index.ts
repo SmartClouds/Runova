@@ -51,6 +51,7 @@ import { registerExplorerHandlers } from './ipc/explorer';
 import { registerFileSendHandlers } from './ipc/fileSend';
 import { registerFileSystemHandlers } from './ipc/fileSystem';
 import { registerGitHandlers } from './ipc/git';
+import { registerGithubHandlers } from './ipc/github';
 import { registerGrammarHandlers } from './ipc/grammar';
 import { registerHealthHandlers } from './ipc/health';
 import { registerHelpHandlers } from './ipc/help';
@@ -421,6 +422,7 @@ function registerAllIpcHandlers(): void {
   registerCiAutoFixHandlers();
   registerDeployIpc();
   registerPullRequestHandlers();
+  registerGithubHandlers();
   registerTestHandlers();
   registerVaultIpc();
   registerAppNotificationHandlers();

@@ -1,0 +1,110 @@
+import type { Project } from '@runova/core';
+import type { PullRequestStatus, WorkspaceGitState } from '@shared/apiTypes';
+import { screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
+import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
+import { GitPanel } from './GitPanel';
+import { ok, overview } from './github/testing/fixtures';
+
+/** The GitHub view as it is reached from the panel: one button in the branch bar. */
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  Toaster: () => null,
+}));
+
+const project = { id: 'p1', name: 'App', folderPath: 'E:\\work\\app', cliId: 'claude' } as Project;
+
+const prStatus: PullRequestStatus = {
+  cliAvailable: true,
+  authenticated: true,
+  github: { owner: 'acme', repo: 'app' },
+  branch: 'feature',
+  defaultBranch: 'master',
+  onDefaultBranch: false,
+  ahead: 0,
+  hasUpstream: true,
+  dirty: false,
+  pr: null,
+};
+
+function gitState(overrides: Partial<WorkspaceGitState> = {}): WorkspaceGitState {
+  return {
+    isRepo: true,
+    branch: 'feature',
+    detached: false,
+    head: 'abc1234',
+    upstream: 'origin/feature',
+    ahead: 0,
+    behind: 0,
+    hasRemote: true,
+    operation: null,
+    conflicts: [],
+    staged: [],
+    unstaged: [],
+    untracked: [],
+    untrackedTruncated: false,
+    tagsSignature: '',
+    projectPrefix: '',
+    ...overrides,
+  } as WorkspaceGitState;
+}
+
+const pipelineStatus = vi.fn();
+
+function renderPanel(state: WorkspaceGitState = gitState()) {
+  return renderWithProviders(<GitPanel project={project} visible />, {
+    bridge: {
+      'git.workspaceState': state,
+      'git.fetch': { ok: true, message: '' },
+      'git.status': { branches: [], defaultBranch: 'master' },
+      'pullRequests.status': prStatus,
+      'settings.get': { reviewCommands: [] },
+      'pipelines.status': pipelineStatus,
+      'github.overview': ok(overview),
+      'shell.openExternal': vi.fn(),
+    },
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useWorkspaceStore.getState().setSourceSectionOpen('pipelines', false);
+  pipelineStatus.mockResolvedValue({
+    projectId: 'p1',
+    cliAvailable: true,
+    authenticated: true,
+    github: { owner: 'acme', repo: 'app' },
+    workflows: [],
+    runsByWorkflowId: {},
+  });
+});
+
+describe('GitPanel GitHub view', () => {
+  it('opens from the branch bar on the overview', async () => {
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Open the GitHub view' }));
+    const dialog = await screen.findByRole('dialog', { name: 'GitHub' });
+    expect(within(dialog).getByRole('tab', { name: /Overview/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await within(dialog).findByText('Agents that ship')).toBeInTheDocument();
+  });
+
+  it('reads the pipelines while it is open, even with the Pipelines section folded', async () => {
+    const { user } = renderPanel();
+    await screen.findByRole('button', { name: 'Open the GitHub view' });
+    expect(pipelineStatus).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Open the GitHub view' }));
+    await screen.findByRole('dialog', { name: 'GitHub' });
+    await waitFor(() => expect(pipelineStatus).toHaveBeenCalled());
+  });
+
+  it('has no button when there is no remote to go to', async () => {
+    renderPanel(gitState({ hasRemote: false, upstream: null }));
+    await screen.findByRole('button', { name: /line totals/ });
+    expect(screen.queryByRole('button', { name: 'Open the GitHub view' })).toBeNull();
+  });
+});

@@ -39,7 +39,7 @@ export function toRepoInfo(repo: GithubApiRepo): GithubRepoInfo {
  * failure was "you are not signed in" rather than something else, and the message
  * to show for it.
  */
-function classifyGhError(error: unknown): { authenticated: boolean; message: string } {
+export function classifyGhError(error: unknown): { authenticated: boolean; message: string } {
   const message = ghErrorMessage(error);
   const signedOut = /401|not logged|must authenticate|gh auth login/i.test(message);
   return {

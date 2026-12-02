@@ -208,11 +208,23 @@ import type {
   GithubActionsRunErrorInput,
   GithubActionsRunErrorResult,
   GithubActivity,
+  GithubCreateIssueInput,
+  GithubHubResult,
+  GithubIssueActionResult,
+  GithubIssueListItem,
+  GithubIssueListState,
   GithubJobLogInput,
   GithubJobLogResult,
+  GithubListInput,
   GithubNotifications,
   GithubPipelineActionResult,
+  GithubPrListItem,
+  GithubPrListState,
+  GithubReleaseDetails,
+  GithubReleaseInput,
+  GithubReleaseItem,
   GithubRepoLookup,
+  GithubRepoOverview,
   GithubRunAnnotationsInput,
   GithubRunAnnotationsResult,
   GithubRunCancelRequest,
@@ -223,6 +235,7 @@ import type {
   GithubRunnersInput,
   GithubRunnersResult,
   GithubRunRerunRequest,
+  GithubSetIssueStateInput,
   GithubSpendOverview,
   GithubSpendPeriod,
   GithubWorkflowDispatchRequest,
@@ -2520,6 +2533,29 @@ const cloudflare = {
     ipcRenderer.invoke(IPC.cloudflare.rotateTurnstileSecret, zoneId, sitekey, invalidateNow),
 };
 
+const github = {
+  /** The repo card of the GitHub view: counts, languages, topics, the latest release. */
+  overview: (projectId: string): Promise<GithubHubResult<GithubRepoOverview>> =>
+    ipcRenderer.invoke(IPC.github.overview, projectId),
+  pullRequests: (
+    input: GithubListInput<GithubPrListState>,
+  ): Promise<GithubHubResult<GithubPrListItem[]>> =>
+    ipcRenderer.invoke(IPC.github.pullRequests, input),
+  issues: (
+    input: GithubListInput<GithubIssueListState>,
+  ): Promise<GithubHubResult<GithubIssueListItem[]>> =>
+    ipcRenderer.invoke(IPC.github.issues, input),
+  releases: (projectId: string): Promise<GithubHubResult<GithubReleaseItem[]>> =>
+    ipcRenderer.invoke(IPC.github.releases, projectId),
+  /** One release's notes and assets, or null data when the tag has no release. */
+  release: (input: GithubReleaseInput): Promise<GithubHubResult<GithubReleaseDetails | null>> =>
+    ipcRenderer.invoke(IPC.github.release, input),
+  createIssue: (input: GithubCreateIssueInput): Promise<GithubIssueActionResult> =>
+    ipcRenderer.invoke(IPC.github.createIssue, input),
+  setIssueState: (input: GithubSetIssueStateInput): Promise<GithubIssueActionResult> =>
+    ipcRenderer.invoke(IPC.github.setIssueState, input),
+};
+
 const pullRequests = {
   /** The current branch, its PR (with checks and review threads) and what the tab needs to decide. */
   status: (projectId: string): Promise<PullRequestStatus> =>
@@ -3346,6 +3382,7 @@ const runovaApi = {
   cloudflareTunnel,
   cloudflareEmailGate,
   pullRequests,
+  github,
   tests,
   appNotifications,
   apiClient,

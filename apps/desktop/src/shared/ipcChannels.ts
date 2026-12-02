@@ -2124,6 +2124,16 @@ export const IPC = {
     /** Stops a suggestText or localReview run by its request id. */
     cancelAi: 'pullRequests:cancelAi',
   },
+  /** The GitHub view of the source control panel: the repo, its PRs, issues and releases. */
+  github: {
+    overview: 'github:overview',
+    pullRequests: 'github:pullRequests',
+    issues: 'github:issues',
+    releases: 'github:releases',
+    release: 'github:release',
+    createIssue: 'github:createIssue',
+    setIssueState: 'github:setIssueState',
+  },
   /**
    * The in-app notification inbox. Distinct from the `notifications` group above,
    * which is about sending a notification out (Telegram, the desktop companion).

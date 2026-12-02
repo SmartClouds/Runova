@@ -134,6 +134,13 @@ export function bridgeDefaults(): Record<string, unknown> {
     },
     'git.githubActivity': { ...noGithubCli, login: null, yearCount: 0, days: [] },
     'git.githubNotifications': { ...noGithubCli, notifications: [] },
+    'github.overview': { ...noGithubCli, onGithub: true },
+    'github.pullRequests': { ...noGithubCli, onGithub: true },
+    'github.issues': { ...noGithubCli, onGithub: true },
+    'github.releases': { ...noGithubCli, onGithub: true },
+    'github.release': { ...noGithubCli, onGithub: true },
+    'github.createIssue': { ok: false, error: 'GitHub CLI (gh) is not installed.' },
+    'github.setIssueState': { ok: false, error: 'GitHub CLI (gh) is not installed.' },
     'android.sdk': { ...androidSdk, checked: [] },
     'android.refresh': {
       sdk: { ...androidSdk, checked: [] },

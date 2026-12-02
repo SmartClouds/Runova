@@ -82,8 +82,11 @@ function PipelineButton({
   );
 }
 
-/** What is inside the dialog once it is open. Mounted only while open, so the selection resets. */
-function PipelinesBody({
+/**
+ * What is inside the dialog once it is open. Mounted only while open, so the selection resets.
+ * The GitHub view shows it as its Actions section.
+ */
+export function PipelinesBody({
   project,
   state,
   initialWorkflowId,

@@ -21,6 +21,7 @@ import {
   FolderPlus,
   FolderTree,
   GitBranch,
+  Github,
   History,
   ListTodo,
   Minus,
@@ -63,6 +64,7 @@ import { collapseAll, startCreateAtFocus } from './explorer/actions';
 import { ExplorerSearchToggle } from './explorer/ExplorerSearchToggle';
 import { FixConflictsButton } from './FixConflictsDialog';
 import { GitFileRow } from './GitFileRow';
+import { GithubHubDialog, type GithubHubTab } from './github/GithubHubDialog';
 import { HistorySection } from './HistorySection';
 import { PanelNotice } from './PanelNotice';
 import { HAIRLINE_BELOW, PanelIconButton, type PanelTabDef, PanelTabs } from './PanelTabs';
@@ -250,9 +252,12 @@ function useInitialFetch(projectId: string, hasRemote: boolean | undefined): voi
 function BranchBar({
   projectId,
   state,
+  onOpenGithub,
 }: {
   projectId: string;
   state: WorkspaceGitState;
+  /** Opens the GitHub view. Only there when the repository has a remote to look at. */
+  onOpenGithub?: () => void;
 }): React.JSX.Element {
   const setGitPanel = useWorkspaceStore((s) => s.setGitPanel);
   const revealPanelSection = useWorkspaceStore((s) => s.revealPanelSection);
@@ -290,6 +295,11 @@ function BranchBar({
       >
         <ChartSimple className="h-3 w-3" />
       </HeaderButton>
+      {onOpenGithub ? (
+        <HeaderButton label="Open the GitHub view" onClick={onOpenGithub}>
+          <Github className="h-3 w-3" />
+        </HeaderButton>
+      ) : null}
     </div>
   );
 }
@@ -602,8 +612,13 @@ function SourceControlBody({
     open: boolean;
     workflowId: number | null;
   }>({ open: false, workflowId: null });
+  const [githubHub, setGithubHub] = useState<{ open: boolean; tab: GithubHubTab }>({
+    open: false,
+    tab: 'overview',
+  });
   const pipelines = usePipelineStatus(project.id, {
-    enabled: state?.isRepo === true && (openSections.pipelines || pipelinesDialog.open),
+    enabled:
+      state?.isRepo === true && (openSections.pipelines || pipelinesDialog.open || githubHub.open),
   });
   const openCreateWorktree = useWorktreeDialogStore((s) => s.openCreate);
   const worktreeCount = useWorktrees(parseScopeId(project.id).projectId).data?.length ?? 0;
@@ -688,7 +703,13 @@ function SourceControlBody({
 
   return (
     <>
-      <BranchBar projectId={project.id} state={state} />
+      <BranchBar
+        projectId={project.id}
+        state={state}
+        onOpenGithub={
+          state.hasRemote ? () => setGithubHub({ open: true, tab: 'overview' }) : undefined
+        }
+      />
       {state.operation ? (
         <Notice
           role="group"
@@ -872,6 +893,23 @@ function SourceControlBody({
           loading={pullRequest.isPending}
           fetching={pullRequest.isFetching}
           onRetry={() => void pullRequest.refetch()}
+          onNewBranch={() => {
+            revealPanelSection('branches');
+            onCreatingBranchChange(true);
+          }}
+        />
+      ) : null}
+      {state.hasRemote ? (
+        <GithubHubDialog
+          project={project}
+          open={githubHub.open}
+          onOpenChange={(open) => setGithubHub((current) => ({ ...current, open }))}
+          initialTab={githubHub.tab}
+          status={pullRequest.data}
+          loading={pullRequest.isPending}
+          fetching={pullRequest.isFetching}
+          onRetry={() => void pullRequest.refetch()}
+          pipelines={pipelines}
           onNewBranch={() => {
             revealPanelSection('branches');
             onCreatingBranchChange(true);

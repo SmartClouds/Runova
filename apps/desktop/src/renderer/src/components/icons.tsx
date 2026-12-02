@@ -37,6 +37,7 @@ import {
   faChevronRight,
   faChevronUp,
   faCircleCheck,
+  faCircleDot,
   faCircleExclamation,
   faCircleHalfStroke,
   faCircleInfo,
@@ -54,6 +55,7 @@ import {
   faCodeBranch,
   faCodeCommit,
   faCodeCompare,
+  faCodeFork,
   faCodeMerge,
   faCodePullRequest,
   faCommentMedical,
@@ -143,6 +145,7 @@ import {
   faRotateRight,
   faRoute,
   faSatelliteDish,
+  faScaleBalanced,
   faScissors,
   faServer,
   faShield,
@@ -410,6 +413,10 @@ export const GitBranch = makeIcon(faCodeBranch);
 export const GitCommit = makeIcon(faCodeCommit);
 export const GitPullRequest = makeIcon(faCodePullRequest);
 export const GitMerge = makeIcon(faCodeMerge);
+export const GitFork = makeIcon(faCodeFork);
+/** An open issue, the way GitHub marks one. */
+export const CircleDot = makeIcon(faCircleDot);
+export const Scale = makeIcon(faScaleBalanced);
 export const CloudUpload = makeIcon(faCloudArrowUp);
 export const Medal = makeIcon(faMedal);
 
