@@ -101,15 +101,16 @@ const SHEET_SECTIONS = [DOWNLOAD_SECTION, ...NAV_SECTIONS];
           <NavPanel section={DOWNLOAD_SECTION} />
         </div>
       </div>
-      <a
-        href={GITHUB_URL}
-        rel="noopener"
-        aria-label="Runova on GitHub"
-        title="Runova on GitHub"
-        class="header-github header-glass inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-[120ms] hover:text-foreground"
-      >
-        <Icon name="github" size={18} />
-      </a>
+      <span class="header-github inline-flex" data-tooltip="Runova on GitHub">
+        <a
+          href={GITHUB_URL}
+          rel="noopener"
+          aria-label="Runova on GitHub"
+          class="header-glass inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-[120ms] hover:text-foreground"
+        >
+          <Icon name="github" size={18} />
+        </a>
+      </span>
       <button
         type="button"
         class="menu-button"
@@ -156,6 +157,9 @@ const SHEET_SECTIONS = [DOWNLOAD_SECTION, ...NAV_SECTIONS];
 
 <script>
   import { setUpHeader } from './header/menu';
+  import { setUpDataTooltips } from './ui/data-tooltip';
 
-  setUpHeader(document.querySelector<HTMLElement>('[data-site-header]'));
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  setUpHeader(header);
+  if (header) setUpDataTooltips(header);
 </script>

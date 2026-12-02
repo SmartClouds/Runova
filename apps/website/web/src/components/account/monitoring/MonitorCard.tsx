@@ -149,7 +149,11 @@ export function MonitorCard({
           className="h-[2.6rem] animate-pulse rounded-inner bg-foreground/[0.05] motion-reduce:animate-none"
         />
       ) : (
-        <UptimeBars bars={bars} label={`Uptime of ${monitor.name}, the last ${UPTIME_DAYS} days`} />
+        <UptimeBars
+          bars={bars}
+          label={`Uptime of ${monitor.name}, the last ${UPTIME_DAYS} days`}
+          onClick={() => onOpen(monitor.id)}
+        />
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 text-xs">

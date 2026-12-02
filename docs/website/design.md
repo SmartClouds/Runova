@@ -166,6 +166,14 @@ browser without it (Firefox today) opens its own. From the keyboard, Enter, Spac
 the list, arrows move, Enter chooses and typing picks by name. Escape closes the list alone, even
 inside a dialog (`components/ui/open-list.ts`).
 
+### Tooltips
+
+A hint on hover is drawn like the app's tooltip (`.app-tooltip` in `global.css`), never with the
+browser's own `title` attribute. A React island uses `SimpleTooltip` inside its `TooltipProvider`
+(`components/ui/tooltip.tsx`). Astro markup without React puts `data-tooltip` on a box around the
+control: CSS shows the chip, and `components/ui/data-tooltip.ts` lets Escape put it away, so public
+pages load no React for it. `tests/tooltips.test.ts` fails on a `title` attribute in `src/`.
+
 ## Effects
 
 Effects are there to show what the app does, not to decorate. A page has at most one strong effect

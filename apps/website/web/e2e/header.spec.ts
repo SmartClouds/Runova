@@ -51,6 +51,32 @@ test.describe('header menu', () => {
     await expect(resources).toBeFocused();
   });
 
+  test('names the GitHub button with the site’s own chip, which Escape puts away', async ({
+    page,
+  }) => {
+    await page.goto('/features');
+    const link = page.getByRole('banner').getByRole('link', { name: 'Runova on GitHub' });
+    const box = page.locator('[data-tooltip="Runova on GitHub"]');
+    const chip = () =>
+      box.evaluate((host) => {
+        const style = getComputedStyle(host, '::after');
+        const right = host.getBoundingClientRect().right;
+        return {
+          visibility: style.visibility,
+          overflow: right - document.documentElement.clientWidth,
+        };
+      });
+    await expect(link).not.toHaveAttribute('title');
+    expect((await chip()).visibility).toBe('hidden');
+
+    await link.hover();
+    await expect.poll(async () => (await chip()).visibility).toBe('visible');
+    expect((await chip()).overflow).toBeLessThanOrEqual(0);
+
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await chip()).visibility).toBe('hidden');
+  });
+
   test('still goes to the section page when a label is clicked', async ({ page }) => {
     await page.goto('/');
     await main(page).getByRole('link', { name: 'News' }).click();

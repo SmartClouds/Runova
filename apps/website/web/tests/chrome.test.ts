@@ -67,6 +67,12 @@ describe('Footer', () => {
 });
 
 describe('Header', () => {
+  it('names the GitHub button with the site’s own tooltip, not the browser’s', async () => {
+    const html = await render(Header, '/');
+    expect(html).toMatch(/<span class="header-github[^"]*" data-tooltip="Runova on GitHub"/);
+    expect(html).not.toMatch(/\stitle="/);
+  });
+
   it('marks the section the visitor is in as the current page', async () => {
     const html = await render(Header, '/features/relay');
     expect(html).toMatch(/<a[^>]* href="\/features"[^>]* aria-current="page"/);

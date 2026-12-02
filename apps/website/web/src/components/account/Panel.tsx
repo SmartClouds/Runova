@@ -19,6 +19,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Field } from '@/components/admin/Field';
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip, TooltipProvider } from '@/components/ui/tooltip';
 import {
   type Account,
   type Activity,
@@ -427,31 +428,35 @@ export function ActivityList({
   }
   if (!byDay)
     return (
-      <Rows>
-        {items.map((entry) => (
-          <ActivityRow key={entry.id} entry={entry} />
-        ))}
-      </Rows>
+      <TooltipProvider>
+        <Rows>
+          {items.map((entry) => (
+            <ActivityRow key={entry.id} entry={entry} />
+          ))}
+        </Rows>
+      </TooltipProvider>
     );
   return (
-    <div>
-      {groupByDay(items).map((group) => (
-        <section
-          key={group.label}
-          aria-label={group.label}
-          className="border-foreground/[0.07] border-t first:border-t-0"
-        >
-          <h3 className="border-foreground/[0.07] border-b px-4 py-2 font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.06em] sm:px-5">
-            {group.label}
-          </h3>
-          <ul className="divide-y divide-foreground/[0.07]">
-            {group.items.map((entry) => (
-              <ActivityRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <TooltipProvider>
+      <div>
+        {groupByDay(items).map((group) => (
+          <section
+            key={group.label}
+            aria-label={group.label}
+            className="border-foreground/[0.07] border-t first:border-t-0"
+          >
+            <h3 className="border-foreground/[0.07] border-b px-4 py-2 font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.06em] sm:px-5">
+              {group.label}
+            </h3>
+            <ul className="divide-y divide-foreground/[0.07]">
+              {group.items.map((entry) => (
+                <ActivityRow key={entry.id} entry={entry} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -480,13 +485,11 @@ function ActivityRow({ entry }: { entry: Activity }) {
           )}
         </p>
       </div>
-      <time
-        dateTime={entry.at}
-        title={dateTime(entry.at)}
-        className="shrink-0 pt-0.5 text-muted-foreground text-xs sm:pt-0"
-      >
-        {relativeTime(entry.at)}
-      </time>
+      <SimpleTooltip label={dateTime(entry.at)}>
+        <time dateTime={entry.at} className="shrink-0 pt-0.5 text-muted-foreground text-xs sm:pt-0">
+          {relativeTime(entry.at)}
+        </time>
+      </SimpleTooltip>
     </li>
   );
 }

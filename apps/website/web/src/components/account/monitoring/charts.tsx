@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { SimpleTooltip, TooltipProvider } from '@/components/ui/tooltip';
 import type { DayBar } from '@/lib/account/monitoring';
 import { cn } from '@/lib/utils';
 
@@ -15,21 +16,43 @@ const BAR_TONES: Record<DayBar['tone'], string> = {
   none: 'bg-foreground/[0.09]',
 };
 
-/** One bar a day, oldest on the left; a tooltip and a screen reader say each day's share. */
-export function UptimeBars({ bars, label }: { bars: DayBar[]; label: string }) {
+/**
+ * One bar a day, oldest on the left; a tooltip and a screen reader say each day's share. The strip
+ * sits above a card's stretched button, which would otherwise take the pointer from the bars, so a
+ * click on it is passed on to `onClick`.
+ */
+export function UptimeBars({
+  bars,
+  label,
+  onClick,
+}: {
+  bars: DayBar[];
+  label: string;
+  onClick?: () => void;
+}) {
   const failed = bars.filter((bar) => bar.tone === 'danger').length;
   return (
     <div>
-      <ul aria-label={label} className="flex h-7 min-w-0 items-stretch gap-px sm:gap-[2px]">
-        {bars.map((bar) => (
-          <li
-            key={bar.start}
-            title={bar.label}
-            aria-label={bar.label}
-            className={cn('min-w-0 flex-1 rounded-full', BAR_TONES[bar.tone])}
-          />
-        ))}
-      </ul>
+      <TooltipProvider>
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; the card's button is the keyboard's way in */}
+        <ul
+          aria-label={label}
+          onClick={onClick}
+          className={cn(
+            'flex h-7 min-w-0 items-stretch gap-px sm:gap-[2px]',
+            onClick && 'relative z-[1] cursor-pointer',
+          )}
+        >
+          {bars.map((bar) => (
+            <SimpleTooltip key={bar.start} label={bar.label}>
+              <li
+                aria-label={bar.label}
+                className={cn('min-w-0 flex-1 rounded-full', BAR_TONES[bar.tone])}
+              />
+            </SimpleTooltip>
+          ))}
+        </ul>
+      </TooltipProvider>
       <p className="mt-1 flex justify-between text-[0.7rem] text-muted-foreground">
         <span>{bars.length} days ago</span>
         <span>

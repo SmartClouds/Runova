@@ -146,6 +146,25 @@ test("an account sees its own and both teams' monitors live, pauses one, and a V
   );
   await expect(page.getByRole('article', { name: 'Worker' })).toBeVisible({ timeout: 10_000 });
 
+  // A day of the uptime strip says what it was, in the site's own tooltip: the strip is above the
+  // card's stretched button, which would otherwise take the pointer. A click still opens the card.
+  const strip = page
+    .getByRole('article', { name: 'API' })
+    .getByRole('list', { name: /^Uptime of API/ });
+  // The bubble on screen; role="tooltip" is the copy only a screen reader gets.
+  const bubble = page.locator('.app-tooltip');
+  const today = strip.getByRole('listitem').last();
+  await today.hover();
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toContainText((await today.getAttribute('aria-label')) as string);
+  await strip.getByRole('listitem').first().click();
+  await expect(page.getByRole('dialog', { name: 'API' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'API' }).getByRole('button', { name: 'Close' }).click();
+
+  // The sidebar's sign out icon is named the same way.
+  await page.getByRole('button', { name: 'Sign out' }).hover();
+  await expect(bubble.filter({ hasText: 'Sign out' })).toBeVisible();
+
   // A Member pauses one from its drawer; the server has it.
   await page.getByRole('button', { name: 'Open API' }).click();
   const drawer = page.getByRole('dialog', { name: 'API' });
