@@ -1,5 +1,6 @@
 import {
   CloudCog,
+  KeyRound,
   Lock,
   LockOpen,
   Mail,
@@ -89,6 +90,7 @@ function ScopeCard({ scope, account }: { scope: SyncScope; account: Account | nu
             <>
               {encrypted && (
                 <Button size="sm" variant="ghost" onClick={() => setResetting(true)}>
+                  <KeyRound />
                   Reset the key
                 </Button>
               )}

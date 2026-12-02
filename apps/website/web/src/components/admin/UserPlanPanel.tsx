@@ -1,3 +1,4 @@
+import { CircleMinus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -143,6 +144,8 @@ export function UserPlanPanel({ userId }: { userId: number }) {
       {subscription && !card && (
         <div>
           <ConfirmButton
+            danger
+            icon={<CircleMinus aria-hidden />}
             label="Take the plan away"
             title="Put this account back on Free?"
             description="Their online monitors over the Free limit are paused at once. Their history stays."

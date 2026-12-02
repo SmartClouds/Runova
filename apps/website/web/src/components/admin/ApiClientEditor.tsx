@@ -1,3 +1,4 @@
+import { Ban, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -352,6 +353,7 @@ export default function ApiClientEditor({ id, navigate = goTo }: ApiClientEditor
           {!revoked && (
             <div className="flex flex-wrap gap-4">
               <ConfirmButton
+                icon={<RefreshCw aria-hidden />}
                 label="Rotate secret"
                 triggerRef={rotateButton}
                 title="Rotate the secret?"
@@ -376,6 +378,8 @@ export default function ApiClientEditor({ id, navigate = goTo }: ApiClientEditor
                 </Field>
               </ConfirmButton>
               <ConfirmButton
+                danger
+                icon={<Ban aria-hidden />}
                 label="Revoke client"
                 title={`Revoke ${client.name}?`}
                 description="Every request it signs is refused from now on. This can not be undone; the client stays listed for the audit trail."

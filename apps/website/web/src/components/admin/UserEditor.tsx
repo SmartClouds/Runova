@@ -1,3 +1,4 @@
+import { KeyRound, Link2, ShieldOff, UserCheck, UserX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -205,10 +206,13 @@ export default function UserEditor({ id }: { id: number }) {
                   variant="outline"
                   onClick={() => void patch({ disabled: false }, 'The account is enabled.')}
                 >
+                  <UserCheck aria-hidden />
                   Enable account
                 </Button>
               ) : (
                 <ConfirmButton
+                  danger
+                  icon={<UserX aria-hidden />}
                   label="Disable account"
                   title={`Disable ${user.displayName}?`}
                   description="They are signed out everywhere at once and can not sign in until an Admin enables the account again."
@@ -218,6 +222,8 @@ export default function UserEditor({ id }: { id: number }) {
               )}
               {user.twoFactorEnabled && (
                 <ConfirmButton
+                  danger
+                  icon={<ShieldOff aria-hidden />}
                   label="Reset two-factor"
                   title={`Reset two-factor for ${user.displayName}?`}
                   description="Their authenticator and recovery codes stop working. They sign in with the password alone until they turn two-factor on again."
@@ -231,6 +237,7 @@ export default function UserEditor({ id }: { id: number }) {
                   variant="outline"
                   onClick={() => void makeLink('Invitation link')}
                 >
+                  <Link2 aria-hidden />
                   New invitation link
                 </Button>
               ) : (
@@ -239,6 +246,7 @@ export default function UserEditor({ id }: { id: number }) {
                   variant="outline"
                   onClick={() => void makeLink('Password reset link')}
                 >
+                  <KeyRound aria-hidden />
                   Password reset link
                 </Button>
               )}

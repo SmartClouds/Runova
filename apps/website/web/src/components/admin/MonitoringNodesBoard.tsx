@@ -1,6 +1,7 @@
 import {
   Ban,
   Clock,
+  Copy,
   KeyRound,
   MapPin,
   Pause,
@@ -686,6 +687,7 @@ function Snippet({ label, value, note }: { label: string; value: string; note?: 
           {label}
         </label>
         <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+          <Copy aria-hidden />
           Copy <span className="sr-only">{label}</span>
         </Button>
       </div>
