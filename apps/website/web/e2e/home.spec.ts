@@ -146,6 +146,26 @@ test.describe('home page', () => {
     expect(react.loaded).toBe(false);
   });
 
+  test('preloads every font the first screen uses', async ({ page }) => {
+    // A font that only the first layout asks for lands after the first paint, and swapping it in
+    // lays the whole page out again. On a slow machine that one task pushed the home page's
+    // Lighthouse performance score under 0.9. Lighthouse audits at a phone's width.
+    await page.setViewportSize({ width: 412, height: 823 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const fonts = await page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .filter((entry) => entry.name.endsWith('.woff2'))
+        .map((entry) => ({
+          file: entry.name.split('/').pop(),
+          by: (entry as PerformanceResourceTiming).initiatorType,
+        })),
+    );
+    expect(fonts.length).toBeGreaterThan(0);
+    expect(fonts.filter((font) => font.by !== 'link')).toEqual([]);
+  });
+
   test('copies the winget command', async ({ context, page }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');

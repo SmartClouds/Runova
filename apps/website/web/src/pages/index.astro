@@ -1,4 +1,5 @@
 ---
+import monoLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import AppScreenshot from '../components/AppScreenshot.astro';
 import CopyCommand from '../components/CopyCommand.astro';
 import Icon from '../components/effects/Icon.astro';
@@ -35,6 +36,9 @@ const sectionTitle = 'font-bold text-[clamp(1.85rem,4.2vw,3rem)] tracking-[-0.03
 ---
 
 <BaseLayout description={description} jsonLd={[app]}>
+  <!-- The hero's workspace window is set in the mono face. Found only by the first layout, it
+       arrived after the first paint and the swap laid the whole page out a second time. -->
+  <link slot="head" rel="preload" href={monoLatin} as="font" type="font/woff2" crossorigin />
   <section
     id="hero"
     aria-labelledby="hero-title"
