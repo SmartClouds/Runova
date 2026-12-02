@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { apiRequest, goesToAdmin, type Problem, safeAccountPath } from '@/lib/account/api';
 import { passkeysSupported, runPasskey } from '@/lib/account/passkeys';
 import { type SignInOptions, useSignInOptions } from '@/lib/account/signInOptions';
+import { unplacedErrors } from '@/lib/admin/problems';
 import { captchaField, useCaptcha } from './Captcha';
 import { AppInput, PasswordInput } from './fields';
 import { knownProviders, PROVIDERS, providerError, providerStart } from './providers';
@@ -356,6 +357,19 @@ export function StrengthMeter({ password }: { password: string }) {
   );
 }
 
+const REGISTER_FIELDS = ['displayName', 'email', 'password'];
+
+/**
+ * The problem for the notice above a form, or null when every message sits under a field. A
+ * refusal no field shows (the antiforgery token, a captcha error with no widget on the page) still
+ * needs words, or the button comes back and nothing tells the person why.
+ */
+function withoutFieldErrors(problem: Problem, fields: string[], captcha: boolean): Problem | null {
+  const shown = captcha ? [...fields, 'captchaToken'] : fields;
+  const placed = Object.keys(problem.errors).length > 0;
+  return placed && unplacedErrors(problem.errors, shown).length === 0 ? null : problem;
+}
+
 export function Register() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -374,6 +388,7 @@ export function Register() {
   const submit = async (event: { preventDefault(): void }) => {
     event.preventDefault();
     setBusy(true);
+    setProblem(null);
     const response = await apiRequest('/accounts', {
       method: 'POST',
       body: { email, password, displayName: name, ...captchaField(captcha) },
@@ -386,7 +401,7 @@ export function Register() {
     captcha.reset();
     captcha.showErrors(response.problem.errors.captchaToken ?? []);
     setErrors(response.problem.errors);
-    setProblem(Object.keys(response.problem.errors).length ? null : response.problem);
+    setProblem(withoutFieldErrors(response.problem, REGISTER_FIELDS, captcha.required));
   };
 
   const sendAgain = async (to: string) => {
@@ -653,7 +668,7 @@ export function ResetPassword() {
     if (response.ok) setDone(true);
     else {
       setErrors(response.problem.errors);
-      setProblem(Object.keys(response.problem.errors).length ? null : response.problem);
+      setProblem(withoutFieldErrors(response.problem, ['password'], false));
     }
   };
   if (done) {

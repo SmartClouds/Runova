@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Runova.Website.Api.Accounts;
@@ -125,6 +126,11 @@ internal static class SessionEndpoints
 
         // Ends the account session too (AppSignInManager).
         await signIn.SignOutAsync();
+
+        // The antiforgery token belongs to a user, so the signed-in one is replaced by one for
+        // nobody. Left as it was, every form a signed-out page sends (register, sign in) answers 400.
+        http.User = new ClaimsPrincipal(new ClaimsIdentity());
+        AntiforgeryCheck.IssueToken(http);
         return TypedResults.NoContent();
     }
 

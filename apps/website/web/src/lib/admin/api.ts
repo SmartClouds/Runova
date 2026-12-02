@@ -53,13 +53,24 @@ function readCookie(name: string): string | null {
   return null;
 }
 
-/** The token from the readable cookie, or a new one from the API when the cookie is not set yet. */
-export async function antiforgeryToken(): Promise<string | null> {
-  const cookie = readCookie(XSRF_COOKIE);
-  if (cookie) return cookie;
+/** A new token from the API, which also sets the readable cookie to it. */
+async function freshAntiforgeryToken(): Promise<string | null> {
   const response = await apiRequest<{ token: string }>('/csrf-tokens/current');
   return response.ok ? response.value.token : null;
 }
+
+/** The token from the readable cookie, or a new one from the API when the cookie is not set yet. */
+export async function antiforgeryToken(): Promise<string | null> {
+  return readCookie(XSRF_COOKIE) ?? (await freshAntiforgeryToken());
+}
+
+/**
+ * Whether the API refused the antiforgery token. A token belongs to the user it was issued for,
+ * so the cookie goes stale when the session ends behind the page's back (it expired, or was
+ * revoked from another device). Every form would then fail with a 400 no field can show.
+ */
+const antiforgeryRefused = (problem: Problem) =>
+  problem.status === 400 && problem.errors.antiforgery !== undefined;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -101,12 +112,23 @@ export async function apiRequest<T = unknown>(
   init: ApiRequestInit = {},
 ): Promise<ApiResponse<T>> {
   const method = init.method ?? 'GET';
-  const headers: Record<string, string> = { accept: 'application/json' };
+  if (method === 'GET') return send<T>(path, init, null);
 
-  if (method !== 'GET') {
-    const token = await antiforgeryToken();
-    if (token) headers[XSRF_HEADER] = token;
-  }
+  const response = await send<T>(path, init, await antiforgeryToken());
+  if (response.ok || !antiforgeryRefused(response.problem)) return response;
+  // Once, with a token issued for whoever the API sees now.
+  const token = await freshAntiforgeryToken();
+  return token ? send<T>(path, init, token) : response;
+}
+
+async function send<T>(
+  path: string,
+  init: ApiRequestInit,
+  token: string | null,
+): Promise<ApiResponse<T>> {
+  const method = init.method ?? 'GET';
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (token) headers[XSRF_HEADER] = token;
   if (init.ifMatch) headers['If-Match'] = init.ifMatch;
 
   let body: BodyInit | undefined;

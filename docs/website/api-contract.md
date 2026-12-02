@@ -115,8 +115,9 @@ Three ways in, named in the **Auth** column of every table below:
   Secure, SameSite=Strict, Path=/, 8-hour sliding expiry). Roles are `Admin` and `Editor`; an Admin
   can do everything an Editor can. Every unsafe method (POST, PUT, PATCH, DELETE) with a cookie also
   needs the antiforgery header `X-XSRF-TOKEN`, whose value comes from the readable `XSRF-TOKEN`
-  cookie that `GET /api/v1/csrf-tokens/current` (and every sign-in) sets. Missing or wrong: 400
-  `validation-failed` with `errors.antiforgery`.
+  cookie that `GET /api/v1/csrf-tokens/current` (and every sign-in and sign-out) sets. Missing or
+  wrong: 400 `validation-failed` with `errors.antiforgery`. A token belongs to whoever was signed in
+  when it was issued, so a page that gets this answer asks for a new token and sends once more.
 - **Account session (cookie).** The same sign-in and cookie for a Runova account (E48), which is a
   user with no staff role. An account reaches only its own resources, marked `Account` below; staff
   are accounts too. Every route not marked otherwise is for staff only, so an account gets 403 there.

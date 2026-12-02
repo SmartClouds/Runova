@@ -154,6 +154,31 @@ public sealed class SessionTests(PostgresFixture postgres) : IDisposable
             await client.GetAsync("/api/v1/users/me"), HttpStatusCode.Unauthorized, ProblemAssert.Type("unauthorized"), "/api/v1/users/me");
     }
 
+    [Fact]
+    public async Task Signing_out_hands_out_an_anonymous_antiforgery_token_that_lets_the_page_register()
+    {
+        var user = await TestUsers.CreateAsync(_factory.Services);
+        var client = _factory.CreateApiClient();
+        await client.SignInAsync(user.Email!, TestUsers.Password);
+        var signedInToken = client.AntiforgeryToken!;
+
+        var response = await client.SendAsync(HttpMethod.Delete, Sessions + "/current");
+
+        // The page keeps whatever XSRF-TOKEN the browser holds, so sign-out has to replace it.
+        var cookie = Assert.Single(SetCookies(response), c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal));
+        var anonymousToken = Uri.UnescapeDataString(cookie["XSRF-TOKEN=".Length..].Split(';')[0]);
+        Assert.NotEqual(signedInToken, anonymousToken);
+
+        var stale = await client.SendAsync(
+            HttpMethod.Post, "/api/v1/accounts", new { email = TestAccounts.NewEmail(), password = TestAccounts.Password, displayName = "Sam" }, antiforgeryToken: signedInToken);
+        var problem = await ProblemAssert.IsProblemAsync(stale, HttpStatusCode.BadRequest, ProblemAssert.Type("validation-failed"), "/api/v1/accounts");
+        Assert.True(problem.GetProperty("errors").TryGetProperty("antiforgery", out _));
+
+        var registered = await client.SendAsync(
+            HttpMethod.Post, "/api/v1/accounts", new { email = TestAccounts.NewEmail(), password = TestAccounts.Password, displayName = "Sam" }, antiforgeryToken: anonymousToken);
+        Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+    }
+
     private static IEnumerable<string> SetCookies(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
 }
