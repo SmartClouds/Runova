@@ -20,10 +20,13 @@ describe('rememberable', () => {
     expect(rememberable(params('server=srv-1&view=containers&tab=images'))).toBe(
       'server=srv-1&view=containers&tab=images',
     );
-    expect(rememberable(params('cloudflare=1&zone=z-1&tab=ssl&account=acc-1'))).toBe(
-      'cloudflare=1&zone=z-1&tab=ssl',
-    );
     expect(rememberable(params('recaptcha=1&newKey=a.com&label=Shop'))).toBe('recaptcha=1');
+  });
+
+  it('keeps only the Cloudflare page, since its domain and tab last for the session alone', () => {
+    expect(rememberable(params('cloudflare=1&zone=z-1&tab=ssl&account=acc-1'))).toBe(
+      'cloudflare=1',
+    );
   });
 
   it('leaves out the one-shot params', () => {
@@ -49,9 +52,9 @@ describe('restoreTarget', () => {
     );
   });
 
-  it('opens the Cloudflare page again', () => {
-    expect(restoreTarget(params(''), 'cloudflare=1&zone=z-1')?.toString()).toBe(
-      'cloudflare=1&zone=z-1',
+  it('opens the Cloudflare page again, without a domain kept from an older start', () => {
+    expect(restoreTarget(params(''), 'cloudflare=1&zone=z-1&tab=ssl')?.toString()).toBe(
+      'cloudflare=1',
     );
   });
 

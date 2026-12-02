@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { expect, type Page } from '@playwright/test';
 import {
   ALL_GRANTS,
   createFakeCloudflare,
@@ -16,6 +17,20 @@ import {
 
 /** The account token the test pastes: every permission the page and the server flows use. */
 export const E2E_CLOUDFLARE_TOKEN = 'Gm4pR2e6Tq9VxYb1Lk0NsHjW3cZaDf7U8iOoPl5M';
+
+/**
+ * Picks a domain on the Cloudflare page. No domain opens on its own, so once the token is saved
+ * the page shows its intro until one is picked from the list.
+ */
+export async function openZone(page: Page, name = 'example.com'): Promise<void> {
+  const browse = page.getByRole('button', { name: 'Browse domains' });
+  await expect(browse).toBeVisible({ timeout: 30_000 });
+  await browse.click();
+  await page.getByRole('navigation', { name: 'Zones' }).getByRole('button', { name }).click();
+  await expect(
+    page.getByRole('button', { name: `Choose a domain, ${name} is open` }),
+  ).toBeVisible();
+}
 
 export interface FakeCloudflareServer {
   /** Goes in RUNOVA_E2E_CLOUDFLARE_API. */

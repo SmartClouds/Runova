@@ -4,6 +4,7 @@ import { type LaunchedApp, launchApp } from './app';
 import {
   E2E_CLOUDFLARE_TOKEN,
   type FakeCloudflareServer,
+  openZone,
   startFakeCloudflare,
 } from './fakeCloudflareServer';
 
@@ -41,9 +42,7 @@ test('purges a folder, a hostname and everything from the header and the Caching
   await page.getByRole('button', { name: 'Manage Cloudflare' }).click();
   await page.getByLabel('API token').fill(E2E_CLOUDFLARE_TOKEN);
   await page.getByRole('button', { name: 'Save and check' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Choose a domain, example.com is open' }),
-  ).toBeVisible({ timeout: 30_000 });
+  await openZone(page);
 
   await page.getByRole('button', { name: 'Purge cache', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Choose URLs, folders or hostnames…' }).click();

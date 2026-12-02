@@ -1,7 +1,8 @@
 import type { CloudflareStatus } from '@shared/cloudflareTypes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCloudflareSelectionStore } from '@/stores/cloudflareSelectionStore';
 import { renderWithProviders } from '../../../../test/renderer/renderWithProviders';
 import {
   A_RECORD,
@@ -34,7 +35,12 @@ function LocationProbe(): React.JSX.Element {
   return <span data-testid="address">{`${location.pathname}${location.search}`}</span>;
 }
 
-function renderPage(bridge: Record<string, unknown> = {}, route = '/deploy?cloudflare=1') {
+/** The page with a zone picked, which is how most of these tests start. */
+const OPEN = `/deploy?cloudflare=1&zone=${ZONE.id}`;
+/** The page as the rail opens it, naming no zone. */
+const BARE = '/deploy?cloudflare=1';
+
+function renderPage(bridge: Record<string, unknown> = {}, route = OPEN) {
   return renderWithProviders(
     <>
       <CloudflareView />
@@ -70,6 +76,10 @@ async function openPicker(user: ReturnType<typeof renderPage>['user']) {
 }
 
 describe('CloudflareView', () => {
+  beforeEach(() => {
+    useCloudflareSelectionStore.getState().forget();
+  });
+
   it('shimmers while it asks whether a token is saved', () => {
     renderPage({ 'cloudflare.status': () => new Promise(() => undefined) });
     expect(document.querySelector('[aria-busy="true"] .shimmer')).not.toBeNull();
@@ -92,7 +102,7 @@ describe('CloudflareView', () => {
     expect(() => bridge.$fn('cloudflare.listZones')).toThrow();
   });
 
-  it('opens the first zone on its DNS records, with the others in the picker', async () => {
+  it('opens the zone in the address on its DNS records, with the others in the picker', async () => {
     const { user } = renderPage();
 
     expect(await screen.findByRole('heading', { name: 'example.com' })).toBeInTheDocument();
@@ -100,6 +110,67 @@ describe('CloudflareView', () => {
     const list = await openPicker(user);
     expect(within(list).getByText('example.org')).toBeInTheDocument();
     expect(within(list).getByText('Waiting for name servers')).toBeInTheDocument();
+  });
+
+  describe('before a domain is picked', () => {
+    it('shows an intro and opens no domain on its own', async () => {
+      const { bridge } = renderPage({}, BARE);
+
+      expect(await screen.findByText('Pick a domain to manage')).toBeInTheDocument();
+      expect(screen.getByText(/Your token can see 2 domains/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Choose a domain' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'example.com' })).toBeNull();
+      expect(screen.queryByRole('tab')).toBeNull();
+      expect(() => bridge.$fn('cloudflare.listRecords')).toThrow();
+      expect(address().get('zone')).toBeNull();
+    });
+
+    it('opens the list from the intro and then the domain picked in it', async () => {
+      const { user } = renderPage({}, BARE);
+
+      await user.click(await screen.findByRole('button', { name: 'Browse domains' }));
+      const list = await screen.findByRole('navigation', { name: 'Zones' });
+      await user.click(within(list).getByRole('button', { name: /example\.org/ }));
+
+      expect(await screen.findByRole('heading', { name: 'example.org' })).toBeInTheDocument();
+      expect(screen.queryByText('Pick a domain to manage')).toBeNull();
+      expect(address().get('zone')).toBe(OTHER_ZONE.id);
+    });
+
+    it('adds a domain from the intro', async () => {
+      const { user } = renderPage(
+        {
+          'cloudflare.cloudflareAccounts': async () => [
+            { id: ZONE.cloudflareAccountId, name: 'Demo Account' },
+          ],
+        },
+        BARE,
+      );
+
+      await screen.findByText('Pick a domain to manage');
+      await user.click(screen.getByRole('button', { name: 'Add domain' }));
+      expect(await screen.findByRole('heading', { name: 'Add a domain' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(await screen.findByText('Pick a domain to manage')).toBeInTheDocument();
+    });
+
+    it('opens the domain and tab from last time when it comes back without a zone', async () => {
+      const first = renderPage({}, `/deploy?cloudflare=1&zone=${OTHER_ZONE.id}`);
+      await first.user.click(await screen.findByRole('tab', { name: 'SSL/TLS' }));
+      expect(address().get('tab')).toBe('ssl');
+      first.unmount();
+
+      renderPage({}, BARE);
+      expect(await screen.findByRole('heading', { name: 'example.org' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'SSL/TLS' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByText('Pick a domain to manage')).toBeNull();
+    });
+
+    it('shows the intro again when the domain from last time is gone', async () => {
+      useCloudflareSelectionStore.getState().remember('gone-zone', 'caching');
+      renderPage({}, BARE);
+      expect(await screen.findByText('Pick a domain to manage')).toBeInTheDocument();
+    });
   });
 
   it('is a page, not a dialog', async () => {
@@ -248,9 +319,10 @@ describe('CloudflareView', () => {
   });
 
   it('shimmers while the zones load, and explains when there are none', async () => {
-    const { unmount } = renderPage({
-      'cloudflare.listZones': () => new Promise(() => undefined),
-    });
+    const { unmount } = renderPage(
+      { 'cloudflare.listZones': () => new Promise(() => undefined) },
+      BARE,
+    );
     await screen.findByText('Cloudflare token');
     expect(document.querySelector('nav[aria-busy="true"] .shimmer')).not.toBeNull();
     unmount();

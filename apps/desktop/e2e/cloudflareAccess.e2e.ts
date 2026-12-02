@@ -4,6 +4,7 @@ import { type LaunchedApp, launchApp } from './app';
 import {
   E2E_CLOUDFLARE_TOKEN,
   type FakeCloudflareServer,
+  openZone,
   startFakeCloudflare,
 } from './fakeCloudflareServer';
 
@@ -55,9 +56,7 @@ test('turns email codes on, gates a name, changes it and takes it off', async ()
   await page.getByRole('button', { name: 'Manage Cloudflare' }).click();
   await page.getByLabel('API token').fill(E2E_CLOUDFLARE_TOKEN);
   await page.getByRole('button', { name: 'Save and check' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Choose a domain, example.com is open' }),
-  ).toBeVisible({ timeout: 30_000 });
+  await openZone(page);
 
   // Email codes for the account, once, with a team name.
   await page.getByRole('tab', { name: 'Access' }).click();
@@ -134,9 +133,7 @@ test('limits a path to listed addresses, changes it, pauses it and deletes it (E
   await page.getByRole('button', { name: 'Manage Cloudflare' }).click();
   await page.getByLabel('API token').fill(E2E_CLOUDFLARE_TOKEN);
   await page.getByRole('button', { name: 'Save and check' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Choose a domain, example.com is open' }),
-  ).toBeVisible({ timeout: 30_000 });
+  await openZone(page);
   await page.getByRole('tab', { name: 'Access' }).click();
   await expect(page.getByText('No IP limits yet')).toBeVisible();
 

@@ -15,7 +15,6 @@ const KEPT = [
   'cloudflare',
   'recaptcha',
   'databases',
-  'zone',
   'view',
   'tab',
   'app',
@@ -32,9 +31,13 @@ function named(params: ParamReader): boolean {
   return SELECTION.some((name) => params.get(name) !== null);
 }
 
-/** The part of the address worth remembering, or null when nothing is selected. */
+/**
+ * The part of the address worth remembering, or null when nothing is selected. The Cloudflare page
+ * keeps its own domain and tab for the session only, so a fresh start opens it on its intro.
+ */
 export function rememberable(params: URLSearchParams): string | null {
   if (!named(params)) return null;
+  if (params.get('cloudflare') !== null) return 'cloudflare=1';
   const kept = new URLSearchParams();
   for (const [name, value] of params) {
     if ((KEPT as readonly string[]).includes(name)) kept.append(name, value);

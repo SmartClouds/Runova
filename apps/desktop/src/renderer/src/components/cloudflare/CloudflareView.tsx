@@ -2,14 +2,16 @@ import { cloudflareErrorMessage } from '@shared/cloudflareErrors';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Lock, Plus } from '@/components/icons';
-import { GLASS_CARD, GLASS_PANEL } from '@/components/pageKit';
+import { Globe, Lock, Plus } from '@/components/icons';
+import { EmptyState, GLASS_CARD, GLASS_PANEL } from '@/components/pageKit';
 import { SshVaultUnlockDialog } from '@/components/remote/SshVaultUnlockDialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCloudflareErrors } from '@/lib/cloudflare/feedback';
 import { queryKeys } from '@/lib/queryKeys';
+import { isMacPlatform } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
+import { useCloudflareSelectionStore } from '@/stores/cloudflareSelectionStore';
 import { AddDomainCard } from './AddDomainCard';
 import { CloudflareMark } from './CloudflareMark';
 import { Notice, Problem } from './fields';
@@ -40,6 +42,52 @@ function CloudflareHeader({ children }: { children?: React.ReactNode }): React.J
 }
 
 /**
+ * What the page shows before a domain is picked: no domain opens on its own, so nothing is read
+ * from Cloudflare for one the user did not ask for.
+ */
+function ZoneIntro({
+  count,
+  onChoose,
+  onAddDomain,
+}: {
+  count: number;
+  onChoose: () => void;
+  onAddDomain: () => void;
+}): React.JSX.Element {
+  const keys = isMacPlatform() ? '⌘F' : 'Ctrl+F';
+  return (
+    <EmptyState
+      card
+      size="lg"
+      icon={CloudflareMark}
+      title="Pick a domain to manage"
+      description={
+        <>
+          {count === 1 ? 'Your token can see 1 domain.' : `Your token can see ${count} domains.`}{' '}
+          Choose one for its DNS records, SSL/TLS, caching, security rules and Turnstile.
+        </>
+      }
+      action={
+        <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={onChoose}>
+              <Globe className="h-3.5 w-3.5" /> Browse domains
+            </Button>
+            <Button variant="soft" onClick={onAddDomain}>
+              <Plus className="h-3.5 w-3.5" /> Add domain
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Or press <kbd className="font-sans font-medium text-foreground">{keys}</kbd> to search
+            them.
+          </p>
+        </div>
+      }
+    />
+  );
+}
+
+/**
  * The cards the page will show, shimmering in their own places while the status loads, so
  * nothing jumps when the real thing arrives.
  */
@@ -66,8 +114,9 @@ function CloudflareSkeleton(): React.JSX.Element {
 
 /**
  * The Cloudflare page in Deploy: the tokens, then the zones they can see, and for the picked
- * zone its DNS records, settings and security rules. Nothing is asked for before that. The zone
- * and tab are kept in the address, so coming back lands in the same place.
+ * zone its DNS records, settings and security rules. Nothing is asked for before that, and no
+ * zone opens on its own: a fresh start shows an intro until a domain is picked. The zone and tab
+ * are kept in the address, and in memory for the session, so coming back lands in the same place.
  *
  * Cloudflare accounts are not tied to one server, so the page opens from its own row in the
  * server rail. It does not scroll on its own: Deploy's content column scrolls it, the way it
@@ -98,6 +147,16 @@ export function CloudflareView(): React.JSX.Element {
     })),
   });
   const zoneErrors = useCloudflareErrors(zoneQueries.map((query) => query.error));
+  const remembered = useCloudflareSelectionStore();
+  const { remember } = remembered;
+
+  // Whatever the address opens (a pick, a tab, a link from elsewhere) is what the page opens
+  // again next time it comes back without a zone.
+  const zoneParam = params.get('zone');
+  const tabParam = params.get('tab');
+  useEffect(() => {
+    if (zoneParam) remember(zoneParam, zoneTab(tabParam));
+  }, [zoneParam, tabParam, remember]);
 
   // Ctrl+F (Cmd+F on a Mac) finds a domain: it opens the list, or with the list open selects
   // what is in its search. A dialog opened on top keeps its own keys.
@@ -142,8 +201,15 @@ export function CloudflareView(): React.JSX.Element {
     onRetry: () => void zoneQueries[index]?.refetch(),
   }));
   const allZones = groups.flatMap((group) => group.zones ?? []);
-  const selected = allZones.find((zone) => zone.id === params.get('zone')) ?? allZones[0];
-  const tab = zoneTab(params.get('tab'));
+  // Nothing opens on its own: the zone in the address, else the one open last in this session,
+  // else the intro until a domain is picked.
+  const wantedZone = zoneParam ?? remembered.zoneId;
+  const selected = allZones.find((zone) => zone.id === wantedZone);
+  const tab = zoneTab(zoneParam ? tabParam : remembered.tab);
+  const waiting =
+    wantedZone !== null &&
+    !selected &&
+    groups.some((group) => group.zones === undefined && !group.error);
   // The token card shown above the zone: the one asked for, else the selected zone's account.
   const requestedAccount = params.get('account');
   const managed =
@@ -241,7 +307,7 @@ export function CloudflareView(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <CloudflareHeader>
-        {selected && (
+        {allZones.length > 0 && (
           <ZonePicker
             groups={groups}
             selected={selected}
@@ -263,8 +329,10 @@ export function CloudflareView(): React.JSX.Element {
               setAdding(false);
               setPickerOpen(false);
               updateAddress((query) => {
-                query.set('zone', selected.id);
-                query.set('tab', tab);
+                if (selected) {
+                  query.set('zone', selected.id);
+                  query.set('tab', tab);
+                }
                 query.set('account', accountId);
               });
             }}
@@ -323,6 +391,18 @@ export function CloudflareView(): React.JSX.Element {
                   query.set('tab', next);
                 })
               }
+            />
+          ) : waiting ? (
+            // The zone to open again is in an account whose list has not come in yet.
+            <div className={cn(GLASS_CARD, 'space-y-3 p-4')} aria-busy="true">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-32 w-full rounded-lg" />
+            </div>
+          ) : allZones.length > 0 ? (
+            <ZoneIntro
+              count={allZones.length}
+              onChoose={() => setPickerOpen(true)}
+              onAddDomain={() => setAdding(true)}
             />
           ) : (
             // No zone to open yet: the list itself says whether it is loading, failed or empty.

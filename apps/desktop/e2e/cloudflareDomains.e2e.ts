@@ -41,13 +41,10 @@ test('adds a domain, shows its name servers and opens it', async () => {
   await page.getByRole('button', { name: 'Manage Cloudflare' }).click();
   await page.getByLabel('API token').fill(E2E_CLOUDFLARE_TOKEN);
   await page.getByRole('button', { name: 'Save and check' }).click();
-  const picker = page.getByRole('button', { name: 'Choose a domain, example.com is open' });
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-
-  await picker.click();
+  // No domain opens on its own: the intro offers the list and adding a domain.
+  await expect(page.getByText('Pick a domain to manage')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Add domain' }).click();
-  // The picker's closing animation does not run in this window, so its list can linger in the
-  // DOM; everything below is looked for inside the card.
+  // Everything below is looked for inside the card, whose own button is also called Add domain.
   const card = page.getByRole('region', { name: 'Add a domain' });
   await expect(card).toBeVisible();
   await expect(card.getByText('Demo Account')).toBeVisible();
