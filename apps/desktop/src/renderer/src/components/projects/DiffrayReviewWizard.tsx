@@ -68,7 +68,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-import { useTerminalStore } from '@/stores/terminalStore';
+import { launchTypedTab } from '@/lib/workspace/launch';
 
 type WizardStep = 'diff' | 'agents' | 'engine' | 'launch';
 
@@ -160,7 +160,7 @@ export function DiffrayReviewLaunchCard({
           </span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
             Run specialized agents over this project's git changes or its whole source tree, then
-            read the report in the terminal or save it as JSON.
+            read the report in a Workspace tab or save it as JSON.
           </span>
         </span>
         <ArrowRight className="mt-2 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
@@ -185,7 +185,7 @@ export function DiffrayReviewWizardDialog({
       <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">Review {project.name} with diffray</DialogTitle>
         <DialogDescription className="sr-only">
-          Choose a diff, pick review agents, then run diffray in this project's terminal.
+          Choose a diff, pick review agents, then run diffray in a tab of this project's Workspace.
         </DialogDescription>
         {open && (
           <DiffrayReviewWizard
@@ -225,7 +225,6 @@ export function DiffrayReviewWizard({
   onDismiss?: () => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
-  const openSession = useTerminalStore((s) => s.openSession);
 
   const [step, setStep] = useState<WizardStep>('diff');
   const [scope, setScope] = useState<DiffrayReviewScope>('working-tree');
@@ -498,18 +497,18 @@ export function DiffrayReviewWizard({
       );
       initialInput = codebaseScript.commandFor(scriptPath);
     }
-    openSession({
+    launchTypedTab(projectId, {
       title: `diffray · ${projectName}`,
-      initialInput,
       cwd: folderPath,
-      projectId,
+      input: initialInput,
     });
     toast.info(
       codebaseScript
-        ? `${commands.length} passes ready to run. Press Enter in the terminal to start.`
-        : 'Press Enter in the terminal to start the review.',
+        ? `${commands.length} passes ready to run. Press Enter in the Workspace tab to start.`
+        : 'Press Enter in the Workspace tab to start the review.',
     );
     onLaunched?.();
+    navigate(`/workspace/${projectId}`);
   }
 
   function goToTools(): void {
@@ -605,7 +604,7 @@ export function DiffrayReviewWizard({
                   : ' · working tree is clean'}
               </>
             ) : (
-              'Pick a diff, choose agents, then run the review in the project terminal.'
+              'Pick a diff, choose agents, then run the review in a Workspace tab.'
             )}
           </p>
         </header>
@@ -1076,8 +1075,8 @@ export function DiffrayReviewWizard({
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               {codebaseScript
-                ? `The terminal gets one line, not ${commands.length} pasted commands. It runs a script that lists the source files itself, then reviews them ${filesPerPass} at a time. Nothing starts until you press Enter.`
-                : 'The command is not run until you press Enter in the terminal. That keeps the review in your hands.'}
+                ? `The Workspace tab gets one line, not ${commands.length} pasted commands. It runs a script that lists the source files itself, then reviews them ${filesPerPass} at a time. Nothing starts until you press Enter.`
+                : 'The command is not run until you press Enter in the Workspace tab. That keeps the review in your hands.'}
             </p>
             <div className="max-h-56 space-y-2 overflow-y-auto">
               {codebaseScript ? (

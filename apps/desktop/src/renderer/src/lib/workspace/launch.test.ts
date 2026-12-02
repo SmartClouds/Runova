@@ -432,6 +432,19 @@ describe('launchSetupTab', () => {
     );
   });
 
+  it('types a command into a new Workspace tab without pressing Enter', async () => {
+    const { launchTypedTab } = await load();
+    expect(
+      launchTypedTab('p1', { title: 'diffray · proj', cwd: 'E:\\proj', input: 'diffray review' }),
+    ).toBe('tab-1');
+    expect(addTerminal).toHaveBeenLastCalledWith('p1', {
+      title: 'diffray · proj',
+      shell: 'powershell.exe',
+      cwd: 'E:\\proj',
+      launchInput: 'diffray review',
+    });
+  });
+
   it('uses the exit that the shell understands', async () => {
     const { setupInput } = await load();
     expect(setupInput('npm ci', 'cmd.exe', 'win32')).toBe('npm ci && exit\r');

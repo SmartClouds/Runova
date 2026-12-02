@@ -452,6 +452,24 @@ export function launchSetupTab(project: Project, command: string, groupId?: stri
 }
 
 /**
+ * Opens a shell tab in the project's Workspace with `input` typed at the prompt but not run, so
+ * the user reads it and presses Enter (a diffray review, say). Returns the tab id.
+ */
+export function launchTypedTab(
+  projectId: string,
+  options: { title: string; cwd: string; input: string },
+): string {
+  const store = useWorkspaceStore.getState();
+  store.openProject(projectId);
+  return store.addTerminal(projectId, {
+    title: options.title,
+    shell: defaultNewSession().shell,
+    cwd: options.cwd,
+    launchInput: options.input,
+  });
+}
+
+/**
  * Starts a terminal tab's shell right away. A tab's shell normally starts when a pane first shows
  * it, which never happens for a launch from another page if the Workspace has not been opened yet.
  */

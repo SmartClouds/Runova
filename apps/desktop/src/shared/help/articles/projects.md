@@ -275,7 +275,7 @@ The Review section runs diffray, a multi-agent code reviewer, over the project. 
 1. **Diffs** (what to scan): **Working tree** (uncommitted changes, or the last commit if clean), **Compare to a branch** (pick a **Base branch**), **Last N commits** (a **Commit count** from 1 to 50, with presets), **Changed files** (tick files, and optionally review whole files rather than just the diff), or **Whole codebase** (every source file, with a **Folder**, **Include tests** and **Files per pass**, and a note that large trees cost real tokens).
 2. **Agents** (who looks): **Quality**, **Bugs**, **Security**, **Performance** and **Consistency**. **Select all** or **Clear** change them together.
 3. **Engine** (which AI): pick the CLI that runs the agents (**Claude Code**, **Cursor Agent**, **OpenCode** or **Codex**), a **Model**, and a **Severity filter**. Switches: **Skip validation** (faster, more false positives), **Stream progress**, and **Save findings as JSON** with a **Report file** name. **Compare models** shows a table of speed, quality and cost.
-4. **Launch** (run the review): shows the exact command or commands. **Write .diffray.json** saves your choices for later runs. Click **Run review**. The command is typed into a terminal in the project folder but not run until you press `Enter`.
+4. **Launch** (run the review): shows the exact command or commands. **Write .diffray.json** saves your choices for later runs. Click **Run review**. Runova opens the project's Workspace and types the command into a new tab there, in the project folder, but does not run it until you press `Enter`.
 
 The review wizard can also be opened as a dialog from a project card (**Review with diffray**).
 
