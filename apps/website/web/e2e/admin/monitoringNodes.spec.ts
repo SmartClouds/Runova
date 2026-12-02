@@ -64,5 +64,8 @@ test('a fresh token is shown once, and a revoked node moves to its own list', as
   await page.reload();
   await expect(page.getByRole('article', { name })).toHaveCount(0);
   await page.getByText(/revoked nodes?$/).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  // The row says the name twice, once in its text and once in its Remove button.
+  await expect(
+    page.locator('details').getByRole('listitem').filter({ hasText: name }),
+  ).toBeVisible();
 });
