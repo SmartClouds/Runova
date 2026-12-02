@@ -119,6 +119,16 @@ export default function AuthorizeDevice({
     );
   };
 
+  // The sign-in page sends a signed-in visit straight back to `next`, so this browser has to sign
+  // out first or the person lands on this same page again.
+  const switchAccount = async () => {
+    setState('working');
+    await apiRequest('/sessions/current', { method: 'DELETE' });
+    navigate(
+      `/account/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+    );
+  };
+
   const linked = state === 'approved';
   return (
     <div className="grid gap-6">
@@ -199,13 +209,15 @@ export default function AuthorizeDevice({
           </div>
           <p className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs">
             Not you?
-            <a
+            <button
+              type="button"
               className="link-muted inline-flex items-center gap-1"
-              href={`/account/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+              onClick={switchAccount}
+              disabled={state === 'working'}
             >
               <LogOut className="size-3" aria-hidden />
               Use another account
-            </a>
+            </button>
           </p>
         </>
       )}

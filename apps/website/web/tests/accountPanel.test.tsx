@@ -516,6 +516,23 @@ describe('AuthorizeDevice', () => {
     );
   });
 
+  it('signs this browser out before it opens sign-in for another account', async () => {
+    window.history.replaceState(null, '', `/account/authorize${AUTHORIZE}`);
+    const api = fakeFetch({ 'DELETE /api/v1/sessions/current': noContent() });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<AuthorizeDevice email="sam@example.com" navigate={navigate} />);
+
+    await user.click(screen.getByRole('button', { name: 'Use another account' }));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        `/account/sign-in?next=${encodeURIComponent(`/account/authorize${AUTHORIZE}`)}`,
+      ),
+    );
+    expect(api.calls('DELETE /api/v1/sessions/current')).toHaveLength(1);
+  });
+
   it('turns away a link that did not come from the app', () => {
     window.history.replaceState(null, '', '/account/authorize?client_id=evil');
     render(<AuthorizeDevice email="sam@example.com" />);
