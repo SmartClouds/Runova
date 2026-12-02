@@ -12,6 +12,7 @@ import {
   DIFF_CHANGE_EVENT,
   isWorkspacePath,
   RUN_PROJECT_EVENT,
+  useGoToLineStore,
   useLauncherStore,
   usePromptDialogStore,
   workspaceCommands,
@@ -53,6 +54,7 @@ beforeEach(() => {
   useWorkspaceStore.setState({ workspaces: {}, railProjectIds: [], activeProjectId: null });
   useLauncherStore.setState({ openForGroupId: null });
   usePromptDialogStore.setState({ projectId: null, groupId: null });
+  useGoToLineStore.setState({ editorTabIds: {}, openForTabId: null });
 });
 
 describe('isWorkspacePath', () => {
@@ -341,6 +343,47 @@ describe('focusedTabIsDiff', () => {
 
   it('is false with no project open', () => {
     expect(workspaceCommands.focusedTabIsDiff()).toBe(false);
+  });
+});
+
+describe('goToLine', () => {
+  /** A file open in the focused pane, its tab id. */
+  function openFileTab(): string {
+    openWorkspace();
+    store().openFile('p1', 'E:\\proj\\src\\index.ts', { pin: true });
+    const group = findGroup(workspace().root, workspace().focusedGroupId);
+    if (!group?.activeTabId) throw new Error('no active tab');
+    return group.activeTabId;
+  }
+
+  it('opens the dialog for the file in the focused pane once its editor is up', () => {
+    const tabId = openFileTab();
+    // Still loading, or showing the merge view: nothing to go to yet.
+    expect(workspaceCommands.focusedTabIsEditor()).toBe(false);
+    workspaceCommands.goToLine();
+    expect(useGoToLineStore.getState().openForTabId).toBeNull();
+
+    const unregister = useGoToLineStore.getState().registerEditor(tabId);
+    expect(workspaceCommands.focusedTabIsEditor()).toBe(true);
+    workspaceCommands.goToLine();
+    expect(useGoToLineStore.getState().openForTabId).toBe(tabId);
+
+    // The editor going away takes its open dialog with it.
+    unregister();
+    expect(workspaceCommands.focusedTabIsEditor()).toBe(false);
+    expect(useGoToLineStore.getState().openForTabId).toBeNull();
+  });
+
+  it('does nothing on a shell tab', () => {
+    const { tabId } = openWorkspace();
+    useGoToLineStore.getState().registerEditor(tabId);
+    expect(workspaceCommands.focusedTabIsEditor()).toBe(false);
+    workspaceCommands.goToLine();
+    expect(useGoToLineStore.getState().openForTabId).toBeNull();
+  });
+
+  it('is false with no project open', () => {
+    expect(workspaceCommands.focusedTabIsEditor()).toBe(false);
   });
 });
 

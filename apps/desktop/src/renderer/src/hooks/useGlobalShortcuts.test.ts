@@ -27,6 +27,8 @@ const workspace = vi.hoisted(() => ({
     buildPrompt: vi.fn(),
     toggleZoom: vi.fn(),
     focusedTabIsDiff: vi.fn(() => false),
+    focusedTabIsEditor: vi.fn(() => false),
+    goToLine: vi.fn(),
     diffChange: vi.fn(),
     toggleGitPanel: vi.fn(),
     openSearch: vi.fn(),
@@ -83,6 +85,7 @@ beforeEach(() => {
   useSearchStore.setState({ open: false });
   for (const command of Object.values(workspace.workspaceCommands)) command.mockClear();
   workspace.workspaceCommands.focusedTabIsDiff.mockReturnValue(false);
+  workspace.workspaceCommands.focusedTabIsEditor.mockReturnValue(false);
 });
 
 describe('useGlobalShortcuts', () => {
@@ -361,6 +364,35 @@ describe('useGlobalShortcuts', () => {
     const event = press({ code: 'KeyG', ctrl: true });
     expect(workspace.workspaceCommands.buildPrompt).toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('goes to a line on Ctrl+G instead when the focused pane shows a file', () => {
+    workspace.workspaceCommands.focusedTabIsEditor.mockReturnValue(true);
+    renderShortcuts('/workspace');
+    const event = press({ code: 'KeyG', ctrl: true });
+    expect(workspace.workspaceCommands.goToLine).toHaveBeenCalledTimes(1);
+    expect(workspace.workspaceCommands.buildPrompt).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves the rest of the workspace keys working over a file', () => {
+    workspace.workspaceCommands.focusedTabIsEditor.mockReturnValue(true);
+    renderShortcuts('/workspace');
+    press({ code: 'KeyT', ctrl: true, shift: true });
+    expect(workspace.workspaceCommands.openLauncher).toHaveBeenCalledTimes(1);
+    expect(workspace.workspaceCommands.goToLine).not.toHaveBeenCalled();
+  });
+
+  it('builds a prompt from a file once Go to line moved to another key', () => {
+    useShortcutStore.setState({
+      overrides: { 'editor.goToLine': [{ code: 'KeyL', mod: true }] },
+    });
+    workspace.workspaceCommands.focusedTabIsEditor.mockReturnValue(true);
+    renderShortcuts('/workspace');
+    press({ code: 'KeyG', ctrl: true });
+    expect(workspace.workspaceCommands.buildPrompt).toHaveBeenCalledTimes(1);
+    press({ code: 'KeyL', ctrl: true });
+    expect(workspace.workspaceCommands.goToLine).toHaveBeenCalledTimes(1);
   });
 
   // F7 steps through a diff, but on a terminal tab it should fall through untouched.

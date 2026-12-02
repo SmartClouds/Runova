@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import type { Project } from '@runova/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useEditorRevealStore } from '@/stores/editorRevealStore';
@@ -187,6 +195,26 @@ describe('FileTab', () => {
     // Taken as it is applied, so switching back to the tab later does not jump again.
     await waitFor(() => expect(useEditorRevealStore.getState().pending[path]).toBeUndefined());
     expect(revealed).toEqual(['3:2']);
+  });
+
+  it('asks for a line on Ctrl+G and moves the cursor there', async () => {
+    revealed.length = 0;
+    installRunovaBridge({ 'fs.readFile': () => 'a\nb\nc\n' });
+    renderTab(tab('E:\\work\\app\\src\\index.ts'));
+    const editor = await screen.findByTestId('monaco');
+
+    const event = createEvent.keyDown(editor, { code: 'KeyG', key: 'g', ctrlKey: true });
+    fireEvent(editor, event);
+    // Taken before Monaco's own box and the Workspace's Build a prompt can have it.
+    expect(event.defaultPrevented).toBe(true);
+    const field = await screen.findByLabelText('Line number');
+    expect(screen.getByText('index.ts has 4 lines.')).toBeInTheDocument();
+
+    fireEvent.change(field, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+
+    await waitFor(() => expect(revealed).toEqual(['2:1']));
+    await waitFor(() => expect(screen.queryByLabelText('Line number')).not.toBeInTheDocument());
   });
 
   it("shows the new file, not the last one's edits, when a preview tab moves on", async () => {

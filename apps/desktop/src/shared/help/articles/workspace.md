@@ -204,6 +204,7 @@ These work on the Workspace page. On macOS, use `Cmd` where the table says `Ctrl
 | New tab menu | `Ctrl+Shift+T` |
 | Open agent 1 to 9 (by its place in the **+** menu) | `Ctrl+1` to `Ctrl+9` |
 | Build a prompt | `Ctrl+G` |
+| Go to line (when the focused pane shows a file) | `Ctrl+G` |
 | New browser tab | `Ctrl+Shift+B` |
 | Comment on a page element (browser tab) | `Ctrl+Shift+C` |
 | Close tab | `Ctrl+Shift+W` |
@@ -221,6 +222,8 @@ These work on the Workspace page. On macOS, use `Cmd` where the table says `Ctrl
 | Next / previous change in a diff | `F7` / `Shift+F7` |
 
 `Ctrl+T` still toggles the terminal drawer here, because the Workspace uses `Ctrl+Shift+T` for its own new-tab menu.
+
+`Ctrl+G` builds a prompt everywhere on the Workspace except over a file. When the focused pane shows a file in the editor, it opens **Go to line** instead: type a line number and press `Enter` to put the cursor at the start of that line. A number past the end goes to the last line.
 
 ## Tips
 

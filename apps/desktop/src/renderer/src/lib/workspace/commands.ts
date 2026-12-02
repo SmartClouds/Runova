@@ -40,6 +40,35 @@ export const usePromptDialogStore = create<PromptDialogState>((set) => ({
   close: () => set({ projectId: null, groupId: null }),
 }));
 
+interface GoToLineState {
+  /** File tabs showing their text in the editor right now, which are the ones that have lines. */
+  editorTabIds: Record<string, true>;
+  /** The file tab whose Go to line dialog is open, or null. */
+  openForTabId: string | null;
+  /** Marks a tab as showing the editor until the returned function is called. */
+  registerEditor: (tabId: string) => () => void;
+  open: (tabId: string) => void;
+  close: () => void;
+}
+
+export const useGoToLineStore = create<GoToLineState>((set) => ({
+  editorTabIds: {},
+  openForTabId: null,
+  registerEditor: (tabId) => {
+    set((state) => ({ editorTabIds: { ...state.editorTabIds, [tabId]: true } }));
+    return () =>
+      set((state) => {
+        const { [tabId]: _gone, ...rest } = state.editorTabIds;
+        return {
+          editorTabIds: rest,
+          openForTabId: state.openForTabId === tabId ? null : state.openForTabId,
+        };
+      });
+  },
+  open: (tabId) => set({ openForTabId: tabId }),
+  close: () => set({ openForTabId: null }),
+}));
+
 /** Window event the focused diff tab listens for; `detail` is `'next'` or `'previous'`. */
 export const DIFF_CHANGE_EVENT = 'runova:diff-change';
 
@@ -77,6 +106,14 @@ function groupRects(): Record<string, PaneRect> {
     if (id) rects[id] = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
   }
   return rects;
+}
+
+/** The active tab of the focused pane in the workspace on screen. */
+function focusedTab() {
+  const current = activeWorkspace();
+  if (!current) return undefined;
+  const group = findGroup(current.workspace.root, current.workspace.focusedGroupId);
+  return group?.activeTabId ? current.workspace.tabs[group.activeTabId] : undefined;
 }
 
 export const workspaceCommands = {
@@ -191,11 +228,19 @@ export const workspaceCommands = {
   },
 
   focusedTabIsDiff(): boolean {
-    const current = activeWorkspace();
-    if (!current) return false;
-    const group = findGroup(current.workspace.root, current.workspace.focusedGroupId);
-    const tab = group?.activeTabId ? current.workspace.tabs[group.activeTabId] : undefined;
-    return tab?.kind === 'diff';
+    return focusedTab()?.kind === 'diff';
+  },
+
+  /** True when the focused pane shows a file in the editor, so Go to line has somewhere to go. */
+  focusedTabIsEditor(): boolean {
+    const tab = focusedTab();
+    return tab?.kind === 'file' && tab.id in useGoToLineStore.getState().editorTabIds;
+  },
+
+  /** Opens Go to line for the file in the focused pane. */
+  goToLine(): void {
+    const tab = focusedTab();
+    if (tab && workspaceCommands.focusedTabIsEditor()) useGoToLineStore.getState().open(tab.id);
   },
 
   /** Moves the diff in the focused pane to its next or previous change. */

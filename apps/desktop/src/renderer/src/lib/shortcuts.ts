@@ -50,6 +50,7 @@ export type ShortcutCommandId =
   | 'workspace.goToTab'
   | 'workspace.nextChange'
   | 'workspace.prevChange'
+  | 'editor.goToLine'
   | 'commit.commit'
   | 'commit.commitAndPush'
   | 'vault.search'
@@ -66,17 +67,24 @@ export type ShortcutCommandId =
  * precedence there. Two scopes may share a combination, which is how the
  * prompt builder keeps Ctrl+T for translating while the rest of the app uses
  * it for the terminal. `workspace` works the same way on the Workspace page,
- * and `commit` only inside the changes panel's commit message box. `vault` runs on the Vault
- * page while it is unlocked.
+ * and `editor` beats `workspace` there while the focused pane shows a file in the editor, which
+ * is how Ctrl+G goes to a line in a file and builds a prompt everywhere else. `commit` only runs
+ * inside the changes panel's commit message box. `vault` runs on the Vault page while it is
+ * unlocked.
  */
-export type ShortcutScope = 'global' | 'prompt' | 'workspace' | 'commit' | 'vault';
+export type ShortcutScope = 'global' | 'prompt' | 'workspace' | 'editor' | 'commit' | 'vault';
 
 export type GlobalShortcutCommandId = Exclude<
   ShortcutCommandId,
-  `prompt.${string}` | `workspace.${string}` | `commit.${string}` | `vault.${string}`
+  | `prompt.${string}`
+  | `workspace.${string}`
+  | `editor.${string}`
+  | `commit.${string}`
+  | `vault.${string}`
 >;
 export type PromptShortcutCommandId = Extract<ShortcutCommandId, `prompt.${string}`>;
 export type WorkspaceShortcutCommandId = Extract<ShortcutCommandId, `workspace.${string}`>;
+export type EditorShortcutCommandId = Extract<ShortcutCommandId, `editor.${string}`>;
 export type CommitShortcutCommandId = Extract<ShortcutCommandId, `commit.${string}`>;
 export type VaultShortcutCommandId = Extract<ShortcutCommandId, `vault.${string}`>;
 
@@ -85,11 +93,13 @@ export type ShortcutCommandIdOf<S extends ShortcutScope> = S extends 'prompt'
   ? PromptShortcutCommandId
   : S extends 'workspace'
     ? WorkspaceShortcutCommandId
-    : S extends 'commit'
-      ? CommitShortcutCommandId
-      : S extends 'vault'
-        ? VaultShortcutCommandId
-        : GlobalShortcutCommandId;
+    : S extends 'editor'
+      ? EditorShortcutCommandId
+      : S extends 'commit'
+        ? CommitShortcutCommandId
+        : S extends 'vault'
+          ? VaultShortcutCommandId
+          : GlobalShortcutCommandId;
 
 export interface ShortcutCommand {
   id: ShortcutCommandId;
@@ -399,6 +409,16 @@ export const SHORTCUT_COMMANDS: ShortcutCommand[] = [
     defaults: [{ code: 'F7', shift: true }],
   },
   {
+    id: 'editor.goToLine',
+    label: 'Go to line',
+    description:
+      'Asks for a line number and moves the cursor there, in the file open in the focused pane.',
+    group: 'Editor',
+    scope: 'editor',
+    // The key editors share for it. A file tab takes Ctrl+G from Build a prompt.
+    defaults: [{ code: 'KeyG', mod: true }],
+  },
+  {
     id: 'commit.commit',
     label: 'Commit',
     description: 'Commits the staged changes (or stages everything first when nothing is staged).',
@@ -484,6 +504,11 @@ export const SHORTCUT_GROUPS: { name: string; scope: ShortcutScope; hint?: strin
     name: 'Workspace',
     scope: 'workspace',
     hint: 'Only on the Workspace page, where they beat the app-wide shortcuts.',
+  },
+  {
+    name: 'Editor',
+    scope: 'editor',
+    hint: 'Only while the focused Workspace pane shows a file, where they beat the Workspace shortcuts.',
   },
   {
     name: 'Changes panel',

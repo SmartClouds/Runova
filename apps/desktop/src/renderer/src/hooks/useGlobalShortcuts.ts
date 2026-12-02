@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   digitOf,
+  type EditorShortcutCommandId,
   type GlobalShortcutCommandId,
   type WorkspaceShortcutCommandId,
 } from '@/lib/shortcuts';
@@ -23,6 +24,10 @@ function isDialogOpen(): boolean {
 
 /** Routing away from under an open dialog would strand it over the new page. */
 const BLOCKED_BY_DIALOG = new Set<GlobalShortcutCommandId>(['nav.projects', 'nav.help']);
+
+const EDITOR_ACTIONS: Record<EditorShortcutCommandId, () => void> = {
+  'editor.goToLine': workspaceCommands.goToLine,
+};
 
 const WORKSPACE_ACTIONS: Record<WorkspaceShortcutCommandId, (event: KeyboardEvent) => void> = {
   'workspace.goToTab': (event) => workspaceCommands.goToTab(digitOf(event.code) ?? 1),
@@ -84,6 +89,16 @@ export function useGlobalShortcuts(): void {
       const typing = isTypingTarget(event.target);
 
       if (onWorkspace && !isDialogOpen()) {
+        // A file in the focused pane gets its editor keys first. Focus inside the editor never
+        // gets this far: the file tab takes those keys before Monaco does.
+        const editorId = workspaceCommands.focusedTabIsEditor()
+          ? commandForEvent(event, overrides, typing, 'editor')
+          : null;
+        if (editorId) {
+          event.preventDefault();
+          EDITOR_ACTIONS[editorId]();
+          return;
+        }
         const workspaceId = commandForEvent(event, overrides, typing, 'workspace');
         const diffKey =
           workspaceId === 'workspace.nextChange' || workspaceId === 'workspace.prevChange';

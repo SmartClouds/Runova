@@ -129,7 +129,7 @@ The **Build Prompt** dialog is a compact Prompt Builder tied to one project, so 
 ### Open it
 
 - On the **Projects** page, open the menu of a project and choose **Build a prompt for this project**.
-- In the **Workspace**, click the **+** menu of a pane and choose **Build a prompt…**, or press `Ctrl+G` (`Cmd+G` on macOS) while the Workspace is on screen. An empty pane also offers **Build a prompt first**.
+- In the **Workspace**, click the **+** menu of a pane and choose **Build a prompt…**, or press `Ctrl+G` (`Cmd+G` on macOS) while the Workspace is on screen. When the focused pane shows a file, `Ctrl+G` goes to a line in it instead. An empty pane also offers **Build a prompt first**.
 
 The dialog remembers each project's request, type, target and result separately.
 

@@ -12,9 +12,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import { useGoToLineStore } from '@/lib/workspace/commands';
 import { useEditorRevealStore } from '@/stores/editorRevealStore';
 import { setFileDirty } from '@/stores/explorerStore';
+import { commandForEvent, useShortcutStore } from '@/stores/shortcutStore';
 import { useWorkspaceStore, type WorkspaceFileTab } from '@/stores/workspaceStore';
+import { countLines, GoToLineDialog } from './GoToLineDialog';
 import { ImageFileTab } from './ImageFileTab';
 import { useFileDiskChanges } from './useFileDiskChanges';
 
@@ -74,7 +77,7 @@ export default function FileTab({
 }
 
 /**
- * A file in an editor. Ctrl+S saves. When the file changes on disk, a clean file reloads and says
+ * A file in an editor. Ctrl+S saves and Ctrl+G asks for a line to go to. When the file changes on disk, a clean file reloads and says
  * so, and a file with unsaved edits keeps them and asks which version to keep.
  */
 function TextFileTab({
@@ -125,6 +128,14 @@ function TextFileTab({
   const parts = relative.split(/[\\/]/);
   const name = parts.pop() ?? relative;
   const dir = parts.join('/');
+
+  // Go to line works while the file's own editor is up, not the merge view or a failed load.
+  const showsEditor = !file.isPending && !file.isError && !(conflict && comparing);
+  const goToLineOpen = useGoToLineStore((s) => s.openForTabId === tab.id);
+  useEffect(
+    () => (showsEditor ? useGoToLineStore.getState().registerEditor(tab.id) : undefined),
+    [showsEditor, tab.id],
+  );
 
   function clearDiskNotice(): void {
     setDiskNotice(null);
@@ -210,11 +221,21 @@ function TextFileTab({
         event.preventDefault();
         event.stopPropagation();
         void save();
+        return;
+      }
+      // Taken here, before Monaco sees it, so the key opens the app's dialog rather than
+      // Monaco's own box, and before the Workspace's Build a prompt on the same key.
+      if (!showsEditor || event.isComposing) return;
+      const overrides = useShortcutStore.getState().overrides;
+      if (commandForEvent(event, overrides, true, 'editor') === 'editor.goToLine') {
+        event.preventDefault();
+        event.stopPropagation();
+        useGoToLineStore.getState().open(tab.id);
       }
     };
     el.addEventListener('keydown', onKeyDown, true);
     return () => el.removeEventListener('keydown', onKeyDown, true);
-  }, [draft, file.data, saving, diskNotice]);
+  }, [draft, file.data, saving, diskNotice, showsEditor, tab.id]);
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 flex-col">
@@ -341,6 +362,15 @@ function TextFileTab({
           />
         )}
       </div>
+      <GoToLineDialog
+        open={goToLineOpen && showsEditor}
+        fileName={name}
+        lineCount={goToLineOpen ? countLines(draft ?? file.data ?? '') : 1}
+        onGo={(line) =>
+          useEditorRevealStore.getState().requestReveal(tab.path, { line, column: 1 })
+        }
+        onClose={() => useGoToLineStore.getState().close()}
+      />
     </div>
   );
 }
