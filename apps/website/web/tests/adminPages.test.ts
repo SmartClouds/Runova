@@ -175,6 +175,9 @@ describe('the settings tabs', () => {
         href === path ? `${href} (current)` : href,
       ),
     );
-    expect(html).toMatch(/<a href="\/admin\/settings" aria-current="page"[^>]*>\s*Settings/);
+    // The menu entry, which has an icon in front of its label.
+    expect(html).toMatch(
+      /<a href="\/admin\/settings" aria-current="page"[^>]*>(?:(?!<\/a>)[\s\S])*?>Settings</,
+    );
   });
 });

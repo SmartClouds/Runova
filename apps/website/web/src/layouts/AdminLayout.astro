@@ -2,7 +2,20 @@
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/global.css';
-import { UserRound } from 'lucide-react';
+import {
+  BookOpen,
+  ChartColumn,
+  CreditCard,
+  KeyRound,
+  ListChecks,
+  Menu,
+  Newspaper,
+  Server,
+  Settings,
+  UserRound,
+  Users,
+  X,
+} from 'lucide-react';
 import SignOutButton from '../components/admin/SignOutButton';
 import SeoHead from '../components/SeoHead.astro';
 import { isAdmin } from '../lib/admin/guard';
@@ -15,22 +28,47 @@ interface Props {
 const { title } = Astro.props;
 const user = Astro.locals.adminUser;
 const section = Astro.url.pathname.split('/')[2] ?? '';
-const links = [
-  { href: '/admin/news', label: 'News', section: 'news' },
-  { href: '/admin/blog', label: 'Blog', section: 'blog' },
+const groups = [
+  {
+    id: 'content',
+    label: 'Content',
+    links: [
+      { href: '/admin/news', label: 'News', section: 'news', Icon: Newspaper },
+      { href: '/admin/blog', label: 'Blog', section: 'blog', Icon: BookOpen },
+    ],
+  },
   ...(isAdmin(user)
     ? [
-        { href: '/admin/reports', label: 'Reports', section: 'reports' },
-        { href: '/admin/users', label: 'Users', section: 'users' },
-        { href: '/admin/plans', label: 'Plans', section: 'plans' },
-        { href: '/admin/monitoring-nodes', label: 'Nodes', section: 'monitoring-nodes' },
-        { href: '/admin/api-clients', label: 'API clients', section: 'api-clients' },
-        { href: '/admin/settings', label: 'Settings', section: 'settings' },
-        // The API serves the Hangfire dashboard itself, behind the same Admin check.
-        { href: '/hangfire', label: 'Jobs', section: 'hangfire' },
+        {
+          id: 'insights',
+          label: 'Insights',
+          links: [{ href: '/admin/reports', label: 'Reports', section: 'reports', Icon: ChartColumn }],
+        },
+        {
+          id: 'accounts',
+          label: 'Accounts',
+          links: [
+            { href: '/admin/users', label: 'Users', section: 'users', Icon: Users },
+            { href: '/admin/plans', label: 'Plans', section: 'plans', Icon: CreditCard },
+          ],
+        },
+        {
+          id: 'system',
+          label: 'System',
+          links: [
+            { href: '/admin/monitoring-nodes', label: 'Nodes', section: 'monitoring-nodes', Icon: Server },
+            { href: '/admin/api-clients', label: 'API clients', section: 'api-clients', Icon: KeyRound },
+            { href: '/admin/settings', label: 'Settings', section: 'settings', Icon: Settings },
+            // The API serves the Hangfire dashboard itself, behind the same Admin check.
+            { href: '/hangfire', label: 'Jobs', section: 'hangfire', Icon: ListChecks },
+          ],
+        },
       ]
     : []),
 ];
+const iconButton =
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground';
+const brand = 'flex min-w-0 items-center gap-2 font-display font-semibold text-lg tracking-tight';
 ---
 
 <!doctype html>
@@ -42,53 +80,110 @@ const links = [
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <SeoHead title={`${title} (admin)`} description="The Runova site admin, where staff write the news and the blog." noindex />
   </head>
-  <body class="flex min-h-dvh flex-col">
+  <body class:list={['flex min-h-dvh flex-col', user && 'lg:flex-row']}>
     <a
       href="#main"
+      data-admin-behind
       class="sr-only rounded-full bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
     >
       Skip to content
     </a>
-    <header class="border-b">
-      <div class="mx-auto flex min-h-14 max-w-[1200px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 md:px-6">
-        <a href="/admin" class="flex items-center gap-2 font-display font-semibold text-lg tracking-tight">
-          <img src="/favicon-32.png" alt="" width="24" height="24" class="rounded-[6px]" />
-          Runova admin
-        </a>
-        {
-          user && (
-            <nav aria-label="Admin" class="flex items-center gap-1">
-              {links.map((link) => (
-                <a
-                  href={link.href}
-                  aria-current={section === link.section ? 'page' : undefined}
-                  class="rounded-full px-3 py-2 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:text-foreground aria-[current=page]:text-foreground"
-                >
-                  {link.label}
-                </a>
+    {
+      user ? (
+        <>
+          <div data-admin-behind class="flex items-center gap-1 border-b px-2 py-2 lg:hidden">
+            <button
+              type="button"
+              data-admin-open
+              aria-label="Open menu"
+              aria-expanded="false"
+              aria-controls="admin-sidebar"
+              class={iconButton}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </button>
+            <a href="/admin" class={brand}>
+              <img src="/favicon-32.png" alt="" width="24" height="24" class="rounded-[6px]" />
+              Runova admin
+            </a>
+          </div>
+          <div data-admin-backdrop hidden class="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+          <div
+            id="admin-sidebar"
+            data-admin-sidebar
+            class="invisible fixed inset-y-0 left-0 z-50 flex w-[min(17rem,85vw)] -translate-x-full flex-col border-r bg-card transition-[translate,visibility] duration-200 data-[open]:visible data-[open]:translate-x-0 data-[open]:transition-[translate] lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:w-60 lg:shrink-0 lg:translate-x-0 lg:self-start lg:bg-card/60 lg:transition-none"
+          >
+            <div class="flex items-center justify-between gap-2 px-3 py-3 lg:px-4 lg:py-4">
+              <a href="/admin" class={brand}>
+                <img src="/favicon-32.png" alt="" width="24" height="24" class="rounded-[6px]" />
+                Runova admin
+              </a>
+              <button type="button" data-admin-close aria-label="Close menu" class:list={[iconButton, 'lg:hidden']}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <nav aria-label="Admin" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
+              {groups.map((group) => (
+                <div>
+                  <p
+                    id={`admin-nav-${group.id}`}
+                    class="select-none px-3 pb-1.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.08em]"
+                  >
+                    {group.label}
+                  </p>
+                  <ul aria-labelledby={`admin-nav-${group.id}`} class="grid gap-px">
+                    {group.links.map(({ href, label, section: key, Icon }) => (
+                      <li>
+                        <a
+                          href={href}
+                          aria-current={section === key ? 'page' : undefined}
+                          class="flex items-center gap-2.5 rounded-inner px-3 py-2 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+                        >
+                          <Icon className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{label}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
             </nav>
-          )
-        }
-        <div class="flex items-center gap-3">
-          {user && <span class="text-muted-foreground text-sm max-sm:sr-only">{user.displayName}</span>}
-          {
-            user && (
+            <div class="grid justify-items-start gap-2 border-t p-3">
+              <p class="max-w-full truncate px-3 font-medium text-sm">{user.displayName}</p>
               <a
                 href="/account"
-                class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground"
+                class="inline-flex items-center gap-2.5 rounded-inner px-3 py-1.5 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground"
               >
-                <UserRound className="size-4" aria-hidden="true" />
+                <UserRound className="size-4 shrink-0" aria-hidden="true" />
                 Your account
               </a>
-            )
-          }
-          {user && <SignOutButton client:only="react" />}
-        </div>
+              <div class="px-3">
+                <SignOutButton client:only="react" />
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <header class="border-b">
+          <div class="mx-auto max-w-[1200px] px-4 py-3 md:px-6">
+            <a href="/admin" class={brand}>
+              <img src="/favicon-32.png" alt="" width="24" height="24" class="rounded-[6px]" />
+              Runova admin
+            </a>
+          </div>
+        </header>
+      )
+    }
+    <main id="main" tabindex="-1" data-admin-behind class="min-w-0 flex-1">
+      {/* A name with nowhere to break must not widen a heading past the screen. */}
+      <div class="mx-auto w-full max-w-[1200px] px-4 py-6 md:px-6 md:py-8 [&_h1]:[overflow-wrap:anywhere]">
+        <slot />
       </div>
-    </header>
-    <main id="main" tabindex="-1" class="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 md:px-6">
-      <slot />
     </main>
+    <script>
+      import { setUpAdminShell } from '../components/admin/shell';
+
+      setUpAdminShell(document);
+    </script>
   </body>
 </html>
