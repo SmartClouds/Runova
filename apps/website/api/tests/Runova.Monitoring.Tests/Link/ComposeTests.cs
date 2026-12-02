@@ -166,6 +166,23 @@ public sealed partial class ComposeTests
         }
     }
 
+    [Theory]
+    [InlineData("docker-compose.production.yaml")]
+    [InlineData("monitoring-node.docker-compose.production.yaml")]
+    public void Production_containers_are_named_without_a_replica_number(string file)
+    {
+        // Without container_name Compose names each container <project>-<service>-1.
+        var services = Services(file);
+
+        Assert.NotEmpty(services);
+        foreach (var (name, lines) in services)
+        {
+            Assert.True(
+                lines.Any(line => line.Trim() == $"container_name: ${{COMPOSE_PROJECT_NAME}}-{name}"),
+                $"{file}: {name} has no container_name of ${{COMPOSE_PROJECT_NAME}}-{name}.");
+        }
+    }
+
     [GeneratedRegex("^  ([a-z][a-z0-9-]*):$")]
     private static partial Regex ServiceLine();
 

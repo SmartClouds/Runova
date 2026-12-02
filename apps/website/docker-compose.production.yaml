@@ -22,10 +22,15 @@
 # that port with WebSockets on, behind the Cloudflare Tunnel or a Let's Encrypt certificate. TLS
 # ends there; each node proves itself on the link with its own key, and monitor secrets travel
 # sealed to the node. No port is opened. See docs/epics/54-monitoring-nodes.md, Setting it up.
+#
+# Each container is named <project>-<service> (runova-website-api, not runova-website-api-1). The
+# project is the app name when Runova deploys it, so two apps from this file never clash. With fixed
+# names a service can't be scaled past one container, which none of these need.
 name: runova-website
 
 services:
   db:
+    container_name: ${COMPOSE_PROJECT_NAME}-db
     image: postgres:18
     environment:
       POSTGRES_DB: runova_website
@@ -42,6 +47,7 @@ services:
     restart: unless-stopped
 
   api:
+    container_name: ${COMPOSE_PROJECT_NAME}-api
     image: ${IMAGE_REGISTRY:-ghcr.io/smartclouds}/runova-website-api:${IMAGE_TAG:-latest}
     pull_policy: always
     environment:
@@ -108,6 +114,7 @@ services:
     restart: unless-stopped
 
   rabbitmq:
+    container_name: ${COMPOSE_PROJECT_NAME}-rabbitmq
     profiles: [monitoring]
     # No management plugin, no guest user, no published port: only the API and the gateway reach it.
     image: rabbitmq:4-alpine
@@ -127,6 +134,7 @@ services:
     restart: unless-stopped
 
   monitoring-gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-monitoring-gateway
     profiles: [monitoring]
     image: ${IMAGE_REGISTRY:-ghcr.io/smartclouds}/runova-website-monitoring-gateway:${IMAGE_TAG:-latest}
     pull_policy: always
@@ -154,6 +162,7 @@ services:
     restart: unless-stopped
 
   web:
+    container_name: ${COMPOSE_PROJECT_NAME}-web
     # The site URL, the browser's Sentry DSN and the release are baked into this image by CD.
     image: ${IMAGE_REGISTRY:-ghcr.io/smartclouds}/runova-website-web:${IMAGE_TAG:-latest}
     pull_policy: always
@@ -169,6 +178,7 @@ services:
     restart: unless-stopped
 
   gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-gateway
     image: caddy:2-alpine
     configs:
       - source: gateway

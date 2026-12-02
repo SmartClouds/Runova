@@ -15,10 +15,14 @@
 #
 # The image is the one CD pushes to GitHub Container Registry on every release. "latest" is pulled
 # on every deploy, so redeploying the app picks up the newest release.
+#
+# The container is named <project>-node (runova-monitoring-node-node, not ...-node-1). The project is
+# the app name when Runova deploys it.
 name: runova-monitoring-node
 
 services:
   node:
+    container_name: ${COMPOSE_PROJECT_NAME}-node
     image: ${IMAGE_REGISTRY:-ghcr.io/smartclouds}/runova-website-monitoring-node:${IMAGE_TAG:-latest}
     pull_policy: always
     environment:
