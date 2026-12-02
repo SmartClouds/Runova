@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Register, SignIn } from '../src/components/account/AuthForms';
 import AuthorizeDevice, { readAuthorizeRequest } from '../src/components/account/AuthorizeDevice';
-import { ActivityList, describeActivity } from '../src/components/account/Panel';
+import { ActivityList, describeActivity, Overview } from '../src/components/account/Panel';
 import { groupByDay } from '../src/components/account/ui';
 import { fakeFetch, json, problem } from './helpers/fakeAdminFetch';
 
@@ -158,6 +158,118 @@ describe('SignIn', () => {
       'href',
       `/api/v1/external-sign-ins/apple?returnUrl=${encodeURIComponent('/account/authorize?client_id=runova-mobile')}`,
     );
+  });
+});
+
+describe('SignIn for staff', () => {
+  beforeEach(() =>
+    window.history.replaceState(
+      null,
+      '',
+      `/account/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`,
+    ),
+  );
+
+  it('says it opens the admin panel and goes back to the admin page it came from', async () => {
+    fakeFetch({
+      'GET /api/v1/sign-in-providers': providers(),
+      'POST /api/v1/sessions': noContent(),
+    });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<SignIn navigate={navigate} />);
+
+    expect(screen.getByText(/staff account to open the admin panel/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Email'), 'editor@runovahq.com');
+    await user.type(screen.getByLabelText(/^Password/), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: /Sign in/ }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/admin/news/4?tab=body'));
+  });
+
+  it('never follows a next to the old admin sign-in page or off the site', async () => {
+    for (const next of ['/admin/sign-in', '//evil.example/admin', '/admin\\..\\x']) {
+      fakeFetch({
+        'GET /api/v1/sign-in-providers': providers(),
+        'POST /api/v1/sessions': noContent(),
+      });
+      window.history.replaceState(null, '', `/account/sign-in?next=${encodeURIComponent(next)}`);
+      const navigate = vi.fn();
+      const user = userEvent.setup();
+      const { unmount } = render(<SignIn navigate={navigate} />);
+
+      await user.type(screen.getByLabelText('Email'), 'editor@runovahq.com');
+      await user.type(screen.getByLabelText(/^Password/), 'correct horse battery');
+      await user.click(screen.getByRole('button', { name: /Sign in/ }));
+
+      await waitFor(() => expect(navigate, next).toHaveBeenCalledWith('/account'));
+      unmount();
+    }
+  });
+
+  it('says how long a locked account stays locked', async () => {
+    fakeFetch({
+      'GET /api/v1/sign-in-providers': providers(),
+      'POST /api/v1/sessions': problem(423, 'account-locked', {
+        detail: 'Too many failed sign-ins.',
+        retryAfter: 600,
+      }),
+    });
+    const user = userEvent.setup();
+    render(<SignIn navigate={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Email'), 'editor@runovahq.com');
+    await user.type(screen.getByLabelText(/^Password/), 'wrong');
+    await user.click(screen.getByRole('button', { name: /Sign in/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many failed sign-ins. Try again in 10 minutes.',
+    );
+  });
+});
+
+describe('Overview', () => {
+  const me = (staff: boolean) => ({
+    id: 42,
+    email: 'sam@example.com',
+    displayName: 'Sam Park',
+    emailConfirmed: true,
+    hasPassword: true,
+    twoFactorEnabled: true,
+    logins: [],
+    passkeyCount: 0,
+    staff,
+    createdAt: '2026-01-01T00:00:00Z',
+    lastSignInAt: null,
+    version: 'v1',
+  });
+  const overviewApi = (staff: boolean) =>
+    fakeFetch({
+      'GET /api/v1/accounts/me': json(me(staff)),
+      'GET /api/v1/sessions': json({ items: [] }),
+      'GET /api/v1/activities?pageSize=5': json({ items: [], page: 1, pageSize: 5, total: 0 }),
+      'GET /api/v1/sync-scopes': json({ items: [] }),
+      'GET /api/v1/teams': json({ items: [] }),
+    });
+
+  it('gives staff a way into the admin panel', async () => {
+    overviewApi(true);
+    render(<Overview />);
+
+    expect(await screen.findByRole('heading', { name: 'Admin panel' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open admin panel/ })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
+  });
+
+  it('shows no admin panel to everyone else', async () => {
+    overviewApi(false);
+    render(<Overview />);
+
+    expect(await screen.findByRole('heading', { name: 'Hello, Sam' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Admin panel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /admin panel/i })).not.toBeInTheDocument();
   });
 });
 

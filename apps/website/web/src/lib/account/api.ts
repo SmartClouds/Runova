@@ -6,15 +6,22 @@
 export { type ApiResponse, apiRequest, type Problem } from '../admin/api';
 
 /**
- * A path inside the account panel, or the panel's home: never another origin or the sign-in page.
- * Only the path is checked; the query may hold anything (the desktop sign-in carries a loopback URL).
+ * A path inside the account panel or the staff admin, or the panel's home: never another origin or
+ * a sign-in page. Staff sign in on the account's sign-in page too, so it takes them back to the
+ * admin page they asked for. Only the path is checked; the query may hold anything (the desktop
+ * sign-in carries a loopback URL).
  */
 export function safeAccountPath(next: string | null): string {
   const path = next?.split(/[?#]/, 1)[0] ?? '';
-  if (!next || !/^\/account(?:\/|$)/.test(path) || /[\\]|\/\/|:/.test(path)) return '/account';
-  if (/^\/account\/(?:sign-in|register)(?:\/|$)/.test(path)) return '/account';
+  if (!next || !/^\/(?:account|admin)(?:\/|$)/.test(path) || /[\\]|\/\/|:/.test(path)) {
+    return '/account';
+  }
+  if (/^\/(?:account\/(?:sign-in|register)|admin\/sign-in)(?:\/|$)/.test(path)) return '/account';
   return next;
 }
+
+/** Whether a sign-in is on its way to the staff admin rather than the account panel. */
+export const goesToAdmin = (path: string) => /^\/admin(?:[/?#]|$)/.test(path);
 
 export interface Account {
   id: number;

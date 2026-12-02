@@ -2,7 +2,7 @@ import { ArrowRight, Fingerprint, MailCheck } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Field } from '@/components/admin/Field';
 import { Button } from '@/components/ui/button';
-import { apiRequest, type Problem, safeAccountPath } from '@/lib/account/api';
+import { apiRequest, goesToAdmin, type Problem, safeAccountPath } from '@/lib/account/api';
 import { passkeysSupported, runPasskey } from '@/lib/account/passkeys';
 import { type SignInOptions, useSignInOptions } from '@/lib/account/signInOptions';
 import { captchaField, useCaptcha } from './Captcha';
@@ -74,6 +74,14 @@ function Title({ children, lead }: { children: ReactNode; lead?: ReactNode }) {
   );
 }
 
+/** A lock's message with how long is left, rounded up to whole minutes. */
+function lockedProblem(problem: Problem): Problem {
+  if (problem.type !== 'account-locked' || !problem.retryAfter) return problem;
+  const minutes = Math.max(1, Math.ceil(problem.retryAfter / 60));
+  const wait = `Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  return { ...problem, detail: `${problem.detail || problem.title} ${wait}` };
+}
+
 const messageProblem = (message: string): Problem => ({
   type: 'passkey',
   title: message,
@@ -142,7 +150,7 @@ export function SignIn({ navigate = goTo }: { navigate?: (path: string) => void 
       return;
     }
     if (failure.type === 'email-unverified') setUnverified(true);
-    setProblem(failure);
+    setProblem(lockedProblem(failure));
   };
 
   // No email, password or code: the passkey says who it is, and its fingerprint, face or PIN is the second factor.
@@ -187,7 +195,9 @@ export function SignIn({ navigate = goTo }: { navigate?: (path: string) => void 
         lead={
           step === 'code'
             ? 'Open your authenticator app and enter the 6-digit code for Runova.'
-            : 'Welcome back. Sign in to sync this computer and manage your devices.'
+            : goesToAdmin(next)
+              ? 'Sign in with your staff account to open the admin panel.'
+              : 'Welcome back. Sign in to sync this computer and manage your devices.'
         }
       >
         {step === 'code' ? 'Two-step check' : 'Sign in to Runova'}

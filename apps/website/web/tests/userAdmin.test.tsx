@@ -397,7 +397,10 @@ describe('SetPasswordForm', () => {
     await user.click(screen.getByRole('button', { name: 'Set password' }));
 
     expect(await screen.findByText('Your password is set.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/admin/sign-in');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/account/sign-in?next=%2Fadmin',
+    );
     expect(api.calls('POST /api/v1/password-setups')[0].json()).toEqual({
       token: TOKEN,
       password: 'a long enough password',

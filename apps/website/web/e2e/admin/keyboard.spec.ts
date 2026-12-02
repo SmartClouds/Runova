@@ -18,15 +18,15 @@ test.describe('signed out', () => {
   test.use({ storageState: SIGNED_OUT });
 
   test('signs in with the keyboard alone', async ({ page, editor }) => {
-    await page.goto('/admin/sign-in');
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/account\/sign-in\?next=%2Fadmin$/);
     await tabTo(page, page.getByLabel('Email'));
     await page.keyboard.type(editor.email);
-    await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Password')).toBeFocused();
+    await tabTo(page, page.getByLabel(/^Password/));
     await page.keyboard.type(editor.password);
     await page.keyboard.press('Enter');
 
-    await expect(page.getByLabel('Authentication code')).toBeFocused();
+    await expect(page.getByLabel('Code')).toBeFocused();
     await page.keyboard.type(await nextCode(editor));
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin$/);

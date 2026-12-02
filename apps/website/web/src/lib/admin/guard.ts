@@ -1,7 +1,9 @@
 /**
  * The gate in front of `/admin/**`. Every admin response is private and kept out of search
- * engines, and a page other than sign-in and set-password renders only for a staff session the
- * API recognises. A Runova account with no staff role is sent to its own panel at `/account`. The pages for API clients, users and reports render only for an Admin.
+ * engines, and a page other than set-password renders only for a staff session the API
+ * recognises. Staff sign in on the same page as everyone else, `/account/sign-in`, and come back
+ * to the page they asked for. A Runova account with no staff role is sent to its own panel at
+ * `/account`. The pages for API clients, users and reports render only for an Admin.
  */
 
 /** A `UserDto` reduced to what the admin pages show. */
@@ -17,13 +19,28 @@ export const ADMIN_HEADERS = {
   'Cache-Control': 'private, no-store',
 } as const;
 
-export const SIGN_IN_PATH = '/admin/sign-in';
+/** The one sign-in page, shared with the account panel. */
+export const SIGN_IN_PATH = '/account/sign-in';
+/** Where the admin had its own sign-in page; old links and bookmarks still land somewhere. */
+const OLD_SIGN_IN_PATH = '/admin/sign-in';
 export const SET_PASSWORD_PATH = '/admin/set-password';
 /** The page an Editor sees, with 403, on a page for Admins only. */
 export const FORBIDDEN_PATH = '/admin/forbidden';
 
 /** Admin pages that render without a session. */
-const PUBLIC_PATHS = [SIGN_IN_PATH, SET_PASSWORD_PATH];
+const PUBLIC_PATHS = [SET_PASSWORD_PATH];
+
+/** The shared sign-in page, set to come back to `back` once signed in. */
+export const signInFor = (back: string) => `${SIGN_IN_PATH}?next=${encodeURIComponent(back)}`;
+
+/**
+ * The admin page an old sign-in link was meant to come back to, or the admin home. The sign-in
+ * page checks it again before it follows it.
+ */
+function oldSignInNext(url: URL): string {
+  const next = url.searchParams.get('next') ?? '';
+  return /^\/admin\/./.test(next) && !next.startsWith(OLD_SIGN_IN_PATH) ? next : '/admin';
+}
 
 export const isAdminOnlyPath = (pathname: string) =>
   /^\/admin\/(?:api-clients|users|reports|settings|plans|monitoring-nodes)(?:\/|$)/.test(pathname);
@@ -100,6 +117,9 @@ export async function adminMiddleware(
 ): Promise<Response> {
   const { pathname, search } = context.url;
   if (!isAdminPath(pathname)) return next();
+  if (pathname === OLD_SIGN_IN_PATH) {
+    return withAdminHeaders(redirect(signInFor(oldSignInNext(context.url))));
+  }
 
   const session = await currentSession(context.request.headers.get('cookie'));
   const isPublic = PUBLIC_PATHS.includes(pathname);
@@ -109,7 +129,6 @@ export async function adminMiddleware(
     return withAdminHeaders(redirect(ACCOUNT_PATH));
   }
   if (session.state === 'signed-in') {
-    if (pathname === SIGN_IN_PATH) return withAdminHeaders(redirect('/admin'));
     context.locals.adminUser = session.user;
     if (isAdminOnlyPath(pathname) && !isAdmin(session.user)) {
       const page = await next(FORBIDDEN_PATH);
@@ -121,6 +140,5 @@ export async function adminMiddleware(
   }
   if (isPublic) return withAdminHeaders(await next());
   if (session.state === 'unavailable') return withAdminHeaders(unavailable());
-  const back = encodeURIComponent(`${pathname}${search}`);
-  return withAdminHeaders(redirect(`${SIGN_IN_PATH}?next=${back}`));
+  return withAdminHeaders(redirect(signInFor(`${pathname}${search}`)));
 }

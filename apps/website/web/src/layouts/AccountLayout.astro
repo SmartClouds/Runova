@@ -2,7 +2,7 @@
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/global.css';
-import { Activity, Bell, CloudCog, Gauge, HeartPulse, KeyRound, LayoutDashboard, MonitorSmartphone, UserRound, Users, Zap } from 'lucide-react';
+import { Activity, ArrowUpRight, Bell, CloudCog, Gauge, HeartPulse, KeyRound, LayoutDashboard, MonitorSmartphone, UserRound, Users, Zap } from 'lucide-react';
 import SignOutLink from '../components/account/SignOutLink';
 import SeoHead from '../components/SeoHead.astro';
 
@@ -91,7 +91,7 @@ const initials = (account?.displayName ?? '?')
                           class="flex items-center gap-2.5 rounded-inner px-3 py-2.5 text-muted-foreground text-sm transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                         >
                           <Gauge className="size-4" aria-hidden="true" />
-                          Staff admin
+                          Admin panel
                         </a>
                       )
                     }
@@ -130,6 +130,27 @@ const initials = (account?.displayName ?? '?')
               </div>
             ))
           }
+          {
+            account?.staff && (
+              <div class="contents md:flex md:flex-col md:gap-px">
+                <div class="hidden select-none px-3 pt-3 pb-1.5 font-semibold text-[10px] text-muted-foreground/60 uppercase tracking-[0.08em] md:block">
+                  Staff
+                </div>
+                <a
+                  href="/admin"
+                  data-admin-link
+                  class="group relative flex shrink-0 items-center gap-2 rounded-inner px-3 py-2 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:bg-primary/[0.08] hover:text-foreground md:gap-2.5"
+                >
+                  <Gauge className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span class="whitespace-nowrap">Admin panel</span>
+                  <ArrowUpRight
+                    className="ml-auto hidden size-3.5 shrink-0 opacity-50 transition-[opacity,translate] duration-[120ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 motion-reduce:transition-none md:block"
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
+            )
+          }
         </nav>
         {
           account && (
@@ -143,14 +164,6 @@ const initials = (account?.displayName ?? '?')
               </div>
               <SignOutLink client:only="react" />
             </div>
-          )
-        }
-        {
-          account?.staff && (
-            <a href="/admin" class="link-muted hidden px-5 pb-4 text-xs md:block">
-              <Gauge className="mr-1 inline size-3.5" aria-hidden="true" />
-              Staff admin
-            </a>
           )
         }
       </aside>

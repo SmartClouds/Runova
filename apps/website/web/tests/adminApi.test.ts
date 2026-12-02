@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, safeNextPath } from '../src/lib/admin/api';
+import { apiRequest } from '../src/lib/admin/api';
 import { errorsFor, errorsUnder, unplacedErrors } from '../src/lib/admin/problems';
 import { fakeFetch, json, problem } from './helpers/fakeAdminFetch';
 
@@ -141,17 +141,5 @@ describe('problem errors', () => {
     expect(unplacedErrors(errors, ['title', 'cveIds', 'technologies'])).toEqual([
       'Send the header.',
     ]);
-  });
-});
-
-describe('safeNextPath', () => {
-  it('keeps an admin path and refuses anything that could leave the admin area', () => {
-    expect(safeNextPath('/admin/news/4?x=1')).toBe('/admin/news/4?x=1');
-    expect(safeNextPath(null)).toBe('/admin');
-    expect(safeNextPath('https://evil.example/admin')).toBe('/admin');
-    expect(safeNextPath('//evil.example/admin')).toBe('/admin');
-    expect(safeNextPath('/blog')).toBe('/admin');
-    expect(safeNextPath('/admin/sign-in')).toBe('/admin');
-    expect(safeNextPath('/admin\\..\\evil')).toBe('/admin');
   });
 });

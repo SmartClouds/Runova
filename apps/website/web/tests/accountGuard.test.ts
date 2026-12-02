@@ -139,6 +139,20 @@ describe('accountMiddleware', () => {
     expect(onward.headers.get('location')).toBe('/account/teams');
   });
 
+  it('sends signed-in staff on to the admin page they asked for', async () => {
+    const onward = await accountMiddleware(
+      context(`/account/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`, SESSION),
+      page,
+    );
+    const oldPage = await accountMiddleware(
+      context('/account/sign-in?next=%2Fadmin%2Fsign-in', SESSION),
+      page,
+    );
+
+    expect(onward.headers.get('location')).toBe('/admin/news/4?tab=body');
+    expect(oldPage.headers.get('location')).toBe('/account');
+  });
+
   it('follows a next whose query holds a loopback address, as the desktop sign-in does', async () => {
     const next = '/account/authorize?redirect_uri=http://127.0.0.1:5000/callback&state=abcdefgh';
 

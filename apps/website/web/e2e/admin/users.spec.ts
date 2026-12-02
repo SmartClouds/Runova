@@ -57,9 +57,10 @@ test('an Admin invites a user, whose link sets a password once, and who then sig
       invitee.getByText('This link was already used or has expired. Ask an Admin for a new one.'),
     ).toBeVisible();
 
-    await invitee.goto('/admin/sign-in');
+    await invitee.goto('/admin');
+    await expect(invitee).toHaveURL(/\/account\/sign-in\?next=%2Fadmin$/);
     await invitee.getByLabel('Email').fill(email);
-    await invitee.getByLabel('Password').fill(password);
+    await invitee.getByLabel(/^Password/).fill(password);
     await invitee.getByRole('button', { name: 'Sign in' }).click();
     await expect(invitee).toHaveURL(/\/admin$/);
     await expect(

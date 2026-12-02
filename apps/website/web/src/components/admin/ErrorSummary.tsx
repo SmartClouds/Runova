@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import type { Problem } from '@/lib/admin/api';
+import { signInFor } from '@/lib/admin/guard';
 
 interface ErrorSummaryProps {
   problem: Problem | null;
@@ -7,7 +8,7 @@ interface ErrorSummaryProps {
   unplaced?: string[];
   /** Focused when a problem comes in, so keyboard and screen reader users land on it. */
   summaryRef: RefObject<HTMLDivElement | null>;
-  /** Offers to sign in again on 401, except on the sign-in form itself. */
+  /** Offers to sign in again on 401, except on a form that is itself about signing in. */
   offerSignIn?: boolean;
 }
 
@@ -37,7 +38,7 @@ export function ErrorSummary({
       )}
       {offerSignIn && problem.status === 401 && (
         <p>
-          <a className="link" href={`/admin/sign-in?next=${encodeURIComponent(next)}`}>
+          <a className="link" href={signInFor(next)}>
             Sign in again
           </a>{' '}
           and save once more. Copy what you wrote first, because signing in leaves this page.

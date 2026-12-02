@@ -117,7 +117,7 @@ test('an Admin turns the captcha on after a check, and sign-up and sign-in ask f
     await expect(page).toHaveURL(/\/account$/);
 
     const staff = await newPage(browser);
-    await staff.goto('/admin/sign-in');
+    await staff.goto('/admin');
     await expect(staff.getByRole('button', { name: 'Pass the test check' })).toBeVisible();
   } finally {
     await captchaOff(owner);

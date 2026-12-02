@@ -2,6 +2,7 @@ import {
   Activity as ActivityIcon,
   ArrowRight,
   CloudCog,
+  Gauge,
   Globe,
   History,
   KeyRound,
@@ -167,6 +168,7 @@ export function Overview() {
         title={me ? `Hello, ${me.displayName.split(' ')[0]}` : 'Your account'}
         description="Everything signed in to your Runova account, and what it keeps in sync."
       />
+      {me?.staff && <AdminPanelCard />}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader
@@ -323,6 +325,46 @@ export function Overview() {
         {activity.value ? <ActivityList items={activity.value.items} /> : <Shimmer />}
       </Card>
     </>
+  );
+}
+
+/** For staff only: the way from their own account into the site admin. */
+export function AdminPanelCard() {
+  return (
+    <Card className="relative mb-4 overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(110%_160%_at_0%_0%,hsl(var(--primary)/0.16),transparent_60%)]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/60 via-primary/15 to-transparent"
+      />
+      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-4 p-4 sm:p-5">
+        <div className="flex min-w-[min(100%,18rem)] flex-1 items-start gap-3.5 sm:items-center">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-inner bg-primary/15 text-primary ring-1 ring-primary/25 ring-inset [&_svg]:size-5">
+            <Gauge />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans font-semibold text-[0.95rem] leading-tight tracking-normal">
+                Admin panel
+              </h2>
+              <Pill tone="primary">Staff</Pill>
+            </div>
+            <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
+              Your account is on the Runova team. Write the news and the blog, and look after the
+              site.
+            </p>
+          </div>
+        </div>
+        <Button asChild className="w-full sm:w-auto">
+          <a href="/admin">
+            Open admin panel <ArrowRight />
+          </a>
+        </Button>
+      </div>
+    </Card>
   );
 }
 

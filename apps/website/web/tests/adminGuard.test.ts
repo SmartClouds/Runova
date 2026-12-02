@@ -69,17 +69,6 @@ describe('adminMiddleware', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
   });
 
-  it('lets a Runova account with no staff role see the admin sign-in page', async () => {
-    me = { ...EDITOR, roles: [] };
-
-    const response = await adminMiddleware(
-      context('/admin/sign-in', '__Host-runova-session=abc'),
-      page,
-    );
-
-    expect(response.status).toBe(200);
-  });
-
   it('leaves pages outside /admin alone', async () => {
     const response = await adminMiddleware(context('/news'), page);
 
@@ -88,12 +77,12 @@ describe('adminMiddleware', () => {
     expect(seenCookies).toEqual([]);
   });
 
-  it('sends a signed-out visit to the sign-in page with the page to come back to', async () => {
+  it('sends a signed-out visit to the shared sign-in page with the page to come back to', async () => {
     const response = await adminMiddleware(context('/admin/news/4?tab=body'), page);
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      `/admin/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`,
+      `/account/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`,
     );
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -106,7 +95,7 @@ describe('adminMiddleware', () => {
 
     expect(seenCookies).toEqual(['__Host-runova-session=old']);
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/admin/sign-in?next=%2Fadmin');
+    expect(response.headers.get('location')).toBe('/account/sign-in?next=%2Fadmin');
   });
 
   it('renders the page for a signed-in editor and hands it the user', async () => {
@@ -120,21 +109,35 @@ describe('adminMiddleware', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
   });
 
-  it('shows the sign-in page to a signed-out visitor, with noindex', async () => {
-    const response = await adminMiddleware(context('/admin/sign-in'), page);
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
-  });
-
-  it('sends a signed-in visitor from the sign-in page to the admin home', async () => {
-    const response = await adminMiddleware(
-      context('/admin/sign-in', '__Host-runova-session=abc'),
+  it('sends the old admin sign-in page on to the shared one, keeping where it was going', async () => {
+    const plain = await adminMiddleware(context('/admin/sign-in'), page);
+    const onward = await adminMiddleware(
+      context(`/admin/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`),
       page,
     );
 
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/admin');
+    expect(plain.status).toBe(302);
+    expect(plain.headers.get('location')).toBe('/account/sign-in?next=%2Fadmin');
+    expect(plain.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(onward.headers.get('location')).toBe(
+      `/account/sign-in?next=${encodeURIComponent('/admin/news/4?tab=body')}`,
+    );
+    expect(seenCookies).toEqual([]);
+  });
+
+  it('never carries an old sign-in link off the admin area', async () => {
+    for (const next of [
+      'https://evil.example/admin',
+      '//evil.example/admin',
+      '/blog',
+      '/admin/sign-in?next=%2Fadmin%2Fnews',
+    ]) {
+      const response = await adminMiddleware(
+        context(`/admin/sign-in?next=${encodeURIComponent(next)}`),
+        page,
+      );
+      expect(response.headers.get('location'), next).toBe('/account/sign-in?next=%2Fadmin');
+    }
   });
 
   it('answers 503 with Retry-After when the API can not say who is signed in', async () => {

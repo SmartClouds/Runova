@@ -139,13 +139,3 @@ export async function apiRequest<T = unknown>(
     etag: response.headers.get('etag'),
   };
 }
-
-/**
- * Where to go after signing in: the `next` path when it is a page of the admin area, otherwise
- * `/admin`. A full URL, a protocol-relative one or a path outside `/admin` is never followed.
- */
-export function safeNextPath(next: string | null): string {
-  if (!next || !/^\/admin(?:[/?#]|$)/.test(next) || /[\\]|\/\//.test(next)) return '/admin';
-  if (/^\/admin\/sign-in(?:[/?#]|$)/.test(next)) return '/admin';
-  return next;
-}

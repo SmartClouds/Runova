@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiRequest, type Problem } from '@/lib/admin/api';
-import { SIGN_IN_PATH } from '@/lib/admin/guard';
+import { signInFor } from '@/lib/admin/guard';
 import { errorsFor, type FieldErrors } from '@/lib/admin/problems';
 import { setupToken } from '@/lib/admin/users';
 import { ErrorSummary } from './ErrorSummary';
@@ -55,7 +55,7 @@ export default function SetPasswordForm() {
           Your password is set.
         </p>
         <p>
-          <a className="link" href={SIGN_IN_PATH}>
+          <a className="link" href={signInFor('/admin')}>
             Sign in
           </a>{' '}
           with your email and the new password.

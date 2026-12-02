@@ -38,21 +38,18 @@ test.describe('signed out', () => {
       const response = await request.get(`${path}?view=1`, { maxRedirects: 0 });
       expect(response.status()).toBe(302);
       expect(response.headers().location).toBe(
-        `/admin/sign-in?next=${encodeURIComponent(`${path}?view=1`)}`,
+        `/account/sign-in?next=${encodeURIComponent(`${path}?view=1`)}`,
       );
       expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');
       expect(response.headers()['cache-control']).toBe('private, no-store');
     });
   }
 
-  test('the sign-in page is noindex', async ({ page }) => {
-    const response = await page.goto('/admin/sign-in');
-    expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-      'content',
-      'noindex, nofollow',
-    );
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  test('the old admin sign-in page sends staff to the shared one, noindex', async ({ request }) => {
+    const response = await request.get('/admin/sign-in', { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe('/account/sign-in?next=%2Fadmin');
+    expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');
   });
 
   test('the set-password page opens without a session and is noindex', async ({ page }) => {
@@ -118,7 +115,7 @@ test.describe('signed in', () => {
   });
 
   test('sign-in sends a signed-in visitor on to the overview', async ({ page, editor }) => {
-    await page.goto('/admin/sign-in');
+    await page.goto('/account/sign-in?next=%2Fadmin');
     await expect(page).toHaveURL(/\/admin$/);
     await expect(
       page.getByRole('heading', { level: 1, name: `Hello, ${editor.displayName}` }),

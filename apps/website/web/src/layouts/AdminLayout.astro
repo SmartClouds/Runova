@@ -2,6 +2,7 @@
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/global.css';
+import { UserRound } from 'lucide-react';
 import SignOutButton from '../components/admin/SignOutButton';
 import SeoHead from '../components/SeoHead.astro';
 import { isAdmin } from '../lib/admin/guard';
@@ -71,6 +72,17 @@ const links = [
         }
         <div class="flex items-center gap-3">
           {user && <span class="text-muted-foreground text-sm max-sm:sr-only">{user.displayName}</span>}
+          {
+            user && (
+              <a
+                href="/account"
+                class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-muted-foreground text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground"
+              >
+                <UserRound className="size-4" aria-hidden="true" />
+                Your account
+              </a>
+            )
+          }
           {user && <SignOutButton client:only="react" />}
         </div>
       </div>
