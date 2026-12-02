@@ -18,6 +18,8 @@ import type {
   GithubRunnersInput,
   GithubRunnersResult,
   GithubRunRerunRequest,
+  GithubSpendOverview,
+  GithubSpendPeriod,
   GithubWorkflowDispatchRequest,
   GithubWorkflowRefsResult,
   ProjectPipelineStatus,
@@ -39,6 +41,7 @@ import {
   setProjectMutedActions,
 } from '../pipelines/githubActions';
 import { fetchRunnerStatus } from '../pipelines/githubRunners';
+import { readGithubSpend } from '../pipelines/githubSpend';
 import { fetchRunEstimates } from '../pipelines/runEstimates';
 import { runnerInstallDefaults } from '../pipelines/runnerInstall';
 import { readRunnerMachineStats } from '../pipelines/runnerMachineStats';
@@ -162,6 +165,13 @@ export function registerPipelineHandlers(): void {
   ipcMain.handle(
     IPC.pipelines.runnerDefaults,
     (): Promise<RunnerInstallDefaults> => runnerInstallDefaults(),
+  );
+
+  ipcMain.handle(
+    IPC.pipelines.githubSpend,
+    (_event, period: GithubSpendPeriod): Promise<GithubSpendOverview> =>
+      // Copied field by field, so nothing else the renderer sends ends up in a gh call.
+      readGithubSpend({ year: Number(period?.year), month: Number(period?.month) }),
   );
 
   ipcMain.handle(

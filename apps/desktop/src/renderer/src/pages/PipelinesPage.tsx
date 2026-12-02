@@ -51,6 +51,7 @@ import {
   withWarnings,
 } from '@/components/pipelines/runStatus';
 import { StopRunButton } from '@/components/pipelines/StopRunButton';
+import { GithubSpendPanel } from '@/components/pipelines/spend/GithubSpendPanel';
 import { useNow } from '@/components/pipelines/useNow';
 import { Button } from '@/components/ui/button';
 import { ResizeHandle } from '@/components/ui/ResizeHandle';
@@ -780,6 +781,15 @@ export default function PipelinesPage(): React.JSX.Element {
     toast.info('Press Enter in the terminal, then approve the new scope in your browser.');
   }
 
+  /** Org billing and plans need admin:org (which covers read:org), the user's own billing needs user. */
+  function handleGrantBillingAccess(): void {
+    openSession({
+      title: 'GitHub billing access',
+      initialInput: 'gh auth refresh -h github.com -s admin:org -s user',
+    });
+    toast.info('Press Enter in the terminal, then approve the new scopes in your browser.');
+  }
+
   /** The project a run can be opened in, which needs both the project and the pipeline. */
   function detailsTarget(item: GithubActionsHistoryItem): Project | null {
     if (!item.workflowId || !item.projectId) return null;
@@ -920,6 +930,7 @@ export default function PipelinesPage(): React.JSX.Element {
     // The page already sits in the content island, so its areas are glass cards on it with a
     // small gap between them, the way the API Client lays out its sidebar and request area.
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2">
+      {connected ? <GithubSpendPanel onGrantAccess={handleGrantBillingAccess} /> : null}
       {connected ? (
         <RunnersPanel
           runs={runs}

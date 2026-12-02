@@ -1443,6 +1443,8 @@ export const IPC = {
     runnerMachineStats: 'pipelines:runnerMachineStats',
     /** () -> RunnerInstallDefaults: what the Add runner dialog starts from (E103). */
     runnerDefaults: 'pipelines:runnerDefaults',
+    /** (GithubSpendPeriod) -> GithubSpendOverview: Actions spend of the user and their orgs. */
+    githubSpend: 'pipelines:githubSpend',
   },
   /** CI auto-fix: an agent fixes a failed run, Runova commits, pushes and follows the next run. */
   ciAutoFix: {

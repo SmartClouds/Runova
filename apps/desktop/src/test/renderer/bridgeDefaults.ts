@@ -122,6 +122,7 @@ export function bridgeDefaults(): Record<string, unknown> {
     'usage.list': [],
     'promptHistory.list': [],
     'pipelines.runners': { ok: true, runners: [], waiting: [], hiddenOrgs: [] },
+    'pipelines.githubSpend': { ...noGithubCli, error: 'GitHub CLI (gh) is not installed.' },
     'pipelines.dashboardActivity': {
       ...noGithubCli,
       days: [],

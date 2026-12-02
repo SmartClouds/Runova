@@ -2,8 +2,8 @@
 title: Pipelines
 category: Ship
 order: 10
-summary: See every GitHub Actions run across all your projects in one list, stop or copy failures, and watch your self-hosted runners.
-keywords: pipelines, github actions, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
+summary: See every GitHub Actions run across all your projects in one list, stop or copy failures, watch your self-hosted runners, and see what each GitHub organization spends on Actions.
+keywords: pipelines, github actions, spend, billing, cost, minutes, plan, included minutes, organizations, orgs, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
 route: /pipelines
 ---
 
@@ -27,6 +27,21 @@ If GitHub cannot be reached (a network hiccup, DNS or a rate limit), the page sa
 
 > [!NOTE]
 > Only projects whose folder has a GitHub remote show up, and archived projects are skipped.
+
+## Organizations and Actions spend
+
+The **Organizations** card at the top of the page lists your personal GitHub account and every organization it belongs to. Each one gets a tile with:
+
+- **Plan.** Free, Pro, Team or Enterprise. GitHub only tells owners which plan an organization is on, so other members see **Plan hidden**.
+- **Billed this month.** What GitHub charges for Actions minutes on its own runners after the plan's included compute is used up.
+- **The ring.** How much of the included compute is gone. Every plan includes a dollar amount each month ($12 on Free, $18 on Pro and Team, $300 on Enterprise). The ring turns amber past 80% and red once GitHub starts billing.
+- **The bar.** How the minutes split between Linux, Windows and macOS runners. macOS minutes cost about ten times as much as Linux ones, so this usually explains a bill.
+
+Click a tile for the full month: the cost of the minutes, what the plan covered, what was billed, every runner with its minutes and per-minute rate, and the repositories that used the most minutes. **Open billing on GitHub** takes you to the account's billing page.
+
+Use **This month** and **Last month** to switch months, and the arrow to fold the card away. Self-hosted runners and standard runners on public repositories are free, so they never show up here.
+
+GitHub only shows billing to organization owners and billing managers. When a tile says so, click **Grant access**. Runova opens a terminal with `gh auth refresh -h github.com -s admin:org -s user` typed in; press `Enter` and approve the new scopes in your browser. If your organizations are missing altogether, click **Allow** on the note above the tiles for the same fix.
 
 ## The run list
 

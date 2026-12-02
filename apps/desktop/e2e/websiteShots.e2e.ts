@@ -2225,6 +2225,36 @@ function githubAnswers(now: number): FakeCliAnswer[] {
     // No self-hosted runners: every job runs on GitHub's own machines.
     { match: ['/actions/runners'], stdout: json({ total_count: 0, runners: [] }) },
     { match: ['/jobs'], stdout: json({ total_count: 0, jobs: [] }) },
+    // The spend card: the org is on Team, and this month stays inside what Team includes.
+    // Ahead of the `json user` answers, which would otherwise match `users/...` too.
+    {
+      match: [`organizations/${GITHUB_OWNER}/settings/billing/usage`],
+      stdout: json({
+        usageItems: [
+          { repo: 'northwind-api', sku: 'actions_linux', minutes: 1180, rate: 0.006 },
+          { repo: 'storefront', sku: 'actions_linux', minutes: 640, rate: 0.006 },
+          { repo: 'admin-portal', sku: 'actions_windows', minutes: 210, rate: 0.01 },
+          { repo: 'storefront', sku: 'actions_macos', minutes: 35, rate: 0.062 },
+        ].map((row) => ({
+          date: new Date(now).toISOString(),
+          product: 'actions',
+          sku: row.sku,
+          quantity: row.minutes,
+          unitType: 'Minutes',
+          pricePerUnit: row.rate,
+          grossAmount: row.minutes * row.rate,
+          discountAmount: row.minutes * row.rate,
+          netAmount: 0,
+          organizationName: GITHUB_OWNER,
+          repositoryName: `${GITHUB_OWNER}/${row.repo}`,
+        })),
+      }),
+    },
+    { match: ['/settings/billing/usage'], stdout: json({ usageItems: [] }) },
+    {
+      match: [`json orgs/${GITHUB_OWNER}`],
+      stdout: json({ login: GITHUB_OWNER, plan: { name: 'team' } }),
+    },
     // The status bar shows who gh is signed in as.
     { match: ['json user/orgs'], stdout: json([{ login: GITHUB_OWNER }]) },
     { match: ['json user'], stdout: json({ login: 'dana-reyes', name: 'Dana Reyes' }) },

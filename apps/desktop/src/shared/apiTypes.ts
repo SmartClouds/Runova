@@ -3788,6 +3788,85 @@ export type GithubRunnersResult =
     }
   | { ok: false; error: string };
 
+/** A calendar month of GitHub billing, as GitHub's billing API counts it. */
+export interface GithubSpendPeriod {
+  year: number;
+  /** 1 to 12. */
+  month: number;
+}
+
+/** One Actions runner SKU's use in a month, such as `actions_linux`. */
+export interface GithubSpendSku {
+  sku: string;
+  /** "Linux 2-core", "macOS 12-core" and so on. */
+  label: string;
+  family: 'linux' | 'windows' | 'macos' | 'other';
+  minutes: number;
+  /** GitHub's rate for this runner, USD per minute. */
+  pricePerMinute: number;
+  /** What the minutes cost before anything is taken off. */
+  grossUsd: number;
+  /** Taken off by the plan's included compute or by free public-repo use. */
+  coveredUsd: number;
+  /** What is left for GitHub to bill. */
+  billedUsd: number;
+}
+
+/** One repository's Actions use in a month. */
+export interface GithubSpendRepo {
+  /** `owner/name`, or just the name when GitHub gives no owner. */
+  repo: string;
+  minutes: number;
+  grossUsd: number;
+  billedUsd: number;
+}
+
+/**
+ * Why an account's spend could not be read: `no-access` when GitHub only shows it to owners and
+ * billing managers, `unavailable` when the account is not on GitHub's billing platform that
+ * reports usage, `error` for anything else.
+ */
+export type GithubSpendAccess = 'ok' | 'no-access' | 'unavailable' | 'error';
+
+/** The Actions spend of the personal account or one organization in a month. */
+export interface GithubAccountSpend {
+  login: string;
+  kind: 'user' | 'organization';
+  avatarUrl: string | null;
+  /** Null when GitHub did not say, which it does for orgs the user does not own. */
+  plan: { key: 'free' | 'pro' | 'team' | 'enterprise' | 'unknown'; label: string } | null;
+  access: GithubSpendAccess;
+  /** Why the spend is missing, when `access` is not `ok`. */
+  message?: string;
+  minutes: number;
+  grossUsd: number;
+  coveredUsd: number;
+  billedUsd: number;
+  /** The plan's included compute for the month, USD. Null when the plan is unknown. */
+  includedUsd: number | null;
+  /** How much of `includedUsd` the month has used, never more than it. */
+  includedUsedUsd: number;
+  /** Most expensive first. */
+  skus: GithubSpendSku[];
+  /** The repos that used the most minutes, most first, at most five. */
+  repos: GithubSpendRepo[];
+  /** The account's billing page on github.com. */
+  billingUrl: string;
+}
+
+export type GithubSpendOverview =
+  | {
+      ok: true;
+      cliAvailable: true;
+      authenticated: true;
+      period: GithubSpendPeriod;
+      /** The token cannot list organizations (it lacks `read:org`), so only the user is shown. */
+      orgsHidden: boolean;
+      /** The personal account first, then every organization. */
+      accounts: GithubAccountSpend[];
+    }
+  | { ok: false; cliAvailable: boolean; authenticated: boolean; error: string };
+
 /** One reading of a runner machine's load, for the runner's tile on the Pipelines page. */
 export interface RunnerMachineSample {
   /** Unix ms. */

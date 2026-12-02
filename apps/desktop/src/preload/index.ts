@@ -223,6 +223,8 @@ import type {
   GithubRunnersInput,
   GithubRunnersResult,
   GithubRunRerunRequest,
+  GithubSpendOverview,
+  GithubSpendPeriod,
   GithubWorkflowDispatchRequest,
   GithubWorkflowRefsResult,
   GitImageDiff,
@@ -1977,6 +1979,9 @@ const pipelines = {
   /** This computer's runner name, OS and CPU, and the repos a new runner can go on. */
   runnerDefaults: (): Promise<RunnerInstallDefaults> =>
     ipcRenderer.invoke(IPC.pipelines.runnerDefaults),
+  /** GitHub Actions spend of the signed-in user and their organizations for one month. */
+  githubSpend: (period: GithubSpendPeriod): Promise<GithubSpendOverview> =>
+    ipcRenderer.invoke(IPC.pipelines.githubSpend, period),
 };
 
 /** The Deploy section: saved servers with their server core, installing it, and its health. */

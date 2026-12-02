@@ -9,6 +9,7 @@ import { useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/lib/queryKeys';
 import { useTerminalStore } from '@/stores/terminalStore';
+import { accountSpend, spendOverview } from '../../../test/renderer/githubSpendFixtures';
 import { renderWithProviders } from '../../../test/renderer/renderWithProviders';
 
 /**
@@ -227,6 +228,7 @@ describe('PipelinesPage when there is nothing to show', () => {
 
     await screen.findByRole('button', { name: 'gh auth login' });
     expect(screen.queryByRole('region', { name: 'Self-hosted runners' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'GitHub spend' })).toBeNull();
     // Adding a runner needs GitHub too, so the button waits for it.
     expect(screen.queryByRole('button', { name: /Add runner/ })).toBeNull();
   });
@@ -779,6 +781,52 @@ describe('PipelinesPage self-hosted runners', () => {
 
     await waitFor(() =>
       expect(bridge.$fn('pipelines.runners').mock.calls.length).toBeGreaterThan(before),
+    );
+  });
+});
+
+describe('PipelinesPage GitHub spend', () => {
+  const spend = spendOverview([
+    accountSpend({ login: 'octocat', kind: 'user', plan: { key: 'pro', label: 'Pro' } }),
+    accountSpend({
+      login: 'corp',
+      plan: null,
+      access: 'no-access',
+      message: 'Only owners and billing managers can see what this organization spends.',
+    }),
+  ]);
+
+  it('shows every account and its spend on top of the page once GitHub is connected', async () => {
+    renderPage({
+      'pipelines.dashboardActivity': async () => activity(),
+      'pipelines.runners': async () => ({ ok: true, runners: [], waiting: [], hiddenOrgs: [] }),
+      'pipelines.githubSpend': async () => spend,
+    });
+
+    const region = await screen.findByRole('region', { name: 'GitHub spend' });
+    expect(await within(region).findByText('octocat')).toBeInTheDocument();
+    expect(within(region).getByText('corp')).toBeInTheDocument();
+    expect(
+      region.compareDocumentPosition(filterTab('All')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('opens a terminal that grants the scopes billing needs', async () => {
+    const { user } = renderPage({
+      'pipelines.dashboardActivity': async () => activity(),
+      'pipelines.runners': async () => ({ ok: true, runners: [], waiting: [], hiddenOrgs: [] }),
+      'pipelines.githubSpend': async () => spend,
+    });
+
+    const locked = await screen.findByRole('article', { name: 'corp' });
+    await user.click(within(locked).getByRole('button', { name: 'Grant access' }));
+
+    const session = useTerminalStore
+      .getState()
+      .sessions.find((one) => one.title === 'GitHub billing access');
+    expect(session?.initialInput).toBe('gh auth refresh -h github.com -s admin:org -s user');
+    expect(toast.info).toHaveBeenCalledWith(
+      'Press Enter in the terminal, then approve the new scopes in your browser.',
     );
   });
 });
