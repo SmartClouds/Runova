@@ -288,6 +288,35 @@ describe('a relay from start to finish', () => {
     expect(outside).toEqual({ ok: false, error: expect.stringMatching(/already/) });
   });
 
+  it('joins tasks to a live relay with the run choice saved now', async () => {
+    const saved = settings();
+    const h = harness({
+      settings: saved,
+      files: [file('T001'), file('T002'), file('T003', { agent: 'codex-cli' })],
+    });
+    const first = await h.driver.start({
+      projectId: 'p1',
+      only: ['T001'],
+      trigger: { kind: 'now' },
+    });
+    if (!first.ok) throw new Error(first.error);
+    await settle();
+
+    // Saved without reaching this relay, the way a save before an update or a restart is.
+    saved.defaults = { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false };
+    saved.overrides = { T002: { effort: 'low' } };
+    await h.driver.start({
+      projectId: 'p1',
+      only: ['T002', 'T003'],
+      trigger: { kind: 'after-task', projectId: 'p1', taskId: 'T001' },
+    });
+    const relay = h.driver.relay(first.run.id);
+    expect(relay?.queue).toEqual(['T002', 'T003']);
+    expect(relay?.defaults).toEqual(saved.defaults);
+    expect(relay?.overrides).toEqual({ T002: { effort: 'low' }, T003: { cliId: 'codex-cli' } });
+    expect(relay?.current?.choice).toMatchObject({ model: 'opus', effort: 'high' });
+  });
+
   it('refuses a second relay on the same project, and tasks in a loop', async () => {
     const h = harness();
     await h.driver.start({ projectId: 'p1', trigger: { kind: 'at', at: Date.now() * 2 } });
@@ -485,6 +514,93 @@ describe('restarts, triggers and reconcile', () => {
       status: 'paused',
       current: { phase: 'interrupted' },
     });
+  });
+
+  const SONNET = { cliId: 'claude-code', model: 'sonnet', effort: 'xhigh', autoSize: false };
+
+  it('runs the next task with the saved settings after a restart, not the ones it was created with', async () => {
+    // The relay was created while the defaults left the model and effort to the CLI, and the person
+    // picked Sonnet at Extra high later, when this relay was not loaded (an older build, or a save
+    // before the runtime was up). Its saved state still holds the old choice.
+    const stale = settings();
+    stale.defaults = { cliId: 'claude-code', model: null, effort: null, autoSize: false };
+    const first = harness({ settings: stale });
+    await first.driver.start({ projectId: 'p1', trigger: { kind: 'now' } });
+    await settle();
+    const before = first.saved.at(-1)!;
+    expect(before.defaults).toEqual(stale.defaults);
+
+    const now = settings();
+    now.defaults = SONNET;
+    const h = harness({ saved: [before], live: ['tab-1'], settings: now });
+    await h.driver.startup();
+    await settle();
+    const relay = h.driver.relay(before.id);
+    expect(relay?.defaults).toEqual(SONNET);
+    // The open session keeps what it was started with.
+    expect(relay?.current?.choice).toMatchObject({ model: null, effort: null });
+    expect(h.saved.at(-1)?.defaults).toEqual(SONNET);
+
+    h.driver.onAgentStatus('tab-1', 'working');
+    h.advance(5_000);
+    h.writeHandoff('T001');
+    await h.driver.onFilesChanged('p1', ['T001'], false);
+    h.driver.onAgentStatus('tab-1', 'done');
+    await settle();
+    expect(h.deps.launch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ taskId: 'T002', choice: SONNET }),
+    );
+  });
+
+  it('resumes an interrupted task with its own saved pick after a restart', async () => {
+    const before = await savedRelay();
+    expect(before.overrides).toEqual({});
+    const now = settings();
+    now.overrides = { T001: { model: 'sonnet', effort: 'xhigh' } };
+    const h = harness({ saved: [before], live: [], settings: now });
+    await h.driver.startup();
+    await settle();
+    expect(h.driver.active('p1')).toMatchObject({ status: 'paused' });
+
+    await h.driver.resume(before.id);
+    await settle();
+    expect(h.deps.launch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ taskId: 'T001', choice: SONNET }),
+    );
+  });
+
+  it('keeps the options a relay was started with when it syncs after a restart', async () => {
+    const first = harness();
+    await first.driver.start({
+      projectId: 'p1',
+      trigger: { kind: 'now' },
+      options: { keepRolling: true, planFirst: true },
+    });
+    await settle();
+    const before = first.saved.at(-1)!;
+
+    const now = settings({ keepRolling: false, planFirst: false });
+    now.defaults = SONNET;
+    const h = harness({ saved: [before], live: ['tab-1'], settings: now });
+    await h.driver.startup();
+    await settle();
+    expect(h.driver.relay(before.id)?.defaults).toEqual(SONNET);
+    expect(h.driver.relay(before.id)?.options).toMatchObject({
+      keepRolling: true,
+      planFirst: true,
+    });
+  });
+
+  it('does not save a restarted relay whose run choice already matches', async () => {
+    const before = await savedRelay();
+    const h = harness({ saved: [before], live: ['tab-1'] });
+    await h.driver.startup();
+    await settle();
+    expect(h.deps.saveRelay.mock.calls.every(([state]) => state.defaults === before.defaults)).toBe(
+      true,
+    );
   });
 
   it('starts a relay when the session it waits for finishes', async () => {

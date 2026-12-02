@@ -512,6 +512,44 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
   }
 
   /**
+   * The run choice (defaults and per-task overrides) a relay should hold, from the project's saved
+   * settings and its task files' `agent`. A relay keeps a copy of these from when it was created,
+   * so anything that can leave that copy stale (a restart, a save made while the relay was not
+   * loaded, new task files) runs through here.
+   */
+  function runChoiceFrom(
+    settings: RelayProjectSettings,
+    files: readonly BoardFile[],
+  ): Pick<RelayState, 'defaults' | 'overrides'> {
+    return {
+      defaults: settings.defaults,
+      overrides: overridesWithAgents(settings.overrides, files),
+    };
+  }
+
+  /**
+   * Brings a relay's run choice in line with the saved settings. Only sessions started from now on
+   * see it; the one already open keeps its own. Options stay as the relay was started with them.
+   */
+  async function syncRunChoice(relay: RelayState): Promise<void> {
+    try {
+      const settings = await deps.settings(relay.projectId);
+      const files = await deps.boardFiles(relay.projectId, relay.docsFolder);
+      const choice = runChoiceFrom(settings, files);
+      const current = relays.get(relay.id) ?? relay;
+      if (
+        JSON.stringify(choice.defaults) === JSON.stringify(current.defaults) &&
+        JSON.stringify(choice.overrides) === JSON.stringify(current.overrides)
+      ) {
+        return;
+      }
+      await dispatch(relay.id, { type: 'settingsChanged', ...choice });
+    } catch {
+      // A project that is gone or unreadable keeps the choice the relay already has.
+    }
+  }
+
+  /**
    * One relay runs per project, so sessions never edit the same tree at once. Tasks asked to run
    * now, or after a task this relay still has to run, join the end of its queue instead, which is
    * after that task. Any other start waits for the user to cancel the live one.
@@ -521,6 +559,7 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
     trigger: RelayStartInput['trigger'],
     queue: string[],
     files: BoardFile[],
+    settings: RelayProjectSettings,
   ): Promise<RelayStartResult> {
     const ahead = new Set([...(live.current ? [live.current.taskId] : []), ...live.queue]);
     const joinable =
@@ -535,6 +574,8 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
           'A relay is already set up on this project. Start these after one of its tasks, or cancel it first.',
       };
     }
+    // The tasks joining may be new files with their own `agent`, so the run choice is refreshed too.
+    await dispatch(live.id, { type: 'settingsChanged', ...runChoiceFrom(settings, files) });
     await dispatch(live.id, { type: 'extend', tasks: snapshots(files), taskIds: queue });
     return { ok: true, run: view(relays.get(live.id) ?? live) };
   }
@@ -567,7 +608,7 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
       };
     }
     if (queue.length === 0) return { ok: false, error: 'There is no task to run.' };
-    if (live) return joinLive(live, input.trigger, queue, files);
+    if (live) return joinLive(live, input.trigger, queue, files, settings);
     const planOptions = deps.planOptions
       ? await deps.planOptions(input.projectId, settings.docsFolder).catch(() => ({}))
       : {};
@@ -580,8 +621,8 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
       tasks: snapshots(files),
       queue,
       trigger: input.trigger,
+      ...runChoiceFrom(settings, files),
       defaults: { ...settings.defaults, ...input.defaults },
-      overrides: overridesWithAgents(settings.overrides, files),
       options: { ...settings.options, ...planOptions, ...input.options },
     });
     await serial(async () => {
@@ -666,10 +707,11 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
       const files = patch.overrides
         ? await deps.boardFiles(projectId, relay.docsFolder).catch(() => [] as BoardFile[])
         : [];
+      const choice = runChoiceFrom(settings, files);
       await dispatch(relay.id, {
         type: 'settingsChanged',
-        ...(patch.defaults ? { defaults: settings.defaults } : {}),
-        ...(patch.overrides ? { overrides: overridesWithAgents(settings.overrides, files) } : {}),
+        ...(patch.defaults ? { defaults: choice.defaults } : {}),
+        ...(patch.overrides ? { overrides: choice.overrides } : {}),
         ...(patch.options ? { options: patch.options } : {}),
       });
     }
@@ -695,6 +737,11 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
           watchLegExit(relay.id, leg.tabId);
         }
         await dispatch(relay.id, { type: 'appRestarted', liveTabs: live });
+      }
+      // A relay saved before its settings changed (an older build, or a save while it was not
+      // loaded) would otherwise run every task left with the choice it was created with.
+      for (const relay of saved) {
+        if (LIVE.has(relay.status)) await syncRunChoice(relays.get(relay.id) ?? relay);
       }
     },
 
