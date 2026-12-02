@@ -15,6 +15,7 @@ vi.mock('@/components/editor/MonacoDiffEditor', () => ({
 }));
 
 const { EnvironmentsTab } = await import('./EnvironmentsTab');
+const { useWorkspaceStore } = await import('@/stores/workspaceStore');
 
 /** The Environments tab's file rows: how much history each file has, and the way into it. */
 
@@ -212,6 +213,41 @@ describe('EnvironmentsTab linked files', () => {
     await waitFor(() =>
       expect(bridge.$fn('environments.unlinkFile')).toHaveBeenCalledWith('e1', 'f1'),
     );
+  });
+
+  it("names the link button in the app's tooltip, not a native title", async () => {
+    const { user } = renderLinked();
+    await screen.findByText('.env.production', { selector: 'p' });
+    expect(row('.env.production').querySelector('[title]')).toBeNull();
+
+    await user.hover(within(row('.env.production')).getByRole('button', { name: 'Linked file' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Linked file');
+  });
+
+  // Apart from the button's, since Radix holds other tooltips back while jsdom's pointer, which
+  // has no position, still counts as on its way to the first bubble.
+  it("shows the linked file's full path in the app's tooltip", async () => {
+    const { user } = renderLinked();
+    await screen.findByText('.env.production', { selector: 'p' });
+
+    await user.hover(within(row('.env.production')).getByText('apps/api/.env.prod'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      String.raw`C:\work\storefront\apps\api\.env.prod`,
+    );
+  });
+
+  it("opens the linked file in a tab of the project's workspace from the link menu", async () => {
+    const openFile = vi.spyOn(useWorkspaceStore.getState(), 'openFile');
+    const { user } = renderLinked();
+    await screen.findByText('.env.production', { selector: 'p' });
+
+    await user.click(within(row('.env.production')).getByRole('button', { name: 'Linked file' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Open file' }));
+
+    expect(openFile).toHaveBeenCalledWith('p1', String.raw`C:\work\storefront\apps\api\.env.prod`, {
+      pin: true,
+    });
+    openFile.mockRestore();
   });
 
   it('refetches when a linked file changes this project on disk', async () => {

@@ -104,4 +104,10 @@ test('a linked env file follows its project file both ways', async ({}) => {
   await page.reload();
   await expect(row).toContainText('Watching for changes');
   await expect(row).toContainText('1 key');
+
+  // The link menu opens the file itself in the project's workspace.
+  await row.getByRole('button', { name: 'Linked file' }).click();
+  await page.getByRole('menuitem', { name: 'Open file' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/workspace/${projectId}`));
+  await expect(page.getByText('API_URL=https://three.example')).toBeVisible();
 });

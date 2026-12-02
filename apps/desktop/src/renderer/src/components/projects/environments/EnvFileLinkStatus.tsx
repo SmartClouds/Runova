@@ -1,6 +1,7 @@
 import type { EnvFileLinkState, EnvFileLinkSummary } from '@shared/apiTypes';
 import { CircleAlert, Link, Lock, TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 /** What each link state says on a file row. Plain words, never color alone. */
@@ -35,7 +36,7 @@ function StateIcon({ state }: { state: EnvFileLinkState }): React.JSX.Element {
 
 /**
  * The line under a linked env file: which project file it follows, and how that is going. The
- * full path is in the chip's title, since a long one is cut short.
+ * full path is in the chip's tooltip, since a long one is cut short.
  */
 export function EnvFileLinkStatus({
   link,
@@ -57,13 +58,12 @@ export function EnvFileLinkStatus({
         : 'text-muted-foreground';
   return (
     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span
-        title={absolutePath}
-        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-primary"
-      >
-        <Link className="h-3 w-3 shrink-0" />
-        <span className="truncate">{link.path}</span>
-      </span>
+      <SimpleTooltip label={absolutePath}>
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-primary">
+          <Link className="h-3 w-3 shrink-0" />
+          <span className="truncate">{link.path}</span>
+        </span>
+      </SimpleTooltip>
       <span className={cn('inline-flex min-w-0 items-center gap-1.5', tone)}>
         <StateIcon state={link.state} />
         <span className="truncate">{STATE_TEXT[link.state]}</span>

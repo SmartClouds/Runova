@@ -7,6 +7,7 @@ import {
 import type { EnvCredentialSummary, EnvFileSummary, ProjectEnvironment } from '@shared/apiTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ChevronDown,
@@ -43,6 +44,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { EnvCredentialDialog } from './EnvCredentialDialog';
 import { EnvFileDialog } from './EnvFileDialog';
 import { EnvFileHistoryDialog } from './EnvFileHistoryDialog';
@@ -120,13 +122,15 @@ function IconAction({
   );
 }
 
-/** What can be done with a linked file: see it, open it, point the link elsewhere, or drop it. */
+/** What can be done with a linked file: read it, find it, point the link elsewhere, or drop it. */
 function LinkedFileMenu({
+  onOpen,
   onReveal,
   onOpenInEditor,
   onRelink,
   onUnlink,
 }: {
+  onOpen: () => void;
   onReveal: () => void;
   onOpenInEditor: () => void;
   onRelink: () => void;
@@ -134,12 +138,17 @@ function LinkedFileMenu({
 }): React.JSX.Element {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" aria-label="Linked file" title="Linked file">
-          <Link className="h-3.5 w-3.5 text-primary" />
-        </Button>
-      </DropdownMenuTrigger>
+      <SimpleTooltip label="Linked file">
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" aria-label="Linked file">
+            <Link className="h-3.5 w-3.5 text-primary" />
+          </Button>
+        </DropdownMenuTrigger>
+      </SimpleTooltip>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onOpen}>
+          <FileText className="h-3.5 w-3.5" /> Open file
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onReveal}>
           <FolderOpen className="h-3.5 w-3.5" /> Show in folder
         </DropdownMenuItem>
@@ -159,6 +168,7 @@ function LinkedFileMenu({
 }
 
 export function EnvironmentsTab({ project }: { project: Project }): React.JSX.Element {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useProjectUiState<string | null>(
     'environments.selectedId',
@@ -349,6 +359,14 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
       toast.success(`${file.fileName} no longer follows ${file.link?.path ?? 'its file'}.`);
       refresh();
     }, 'Could not unlink that file.');
+  }
+
+  /** Shows the linked file's contents in a file tab of the project's workspace. */
+  function viewLinkedFile(path: string): void {
+    const workspace = useWorkspaceStore.getState();
+    workspace.openProject(project.id);
+    workspace.openFile(project.id, linkedFilePath(project.folderPath, path), { pin: true });
+    navigate(`/workspace/${project.id}`);
   }
 
   function openLinkedFile(path: string, how: 'reveal' | 'editor'): void {
@@ -570,6 +588,7 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
                         {file.link ? (
                           <>
                             <LinkedFileMenu
+                              onOpen={() => viewLinkedFile(file.link?.path ?? '')}
                               onReveal={() => openLinkedFile(file.link?.path ?? '', 'reveal')}
                               onOpenInEditor={() => openLinkedFile(file.link?.path ?? '', 'editor')}
                               onRelink={() =>
