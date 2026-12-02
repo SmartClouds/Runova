@@ -14,6 +14,16 @@ async function tabTo(page: Page, target: Locator, limit = 80) {
   await expect(target).toBeFocused();
 }
 
+/** Opens the focused select's list and chooses the option after the current one. */
+async function chooseNext(page: Page) {
+  const focused = page.locator('option:focus');
+  await page.keyboard.press('ArrowDown');
+  await expect(focused).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(focused).toHaveCount(0);
+}
+
 test.describe('signed out', () => {
   test.use({ storageState: SIGNED_OUT });
 
@@ -67,7 +77,7 @@ test('writes and publishes a news item with the keyboard alone', async ({ page }
   await expect(page.getByLabel('Category')).toHaveValue('tooling');
 
   await tabTo(page, page.getByLabel('Technology to add'));
-  await page.keyboard.press('ArrowDown');
+  await chooseNext(page);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Add technology' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -163,7 +173,7 @@ test('filters the list and answers the conflict dialog with the keyboard alone',
 
   await page.goto('/admin/blog');
   await tabTo(page, page.getByLabel('Status'));
-  await page.keyboard.press('ArrowDown');
+  await chooseNext(page);
   await expect(page.getByLabel('Status')).toHaveValue('draft');
   await expect(page).toHaveURL(/status=draft/);
   await tabTo(page, page.getByRole('link', { name: `${title} by them` }));

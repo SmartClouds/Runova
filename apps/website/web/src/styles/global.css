@@ -389,10 +389,148 @@
   color-scheme: dark;
 }
 
-/* A select's options open in the browser's own list, which takes its colors from here. */
+/* Where a select's options open in the browser's own list (see .app-select), it takes its colors
+   from here. */
 .app-field option {
   background-color: hsl(var(--popover));
   color: hsl(var(--foreground));
+}
+
+/* The list every select on the site opens, drawn like the app's dropdown (desktop
+   ui/combobox.tsx, ui/overlay.ts and .overlay-surface): a frosted panel under the field, soft rows
+   and a green check on the chosen one. It is a customizable select, so it stays a real <select>
+   with its form and screen reader behaviour, and a browser without that keeps its own list.
+   tests/selectList.test.tsx holds the panel's surface to the app's. */
+@supports (appearance: base-select) {
+  .app-select,
+  .app-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .app-select {
+    align-items: center;
+    cursor: pointer;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .app-select:disabled {
+    cursor: not-allowed;
+  }
+
+  .app-select:open {
+    border-color: hsl(var(--primary) / 0.45);
+  }
+
+  /* The app's up and down chevrons. */
+  .app-select::picker-icon {
+    content: "";
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: auto;
+    background-color: hsl(var(--foreground) / 0.5);
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  /* The account panel's select draws its own chevrons, for browsers on either side of this. */
+  .app-field.app-select::picker-icon {
+    display: none;
+  }
+
+  .app-select::picker(select) {
+    /* Under the field like the app's, above it only without room below. */
+    position-try-order: normal;
+    min-width: anchor-size(width);
+    max-height: min(17rem, 40dvh);
+    margin-block: 0.375rem;
+    padding: 0.25rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--foreground) / 0.16) transparent;
+    border: 1px solid hsl(var(--foreground) / 0.1);
+    border-radius: var(--radius-box);
+    background-color: hsl(var(--popover) / 0.8);
+    backdrop-filter: blur(28px) saturate(160%);
+    box-shadow:
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.07),
+      0 2px 6px hsl(0 0% 0% / 0.2),
+      0 24px 64px -16px hsl(0 0% 0% / 0.6);
+    color: hsl(var(--popover-foreground));
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    opacity: 0;
+    transform: translateY(-0.25rem) scale(0.95);
+    transform-origin: top;
+    transition:
+      opacity 200ms var(--ease-exit),
+      transform 200ms var(--ease-exit),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  .app-select:open::picker(select) {
+    opacity: 1;
+    transform: none;
+    transition-timing-function: var(--ease-enter);
+  }
+
+  @starting-style {
+    .app-select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-0.25rem) scale(0.95);
+    }
+  }
+
+  .app-select option {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 0;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--radius-inner);
+    background-color: transparent;
+    color: hsl(var(--popover-foreground));
+    font-weight: 400;
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-enter);
+  }
+
+  .app-select option:hover,
+  .app-select option:focus-visible {
+    background-color: hsl(var(--foreground) / 0.07);
+  }
+
+  /* Inside the row, so the scrolling panel does not clip it. */
+  .app-select option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .app-select option:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The browser hides the check on every row but the chosen one, keeping the text in line. */
+  .app-select option::checkmark {
+    content: "";
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    background-color: hsl(var(--primary));
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  /* The site's reduced motion rule matches elements, not this pseudo-element. */
+  @media (prefers-reduced-motion: reduce) {
+    .app-select::picker(select) {
+      transition: none;
+    }
+  }
 }
 
 /* The quiet light behind the panel, the same green the app's active pill glows with. */

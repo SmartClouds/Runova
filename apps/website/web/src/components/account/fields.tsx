@@ -1,6 +1,7 @@
-import { ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { ChevronsUpDown, Eye, EyeOff } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
 import { cn } from '@/lib/utils';
+import '@/components/ui/open-list';
 
 /**
  * The account panel's form controls, drawn like the app's (desktop `components/ui/input.tsx`,
@@ -40,7 +41,10 @@ export function PasswordInput({ className, ...props }: Omit<ComponentProps<'inpu
   );
 }
 
-/** A select drawn as a field pill, with the app's chevron in place of the native arrow. */
+/**
+ * A select drawn as the app's: a field pill with up and down chevrons, whose open list `app-select`
+ * (global.css) draws like the app's dropdown.
+ */
 export function AppSelect({
   className,
   size = 'default',
@@ -51,15 +55,15 @@ export function AppSelect({
       <select
         className={cn(
           FIELD,
-          'cursor-pointer appearance-none pr-8',
+          'app-select cursor-pointer appearance-none pr-8',
           size === 'sm' && 'h-8 w-auto px-3 pr-8',
           className,
         )}
         {...props}
       />
-      <ChevronDown
+      <ChevronsUpDown
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-50"
       />
     </div>
   );

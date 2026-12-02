@@ -152,6 +152,20 @@ keeps the rounding of the app icon, and the phone frame on the home page keeps a
 rounding (`--phone-radius` in `PhoneShot.astro`), since it draws a device rather than a box.
 `tests/shapes.test.ts` fails on any other radius in `src/`.
 
+### Dropdowns
+
+Every select on the site, in the admin and the account panel, opens a list drawn like the app's
+dropdown (`.app-select` in `global.css`): a frosted panel under the field, the field's width or
+wider, rounded rows that tint under the pointer, a green check on the chosen one and the app's up
+and down chevrons on the field. `NativeSelect` and `AppSelect` carry the class, so a new select
+uses one of the two.
+
+It is a customizable select (`appearance: base-select`), so it stays a real `<select>`: labels,
+forms and screen readers work as before. Chromium browsers and Safari 27 or later draw the list; a
+browser without it (Firefox today) opens its own. From the keyboard, Enter, Space or an arrow opens
+the list, arrows move, Enter chooses and typing picks by name. Escape closes the list alone, even
+inside a dialog (`components/ui/open-list.ts`).
+
 ## Effects
 
 Effects are there to show what the app does, not to decorate. A page has at most one strong effect
