@@ -6,5 +6,5 @@ export const prerender = false;
 ---
 
 <AdminLayout title="Users">
-  <UserList client:only="react" />
+  <UserList selfId={Astro.locals.adminUser?.id} client:only="react" />
 </AdminLayout>

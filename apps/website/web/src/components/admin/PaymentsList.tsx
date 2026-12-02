@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { CircleAlert, CircleCheck, CircleX, Clock, type LucideIcon } from 'lucide-react';
 import { NativeSelect } from '@/components/ui/native-select';
-import { apiRequest, type Problem } from '@/lib/admin/api';
 import {
   type AdminPayment,
   PAYMENT_STATUS_LABELS,
@@ -8,127 +7,171 @@ import {
   PROVIDER_LABELS,
   price,
 } from '@/lib/billing';
-import { Pager } from './Pager';
+import { ErrorSummary } from './ErrorSummary';
+import { Field } from './Field';
+import { type Column, DataGrid } from './grid/DataGrid';
+import { GridFooter } from './grid/GridFooter';
+import { GridToolbar } from './grid/GridToolbar';
+import { StatusBadge, type Tone } from './grid/StatusBadge';
+import { listPath, type Paging, readPaging, useListState, writePaging } from './grid/useListState';
+import { formatTime, useAdminList } from './useAdminList';
 
-interface PaymentPage {
-  items: AdminPayment[];
-  page: number;
-  totalPages: number;
-  totalItems: number;
+const SORTS = [
+  'createdAt',
+  '-createdAt',
+  'amountCents',
+  '-amountCents',
+  'email',
+  '-email',
+] as const;
+
+const BADGES: Record<PaymentStatus, { tone: Tone; icon: LucideIcon }> = {
+  pending: { tone: 'info', icon: Clock },
+  paid: { tone: 'success', icon: CircleCheck },
+  failed: { tone: 'danger', icon: CircleX },
+  expired: { tone: 'neutral', icon: CircleAlert },
+};
+
+const STATUSES = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
+
+interface Filters extends Paging<(typeof SORTS)[number]> {
+  status: PaymentStatus | '';
 }
 
-const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
+function readFilters(search: string): Filters {
+  const query = new URLSearchParams(search);
+  return {
+    status: STATUSES.find((each) => each === query.get('status')) ?? '',
+    ...readPaging(query, SORTS),
+  };
+}
+
+function apiFilters({ status }: Filters): URLSearchParams {
+  const query = new URLSearchParams();
+  if (status) query.set('status', status);
+  return query;
+}
+
+function writeFilters(filters: Filters): URLSearchParams {
+  return writePaging(apiFilters(filters), filters);
+}
+
+const rowKey = (payment: AdminPayment) => payment.id;
+const payer = (payment: AdminPayment) => payment.email ?? `Account ${payment.userId}`;
+
+const COLUMNS: Column<AdminPayment>[] = [
+  {
+    id: 'when',
+    header: 'When',
+    card: 'field',
+    sort: { key: 'createdAt', first: 'desc' },
+    className: 'tabular-nums md:whitespace-nowrap',
+    cell: (payment) => formatTime(payment.createdAt),
+  },
+  {
+    id: 'account',
+    header: 'Account',
+    rowHeader: true,
+    card: 'title',
+    sort: { key: 'email', first: 'asc' },
+    cell: (payment) => (
+      <a
+        href={`/admin/users/${payment.userId}`}
+        className="font-medium transition-colors duration-[120ms] hover:text-primary"
+      >
+        {payer(payment)}
+      </a>
+    ),
+  },
+  {
+    id: 'plan',
+    header: 'Plan',
+    card: 'meta',
+    cell: (payment) =>
+      payment.months === null
+        ? payment.accountTypeName
+        : `${payment.accountTypeName} · ${payment.months} mo`,
+  },
+  { id: 'how', header: 'How', card: 'field', cell: (payment) => PROVIDER_LABELS[payment.provider] },
+  {
+    id: 'amount',
+    header: 'Amount',
+    card: 'meta',
+    align: 'end',
+    sort: { key: 'amountCents', first: 'desc' },
+    className: 'font-mono tabular-nums',
+    cell: (payment) => price(payment.amountCents, payment.currency),
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    card: 'meta',
+    cell: (payment) => (
+      <>
+        <StatusBadge {...BADGES[payment.status]}>
+          {PAYMENT_STATUS_LABELS[payment.status]}
+        </StatusBadge>
+        {payment.providerStatus && payment.providerStatus !== payment.status && (
+          <span className="text-muted-foreground"> ({payment.providerStatus})</span>
+        )}
+      </>
+    ),
+  },
+];
 
 /** Every payment, newest first, for Admins (E53). */
 export default function PaymentsList() {
-  const [status, setStatus] = useState<PaymentStatus | ''>('');
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<PaymentPage | null>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
-
-  const load = useCallback(async () => {
-    const query = new URLSearchParams({ page: String(page), pageSize: '25' });
-    if (status) query.set('status', status);
-    const response = await apiRequest<PaymentPage>(`/payments?${query}`);
-    if (response.ok) setResult(response.value);
-    else setProblem(response.problem);
-  }, [page, status]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [filters, update] = useListState(readFilters, writeFilters);
+  const path = listPath('/payments', apiFilters(filters), filters);
+  const { list, problem, summary, loading } = useAdminList<AdminPayment>(path, (page) =>
+    update({ page }),
+  );
+  const filtered = filters.status !== '';
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <label htmlFor="payment-status" className="grid gap-1.5 text-sm">
-          <span className="font-medium">Status</span>
-          <NativeSelect
-            id="payment-status"
-            className="w-48"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as PaymentStatus | '');
-            }}
-          >
-            <option value="">All</option>
-            {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        {result && <p className="text-muted-foreground text-sm">{result.totalItems} payments</p>}
-      </div>
-      {problem && (
-        <p className="font-medium text-destructive text-sm">{problem.detail || problem.title}</p>
-      )}
-      {result && result.items.length === 0 && (
-        <p className="text-muted-foreground text-sm">No payments yet.</p>
-      )}
-      {result && result.items.length > 0 && (
-        <div className="overflow-x-auto rounded-box border">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-muted/30 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  When
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  Account
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  Plan
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  How
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  Amount
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {result.items.map((payment) => (
-                <tr key={payment.id}>
-                  <td className="whitespace-nowrap px-4 py-2.5">
-                    {DATE.format(new Date(payment.createdAt))}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <a
-                      href={`/admin/users/${payment.userId}`}
-                      className="font-medium text-primary hover:text-primary/80"
-                    >
-                      {payment.email ?? `Account ${payment.userId}`}
-                    </a>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {payment.accountTypeName}
-                    {payment.months !== null && ` · ${payment.months} mo`}
-                  </td>
-                  <td className="px-4 py-2.5">{PROVIDER_LABELS[payment.provider]}</td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                    {price(payment.amountCents, payment.currency)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {PAYMENT_STATUS_LABELS[payment.status]}
-                    {payment.providerStatus && payment.providerStatus !== payment.status && (
-                      <span className="text-muted-foreground"> ({payment.providerStatus})</span>
-                    )}
-                  </td>
-                </tr>
+    <div className="grid grid-cols-1 gap-4">
+      <GridToolbar label="Payments" filtered={filtered} onClear={() => update({ status: '' })}>
+        <Field id="payment-status" label="Status" className="w-56">
+          {(control) => (
+            <NativeSelect
+              {...control}
+              value={filters.status}
+              onChange={(event) => update({ status: event.target.value as PaymentStatus | '' })}
+            >
+              <option value="">All</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {PAYMENT_STATUS_LABELS[status]}
+                </option>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {result && result.totalPages > 1 && (
-        <Pager page={result.page} totalPages={result.totalPages} onPage={setPage} />
+            </NativeSelect>
+          )}
+        </Field>
+      </GridToolbar>
+      <ErrorSummary problem={problem} summaryRef={summary} />
+      <DataGrid
+        caption="Payments"
+        columns={COLUMNS}
+        rows={list?.items ?? null}
+        rowKey={rowKey}
+        loading={loading}
+        empty={filtered ? 'No payments match this status.' : 'No payments yet.'}
+        sort={{
+          value: filters.sort,
+          defaultValue: '-createdAt',
+          onChange: (sort) => update({ sort: sort as Filters['sort'] }),
+        }}
+      />
+      {list && (
+        <GridFooter
+          page={list.page}
+          pageSize={filters.pageSize}
+          count={list.items.length}
+          totalItems={list.totalItems}
+          totalPages={list.totalPages}
+          onPage={(page) => update({ page })}
+          onPageSize={(pageSize) => update({ pageSize })}
+        />
       )}
     </div>
   );

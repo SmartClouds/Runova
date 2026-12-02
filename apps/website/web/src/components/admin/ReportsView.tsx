@@ -16,71 +16,14 @@ import {
   readPeriod,
   versionName,
 } from '@/lib/admin/reports';
+import { ActivityTable } from './ActivityTable';
 import { ErrorSummary } from './ErrorSummary';
 import { Field } from './Field';
-import { formatTime, type ListPage } from './useAdminList';
-
-interface AuditEntry {
-  id: number;
-  at: string;
-  actorKind: 'user' | 'api-client' | 'system';
-  actorId: number | null;
-  action: string;
-  targetType: string;
-  targetId: string;
-}
-
-const ACTIVITY_SIZE = 10;
-
-const ACTION_LABELS: Record<string, string> = {
-  'user.invite': 'Added a user',
-  'user.update': 'Changed a user',
-  'user.delete': 'Deleted a user',
-  'user.password-reset': 'Reset a password',
-  'user.two-factor-reset': 'Reset two-factor',
-  'news.create': 'Wrote a news item',
-  'news.update': 'Edited a news item',
-  'news.archive': 'Archived a news item',
-  'news.publish': 'Published a news item',
-  'post.create': 'Wrote a post',
-  'post.update': 'Edited a post',
-  'post.archive': 'Archived a post',
-  'post.publish': 'Published a post',
-  'media.upload': 'Uploaded media',
-  'media.delete': 'Deleted media',
-  'api-client.create': 'Added an API client',
-  'api-client.update': 'Changed an API client',
-  'api-client.revoke': 'Revoked an API client',
-  'api-client.rotate': 'Rotated an API client key',
-};
+import { formatTime } from './useAdminList';
 
 /** `last 30 days`, for running text. */
 const periodLabel = (days: number) =>
   (PERIOD_LABELS[days as Period] ?? `Last ${days} days`).toLowerCase();
-
-export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;
-
-export function actorLabel(entry: Pick<AuditEntry, 'actorKind' | 'actorId'>): string {
-  if (entry.actorKind === 'system') return 'The site';
-  const who = entry.actorKind === 'api-client' ? 'API client' : 'User';
-  return entry.actorId === null ? who : `${who} ${entry.actorId}`;
-}
-
-/** Where an entry's target can be opened, when the admin has a page for it. */
-function targetHref({ targetType, targetId }: AuditEntry): string | null {
-  switch (targetType) {
-    case 'user':
-      return `/admin/users/${targetId}`;
-    case 'news':
-      return `/admin/news/${targetId}`;
-    case 'post':
-      return `/admin/blog/${targetId}`;
-    case 'api-client':
-      return `/admin/api-clients/${targetId}`;
-    default:
-      return null;
-  }
-}
 
 /** One number with its name, and a line under it; a link when there is a list behind it. */
 function Stat({
@@ -245,17 +188,15 @@ function Breakdown({
 export default function ReportsView() {
   const [period, setPeriod] = useState<Period>(() => readPeriod(window.location.search));
   const [report, setReport] = useState<Report | null>(null);
-  const [activity, setActivity] = useState<AuditEntry[] | null>(null);
+  /** Counts the presses of Refresh, which reads the activity again too. */
+  const [refreshed, setRefreshed] = useState(0);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(true);
   const summary = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (days: Period) => {
     setLoading(true);
-    const [next, entries] = await Promise.all([
-      apiRequest<Report>(`/reports/current?days=${days}`),
-      apiRequest<ListPage<AuditEntry>>(`/audit-entries?page=1&pageSize=${ACTIVITY_SIZE}`),
-    ]);
+    const next = await apiRequest<Report>(`/reports/current?days=${days}`);
     setLoading(false);
     if (!next.ok) {
       setProblem(next.problem);
@@ -263,8 +204,6 @@ export default function ReportsView() {
     }
     setProblem(null);
     setReport(next.value);
-    // The activity is a bonus: the report stands without it.
-    setActivity(entries.ok ? entries.value.items : null);
   }, []);
 
   useEffect(() => {
@@ -316,7 +255,10 @@ export default function ReportsView() {
             type="button"
             variant="outline"
             disabled={loading}
-            onClick={() => void load(period)}
+            onClick={() => {
+              setRefreshed((current) => current + 1);
+              void load(period);
+            }}
           >
             {loading && report ? 'Counting' : 'Refresh'}
           </Button>
@@ -465,67 +407,7 @@ export default function ReportsView() {
             </dl>
           </Section>
 
-          {activity && (
-            <Section id="reports-activity" title="Recent activity">
-              {activity.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Nothing yet.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[36rem] text-left text-sm">
-                    <caption className="sr-only">Recent activity</caption>
-                    <thead className="border-b text-muted-foreground">
-                      <tr>
-                        <th scope="col" className="py-2 pe-4 font-medium">
-                          When
-                        </th>
-                        <th scope="col" className="py-2 pe-4 font-medium">
-                          Who
-                        </th>
-                        <th scope="col" className="py-2 font-medium">
-                          What
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activity.map((entry) => {
-                        const href = targetHref(entry);
-                        const what = `${actionLabel(entry.action)} (${entry.targetId})`;
-                        return (
-                          <tr key={entry.id} className="border-b">
-                            <td className="py-2 pe-4 whitespace-nowrap">{formatTime(entry.at)}</td>
-                            <td className="py-2 pe-4">
-                              {entry.actorKind === 'user' && entry.actorId !== null ? (
-                                <a
-                                  href={`/admin/users/${entry.actorId}`}
-                                  className="transition-colors duration-[120ms] hover:text-primary"
-                                >
-                                  {actorLabel(entry)}
-                                </a>
-                              ) : (
-                                actorLabel(entry)
-                              )}
-                            </td>
-                            <td className="py-2">
-                              {href ? (
-                                <a
-                                  href={href}
-                                  className="transition-colors duration-[120ms] hover:text-primary"
-                                >
-                                  {what}
-                                </a>
-                              ) : (
-                                what
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Section>
-          )}
+          <ActivityTable stamp={refreshed} />
         </>
       )}
     </div>

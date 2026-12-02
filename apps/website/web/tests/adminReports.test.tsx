@@ -3,7 +3,8 @@ import './setup/dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import ReportsView, { actionLabel, actorLabel } from '../src/components/admin/ReportsView';
+import { actionLabel, actorLabel } from '../src/components/admin/ActivityTable';
+import ReportsView from '../src/components/admin/ReportsView';
 import {
   bucketDays,
   type DailyCount,
@@ -307,7 +308,8 @@ describe('ReportsView', () => {
     expect(await screen.findAllByText('No desktop sessions in this period.')).toHaveLength(2);
     expect(screen.getByText('No one yet.')).toBeVisible();
     expect(tile('Latest release')).toBe('None');
-    expect(screen.getByText('Nothing yet.')).toBeVisible();
+    // The activity is read on its own, so it can arrive after the report.
+    expect(await screen.findByText('Nothing yet.')).toBeVisible();
   });
 
   it('lists the recent activity with who did what, linking to both', async () => {

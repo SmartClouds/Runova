@@ -141,22 +141,24 @@ export default function MonitoringNodesBoard() {
       )}
 
       {active.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {active.map((node) => (
-            <li key={node.id}>
-              <NodeCard
-                node={node}
-                now={now}
-                onChanged={(text) => {
-                  setMessage(text);
-                  void load();
-                }}
-                onToken={(token) => setEnrollment({ name: node.name, token })}
-                onProblem={setProblem}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="@container">
+          <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+            {active.map((node) => (
+              <li key={node.id}>
+                <NodeCard
+                  node={node}
+                  now={now}
+                  onChanged={(text) => {
+                    setMessage(text);
+                    void load();
+                  }}
+                  onToken={(token) => setEnrollment({ name: node.name, token })}
+                  onProblem={setProblem}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {revoked.length > 0 && (
@@ -304,7 +306,7 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
           </p>
         )
       ) : (
-        <dl className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Tile label="Monitors" value={String(node.monitors)} />
           <Tile label="Checks/min" value={String(node.checksLastMinute)} />
           <Tile

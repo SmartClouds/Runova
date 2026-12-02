@@ -317,36 +317,38 @@ export default function ApiClientEditor({ id, navigate = goTo }: ApiClientEditor
         </form>
       )}
       {client && (
-        <section className="grid max-w-2xl gap-4" aria-labelledby="api-client-keys">
+        <section className="grid max-w-2xl grid-cols-1 gap-4" aria-labelledby="api-client-keys">
           <h2 id="api-client-keys" className="font-display font-bold text-xl">
             Keys
           </h2>
-          <table className="w-full text-left text-sm">
-            <thead className="border-b text-muted-foreground">
-              <tr>
-                <th scope="col" className="py-2 pe-4 font-medium">
-                  Key id
-                </th>
-                <th scope="col" className="py-2 pe-4 font-medium">
-                  Made
-                </th>
-                <th scope="col" className="py-2 font-medium">
-                  Works until
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {client.keys.map((key) => (
-                <tr key={key.keyId} className="border-b">
-                  <td className="py-3 pe-4 font-mono">{key.keyId}</td>
-                  <td className="py-3 pe-4">{formatTime(key.createdAt)}</td>
-                  <td className="py-3">
-                    {key.expiresAt ? formatTime(key.expiresAt) : 'Current key'}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-2 pe-4 font-medium">
+                    Key id
+                  </th>
+                  <th scope="col" className="py-2 pe-4 font-medium">
+                    Made
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Works until
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {client.keys.map((key) => (
+                  <tr key={key.keyId} className="border-b">
+                    <td className="py-3 pe-4 font-mono">{key.keyId}</td>
+                    <td className="py-3 pe-4">{formatTime(key.createdAt)}</td>
+                    <td className="py-3">
+                      {key.expiresAt ? formatTime(key.expiresAt) : 'Current key'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="text-muted-foreground text-sm">
             Last used {formatTime(client.lastUsedAt, 'never')}.
           </p>

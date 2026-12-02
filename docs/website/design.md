@@ -358,3 +358,24 @@ desktop app rather than the marketing site:
 
 Sign-in, sign-up, the email links and the computer approval use `AuthLayout`: one glass card in the
 middle of the same backdrop, with the logo above it.
+
+## Admin
+
+The staff admin at `/admin` is a tool: Dark, flat surfaces with a 1px border, no shadows except on
+menus and dialogs, no effects.
+
+- **Sidebar.** From 1024px a column on the left holds the pages, with icons, in four groups
+  (Content, Insights, Accounts, System); the footer has the name, "Your account" and Sign out.
+  Below 1024px a top bar opens the same column as a drawer: focus moves into it, the page behind it
+  is inert, and Escape, the backdrop or the close button put it away
+  (`components/admin/shell.ts`).
+- **Grids.** Every list is a grid (`components/admin/grid/`): a search and filters above it, a
+  rounded table with a tinted header, sortable headers with `aria-sort`, a checkbox and a "..." menu
+  a row where there is something to do, and a footer with the range shown, the page size and the
+  pages. Search, filters, order and page live in the address. A status is a pill with an icon and a
+  word, so color is never the only sign.
+- **Phones.** Below 768px each row of a grid is a card, made from the same table with CSS (the ARIA
+  roles are written out so it stays a table). No page scrolls sideways at 320px.
+- **Bulk actions.** Only ones that can be explained in a sentence: disable and enable users,
+  archive news and posts, revoke API clients. Each row gets its own request with the version the
+  list loaded. What takes something away asks first. What failed stays selected, with the reason.

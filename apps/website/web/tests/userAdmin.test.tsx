@@ -7,6 +7,7 @@ import InviteForm from '../src/components/admin/InviteForm';
 import SetPasswordForm from '../src/components/admin/SetPasswordForm';
 import UserEditor from '../src/components/admin/UserEditor';
 import UserList, { filterQuery, readFilters } from '../src/components/admin/UserList';
+import { formatTime } from '../src/components/admin/useAdminList';
 import { isStaffUser, roleOf, userStatus } from '../src/lib/admin/users';
 import { page, SETUP_LINK, STAFF_USER } from './fixtures/admin/staff';
 import { fakeFetch, json, problem } from './helpers/fakeAdminFetch';
@@ -31,6 +32,15 @@ const invited = {
   lastSignInAt: null,
 };
 
+const rowOf = (name: string) => screen.getByRole('link', { name }).closest('tr') as HTMLElement;
+
+/** A row's data cells, without the ones that hold its checkbox and its menu. */
+const cells = (name: string) =>
+  within(rowOf(name))
+    .getAllByRole('cell')
+    .slice(1, -1)
+    .map((cell) => cell.textContent);
+
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=xsrf; path=/';
   window.history.replaceState(null, '', '/admin/users');
@@ -47,13 +57,11 @@ describe('UserList', () => {
 
     const link = await screen.findByRole('link', { name: 'Sam Editor' });
     expect(link).toHaveAttribute('href', '/admin/users/7');
-    const cells = (name: string) =>
-      within(screen.getByRole('link', { name }).closest('tr') as HTMLElement)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent);
-    expect(cells('Ada Admin')).toEqual(['editor@runovahq.com', 'Admin', 'Active', 'On']);
-    expect(cells('New Person')).toEqual(['new@runovahq.com', 'Editor', 'Invited', 'Off']);
-    expect(cells('Old Editor')).toEqual(['editor@runovahq.com', 'Editor', 'Disabled', 'On']);
+    expect(cells('Ada Admin')).toEqual(['Admin', 'Active', 'On', formatTime(admin.lastSignInAt)]);
+    expect(cells('New Person')).toEqual(['Editor', 'Invited', 'Off', 'Never']);
+    expect(cells('Old Editor').slice(0, 3)).toEqual(['Editor', 'Disabled', 'On']);
+    // The row is named by the person, with their email under the name.
+    expect(rowOf('New Person').querySelector('th')).toHaveTextContent('new@runovahq.com');
     expect(screen.getByRole('link', { name: 'Invite a user' })).toHaveAttribute(
       'href',
       '/admin/users/new',
@@ -71,13 +79,8 @@ describe('UserList filters', () => {
     render(<UserList />);
 
     await screen.findByRole('link', { name: 'Ada Account' });
-    const cells = (name: string) =>
-      within(screen.getByRole('link', { name }).closest('tr') as HTMLElement)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent);
-    expect(cells('Ada Account')).toEqual(['ada@example.com', 'Runova account', 'Active', 'Off']);
-    expect(cells('New Account')).toEqual([
-      'ada@example.com',
+    expect(cells('Ada Account').slice(0, 3)).toEqual(['Runova account', 'Active', 'Off']);
+    expect(cells('New Account').slice(0, 3)).toEqual([
       'Runova account',
       'Email not verified',
       'Off',
@@ -163,19 +166,24 @@ describe('UserList filters', () => {
 
 describe('readFilters and filterQuery', () => {
   it('ignore values the list does not offer', () => {
-    expect(readFilters('?role=Owner&disabled=maybe&page=-1&q=%20%20')).toEqual({
-      q: '',
-      kind: 'all',
-      enabled: 'all',
-      page: 1,
-    });
+    expect(
+      readFilters('?role=Owner&disabled=maybe&page=-1&q=%20%20&sort=email&pageSize=1000'),
+    ).toEqual({ q: '', kind: 'all', enabled: 'all', sort: '', page: 1, pageSize: 20 });
   });
 
   it('round-trip every filter, leaving out the defaults', () => {
-    const filters = readFilters('?q=ada&role=Admin&disabled=true&page=4');
-    expect(filters).toEqual({ q: 'ada', kind: 'Admin', enabled: 'disabled', page: 4 });
-    expect(filterQuery(filters).toString()).toBe('q=ada&role=Admin&disabled=true&page=4');
-    expect(filterQuery({ q: '', kind: 'all', enabled: 'all', page: 1 }).toString()).toBe('');
+    const address = 'q=ada&role=Admin&disabled=true&sort=-name&page=4&pageSize=50';
+    const filters = readFilters(`?${address}`);
+    expect(filters).toEqual({
+      q: 'ada',
+      kind: 'Admin',
+      enabled: 'disabled',
+      sort: '-name',
+      page: 4,
+      pageSize: 50,
+    });
+    expect(filterQuery(filters).toString()).toBe(address);
+    expect(filterQuery(readFilters('')).toString()).toBe('');
   });
 });
 

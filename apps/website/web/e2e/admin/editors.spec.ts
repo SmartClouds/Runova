@@ -141,16 +141,14 @@ test('a scheduled news item and post stay off the public pages', async ({ page }
   await expect(
     page
       .getByRole('row', { name: new RegExp(newsTitle) })
-      .getByRole('cell')
-      .first(),
-  ).toHaveText('Scheduled');
+      .getByRole('cell', { name: 'Scheduled', exact: true }),
+  ).toBeVisible();
   await page.goto('/admin/blog?status=scheduled');
   await expect(
     page
       .getByRole('row', { name: new RegExp(postTitle) })
-      .getByRole('cell')
-      .first(),
-  ).toHaveText('Scheduled');
+      .getByRole('cell', { name: 'Scheduled', exact: true }),
+  ).toBeVisible();
 
   await page.goto('/news');
   await expect(page.getByRole('link', { name: newsTitle })).toHaveCount(0);

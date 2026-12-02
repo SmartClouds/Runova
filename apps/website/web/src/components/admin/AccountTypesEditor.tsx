@@ -235,66 +235,68 @@ export default function AccountTypesEditor() {
           {message}
         </p>
       )}
-      <ul className="grid gap-3 md:grid-cols-2">
-        {types.map((type) => (
-          <li
-            key={type.id}
-            className={cn(
-              'grid content-start gap-3 rounded-box border p-5',
-              !type.isActive && 'opacity-70',
-              type.highlight && 'border-primary/50',
-            )}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-semibold text-lg">
-                  {type.name}{' '}
-                  <code className="font-mono text-muted-foreground text-xs">{type.key}</code>
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  {type.isFree
-                    ? 'Free, for every account without a paid type'
-                    : [
-                        type.monthlyPriceCents !== null &&
-                          `${price(type.monthlyPriceCents, type.currency)} a month`,
-                        type.yearlyPriceCents !== null &&
-                          `${price(type.yearlyPriceCents, type.currency)} a year`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || 'No price'}
-                  {!type.isActive && ' · Archived'}
-                </p>
+      <div className="@container">
+        <ul className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+          {types.map((type) => (
+            <li
+              key={type.id}
+              className={cn(
+                'grid content-start gap-3 rounded-box border p-5',
+                !type.isActive && 'opacity-70',
+                type.highlight && 'border-primary/50',
+              )}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-lg">
+                    {type.name}{' '}
+                    <code className="font-mono text-muted-foreground text-xs">{type.key}</code>
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    {type.isFree
+                      ? 'Free, for every account without a paid type'
+                      : [
+                          type.monthlyPriceCents !== null &&
+                            `${price(type.monthlyPriceCents, type.currency)} a month`,
+                          type.yearlyPriceCents !== null &&
+                            `${price(type.yearlyPriceCents, type.currency)} a year`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'No price'}
+                    {!type.isActive && ' · Archived'}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Edit ${type.name}`}
+                  onClick={() => edit(type)}
+                >
+                  <Pencil aria-hidden />
+                  Edit
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={`Edit ${type.name}`}
-                onClick={() => edit(type)}
-              >
-                <Pencil aria-hidden />
-                Edit
-              </Button>
-            </div>
-            <p className="text-sm">
-              {monitorsLabel(type.maxCloudMonitors)}, checked {intervalLabel(type.minIntervalSec)},{' '}
-              {type.historyDays} days of detailed history.
-            </p>
-            {editing?.type?.id === type.id && (
-              <TypeForm
-                editing={editing}
-                errors={errors}
-                saving={saving}
-                onChange={(patch) =>
-                  setEditing({ ...editing, form: { ...editing.form, ...patch } })
-                }
-                onSave={() => void save()}
-                onCancel={() => setEditing(null)}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+              <p className="text-sm">
+                {monitorsLabel(type.maxCloudMonitors)}, checked {intervalLabel(type.minIntervalSec)}
+                , {type.historyDays} days of detailed history.
+              </p>
+              {editing?.type?.id === type.id && (
+                <TypeForm
+                  editing={editing}
+                  errors={errors}
+                  saving={saving}
+                  onChange={(patch) =>
+                    setEditing({ ...editing, form: { ...editing.form, ...patch } })
+                  }
+                  onSave={() => void save()}
+                  onCancel={() => setEditing(null)}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
       {editing && editing.type === null ? (
         <TypeForm
           editing={editing}

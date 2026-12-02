@@ -1,15 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  Archive,
+  CalendarClock,
+  CircleCheck,
+  FilePen,
+  type LucideIcon,
+  SquarePen,
+} from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
-import { apiRequest, type Problem } from '@/lib/admin/api';
+import { apiRequest } from '@/lib/admin/api';
+import { ifMatch } from '@/lib/admin/bulk';
 import type { ItemStatus } from '@/lib/admin/publishing';
 import type { Category, Severity } from '@/lib/news/api';
 import { CATEGORY_LABELS, SEVERITY_LABELS } from '@/lib/news/page';
 import { ErrorSummary } from './ErrorSummary';
 import { Field } from './Field';
-import { Pager } from './Pager';
-
-const PAGE_SIZE = 20;
+import { BulkBar } from './grid/BulkBar';
+import { type Column, DataGrid } from './grid/DataGrid';
+import { GridFooter } from './grid/GridFooter';
+import { GridToolbar } from './grid/GridToolbar';
+import { StatusBadge, type Tone } from './grid/StatusBadge';
+import { type GridAction, useBulkRun } from './grid/useBulkRun';
+import { listPath, type Paging, readPaging, useListState, writePaging } from './grid/useListState';
+import { useSelection } from './grid/useSelection';
+import { formatTime, useAdminList } from './useAdminList';
 
 /** What the list shows: the live items (anything not archived), or one status. */
 type Filter = 'live' | ItemStatus;
@@ -22,14 +36,19 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'archived', label: 'Archived' },
 ];
 
-const STATUS_LABELS: Record<ItemStatus, string> = {
-  draft: 'Draft',
-  scheduled: 'Scheduled',
-  published: 'Published',
-  archived: 'Archived',
+const STATUSES: Record<ItemStatus, { label: string; tone: Tone; icon: LucideIcon }> = {
+  draft: { label: 'Draft', tone: 'neutral', icon: FilePen },
+  scheduled: { label: 'Scheduled', tone: 'info', icon: CalendarClock },
+  published: { label: 'Published', tone: 'success', icon: CircleCheck },
+  archived: { label: 'Archived', tone: 'warning', icon: Archive },
 };
 
-/** The fields of `NewsListItemDto` and `PostListItemDto` the list reads. */
+const SORTS = ['title', '-title', 'publishedAt', '-publishedAt'] as const;
+
+/** The API searches for whole words, in terms of this length. */
+const SEARCH = { min: 2, max: 100 };
+
+/** The fields of `NewsListItemDto` and `PostListItemDto` the list reads, as staff get them. */
 interface ListItem {
   id: number;
   title: string;
@@ -37,182 +56,224 @@ interface ListItem {
   category?: Category;
   severity?: Severity;
   tags: (string | { name: string })[];
-}
-
-interface Page {
-  items: ListItem[];
-  page: number;
-  totalPages: number;
+  status: ItemStatus;
+  version: string;
 }
 
 const KINDS = {
-  news: { resource: '/news', adminPath: '/admin/news', title: 'News', newLabel: 'New news item' },
+  news: {
+    resource: '/news',
+    adminPath: '/admin/news',
+    title: 'News',
+    newLabel: 'New news item',
+    noun: 'news items',
+    searchLabel: 'Search news',
+  },
   posts: {
     resource: '/posts',
     adminPath: '/admin/blog',
     title: 'Blog posts',
     newLabel: 'New post',
+    noun: 'posts',
+    searchLabel: 'Search posts',
   },
 } as const;
 
-const isFilter = (value: string | null): value is Filter =>
-  FILTERS.some((each) => each.value === value);
+type Kind = keyof typeof KINDS;
 
-function readAddress(): { filter: Filter; page: number } {
-  const query = new URLSearchParams(window.location.search);
+interface Filters extends Paging<(typeof SORTS)[number]> {
+  filter: Filter;
+  q: string;
+}
+
+function readFilters(search: string): Filters {
+  const query = new URLSearchParams(search);
   const status = query.get('status');
-  const page = Number(query.get('page'));
+  const q = query.get('q')?.trim() ?? '';
   return {
-    filter: isFilter(status) ? status : 'live',
-    page: Number.isInteger(page) && page > 1 ? page : 1,
+    filter: FILTERS.find((each) => each.value === status)?.value ?? 'live',
+    q: q.length >= SEARCH.min && q.length <= SEARCH.max ? q : '',
+    ...readPaging(query, SORTS),
   };
 }
 
-function writeAddress(filter: Filter, page: number) {
+function writeFilters(filters: Filters): URLSearchParams {
   const query = new URLSearchParams();
-  if (filter !== 'live') query.set('status', filter);
-  if (page > 1) query.set('page', String(page));
-  const search = query.toString();
-  window.history.replaceState(null, '', `${window.location.pathname}${search ? `?${search}` : ''}`);
+  if (filters.filter !== 'live') query.set('status', filters.filter);
+  if (filters.q) query.set('q', filters.q);
+  return writePaging(query, filters);
 }
 
-/**
- * A list item has no status, so with several statuses listed it comes from the time: none is a
- * draft, a future one is scheduled.
- */
-function statusOf(item: ListItem, filter: Filter): ItemStatus {
-  if (filter !== 'live') return filter;
-  if (!item.publishedAt) return 'draft';
-  return new Date(item.publishedAt).getTime() > Date.now() ? 'scheduled' : 'published';
+function apiFilters({ filter, q }: Filters): URLSearchParams {
+  const query = new URLSearchParams();
+  const statuses = filter === 'live' ? ['draft', 'scheduled', 'published'] : [filter];
+  for (const status of statuses) query.append('status', status);
+  if (q) query.set('q', q);
+  return query;
 }
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const rowKey = (item: ListItem) => item.id;
+const rowName = (item: ListItem) => item.title;
+
+const about = ({ category, severity, tags }: ListItem) =>
+  category && severity
+    ? `${CATEGORY_LABELS[category]}, ${SEVERITY_LABELS[severity]}`
+    : tags.map((tag) => (typeof tag === 'string' ? tag : tag.name)).join(', ');
+
+const columnsFor = (kind: Kind): Column<ListItem>[] => [
+  {
+    id: 'title',
+    header: 'Title',
+    rowHeader: true,
+    card: 'title',
+    sort: { key: 'title', first: 'asc' },
+    cell: (item) => (
+      <a
+        className="font-medium transition-colors duration-[120ms] hover:text-primary"
+        href={`${KINDS[kind].adminPath}/${item.id}`}
+      >
+        {item.title}
+      </a>
+    ),
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    card: 'meta',
+    cell: (item) => {
+      const { label, tone, icon } = STATUSES[item.status];
+      return (
+        <StatusBadge tone={tone} icon={icon}>
+          {label}
+        </StatusBadge>
+      );
+    },
+  },
+  { id: 'about', header: kind === 'news' ? 'Category' : 'Tags', card: 'meta', cell: about },
+  {
+    id: 'publish-time',
+    header: 'Publish time',
+    card: 'field',
+    sort: { key: 'publishedAt', first: 'desc' },
+    className: 'tabular-nums md:whitespace-nowrap',
+    cell: (item) =>
+      item.publishedAt ? (
+        <time dateTime={item.publishedAt}>{formatTime(item.publishedAt)}</time>
+      ) : (
+        'Not set'
+      ),
+  },
+];
 
 /** The admin list of news items or posts, by status, a page at a time. */
-export default function ItemList({ kind }: { kind: keyof typeof KINDS }) {
-  const { resource, adminPath, title, newLabel } = KINDS[kind];
-  const [{ filter, page }, setQuery] = useState(readAddress);
-  const [list, setList] = useState<Page | null>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const summary = useRef<HTMLDivElement>(null);
+export default function ItemList({ kind }: { kind: Kind }) {
+  const { resource, adminPath, title, newLabel, noun, searchLabel } = KINDS[kind];
+  const [filters, update] = useListState(readFilters, writeFilters);
+  const path = listPath(resource, apiFilters(filters), filters);
+  const { list, problem, summary, loading, reload } = useAdminList<ListItem>(path, (page) =>
+    update({ page }),
+  );
+  const rows = list?.items ?? null;
+  const selection = useSelection(rows, rowKey, path);
+  const bulk = useBulkRun({ rowKey, rowName, selection, reload, resetKey: path });
 
-  useEffect(() => {
-    let current = true;
-    const query = new URLSearchParams();
-    const statuses = filter === 'live' ? ['draft', 'scheduled', 'published'] : [filter];
-    for (const status of statuses) query.append('status', status);
-    query.set('page', String(page));
-    query.set('pageSize', String(PAGE_SIZE));
-    apiRequest<Page>(`${resource}?${query}`).then((response) => {
-      if (!current) return;
-      if (response.ok) {
-        setList(response.value);
-        setProblem(null);
-      } else {
-        setProblem(response.problem);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [resource, filter, page]);
+  const actions: GridAction<ListItem>[] = [
+    {
+      id: 'archive',
+      label: 'Archive',
+      progress: 'Archiving',
+      done: 'Archived',
+      icon: <Archive aria-hidden="true" />,
+      danger: true,
+      applies: (item) => item.status !== 'archived',
+      run: (item) =>
+        apiRequest(`${resource}/${item.id}`, { method: 'DELETE', ifMatch: ifMatch(item) }),
+      confirm: (items) => ({
+        title:
+          items.length === 1 ? `Archive ${items[0].title}?` : `Archive ${items.length} ${noun}?`,
+        description:
+          items.length === 1
+            ? 'It moves to Archived and is no longer shown on the public site.'
+            : 'They move to Archived and are no longer shown on the public site.',
+      }),
+    },
+  ];
 
-  useEffect(() => {
-    if (problem) summary.current?.focus();
-  }, [problem]);
-
-  const go = (next: { filter: Filter; page: number }) => {
-    setQuery(next);
-    writeAddress(next.filter, next.page);
-  };
+  const filtered = filters.filter !== 'live' || filters.q !== '';
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display font-extrabold text-3xl tracking-tight">{title}</h1>
         <a className={buttonVariants()} href={`${adminPath}/new`}>
           {newLabel}
         </a>
       </div>
-      <Field id={`${kind}-status`} label="Status" className="max-w-xs">
-        {(control) => (
-          <NativeSelect
-            {...control}
-            value={filter}
-            onChange={(event) => go({ filter: event.target.value as Filter, page: 1 })}
-          >
-            {FILTERS.map((each) => (
-              <option key={each.value} value={each.value}>
-                {each.label}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
-      <ErrorSummary problem={problem} summaryRef={summary} />
-      {!list && !problem && <p className="text-muted-foreground">Loading.</p>}
-      {list && list.items.length === 0 && (
-        <p className="text-muted-foreground">Nothing here yet.</p>
-      )}
-      {list && list.items.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-sm">
-            <caption className="sr-only">{title}</caption>
-            <thead className="border-b text-muted-foreground">
-              <tr>
-                <th scope="col" className="py-2 pe-4 font-medium">
-                  Title
-                </th>
-                <th scope="col" className="py-2 pe-4 font-medium">
-                  Status
-                </th>
-                <th scope="col" className="py-2 pe-4 font-medium">
-                  {kind === 'news' ? 'Category' : 'Tags'}
-                </th>
-                <th scope="col" className="py-2 font-medium">
-                  Publish time
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.items.map((item) => (
-                <tr key={item.id} className="border-b">
-                  <th scope="row" className="py-3 pe-4 font-medium">
-                    <a
-                      className="transition-colors duration-[120ms] hover:text-primary"
-                      href={`${adminPath}/${item.id}`}
-                    >
-                      {item.title}
-                    </a>
-                  </th>
-                  <td className="py-3 pe-4">{STATUS_LABELS[statusOf(item, filter)]}</td>
-                  <td className="py-3 pe-4">
-                    {item.category && item.severity
-                      ? `${CATEGORY_LABELS[item.category]}, ${SEVERITY_LABELS[item.severity]}`
-                      : item.tags
-                          .map((tag) => (typeof tag === 'string' ? tag : tag.name))
-                          .join(', ')}
-                  </td>
-                  <td className="py-3">
-                    {item.publishedAt ? (
-                      <time dateTime={item.publishedAt}>
-                        {dateTime.format(new Date(item.publishedAt))}
-                      </time>
-                    ) : (
-                      'Not set'
-                    )}
-                  </td>
-                </tr>
+      <GridToolbar
+        label={title}
+        search={{
+          id: `${kind}-q`,
+          label: searchLabel,
+          value: filters.q,
+          onChange: (q) => update({ q }),
+          minLength: SEARCH.min,
+          maxLength: SEARCH.max,
+          hint: 'Whole words, at least 2 characters.',
+        }}
+        filtered={filtered}
+        onClear={() => update({ q: '', filter: 'live' })}
+      >
+        <Field id={`${kind}-status`} label="Status" className="w-72 max-w-full">
+          {(control) => (
+            <NativeSelect
+              {...control}
+              value={filters.filter}
+              onChange={(event) => update({ filter: event.target.value as Filter })}
+            >
+              {FILTERS.map((each) => (
+                <option key={each.value} value={each.value}>
+                  {each.label}
+                </option>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </NativeSelect>
+          )}
+        </Field>
+      </GridToolbar>
+      <ErrorSummary problem={problem} summaryRef={summary} />
+      <BulkBar selection={selection} actions={actions} bulk={bulk} />
+      <DataGrid
+        caption={title}
+        columns={columnsFor(kind)}
+        rows={rows}
+        rowKey={rowKey}
+        rowName={rowName}
+        loading={loading}
+        empty={filtered ? 'Nothing matches these filters.' : 'Nothing here yet.'}
+        sort={{
+          value: filters.sort,
+          defaultValue: '-publishedAt',
+          onChange: (sort) => update({ sort: sort as Filters['sort'] }),
+        }}
+        selection={selection}
+        rowActions={(item) => [
+          {
+            id: 'edit',
+            label: 'Edit',
+            icon: <SquarePen aria-hidden="true" />,
+            href: `${adminPath}/${item.id}`,
+          },
+          ...bulk.rowActions(item, actions),
+        ]}
+      />
       {list && (
-        <Pager
+        <GridFooter
           page={list.page}
+          pageSize={filters.pageSize}
+          count={list.items.length}
+          totalItems={list.totalItems}
           totalPages={list.totalPages}
-          onPage={(next) => go({ filter, page: next })}
+          onPage={(page) => update({ page })}
+          onPageSize={(pageSize) => update({ pageSize })}
         />
       )}
     </div>

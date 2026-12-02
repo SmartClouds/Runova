@@ -11,11 +11,18 @@ const LIVE = 'status=draft&status=scheduled&status=published';
 const page = (items: unknown[], at = 1, totalPages = 1) =>
   json({ items, page: at, pageSize: 20, totalItems: items.length, totalPages });
 
-const draft = { ...NEWS_ITEM, id: 43, title: 'A draft about Node.js', publishedAt: null };
+const draft = {
+  ...NEWS_ITEM,
+  id: 43,
+  title: 'A draft about Node.js',
+  status: 'draft',
+  publishedAt: null,
+};
 const scheduled = {
   ...NEWS_ITEM,
   id: 44,
   title: 'Node.js 26 goes LTS next week',
+  status: 'scheduled',
   publishedAt: '2099-01-01T08:00:00.000Z',
 };
 
@@ -33,7 +40,8 @@ describe('ItemList for news', () => {
     const link = await screen.findByRole('link', { name: NEWS_ITEM.title });
     expect(link).toHaveAttribute('href', '/admin/news/42');
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
+    // The first cell holds the checkbox.
+    expect(rows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual([
       'Draft',
       'Scheduled',
       'Published',
@@ -46,7 +54,7 @@ describe('ItemList for news', () => {
   });
 
   it('filters by status and keeps the filter in the address', async () => {
-    const archived = { ...NEWS_ITEM, id: 40, title: 'An old advisory' };
+    const archived = { ...NEWS_ITEM, id: 40, title: 'An old advisory', status: 'archived' };
     const api = fakeFetch({
       [`GET /api/v1/news?${LIVE}&page=1&pageSize=20`]: page([NEWS_ITEM]),
       'GET /api/v1/news?status=archived&page=1&pageSize=20': page([archived]),
