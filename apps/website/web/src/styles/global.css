@@ -157,6 +157,14 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+
+  /* <main> has tabindex="-1" only so the skip link can move focus into it. A click on the page
+     focuses it as well, and a key press after that (Ctrl, Shift) makes the browser count the focus
+     as keyboard focus, which drew the ring around the whole page. The skip link's target needs no
+     ring: the next Tab still lands on the first control inside it. */
+  main[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
 }
 
 /* Links are never underlined (design.md, Layout and surfaces). A link in running text is primary
