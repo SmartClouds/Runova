@@ -1,3 +1,16 @@
+import {
+  Ban,
+  Clock,
+  KeyRound,
+  MapPin,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Server,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertDialog,
@@ -101,6 +114,7 @@ export default function MonitoringNodesBoard() {
           <p className="text-muted-foreground text-sm">Loading the nodes…</p>
         )}
         <Button type="button" onClick={() => setAdding(true)}>
+          <Plus aria-hidden />
           Add node
         </Button>
       </div>
@@ -267,17 +281,27 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
             {node.status !== 'pending' && <> · seen {ago(node.lastSeenAt, now)}</>}
           </p>
         </div>
-        <span className="rounded-full bg-muted/40 px-2.5 py-1 font-mono text-xs">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-muted/30 px-2.5 py-1 font-mono text-muted-foreground text-xs">
+          <MapPin aria-hidden className="size-3.5" />
+          <span className="sr-only">Region: </span>
           {node.region}
         </span>
       </header>
 
       {node.status === 'pending' ? (
-        <p className="rounded-inner bg-muted/20 p-3 text-sm">
-          {node.enrollmentTokenExpiresAt
-            ? `Its token works ${until(node.enrollmentTokenExpiresAt, now)}. Start the node with it.`
-            : 'Its token ran out. Make a new one to enroll it.'}
-        </p>
+        node.enrollmentTokenExpiresAt ? (
+          <p className="flex items-start gap-2.5 rounded-inner border bg-muted/20 p-3 text-sm">
+            <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span>
+              Its token works {until(node.enrollmentTokenExpiresAt, now)}. Start the node with it.
+            </span>
+          </p>
+        ) : (
+          <p className="flex items-start gap-2.5 rounded-inner border border-warning/30 bg-warning/10 p-3 text-sm">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            <span>Its token ran out. Make a new one to enroll it.</span>
+          </p>
+        )
       ) : (
         <dl className="grid grid-cols-3 gap-2">
           <Tile label="Monitors" value={String(node.monitors)} />
@@ -297,7 +321,8 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
         </dl>
       )}
 
-      <p className="text-muted-foreground text-xs">
+      <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
+        <Server aria-hidden className="size-3.5 shrink-0" />
         {[
           node.softwareVersion && `v${node.softwareVersion}`,
           node.remoteAddress,
@@ -322,8 +347,9 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
           }}
         />
       ) : (
-        <div className="mt-auto flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
           <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil aria-hidden />
             Edit <span className="sr-only">{node.name}</span>
           </Button>
           {node.status === 'online' && (
@@ -340,12 +366,16 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
                 )
               }
             >
+              {node.draining ? <Play aria-hidden /> : <Pause aria-hidden />}
               {node.draining ? 'Undrain' : 'Drain'} <span className="sr-only">{node.name}</span>
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" onClick={() => void newToken()}>
+            <KeyRound aria-hidden />
             New token <span className="sr-only">for {node.name}</span>
           </Button>
+          {/* The action that can not be undone sits apart, at the far end. */}
+          <span className="ml-auto" />
           {node.status === 'pending' ? (
             <RemoveButton
               node={node}
@@ -354,6 +384,10 @@ function NodeCard({ node, now, onChanged, onToken, onProblem }: NodeCardProps) {
             />
           ) : (
             <ConfirmButton
+              size="sm"
+              danger
+              icon={<Ban aria-hidden />}
+              shortLabel="Revoke"
               label={`Revoke ${node.name}`}
               title={`Revoke ${node.name}?`}
               description="Its stream closes at once, its certificates are refused from now on and its monitors move to the other nodes. A revoked node can not come back: add a new one instead."
@@ -397,6 +431,10 @@ function RemoveButton({
   };
   return (
     <ConfirmButton
+      size="sm"
+      danger
+      icon={<Trash2 aria-hidden />}
+      shortLabel="Remove"
       label={`Remove ${node.name}`}
       title={`Remove ${node.name}?`}
       description="It is taken off this list for good."

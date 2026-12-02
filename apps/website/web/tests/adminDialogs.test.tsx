@@ -128,4 +128,42 @@ describe('ConfirmButton', () => {
 
     expect(screen.getByRole('alertdialog')).toContainElement(screen.getByLabelText('Overlap'));
   });
+
+  it('can show a short label with an icon while keeping the full name for screen readers', () => {
+    render(
+      <ConfirmButton
+        size="sm"
+        danger
+        icon={<svg data-testid="icon" />}
+        shortLabel="Remove"
+        label="Remove eu-1"
+        title="Remove eu-1?"
+        description="It is taken off this list for good."
+        confirmLabel="Remove"
+        onConfirm={() => {}}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Remove eu-1' });
+    expect(button).toContainElement(screen.getByTestId('icon'));
+    expect(button.getAttribute('aria-label')).toBeNull();
+    expect(button.querySelector('.sr-only')).toHaveTextContent('eu-1');
+    expect(button.className).toContain('h-8');
+    expect(button.className).toContain('text-destructive');
+  });
+
+  it('names the button with the full label when the short one is not its start', () => {
+    render(
+      <ConfirmButton
+        shortLabel="Delete"
+        label="Remove eu-1"
+        title="Remove eu-1?"
+        description="Gone for good."
+        confirmLabel="Remove"
+        onConfirm={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Remove eu-1' })).toHaveTextContent('Delete');
+  });
 });
