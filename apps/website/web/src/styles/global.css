@@ -396,6 +396,87 @@
   color: hsl(var(--foreground));
 }
 
+/* The site's one checkbox, drawn like the app's (desktop ui/checkbox.tsx): a soft square that
+   fills with green, glows and pops in a dark tick, or a dash when only some are picked. It stays a
+   real checkbox input, so labels, forms and screen readers work as before, in islands
+   (components/ui/checkbox.tsx) and in Astro markup alike. In the components layer so a utility can
+   still place it. tests/checkbox.test.ts holds it to the app's and keeps every checkbox on it. */
+@layer components {
+  .checkbox {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    border: 1.5px solid hsl(var(--foreground) / 0.3);
+    border-radius: calc(var(--radius) - 5px);
+    background-color: hsl(var(--foreground) / 0.05);
+    cursor: pointer;
+    transition:
+      background-color 150ms var(--ease-enter),
+      border-color 150ms var(--ease-enter),
+      box-shadow 150ms var(--ease-enter);
+  }
+
+  /* The app's tick, a thin stroke with round ends. */
+  .checkbox::after {
+    content: "";
+    width: 0.75rem;
+    height: 0.75rem;
+    background-color: hsl(var(--primary-foreground));
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.3 5.8 9.9 10.8 4.4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    opacity: 0;
+    transform: scale(0.5);
+    transition:
+      opacity 150ms var(--ease-enter),
+      transform 150ms var(--ease-enter);
+  }
+
+  /* :where keeps the hover weaker than the states below. A label around the box counts too. */
+  .checkbox:where(:hover:not(:disabled)),
+  :where(label:hover) > .checkbox:where(:not(:disabled)) {
+    border-color: hsl(var(--foreground) / 0.5);
+  }
+
+  .checkbox:checked,
+  .checkbox:indeterminate {
+    border-color: hsl(var(--primary));
+    background-color: hsl(var(--primary));
+    box-shadow: 0 0 10px -2px hsl(var(--primary) / 0.7);
+  }
+
+  .checkbox:checked::after,
+  .checkbox:indeterminate::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  .checkbox:indeterminate::after {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M3.5 7h7'/%3E%3C/svg%3E");
+  }
+
+  .checkbox:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  /* Windows high contrast throws away the fill and the glow, so the browser's own box shows. */
+  @media (forced-colors: active) {
+    .checkbox {
+      appearance: auto;
+    }
+
+    .checkbox::after {
+      content: none;
+    }
+  }
+}
+
 /* The list every select on the site opens, drawn like the app's dropdown (desktop
    ui/combobox.tsx, ui/overlay.ts and .overlay-surface): a frosted panel under the field, soft rows
    and a green check on the chosen one. It is a customizable select, so it stays a real <select>

@@ -1,6 +1,7 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: phones restyle the table with CSS, and some browsers then drop its meaning unless the roles are written out.
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { type RowAction, RowMenu } from './RowMenu';
@@ -62,8 +63,6 @@ interface DataGridProps<T> {
   rowActions?: (row: T) => RowAction[];
 }
 
-const CHECKBOX = 'size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed';
-
 const CARD: Record<Column<unknown>['card'], string> = {
   title: 'max-md:order-1 max-md:min-w-0 max-md:basis-full',
   meta: 'max-md:order-2',
@@ -78,13 +77,7 @@ function SelectPage<T>({ selection }: { selection: Selection<T> }) {
   }, [selection.all]);
   return (
     <label className="flex items-center gap-2">
-      <input
-        ref={box}
-        type="checkbox"
-        className={CHECKBOX}
-        checked={selection.all === 'all'}
-        onChange={selection.togglePage}
-      />
+      <Checkbox ref={box} checked={selection.all === 'all'} onChange={selection.togglePage} />
       <span className="sr-only max-md:not-sr-only">Select all on this page</span>
     </label>
   );
@@ -240,9 +233,7 @@ export function DataGrid<T>({
                       role="cell"
                       className="w-10 px-3 py-2.5 max-md:absolute max-md:top-3.5 max-md:left-4 max-md:w-auto max-md:p-0"
                     >
-                      <input
-                        type="checkbox"
-                        className={CHECKBOX}
+                      <Checkbox
                         aria-label={`Select ${rowName(row)}`}
                         aria-describedby={reason ? `${reasonId}-${rowKey(row)}` : undefined}
                         checked={selected}

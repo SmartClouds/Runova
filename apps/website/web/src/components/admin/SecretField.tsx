@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Field } from './Field';
 
@@ -69,12 +70,7 @@ export function Switch({
 }) {
   return (
     <label className="flex items-center gap-2 font-medium text-sm">
-      <input
-        type="checkbox"
-        className="size-4 accent-primary"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+      <Checkbox checked={checked} onChange={(event) => onChange(event.target.checked)} />
       {children}
     </label>
   );

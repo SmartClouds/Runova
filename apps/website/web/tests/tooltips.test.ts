@@ -22,6 +22,7 @@ const FORWARDING = new Set([
   'AppInput',
   'AppRadio',
   'Button',
+  'Checkbox',
   'Input',
   'Label',
   'NativeSelect',

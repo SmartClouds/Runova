@@ -147,10 +147,22 @@ Every button and box on the site has one of three shapes, set in `global.css`:
 | Box | `rounded-box` / `--radius-box` (1rem) | Cards, panels, the header menu surface and the phone sheet, the download menu, dialogs, code blocks, callouts, screenshot frames and the hero workspace window |
 | Inner | `rounded-inner` / `--radius-inner` (0.625rem) | Anything inside a box (menu rows, icon tiles, images in a card, the panes of the hero workspace) and form fields |
 
-Text keeps its own small radius (inline code chips, the focus outline of a link), the favicon
-keeps the rounding of the app icon, and the phone frame on the home page keeps a phone's own
-rounding (`--phone-radius` in `PhoneShot.astro`), since it draws a device rather than a box.
-`tests/shapes.test.ts` fails on any other radius in `src/`.
+Text keeps its own small radius (inline code chips, the focus outline of a link), the checkbox
+keeps the app's 5px (see Checkboxes), the favicon keeps the rounding of the app icon, and the
+phone frame on the home page keeps a phone's own rounding (`--phone-radius` in `PhoneShot.astro`),
+since it draws a device rather than a box. `tests/shapes.test.ts` fails on any other radius in
+`src/`.
+
+### Checkboxes
+
+Every checkbox on the site (news filter chips, the account panel, the admin forms and grids) is
+drawn like the app's (`.checkbox` in `global.css`): an 18px soft square with 5px corners and a
+faint wash, a brighter edge under the pointer (the box or its label), and when checked a green
+fill, a soft green glow and a dark tick that pops in. A grid's "select all" shows a dash when only
+some rows are picked. Disabled boxes are dimmed, focus is the usual ring, and in forced colors the
+browser's own box shows. It stays a real checkbox input: React uses `Checkbox`
+(`components/ui/checkbox.tsx`), Astro markup puts the `checkbox` class on its input.
+`tests/checkbox.test.tsx` holds it to the app's and fails on a checkbox drawn any other way.
 
 ### Dropdowns
 
