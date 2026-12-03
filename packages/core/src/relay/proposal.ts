@@ -6,6 +6,7 @@ import {
   renderHandoff,
   taskFileName,
 } from './format.js';
+import { extractJson, idList, looseChoice, PRIORITY_ALIASES, SIZE_ALIASES } from './loose.js';
 import {
   renderTaskFile,
   setBodySection,
@@ -24,14 +25,6 @@ import {
   renderPlanFile,
 } from './plan.js';
 import { RELAY_PRIORITIES, RELAY_SIZES, type RelayTask } from './types.js';
-
-const idList = z
-  .union([z.array(z.string()), z.string()])
-  .transform((value) =>
-    (Array.isArray(value) ? value : value.split(','))
-      .map((item) => item.trim().toUpperCase())
-      .filter(Boolean),
-  );
 
 const tokens = z
   .union([z.number(), z.string(), z.null()])
@@ -57,29 +50,8 @@ const proposalHandoff = z.object({
   next: handoffText,
 });
 
-/**
- * A choice a planner may spell loosely (`P1`, `High`): lower-cased and matched, and dropped when it
- * is none of them, so one odd value never sinks the whole plan.
- */
-function looseChoice<T extends string>(allowed: readonly T[], aliases: Record<string, T> = {}) {
-  return z
-    .unknown()
-    .transform((value): T | undefined => {
-      if (typeof value !== 'string' && typeof value !== 'number') return undefined;
-      const word = String(value).trim().toLowerCase();
-      if ((allowed as readonly string[]).includes(word)) return word as T;
-      return aliases[word];
-    })
-    .optional();
-}
-
-const priority = looseChoice(RELAY_PRIORITIES, {
-  critical: 'p0',
-  high: 'p1',
-  medium: 'p2',
-  low: 'p3',
-});
-const size = looseChoice(RELAY_SIZES, { small: 's', medium: 'm', large: 'l' });
+const priority = looseChoice(RELAY_PRIORITIES, PRIORITY_ALIASES);
+const size = looseChoice(RELAY_SIZES, SIZE_ALIASES);
 const level = looseChoice(RELAY_LEVELS, { med: 'medium' });
 
 const taskFields = {
@@ -187,15 +159,6 @@ export interface RelayProposal {
   change: ProposalChange[];
   split: ProposalSplit[];
   remove: ProposalRemoval[];
-}
-
-/** The JSON object in a planner's answer, which may come wrapped in a fence or a sentence. */
-function extractJson(answer: string): string | null {
-  const fenced = /```(?:json)?\s*\n([\s\S]*?)```/i.exec(answer)?.[1];
-  const source = fenced ?? answer;
-  const start = source.indexOf('{');
-  const end = source.lastIndexOf('}');
-  return start !== -1 && end > start ? source.slice(start, end + 1) : null;
 }
 
 export function parsePlanProposal(

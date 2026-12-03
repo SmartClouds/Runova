@@ -63,6 +63,8 @@ Above the columns you can switch views:
 
 **New task** adds a task with the next free id. When a workaround's fix is out, or its revisit date has passed, it shows **Ready to revisit** or **Due for a look**, and **Fix with AI** adds a task that takes it out.
 
+You don't have to fill in a task field by field. At the top of **New task** (and **Edit**), write what you want in **Describe the task**, in any language, or click **Dictate** to say it, then click **Fill with AI** (or press `Ctrl+Enter`). The AI fills in the title, priority, size, milestone, labels, dependencies, due date and the spec in English. It only picks milestones, tasks and agents the board already has. On a task that exists it changes only what you asked for, so "make it high priority and add a test for the empty state" leaves the rest alone. Nothing is saved until you click **Add task** or **Save**, so check the fields first. **Stop** cancels a fill that is taking too long. The AI is whatever Prompt Builder writes with: your AI provider, or your default AI CLI (see [What Generate Prompt does](prompt-builder.md#what-generate-prompt-does)). It reads your request and the board, not the project's files.
+
 ## How a task finishes
 
 Every session updates `docs/tasks/handoffs/T001.md` (for task T001) with these sections: Purpose, Done so far, Decisions, Tests run (the commands it ran and what they reported), Workarounds, Tried and rejected, Open questions, and Next step. At the top it says the outcome:
