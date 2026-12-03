@@ -17,7 +17,8 @@ internal sealed record CertificateRenewalOptions(bool RunInBackground = true);
 /// until the window moves, and renews once that moment has passed. A CA without ARI gets the
 /// usual rule: two thirds into the certificate's lifetime. A failed renewal waits longer each time
 /// (see <see cref="CertificateService"/>), raises an alert, and is tried again. While the
-/// Cloudflare Tunnel is on a pass does nothing but clear the renewal alerts: Cloudflare serves
+/// Cloudflare Tunnel is on a pass does nothing but clear the certificate alerts (renewal failures
+/// and failed issue or renew jobs): Cloudflare serves
 /// HTTPS then, so the certificates wait, and the first pass after the tunnel is off catches up.
 /// </summary>
 internal sealed partial class CertificateRenewals(

@@ -187,11 +187,17 @@ internal sealed partial class CertificateService(
     }
 
     /// <summary>
-    /// Clears the renewal alerts of every Let's Encrypt certificate. The renewal service calls it
-    /// while the Cloudflare Tunnel is on, since nothing renews then and nothing needs to.
+    /// Clears the renewal alerts of every Let's Encrypt certificate, and the failed-job alerts of
+    /// issuing and renewing. The renewal service calls it while the Cloudflare Tunnel is on, since
+    /// nothing renews then and nothing needs to. A failed-job alert only clears when a later job of
+    /// its kind succeeds, and no certificate job can run through the tunnel, so without this an
+    /// issue that failed before the tunnel went on would stay open for good.
     /// </summary>
     public async Task ResolveRenewalAlertsAsync(CancellationToken cancellationToken)
     {
+        await alerts.ResolveAsync(AlertKind.JobFailed, JobEngine.KindName(JobKind.CertificateIssue), cancellationToken);
+        await alerts.ResolveAsync(AlertKind.JobFailed, JobEngine.KindName(JobKind.CertificateRenew), cancellationToken);
+
         List<string> siteIds;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {

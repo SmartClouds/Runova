@@ -317,6 +317,28 @@ public sealed class CertificateServiceTests
     }
 
     [Fact]
+    public async Task A_certificate_job_that_failed_before_the_tunnel_went_on_stops_alerting_once_it_is_on()
+    {
+        await using var ca = await StartAsync();
+        var failed = await IssueAsync(ca, new CertificateIssueRequest("blog"));
+        Assert.Equal(JobState.Failed, failed.State);
+        var alerts = ca.Harness.Services.GetRequiredService<AlertCenter>();
+        await alerts.RaiseAsync(AlertKind.JobFailed, JobEngine.KindName(JobKind.CertificateRenew), AlertSeverity.Warning, "Renew the certificate of blog failed.", Cancel);
+        await alerts.RaiseAsync(AlertKind.JobFailed, JobEngine.KindName(JobKind.ImagePull), AlertSeverity.Warning, "Pull an image failed.", Cancel);
+        Assert.Contains(await alerts.OpenAsync(AlertKind.JobFailed, Cancel), alert => alert.Resource == JobEngine.KindName(JobKind.CertificateIssue));
+
+        // With the tunnel off a pass leaves them: the next issue or renewal can still clear them.
+        await ca.Renewals.RunOnceAsync(Cancel);
+        Assert.Equal(3, (await alerts.OpenAsync(AlertKind.JobFailed, Cancel)).Length);
+
+        await ca.SetTunnelAsync(on: true);
+        await ca.Renewals.RunOnceAsync(Cancel);
+
+        var open = Assert.Single(await alerts.OpenAsync(AlertKind.JobFailed, Cancel));
+        Assert.Equal(JobEngine.KindName(JobKind.ImagePull), open.Resource);
+    }
+
+    [Fact]
     public async Task Without_ari_renewal_is_planned_two_thirds_into_the_lifetime()
     {
         await using var ca = await StartAsync();
