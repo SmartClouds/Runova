@@ -334,6 +334,12 @@ test.describe('home page download button', () => {
     await expect(header).not.toHaveAttribute('data-clear', '');
   });
 
+  test('keeps the header solid when the page opens further down', async ({ page }) => {
+    // The header starts clear and only reads the scroll position after the first frame.
+    await page.goto('/#download');
+    await expect(page.locator('body > header')).not.toHaveAttribute('data-clear', '');
+  });
+
   test('keeps the open menu above the rest of the call to action on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');

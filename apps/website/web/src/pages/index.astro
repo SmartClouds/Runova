@@ -354,7 +354,14 @@ const sectionTitle = 'font-bold text-[clamp(1.85rem,4.2vw,3rem)] tracking-[-0.03
   // At the top of the page the header is see-through, so the light shows behind it.
   if (header) {
     const clear = () => header.toggleAttribute('data-clear', scrollY < 8);
-    clear();
+    // Reading scrollY lays the page out. This script runs before the first frame, so reading it
+    // here forced the whole first layout inside the script, and Lighthouse counted that as one
+    // long task after the first paint (most of the home page's blocking time on CI). The page
+    // almost always opens at the top, so the header starts clear, and the real position is read
+    // once the first frame is drawn and the layout is already done. A page that opens further down
+    // (an anchor, a restored scroll) is put right then, or by its scroll event.
+    header.setAttribute('data-clear', '');
+    requestAnimationFrame(() => setTimeout(clear));
     addEventListener('scroll', clear, { passive: true });
   }
 </script>
