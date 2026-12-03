@@ -7,6 +7,9 @@ import { type McpRepositoryIndex, McpRepositoryIndexSchema } from './types.js';
  * the default marketplace listing works offline and never needs a network fetch. Entries
  * without a parsed `command`/`url` had no machine-readable install instructions on the
  * source page; they're still listed for discovery, but need manual setup.
+ *
+ * The `.NET & Blazor` entries at the end are not from Bowora. They were added by hand after
+ * checking each endpoint answers an MCP `initialize` (2026-12-03).
  */
 export const BOWORA_MCP_REPOSITORY_ID = 'bowora-directory';
 
@@ -867,6 +870,25 @@ export const bundledMcpDirectory: McpRepositoryIndex = McpRepositoryIndexSchema.
         transport: 'stdio',
         command: 'npx',
         args: ['-y', '@stripe/mcp', '--tools=all'],
+      },
+    },
+    {
+      id: 'microsoft-learn',
+      name: 'Microsoft Learn',
+      description:
+        'Searches and reads the official Microsoft Learn docs, .NET and Azure included, and finds code samples, so agents work from current documentation. Free, with no sign-in.',
+      category: '.NET & Blazor',
+      tags: ['Developer Tools', '.NET & Blazor', 'Research & Knowledge'],
+      author: 'microsoft',
+      version: 'latest',
+      official: true,
+      popularity: 2030,
+      websiteUrl: 'https://learn.microsoft.com/training/support/mcp',
+      repositoryUrl: 'https://github.com/MicrosoftDocs/mcp',
+      requiredEnv: [],
+      config: {
+        transport: 'http',
+        url: 'https://learn.microsoft.com/api/mcp',
       },
     },
   ],

@@ -115,6 +115,16 @@ describe('bundledMcpDirectory', () => {
     }
   });
 
+  it('offers Microsoft Learn as a one-click remote install', () => {
+    const learn = servers.find((server) => server.id === 'microsoft-learn');
+    expect(learn?.official).toBe(true);
+    expect(learn?.requiredEnv).toEqual([]);
+    expect(learn?.config).toMatchObject({
+      transport: 'http',
+      url: 'https://learn.microsoft.com/api/mcp',
+    });
+  });
+
   it('never both spawns a command and points at a URL', () => {
     for (const server of servers) {
       const both = Boolean(server.config.command) && Boolean(server.config.url);

@@ -340,6 +340,18 @@ describe('installing a server into a project', () => {
     });
   });
 
+  it('installs a remote server straight from the built-in directory', async () => {
+    await invoke(IPC.mcp.install, {
+      projectId: PROJECT_ID,
+      repositoryId: bundledMcpRepository.id,
+      serverId: 'microsoft-learn',
+    });
+    expect(mcpJson().mcpServers?.['microsoft-learn']).toEqual({
+      type: 'http',
+      url: 'https://learn.microsoft.com/api/mcp',
+    });
+  });
+
   it('refuses an unknown project, repository or server', async () => {
     const repo = await addLocalRepository();
     await expect(
