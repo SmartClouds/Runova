@@ -118,6 +118,7 @@ internal static class SessionEndpoints
 
     private static async Task<NoContent> SignOutAsync(SignInManager<AppUser> signIn, UserManager<AppUser> users, ActivityLog activity, AppDbContext db, HttpContext http)
     {
+        var bearer = AntiforgeryCheck.IsBearer(http.User);
         if (await users.GetUserAsync(http.User) is { } user)
         {
             activity.Add(user.Id, ActivityActions.SignOut);
@@ -129,8 +130,14 @@ internal static class SessionEndpoints
 
         // The antiforgery token belongs to a user, so the signed-in one is replaced by one for
         // nobody. Left as it was, every form a signed-out page sends (register, sign in) answers 400.
-        http.User = new ClaimsPrincipal(new ClaimsIdentity());
-        AntiforgeryCheck.IssueToken(http);
+        // A bearer caller has no page and no cookies, and may sign out over plain http, where the
+        // Secure-only antiforgery cookie cannot be issued at all.
+        if (!bearer)
+        {
+            http.User = new ClaimsPrincipal(new ClaimsIdentity());
+            AntiforgeryCheck.IssueToken(http);
+        }
+
         return TypedResults.NoContent();
     }
 

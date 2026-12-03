@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Runova.Website.Api.Accounts;
 using Runova.Website.Api.ApiClients;
@@ -77,11 +78,7 @@ internal static class AntiforgeryCheck
             return false;
         }
 
-        // A signed request and a desktop, demo or agent bearer token carry no cookie a page could ride on.
-        if (ApiClientPrincipal.IsApiClient(http.User)
-            || DeviceTokenAuthenticationHandler.IsDevice(http.User)
-            || DemoAccount.IsDemo(http.User)
-            || http.User.Identity?.AuthenticationType == Remote.RemoteAgentAuthenticationHandler.SchemeName)
+        if (IsBearer(http.User))
         {
             return false;
         }
@@ -89,4 +86,14 @@ internal static class AntiforgeryCheck
         return http.User.Identity?.IsAuthenticated == true
             || http.GetEndpoint()?.Metadata.GetMetadata<RequiresAntiforgery>() is not null;
     }
+
+    /// <summary>
+    /// A signed request and a desktop, demo or agent bearer token carry no cookie a page could ride
+    /// on, so they neither need an antiforgery token nor have a page to hand a new one to.
+    /// </summary>
+    public static bool IsBearer(ClaimsPrincipal user) =>
+        ApiClientPrincipal.IsApiClient(user)
+        || DeviceTokenAuthenticationHandler.IsDevice(user)
+        || DemoAccount.IsDemo(user)
+        || user.Identity?.AuthenticationType == Remote.RemoteAgentAuthenticationHandler.SchemeName;
 }

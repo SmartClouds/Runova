@@ -166,9 +166,10 @@ public sealed partial class ComposeTests
         }
     }
 
+    // Only the file Runova deploys. The monitoring node's file is run by hand on any Docker host,
+    // so it leaves the container name to Compose.
     [Theory]
     [InlineData("docker-compose.production.yaml")]
-    [InlineData("monitoring-node.docker-compose.production.yaml")]
     public void Production_containers_are_named_without_a_replica_number(string file)
     {
         // Without container_name Compose names each container <project>-<service>-1.
