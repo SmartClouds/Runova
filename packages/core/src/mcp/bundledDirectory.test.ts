@@ -125,6 +125,29 @@ describe('bundledMcpDirectory', () => {
     });
   });
 
+  it('offers every bit platform server as a one-click remote install', () => {
+    const bit = servers.filter((server) => server.id.startsWith('bit-'));
+    expect(bit.map((server) => server.id)).toContain('bit-blazorui');
+    for (const server of bit) {
+      expect(server.config.transport, server.id).toBe('http');
+      expect(server.config.url, server.id).toMatch(
+        /^https:\/\/([a-z]+\.bitplatform\.dev\/mcp|api\.bitfabric\.co\/public-mcp)$/,
+      );
+      expect(server.requiredEnv, server.id).toEqual([]);
+    }
+    expect(servers.find((server) => server.id === 'bit-blazorui')?.config.url).toBe(
+      'https://blazorui.bitplatform.dev/mcp',
+    );
+  });
+
+  it('ranks Microsoft Learn above the bit servers in their shared category', () => {
+    const learn = servers.find((server) => server.id === 'microsoft-learn');
+    const bitTop = Math.max(
+      ...servers.filter((server) => server.id.startsWith('bit-')).map((s) => s.popularity),
+    );
+    expect(learn?.popularity ?? 0).toBeGreaterThan(bitTop);
+  });
+
   it('never both spawns a command and points at a URL', () => {
     for (const server of servers) {
       const both = Boolean(server.config.command) && Boolean(server.config.url);
