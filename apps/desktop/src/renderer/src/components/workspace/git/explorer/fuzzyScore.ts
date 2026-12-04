@@ -18,8 +18,8 @@ const DIGIT = 2;
 const UPPER = 3;
 const LOWER = 4;
 
-function classOf(text: string, at: number): number {
-  const code = text.charCodeAt(at);
+/** The class of every ASCII character, looked up instead of worked out per letter. */
+const ASCII_CLASS = Uint8Array.from({ length: 128 }, (_, code) => {
   if (code >= 97 && code <= 122) return LOWER;
   if (code >= 65 && code <= 90) return UPPER;
   if (code >= 48 && code <= 57) return DIGIT;
@@ -27,7 +27,13 @@ function classOf(text: string, at: number): number {
   if (code === 92 || code === 47 || code === 45 || code === 95 || code === 46 || code === 32) {
     return SEPARATOR;
   }
-  if (code < 128 || Number.isNaN(code)) return OTHER;
+  return OTHER;
+});
+
+function classOf(text: string, at: number): number {
+  const code = text.charCodeAt(at);
+  if (code < 128) return ASCII_CLASS[code];
+  if (Number.isNaN(code)) return OTHER;
   const char = text[at];
   if (char !== char.toLowerCase()) return UPPER;
   if (char !== char.toUpperCase()) return LOWER;
@@ -59,11 +65,30 @@ let marks = new Uint8Array(0);
 
 /**
  * A 1 at every word start of `text`, in a buffer shared between calls: it holds until the next
- * call, which is all one path's matching needs.
+ * call, which is all one path's matching needs. Same rules as isWordStart, but each character is
+ * classed once instead of up to three times, since this runs over every candidate of a search.
  */
 export function wordStarts(text: string): Uint8Array {
-  if (marks.length < text.length) marks = new Uint8Array(text.length * 2);
-  for (let at = 0; at < text.length; at += 1) marks[at] = isWordStart(text, at) ? 1 : 0;
+  const length = text.length;
+  if (marks.length < length) marks = new Uint8Array(length * 2);
+  let previous = OTHER;
+  let kind = length > 0 ? classOf(text, 0) : OTHER;
+  for (let at = 0; at < length; at += 1) {
+    const code = at + 1 < length ? text.charCodeAt(at + 1) : 0;
+    const next = code < 128 ? ASCII_CLASS[code] : classOf(text, at + 1);
+    let start: boolean;
+    if (at === 0) start = true;
+    else if (kind === SEPARATOR) start = false;
+    else if (previous === SEPARATOR) start = true;
+    else if (kind === DIGIT) start = previous !== DIGIT;
+    else if (previous === DIGIT) start = true;
+    else if (kind !== UPPER) start = false;
+    else if (previous !== UPPER) start = true;
+    else start = next === LOWER;
+    marks[at] = start ? 1 : 0;
+    previous = kind;
+    kind = next;
+  }
   return marks;
 }
 
@@ -201,6 +226,37 @@ export function align(
     first: from + positions[0],
     last: from + positions[length - 1],
   };
+}
+
+/**
+ * True when some lining-up of `query` in `lower[from, to)` that starts like align's does (on a
+ * word start, or anywhere for a leading separator) ends within `span` letters of where it
+ * starts. A cheap way to rule out a scattered match before align weighs every lining-up.
+ */
+export function fitsWithin(
+  lower: string,
+  starts: Uint8Array,
+  query: string,
+  from: number,
+  to: number,
+  span: number,
+): boolean {
+  const first = query[0];
+  if (first === undefined) return false;
+  const anyStart = isSeparator(first);
+  for (
+    let at = lower.indexOf(first, from);
+    at !== -1 && at < to;
+    at = lower.indexOf(first, at + 1)
+  ) {
+    if (
+      (anyStart || starts[at] === 1) &&
+      isSubsequence(lower, query, at, Math.min(to, at + span))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** True when every letter of `query` is in `lower[from, to)`, in order. A cheap first check. */

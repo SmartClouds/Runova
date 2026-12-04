@@ -1,4 +1,4 @@
-import { align, isSubsequence, isWordStart, wordStarts } from './fuzzyScore';
+import { align, fitsWithin, isSubsequence, isWordStart, wordStarts } from './fuzzyScore';
 
 /**
  * Ranking for the explorer's file search and the workspace search dialog. The whole file list
@@ -101,17 +101,23 @@ function matchTerm(subject: Subject, term: string): Match | null {
       }
     }
   }
-  const run = bestRun(path, lower, term, 0);
-  if (run) return { score: PATH_PART + run.score, ranges: run.ranges };
-  // Across folders the pieces must start words, and the last one has to reach the file name.
-  const words = align(lower, startsOf(subject), term, 0, lower.length, true, nameStart);
-  if (words) {
-    return { score: PATH_WORDS + piecesBonus(words.pieces, words.gaps), ranges: words.ranges };
+  // With no folder in front, the path is the name, and the name was tried above already.
+  if (byPath || nameStart > 0) {
+    const run = bestRun(path, lower, term, 0);
+    if (run) return { score: PATH_PART + run.score, ranges: run.ranges };
+    // Across folders the pieces must start words, and the last one has to reach the file name.
+    const words = align(lower, startsOf(subject), term, 0, lower.length, true, nameStart);
+    if (words) {
+      return { score: PATH_WORDS + piecesBonus(words.pieces, words.gaps), ranges: words.ranges };
+    }
   }
   if (byPath || !isSubsequence(lower, term, nameStart, lower.length)) return null;
-  // Scattered letters only inside the name, and only close together.
+  // Scattered letters only inside the name, and only close together. Most names fail the
+  // closeness, so that is checked before align weighs every lining-up.
+  const span = term.length * 2 + 2;
+  if (!fitsWithin(lower, startsOf(subject), term, nameStart, lower.length, span)) return null;
   const scattered = align(lower, startsOf(subject), term, nameStart, lower.length, false);
-  if (!scattered || scattered.last - scattered.first + 1 > term.length * 2 + 2) return null;
+  if (!scattered || scattered.last - scattered.first + 1 > span) return null;
   return {
     score: NAME_SCATTERED + piecesBonus(1, scattered.gaps * 3 + scattered.pieces),
     ranges: scattered.ranges,
