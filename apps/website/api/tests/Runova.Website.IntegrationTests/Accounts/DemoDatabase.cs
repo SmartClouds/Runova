@@ -73,7 +73,7 @@ internal static class DemoRequests
     {
         grantType = "demo",
         platform,
-        appVersion = "4.6.0",
+        appVersion = "4.7.0",
         deviceId = Guid.NewGuid(),
     };
 
