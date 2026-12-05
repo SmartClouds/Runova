@@ -175,4 +175,30 @@ describe('SourceSectionSplitter', () => {
     );
     expect(screen.getByRole('region', { name: 'Commits' })).toHaveStyle({ flexBasis: '180px' });
   });
+
+  // jsdom has no layout, so this checks the hooks the fill rule needs. A real Chromium run showed
+  // a 136px Pipelines section growing to the bottom once Changes was folded.
+  it('lets the last open section grow into the space a folded primary leaves', () => {
+    render(
+      <div>
+        <SourceSection id="changes" title="Changes" open={false} onToggle={vi.fn()} primary>
+          <Body />
+        </SourceSection>
+        <SourceSection id="pipelines" title="Pipelines" open onToggle={vi.fn()} height={136}>
+          <Body />
+        </SourceSection>
+      </div>,
+    );
+    const changes = screen.getByRole('region', { name: 'Changes' });
+    const pipelines = screen.getByRole('region', { name: 'Pipelines' });
+    expect(changes).toHaveAttribute('data-primary');
+    expect(changes).not.toHaveAttribute('data-open');
+    expect(pipelines).toHaveAttribute('data-open');
+    // An inline `flex` shorthand would pin the grow to 0 and beat the class that lets it grow.
+    expect(pipelines.style.flex).toBe('');
+    expect(pipelines.style.flexGrow).toBe('');
+    expect(pipelines.className).toContain(
+      '[[data-primary]:not([data-open])~&:not(:has(~[data-open]))]:grow',
+    );
+  });
 });

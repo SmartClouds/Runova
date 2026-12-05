@@ -36,6 +36,12 @@ export function SectionCount({
 const SECTION_MIN_HEIGHT = 112;
 /** How far one arrow key press moves a splitter. */
 const KEY_STEP = 16;
+/**
+ * With the primary section folded nothing takes the height left over, so the last open section
+ * grows into it. Otherwise a section kept at a dragged height would scroll its own content while
+ * the space under it sat empty.
+ */
+const FILL_WHEN_PRIMARY_FOLDED = '[[data-primary]:not([data-open])~&:not(:has(~[data-open]))]:grow';
 
 /**
  * One folding section of the Source control tab. A folded section renders nothing below its
@@ -87,7 +93,10 @@ export function SourceSection({
     <section
       aria-label={title}
       data-source-section={id}
-      style={sized ? { flex: `0 1 ${height}px` } : undefined}
+      data-open={open || undefined}
+      data-primary={primary || undefined}
+      // Only the basis inline: a `flex` shorthand here would pin the grow to 0 over any class.
+      style={sized ? { flexBasis: `${height}px` } : undefined}
       className={cn(
         // The hairline above each section is an inset shadow, so the global border colour
         // can't repaint it. The first section sits right under the branch bar's own line.
@@ -96,7 +105,11 @@ export function SourceSection({
           ? 'shrink-0'
           : primary
             ? cn('flex-1', resized ? 'min-h-[7rem]' : 'min-h-[45%]')
-            : cn('min-h-[7rem]', !sized && 'flex-initial'),
+            : cn(
+                'min-h-[7rem]',
+                sized ? 'shrink grow-0' : 'flex-initial',
+                FILL_WHEN_PRIMARY_FOLDED,
+              ),
       )}
     >
       {splitter}
