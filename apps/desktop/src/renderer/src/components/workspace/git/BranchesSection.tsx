@@ -31,40 +31,33 @@ const BRANCH_CHIP = 'h-4 px-1.5 text-[10px]';
 const DOUBLE_CLICK_MS = 250;
 
 /** Who else has a branch checked out: the main checkout, or one of the project's worktrees. */
-type Holder = { kind: 'main' } | { kind: 'worktree'; worktree: WorktreeInfo | null };
+export type Holder = { kind: 'main' } | { kind: 'worktree'; worktree: WorktreeInfo | null };
 
-/**
- * Local and remote branches, with the current one marked. Clicking a branch switches to it;
- * git refuses (and the reason is shown) when uncommitted changes would be overwritten. A branch
- * that another worktree (or the main checkout) has checked out opens that workspace instead,
- * since git checks a branch out in one place at a time.
- * Double-clicking a branch opens it on GitHub instead.
- * Local branches delete locally; a branch that only exists on the remote is deleted there.
- * A local branch git won't delete because it is not merged asks again, then is forced.
- * The default branch and master can't be deleted from here.
- */
-export function BranchesSection({
-  project,
-  state,
-  creating,
-  onCreatingChange,
-}: {
-  project: Project;
-  state: WorkspaceGitState | undefined;
-  creating: boolean;
-  onCreatingChange: (creating: boolean) => void;
-}): React.JSX.Element {
+/** The branch list and everything that can be done to a branch, shared by the list and its details. */
+export interface BranchActions {
+  branches: GitBranchInfo[];
+  loading: boolean;
+  defaultBranch: string | null;
+  /** The branch an operation is running on, so its row can spin and the rest wait. */
+  busy: string | null;
+  /** Who else has the branch checked out, if anyone. */
+  holderOf: (branch: GitBranchInfo) => Holder | null;
+  /** Checks the branch out, or opens the worktree that already has it. */
+  switchTo: (branch: GitBranchInfo) => Promise<void>;
+  /** Deletes it, asking first, and again before forcing an unmerged one. */
+  remove: (branch: GitBranchInfo) => Promise<void>;
+  openOnRemote: (branch: GitBranchInfo) => Promise<void>;
+  newWorktree: (branch: GitBranchInfo) => void;
+  /** Creates a branch and switches to it. True when it worked. */
+  create: (name: string) => Promise<boolean>;
+}
+
+export function useBranchActions(
+  project: Project,
+  state: WorkspaceGitState | undefined,
+): BranchActions {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [newName, setNewName] = useState('');
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (clickTimer.current) clearTimeout(clickTimer.current);
-    },
-    [],
-  );
   const { projectId: parentId } = parseScopeId(project.id);
   const worktreeCommands = useWorktreeCommands();
   const worktrees = useWorktrees(parentId).data;
@@ -129,27 +122,7 @@ export function BranchesSection({
     refresh();
   }
 
-  /**
-   * A single click switches branches, so it waits out the double-click window first. Keyboard
-   * activation (detail 0) has no second click coming and switches straight away.
-   */
-  function onRowClick(branch: GitBranchInfo, event: React.MouseEvent): void {
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = null;
-    if (event.detail === 0) {
-      void switchTo(branch);
-      return;
-    }
-    if (event.detail > 1) return;
-    clickTimer.current = setTimeout(() => {
-      clickTimer.current = null;
-      void switchTo(branch);
-    }, DOUBLE_CLICK_MS);
-  }
-
   async function openOnRemote(branch: GitBranchInfo): Promise<void> {
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = null;
     if (!branch.remote) {
       toast.info(`${branch.name} is not on the remote yet`, {
         description: 'Push it first to see it on GitHub.',
@@ -211,29 +184,130 @@ export function BranchesSection({
     refresh();
   }
 
-  async function create(): Promise<void> {
+  async function create(name: string): Promise<boolean> {
+    setBusy(name);
+    const result = await window.runova.git.createBranch(project.id, name);
+    setBusy(null);
+    if (result.ok) toast.success(`Created and switched to ${name}`);
+    else toast.error('Could not create the branch', { description: result.message });
+    refresh();
+    return result.ok;
+  }
+
+  return {
+    branches: status.data?.branches ?? [],
+    loading: status.isPending,
+    defaultBranch: status.data?.defaultBranch ?? null,
+    busy,
+    holderOf,
+    switchTo,
+    remove,
+    openOnRemote,
+    newWorktree: (branch) =>
+      worktreeCommands.create({ projectId: parentId, branch: branch.name, mode: 'existing' }),
+    create,
+  };
+}
+
+/**
+ * Local and remote branches, with the current one marked. Clicking a branch switches to it;
+ * git refuses (and the reason is shown) when uncommitted changes would be overwritten. A branch
+ * that another worktree (or the main checkout) has checked out opens that workspace instead,
+ * since git checks a branch out in one place at a time.
+ * Double-clicking a branch opens it on GitHub instead.
+ * Local branches delete locally; a branch that only exists on the remote is deleted there.
+ * A local branch git won't delete because it is not merged asks again, then is forced.
+ * The default branch and master can't be deleted from here.
+ */
+export function BranchesSection({
+  project,
+  state,
+  creating,
+  onCreatingChange,
+  actions: shared,
+  selection,
+}: {
+  project: Project;
+  state: WorkspaceGitState | undefined;
+  creating: boolean;
+  onCreatingChange: (creating: boolean) => void;
+  /** Branch actions shared with a details view. Left out, the list makes its own. */
+  actions?: BranchActions;
+  /**
+   * With a details view beside the list: a click picks a branch instead of switching to it, and
+   * a double-click checks it out.
+   */
+  selection?: { selected: string | null; onSelect: (branch: GitBranchInfo) => void };
+}): React.JSX.Element {
+  const own = useBranchActions(project, state);
+  const {
+    branches: all,
+    loading,
+    defaultBranch,
+    busy,
+    holderOf,
+    switchTo,
+    remove,
+    openOnRemote,
+    newWorktree,
+  } = shared ?? own;
+  const [filter, setFilter] = useState('');
+  const [newName, setNewName] = useState('');
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (clickTimer.current) clearTimeout(clickTimer.current);
+    },
+    [],
+  );
+
+  /**
+   * A single click switches branches, so it waits out the double-click window first. Keyboard
+   * activation (detail 0) has no second click coming and switches straight away. Beside a
+   * details view a click only picks the branch, at once.
+   */
+  function onRowClick(branch: GitBranchInfo, event: React.MouseEvent): void {
+    if (clickTimer.current) clearTimeout(clickTimer.current);
+    clickTimer.current = null;
+    if (selection) {
+      selection.onSelect(branch);
+      return;
+    }
+    if (event.detail === 0) {
+      void switchTo(branch);
+      return;
+    }
+    if (event.detail > 1) return;
+    clickTimer.current = setTimeout(() => {
+      clickTimer.current = null;
+      void switchTo(branch);
+    }, DOUBLE_CLICK_MS);
+  }
+
+  function onRowDoubleClick(branch: GitBranchInfo): void {
+    if (clickTimer.current) clearTimeout(clickTimer.current);
+    clickTimer.current = null;
+    if (selection) void switchTo(branch);
+    else void openOnRemote(branch);
+  }
+
+  async function submitNew(): Promise<void> {
     const name = newName.trim();
     if (!name) {
       onCreatingChange(false);
       return;
     }
-    setBusy(name);
-    const result = await window.runova.git.createBranch(project.id, name);
-    setBusy(null);
-    if (result.ok) {
-      toast.success(`Created and switched to ${name}`);
+    const actions = shared ?? own;
+    if (await actions.create(name)) {
       setNewName('');
       onCreatingChange(false);
-    } else {
-      toast.error('Could not create the branch', { description: result.message });
     }
-    refresh();
   }
 
   if (!state?.isRepo) {
     return <p className="p-3 text-xs text-muted-foreground">Not a git repository.</p>;
   }
-  if (status.isPending) {
+  if (loading) {
     return (
       <div className="space-y-1 px-2 py-1.5">
         {Array.from({ length: 4 }, (_, i) => (
@@ -243,24 +317,30 @@ export function BranchesSection({
     );
   }
 
-  const all = status.data?.branches ?? [];
   const query = filter.trim().toLowerCase();
   const visible = query ? all.filter((b) => b.name.toLowerCase().includes(query)) : all;
   const local = visible.filter((b) => b.local);
   const remoteOnly = visible.filter((b) => !b.local && b.remote);
-  const defaultBranch = status.data?.defaultBranch ?? null;
 
   const row = (branch: GitBranchInfo): React.JSX.Element => {
     const current = branch.name === state.branch;
     const holder = current ? null : holderOf(branch);
+    const picked = selection?.selected === branch.name;
+    // Beside a details view the row actions live there, so the list stays quiet.
+    const rowActions = !selection;
     return (
       <div
         key={`${branch.local ? 'l' : 'r'}:${branch.name}`}
+        role="listitem"
         className={cn(
-          'group/branch relative mx-1.5 flex h-7 items-center gap-2 rounded-lg pl-2.5 pr-1 text-[12px] transition-colors',
+          'group/branch relative mx-1.5 flex items-center gap-2 rounded-lg pl-2.5 pr-1 text-[12px] transition-colors',
+          selection ? 'h-8' : 'h-7',
           current
             ? 'bg-primary/12 text-primary'
-            : 'text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground',
+            : picked
+              ? 'bg-foreground/[0.09] text-foreground'
+              : 'text-foreground/85 hover:bg-foreground/[0.06] hover:text-foreground',
+          picked && 'ring-1 ring-inset ring-foreground/[0.14]',
         )}
       >
         {current ? (
@@ -272,11 +352,15 @@ export function BranchesSection({
         <button
           type="button"
           onClick={(event) => onRowClick(branch, event)}
-          onDoubleClick={() => void openOnRemote(branch)}
+          onDoubleClick={() => onRowDoubleClick(branch)}
           // Not `disabled`: a disabled button swallows the double-click that opens it on GitHub.
           // switchTo already ignores the current branch and clicks while busy.
-          aria-disabled={current || busy !== null}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left aria-disabled:cursor-default"
+          aria-disabled={selection ? undefined : current || busy !== null}
+          aria-current={picked ? 'true' : undefined}
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-default',
+            selection && 'cursor-pointer',
+          )}
         >
           {busy === branch.name ? (
             <Spinner className="h-3 w-3 shrink-0 animate-spin text-primary" />
@@ -301,20 +385,14 @@ export function BranchesSection({
             </Chip>
           ) : null}
         </button>
-        {!current && !holder ? (
+        {rowActions && !current && !holder ? (
           <SimpleTooltip label="Open in a new worktree">
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
               aria-label={`Open ${branch.name} in a new worktree`}
-              onClick={() =>
-                worktreeCommands.create({
-                  projectId: parentId,
-                  branch: branch.name,
-                  mode: 'existing',
-                })
-              }
+              onClick={() => newWorktree(branch)}
               disabled={busy !== null}
               className="hidden h-5 w-5 hover:text-primary group-hover/branch:inline-flex focus-visible:inline-flex [&_svg]:size-2.5"
             >
@@ -322,7 +400,11 @@ export function BranchesSection({
             </Button>
           </SimpleTooltip>
         ) : null}
-        {!current && !holder && branch.name !== defaultBranch && branch.name !== 'master' ? (
+        {rowActions &&
+        !current &&
+        !holder &&
+        branch.name !== defaultBranch &&
+        branch.name !== 'master' ? (
           <SimpleTooltip label={branch.local ? 'Delete branch' : 'Delete remote branch'}>
             <Button
               type="button"
@@ -348,7 +430,7 @@ export function BranchesSection({
           className="search-pill mx-2 mb-1 mt-1.5 flex h-7 items-center gap-1.5 rounded-full pl-2.5 pr-1 transition-colors"
           onSubmit={(event) => {
             event.preventDefault();
-            void create();
+            void submitNew();
           }}
         >
           <GitBranch className="h-3 w-3 shrink-0 text-primary" />
@@ -382,16 +464,24 @@ export function BranchesSection({
           />
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 space-y-px overflow-y-auto pb-2">
+      <div
+        role="list"
+        aria-label="Branches"
+        className="min-h-0 flex-1 space-y-px overflow-y-auto pb-2"
+      >
         {local.map(row)}
         {remoteOnly.length > 0 ? (
           <>
-            <p className={cn(SECTION_HEADING, 'px-3.5 pb-1 pt-2')}>Remote</p>
+            <p role="listitem" className={cn(SECTION_HEADING, 'px-3.5 pb-1 pt-2')}>
+              Remote
+            </p>
             {remoteOnly.map(row)}
           </>
         ) : null}
         {visible.length === 0 ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">No branch matches.</p>
+          <p role="listitem" className="px-3 py-2 text-xs text-muted-foreground">
+            No branch matches.
+          </p>
         ) : null}
       </div>
     </div>

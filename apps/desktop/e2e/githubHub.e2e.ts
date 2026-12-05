@@ -283,3 +283,82 @@ test('the GitHub view opens from the branch bar and walks every section', async 
     'true',
   );
 });
+
+test('the GitHub view works on the local repository too', async () => {
+  test.setTimeout(240_000);
+  launched = await launchApp({ env: installFakeGh() });
+  const { page, projectDir } = launched;
+  initGitRepo(launched);
+  execSync('git remote add origin https://github.com/acme/app.git', { cwd: projectDir });
+  const currentBranch = (): string =>
+    execSync('git branch --show-current', { cwd: projectDir }).toString().trim();
+  const firstBranch = currentBranch();
+  await openWorkspace(launched);
+
+  // Changes, straight from the panel's section header: the new file with its diff beside it.
+  await page.getByRole('button', { name: 'Open Changes in a larger view' }).click();
+  const dialog = page.getByRole('dialog', { name: 'GitHub' });
+  const rail = dialog.getByRole('tablist', { name: 'Sections' });
+  await expect(rail.getByRole('tab', { name: /^Changes/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const files = dialog.getByRole('listbox', { name: 'Changed files' });
+  await expect(files.getByRole('option', { name: /feature\.txt/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(dialog.locator('.monaco-diff-editor')).toBeVisible({ timeout: 30_000 });
+
+  // Commit it from the dialog.
+  await dialog.getByRole('textbox', { name: 'Commit message' }).fill('feat: describe the change');
+  await dialog.getByRole('button', { name: /^Stage all & commit/ }).click();
+  await expect(dialog.getByText('Working tree clean')).toBeVisible({ timeout: 30_000 });
+
+  // Commits: the new commit on top, with the file it added.
+  await rail.getByRole('tab', { name: /^Commits/ }).click();
+  await expect(
+    dialog.getByRole('region', { name: 'Commit feat: describe the change' }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('list', { name: /^Files in / }).getByRole('button', { name: 'feature.txt' }),
+  ).toBeVisible();
+
+  // Branches: make one from the heading, then check the first one out again from its details.
+  await rail.getByRole('tab', { name: /^Branches/ }).click();
+  await dialog.getByRole('button', { name: 'New branch', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'New branch name' }).fill('spike');
+  await page.keyboard.press('Enter');
+  await expect.poll(currentBranch).toBe('spike');
+  await dialog
+    .getByRole('list', { name: 'Branches' })
+    .getByRole('button', { name: new RegExp(`^${firstBranch}`) })
+    .click();
+  await dialog.getByRole('button', { name: `Check out ${firstBranch}`, exact: true }).click();
+  await expect.poll(currentBranch).toBe(firstBranch);
+
+  // Worktrees: none yet, with the way to make one.
+  await rail.getByRole('tab', { name: /^Worktrees/ }).click();
+  await expect(dialog.getByText('No worktrees yet')).toBeVisible();
+
+  // Stashes: stash a change, look inside it, then pop it back.
+  writeFileSync(join(projectDir, 'package.json'), '{ "version": "1.0.1" }\n');
+  await expect(rail.getByRole('tab', { name: /^Changes/ })).toContainText('1', {
+    timeout: 30_000,
+  });
+  await rail.getByRole('tab', { name: /^Stashes/ }).click();
+  await expect(dialog.getByText('Nothing stashed')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stash changes…' }).click();
+  await page.getByRole('menuitem', { name: /Stash All \(--include-untracked\)/ }).click();
+  await expect(dialog.getByRole('region', { name: 'Stash stash@{0}' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    dialog
+      .getByRole('list', { name: 'Files in stash@{0}' })
+      .getByRole('button', { name: 'package.json' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Pop', exact: true }).click();
+  await expect(dialog.getByText('Nothing stashed')).toBeVisible({ timeout: 30_000 });
+  await expect(rail.getByRole('tab', { name: /^Changes/ })).toContainText('1');
+});

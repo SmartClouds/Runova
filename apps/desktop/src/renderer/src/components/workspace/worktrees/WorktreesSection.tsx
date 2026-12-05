@@ -43,11 +43,17 @@ function WorktreeRow({
   worktree,
   current,
   commands,
+  picked,
+  onPick,
 }: {
   project: Project;
   worktree: WorktreeInfo;
   current: boolean;
   commands: WorktreeCommands;
+  /** With a details view beside the list: this row is the one it shows. */
+  picked?: boolean;
+  /** Set beside a details view: a click picks the worktree instead of opening it. */
+  onPick?: () => void;
 }): React.JSX.Element {
   const label = worktreeLabel(worktree);
   const badges = worktree.status ? statusSummary(worktree.status) : [];
@@ -55,7 +61,8 @@ function WorktreeRow({
     <li
       className={cn(
         'group relative flex items-center gap-1 rounded-lg pr-1 transition-colors',
-        current ? 'bg-primary/12' : 'hover:bg-foreground/[0.06]',
+        current ? 'bg-primary/12' : picked ? 'bg-foreground/[0.09]' : 'hover:bg-foreground/[0.06]',
+        picked && 'ring-1 ring-inset ring-foreground/[0.14]',
       )}
     >
       {current ? (
@@ -66,9 +73,10 @@ function WorktreeRow({
       ) : null}
       <button
         type="button"
-        aria-label={`Open ${label}`}
-        disabled={current || worktree.missing}
-        onClick={() => commands.open(project, worktree)}
+        aria-label={onPick ? label : `Open ${label}`}
+        aria-current={picked ? 'true' : undefined}
+        disabled={onPick ? false : current || worktree.missing}
+        onClick={() => (onPick ? onPick() : commands.open(project, worktree))}
         className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-lg px-2.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default"
       >
         <GitBranch
@@ -158,9 +166,20 @@ function WorktreeRow({
  * The Worktrees section of Source control: every worktree of the project with where it stands,
  * one click to open its workspace, and the rest behind each row's menu.
  */
-export function WorktreesSection({ project }: { project: Project }): React.JSX.Element {
+export function WorktreesSection({
+  project,
+  commands: given,
+  selection,
+}: {
+  project: Project;
+  /** Commands to use in place of the usual ones, e.g. ones that close a dialog first. */
+  commands?: WorktreeCommands;
+  /** With a details view beside the list: a click picks a worktree instead of opening it. */
+  selection?: { selected: string | null; onSelect: (worktree: WorktreeInfo) => void };
+}): React.JSX.Element {
   const { projectId, worktreeId } = parseScopeId(project.id);
-  const commands = useWorktreeCommands();
+  const own = useWorktreeCommands();
+  const commands = given ?? own;
   const query = useWorktrees(projectId);
   const projectsQuery = useQuery({
     queryKey: queryKeys.projects,
@@ -218,7 +237,7 @@ export function WorktreesSection({ project }: { project: Project }): React.JSX.E
           className="gap-2.5 px-3 py-4"
         />
       ) : (
-        <ul className="space-y-px">
+        <ul aria-label="Worktrees" className="space-y-px">
           {worktrees.map((worktree) => (
             <WorktreeRow
               key={worktree.id}
@@ -226,6 +245,8 @@ export function WorktreesSection({ project }: { project: Project }): React.JSX.E
               worktree={worktree}
               current={worktree.id === worktreeId}
               commands={commands}
+              picked={selection ? selection.selected === worktree.id : undefined}
+              onPick={selection ? () => selection.onSelect(worktree) : undefined}
             />
           ))}
         </ul>

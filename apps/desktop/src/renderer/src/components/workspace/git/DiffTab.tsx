@@ -1,5 +1,5 @@
 import type { GitChangeEntry, Project } from '@runova/core';
-import type { WorkspaceGitState } from '@shared/apiTypes';
+import type { GitDiffSide, WorkspaceGitState } from '@shared/apiTypes';
 import { isImagePath } from '@shared/imageFiles';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -93,16 +93,28 @@ const SIDE_LABEL: Record<WorkspaceDiffTab['side'], string> = {
   conflict: 'Conflict',
 };
 
+/** Where a diff shown outside the panes sends what would otherwise open a pane tab. */
+export interface DiffHost {
+  onShowSide: (side: GitDiffSide) => void;
+  onOpenFile: () => void;
+}
+
 /** A file's changes, shown in a pane next to the terminals. */
 export default function DiffTab({
   project,
   tab,
   focused,
+  host,
 }: {
   project: Project;
   tab: WorkspaceDiffTab;
   /** In the focused pane, so the next and previous change shortcuts drive this diff. */
   focused: boolean;
+  /**
+   * Set when the diff is shown outside the workspace panes, such as in the GitHub view. Showing
+   * the other side of the file and opening it then go to the host instead of to pane tabs.
+   */
+  host?: DiffHost;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const editorRef = useRef<MonacoDiffEditorHandle>(null);
@@ -223,10 +235,15 @@ export default function DiffTab({
     setDraft(null);
   }, [tab.path, tab.side, tab.commit]);
 
+  function showSide(side: 'staged' | 'unstaged'): void {
+    if (host) host.onShowSide(side);
+    else openDiff(project.id, { path: tab.path, side });
+  }
+
   function handleEdit(value: string): void {
     setDraft(value);
     // Editing a preview tab keeps it, so the edit isn't lost to the next file clicked.
-    if (tab.preview) openDiff(project.id, tab, { pin: true });
+    if (tab.preview && !host) openDiff(project.id, tab, { pin: true });
   }
 
   async function save(): Promise<void> {
@@ -354,7 +371,9 @@ export default function DiffTab({
               <ToolbarButton
                 label="Open file"
                 onClick={() =>
-                  openChangedFile(project, state?.projectPrefix ?? '', tab.path, entry.binary)
+                  host
+                    ? host.onOpenFile()
+                    : openChangedFile(project, state?.projectPrefix ?? '', tab.path, entry.binary)
                 }
               >
                 <FileCode className="h-2.5 w-2.5" />
@@ -444,7 +463,7 @@ export default function DiffTab({
           {tab.side !== 'staged' && stagedToo ? (
             <button
               type="button"
-              onClick={() => openDiff(project.id, { path: tab.path, side: 'staged' })}
+              onClick={() => showSide('staged')}
               className="font-medium text-primary hover:underline"
             >
               Show staged
@@ -453,7 +472,7 @@ export default function DiffTab({
           {tab.side === 'staged' && unstagedToo ? (
             <button
               type="button"
-              onClick={() => openDiff(project.id, { path: tab.path, side: 'unstaged' })}
+              onClick={() => showSide('unstaged')}
               className="font-medium text-primary hover:underline"
             >
               Show working tree

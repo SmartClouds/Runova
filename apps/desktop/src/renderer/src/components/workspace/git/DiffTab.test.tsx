@@ -168,3 +168,49 @@ describe('DiffTab conflict with AI', () => {
     expect(screen.queryByRole('button', { name: 'Resolve with AI' })).not.toBeInTheDocument();
   });
 });
+
+describe('DiffTab hosted outside the panes', () => {
+  // A file with nothing left unstaged but something staged, so the "gone" bar offers the
+  // staged side.
+  const hostedState: Partial<WorkspaceGitState> = {
+    ...state,
+    staged: [{ path: 'src/app.ts', status: 'M' }],
+    unstaged: [{ path: 'src/other.ts', status: 'M' }],
+  };
+
+  function renderHosted(fileTab: WorkspaceDiffTab) {
+    installRunovaBridge({
+      'git.fileDiff': diff(fileTab.path, { original: 'a', modified: 'b' }),
+      'git.workspaceState': hostedState,
+    });
+    const host = { onShowSide: vi.fn(), onOpenFile: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <DiffTab project={project} tab={fileTab} focused host={host} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    return host;
+  }
+
+  it('asks its host to show the staged side instead of opening a pane tab', async () => {
+    const { useWorkspaceStore } = await import('@/stores/workspaceStore');
+    const before = useWorkspaceStore.getState().workspaces;
+    const host = renderHosted(tab('src/app.ts'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show staged' }));
+
+    expect(host.onShowSide).toHaveBeenCalledWith('staged');
+    expect(useWorkspaceStore.getState().workspaces).toBe(before);
+  });
+
+  it('hands opening the file to its host', async () => {
+    const host = renderHosted(tab('src/other.ts'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open file' }));
+
+    expect(host.onOpenFile).toHaveBeenCalledTimes(1);
+  });
+});

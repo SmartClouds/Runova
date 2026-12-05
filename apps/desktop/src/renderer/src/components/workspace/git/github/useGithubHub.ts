@@ -13,8 +13,12 @@ import { queryKeys } from '@/lib/queryKeys';
  * and a GitHub failure comes back as a result to explain rather than a thrown error.
  */
 
+/** The local git sections of the GitHub view, the panel's Source control in a larger view. */
+export type GithubHubLocalTab = 'changes' | 'branches' | 'worktrees' | 'stashes' | 'commits';
+
 /** The sections of the GitHub view, in the order the rail lists them. */
 export type GithubHubTab =
+  | GithubHubLocalTab
   | 'overview'
   | 'pullRequests'
   | 'issues'

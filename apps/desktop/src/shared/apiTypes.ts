@@ -1708,6 +1708,10 @@ export interface GitStashEntry {
   index: number;
   /** The message git stored, e.g. "WIP on main: abc1234 Subject". */
   message: string;
+  /** The stash's own commit. Its files, against the commit it was made on, are the tracked changes. */
+  hash: string;
+  /** The commit holding the untracked files, when it was made with --include-untracked. */
+  untrackedHash?: string;
 }
 
 /** How a stash push from the workspace panel behaves. */

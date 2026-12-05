@@ -17,11 +17,11 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
 import { timeAgo } from '@/lib/time';
 
-const ROW_H = 40;
+export const ROW_H = 40;
 const LANE_W = 14;
 const GRAPH_PAD = 8;
 
-interface GraphRow {
+export interface GraphRow {
   commit: GitCommitInfo;
   lane: number;
   lines: number[];
@@ -33,7 +33,7 @@ function laneColor(lane: number): string {
   return `hsl(${hues[lane % hues.length]} 58% 58%)`;
 }
 
-function buildCommitGraph(commits: GitCommitInfo[]): GraphRow[] {
+export function buildCommitGraph(commits: GitCommitInfo[]): GraphRow[] {
   const known = new Set(commits.map((commit) => commit.hash));
   const reserved: (string | null)[] = [];
   const rows: GraphRow[] = [];
@@ -77,7 +77,7 @@ function buildCommitGraph(commits: GitCommitInfo[]): GraphRow[] {
   return rows;
 }
 
-function ActivityChart({ activity }: { activity: GitDayCount[] }): React.JSX.Element {
+export function ActivityChart({ activity }: { activity: GitDayCount[] }): React.JSX.Element {
   const max = Math.max(1, ...activity.map((day) => day.count));
   const total = activity.reduce((sum, day) => sum + day.count, 0);
   const first = activity[0]?.date;
@@ -120,7 +120,7 @@ function ActivityChart({ activity }: { activity: GitDayCount[] }): React.JSX.Ele
   );
 }
 
-function CommitGraphCell({
+export function CommitGraphCell({
   row,
   laneCount,
 }: {

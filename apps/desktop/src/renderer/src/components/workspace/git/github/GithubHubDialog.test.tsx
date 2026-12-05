@@ -1,8 +1,21 @@
+import type { WorkspaceGitState } from '@shared/apiTypes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveConfirm, useConfirmStore } from '@/stores/confirmStore';
 import { renderWithProviders } from '../../../../../../test/renderer/renderWithProviders';
 import { GithubHubDialog, type GithubHubTab } from './GithubHubDialog';
-import { notification, ok, overview, pipelines, project, prStatus } from './testing/fixtures';
+import {
+  change,
+  gitState,
+  notification,
+  ok,
+  overview,
+  pipelines,
+  project,
+  prStatus,
+  stash,
+  worktree,
+} from './testing/fixtures';
 
 /**
  * The GitHub view as a whole: the header, the rail of sections with their counts, moving between
@@ -19,23 +32,32 @@ const openExternal = vi.fn();
 const onOpenChange = vi.fn();
 const onRetry = vi.fn();
 const overviewRead = vi.fn();
+const sync = vi.fn();
+const abortOperation = vi.fn();
+const stashList = vi.fn();
+const gitFetch = vi.fn();
 
 function renderDialog(
-  options: { initialTab?: GithubHubTab; pipelineState?: ReturnType<typeof pipelines> } = {},
+  options: {
+    initialTab?: GithubHubTab;
+    pipelineState?: ReturnType<typeof pipelines>;
+    state?: WorkspaceGitState;
+  } = {},
 ) {
   const pipelineState = options.pipelineState ?? pipelines();
+  const state = options.state ?? gitState();
   const result = renderWithProviders(
     <GithubHubDialog
       project={project}
       open
       onOpenChange={onOpenChange}
       initialTab={options.initialTab ?? 'overview'}
+      gitState={state}
       status={prStatus()}
       loading={false}
       fetching={false}
       onRetry={onRetry}
       pipelines={pipelineState}
-      onNewBranch={vi.fn()}
     />,
     {
       bridge: {
@@ -55,6 +77,13 @@ function renderDialog(
         },
         'shell.openExternal': openExternal,
         'settings.get': { reviewCommands: [] },
+        'git.workspaceState': state,
+        'git.stashList': stashList,
+        'git.sync': sync,
+        'git.fetch': gitFetch,
+        'git.abortOperation': abortOperation,
+        'worktrees.list': [worktree('wt-1', 'feat-a')],
+        'projects.list': [project],
       },
     },
   );
@@ -64,6 +93,11 @@ function renderDialog(
 beforeEach(() => {
   vi.clearAllMocks();
   overviewRead.mockResolvedValue(ok(overview));
+  sync.mockResolvedValue({ ok: true, message: '' });
+  gitFetch.mockResolvedValue({ ok: true, message: '' });
+  abortOperation.mockResolvedValue({ ok: true, message: 'Aborted.' });
+  stashList.mockResolvedValue([stash(0), stash(1)]);
+  resolveConfirm(false);
 });
 
 describe('GithubHubDialog', () => {
@@ -76,9 +110,14 @@ describe('GithubHubDialog', () => {
 
   it('lists every section in a rail, with the counts that need a look', async () => {
     renderDialog();
-    const rail = await screen.findByRole('tablist', { name: 'GitHub sections' });
+    const rail = await screen.findByRole('tablist', { name: 'Sections' });
     const tabs = within(rail).getAllByRole('tab');
     expect(tabs.map((tab) => tab.getAttribute('data-value'))).toEqual([
+      'changes',
+      'branches',
+      'worktrees',
+      'stashes',
+      'commits',
       'overview',
       'pullRequests',
       'issues',
@@ -96,6 +135,117 @@ describe('GithubHubDialog', () => {
       expect(within(rail).getByRole('tab', { name: /Notifications/ })).toHaveTextContent('2'),
     );
     expect(within(rail).getByRole('tab', { name: /Actions/ })).toHaveAccessibleName(/failing/i);
+  });
+
+  it('groups the local sections above the GitHub ones', async () => {
+    renderDialog();
+    const rail = await screen.findByRole('tablist', { name: 'Sections' });
+    const local = within(rail).getByRole('group', { name: 'Local' });
+    const github = within(rail).getByRole('group', { name: 'GitHub' });
+    expect(
+      within(local)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      expect.stringContaining('Changes'),
+      expect.stringContaining('Branches'),
+      expect.stringContaining('Worktrees'),
+      expect.stringContaining('Stashes'),
+      expect.stringContaining('Commits'),
+    ]);
+    expect(within(github).getAllByRole('tab')[0]).toHaveTextContent('Overview');
+    expect(local.compareDocumentPosition(github) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('counts what is waiting locally: changes, worktrees, stashes and unpushed commits', async () => {
+    renderDialog({
+      state: gitState({
+        ahead: 3,
+        staged: [change('a.ts')],
+        unstaged: [change('b.ts'), change('c.ts')],
+      }),
+    });
+    const rail = await screen.findByRole('tablist', { name: 'Sections' });
+    expect(within(rail).getByRole('tab', { name: /Changes/ })).toHaveTextContent('3');
+    expect(within(rail).getByRole('tab', { name: /Changes/ })).not.toHaveAccessibleName(
+      /conflict/i,
+    );
+    expect(within(rail).getByRole('tab', { name: /Commits/ })).toHaveAccessibleName(/3 unpushed/);
+    await waitFor(() =>
+      expect(within(rail).getByRole('tab', { name: /Stashes/ })).toHaveTextContent('2'),
+    );
+    await waitFor(() =>
+      expect(within(rail).getByRole('tab', { name: /Worktrees/ })).toHaveTextContent('1'),
+    );
+  });
+
+  it('marks the changes count when files are in conflict', async () => {
+    renderDialog({
+      state: gitState({ operation: 'merge', conflicts: [change('a.ts', { conflict: 'UU' })] }),
+    });
+    const tab = await screen.findByRole('tab', { name: /Changes/ });
+    expect(tab).toHaveAccessibleName(/1 conflict/);
+  });
+
+  it('walks from the last local section to the first GitHub one with the arrow keys', async () => {
+    const { user } = renderDialog({ initialTab: 'commits' });
+    const commits = await screen.findByRole('tab', { name: /Commits/ });
+    commits.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens on a local section when asked', async () => {
+    renderDialog({ initialTab: 'changes' });
+    expect(await screen.findByRole('tab', { name: /Changes/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('shows the branch with what is waiting to sync, and syncs from the header', async () => {
+    const { user } = renderDialog({ state: gitState({ ahead: 2, behind: 1 }) });
+    const header = (await screen.findByRole('dialog', { name: 'GitHub' })).querySelector(
+      'header',
+    ) as HTMLElement;
+    expect(within(header).getByRole('button', { name: /feature/ })).toBeInTheDocument();
+    await user.click(within(header).getByRole('button', { name: /^Sync/ }));
+    await waitFor(() => expect(sync).toHaveBeenCalledWith('p1'));
+  });
+
+  it('goes to Branches from the branch in the header', async () => {
+    const { user } = renderDialog();
+    const header = (await screen.findByRole('dialog', { name: 'GitHub' })).querySelector(
+      'header',
+    ) as HTMLElement;
+    await user.click(within(header).getByRole('button', { name: /feature/ }));
+    expect(screen.getByRole('tab', { name: /Branches/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps a merge or rebase in progress in view, with a way to abort it', async () => {
+    const { user } = renderDialog({ state: gitState({ operation: 'rebase' }) });
+    const notice = await screen.findByRole('group', { name: 'rebase in progress' });
+    await user.click(within(notice).getByRole('button', { name: 'Abort' }));
+    await waitFor(() => expect(useConfirmStore.getState().open).toBe(true));
+    expect(useConfirmStore.getState().title).toBe('Abort the rebase?');
+    resolveConfirm(true);
+    await waitFor(() => expect(abortOperation).toHaveBeenCalledWith('p1'));
+  });
+
+  it('refreshes the local state too, fetching from the remote first', async () => {
+    const { user } = renderDialog();
+    await waitFor(() => expect(stashList).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(gitFetch).toHaveBeenCalledWith('p1'));
+    // Read again at once, and once more after the fetch has landed.
+    await waitFor(() => expect(stashList.mock.calls.length).toBeGreaterThanOrEqual(3));
+  });
+
+  it('has one refresh button, not a second one for fetching', async () => {
+    renderDialog({ state: gitState({ ahead: 2 }) });
+    await screen.findByRole('dialog', { name: 'GitHub' });
+    expect(screen.queryByRole('button', { name: /Fetch/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Push/ })).toBeInTheDocument();
   });
 
   it('opens on the section it was asked for', async () => {
@@ -136,7 +286,7 @@ describe('GithubHubDialog', () => {
   it('refreshes everything it shows from the header', async () => {
     const { user, pipelineState } = renderDialog();
     await screen.findByText('Agents that ship');
-    await user.click(screen.getByRole('button', { name: 'Refresh from GitHub' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(onRetry).toHaveBeenCalled();
     expect(pipelineState.refresh).toHaveBeenCalled();
     await waitFor(() => expect(overviewRead).toHaveBeenCalledTimes(2));

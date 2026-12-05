@@ -437,19 +437,29 @@ export async function stashPush(
 
 /** Newest stash first, parsed off `git stash list`. Empty when there is nothing stashed. */
 export async function listStashes(root: string): Promise<GitStashEntry[]> {
-  const out = (await runGit(root, ['stash', 'list', '--format=%gd%x00%gs'])).toString('utf8');
+  // %H is the stash's own commit and %P its parents: the commit it was made on, the index, and
+  // a third commit holding the untracked files when it was made with --include-untracked.
+  const out = (await runGit(root, ['stash', 'list', '--format=%gd%x00%gs%x00%H%x00%P'])).toString(
+    'utf8',
+  );
   return out
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
     .flatMap((line) => {
-      const nul = line.indexOf('\0');
-      if (nul === -1) return [];
-      const ref = line.slice(0, nul);
-      const message = line.slice(nul + 1).trim();
+      const [ref = '', subject = '', hash = '', parents = ''] = line.split('\0');
       const match = STASH_REF_PATTERN.exec(ref);
       if (!match) return [];
-      return [{ ref: `stash@{${match[1]}}`, index: Number(match[1]), message }];
+      const untrackedHash = parents.split(' ').filter(Boolean)[2];
+      return [
+        {
+          ref: `stash@{${match[1]}}`,
+          index: Number(match[1]),
+          message: subject.trim(),
+          hash,
+          ...(untrackedHash ? { untrackedHash } : {}),
+        },
+      ];
     });
 }
 
@@ -516,20 +526,15 @@ export function assertCommitHash(hash: unknown): string {
   return hash;
 }
 
-/** The files one commit touched, with line counts. A root commit is compared to nothing. */
+/**
+ * The files one commit touched, with line counts. A root commit is compared to nothing, and a
+ * merge (a stash is one too) to its first parent, the way GitHub shows it.
+ */
 export async function readCommitFiles(root: string, hash: string): Promise<GitChangeEntry[]> {
+  const base = ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--diff-merges=first-parent'];
   const [names, stats] = await Promise.all([
-    runGit(root, [
-      'diff-tree',
-      '--root',
-      '--no-commit-id',
-      '-r',
-      '-M',
-      '--name-status',
-      '-z',
-      hash,
-    ]),
-    runGit(root, ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--numstat', '-z', hash]),
+    runGit(root, [...base, '--name-status', '-z', hash]),
+    runGit(root, [...base, '--numstat', '-z', hash]),
   ]);
   const fields = names.toString('utf8').split('\0');
   const entries: GitChangeEntry[] = [];

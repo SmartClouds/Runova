@@ -1,13 +1,18 @@
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import type { Project } from '@runova/core';
-import type { PullRequestStatus } from '@shared/apiTypes';
+import { type Project, parseScopeId } from '@runova/core';
+import type { PullRequestStatus, WorkspaceGitState } from '@shared/apiTypes';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useState } from 'react';
 import {
+  Archive,
   Bell,
   CircleDot,
+  CodeCompare,
   ExternalLink,
+  FolderTree,
+  GitBranch,
+  GitCommit,
   Github,
   GitPullRequest,
   LayoutDashboard,
@@ -18,34 +23,74 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { useWorktrees } from '@/hooks/useWorktrees';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import { SyncControls } from '../BranchBar';
+import { OperationNotice } from '../OperationNotice';
 import { PipelinesBody } from '../PipelinesDialog';
+import { useStashes } from '../StashesSection';
 import type { PipelinesState } from '../usePipelineStatus';
+import { useGitActions } from '../useWorkspaceGit';
+import { BranchesTab } from './BranchesTab';
+import { ChangesTab } from './ChangesTab';
+import { CommitsTab } from './CommitsTab';
 import { formatCompact } from './format';
 import { IssuesTab } from './IssuesTab';
 import { NotificationsTab } from './NotificationsTab';
 import { OverviewTab } from './OverviewTab';
 import { PullRequestsTab } from './PullRequestsTab';
 import { ReleasesTab } from './ReleasesTab';
+import { StashesTab } from './StashesTab';
 import { type GithubHubTab, sameRepo, useNotifications, useRepoOverview } from './useGithubHub';
+import { WorktreesTab } from './WorktreesTab';
 
 export type { GithubHubTab } from './useGithubHub';
 
 type Health = 'failing' | 'running' | 'passing' | null;
 
-const SECTIONS: {
+interface Section {
   value: GithubHubTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { value: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { value: 'pullRequests', label: 'Pull requests', icon: GitPullRequest },
-  { value: 'issues', label: 'Issues', icon: CircleDot },
-  { value: 'actions', label: 'Actions', icon: Play },
-  { value: 'releases', label: 'Releases', icon: Tag },
-  { value: 'notifications', label: 'Notifications', icon: Bell },
+}
+
+/** The rail, in two groups: the local repository first, then what GitHub holds. */
+const GROUPS: { label: string; sections: Section[] }[] = [
+  {
+    label: 'Local',
+    sections: [
+      { value: 'changes', label: 'Changes', icon: CodeCompare },
+      { value: 'branches', label: 'Branches', icon: GitBranch },
+      { value: 'worktrees', label: 'Worktrees', icon: FolderTree },
+      { value: 'stashes', label: 'Stashes', icon: Archive },
+      { value: 'commits', label: 'Commits', icon: GitCommit },
+    ],
+  },
+  {
+    label: 'GitHub',
+    sections: [
+      { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+      { value: 'pullRequests', label: 'Pull requests', icon: GitPullRequest },
+      { value: 'issues', label: 'Issues', icon: CircleDot },
+      { value: 'actions', label: 'Actions', icon: Play },
+      { value: 'releases', label: 'Releases', icon: Tag },
+      { value: 'notifications', label: 'Notifications', icon: Bell },
+    ],
+  },
 ];
+
+/** What a rail entry shows on its right: a count, or a word like `↑3`, with a reading for screen readers. */
+interface RailBadge {
+  text: string;
+  tone?: 'neutral' | 'destructive';
+  /** Read out in place of the text, when the text alone says too little. */
+  spoken?: string;
+}
+
+function countBadge(count: number | undefined): RailBadge | undefined {
+  return count !== undefined && count > 0 ? { text: formatCompact(count) } : undefined;
+}
 
 /** How the pipelines are doing as a whole, for the dot next to Actions in the rail. */
 function pipelineHealth(pipelines: PipelinesState): Health {
@@ -61,14 +106,14 @@ function RailTab({
   label,
   icon: Icon,
   active,
-  count,
+  badge,
   health,
 }: {
   value: GithubHubTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   active: boolean;
-  count?: number;
+  badge?: RailBadge;
   health?: Health;
 }): React.JSX.Element {
   const reduceMotion = useReducedMotion();
@@ -100,14 +145,19 @@ function RailTab({
         className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
       />
       <span className="min-w-0 flex-1 truncate whitespace-nowrap">{label}</span>
-      {count !== undefined && count > 0 ? (
+      {badge ? (
         <span
           className={cn(
             'shrink-0 rounded-full px-1.5 text-[10px] leading-4 tabular-nums',
-            active ? 'bg-primary/15 text-primary' : 'bg-foreground/[0.06] text-muted-foreground',
+            badge.tone === 'destructive'
+              ? 'bg-destructive/15 font-medium text-destructive'
+              : active
+                ? 'bg-primary/15 text-primary'
+                : 'bg-foreground/[0.06] text-muted-foreground',
           )}
         >
-          {formatCompact(count)}
+          <span aria-hidden={badge.spoken ? true : undefined}>{badge.text}</span>
+          {badge.spoken ? <span className="sr-only">{badge.spoken}</span> : null}
         </span>
       ) : null}
       {health ? (
@@ -128,36 +178,108 @@ function RailTab({
   );
 }
 
+/** A heading over a run of rail entries. Shown on the vertical rail; the narrow one keeps a gap. */
+function RailGroup({
+  label,
+  first,
+  children,
+}: {
+  label: string;
+  first: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const id = `github-hub-group-${label.toLowerCase()}`;
+  return (
+    <div
+      role="group"
+      aria-labelledby={id}
+      className={cn(
+        'flex shrink-0 gap-1 md:flex-col',
+        !first &&
+          'ml-1 border-l border-border/60 pl-1 md:ml-0 md:mt-3 md:border-l-0 md:border-t md:pl-0 md:pt-3',
+      )}
+    >
+      <span
+        id={id}
+        className="sr-only select-none px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 md:not-sr-only"
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 interface HubProps {
   project: Project;
   initialTab: GithubHubTab;
+  /** The panel's live working tree state, so the panel and this view never disagree. */
+  gitState: WorkspaceGitState;
   status: PullRequestStatus | undefined;
   loading: boolean;
   fetching: boolean;
   onRetry: () => void;
   pipelines: PipelinesState;
-  onNewBranch: () => void;
   onClose: () => void;
 }
+
+/** The checked-out branch, as a chip next to the repository. A click shows the branches. */
+function BranchChip({
+  state,
+  onOpenBranches,
+}: {
+  state: WorkspaceGitState;
+  onOpenBranches: () => void;
+}): React.JSX.Element {
+  const name = state.detached ? `detached ${state.head ?? ''}` : (state.branch ?? 'no branch');
+  return (
+    <SimpleTooltip
+      label={
+        state.upstream
+          ? `Tracking ${state.upstream}. Show branches`
+          : state.hasRemote
+            ? 'Not published yet. Show branches'
+            : 'Show branches'
+      }
+    >
+      <button
+        type="button"
+        onClick={onOpenBranches}
+        className="hidden h-7 min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-full bg-foreground/[0.05] px-2.5 text-xs outline-none ring-1 ring-inset ring-foreground/[0.08] transition-colors hover:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/60 sm:flex"
+      >
+        <GitBranch className="h-3 w-3 shrink-0 text-primary" />
+        <span className="max-w-[14rem] truncate font-mono font-medium">{name}</span>
+      </button>
+    </SimpleTooltip>
+  );
+}
+
+/** Each section's panel takes what the rail leaves. */
+const PANEL = 'flex min-h-0 min-w-0 flex-1 flex-col outline-none';
 
 /** Everything inside the dialog. Mounted only while open, so it starts afresh every time. */
 function HubBody({
   project,
   initialTab,
+  gitState,
   status,
   loading,
   fetching,
   onRetry,
   pipelines,
-  onNewBranch,
   onClose,
 }: HubProps): React.JSX.Element {
   const [tab, setTab] = useState<GithubHubTab>(initialTab);
+  const [creatingBranch, setCreatingBranch] = useState(false);
+  const [fetchingRemote, setFetchingRemote] = useState(false);
+  const actions = useGitActions(project.id);
+  const worktreeCount = useWorktrees(parseScopeId(project.id).projectId).data?.length;
+  const stashCount = useStashes(project.id, gitState.isRepo).data?.length;
   const queryClient = useQueryClient();
   const overview = useRepoOverview(project.id).data;
   const notifications = useNotifications().data;
   const hubFetching = useIsFetching({ queryKey: queryKeys.githubHub(project.id) }) > 0;
-  const busy = hubFetching || fetching || pipelines.fetching;
+  const busy = hubFetching || fetching || pipelines.fetching || fetchingRemote;
 
   const repoData = overview?.ok ? overview.data : undefined;
   const repo =
@@ -170,15 +292,63 @@ function HubBody({
       : 0;
   const health = pipelineHealth(pipelines);
 
-  const counts: Partial<Record<GithubHubTab, number>> = {
-    pullRequests: repoData?.openPullRequests,
-    issues: repoData?.openIssues,
-    notifications: unread,
+  const changed =
+    gitState.staged.length +
+    gitState.unstaged.length +
+    gitState.untracked.length +
+    gitState.conflicts.length;
+  const conflicts = gitState.conflicts.length;
+  const badges: Partial<Record<GithubHubTab, RailBadge>> = {
+    changes:
+      changed > 0
+        ? {
+            text: formatCompact(changed),
+            tone: conflicts > 0 ? 'destructive' : 'neutral',
+            spoken:
+              conflicts > 0
+                ? `${changed} changed, ${conflicts} conflict${conflicts === 1 ? '' : 's'}`
+                : undefined,
+          }
+        : undefined,
+    worktrees: countBadge(worktreeCount),
+    stashes: countBadge(stashCount),
+    commits:
+      gitState.ahead > 0
+        ? { text: `↑${gitState.ahead}`, spoken: `${gitState.ahead} unpushed` }
+        : undefined,
+    pullRequests: countBadge(repoData?.openPullRequests),
+    issues: countBadge(repoData?.openIssues),
+    notifications: countBadge(unread),
   };
 
+  function newBranch(): void {
+    setTab('branches');
+    setCreatingBranch(true);
+  }
+
+  function rereadLocal(): void {
+    for (const queryKey of [
+      queryKeys.gitWorkspaceState(project.id),
+      queryKeys.gitStatus(project.id),
+      queryKeys.gitStashList(project.id),
+      queryKeys.worktrees(parseScopeId(project.id).projectId),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  }
+
+  /** Reads everything again: GitHub, and the local repository after fetching from its remote. */
   function refresh(): void {
     onRetry();
     pipelines.refresh();
+    rereadLocal();
+    if (gitState.hasRemote) {
+      setFetchingRemote(true);
+      void window.runova.git
+        .fetch(project.id)
+        .then(rereadLocal)
+        .finally(() => setFetchingRemote(false));
+    }
     void queryClient.invalidateQueries({ queryKey: queryKeys.githubHub(project.id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.githubNotifications });
     void queryClient.invalidateQueries({ queryKey: queryKeys.runDetailsAll });
@@ -194,16 +364,21 @@ function HubBody({
         {repo ? (
           <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{repo}</span>
         ) : null}
+        {gitState.isRepo ? (
+          <BranchChip state={gitState} onOpenBranches={() => setTab('branches')} />
+        ) : null}
         <DialogDescription className="sr-only">
-          The project's GitHub repository: its pull requests, issues, pipelines, releases and
-          notifications.
+          The project's repository: its changes, branches, worktrees, stashes and commits, and on
+          GitHub its pull requests, issues, pipelines, releases and notifications.
         </DialogDescription>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          <SimpleTooltip label="Refresh from GitHub">
+          <SyncControls projectId={project.id} state={gitState} showFetch={false} />
+          <span aria-hidden className="mx-1.5 h-4 w-px bg-foreground/10" />
+          <SimpleTooltip label="Refresh">
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Refresh from GitHub"
+              aria-label="Refresh"
               onClick={refresh}
               disabled={busy}
             >
@@ -224,6 +399,12 @@ function HubBody({
           ) : null}
         </div>
       </header>
+      <OperationNotice
+        project={project}
+        state={gitState}
+        actions={actions}
+        className="mx-4 mb-1 mt-3"
+      />
       <TabsPrimitive.Root
         orientation="vertical"
         value={tab}
@@ -231,23 +412,45 @@ function HubBody({
         className="flex min-h-0 flex-1 flex-col md:flex-row"
       >
         <TabsPrimitive.List
-          aria-label="GitHub sections"
-          className="flex shrink-0 gap-1 overflow-x-auto p-2 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)] [scrollbar-width:none] md:w-56 md:flex-col md:overflow-x-visible md:overflow-y-auto md:p-3 md:shadow-[inset_-1px_0_0_hsl(var(--border)/0.6)] [&::-webkit-scrollbar]:hidden"
+          aria-label="Sections"
+          className="flex shrink-0 gap-1 overflow-x-auto p-2 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)] [scrollbar-width:none] md:w-56 md:flex-col md:gap-0 md:overflow-x-visible md:overflow-y-auto md:p-3 md:shadow-[inset_-1px_0_0_hsl(var(--border)/0.6)] [&::-webkit-scrollbar]:hidden"
         >
-          {SECTIONS.map((section) => (
-            <RailTab
-              key={section.value}
-              {...section}
-              active={tab === section.value}
-              count={counts[section.value]}
-              health={section.value === 'actions' ? health : undefined}
-            />
+          {GROUPS.map((group, index) => (
+            <RailGroup key={group.label} label={group.label} first={index === 0}>
+              {group.sections.map((section) => (
+                <RailTab
+                  key={section.value}
+                  {...section}
+                  active={tab === section.value}
+                  badge={badges[section.value]}
+                  health={section.value === 'actions' ? health : undefined}
+                />
+              ))}
+            </RailGroup>
           ))}
         </TabsPrimitive.List>
-        <TabsPrimitive.Content
-          value="overview"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="changes" className={PANEL}>
+          <ChangesTab project={project} state={gitState} actions={actions} onLeave={onClose} />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="branches" className={PANEL}>
+          <BranchesTab
+            project={project}
+            state={gitState}
+            creating={creatingBranch}
+            onCreatingChange={setCreatingBranch}
+            onLeave={onClose}
+          />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="worktrees" className={PANEL}>
+          <WorktreesTab project={project} onLeave={onClose} />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="stashes" className={PANEL}>
+          <StashesTab project={project} state={gitState} actions={actions} />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="commits" className={PANEL}>
+          <CommitsTab project={project} state={gitState} />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="overview" className={PANEL}>
           <OverviewTab
             project={project}
             status={status}
@@ -255,29 +458,20 @@ function HubBody({
             onNavigate={setTab}
           />
         </TabsPrimitive.Content>
-        <TabsPrimitive.Content
-          value="pullRequests"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="pullRequests" className={PANEL}>
           <PullRequestsTab
             project={project}
             status={status}
             loading={loading}
             onRetry={onRetry}
-            onNewBranch={onNewBranch}
+            onNewBranch={newBranch}
             onLeave={onClose}
           />
         </TabsPrimitive.Content>
-        <TabsPrimitive.Content
-          value="issues"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="issues" className={PANEL}>
           <IssuesTab project={project} />
         </TabsPrimitive.Content>
-        <TabsPrimitive.Content
-          value="actions"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="actions" className={PANEL}>
           <PipelinesBody
             project={project}
             state={pipelines}
@@ -285,16 +479,10 @@ function HubBody({
             onLeave={onClose}
           />
         </TabsPrimitive.Content>
-        <TabsPrimitive.Content
-          value="releases"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="releases" className={PANEL}>
           <ReleasesTab project={project} />
         </TabsPrimitive.Content>
-        <TabsPrimitive.Content
-          value="notifications"
-          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-        >
+        <TabsPrimitive.Content value="notifications" className={PANEL}>
           <NotificationsTab repo={repo} />
         </TabsPrimitive.Content>
       </TabsPrimitive.Root>

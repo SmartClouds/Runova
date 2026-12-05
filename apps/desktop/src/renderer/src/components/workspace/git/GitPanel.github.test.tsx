@@ -108,3 +108,33 @@ describe('GitPanel GitHub view', () => {
     expect(screen.queryByRole('button', { name: 'Open the GitHub view' })).toBeNull();
   });
 });
+
+describe('GitPanel local sections in the GitHub view', () => {
+  const sections = [
+    ['Changes', 'changes'],
+    ['Stashes', 'stashes'],
+    ['Branches', 'branches'],
+    ['Worktrees', 'worktrees'],
+    ['Commits', 'commits'],
+  ] as const;
+
+  beforeEach(() => {
+    for (const [, id] of sections) useWorkspaceStore.getState().setSourceSectionOpen(id, true);
+  });
+
+  it.each(sections)('opens %s in the larger view from its header', async (title) => {
+    const { user } = renderPanel(gitState({ unstaged: [{ path: 'a.ts', status: 'M' }] }));
+    await user.click(await screen.findByRole('button', { name: `Open ${title} in a larger view` }));
+    const dialog = await screen.findByRole('dialog', { name: 'GitHub' });
+    expect(within(dialog).getByRole('tab', { name: new RegExp(title) })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('has no larger view without a remote', async () => {
+    renderPanel(gitState({ hasRemote: false, upstream: null }));
+    await screen.findByRole('button', { name: /line totals/ });
+    expect(screen.queryByRole('button', { name: 'Open Changes in a larger view' })).toBeNull();
+  });
+});

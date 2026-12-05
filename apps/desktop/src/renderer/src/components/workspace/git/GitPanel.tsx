@@ -1,6 +1,6 @@
-import type { GitChangeEntry, Project } from '@runova/core';
-import { baseName, findGroup, parseScopeId } from '@runova/core';
-import type { GitDiffSide, GitOpResult, WorkspaceGitState } from '@shared/apiTypes';
+import type { Project } from '@runova/core';
+import { baseName, parseScopeId } from '@runova/core';
+import type { WorkspaceGitState } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,11 +9,6 @@ import { vscodeMark } from '@/components/brandMarks';
 import {
   AnglesLeft,
   AnglesRight,
-  ArrowDown,
-  ArrowUp,
-  ChartSimple,
-  ChevronRight,
-  CircleCheck,
   CollapseAll,
   Expand,
   FilePlus,
@@ -21,17 +16,12 @@ import {
   FolderPlus,
   FolderTree,
   GitBranch,
-  Github,
   History,
   ListTodo,
-  Minus,
   Plus,
   RefreshCw,
-  Spinner,
-  Trash2,
-  Undo,
 } from '@/components/icons';
-import { EmptyState, Notice, SECTION_HEADING } from '@/components/pageKit';
+import { EmptyState } from '@/components/pageKit';
 import { RelayTrack } from '@/components/relay/RelayTrack';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,14 +29,12 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useWorktrees } from '@/hooks/useWorktrees';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-import { confirmDialog } from '@/stores/confirmStore';
 import { useShortcutLabel } from '@/stores/shortcutStore';
 import { ensureTestRunSubscription } from '@/stores/testsStore';
 import {
   GIT_PANEL_DEFAULT_WIDTH,
   GIT_PANEL_MAX_WIDTH,
   GIT_PANEL_MIN_WIDTH,
-  type GitPanelSection,
   SOURCE_CONTROL_SECTIONS,
   type SourceControlSection,
   useWorkspaceStore,
@@ -55,182 +43,29 @@ import { useWorktreeDialogStore } from '@/stores/worktreeDialogStore';
 import { TestsSection, TestsTabActions, useTestsFailedCount } from '../tests/TestsSection';
 import { WorktreeFinishSlot } from '../worktrees/WorktreeFinishCard';
 import { WorktreesSection } from '../worktrees/WorktreesSection';
+import { BranchBar } from './BranchBar';
 import { BranchesSection } from './BranchesSection';
-import { ChangesSummary } from './ChangesSummary';
-import { CommitBox } from './CommitBox';
+import { ChangesBody } from './ChangesView';
 import { CommitsSection } from './CommitsSection';
 import { ExplorerSection } from './ExplorerSection';
 import { collapseAll, startCreateAtFocus } from './explorer/actions';
 import { ExplorerSearchToggle } from './explorer/ExplorerSearchToggle';
-import { FixConflictsButton } from './FixConflictsDialog';
-import { GitFileRow } from './GitFileRow';
 import { GithubHubDialog, type GithubHubTab } from './github/GithubHubDialog';
+import type { GithubHubLocalTab } from './github/useGithubHub';
 import { HistorySection } from './HistorySection';
+import { OperationNotice } from './OperationNotice';
 import { PanelNotice } from './PanelNotice';
-import { HAIRLINE_BELOW, PanelIconButton, type PanelTabDef, PanelTabs } from './PanelTabs';
+import { PanelIconButton, type PanelTabDef, PanelTabs } from './PanelTabs';
 import { PipelinesDialog } from './PipelinesDialog';
 import { PipelinesSection } from './PipelinesSection';
-import { BranchPrPill, pullRequestAttention } from './pr/BranchPrPill';
+import { pullRequestAttention } from './pr/BranchPrPill';
 import { PullRequestDialog } from './pr/PullRequestDialog';
 import { PullRequestSection } from './pr/PullRequestSection';
-import { announcePublishedBranch, usePullRequest } from './pr/usePullRequest';
-import { SectionCount, SourceSection, SourceSectionSplitter } from './SourceSection';
+import { usePullRequest } from './pr/usePullRequest';
+import { SourceSection, SourceSectionSplitter } from './SourceSection';
 import { StashesSection, StashMenu, useStashes } from './StashesSection';
 import { usePipelineStatus } from './usePipelineStatus';
-import {
-  type GitActions,
-  openChangedFile,
-  useAiResolvingPaths,
-  useGitActions,
-  useWorkspaceGitState,
-} from './useWorkspaceGit';
-
-function HeaderButton({
-  label,
-  onClick,
-  children,
-  disabled,
-  active,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-  disabled?: boolean;
-  /** For a button that turns something on and off, so its state reads at a glance. */
-  active?: boolean;
-}): React.JSX.Element {
-  return (
-    <SimpleTooltip label={label} wrapTrigger={disabled}>
-      <Button
-        type="button"
-        variant={active ? 'tint' : 'ghost'}
-        size="icon-xs"
-        aria-label={label}
-        {...(active === undefined ? {} : { 'aria-pressed': active })}
-        onClick={onClick}
-        disabled={disabled}
-      >
-        {children}
-      </Button>
-    </SimpleTooltip>
-  );
-}
-
-type SyncKind = 'sync' | 'push' | 'pull' | 'publish' | 'fetch';
-
-function SyncControls({
-  projectId,
-  state,
-}: {
-  projectId: string;
-  state: WorkspaceGitState;
-}): React.JSX.Element | null {
-  const queryClient = useQueryClient();
-  const [running, setRunning] = useState<SyncKind | null>(null);
-
-  async function run(kind: SyncKind): Promise<void> {
-    if (running) return;
-    setRunning(kind);
-    const git = window.runova.git;
-    let result: GitOpResult;
-    try {
-      result =
-        kind === 'fetch'
-          ? await git.fetch(projectId)
-          : kind === 'pull'
-            ? await git.pull(projectId)
-            : kind === 'sync'
-              ? await git.sync(projectId)
-              : await git.push(projectId);
-    } finally {
-      setRunning(null);
-    }
-    void queryClient.invalidateQueries({ queryKey: queryKeys.gitWorkspaceState(projectId) });
-    const outcome: Record<SyncKind, [done: string, failed: string]> = {
-      fetch: ['Fetched', 'Fetch failed'],
-      pull: ['Pulled', 'Pull failed'],
-      push: ['Pushed', 'Push failed'],
-      publish: ['Branch published', 'Could not publish the branch'],
-      sync: ['Synced', 'Sync failed'],
-    };
-    if (!result.ok) toast.error(outcome[kind][1], { description: result.message });
-    else if (kind === 'publish') announcePublishedBranch(queryClient, projectId, state.branch);
-    else toast.success(outcome[kind][0]);
-  }
-
-  if (!state.hasRemote) return null;
-
-  const kind: Exclude<SyncKind, 'fetch'> | null = !state.upstream
-    ? state.branch
-      ? 'publish'
-      : null
-    : state.ahead > 0 && state.behind > 0
-      ? 'sync'
-      : state.ahead > 0
-        ? 'push'
-        : state.behind > 0
-          ? 'pull'
-          : null;
-
-  const label: Record<Exclude<SyncKind, 'fetch'>, string> = {
-    sync: 'Sync',
-    push: 'Push',
-    pull: 'Pull',
-    publish: 'Publish',
-  };
-  const hint: Record<Exclude<SyncKind, 'fetch'>, string> = {
-    sync: `Pull ${state.behind} and push ${state.ahead} commit${state.ahead === 1 ? '' : 's'}`,
-    push: `Push ${state.ahead} commit${state.ahead === 1 ? '' : 's'} to ${state.upstream}`,
-    pull: `Pull ${state.behind} commit${state.behind === 1 ? '' : 's'} from ${state.upstream}`,
-    publish: `Push ${state.branch} and start tracking it`,
-  };
-
-  return (
-    <div className="flex items-center gap-0.5">
-      {kind ? (
-        <SimpleTooltip label={hint[kind]}>
-          <Button
-            type="button"
-            variant="tint"
-            size="xs"
-            onClick={() => void run(kind)}
-            disabled={running !== null}
-            className="mr-0.5 [&_svg]:size-2.5"
-          >
-            {running === kind ? (
-              <Spinner className="h-2.5 w-2.5 animate-spin motion-reduce:animate-none" />
-            ) : null}
-            {label[kind]}
-            {state.behind > 0 ? (
-              <span className="inline-flex items-center tabular-nums">
-                <ArrowDown className="h-2 w-2" />
-                {state.behind}
-              </span>
-            ) : null}
-            {state.ahead > 0 ? (
-              <span className="inline-flex items-center tabular-nums">
-                <ArrowUp className="h-2 w-2" />
-                {state.ahead}
-              </span>
-            ) : null}
-          </Button>
-        </SimpleTooltip>
-      ) : null}
-      <HeaderButton
-        label={running === 'fetch' ? 'Fetching…' : 'Fetch from remote'}
-        onClick={() => void run('fetch')}
-        disabled={running !== null}
-      >
-        <RefreshCw
-          className={cn(
-            'h-3 w-3',
-            running === 'fetch' && 'animate-spin motion-reduce:animate-none',
-          )}
-        />
-      </HeaderButton>
-    </div>
-  );
-}
+import { useGitActions, useWorkspaceGitState } from './useWorkspaceGit';
 
 /**
  * Fetches once per project when its panel first shows, so the ahead and behind counts mean
@@ -248,337 +83,7 @@ function useInitialFetch(projectId: string, hasRemote: boolean | undefined): voi
   }, [projectId, hasRemote, queryClient]);
 }
 
-/** Branch, tracking state and the one button that matters right now (sync, push, publish). */
-function BranchBar({
-  projectId,
-  state,
-  onOpenGithub,
-}: {
-  projectId: string;
-  state: WorkspaceGitState;
-  /** Opens the GitHub view. Only there when the repository has a remote to look at. */
-  onOpenGithub?: () => void;
-}): React.JSX.Element {
-  const setGitPanel = useWorkspaceStore((s) => s.setGitPanel);
-  const revealPanelSection = useWorkspaceStore((s) => s.revealPanelSection);
-  const showLineStats = useWorkspaceStore((s) => s.gitPanel.showLineStats);
-  return (
-    <div className={cn('flex h-9 shrink-0 items-center gap-1 pl-1.5 pr-1.5', HAIRLINE_BELOW)}>
-      <SimpleTooltip
-        label={
-          state.detached
-            ? `Detached at ${state.head}`
-            : state.upstream
-              ? `Tracking ${state.upstream}. Click to switch branch`
-              : state.hasRemote
-                ? 'This branch is not published yet. Click to switch branch'
-                : 'No remote configured. Click to switch branch'
-        }
-      >
-        <button
-          type="button"
-          onClick={() => revealPanelSection('branches')}
-          className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-full px-2 text-left text-xs outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60"
-        >
-          <GitBranch className="h-3 w-3 shrink-0 text-primary" />
-          <span className="truncate font-mono font-medium">
-            {state.detached ? `detached ${state.head ?? ''}` : (state.branch ?? 'no branch')}
-          </span>
-        </button>
-      </SimpleTooltip>
-      <BranchPrPill projectId={projectId} />
-      <SyncControls projectId={projectId} state={state} />
-      <HeaderButton
-        label={showLineStats ? 'Hide line totals' : 'Show line totals'}
-        active={showLineStats}
-        onClick={() => setGitPanel({ showLineStats: !showLineStats })}
-      >
-        <ChartSimple className="h-3 w-3" />
-      </HeaderButton>
-      {onOpenGithub ? (
-        <HeaderButton label="Open the GitHub view" onClick={onOpenGithub}>
-          <Github className="h-3 w-3" />
-        </HeaderButton>
-      ) : null}
-    </div>
-  );
-}
-
-interface SectionConfig {
-  id: GitPanelSection;
-  title: string;
-  side: GitDiffSide;
-  entries: GitChangeEntry[];
-}
-
-function SectionHeader({
-  section,
-  collapsed,
-  onToggle,
-  actions,
-}: {
-  section: SectionConfig;
-  collapsed: boolean;
-  onToggle: () => void;
-  actions: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    // The island is the theme's background, so the sticky header uses it too and doesn't show
-    // as a stripe of card colour over the rows.
-    <div className="group/section sticky top-0 z-10 flex h-7 items-center gap-1 bg-background/90 pl-2 pr-2 backdrop-blur-sm">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={!collapsed}
-        className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-full px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-      >
-        <ChevronRight
-          className={cn(
-            'h-2.5 w-2.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover/section:text-muted-foreground',
-            !collapsed && 'rotate-90',
-          )}
-        />
-        <span
-          className={cn(
-            SECTION_HEADING,
-            'truncate transition-colors group-hover/section:text-foreground/80',
-            section.id === 'conflicts' && 'text-destructive group-hover/section:text-destructive',
-          )}
-        >
-          {section.title}
-        </span>
-        <SectionCount tone={section.id === 'conflicts' ? 'destructive' : 'neutral'}>
-          {section.entries.length}
-        </SectionCount>
-      </button>
-      <span className="flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100">
-        {actions}
-      </span>
-    </div>
-  );
-}
-
-function ChangeSections({
-  project,
-  state,
-  actions,
-}: {
-  project: Project;
-  state: WorkspaceGitState;
-  actions: GitActions;
-}): React.JSX.Element {
-  const projectId = project.id;
-  const collapsedSections = useWorkspaceStore((s) => s.gitPanel.collapsedSections);
-  const setGitPanel = useWorkspaceStore((s) => s.setGitPanel);
-  const openDiff = useWorkspaceStore((s) => s.openDiff);
-  const activeDiff = useWorkspaceStore((s) => {
-    const ws = s.workspaces[projectId];
-    if (!ws) return null;
-    const group = findGroup(ws.root, ws.focusedGroupId);
-    const tab = group?.activeTabId ? ws.tabs[group.activeTabId] : undefined;
-    return tab?.kind === 'diff' ? `${tab.side}:${tab.path}` : null;
-  });
-  const [focusKey, setFocusKey] = useState<string | null>(null);
-  const aiResolving = useAiResolvingPaths(projectId);
-
-  const sections: SectionConfig[] = [
-    { id: 'conflicts', title: 'Conflicts', side: 'conflict', entries: state.conflicts },
-    { id: 'staged', title: 'Staged changes', side: 'staged', entries: state.staged },
-    { id: 'unstaged', title: 'Unstaged changes', side: 'unstaged', entries: state.unstaged },
-    { id: 'untracked', title: 'Untracked', side: 'untracked', entries: state.untracked },
-  ].filter((section) => section.entries.length > 0) as SectionConfig[];
-
-  const firstKey = sections[0]?.entries[0]
-    ? `${sections[0].side}:${sections[0].entries[0].path}`
-    : null;
-
-  async function discardAll(
-    side: 'unstaged' | 'untracked',
-    entries: GitChangeEntry[],
-  ): Promise<void> {
-    const count = entries.length;
-    const ok = await confirmDialog({
-      title:
-        side === 'untracked'
-          ? `Delete ${count} untracked file${count === 1 ? '' : 's'}?`
-          : `Discard changes in ${count} file${count === 1 ? '' : 's'}?`,
-      description:
-        side === 'untracked'
-          ? 'They go to the trash, and you can undo right after.'
-          : 'The files go back to their last staged or committed version. You can undo right after.',
-      confirmLabel: side === 'untracked' ? 'Delete files' : 'Discard changes',
-      variant: 'destructive',
-    });
-    if (ok)
-      await actions.discard(
-        entries.map((entry) => entry.path),
-        side,
-      );
-  }
-
-  function openFile(entry: GitChangeEntry): void {
-    openChangedFile(project, state.projectPrefix, entry.path, entry.binary);
-  }
-
-  return (
-    <div role="listbox" aria-label="Changed files" className="pb-3">
-      {state.untrackedTruncated ? (
-        <Notice tone="warning" size="sm" className="mx-2 mb-1 mt-2 text-[11px] leading-snug">
-          Showing the first 2,000 untracked files. A missing .gitignore entry may be letting build
-          output in.
-        </Notice>
-      ) : null}
-      {sections.map((section) => {
-        const collapsed = collapsedSections[section.id] === true;
-        const paths = section.entries.map((entry) => entry.path);
-        let bulk: React.ReactNode = null;
-        if (section.id === 'staged') {
-          bulk = (
-            <HeaderButton label="Unstage all" onClick={() => void actions.unstage(paths)}>
-              <Minus className="h-2.5 w-2.5" />
-            </HeaderButton>
-          );
-        } else if (section.id === 'unstaged' || section.id === 'untracked') {
-          const side = section.id;
-          bulk = (
-            <>
-              <HeaderButton
-                label={side === 'untracked' ? 'Delete all untracked files' : 'Discard all changes'}
-                onClick={() => void discardAll(side, section.entries)}
-              >
-                {side === 'untracked' ? (
-                  <Trash2 className="h-2.5 w-2.5" />
-                ) : (
-                  <Undo className="h-2.5 w-2.5" />
-                )}
-              </HeaderButton>
-              <HeaderButton label="Stage all" onClick={() => void actions.stage(paths)}>
-                <Plus className="h-2.5 w-2.5" />
-              </HeaderButton>
-            </>
-          );
-        }
-        return (
-          <div key={section.id} className="mt-1 space-y-px">
-            <SectionHeader
-              section={section}
-              collapsed={collapsed}
-              onToggle={() =>
-                setGitPanel({
-                  collapsedSections: { ...collapsedSections, [section.id]: !collapsed },
-                })
-              }
-              actions={bulk}
-            />
-            {collapsed
-              ? null
-              : section.entries.map((entry) => {
-                  const key = `${section.side}:${entry.path}`;
-                  const conflict = section.side === 'conflict';
-                  // Marking it resolved while the AI is still writing would stage a half edit.
-                  const resolving = conflict && aiResolving(entry.path);
-                  return (
-                    <GitFileRow
-                      key={key}
-                      project={project}
-                      projectPrefix={state.projectPrefix}
-                      entry={entry}
-                      side={section.side}
-                      selected={activeDiff === key}
-                      focusable={(focusKey ?? firstKey) === key}
-                      onFocusRow={() => setFocusKey(key)}
-                      onOpen={(pin) =>
-                        openDiff(
-                          projectId,
-                          { path: entry.path, side: section.side, origPath: entry.origPath },
-                          { pin },
-                        )
-                      }
-                      onOpenFile={() => openFile(entry)}
-                      onStage={
-                        section.side === 'staged' || resolving
-                          ? undefined
-                          : () => void actions.stage([entry.path])
-                      }
-                      onUnstage={
-                        section.side === 'staged'
-                          ? () => void actions.unstage([entry.path])
-                          : undefined
-                      }
-                      onDiscard={
-                        section.side === 'unstaged' || section.side === 'untracked'
-                          ? () => {
-                              const side = section.side as 'unstaged' | 'untracked';
-                              void actions.discard([entry.path], side);
-                            }
-                          : undefined
-                      }
-                      onResolve={
-                        conflict ? (pick) => void actions.resolve(entry.path, pick) : undefined
-                      }
-                      onResolveWithAi={
-                        conflict ? () => void actions.resolveWithAi(entry.path) : undefined
-                      }
-                      aiResolving={resolving}
-                    />
-                  );
-                })}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 type PullRequestQuery = ReturnType<typeof usePullRequest>;
-
-/** Stage, commit and every changed file, live. */
-function ChangesBody({
-  project,
-  state,
-  actions,
-}: {
-  project: Project;
-  state: WorkspaceGitState;
-  actions: GitActions;
-}): React.JSX.Element {
-  const showLineStats = useWorkspaceStore((s) => s.gitPanel.showLineStats);
-  const total =
-    state.staged.length + state.unstaged.length + state.untracked.length + state.conflicts.length;
-  return (
-    <>
-      {total > 0 ? (
-        <CommitBox
-          projectId={project.id}
-          state={state}
-          actions={actions}
-          // With an operation pending the banner above already offers it.
-          conflictAction={
-            state.operation ? null : <FixConflictsButton project={project} state={state} />
-          }
-        />
-      ) : null}
-      {showLineStats ? <ChangesSummary state={state} /> : null}
-      <div className="min-h-0 flex-1 overflow-y-auto" data-git-panel>
-        {total === 0 ? (
-          <EmptyState
-            size="sm"
-            icon={CircleCheck}
-            title="Working tree clean"
-            description={
-              <span className="block max-w-[15rem] text-xs">
-                Files your agents change show up here the moment they are written.
-              </span>
-            }
-            className="min-h-full"
-          />
-        ) : (
-          <ChangeSections project={project} state={state} actions={actions} />
-        )}
-      </div>
-    </>
-  );
-}
 
 /**
  * The Source control tab: the branch bar on top, then changes, branches, commits, the pull
@@ -701,6 +206,17 @@ function SourceControlBody({
     };
   };
 
+  /** The button that opens a local section in the GitHub view. Only there with a remote. */
+  const larger = (tab: GithubHubLocalTab, title: string): React.ReactNode =>
+    state.hasRemote ? (
+      <PanelIconButton
+        label={`Open ${title} in a larger view`}
+        onClick={() => setGithubHub({ open: true, tab })}
+      >
+        <Expand className="h-2.5 w-2.5" />
+      </PanelIconButton>
+    ) : null;
+
   return (
     <>
       <BranchBar
@@ -710,40 +226,7 @@ function SourceControlBody({
           state.hasRemote ? () => setGithubHub({ open: true, tab: 'overview' }) : undefined
         }
       />
-      {state.operation ? (
-        <Notice
-          role="group"
-          aria-label={`${state.operation} in progress`}
-          tone="warning"
-          size="sm"
-          className="mx-2 mt-2 items-center"
-          action={
-            <>
-              <FixConflictsButton project={project} state={state} />
-              <Button
-                type="button"
-                variant="soft"
-                size="xs"
-                onClick={async () => {
-                  const ok = await confirmDialog({
-                    title: `Abort the ${state.operation}?`,
-                    description: 'The repository goes back to how it was before it started.',
-                    confirmLabel: 'Abort',
-                    variant: 'destructive',
-                  });
-                  if (ok) void actions.abort();
-                }}
-              >
-                Abort
-              </Button>
-            </>
-          }
-        >
-          <span className="block truncate font-medium capitalize">
-            {state.operation} in progress
-          </span>
-        </Notice>
-      ) : null}
+      <OperationNotice project={project} state={state} actions={actions} />
       <WorktreeFinishSlot project={project} />
       <div ref={sectionsRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <SourceSection
@@ -753,7 +236,12 @@ function SourceControlBody({
           count={total}
           countLabel={`${total} changed file${total === 1 ? '' : 's'}`}
           countTone={state.conflicts.length > 0 ? 'destructive' : 'default'}
-          actions={<StashMenu project={project} state={state} actions={actions} />}
+          actions={
+            <>
+              <StashMenu project={project} state={state} actions={actions} />
+              {larger('changes', 'Changes')}
+            </>
+          }
         >
           <ChangesBody project={project} state={state} actions={actions} />
         </SourceSection>
@@ -762,6 +250,7 @@ function SourceControlBody({
           title="Stashes"
           count={stashCount}
           countLabel={`${stashCount} ${stashCount === 1 ? 'stash' : 'stashes'}`}
+          actions={larger('stashes', 'Stashes')}
         >
           <StashesSection project={project} />
         </SourceSection>
@@ -769,9 +258,12 @@ function SourceControlBody({
           {...fold('branches')}
           title="Branches"
           actions={
-            <PanelIconButton label="New branch" onClick={() => onCreatingBranchChange(true)}>
-              <Plus className="h-2.5 w-2.5" />
-            </PanelIconButton>
+            <>
+              <PanelIconButton label="New branch" onClick={() => onCreatingBranchChange(true)}>
+                <Plus className="h-2.5 w-2.5" />
+              </PanelIconButton>
+              {larger('branches', 'Branches')}
+            </>
           }
         >
           <BranchesSection
@@ -787,12 +279,17 @@ function SourceControlBody({
           count={worktreeCount}
           countLabel={`${worktreeCount} worktree${worktreeCount === 1 ? '' : 's'}`}
           actions={
-            <PanelIconButton
-              label="New worktree"
-              onClick={() => openCreateWorktree({ projectId: parseScopeId(project.id).projectId })}
-            >
-              <Plus className="h-2.5 w-2.5" />
-            </PanelIconButton>
+            <>
+              <PanelIconButton
+                label="New worktree"
+                onClick={() =>
+                  openCreateWorktree({ projectId: parseScopeId(project.id).projectId })
+                }
+              >
+                <Plus className="h-2.5 w-2.5" />
+              </PanelIconButton>
+              {larger('worktrees', 'Worktrees')}
+            </>
           }
         >
           <WorktreesSection project={project} />
@@ -802,6 +299,7 @@ function SourceControlBody({
           title="Commits"
           count={state.ahead}
           countLabel={`${state.ahead} unpushed commit${state.ahead === 1 ? '' : 's'}`}
+          actions={larger('commits', 'Commits')}
         >
           <CommitsSection project={project} state={state} />
         </SourceSection>
@@ -905,15 +403,12 @@ function SourceControlBody({
           open={githubHub.open}
           onOpenChange={(open) => setGithubHub((current) => ({ ...current, open }))}
           initialTab={githubHub.tab}
+          gitState={state}
           status={pullRequest.data}
           loading={pullRequest.isPending}
           fetching={pullRequest.isFetching}
           onRetry={() => void pullRequest.refetch()}
           pipelines={pipelines}
-          onNewBranch={() => {
-            revealPanelSection('branches');
-            onCreatingBranchChange(true);
-          }}
         />
       ) : null}
     </>

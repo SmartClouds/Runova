@@ -3,7 +3,7 @@ title: Git in the Workspace
 category: Workspace
 order: 40
 summary: Stage, commit, branch, push and merge from the Workspace's Source control panel, with AI help for commit messages, conflicts and pull requests.
-keywords: git, source control, commit, stage, branch, push, pull, sync, diff, pull request, pr, merge, conflicts, review, github, gh, ai commit message, changes, undo, discard, pipelines, github actions, jobs, steps, workflow runs
+keywords: git, source control, commit, stage, branch, push, pull, sync, diff, pull request, pr, merge, conflicts, review, github, gh, ai commit message, changes, undo, discard, pipelines, github actions, jobs, steps, workflow runs, github view, stashes, worktrees, commits, branches
 route: /workspace
 ---
 
@@ -29,6 +29,7 @@ The strip at the top of **Source control** shows:
 - One main button for what is needed now: **Publish** (the branch is not on the remote yet), **Push** (you have commits to send), **Pull** (the remote has new commits), or **Sync** (both, which pulls and then pushes). Arrows show how many commits are behind and ahead. When nothing is needed, only the fetch button shows.
 - **Fetch from remote** (the circular arrows) updates what Runova knows about the remote without changing your files. Runova fetches once by itself when the panel first shows, so the counts mean something.
 - **Show line totals** (the small chart icon) turns the line totals on and off, described below.
+- **Open the GitHub view** (the GitHub icon) opens everything about the repository in one large window, see [The GitHub view](#the-github-view). It only shows when the project has a remote.
 
 If the project has no remote, the sync buttons are not shown.
 
@@ -36,7 +37,7 @@ When a merge, rebase or similar operation is stopped half way, a banner says **{
 
 ## Sections of Source control
 
-Under the branch bar, the tab is a stack of sections that fold open and closed: **Changes**, **Branches**, **Worktrees**, **Commits**, **Pull request** and **Pipelines**. Only **Changes** is open at first. Click a section's title to fold it, and open as many as you like. Each header can show a count: changed files, worktrees, unpushed commits, or pull request items that need you (red when checks fail). Drag the thin splitter between two open sections to change how much room each gets, and double-click it to reset.
+Under the branch bar, the tab is a stack of sections that fold open and closed: **Changes**, **Stashes**, **Branches**, **Worktrees**, **Commits**, **Pull request** and **Pipelines**. Only **Changes** is open at first. Click a section's title to fold it, and open as many as you like. Each header can show a count: changed files, worktrees, unpushed commits, or pull request items that need you (red when checks fail). Drag the thin splitter between two open sections to change how much room each gets, and double-click it to reset.
 
 ## Changes
 
@@ -175,7 +176,14 @@ The section shows the pull request's number, title, state (**Open**, **Draft**, 
 The review card also has:
 
 - **Fix comments with AI**, which builds a prompt from the open threads and opens the **Fix with AI** dialog.
-- **Review with AI**: your project's CLI reads the pull request's diff without changing files and writes a review. You can edit it, then click **Post as comment**.
+- **Review with AI**, which sets the review up one step at a time:
+  1. **CLI**: pick one of your installed agent CLIs.
+  2. **Model**: pick a model, keep the CLI default, or type another model name. Skipped for a CLI without a model setting.
+  3. **Effort**: pick how hard the model thinks, or leave it **Not set**. Skipped when the CLI or model has no effort setting.
+  4. **Prompt**: read what the CLI will be asked and change or add anything. **Reset** brings back the original. The diff is added when the review runs.
+  5. **Run**: choose **Review here, then post** or **Open in the workspace**. Here, the CLI reads the diff in the background without changing files; edit the review it writes, then click **Post as comment** (or **Back** to change the setup). In the workspace, the CLI opens in a new tab with the prompt typed in. Press Enter to start the review, then keep working with it in the same session. A CLI without a background mode can only review in the workspace.
+
+  Your last CLI, model, effort and choice of where to run are picked again the next time.
 - A comment box. Click **Post comment** or press `Ctrl+Enter`. Above it are one-click review commands, which fill the box with a request for a review bot. The defaults are `@claude review`, `/gemini review`, `@coderabbitai review` and `@codex review`. Edit the list in **Settings**, on the **Agents** tab, under **Review commands**. Type a command, click **Add**, remove one with its **x**, or click **Reset to defaults**. See [Settings](settings.md#review-commands).
 
 ### Merge
@@ -210,6 +218,22 @@ The buttons under the run's details are **Fix with AI** and **Copy error** for a
 A run that is still going refreshes about every 10 seconds, so you can watch its steps move along.
 
 A failure alert can land here: in Settings, **Notifications**, **Pipeline failures**, set **When I click a failure** to **Project workspace**, and clicking the message or the pet's bubble opens this project's Workspace with the **Pipelines** section unfolded. See [Settings](settings.md#pipeline-failures).
+
+## The GitHub view
+
+The GitHub view is Source control and GitHub in one large window. Open it with the GitHub icon in the branch bar, which lands on **Overview**, or with **Open in a larger view** (the expand icon) in the header of **Changes**, **Stashes**, **Branches**, **Worktrees** or **Commits**, which lands on that section. It needs a remote.
+
+The rail on the left has two groups. **Local** holds the repository on your disk:
+
+- **Changes**: the commit box and the changed files on the left, and the diff of the picked file right next to them. The first file shows straight away, the arrow keys move through the list with the diff following, and a file you stage stays in view on its staged side. The diff works like a diff tab: stage, unstage or discard lines, edit the working tree side and save, or switch between inline and side by side.
+- **Branches**: the branch list, where a click only picks a branch. On the right are its activity over the last 12 weeks and its recent commits, with **Check out**, **New worktree**, **On GitHub** and delete. Double-click a branch to check it out. **New branch** in the header opens the name field.
+- **Worktrees**: every worktree, and for the picked one how many files are uncommitted, how far it is ahead of and behind its base, and whether it is merged. Its buttons are the same as the worktree menu: open its workspace, start an agent or a terminal there, merge it, create a pull request, reveal or copy its folder, or remove it.
+- **Stashes**: every stash, newest first. The picked one shows the files it holds, its untracked files in their own list when it took them along, and the diff of the file you pick. **Pop**, **Apply** and **Drop** are at the top, and **Drop** asks first.
+- **Commits**: the current branch's history with its graph, tags and the commits not pushed yet. Pick one to see its files and their diffs. A merge commit is shown against its first parent.
+
+**GitHub** holds **Overview**, **Pull requests**, **Issues**, **Actions**, **Releases** and **Notifications**. Each rail entry can carry a count: changed files (red with conflicts), worktrees, stashes, unpushed commits, open pull requests and issues, and unread notifications. **Actions** has a dot for how the pipelines are doing.
+
+The header shows the current branch (click it for **Branches**) and the same **Publish**, **Push**, **Pull** or **Sync** button and fetch button as the branch bar. **Refresh** reads everything again, local and GitHub alike. A merge or rebase stopped half way shows its banner under the header in every section. Anything that has to happen in the workspace, like opening a file in the editor or opening another worktree, closes the GitHub view first.
 
 ## Worktrees section
 

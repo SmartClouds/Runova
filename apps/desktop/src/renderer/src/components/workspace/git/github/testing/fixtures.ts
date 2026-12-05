@@ -1,5 +1,7 @@
-import type { Project, PullRequestInfo } from '@runova/core';
+import type { GitChangeEntry, Project, PullRequestInfo, WorktreeInfo } from '@runova/core';
 import type {
+  GitBranchInfo,
+  GitCommitInfo,
   GithubHubResult,
   GithubIssueListItem,
   GithubNotificationItem,
@@ -8,7 +10,9 @@ import type {
   GithubReleaseItem,
   GithubRepoOverview,
   GithubWorkflowRunInfo,
+  GitStashEntry,
   PullRequestStatus,
+  WorkspaceGitState,
 } from '@shared/apiTypes';
 import { vi } from 'vitest';
 import { runTone } from '@/components/pipelines/runStatus';
@@ -172,6 +176,81 @@ export function notification(
     repo: 'acme/app',
     updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
     url: 'https://github.com/acme/app/pull/7',
+    ...overrides,
+  };
+}
+
+/** The local repository as the panel reads it: on `feature`, tracking origin, nothing changed. */
+export function gitState(overrides: Partial<WorkspaceGitState> = {}): WorkspaceGitState {
+  return {
+    isRepo: true,
+    branch: 'feature',
+    detached: false,
+    head: 'abc1234',
+    upstream: 'origin/feature',
+    ahead: 0,
+    behind: 0,
+    hasRemote: true,
+    operation: null,
+    conflicts: [],
+    staged: [],
+    unstaged: [],
+    untracked: [],
+    untrackedTruncated: false,
+    tagsSignature: '',
+    projectPrefix: '',
+    ...overrides,
+  };
+}
+
+export function change(path: string, overrides: Partial<GitChangeEntry> = {}): GitChangeEntry {
+  return { path, status: 'M', additions: 3, deletions: 1, ...overrides };
+}
+
+export function worktree(
+  id: string,
+  branch: string,
+  overrides: Partial<WorktreeInfo> = {},
+): WorktreeInfo {
+  return {
+    id,
+    projectId: 'p1',
+    path: `C:\\work\\app.worktrees\\${branch}`,
+    branch,
+    baseBranch: 'master',
+    createdAt: '2026-11-25T00:00:00.000Z',
+    createdByApp: true,
+    missing: false,
+    locked: false,
+    status: { changes: 0, ahead: 0, behind: 0, merged: true, unpushed: null },
+    ...overrides,
+  };
+}
+
+export function stash(index: number, overrides: Partial<GitStashEntry> = {}): GitStashEntry {
+  return {
+    ref: `stash@{${index}}`,
+    index,
+    message: `WIP on feature: abc1234 Stash ${index}`,
+    hash: `${String(index).repeat(7)}`.padEnd(40, 'a'),
+    ...overrides,
+  };
+}
+
+export function branch(name: string, overrides: Partial<GitBranchInfo> = {}): GitBranchInfo {
+  return { name, local: true, remote: true, ...overrides };
+}
+
+export function commit(n: number, overrides: Partial<GitCommitInfo> = {}): GitCommitInfo {
+  const hash = String(n).repeat(40).slice(0, 40);
+  return {
+    hash,
+    shortHash: hash.slice(0, 7),
+    author: 'Ada',
+    date: new Date(Date.now() - n * 3_600_000).toISOString(),
+    subject: `Commit number ${n}`,
+    parents: [],
+    tags: [],
     ...overrides,
   };
 }
