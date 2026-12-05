@@ -721,6 +721,60 @@ describe('DeployPage core updates without SSH', () => {
     );
   });
 
+  const STEP_UP = new Error(
+    "Error invoking remote method 'deploy:updateCore': Error: [core:stepUpRequired] Confirm your password to update the core.",
+  );
+
+  it('keeps showing the steps while the saved password confirms, without flashing the button back', async () => {
+    const saved = deferred<unknown>();
+    let calls = 0;
+    const { user, bridge } = renderPage(
+      updateBridge({
+        'deploy.stepUpSaved': () => saved.promise,
+        'deploy.updateCore': async () => {
+          calls += 1;
+          if (calls === 1) throw STEP_UP;
+          return new Promise(() => undefined);
+        },
+      }),
+    );
+
+    await user.click(await openUpdate(user));
+
+    // Between the try the core refused and the try after the saved password.
+    await waitFor(() => expect(bridge.$fn('deploy.stepUpSaved')).toHaveBeenCalled());
+    expect(screen.getByRole('list', { name: 'Update steps' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Update to core 1\.53\.0/ })).toBeNull();
+
+    saved.resolve({ stepUpUntilUnixMs: Date.now() + 600_000 });
+
+    await waitFor(() => expect(bridge.$fn('deploy.updateCore')).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('list', { name: 'Update steps' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Update to core 1\.53\.0/ })).toBeNull();
+  });
+
+  it('keeps showing the steps behind the password dialog, and offers the update again on cancel', async () => {
+    const { user } = renderPage(
+      updateBridge({
+        'deploy.updateCore': async () => {
+          throw STEP_UP;
+        },
+      }),
+    );
+
+    await user.click(await openUpdate(user));
+    const dialog = await screen.findByRole('dialog', { name: /Confirm it is you/ });
+    expect(screen.getByRole('list', { name: 'Update steps', hidden: true })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Update to core 1\.53\.0/, hidden: true }),
+    ).toBeNull();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('button', { name: /Update to core 1\.53\.0/ })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Update steps' })).toBeNull();
+  });
+
   it('hands a core that cannot update itself to the SSH installer', async () => {
     const { user } = renderPage(
       updateBridge({

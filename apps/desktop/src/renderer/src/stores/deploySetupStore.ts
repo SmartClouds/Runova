@@ -34,6 +34,12 @@ export interface SetupRun {
   keepData?: boolean;
   /** For an update through the core: how it ended. */
   update?: DeployCoreUpdateResult;
+  /**
+   * The core asked for a step-up before it would go on. The run stays on screen while the
+   * password is confirmed, and the next try of the same kind carries on in it instead of
+   * dropping it (which flashed the start button between the two tries).
+   */
+  awaitingProof?: boolean;
 }
 
 interface DeploySetupState {
@@ -48,15 +54,18 @@ interface DeploySetupState {
   /** Resolves true once the core is gone. */
   uninstall: (serverId: string, keepData: boolean, sudoPassword: string | null) => Promise<boolean>;
   /**
-   * Updates the core through the core itself (no SSH). A step-up the core wants is thrown, with
-   * no run left behind, so the caller can ask for the password and try again. A core that cannot
-   * replace itself ends the run as failed with `update.outcome` set to `needs-ssh`.
+   * Updates the core through the core itself (no SSH). A step-up the core wants is thrown so the
+   * caller can confirm the password and try again; the run stays, marked `awaitingProof`, and the
+   * next try carries on in it. A caller that gives up calls `dropAwaitingProof`. A core that
+   * cannot replace itself ends the run as failed with `update.outcome` set to `needs-ssh`.
    */
   updateCore: (
     serverId: string,
     planned: DeploySetupPhase[],
     proof?: UpdateProof,
   ) => Promise<DeployCoreUpdateResult | null>;
+  /** Drops a run left waiting for a step-up that is not coming (cancelled, or the page left). */
+  dropAwaitingProof: (serverId: string) => void;
   clear: (serverId: string) => void;
 }
 
@@ -76,14 +85,17 @@ export const useDeploySetupStore = create<DeploySetupState>((set, get) => {
     finish: (value: T) => Partial<SetupRun> = () => ({}),
     rethrow: (error: unknown) => boolean = () => false,
   ): Promise<{ ok: true; value: T } | { ok: false }> {
-    if (get().runs[serverId]?.status === 'running') return { ok: false };
+    const current = get().runs[serverId];
+    const resuming = current?.awaitingProof === true && current.kind === kind;
+    if (current?.status === 'running' && !resuming) return { ok: false };
     set((state) => ({
       runs: {
         ...state.runs,
         [serverId]: {
           kind,
           planned,
-          events: [],
+          // A try after a step-up keeps the steps shown so far; each step takes its latest state.
+          events: resuming ? current.events : [],
           status: 'running',
           error: null,
           errorCode: null,
@@ -103,7 +115,12 @@ export const useDeploySetupStore = create<DeploySetupState>((set, get) => {
       return { ok: true, value };
     } catch (error) {
       if (rethrow(error)) {
-        get().clear(serverId);
+        // Nothing failed, the core only wants the password first. Keep the run on screen, but
+        // without the step the refusal marked failed.
+        update(serverId, (run) => ({
+          awaitingProof: true,
+          events: run.events.filter((event) => event.status !== 'failed'),
+        }));
         throw error;
       }
       update(serverId, () => ({
@@ -159,6 +176,9 @@ export const useDeploySetupStore = create<DeploySetupState>((set, get) => {
         (error) => coreErrorCode(error) === 'stepUpRequired',
       );
       return outcome.ok ? outcome.value : null;
+    },
+    dropAwaitingProof: (serverId) => {
+      if (get().runs[serverId]?.awaitingProof) get().clear(serverId);
     },
     clear: (serverId) =>
       set((state) => {

@@ -1,5 +1,6 @@
 import { coreErrorMessage } from '@shared/coreErrors';
 import type { DeployServer } from '@shared/deployTypes';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { CloudDownload, RefreshCw, TerminalSquare } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function CoreUpdatePanel({
   const run = useDeploySetupStore((state) => state.runs[server.id]);
   const updateCore = useDeploySetupStore((state) => state.updateCore);
   const clear = useDeploySetupStore((state) => state.clear);
+  const dropAwaitingProof = useDeploySetupStore((state) => state.dropAwaitingProof);
   const release = useCoreRelease();
   const health = useCoreHealth(server);
   const stepUp = useProofStepUp(server);
@@ -40,12 +42,18 @@ export function CoreUpdatePanel({
   const running = health.data?.version ?? server.core?.version;
   const target = release.data;
 
+  // The password dialog lives in this panel, so a run still waiting for it when the panel goes
+  // would wait for good.
+  useEffect(() => () => dropAwaitingProof(server.id), [dropAwaitingProof, server.id]);
+
   function start(): void {
     if (!target) return;
     const planned = coreUpdatePhases(target);
     void stepUp
       .run((proof) => updateCore(server.id, planned, proof), 'Updating the server core')
-      .catch((error: unknown) => toast.error(coreErrorMessage(error)));
+      .catch((error: unknown) => toast.error(coreErrorMessage(error)))
+      // Cancelling the password dialog leaves the run waiting for a step-up that is not coming.
+      .finally(() => dropAwaitingProof(server.id));
   }
 
   function switchToSsh(): void {
