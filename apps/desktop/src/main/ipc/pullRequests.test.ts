@@ -341,11 +341,73 @@ describe('AI help', () => {
       IPC.pullRequests.localReview,
       PROJECT_ID,
       'req-2',
+      { instructions: 'Look at the parser only.' },
     );
     expect(result).toMatchObject({ ok: true, text: 'Looks good.', cliName: 'Codex' });
     const [prompt, , options] = headless.runHeadlessCliPrompt.mock.calls[0] ?? [];
+    expect(prompt).toMatch(/^Look at the parser only\.\n\nThe diff:/);
     expect(prompt).toContain('diff --git a/x b/x');
     expect(options?.allowWrites).toBeFalsy();
+    // Nothing picked: the project's CLI, falling back like any other background run.
+    expect(options).toMatchObject({ preferredCliId: 'claude', strictCli: false });
+  });
+
+  it('uses the default prompt on the project CLI when no setup is sent, as the phone asks', async () => {
+    prs.readPullRequestDiff.mockResolvedValue('diff --git a/x b/x');
+    headless.runHeadlessCliPrompt.mockResolvedValue({ ok: true, text: 'Fine.', cliName: 'Codex' });
+    await invoke(IPC.pullRequests.localReview, PROJECT_ID, 'req-7');
+    const [prompt, , options] = headless.runHeadlessCliPrompt.mock.calls[0] ?? [];
+    expect(prompt).toMatch(/^Review pull request #7 "Add it" \(feature into master\)/);
+    expect(prompt).toContain('diff --git a/x b/x');
+    expect(options).toMatchObject({ preferredCliId: 'claude', strictCli: false });
+  });
+
+  it('runs the review on the CLI, model and effort the user picked, and nothing else', async () => {
+    prs.readPullRequestDiff.mockResolvedValue('diff --git a/x b/x');
+    headless.runHeadlessCliPrompt.mockResolvedValue({ ok: true, text: 'Fine.', cliName: 'Codex' });
+    await invoke(IPC.pullRequests.localReview, PROJECT_ID, 'req-3', {
+      instructions: 'Review it.',
+      cliId: 'claude-code',
+      model: 'opus',
+      effort: 'high',
+    });
+    const [, , options] = headless.runHeadlessCliPrompt.mock.calls[0] ?? [];
+    expect(options).toMatchObject({ preferredCliId: 'claude-code', strictCli: true });
+    expect(options?.runArgs).toEqual(expect.arrayContaining(['--model', 'opus']));
+    expect(options?.runArgs?.join(' ')).toContain('high');
+  });
+
+  it('drops a model that reads as a flag and an effort it does not know', async () => {
+    prs.readPullRequestDiff.mockResolvedValue('diff --git a/x b/x');
+    headless.runHeadlessCliPrompt.mockResolvedValue({ ok: true, text: 'Fine.', cliName: 'Codex' });
+    await invoke(IPC.pullRequests.localReview, PROJECT_ID, 'req-4', {
+      instructions: 'Review it.',
+      cliId: 'claude-code',
+      model: '--dangerously-skip-permissions',
+      effort: 'ludicrous',
+    });
+    const [, , options] = headless.runHeadlessCliPrompt.mock.calls[0] ?? [];
+    expect(options?.runArgs).toEqual([]);
+  });
+
+  it('refuses an empty or oversized review prompt before reading the PR', async () => {
+    const empty = await invoke<SuggestGitTextResult>(
+      IPC.pullRequests.localReview,
+      PROJECT_ID,
+      'req-5',
+      { instructions: '   ' },
+    );
+    expect(empty).toMatchObject({ ok: false, error: 'The review prompt is empty.' });
+    const huge = await invoke<SuggestGitTextResult>(
+      IPC.pullRequests.localReview,
+      PROJECT_ID,
+      'req-6',
+      { instructions: 'x'.repeat(20_001) },
+    );
+    expect(huge.ok).toBe(false);
+    expect(huge.error).toContain('too long');
+    expect(prs.readBranchPullRequest).not.toHaveBeenCalled();
+    expect(headless.runHeadlessCliPrompt).not.toHaveBeenCalled();
   });
 
   it('cancels either run by request id', async () => {

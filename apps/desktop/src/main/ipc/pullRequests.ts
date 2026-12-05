@@ -1,6 +1,10 @@
 import {
+  buildLocalReviewInstructions,
   buildLocalReviewPrompt,
   buildPrTextPrompt,
+  EFFORT_LABELS,
+  getCliDefinition,
+  launchDefaultArgs,
   type MergeMethod,
   type Project,
   parsePrText,
@@ -8,6 +12,7 @@ import {
 import { ipcMain } from 'electron';
 import type {
   CleanupAfterMergeInput,
+  LocalReviewInput,
   MergePullRequestIpcInput,
   MergePullRequestResult,
   PrActionResult,
@@ -43,6 +48,9 @@ const SIGNED_OUT = /gh auth login|not logged in|authentication required|HTTP 401
 
 /** Big diffs are cut so the review prompt stays within what a CLI will take as an argument. */
 const REVIEW_DIFF_LIMIT = 120_000;
+
+/** The user's own review prompt, before the diff is attached. */
+const REVIEW_INSTRUCTIONS_LIMIT = 20_000;
 
 async function getProject(projectId: string): Promise<Project> {
   const project = await findProjectScope(projectId);
@@ -133,15 +141,48 @@ export async function suggestPullRequestText(
   return { ok: true, ...parsePrText(result.text), cliName: result.cliName };
 }
 
+/**
+ * The model and effort flags for a review, from what the renderer sent. A model that reads as a
+ * flag is dropped, so a typed name can only ever be the model flag's value.
+ */
+function reviewRunArgs(cliId: string, input: LocalReviewInput): string[] {
+  const model = typeof input.model === 'string' ? input.model.trim() : '';
+  const effort =
+    typeof input.effort === 'string' && Object.hasOwn(EFFORT_LABELS, input.effort)
+      ? input.effort
+      : undefined;
+  return launchDefaultArgs(cliId, {
+    model: model && !model.startsWith('-') && model.length <= 200 ? model : undefined,
+    effort,
+  });
+}
+
+/**
+ * A read-only review of the branch's pull request. `input` is the desktop's setup (the prompt the
+ * user kept, the CLI, model and effort); without it (the phone asks this way) the default prompt
+ * runs on the project's CLI.
+ */
 export async function reviewPullRequestLocally(
   projectId: string,
   requestId: string,
+  input?: LocalReviewInput,
 ): Promise<SuggestGitTextResult> {
+  const given = typeof input?.instructions === 'string' ? input.instructions.trim() : null;
+  if (given === '') return { ok: false, error: 'The review prompt is empty.' };
+  if (given && given.length > REVIEW_INSTRUCTIONS_LIMIT) {
+    return {
+      ok: false,
+      error: `The review prompt is too long. Keep it under ${REVIEW_INSTRUCTIONS_LIMIT.toLocaleString('en-US')} characters.`,
+    };
+  }
+  const cliId =
+    typeof input?.cliId === 'string' && getCliDefinition(input.cliId) ? input.cliId : null;
   const project = await getProject(projectId);
   const cwd = project.folderPath;
   const branch = await currentBranch(cwd);
   const pr = branch ? await readBranchPullRequest(cwd, branch).catch(() => null) : null;
   if (!pr) return { ok: false, error: 'This branch has no pull request to review.' };
+  const instructions = given ?? buildLocalReviewInstructions(pr);
   let diff: string;
   try {
     diff = await readPullRequestDiff(cwd, pr.number);
@@ -151,9 +192,12 @@ export async function reviewPullRequestLocally(
   if (diff.length > REVIEW_DIFF_LIMIT) {
     diff = `${diff.slice(0, REVIEW_DIFF_LIMIT)}\n\n(diff cut here, read the rest from the repository)`;
   }
-  const result = await runHeadlessCliPrompt(buildLocalReviewPrompt(pr, diff), cwd, {
+  // A CLI the user picked runs or fails as itself: another one would not know its model flags.
+  const result = await runHeadlessCliPrompt(buildLocalReviewPrompt(instructions, diff), cwd, {
     requestId,
-    preferredCliId: project.cliId,
+    preferredCliId: cliId ?? project.cliId,
+    strictCli: cliId !== null,
+    runArgs: cliId && input ? reviewRunArgs(cliId, input) : undefined,
   });
   return {
     ok: result.ok,
@@ -181,8 +225,10 @@ export function registerPullRequestHandlers(): void {
       suggestPullRequestText(projectId, requestId, base),
   );
 
-  ipcMain.handle(IPC.pullRequests.localReview, (_event, projectId: string, requestId: string) =>
-    reviewPullRequestLocally(projectId, requestId),
+  ipcMain.handle(
+    IPC.pullRequests.localReview,
+    (_event, projectId: string, requestId: string, input?: LocalReviewInput) =>
+      reviewPullRequestLocally(projectId, requestId, input),
   );
 
   ipcMain.handle(IPC.pullRequests.cancelAi, (_event, requestId: string): boolean =>

@@ -1901,6 +1901,17 @@ export interface SuggestGitTextResult {
   cancelled?: boolean;
 }
 
+/** A background review of the branch's pull request, as the user set it up. */
+export interface LocalReviewInput {
+  /** The review prompt the user kept. The handler attaches the diff. */
+  instructions: string;
+  /** The CLI to run it with. Unset means the project's own CLI or the app default. */
+  cliId?: string | null;
+  /** A model for that CLI, or unset for the CLI's own default. */
+  model?: string;
+  effort?: EffortLevel;
+}
+
 export interface CreatePullRequestInput {
   projectId: string;
   title: string;

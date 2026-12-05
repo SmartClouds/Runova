@@ -296,19 +296,35 @@ export function buildReviewFixPrompt(pr: PullRequestInfo, threads: PrReviewThrea
   return lines.join('\n').trimEnd();
 }
 
-/** A read-only review of the PR diff, to be posted as a PR comment. */
-export function buildLocalReviewPrompt(pr: PullRequestInfo, diff: string): string {
+/**
+ * What a read-only review of the PR asks for, which the user reads and may change before it runs.
+ * How the diff reaches the CLI depends on where the review runs, so it is added afterwards by
+ * buildLocalReviewPrompt() or buildWorkspaceReviewPrompt().
+ */
+export function buildLocalReviewInstructions(pr: PullRequestInfo): string {
   return [
     `Review pull request #${pr.number} "${pr.title}" (${pr.head} into ${pr.base}) as a careful senior engineer.`,
     'Do not edit any files. Read the repository only where you need context for the diff.',
     '',
     'Look for bugs, missing edge cases, security problems and anything that would break existing behaviour. Skip style nits a formatter would catch.',
     'Write the review in Markdown for a GitHub comment: start with a one-line verdict, then a list of findings, each naming the file and line, what is wrong and how to fix it. If you find nothing worth changing, say so in one line.',
+  ].join('\n');
+}
+
+/** A background review: the instructions with the diff attached, to be posted as a PR comment. */
+export function buildLocalReviewPrompt(instructions: string, diff: string): string {
+  return [instructions.trim(), '', 'The diff:', '```diff', diff.trim(), '```'].join('\n');
+}
+
+/**
+ * A review in a workspace tab. The prompt is typed into the CLI, so instead of carrying the whole
+ * diff it tells the agent how to read it, and the user is there to approve that command.
+ */
+export function buildWorkspaceReviewPrompt(instructions: string, pr: PullRequestInfo): string {
+  return [
+    instructions.trim(),
     '',
-    'The diff:',
-    '```diff',
-    diff.trim(),
-    '```',
+    `Read the changes with \`gh pr diff ${pr.number}\` before you start.`,
   ].join('\n');
 }
 

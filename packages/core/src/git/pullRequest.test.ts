@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildLocalReviewInstructions,
   buildLocalReviewPrompt,
   buildPrTextPrompt,
   buildReviewFixPrompt,
+  buildWorkspaceReviewPrompt,
   DEFAULT_REVIEW_COMMANDS,
   mergeBlockers,
   normalizeReviewCommands,
@@ -274,10 +276,25 @@ describe('prompts', () => {
     expect(prompt).not.toContain('—');
   });
 
-  it('builds a read-only local review prompt around the diff', () => {
-    const prompt = buildLocalReviewPrompt(pr(), 'diff --git a/x b/x');
-    expect(prompt).toContain('Do not edit any files');
+  it('writes read-only review instructions that leave the diff out', () => {
+    const instructions = buildLocalReviewInstructions(pr());
+    expect(instructions).toContain('#42');
+    expect(instructions).toContain('Do not edit any files');
+    expect(instructions).not.toContain('```');
+    expect(instructions).not.toContain('—');
+  });
+
+  it('attaches the diff to the instructions for a background review', () => {
+    const prompt = buildLocalReviewPrompt('  Check the null handling.\n', 'diff --git a/x b/x');
+    expect(prompt.startsWith('Check the null handling.\n\nThe diff:')).toBe(true);
     expect(prompt.endsWith('diff --git a/x b/x\n```')).toBe(true);
+  });
+
+  it('tells a workspace review where to read the diff instead of carrying it', () => {
+    const prompt = buildWorkspaceReviewPrompt('Check the null handling.', pr());
+    expect(prompt).toBe(
+      'Check the null handling.\n\nRead the changes with `gh pr diff 42` before you start.',
+    );
   });
 
   it('asks for a title and description in a parseable format', () => {

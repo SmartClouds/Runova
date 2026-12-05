@@ -1,11 +1,35 @@
-import type { Project, PrReviewThread, PullRequestInfo } from '@runova/core';
+import {
+  cliLaunchOptions,
+  EFFORT_LABELS,
+  type Project,
+  type PrReviewThread,
+  type PullRequestInfo,
+} from '@runova/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePrReviewSetupStore } from '@/stores/prReviewSetupStore';
 import { renderWithProviders } from '../../../../../../test/renderer/renderWithProviders';
 import { PrReview } from './PrReview';
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('sonner', () => ({ toast, Toaster: () => null }));
+
+// Opening a tab needs a live workspace and terminal; here only what it is asked to open matters.
+const launch = vi.hoisted(() => ({ launchPromptTab: vi.fn(() => 'tab-1') }));
+vi.mock('@/lib/workspace/launch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/workspace/launch')>()),
+  launchPromptTab: launch.launchPromptTab,
+}));
+
+const INSTALLED = [
+  { id: 'claude-code', installed: true },
+  { id: 'codex-cli', installed: true },
+];
+// A Claude Code model that takes an effort, and the first effort it takes.
+const CLAUDE_MODEL = (cliLaunchOptions('claude-code')?.models ?? []).find(
+  (model) => model.efforts?.length,
+)!;
+const CLAUDE_EFFORT = CLAUDE_MODEL.efforts![0]!;
 
 // The shared dialog runs a sizing call and launches a tab; here only the prompt it gets matters.
 vi.mock('../../FixWithAiDialog', () => ({
@@ -62,7 +86,16 @@ function renderReview(pr: PullRequestInfo = PR, bridge: Record<string, unknown> 
   });
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  usePrReviewSetupStore.setState({
+    cliId: null,
+    model: undefined,
+    effort: undefined,
+    mode: 'here',
+  });
+});
 
 describe('PrReview', () => {
   it('shows the review decision and the open threads, newest comment first in view', () => {
@@ -139,16 +172,46 @@ describe('PrReview', () => {
     expect(screen.getByText('No open review comments.')).toBeInTheDocument();
   });
 
-  it('runs a local AI review and posts what the user kept', async () => {
+  it('walks CLI, model, effort and prompt, then reviews here and posts what the user kept', async () => {
     const { user, bridge } = renderReview(PR, {
+      'cli.detectAll': INSTALLED,
       'pullRequests.localReview': { ok: true, text: 'Looks good.', cliName: 'Claude Code' },
       'pullRequests.comment': { ok: true },
     });
     await user.click(screen.getByRole('button', { name: 'Review with AI' }));
-    const box = await screen.findByRole('textbox', { name: 'AI review' });
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(await within(dialog).findByRole('radio', { name: /Claude Code/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Continue/ }));
+
+    const modelName = new RegExp(CLAUDE_MODEL.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    await user.click(within(dialog).getByRole('radio', { name: modelName }));
+    await user.click(within(dialog).getByRole('button', { name: /Continue/ }));
+
+    await user.click(within(dialog).getByRole('radio', { name: EFFORT_LABELS[CLAUDE_EFFORT] }));
+    await user.click(within(dialog).getByRole('button', { name: /Continue/ }));
+
+    const prompt = within(dialog).getByRole('textbox', { name: 'Review prompt' });
+    expect((prompt as HTMLTextAreaElement).value).toContain('#7 "Add the tab"');
+    await user.type(prompt, ' Focus on the tab.');
+    await user.click(within(dialog).getByRole('button', { name: /Continue/ }));
+
+    expect(within(dialog).getByRole('radio', { name: /Review here, then post/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /Start review/ }));
+    expect(bridge.$fn('pullRequests.localReview')).toHaveBeenCalledWith('p1', expect.any(String), {
+      instructions: expect.stringMatching(/Focus on the tab\.$/),
+      cliId: 'claude-code',
+      model: CLAUDE_MODEL.value,
+      effort: CLAUDE_EFFORT,
+    });
+
+    const box = await within(dialog).findByRole('textbox', { name: 'AI review' });
     await waitFor(() => expect(box).toHaveValue('Looks good.'));
     await user.type(box, ' Ship it.');
-    await user.click(screen.getByRole('button', { name: 'Post as comment' }));
+    await user.click(within(dialog).getByRole('button', { name: /Post as comment/ }));
     await waitFor(() =>
       expect(bridge.$fn('pullRequests.comment')).toHaveBeenCalledWith({
         projectId: 'p1',
@@ -156,5 +219,35 @@ describe('PrReview', () => {
         body: 'Looks good. Ship it.',
       }),
     );
+  });
+
+  it('opens the review in the workspace with the prompt typed in, and remembers the setup', async () => {
+    const { user } = renderReview(PR, { 'cli.detectAll': INSTALLED });
+    await user.click(screen.getByRole('button', { name: 'Review with AI' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(await within(dialog).findByRole('radio', { name: /Claude Code/ }));
+    // Every step keeps its default, down to the last one.
+    while (within(dialog).queryByRole('button', { name: /Continue/ })) {
+      await user.click(within(dialog).getByRole('button', { name: /Continue/ }));
+    }
+    await user.click(within(dialog).getByRole('radio', { name: /Open in the workspace/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Open in workspace/ }));
+
+    expect(launch.launchPromptTab).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p1' }),
+      expect.objectContaining({
+        cliId: 'claude-code',
+        prompt: expect.stringMatching(/Read the changes with `gh pr diff 7` before you start\.$/),
+        runArgs: [],
+      }),
+      undefined,
+    );
+    expect(usePrReviewSetupStore.getState()).toMatchObject({
+      cliId: 'claude-code',
+      model: undefined,
+      effort: undefined,
+      mode: 'workspace',
+    });
   });
 });

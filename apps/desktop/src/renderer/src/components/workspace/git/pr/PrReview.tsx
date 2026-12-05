@@ -52,7 +52,7 @@ export function PrReview({
           : decision?.label
       }
       actions={
-        <SimpleTooltip label="Have the project CLI review the diff, then post it as a comment">
+        <SimpleTooltip label="Pick a CLI, model and effort, check the prompt, then review here or in the workspace">
           <Button
             type="button"
             variant="ghost"

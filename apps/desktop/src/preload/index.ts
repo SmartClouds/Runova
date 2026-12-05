@@ -263,6 +263,7 @@ import type {
   KillProcessResult,
   LastRunInfoByCli,
   LinkEnvFileInput,
+  LocalReviewInput,
   LocalSkillFolderPreview,
   MergePullRequestIpcInput,
   MergePullRequestResult,
@@ -2581,9 +2582,16 @@ const pullRequests = {
   /** The post-merge cleanup on its own, to retry a failed step or clean up later. */
   cleanup: (input: CleanupAfterMergeInput): Promise<MergePullRequestResult> =>
     ipcRenderer.invoke(IPC.pullRequests.cleanup, input),
-  /** A read-only AI review of the PR diff, returned for the user to edit before posting. */
-  localReview: (projectId: string, requestId: string): Promise<SuggestGitTextResult> =>
-    ipcRenderer.invoke(IPC.pullRequests.localReview, projectId, requestId),
+  /**
+   * A read-only AI review of the PR diff with the user's prompt, CLI, model and effort, returned
+   * for the user to edit before posting.
+   */
+  localReview: (
+    projectId: string,
+    requestId: string,
+    input: LocalReviewInput,
+  ): Promise<SuggestGitTextResult> =>
+    ipcRenderer.invoke(IPC.pullRequests.localReview, projectId, requestId, input),
   cancelAi: (requestId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC.pullRequests.cancelAi, requestId),
 };
