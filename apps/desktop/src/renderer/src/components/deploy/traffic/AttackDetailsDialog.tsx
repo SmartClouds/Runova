@@ -10,6 +10,7 @@ import type {
 import { compactNumber, countryName } from '@shared/deploy/trafficFormat';
 import { attackKindLabel } from '@shared/deploy/trafficValidation';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CountryFlag } from '@/components/CountryFlag';
 import {
   Ban,
@@ -52,7 +53,8 @@ import { ATTACK_DETAILS_TEXT as TEXT } from './messages';
  * Everything known about one attack (E126), opened from a row of the Security card. The header
  * says who and where; a strip draws each kept request along its own time, coloured by how the
  * server answered, so a burst and a slow crawl look different at a glance; a probe the server
- * answered is called out above everything. Previous and Next (and the arrow keys) walk the table,
+ * answered is called out above everything, and a web shell that answered (T030) in red with what
+ * to do about it. Previous and Next (and the arrow keys) walk the table,
  * and an attack from the same address opens in place. The row is on screen at once; the requests
  * follow from the core.
  */
@@ -214,19 +216,13 @@ function BlockAction({
   );
 }
 
-function AttackBody({
-  serverId,
-  row,
-  timeZone,
-  kindColour,
-  siteName,
-  siteDomain,
-  blocks,
-  onOpen,
-}: AttackDetailsDialogProps & {
-  row: AttackEventInfo;
-  onOpen: (event: AttackEventInfo) => void;
-}): React.JSX.Element {
+function AttackBody(
+  props: AttackDetailsDialogProps & {
+    row: AttackEventInfo;
+    onOpen: (event: AttackEventInfo) => void;
+  },
+): React.JSX.Element {
+  const { serverId, row, timeZone, kindColour, siteName, siteDomain, blocks, onOpen } = props;
   const query = useAttack(serverId, row.id);
   const details = query.data?.details ?? null;
   const event = details?.event ?? row;
@@ -292,7 +288,12 @@ function AttackBody({
       </DialogHeader>
 
       <div className="-mx-6 min-h-0 space-y-5 overflow-y-auto px-6 pb-1">
-        {details && <AnsweredWarning details={details} />}
+        {details &&
+          (details.event.kind === 'shell' ? (
+            <ShellAnswered {...props} details={details} blocked={blocked} />
+          ) : (
+            <AnsweredWarning details={details} />
+          ))}
         <Glance event={event} siteName={siteName} siteDomain={siteDomain} />
         {query.isPending ? (
           <div className="space-y-3" aria-busy="true">
@@ -378,6 +379,92 @@ function AnsweredWarning({ details }: { details: AttackDetails }): React.JSX.Ele
         </ul>
       </Notice>
     </div>
+  );
+}
+
+/**
+ * A web shell path that answered 2xx (T030): the site may be compromised, so this says so in red,
+ * names the paths, and lists what to do now, with a way to each step the app can take.
+ */
+function ShellAnswered({
+  serverId,
+  details,
+  blocked,
+  admin,
+  busy,
+  siteName,
+  onBlock,
+}: AttackDetailsDialogProps & {
+  details: AttackDetails;
+  blocked: boolean;
+}): React.JSX.Element | null {
+  const navigate = useNavigate();
+  const answered = answeredProbes(details.event.kind, details.requests);
+  if (answered.count === 0) return null;
+  const event = details.event;
+  const server = encodeURIComponent(serverId);
+  // The text wraps beside its button, so every button stays on the right.
+  const step = 'grid grid-cols-[1fr_auto] items-center gap-x-3';
+  return (
+    <Notice tone="destructive" size="sm" role="alert" aria-label={TEXT.shellAnswered}>
+      <p className="font-semibold text-destructive">{TEXT.shellAnswered}</p>
+      <p className="mt-0.5">
+        {TEXT.shellAnsweredBody(siteName(event.siteId), answered.paths.length)}
+      </p>
+      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+        {answered.paths.map((path) => (
+          <li
+            key={path}
+            className="max-w-full break-all rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-[11px] text-foreground"
+          >
+            {path}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 font-semibold">{TEXT.shellSteps}</p>
+      <ol aria-label={TEXT.shellSteps} className="mt-1 list-decimal space-y-1.5 pl-4">
+        <li>
+          <div className={step}>
+            <span>{TEXT.shellStepBlock(event.address)}</span>
+            {admin && !blocked && (
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy === event.address}
+                onClick={() => void onBlock(event)}
+              >
+                <Ban /> {TEXT.blockThis}
+              </Button>
+            )}
+          </div>
+        </li>
+        <li>
+          <div className={step}>
+            <span>{TEXT.shellStepFiles}</span>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => navigate(`/deploy?server=${server}&view=files`)}
+            >
+              {TEXT.openFiles}
+            </Button>
+          </div>
+        </li>
+        <li>
+          <div className={step}>
+            <span>{TEXT.shellStepSwitch}</span>
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => navigate(`/deploy?server=${server}&view=websites`)}
+            >
+              {TEXT.openWebsites}
+            </Button>
+          </div>
+        </li>
+        <li>{TEXT.shellStepCheck}</li>
+      </ol>
+    </Notice>
   );
 }
 

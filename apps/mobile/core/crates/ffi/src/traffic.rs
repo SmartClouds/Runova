@@ -708,6 +708,7 @@ fn kind_words(kind: &str) -> &str {
         "bruteForce" => "password guessing",
         "flood" => "floods",
         "injection" => "injection probes",
+        "shell" => "web shell attempts",
         other => other,
     }
 }
@@ -728,6 +729,9 @@ fn explain(kind: &str) -> &'static str {
         "bruteForce" => "Sent password after password to a login page.",
         "flood" => "Sent more requests a minute than the flood limit allows.",
         "injection" => "Hid database, script or shell commands in the address or the user agent.",
+        "shell" => {
+            "Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address."
+        }
         _ => "Looked like an attack to the server.",
     }
 }
@@ -936,7 +940,7 @@ fn attack_detail(
         view.tried.clone_from(&event.sample_paths);
         return view;
     }
-    if event.kind == "scan" || event.kind == "injection" {
+    if event.kind == "scan" || event.kind == "injection" || event.kind == "shell" {
         let answered: Vec<&RequestDto> = details
             .requests
             .iter()
@@ -947,7 +951,12 @@ fn attack_detail(
                 view.warning_paths.push(request.path.clone());
             }
         }
-        if !answered.is_empty() {
+        if !answered.is_empty() && event.kind == "shell" {
+            // A web shell that answered almost always means a compromise (T030).
+            view.warning = Some(format!(
+                "A web shell answered: {site} may be compromised. Block the address, delete the file if you did not put it there, and turn on Block scripts in upload folders for the site."
+            ));
+        } else if !answered.is_empty() {
             let count = if answered.len() == 1 {
                 "One".to_owned()
             } else {
@@ -2138,6 +2147,63 @@ mod tests {
                 (TrafficAnswerBand::Other, 4)
             ]
         );
+    }
+
+    #[test]
+    fn a_web_shell_that_answered_says_the_site_may_be_compromised() {
+        let event = AttackDto {
+            id: 42,
+            site_id: "blog".into(),
+            kind: "shell".into(),
+            kind_label: "Shell upload attempts".into(),
+            address: "203.0.113.99".into(),
+            country_name: None,
+            country: None,
+            first_seen: 0,
+            last_seen: 30 * 60_000,
+            count: 3,
+            sample_paths: vec!["/c99.php".into()],
+            blocked: false,
+        };
+        let request = |status, path: &str| RequestDto {
+            at: None,
+            time: "10:00:00".into(),
+            method: "POST".into(),
+            path: path.into(),
+            status,
+            host: None,
+            user_agent: None,
+        };
+        let details = AttackDetailsDto {
+            older_core: false,
+            event: None,
+            requests: vec![
+                request(200, "/wp-content/uploads/x.php"),
+                request(404, "/c99.php"),
+            ],
+            statuses: Vec::new(),
+            agents: Vec::new(),
+            related: Vec::new(),
+        };
+
+        let view = attack_detail(
+            &event,
+            Some(&details),
+            "blog.example.com",
+            &[],
+            true,
+            40 * 60_000,
+        );
+
+        assert_eq!(view.warning_paths, ["/wp-content/uploads/x.php"]);
+        assert_eq!(
+            view.warning.as_deref(),
+            Some(
+                "A web shell answered: blog.example.com may be compromised. Block the address, delete the file if you did not put it there, and turn on Block scripts in upload folders for the site."
+            )
+        );
+        assert_eq!(kind_words("shell"), "web shell attempts");
+        assert!(explain("shell").starts_with("Looked for a web shell"));
     }
 
     #[test]

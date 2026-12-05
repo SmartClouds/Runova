@@ -37,6 +37,8 @@ internal static class TelegramMessages
         AlertKind.WebBruteForce => "Someone is trying passwords on a website",
         AlertKind.WebFlood => "A website is flooded with requests",
         AlertKind.WebInjection => "A website is getting injection attacks",
+        AlertKind.WebShell => "Someone is looking for web shells on a website",
+        AlertKind.WebShellAnswered => "A web shell may be installed on a website",
         _ => "Something needs a look",
     };
 

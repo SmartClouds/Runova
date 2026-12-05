@@ -310,6 +310,121 @@ public sealed class AttackMonitorTests : IAsyncLifetime
         Assert.Equal(3, week.Events.Length);
     }
 
+    private AttackHit Answered(string path = "/wp-content/uploads/x.php", string address = "198.51.100.7", int status = 200) =>
+        Hit(address: address, kind: AttackKind.Shell, path: path, status: status) with { Answered = true };
+
+    [Fact]
+    public async Task Web_shell_attempts_open_a_warning_naming_the_address()
+    {
+        Record(Hit(kind: AttackKind.Shell, count: 5, path: "/uploads/x.php"));
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal((AlertKind.WebShell, "site:app", AlertSeverity.Warning), (alert.Kind, alert.Resource, alert.Severity));
+        Assert.Equal("198.51.100.7 (DE) looked for web shells on app.example.com 5 times.", alert.Message);
+    }
+
+    [Fact]
+    public async Task One_shell_path_that_answered_opens_a_critical_alert_of_its_own()
+    {
+        Record(Answered());
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal((AlertKind.WebShellAnswered, "site:app", AlertSeverity.Critical), (alert.Kind, alert.Resource, alert.Severity));
+        Assert.Equal("A web shell path answered on app.example.com: /wp-content/uploads/x.php (200), asked by 198.51.100.7 (DE). The site may be compromised.", alert.Message);
+    }
+
+    [Fact]
+    public async Task Attempts_and_an_answer_are_separate_alerts()
+    {
+        Record(Hit(kind: AttackKind.Shell, count: 5, path: "/uploads/a.php"), Answered());
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        Assert.Equal(
+            [(AlertKind.WebShell, AlertSeverity.Warning), (AlertKind.WebShellAnswered, AlertSeverity.Critical)],
+            (await OpenAsync()).Select(a => (a.Kind, a.Severity)).Order());
+    }
+
+    [Fact]
+    public async Task The_same_path_answering_again_is_not_raised_again_but_another_path_is()
+    {
+        Record(Answered());
+        await _monitor.UpdateAsync(Config(), Cancel);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        Record(Answered(), Answered(path: "/wp-content/uploads/x.php?cmd=id"), Answered(address: "192.0.2.4"));
+        await _monitor.UpdateAsync(Config(), Cancel);
+        Assert.Equal(1, Assert.Single(await OpenAsync()).Occurrences);
+
+        Record(Answered(path: "/uploads/y.php", status: 204));
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal(2, alert.Occurrences);
+        Assert.Equal("Web shell paths answered on app.example.com: /wp-content/uploads/x.php (200), /uploads/y.php (204), asked by 198.51.100.7 (DE) and 1 more address. The site may be compromised.", alert.Message);
+    }
+
+    [Fact]
+    public async Task An_answered_alert_lasts_a_day_without_answers_not_ten_minutes()
+    {
+        Record(Answered());
+        await _monitor.UpdateAsync(Config(), Cancel);
+        _clock.Advance(TimeSpan.FromHours(23));
+        await _monitor.UpdateAsync(Config(), Cancel);
+        Assert.Single(await OpenAsync());
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        Assert.Empty(await OpenAsync());
+    }
+
+    [Fact]
+    public async Task An_answered_alert_open_before_a_restart_lasts_a_quiet_day_too()
+    {
+        await _alerts.RaiseAsync(AlertKind.WebShellAnswered, "site:app", AlertSeverity.Critical, "old", Cancel);
+        await _monitor.AssumeOpenAsync(Cancel);
+        _clock.Advance(TimeSpan.FromHours(2));
+        await _monitor.UpdateAsync(Config(), Cancel);
+        Assert.Single(await OpenAsync());
+
+        _clock.Advance(TimeSpan.FromHours(22));
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        Assert.Empty(await OpenAsync());
+    }
+
+    [Fact]
+    public async Task Auto_block_blocks_shell_attempts_and_answers_when_shell_is_chosen()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Shell], 60, 1000);
+        Record(Hit(kind: AttackKind.Shell, count: 5, path: "/uploads/a.php"), Answered(address: "192.0.2.8"), Hit(address: "192.0.2.9", count: 20));
+
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        Assert.Equal(["192.0.2.8", "198.51.100.7"], (await _blocks.ListAsync(Cancel)).Select(b => b.Network).Order());
+    }
+
+    [Fact]
+    public async Task An_answer_is_its_own_attack_event_and_shells_count_in_the_series()
+    {
+        Record(Hit(kind: AttackKind.Shell, count: 5, path: "/uploads/a.php"), Answered());
+        await _monitor.FlushAsync(Cancel);
+
+        var summary = await _monitor.ListAsync(new AttackQuery("app", Now - 3_600_000, Now + 1), Cancel);
+
+        Assert.Equal(2, summary.Events.Length);
+        Assert.All(summary.Events, e => Assert.Equal(AttackKind.Shell, e.Kind));
+        Assert.Equal(2, summary.Series.Sum(point => point.Shell));
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var answered = await db.AttackEvents.SingleAsync(e => e.Count == 1, Cancel);
+        Assert.Contains("\"status\":200", answered.Requests, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Old_attack_events_are_pruned()
     {

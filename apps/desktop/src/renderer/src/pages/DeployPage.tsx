@@ -1,4 +1,5 @@
 import type { AppSettings } from '@runova/core';
+import { attackKindOf } from '@shared/deploy/trafficValidation';
 import type { DeployServer } from '@shared/deployTypes';
 import { sshErrorMessage } from '@shared/sshErrors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -721,6 +722,7 @@ export default function DeployPage(): React.JSX.Element {
           )
         }
         focusSecurity={params.get('panel') === 'security'}
+        openAttack={attackKindOf(params.get('attack'))}
         onUpdateCore={updateCore}
       />
     );

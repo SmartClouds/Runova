@@ -133,6 +133,48 @@ public sealed class NginxRendererTests
     }
 
     [Fact]
+    public void Scripts_in_upload_folders_run_as_usual_until_the_site_turns_the_switch_on()
+    {
+        var content = SiteFile(Render(Site()));
+
+        Assert.False(new NginxSite { Id = "x", Domains = ["x.test"], Upstream = new NginxServiceUpstream("web", 3000) }.BlockUploadScripts);
+        Assert.DoesNotContain("return 403;", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-content", content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_switch_refuses_scripts_in_upload_folders_in_every_server_block_before_any_other_location()
+    {
+        var content = SiteFile(Render(Site() with
+        {
+            BlockUploadScripts = true,
+            Certificate = new NginxCertificate("/etc/ssl/a.pem", "/etc/ssl/a.key"),
+            RedirectToHttps = false,
+            ServerSnippet = "location ~ \\.php$ {\n    return 418;\n}\n",
+        }));
+
+        var location = $"location ~* {Runova.ServerCore.Traffic.ShellSignals.UploadScriptsLocation} {{";
+        Assert.Equal(2, CountOf(content, location));
+        foreach (var block in content.Split("\nserver {", StringSplitOptions.RemoveEmptyEntries).Where(b => b.Contains("listen", StringComparison.Ordinal)))
+        {
+            var refuse = block.IndexOf(location, StringComparison.Ordinal);
+            Assert.True(refuse >= 0, "Every server block refuses upload scripts.");
+            Assert.True(refuse < block.IndexOf("snippets/app.server.conf", StringComparison.Ordinal), "Before the server snippet, so its PHP location cannot win.");
+            Assert.True(refuse < block.IndexOf("location / {", StringComparison.Ordinal), "Before the proxy location.");
+            Assert.Contains($"{location}\n        return 403;\n    }}", block, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_redirect_site_takes_no_upload_scripts_switch()
+    {
+        var problem = RefusedSite(Site() with { Upstream = new NginxRedirectUpstream("https://example.org/"), BlockUploadScripts = true });
+
+        Assert.Equal("sites[app].blockUploadScripts", problem.Field);
+        Assert.Equal("A redirect site serves no files, so it has no upload folders to protect.", problem.Message);
+    }
+
+    [Fact]
     public void A_broken_snippet_stops_the_whole_release_and_names_its_line()
     {
         var problem = RefusedSite(Site() with { LocationSnippet = "proxy_read_timeout 120s;\ninclude /etc/shadow;\n" });

@@ -94,6 +94,16 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'Injection probes on a website',
     hint: 'Requests carried SQL injection, script injection, path traversal or Log4Shell attempts.',
   },
+  {
+    value: 'webShell',
+    label: 'Web shell attempts on a website',
+    hint: 'An address looked for a web shell, such as a script in an upload folder, and missed.',
+  },
+  {
+    value: 'webShellAnswered',
+    label: 'Web shell answered on a website',
+    hint: 'A web shell path answered. The website may be compromised.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));

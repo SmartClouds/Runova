@@ -7,6 +7,7 @@ import type {
 import {
   ATTACK_KINDS,
   attackKindLabel,
+  attackKindOf,
   checkAttackSettings,
   checkAutoBlock,
   checkNetwork,
@@ -126,6 +127,15 @@ describe('checkAttackSettings', () => {
         thresholds: { ...DEFAULT_THRESHOLDS, scanWindowMinutes: 61, injectionHits: 1 },
       }),
     ).toEqual(['The scan window must be a whole number from 1 to 60.']);
+    expect(
+      checkAttackSettings({
+        ...ATTACKS,
+        thresholds: { ...DEFAULT_THRESHOLDS, shellAttempts: 0, shellWindowMinutes: 61 },
+      }),
+    ).toEqual([
+      'Web shell attempts must be a whole number from 1 to 10000.',
+      'The web shell window must be a whole number from 1 to 60.',
+    ]);
   });
 
   it('checks the allowlist and the event retention', () => {
@@ -176,7 +186,21 @@ describe('ATTACK_KINDS', () => {
       'bruteForce',
       'flood',
       'injection',
+      'shell',
     ]);
     expect(attackKindLabel('bruteForce')).toBe('Password guessing');
+    expect(attackKindLabel('shell')).toBe('Shell upload attempts');
+  });
+
+  it('reads an attack kind from an address, and nothing else (T030)', () => {
+    expect(attackKindOf('shell')).toBe('shell');
+    expect(attackKindOf('scan')).toBe('scan');
+    expect(attackKindOf('toString')).toBeUndefined();
+    expect(attackKindOf('')).toBeUndefined();
+    expect(attackKindOf(null)).toBeUndefined();
+  });
+
+  it('starts web shell attempts at the core default of 5 in 10 minutes', () => {
+    expect(DEFAULT_THRESHOLDS).toMatchObject({ shellAttempts: 5, shellWindowMinutes: 10 });
   });
 });

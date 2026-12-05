@@ -120,6 +120,11 @@ public sealed record SiteTimeouts(int? ConnectSeconds = null, int? ReadSeconds =
 /// More names that send visitors on to the first of Domains (www to the bare domain, say), keeping
 /// the path. They share the site's certificate. Not for a site whose upstream is a redirect.
 /// </param>
+/// <param name="BlockUploadScripts">
+/// Answer 403 to PHP and other scripts under upload folders (/wp-content/uploads/, /uploads/,
+/// /files/, /images/, /media/ and the like), so an uploaded web shell never runs (T030). Images,
+/// PDFs and other files there are still served. Not for a redirect site. Null (a site saved before it) is off.
+/// </param>
 [TranspilationSource]
 public sealed record SiteSettings(
     string Id,
@@ -138,7 +143,8 @@ public sealed record SiteSettings(
     SiteRateLimit? RateLimit = null,
     int? ClientMaxBodySizeMegabytes = null,
     SiteTimeouts? Timeouts = null,
-    string[]? RedirectDomains = null);
+    string[]? RedirectDomains = null,
+    bool? BlockUploadScripts = null);
 
 /// <summary>Custom directives for a site, Owner only. Null or empty removes a snippet.</summary>
 [TranspilationSource]
@@ -146,7 +152,9 @@ public sealed record SiteSnippets(string SiteId, string? ServerSnippet = null, s
 
 /// <summary>
 /// A site as saved. Applied is false while the saved settings differ from what nginx runs.
-/// Basic auth users come back without passwords.
+/// Basic auth users come back without passwords. WordPress: the core takes the site for a
+/// WordPress site (by its upstream's label, or the app service publishing its port), so the app
+/// can suggest blocking scripts in its upload folders.
 /// </summary>
 [TranspilationSource]
 public sealed record SiteInfo(
@@ -156,7 +164,8 @@ public sealed record SiteInfo(
     long UpdatedAtUnixMs,
     string? ServerSnippet = null,
     string? LocationSnippet = null,
-    CertificateInfo? Certificate = null);
+    CertificateInfo? Certificate = null,
+    bool? WordPress = null);
 
 /// <summary>Why a change cannot be saved or applied, against the field (and snippet line) at fault.</summary>
 [TranspilationSource]

@@ -9,7 +9,8 @@ namespace Runova.ServerCore.Traffic;
 /// address in it, but none of them alone was over the rate, so auto-block leaves them alone.
 /// Address is who the attack is counted under: an IPv4 address, or the first address of an IPv6
 /// /64 (<see cref="IpKey.Visitor"/>). Method, Status, Host and Agent are the request that raised
-/// it, kept for the attack's details (E126).
+/// it, kept for the attack's details (E126). Answered: a web shell path that answered 2xx (T030),
+/// a hit of its own that no window waits for.
 /// </summary>
 internal readonly record struct AttackHit(
     string Site,
@@ -23,7 +24,8 @@ internal readonly record struct AttackHit(
     string Method = "GET",
     int Status = 0,
     string? Host = null,
-    string? Agent = null);
+    string? Agent = null,
+    bool Answered = false);
 
 /// <summary>
 /// Spots attacks in a site's requests (E110), like <see cref="Alerts.CrashLoopDetector"/> does for
@@ -31,7 +33,8 @@ internal readonly record struct AttackHit(
 /// address, or an IPv6 /64, so moving around inside one counts as the same visitor). Scans are
 /// probe paths or many 404s; brute force is POSTs to login pages; floods are one address over a rate,
 /// or a site at ten times its usual rate; injection is SQL, script, traversal, command or Log4Shell
-/// patterns in the decoded path, query or user agent. An address is flagged once a window reaches
+/// patterns in the decoded path, query or user agent; web shells (T030) are <see cref="ShellSignals"/>
+/// that missed, while one that answered 2xx is a hit at once. An address is flagged once a window reaches
 /// its threshold and stays flagged while the window holds anything. Private, loopback and link-local
 /// addresses, the allowlist and Cloudflare's own addresses are never counted. At most
 /// <c>capacity</c> addresses are followed; past that the one quiet longest is forgotten. Times are
@@ -174,6 +177,20 @@ internal sealed class AttackDetector
             tracked.Injections ??= new SlidingCount(Minutes(_thresholds.InjectionWindowMinutes));
             var injections = tracked.Injections.Add(at);
             Check(ref tracked.Injection, AttackKind.Injection, injections >= _thresholds.InjectionHits, injections, request, visitor, path, hits);
+        }
+
+        if (ShellSignals.Of(request.Path, request.Query) != ShellSignal.None)
+        {
+            if (request.Status is >= 200 and < 300)
+            {
+                hits.Add(HitOf(request, AttackKind.Shell, visitor, path, 1, siteWide: false) with { Answered = true });
+            }
+            else
+            {
+                tracked.Shells ??= new SlidingCount(Minutes(_thresholds.ShellWindowMinutes));
+                var attempts = tracked.Shells.Add(at);
+                Check(ref tracked.Shell, AttackKind.Shell, attempts >= _thresholds.ShellAttempts, attempts, request, visitor, path, hits);
+            }
         }
 
         tracked.Requests ??= new SlidingCount(MinuteMs);
@@ -409,6 +426,8 @@ internal sealed class AttackDetector
 
         public SlidingCount? Injections { get; set; }
 
+        public SlidingCount? Shells { get; set; }
+
         public SlidingCount? Requests { get; set; }
 
         // Fields, so Check can set them through a ref.
@@ -420,6 +439,8 @@ internal sealed class AttackDetector
 
         public bool Flood;
 
+        public bool Shell;
+
         /// <summary>A flag lasts while its window holds anything.</summary>
         public void Expire()
         {
@@ -427,6 +448,7 @@ internal sealed class AttackDetector
             BruteForce &= Logins?.Any ?? false;
             Injection &= Injections?.Any ?? false;
             Flood &= Requests?.Any ?? false;
+            Shell &= Shells?.Any ?? false;
         }
     }
 

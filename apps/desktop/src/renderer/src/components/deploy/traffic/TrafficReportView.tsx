@@ -1,5 +1,6 @@
 import { coreErrorMessage } from '@shared/coreErrors';
 import type {
+  AttackKind,
   TrafficGranularity,
   TrafficStatus,
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
@@ -106,6 +107,7 @@ export function TrafficReportView({
   leading,
   trailing,
   focusSecurity = false,
+  openAttack,
   onUpdateCore,
   onOpenDetection,
 }: {
@@ -120,6 +122,8 @@ export function TrafficReportView({
   trailing?: React.ReactNode;
   /** Scrolls to the attacks, for an attack alert that opened the section. */
   focusSecurity?: boolean;
+  /** Opens the newest attack of this kind, for an alert that names one (T030). */
+  openAttack?: AttackKind | undefined;
   onUpdateCore?: (() => void) | undefined;
   onOpenDetection?: () => void;
 }): React.JSX.Element {
@@ -361,6 +365,7 @@ export function TrafficReportView({
             timeZone={timeZone}
             siteNames={siteNames}
             {...(onOpenDetection ? { onOpenSettings: onOpenDetection } : {})}
+            {...(openAttack ? { openKind: openAttack } : {})}
           />
           {!empty && (
             <div className="grid gap-2 @3xl/traffic:grid-cols-2">

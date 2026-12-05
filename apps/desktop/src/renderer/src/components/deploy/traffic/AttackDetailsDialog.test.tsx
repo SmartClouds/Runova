@@ -14,6 +14,11 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.
 vi.mock('sonner', () => ({ toast }));
 const confirm = vi.hoisted(() => vi.fn(async (_options: Record<string, unknown>) => true));
 vi.mock('@/stores/confirmStore', () => ({ confirmDialog: confirm }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 
 const { SecurityCard } = await import('./SecurityCard');
 
@@ -138,6 +143,65 @@ describe('AttackDetailsDialog', () => {
     const warning = await within(dialog).findByRole('note', { name: 'Answered probes' });
     expect(warning).toHaveTextContent('6 of these requests got an answer');
     expect(within(warning).getByText('/wp-config.php.bak')).toBeInTheDocument();
+  });
+
+  it('calls out a web shell that answered in red, with its path and what to do now (T030)', async () => {
+    const { user } = renderCard({
+      prepare: (fake) => {
+        fake.shellAttack = true;
+      },
+    });
+    const dialog = await open(user, '203.0.113.99');
+
+    expect(
+      within(dialog).getByText('Shell upload attempts on blog.example.com'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Looked for a web shell/)).toBeInTheDocument();
+    const banner = await within(dialog).findByRole('alert', { name: 'A web shell answered' });
+    expect(banner).toHaveTextContent('blog.example.com may be compromised');
+    expect(
+      within(banner).getByText('/wp-content/uploads/2026/12/wp-update.php'),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('note', { name: 'Answered probes' })).not.toBeInTheDocument();
+
+    const steps = within(banner).getByRole('list', { name: 'What to do now' });
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Block 203\.0\.113\.99/),
+      expect.stringMatching(/^Open the file in Files/),
+      expect.stringMatching(/^Turn on Block scripts in upload folders/),
+      expect.stringMatching(/^Check the site's files/),
+    ]);
+
+    await user.click(within(steps).getByRole('button', { name: 'Block this address' }));
+    await waitFor(() =>
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Block 203.0.113.99?' }),
+      ),
+    );
+    await user.click(within(steps).getByRole('button', { name: 'Open Files' }));
+    expect(navigate).toHaveBeenLastCalledWith(`/deploy?server=${SERVER.id}&view=files`);
+    await user.click(within(steps).getByRole('button', { name: 'Open Websites' }));
+    expect(navigate).toHaveBeenLastCalledWith(`/deploy?server=${SERVER.id}&view=websites`);
+  });
+
+  it('gives a Viewer the steps without the Block button', async () => {
+    const { user } = renderCard({
+      admin: false,
+      prepare: (fake) => {
+        fake.shellAttack = true;
+      },
+    });
+    const dialog = await open(user, '203.0.113.99');
+
+    const banner = await within(dialog).findByRole('alert', { name: 'A web shell answered' });
+    expect(within(banner).getByRole('list', { name: 'What to do now' })).toBeInTheDocument();
+    expect(
+      within(banner).queryByRole('button', { name: 'Block this address' }),
+    ).not.toBeInTheDocument();
   });
 
   it('says nothing about answers for password guessing, where the login page always answers', async () => {

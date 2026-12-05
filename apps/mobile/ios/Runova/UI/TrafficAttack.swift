@@ -86,6 +86,7 @@ func attackKindColor(_ kind: String, _ palette: RunovaPalette) -> Color {
     case "bruteForce": return palette.warning
     case "flood": return palette.severityHigh
     case "injection": return palette.destructive
+    case "shell": return palette.severityLow
     default: return palette.mutedForeground
     }
 }

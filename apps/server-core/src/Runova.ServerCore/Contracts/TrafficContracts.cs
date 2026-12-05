@@ -158,9 +158,19 @@ public enum AttackKind
 
     /// <summary>SQL injection, XSS, path traversal, command injection or Log4Shell patterns.</summary>
     Injection,
+
+    /// <summary>
+    /// Web shells (T030): a known shell's file name, a script under an upload folder or a command
+    /// parameter. Misses count in a window; one that answered 2xx is a hit at once.
+    /// </summary>
+    Shell,
 }
 
-/// <summary>When each kind counts as an attack: so many hits from one address within the window.</summary>
+/// <summary>
+/// When each kind counts as an attack: so many hits from one address within the window. A web shell
+/// path that answered 2xx needs no window. The shell thresholds came later, so a client that leaves
+/// them out gets the defaults.
+/// </summary>
 [TranspilationSource]
 public sealed record AttackThresholds(
     int ScanProbes,
@@ -170,7 +180,9 @@ public sealed record AttackThresholds(
     int BruteForceWindowMinutes,
     int FloodRequestsPerMinute,
     int InjectionHits,
-    int InjectionWindowMinutes);
+    int InjectionWindowMinutes,
+    int ShellAttempts = 5,
+    int ShellWindowMinutes = 10);
 
 /// <summary>
 /// Detection, which works with statistics on or off. Allowlist holds addresses and CIDR ranges that
@@ -242,7 +254,7 @@ public sealed record AttackQuery(string? SiteId, long? FromUnixMs = null, long? 
 
 /// <summary>Attacks per hour (or per day over more than three days), per kind.</summary>
 [TranspilationSource]
-public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection);
+public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection, int Shell = 0);
 
 [TranspilationSource]
 public sealed record AttackSummary(AttackEventInfo[] Events, AttackPoint[] Series, int Addresses, int Blocked);

@@ -54,6 +54,11 @@ describe('attack details', () => {
     expect(answeredProbes('injection', requests).count).toBe(3);
     expect(answeredProbes('bruteForce', requests).count).toBe(0);
     expect(answeredProbes('flood', requests).count).toBe(0);
+    // A web shell path that answered is the worst of them (T030).
+    expect(answeredProbes('shell', requests)).toEqual({
+      count: 3,
+      paths: ['/wp-config.php.bak', '/.git/config'],
+    });
     expect(answeredProbes('scan', [request(404)]).count).toBe(0);
   });
 

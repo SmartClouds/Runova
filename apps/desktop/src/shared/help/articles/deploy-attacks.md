@@ -2,8 +2,8 @@
 title: Attack detection and blocking
 category: Deploy
 order: 43
-summary: Have a server notice scans, password guessing, floods and injection probes on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
-keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
+summary: Have a server notice scans, password guessing, floods, injection probes and web shells on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
+keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, web shell, webshell, c99, uploads, php, compromised, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
 route: /deploy
 ---
 
@@ -17,12 +17,15 @@ The server's core watches the access logs of its websites for attacks while they
 | Password guessing | One address sends 20 logins in 5 minutes to pages such as `/wp-login.php`, `/xmlrpc.php` or `/login`. |
 | Floods | One address sends 600 requests a minute, or a site gets ten times its usual traffic. |
 | Injection probes | One address sends 5 requests in 10 minutes carrying SQL injection, script injection, path traversal, shell commands or Log4Shell. |
+| Shell upload attempts | One address looks for a web shell 5 times in 10 minutes and misses (403 or 404): a script in an upload folder such as `/wp-content/uploads/x.php`, a known shell such as `c99.php`, or a command such as `?cmd=id`. |
 
 Addresses on the server's own network, loopback, Cloudflare's addresses and your **allowlist** are never counted.
 
 ## Alerts
 
-Each kind opens one alert per site, naming the busiest addresses with their country. It goes to the app's notifications, to the phone, and to [Telegram](deploy-telegram-notifications.md) when that is set up. Ten quiet minutes close it. Clicking the notification opens the site's **Traffic** section at its **Security** card. On the phone, tapping the alert opens that site's **Attacks** tab, where an Admin or Owner can block the address (see [Traffic on your phone](deploy-traffic.md#on-your-phone)).
+Each kind opens one alert per site, naming the busiest addresses with their country.
+
+A web shell path that **answers** (2xx) is different: one such answer means the site may be compromised, so it opens a separate critical alert, **Web shell answered**, at once. It names the path that answered, comes back only when another path answers, and stays open for 24 quiet hours instead of ten minutes. Its notification opens that attack in full. It goes to the app's notifications, to the phone, and to [Telegram](deploy-telegram-notifications.md) when that is set up. Ten quiet minutes close it. Clicking the notification opens the site's **Traffic** section at its **Security** card. On the phone, tapping the alert opens that site's **Attacks** tab, where an Admin or Owner can block the address (see [Traffic on your phone](deploy-traffic.md#on-your-phone)).
 
 ## The Security card
 
@@ -42,6 +45,12 @@ Click any row in **Recent attacks** (or press Enter on its address) to see every
 
 When a scan or an injection probe got an answer (a 2xx), a warning at the top lists those paths. Check that they do not serve anything private, such as a backup of a config file.
 
+When a web shell path answered, a red banner says the site may be compromised, lists the paths, and says what to do now: block the address, open the file in **Files** and delete it if you did not put it there, turn on **Block scripts in upload folders**, and check the site's other files and change its passwords.
+
+## Block scripts in upload folders
+
+In **Websites**, open a site and its **Security** tab, then turn on **Block scripts in upload folders**. nginx then answers 403 to PHP and other scripts under `uploads`, `wp-content/uploads`, `upload`, `files`, `images`, `media`, `assets/uploads` and `sites/default/files`, so a shell that does get uploaded never runs. Images, PDFs and other files there still load. Runova suggests it for sites it recognises as WordPress. Apply the site to put it live.
+
 Use **Previous** and **Next**, or the arrow keys, to go through the table. An Admin or Owner can **Block** or **Unblock** the address from here too.
 
 Attacks recorded before your server's core kept requests show the paths they tried instead. A server with an older core says to update it from the **Overview** to see each request. On the phone, tap an attack in the **Attacks** tab for the same details.
@@ -60,7 +69,7 @@ The address your app connects from, loopback and networks wider than /8 cannot b
 
 **Settings**, **Auto-block** lets the server block an address the moment it attacks. It is off to begin with, and only an Owner can turn it on, after confirming their password. Choose:
 
-- the kinds of attack that block,
+- the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**),
 - how long a block lasts, in minutes (0 blocks for good),
 - the most addresses blocked at once.
 

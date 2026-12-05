@@ -52,6 +52,8 @@ const WEB_ATTACKS: ReadonlySet<AlertInfo['kind']> = new Set([
   'webBruteForce',
   'webFlood',
   'webInjection',
+  'webShell',
+  'webShellAnswered',
 ]);
 
 /** The site an attack alert is about: its resource is `site:<id>` (E110). */
@@ -59,11 +61,15 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
   return alert.resource.startsWith('site:') ? alert.resource.slice('site:'.length) : alert.resource;
 }
 
-/** Where a click on the entry goes: an attack opens the Security view of that site's traffic. */
+/**
+ * Where a click on the entry goes: an attack opens the Security view of that site's traffic, and a
+ * web shell that answered (T030) opens that site's newest shell attack itself.
+ */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
   if (!WEB_ATTACKS.has(alert.kind)) return server;
-  return `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
+  const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
+  return alert.kind === 'webShellAnswered' ? `${security}&attack=shell` : security;
 }
 
 /** The most a push carries as the id of what it is about. */
@@ -114,6 +120,10 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Flood of requests on ${siteOf(alert)} (${server})`;
     case 'webInjection':
       return `Injection probes on ${siteOf(alert)} (${server})`;
+    case 'webShell':
+      return `Web shell attempts on ${siteOf(alert)} (${server})`;
+    case 'webShellAnswered':
+      return `Web shell answered on ${siteOf(alert)} (${server})`;
     default:
       return `Alert on ${server}`;
   }

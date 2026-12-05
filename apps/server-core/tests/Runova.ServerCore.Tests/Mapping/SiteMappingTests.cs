@@ -143,12 +143,13 @@ public sealed class SiteMappingTests
         var site = new Site { Id = "shop", Settings = SiteMapping.Serialize(settings), ServerSnippet = "s;", LocationSnippet = "l;", CreatedAt = 1, UpdatedAt = 2 };
         var certificate = new CertificateInfo("shop", CertificateSource.Acme, CertificateState.Valid, ["shop.example.com"], "R11", 1, 2, true);
 
-        var info = SiteMapping.ToInfo(site, true, certificate);
+        var info = SiteMapping.ToInfo(site, true, certificate, wordPress: true);
 
         Assert.Equal(settings.Id, info.Settings.Id);
         Assert.Equal(settings.Domains, info.Settings.Domains);
         Assert.Equal(settings.Upstream, info.Settings.Upstream);
         Assert.True(info.Applied);
+        Assert.True(info.WordPress);
         Assert.Equal(1, info.CreatedAtUnixMs);
         Assert.Equal(2, info.UpdatedAtUnixMs);
         Assert.Equal("s;", info.ServerSnippet);
@@ -163,5 +164,39 @@ public sealed class SiteMappingTests
         Assert.Equal(7, proxy.UpdatedAtUnixMs);
         row.AppliedFingerprint = null;
         Assert.False(SiteMapping.ToInfo(row).Applied);
+    }
+
+    [Fact]
+    public void The_upload_scripts_switch_reaches_the_model_and_a_site_stored_before_it_reads_as_off()
+    {
+        var settings = new SiteSettings("blog", ["blog.example.com"], new UpstreamTarget(UpstreamKind.ServicePort, Port: 8080, Service: "wordpress-wordpress"), BlockUploadScripts: true);
+
+        Assert.True(SiteMapping.ToModel(settings, new Dictionary<string, string>(), null, null, null).BlockUploadScripts);
+        var old = SiteMapping.Deserialize<SiteSettings>("{\"id\":\"blog\",\"domains\":[\"blog.example.com\"],\"upstream\":{\"kind\":\"servicePort\",\"port\":8080}}");
+        Assert.Null(old.BlockUploadScripts);
+        Assert.False(SiteMapping.ToModel(old, new Dictionary<string, string>(), null, null, null).BlockUploadScripts);
+    }
+
+    [Theory]
+    [InlineData("wordpress-wordpress", 8080, null, null, true)]
+    [InlineData("WordPress", 8080, null, null, true)]
+    [InlineData("blog", 8080, "wordpress", "8080", true)]
+    [InlineData("blog", 8080, "my-wordpress", "8080", true)]
+    [InlineData("blog", 8080, "wordpress", "8081", false)]
+    [InlineData("blog", 8080, "web", "8080", false)]
+    [InlineData(null, 8080, null, null, false)]
+    public void A_site_is_wordpress_by_its_label_or_the_stack_service_that_publishes_its_port(string? label, int port, string? service, string? published, bool expected)
+    {
+        var settings = new SiteSettings("blog", ["blog.example.com"], new UpstreamTarget(UpstreamKind.ServicePort, Port: port, Service: label));
+        StackPortBinding[] bindings = service is null ? [] : [new StackPortBinding(service, 80, "tcp", "127.0.0.1", published)];
+
+        Assert.Equal(expected, WordPressSites.Looks(settings, bindings));
+    }
+
+    [Fact]
+    public void A_url_or_redirect_site_is_never_taken_for_wordpress()
+    {
+        Assert.False(WordPressSites.Looks(new SiteSettings("a", ["a.test"], new UpstreamTarget(UpstreamKind.Url, Address: "http://wordpress.internal")), [new StackPortBinding("wordpress", 80, "tcp", null, "80")]));
+        Assert.False(WordPressSites.Looks(new SiteSettings("a", ["a.test"], new UpstreamTarget(UpstreamKind.Redirect, Address: "https://wordpress.example/")), []));
     }
 }

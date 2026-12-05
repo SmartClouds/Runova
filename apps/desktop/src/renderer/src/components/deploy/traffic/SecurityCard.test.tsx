@@ -28,6 +28,7 @@ function renderCard(
     detectionOn?: boolean;
     bridge?: Record<string, unknown>;
     onOpenSettings?: () => void;
+    openKind?: 'shell';
     prepare?: (fake: ReturnType<typeof trafficFake>) => void;
   } = {},
 ) {
@@ -42,6 +43,7 @@ function renderCard(
       timeZone="UTC"
       siteNames={SITES}
       {...(options.onOpenSettings ? { onOpenSettings: options.onOpenSettings } : {})}
+      {...(options.openKind ? { openKind: options.openKind } : {})}
     />,
     { bridge: { ...trafficBridge(fake), ...options.bridge } },
   );
@@ -70,6 +72,49 @@ describe('SecurityCard', () => {
     expect(within(scan).getByText(/\/\.env/)).toBeInTheDocument();
     expect(screen.getByText('4 addresses')).toBeInTheDocument();
     expect(screen.getByText('No address is blocked.')).toBeInTheDocument();
+  });
+
+  it('lists a web shell hunt as shell upload attempts, in a colour of its own (T030)', async () => {
+    renderCard({
+      prepare: (fake) => {
+        fake.shellAttack = true;
+      },
+    });
+
+    const table = await screen.findByRole('table', { name: 'Recent attacks' });
+    const swatch = (address: string) => {
+      const row = within(table).getByText(address).closest('tr') as HTMLElement;
+      const kind = within(row).getAllByRole('cell')[1].querySelector('span > span') as HTMLElement;
+      return kind.style.backgroundColor;
+    };
+    const shell = within(table).getByText('203.0.113.99').closest('tr') as HTMLElement;
+    expect(within(shell).getByText('Shell upload attempts')).toBeInTheDocument();
+    const others = ['198.51.100.23', '203.0.113.45', '192.0.2.77'].map(swatch);
+    expect(swatch('203.0.113.99')).not.toBe('');
+    expect(others).not.toContain(swatch('203.0.113.99'));
+  });
+
+  it('opens the newest web shell attack at once when the alert asks for it (T030)', async () => {
+    renderCard({
+      openKind: 'shell',
+      prepare: (fake) => {
+        fake.shellAttack = true;
+      },
+    });
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '203.0.113.99' })).toBeInTheDocument();
+  });
+
+  it('waits for the web shell attack when the list on screen is from before it', async () => {
+    const { fake, queryClient } = renderCard({ openKind: 'shell' });
+    await screen.findByRole('table', { name: 'Recent attacks' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fake.shellAttack = true;
+    await queryClient.invalidateQueries();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '203.0.113.99' })).toBeInTheDocument();
   });
 
   it('blocks an address after showing what that does, then lists it', async () => {

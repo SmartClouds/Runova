@@ -97,7 +97,7 @@ export const TEXT = {
 export const SECURITY_TEXT = {
   title: 'Security',
   description:
-    'Scans, password guessing, floods and injection probes the server noticed in the logs.',
+    'Scans, password guessing, floods, injection probes and web shell hunts the server noticed in the logs.',
   noAttacks: 'No attacks in the last 7 days.',
   detectionOff: 'Attack detection is off, so nothing is being watched.',
   openAttacks: 'Recent attacks',
@@ -139,7 +139,23 @@ export const ATTACK_DETAILS_TEXT = {
     bruteForce: 'Sent password after password to a login page.',
     flood: 'Sent more requests a minute than the flood limit allows.',
     injection: 'Hid database, script or shell commands in the address or the user agent.',
+    shell:
+      'Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address.',
   },
+  shellAnswered: 'A web shell answered',
+  shellAnsweredBody: (site: string, paths: number) =>
+    `${site} may be compromised. ${paths === 1 ? 'This path' : 'These paths'} answered with 2xx, so a script there may be running for whoever calls it.`,
+  shellSteps: 'What to do now',
+  shellStepBlock: (address: string) => `Block ${address} so it cannot call the shell again.`,
+  shellStepFiles:
+    'Open the file in Files and look at what it is. Delete it if you did not put it there.',
+  shellStepSwitch:
+    'Turn on Block scripts in upload folders in the site’s Security settings, so a script dropped there never runs.',
+  shellStepCheck:
+    "Check the site's files for other scripts changed around the same time, and change its passwords.",
+  blockThis: 'Block this address',
+  openFiles: 'Open Files',
+  openWebsites: 'Open Websites',
   active: 'Active now',
   quietFor: (age: string) => `Quiet for ${age}`,
   glance: 'At a glance',

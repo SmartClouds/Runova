@@ -70,14 +70,15 @@ internal sealed partial class WebSites(
             .OrderBy(s => s.Id)
             .ToListAsync(cancellationToken);
         var certificates = await db.Certificates.AsNoTracking().ToDictionaryAsync(c => c.SiteId, StringComparer.Ordinal, cancellationToken);
-        return [.. sites.Select(site => ToInfo(site, certificates.GetValueOrDefault(site.Id)))];
+        var bindings = await LiveBindingsAsync(db, cancellationToken);
+        return [.. sites.Select(site => ToInfo(site, certificates.GetValueOrDefault(site.Id), bindings))];
     }
 
     public async Task<SiteInfo?> GetSiteAsync(string siteId, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId, cancellationToken);
-        return site is null ? null : ToInfo(site, await db.Certificates.AsNoTracking().FirstOrDefaultAsync(c => c.SiteId == siteId, cancellationToken));
+        return site is null ? null : ToInfo(site, await db.Certificates.AsNoTracking().FirstOrDefaultAsync(c => c.SiteId == siteId, cancellationToken), await LiveBindingsAsync(db, cancellationToken));
     }
 
     /// <summary>Creates or replaces a site's settings (its snippets stay). Nothing is saved when there are problems.</summary>
@@ -434,10 +435,34 @@ internal sealed partial class WebSites(
             .Where(problem => problem.Field.StartsWith(field, StringComparison.Ordinal))];
     }
 
-    private SiteInfo ToInfo(Site site, SiteCertificate? certificate) => SiteMapping.ToInfo(
+    private SiteInfo ToInfo(Site site, SiteCertificate? certificate, IReadOnlyList<StackPortBinding> bindings) => SiteMapping.ToInfo(
         site,
         site.AppliedFingerprint == SiteFingerprint(site, certificate is { RevokedAt: null } ? certificate : null),
-        certificate is null ? null : CertificateMapper.ToInfo(certificate, time.GetUtcNow()));
+        certificate is null ? null : CertificateMapper.ToInfo(certificate, time.GetUtcNow()),
+        WordPressSites.Looks(SiteMapping.Deserialize<SiteSettings>(site.Settings), bindings));
+
+    /// <summary>The ports the apps' running revisions publish, for telling WordPress sites apart.</summary>
+    private static async Task<IReadOnlyList<StackPortBinding>> LiveBindingsAsync(CoreDbContext db, CancellationToken cancellationToken)
+    {
+        var rows = await db.Stacks.AsNoTracking()
+            .Where(stack => stack.LiveRevision != null)
+            .Join(db.StackRevisions.AsNoTracking(), stack => new { StackId = stack.Id, Number = stack.LiveRevision!.Value }, revision => new { revision.StackId, revision.Number }, (_, revision) => revision.Bindings)
+            .ToListAsync(cancellationToken);
+        var bindings = new List<StackPortBinding>();
+        foreach (var json in rows)
+        {
+            try
+            {
+                bindings.AddRange(SiteMapping.Deserialize<StackPortBinding[]>(json).Where(binding => binding is not null));
+            }
+            catch (Exception error) when (error is System.Text.Json.JsonException or InvalidDataException)
+            {
+                // A revision that does not read only loses the hint.
+            }
+        }
+
+        return bindings;
+    }
 
     private static string SiteFingerprint(Site site, SiteCertificate? certificate) =>
         SiteMapping.Fingerprint(site.Settings, site.BasicAuthHashes, site.ServerSnippet, site.LocationSnippet, certificate?.ChainPem);

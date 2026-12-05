@@ -164,6 +164,11 @@ internal static class NginxValidator
                     Add("upstream", redirectProblem);
                 }
 
+                if (site.BlockUploadScripts)
+                {
+                    Add("blockUploadScripts", "A redirect site serves no files, so it has no upload folders to protect.");
+                }
+
                 break;
             default:
                 Add("upstream", "A site's upstream is a stack service's port, an http:// or https:// URL, or a redirect.");
@@ -336,9 +341,9 @@ internal static class NginxValidator
 
         if (site.BasicAuth is not null || site.ProxyCache is not null || site.RateLimit is not null
             || !string.IsNullOrWhiteSpace(site.ServerSnippet) || !string.IsNullOrWhiteSpace(site.LocationSnippet)
-            || site.ResponseHeaders.Count > 0)
+            || site.ResponseHeaders.Count > 0 || site.BlockUploadScripts)
         {
-            Add("upstream", "The server core's domain takes no basic auth, cache, rate limit, extra headers or snippets.");
+            Add("upstream", "The server core's domain takes no basic auth, cache, rate limit, extra headers, snippets or upload rules.");
         }
     }
 

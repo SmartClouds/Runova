@@ -156,6 +156,8 @@ export function settingsFromDraft(draft: SiteDraft): {
     redirectToHttps: draft.redirectToHttps,
   };
   if (proxies && redirectDomains.length > 0) settings.redirectDomains = redirectDomains;
+  // Left out while off, so a site saved before the switch existed saves the same (T030).
+  if (proxies && draft.blockUploadScripts) settings.blockUploadScripts = true;
 
   if (draft.hsts) {
     settings.hsts = {

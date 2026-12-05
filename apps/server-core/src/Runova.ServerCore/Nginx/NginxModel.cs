@@ -59,6 +59,12 @@ internal sealed record NginxSite
 
     public bool Gzip { get; init; }
 
+    /// <summary>
+    /// Answer 403 to scripts (PHP and the like) under upload folders (T030), before any other
+    /// location, so a web shell that gets uploaded never runs. Off by default.
+    /// </summary>
+    public bool BlockUploadScripts { get; init; }
+
     public NginxSecurityHeaders SecurityHeaders { get; init; } = NginxSecurityHeaders.Recommended;
 
     /// <summary>Only rendered once the site has a certificate, since browsers ignore it over plain HTTP.</summary>

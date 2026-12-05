@@ -190,6 +190,8 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
         Range(problems, thresholds.FloodRequestsPerMinute, 60, 1_000_000, "A flood is 60 to 1,000,000 requests a minute from one address.");
         Range(problems, thresholds.InjectionHits, 1, 10_000, "Injection needs 1 to 10,000 probes.");
         Range(problems, thresholds.InjectionWindowMinutes, 1, 60, "The injection window is 1 to 60 minutes.");
+        Range(problems, thresholds.ShellAttempts, 1, 10_000, "Web shell attempts need 1 to 10,000 requests.");
+        Range(problems, thresholds.ShellWindowMinutes, 1, 60, "The web shell window is 1 to 60 minutes.");
         Range(problems, settings.EventRetentionDays, MinEventDays, MaxEventDays, $"Keep attacks for {MinEventDays} to {MaxEventDays} days.");
         var allowlist = new List<string>();
         foreach (var entry in (settings.Allowlist ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry)).Select(entry => entry.Trim()))

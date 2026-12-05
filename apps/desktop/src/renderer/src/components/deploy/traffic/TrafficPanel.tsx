@@ -1,4 +1,5 @@
 import { coreErrorMessage } from '@shared/coreErrors';
+import type { AttackKind } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { DeployServer } from '@shared/deployTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -34,6 +35,7 @@ export function TrafficPanel({
   siteId,
   onSiteChange,
   focusSecurity = false,
+  openAttack,
   onOpenSection,
   onUpdateCore,
 }: {
@@ -44,6 +46,8 @@ export function TrafficPanel({
   onSiteChange?: (siteId: string | null) => void;
   /** Scrolls to the attacks, for an attack alert that opened the section. */
   focusSecurity?: boolean;
+  /** Opens the newest attack of this kind, for an alert that names one (T030). */
+  openAttack?: AttackKind | undefined;
   /** On a site's tab: opens the server's Traffic section on this site. */
   onOpenSection?: () => void;
   onUpdateCore?: (() => void) | undefined;
@@ -183,6 +187,7 @@ export function TrafficPanel({
           leading={picker}
           trailing={trailing}
           focusSecurity={focusSecurity}
+          openAttack={openAttack}
           onUpdateCore={onUpdateCore}
           onOpenDetection={() => setSettings('detection')}
         />

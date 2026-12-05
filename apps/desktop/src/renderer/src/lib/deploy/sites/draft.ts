@@ -57,6 +57,8 @@ export interface SiteDraft {
   readTimeout: string;
   sendTimeout: string;
   securityHeaders: boolean;
+  /** nginx answers 403 to scripts under the upload folders (T030). */
+  blockUploadScripts: boolean;
   noSniff: boolean;
   frameOptions: SiteFrameOptions;
   referrerPolicy: SiteReferrerPolicy;
@@ -107,6 +109,7 @@ export function blankDraft(): SiteDraft {
     readTimeout: '',
     sendTimeout: '',
     securityHeaders: true,
+    blockUploadScripts: false,
     noSniff: true,
     frameOptions: 'sameOrigin',
     referrerPolicy: 'strictOriginWhenCrossOrigin',
@@ -162,6 +165,7 @@ export function draftFromSite(site: SiteInfo): SiteDraft {
     readTimeout: text(s.timeouts?.readSeconds),
     sendTimeout: text(s.timeouts?.sendSeconds),
     securityHeaders: s.securityHeaders !== undefined,
+    blockUploadScripts: s.blockUploadScripts === true,
     noSniff: s.securityHeaders?.noSniff ?? blank.noSniff,
     frameOptions: s.securityHeaders?.frameOptions ?? blank.frameOptions,
     referrerPolicy: s.securityHeaders?.referrerPolicy ?? blank.referrerPolicy,

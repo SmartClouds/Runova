@@ -34,6 +34,8 @@ export const DEFAULT_THRESHOLDS: AttackThresholds = {
   floodRequestsPerMinute: 600,
   injectionHits: 5,
   injectionWindowMinutes: 10,
+  shellAttempts: 5,
+  shellWindowMinutes: 10,
 };
 
 export const ATTACK_KINDS: ReadonlyArray<{ value: AttackKind; label: string; hint: string }> = [
@@ -57,7 +59,17 @@ export const ATTACK_KINDS: ReadonlyArray<{ value: AttackKind; label: string; hin
     label: 'Injection probes',
     hint: 'SQL injection, script injection, path traversal, shell commands or Log4Shell in the address.',
   },
+  {
+    value: 'shell',
+    label: 'Shell upload attempts',
+    hint: 'Looking for a web shell: a script in an upload folder, a known shell such as c99.php, or a command in the address. One that answers raises its own critical alert.',
+  },
 ];
+
+/** The kind an address names (an alert's `attack=` parameter), or undefined for anything else. */
+export function attackKindOf(value: string | null): AttackKind | undefined {
+  return ATTACK_KINDS.find((entry) => entry.value === value)?.value;
+}
 
 export function attackKindLabel(kind: AttackKind): string {
   return ATTACK_KINDS.find((entry) => entry.value === kind)?.label ?? kind;
@@ -77,6 +89,8 @@ const THRESHOLDS: ReadonlyArray<{
   { key: 'floodRequestsPerMinute', label: 'Requests a minute', min: 60, max: 1_000_000 },
   { key: 'injectionHits', label: 'Injection hits', min: 1, max: 10_000 },
   { key: 'injectionWindowMinutes', label: 'The injection window', min: 1, max: 60 },
+  { key: 'shellAttempts', label: 'Web shell attempts', min: 1, max: 10_000 },
+  { key: 'shellWindowMinutes', label: 'The web shell window', min: 1, max: 60 },
 ];
 
 const SITE_ID = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

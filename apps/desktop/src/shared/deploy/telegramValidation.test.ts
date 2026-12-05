@@ -90,6 +90,8 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       webBruteForce: true,
       webFlood: true,
       webInjection: true,
+      webShell: true,
+      webShellAnswered: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

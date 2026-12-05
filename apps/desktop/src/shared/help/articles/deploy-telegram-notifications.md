@@ -49,6 +49,8 @@ You need to be an Owner on the server. Admins can see how it stands and send a t
 | Password guessing on a website | An address tried many logins on a website's login pages. |
 | Website flooded | An address, or the traffic as a whole, went far above what the website normally gets. |
 | Injection probes on a website | Requests carried SQL injection, script injection, path traversal or Log4Shell attempts. |
+| Web shell attempts on a website | An address looked for a web shell, such as a script in an upload folder, and missed. |
+| Web shell answered on a website | A web shell path answered (critical). The website may be compromised. |
 
 A message looks like this:
 

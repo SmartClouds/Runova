@@ -5,6 +5,7 @@ import type {
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { useId } from 'react';
 import { Plus, Trash2 } from '@/components/icons';
+import { Notice } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,10 @@ import { AccessFields } from './AccessFields';
 import { FieldError, Section, TextField, ToggleRow } from './fields';
 import type { SiteTabProps } from './tabTypes';
 
-/** Response headers, who may reach the site, and how fast one visitor may ask. */
+/**
+ * Scripts in upload folders (T030), response headers, who may reach the site, and how fast one
+ * visitor may ask.
+ */
 
 const FRAME_OPTIONS: ReadonlyArray<{ value: SiteFrameOptions; label: string }> = [
   { value: 'sameOrigin', label: 'Only this site may frame it' },
@@ -67,8 +71,32 @@ export function SecurityTab(props: SiteTabProps): React.JSX.Element {
   const setHeader = (index: number, patch: { name?: string; value?: string }) =>
     set({ headers: draft.headers.map((row, at) => (at === index ? { ...row, ...patch } : row)) });
 
+  // A redirect site serves no files, so it has no upload folders to protect.
+  const servesFiles = draft.upstreamKind !== 'redirect';
+
   return (
     <div className="space-y-2">
+      {servesFiles && (
+        <Section
+          title="Upload folders"
+          description="Where web shells are dropped: uploads, files, images and media."
+        >
+          <ToggleRow
+            label="Block scripts in upload folders"
+            description="Answers 403 to PHP and other scripts in uploads, files, images and media folders, so an uploaded web shell never runs, while images, PDFs and other files still load."
+            checked={draft.blockUploadScripts}
+            onChange={(blockUploadScripts) => set({ blockUploadScripts })}
+            disabled={readOnly}
+          />
+          {props.wordPress && !draft.blockUploadScripts && (
+            <Notice size="sm" tone="primary">
+              This site looks like WordPress, whose wp-content/uploads folder is where web shells
+              are usually dropped. Turn this on unless a plugin runs scripts from there.
+            </Notice>
+          )}
+          <FieldError message={error('blockUploadScripts')} />
+        </Section>
+      )}
       <Section title="Security headers" description="Sent with every response.">
         <ToggleRow
           label="Add security headers"

@@ -8,7 +8,7 @@ import { compactNumber, countryName } from '@shared/deploy/trafficFormat';
 import { axisLabel, bucketLabel } from '@shared/deploy/trafficRanges';
 import { ATTACK_KINDS, attackKindLabel } from '@shared/deploy/trafficValidation';
 import { useQueryClient } from '@tanstack/react-query';
-import { forwardRef, useMemo, useState } from 'react';
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CountryFlag } from '@/components/CountryFlag';
 import { Ban, Shield, Sliders, Spinner } from '@/components/icons';
@@ -28,8 +28,17 @@ import { SECURITY_TEXT } from './messages';
 import { StackedColumns } from './StackedColumns';
 
 const HOUR = 3_600_000;
-/** Each kind keeps its slot in the chart's categorical order, whatever is shown. */
-const KIND_SLOT: Record<AttackKind, number> = { scan: 2, bruteForce: 5, flood: 6, injection: 3 };
+/**
+ * Each kind keeps its slot in the chart's categorical order, whatever is shown. Web shells (T030)
+ * take the red one, the last slot no other kind uses.
+ */
+const KIND_SLOT: Record<AttackKind, number> = {
+  scan: 2,
+  bruteForce: 5,
+  flood: 6,
+  injection: 3,
+  shell: 7,
+};
 const SHOWN_EVENTS = 12;
 
 function Paths({ paths }: { paths: string[] }): React.JSX.Element {
@@ -64,9 +73,11 @@ export const SecurityCard = forwardRef<
     /** Site ids to the first domain, for naming them. */
     siteNames: ReadonlyMap<string, string>;
     onOpenSettings?: () => void;
+    /** Opens the newest attack of this kind once the list is in, as an alert asked (T030). */
+    openKind?: AttackKind;
   }
 >(function SecurityCard(
-  { serverId, siteId, admin, detectionOn, timeZone, siteNames, onOpenSettings },
+  { serverId, siteId, admin, detectionOn, timeZone, siteNames, onOpenSettings, openKind },
   ref,
 ) {
   const queryClient = useQueryClient();
@@ -93,9 +104,11 @@ export const SecurityCard = forwardRef<
     return {
       granularity: step <= HOUR ? ('hour' as const) : ('day' as const),
       times: series.map((point) => point.startUnixMs),
-      columns: series.map((point) => ATTACK_KINDS.map((kind) => point[kind.value])),
+      columns: series.map((point) => ATTACK_KINDS.map((kind) => point[kind.value] ?? 0)),
+      // An older core sends no shell count.
       any: series.some(
-        (point) => point.scan + point.bruteForce + point.flood + point.injection > 0,
+        (point) =>
+          point.scan + point.bruteForce + point.flood + point.injection + (point.shell ?? 0) > 0,
       ),
     };
   }, [summary]);
@@ -159,6 +172,22 @@ export const SecurityCard = forwardRef<
 
   const events = summary?.events ?? [];
   const shown = events.slice(0, SHOWN_EVENTS);
+  // Once per alert: closing the attack it opened leaves the card as it is. The list on screen can
+  // be from before the attack arrived, so this waits for one of the kind to show up.
+  const autoOpened = useRef<AttackKind | null>(null);
+  useEffect(() => {
+    if (!openKind) {
+      autoOpened.current = null;
+      return;
+    }
+    if (autoOpened.current === openKind || !summary) return;
+    const newest = summary.events
+      .filter((event) => event.kind === openKind)
+      .sort((a, b) => b.lastSeenAtUnixMs - a.lastSeenAtUnixMs)[0];
+    if (!newest) return;
+    autoOpened.current = openKind;
+    setOpened({ event: newest, from: 'attacks' });
+  }, [openKind, summary]);
   const blocks = blocked.data ?? [];
   const blockAttacks = blocks.flatMap((entry) => (entry.attack ? [entry.attack] : []));
   // Gone once it is unblocked, which closes its dialog.

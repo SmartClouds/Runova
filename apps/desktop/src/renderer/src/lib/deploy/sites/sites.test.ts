@@ -187,6 +187,25 @@ describe('drafts', () => {
     expect(settings).toEqual(SITE.settings);
   });
 
+  it('keeps the upload-folder script switch, off unless set, and only on a site that proxies (T030)', () => {
+    expect(blankDraft().blockUploadScripts).toBe(false);
+    expect(draftFromSite(SITE).blockUploadScripts).toBe(false);
+    expect(settingsFromDraft(draftFromSite(SITE)).settings).not.toHaveProperty(
+      'blockUploadScripts',
+    );
+
+    const on = draftFromSite({ ...SITE, settings: { ...SITE.settings, blockUploadScripts: true } });
+    expect(on.blockUploadScripts).toBe(true);
+    expect(settingsFromDraft(on).settings.blockUploadScripts).toBe(true);
+    const redirect = settingsFromDraft({
+      ...on,
+      upstreamKind: 'redirect',
+      redirectTo: 'https://example.org',
+    });
+    expect(redirect.settings).not.toHaveProperty('blockUploadScripts');
+    expect(tabOf('blockUploadScripts')).toBe('security');
+  });
+
   it('reads a URL upstream and a bare site', () => {
     const draft = draftFromSite({
       ...SITE,

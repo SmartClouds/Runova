@@ -84,6 +84,7 @@ public sealed class FakeTrafficTests
     [InlineData(AttackKind.BruteForce)]
     [InlineData(AttackKind.Flood)]
     [InlineData(AttackKind.Injection)]
+    [InlineData(AttackKind.Shell)]
     public void An_attack_burst_trips_its_detector(AttackKind kind)
     {
         var detector = new AttackDetector(_thresholds, []);
@@ -110,5 +111,21 @@ public sealed class FakeTrafficTests
 
         Assert.Contains(hits, hit => hit.Status == 200);
         Assert.Equal(["Mozilla/5.0 zgrab/0.x", "curl/8.5.0"], hits.Select(hit => hit.Agent).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_shell_burst_has_attempts_and_one_path_that_answered()
+    {
+        var detector = new AttackDetector(_thresholds, []);
+        var hits = new List<AttackHit>();
+
+        foreach (var request in Parse(FakeTraffic.Attack(AttackKind.Shell, "198.51.100.23", _thresholds, _now)))
+        {
+            detector.Observe(request, hits);
+        }
+
+        Assert.Contains(hits, hit => hit.Kind == AttackKind.Shell && !hit.Answered);
+        var answered = Assert.Single(hits, hit => hit.Answered);
+        Assert.Equal(("/wp-content/uploads/2026/12/wp-update.php", 200), (answered.Path, answered.Status));
     }
 }

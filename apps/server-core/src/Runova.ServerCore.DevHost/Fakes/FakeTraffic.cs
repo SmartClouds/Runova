@@ -71,6 +71,16 @@ internal static class FakeTraffic
         "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php", "/config.json", "/.DS_Store", "/backup.zip",
     ];
 
+    /// <summary>Web shell attempts (T030): known names, scripts in upload folders, a command parameter.</summary>
+    private static readonly string[] _shells =
+    [
+        "/wp-content/uploads/2026/12/x.php", "/c99.php", "/uploads/shell.php", "/wso.php", "/wp-content/uploads/cmd.phtml",
+        "/images/up.php?cmd=id", "/alfa.php",
+    ];
+
+    /// <summary>The shell path a seeded attack finds answering, so the answered alert opens too.</summary>
+    public const string AnsweredShell = "/wp-content/uploads/2026/12/wp-update.php";
+
     private static readonly string[] _injections =
     [
         "/search?q=1%27%20UNION%20SELECT%20username,password%20FROM%20users--", "/item?id=1%20or%201=1--",
@@ -140,6 +150,7 @@ internal static class FakeTraffic
             AttackKind.BruteForce => thresholds.BruteForceAttempts + 5,
             AttackKind.Flood => thresholds.FloodRequestsPerMinute + 10,
             AttackKind.Injection => thresholds.InjectionHits + 2,
+            AttackKind.Shell => thresholds.ShellAttempts + 3,
             _ => thresholds.ScanProbes + 5,
         };
         for (var i = 0; i < count; i++)
@@ -151,6 +162,10 @@ internal static class FakeTraffic
                 AttackKind.BruteForce => Request(at, address, "POST", "/wp-login.php", 200, "text/html", null, "python-requests/2.32.3", false, place, random).Text,
                 AttackKind.Flood => Request(at, address, "GET", "/?page=" + i.ToString(CultureInfo.InvariantCulture), 200, "text/html", null, "Go-http-client/1.1", false, place, random).Text,
                 AttackKind.Injection => Request(at, address, "GET", _injections[i % _injections.Length], 403, "text/html", null, agent, false, place, random).Text,
+                // Misses first, then the one that answered: the attempts alert and the answered one both open.
+                AttackKind.Shell => i == count - 1
+                    ? Request(at, address, "POST", AnsweredShell, 200, "text/html", null, agent, false, place, random).Text
+                    : Request(at, address, "GET", _shells[i % _shells.Length], i % 2 == 0 ? 404 : 403, "text/html", null, agent, false, place, random).Text,
                 // One probe in nine answered, and a second tool, so attack details (E126) have something to show.
                 _ => Request(at, address, i % 3 == 0 ? "HEAD" : "GET", _probes[i % _probes.Length], i % 9 == 4 ? 200 : 404, "text/html", null, i % 3 == 0 ? "curl/8.5.0" : agent, false, place, random).Text,
             });

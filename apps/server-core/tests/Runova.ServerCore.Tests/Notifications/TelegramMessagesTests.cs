@@ -63,6 +63,8 @@ public sealed class TelegramMessagesTests
     [InlineData(AlertKind.WebBruteForce, AlertSeverity.Warning, "Someone is trying passwords on a website")]
     [InlineData(AlertKind.WebFlood, AlertSeverity.Critical, "A website is flooded with requests")]
     [InlineData(AlertKind.WebInjection, AlertSeverity.Warning, "A website is getting injection attacks")]
+    [InlineData(AlertKind.WebShell, AlertSeverity.Warning, "Someone is looking for web shells on a website")]
+    [InlineData(AlertKind.WebShellAnswered, AlertSeverity.Critical, "A web shell may be installed on a website")]
     public void Every_kind_has_a_title(AlertKind kind, AlertSeverity severity, string title)
     {
         Assert.Equal(title, TelegramMessages.Title(kind, severity));

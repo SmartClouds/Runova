@@ -18,6 +18,9 @@ namespace Runova.ServerCore.Traffic;
 /// Never an address an app is connected from or on the allowlist, nor the addresses of a site-wide
 /// flood (none of which was over the rate alone). Memory is bounded: at most
 /// <see cref="MaxAddressesPerIncident"/> addresses per site and kind; past that the rest are logged.
+/// A web shell path that answered 2xx (T030) is an incident of its own, alert kind
+/// <see cref="AlertKind.WebShellAnswered"/>: always Critical, raised again only when another path
+/// answers, and resolved after <see cref="AnsweredQuietToResolve"/> rather than ten minutes.
 /// </summary>
 internal sealed partial class AttackMonitor(
     IDbContextFactory<CoreDbContext> contexts,
@@ -51,6 +54,12 @@ internal sealed partial class AttackMonitor(
 
     public static readonly TimeSpan QuietToResolve = TimeSpan.FromMinutes(10);
 
+    /// <summary>How long an answered web shell stays open without another answer: a compromise must not slip away quietly.</summary>
+    public static readonly TimeSpan AnsweredQuietToResolve = TimeSpan.FromHours(24);
+
+    /// <summary>The distinct paths an answered web shell alert keeps.</summary>
+    public const int MaxAnsweredPaths = 20;
+
     public static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(1);
 
     public static readonly TimeSpan DefaultListRange = TimeSpan.FromDays(7);
@@ -64,7 +73,7 @@ internal sealed partial class AttackMonitor(
     private const long HourMs = 3_600_000;
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<(string Site, AttackKind Kind), Incident> _incidents = [];
+    private readonly Dictionary<(string Site, AlertKind Alert), Incident> _incidents = [];
     private readonly HashSet<Activity> _dirty = [];
 
     /// <summary>When auto-block last ran, and whether an address has waited for it since.</summary>
@@ -77,8 +86,16 @@ internal sealed partial class AttackMonitor(
         AttackKind.BruteForce => AlertKind.WebBruteForce,
         AttackKind.Flood => AlertKind.WebFlood,
         AttackKind.Injection => AlertKind.WebInjection,
+        AttackKind.Shell => AlertKind.WebShell,
         _ => AlertKind.WebScan,
     };
+
+    /// <summary>The alert a hit counts toward: its kind's, or the answered web shell one.</summary>
+    public static AlertKind AlertKindOf(in AttackHit hit) => hit.Answered ? AlertKind.WebShellAnswered : AlertKindOf(hit.Kind);
+
+    /// <summary>Every alert the monitor raises, with the attack kind its events are written under.</summary>
+    private static IEnumerable<(AlertKind Alert, AttackKind Kind)> Alerts() =>
+        Enum.GetValues<AttackKind>().Select(kind => (AlertKindOf(kind), kind)).Append((AlertKind.WebShellAnswered, AttackKind.Shell));
 
     /// <summary>Takes in the hits of one read of the logs. Cheap: memory only.</summary>
     public void Record(IReadOnlyList<AttackHit> hits, Func<string, string> siteName)
@@ -96,15 +113,21 @@ internal sealed partial class AttackMonitor(
         {
             foreach (var hit in hits)
             {
-                if (!_incidents.TryGetValue((hit.Site, hit.Kind), out var incident))
+                var alert = AlertKindOf(hit);
+                if (!_incidents.TryGetValue((hit.Site, alert), out var incident))
                 {
-                    incident = new Incident(hit.Site, hit.Kind, siteName(hit.Site));
-                    _incidents[(hit.Site, hit.Kind)] = incident;
+                    incident = new Incident(hit.Site, alert, hit.Kind, siteName(hit.Site));
+                    _incidents[(hit.Site, alert)] = incident;
                 }
 
                 incident.LastActivity = now;
                 incident.Dirty = true;
                 incident.Total += hit.Count;
+                if (hit.Answered)
+                {
+                    incident.Answer(hit.Path, hit.Status);
+                }
+
                 if (!incident.Addresses.TryGetValue(hit.Address, out var activity))
                 {
                     if (incident.Addresses.Count >= MaxAddressesPerIncident)
@@ -169,9 +192,9 @@ internal sealed partial class AttackMonitor(
 
             foreach (var (key, incident) in _incidents.ToList())
             {
-                if (!config.Attacks.Enabled || now - incident.LastActivity >= QuietToResolve)
+                if (!config.Attacks.Enabled || now - incident.LastActivity >= (incident.Answered ? AnsweredQuietToResolve : QuietToResolve))
                 {
-                    resolve.Add((AlertKindOf(key.Kind), ResourcePrefix + key.Site));
+                    resolve.Add((key.Alert, ResourcePrefix + key.Site));
                     _incidents.Remove(key);
                     continue;
                 }
@@ -179,22 +202,25 @@ internal sealed partial class AttackMonitor(
                 if (incident.Dirty && incident.Addresses.Count > 0)
                 {
                     var severity = SeverityOf(incident, config.Attacks.Thresholds);
-                    if (!incident.Raised || severity > incident.Severity || now - incident.RaisedAt >= UpdateEvery)
+                    // An answered web shell is raised again only for a path it has not named yet.
+                    var again = incident.Answered ? incident.NewPath : severity > incident.Severity || now - incident.RaisedAt >= UpdateEvery;
+                    if (!incident.Raised || again)
                     {
-                        raise.Add((AlertKindOf(key.Kind), ResourcePrefix + key.Site, severity, MessageOf(incident)));
+                        raise.Add((key.Alert, ResourcePrefix + key.Site, severity, MessageOf(incident)));
                         incident.Raised = true;
                         incident.Severity = severity;
                         incident.RaisedAt = now;
                         incident.Dirty = false;
+                        incident.NewPath = false;
                     }
                 }
 
-                if (offer && config.AutoBlock.Enabled && config.AutoBlock.Kinds.Contains(key.Kind))
+                if (offer && config.AutoBlock.Enabled && config.AutoBlock.Kinds.Contains(incident.Kind))
                 {
                     // An IPv6 /64 can hold an allowed address beside the attacking one; it is not blocked whole.
                     candidates.AddRange(incident.Pending
                         .Where(activity => !allowlist.Any(allowed => allowed.Overlaps(activity.Address.Visitor)))
-                        .Select(activity => (new AutoBlockCandidate(activity.Address, key.Kind, key.Site, incident.SiteName), activity)));
+                        .Select(activity => (new AutoBlockCandidate(activity.Address, incident.Kind, key.Site, incident.SiteName), activity)));
                 }
             }
         }
@@ -236,9 +262,9 @@ internal sealed partial class AttackMonitor(
     public async Task AssumeOpenAsync(CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        foreach (var kind in Enum.GetValues<AttackKind>())
+        foreach (var (alert, kind) in Alerts())
         {
-            foreach (var open in await alerts.OpenAsync(AlertKindOf(kind), cancellationToken))
+            foreach (var open in await alerts.OpenAsync(alert, cancellationToken))
             {
                 if (!open.Resource.StartsWith(ResourcePrefix, StringComparison.Ordinal))
                 {
@@ -248,9 +274,9 @@ internal sealed partial class AttackMonitor(
                 var site = open.Resource[ResourcePrefix.Length..];
                 lock (_gate)
                 {
-                    if (!_incidents.ContainsKey((site, kind)))
+                    if (!_incidents.ContainsKey((site, alert)))
                     {
-                        _incidents[(site, kind)] = new Incident(site, kind, site) { LastActivity = now, Raised = true, RaisedAt = now, Severity = open.Severity };
+                        _incidents[(site, alert)] = new Incident(site, alert, kind, site) { LastActivity = now, Raised = true, RaisedAt = now, Severity = open.Severity };
                     }
                 }
             }
@@ -370,7 +396,8 @@ internal sealed partial class AttackMonitor(
             }
         }
 
-        var counts = buckets.ToDictionary(start => start, _ => new int[4]);
+        var kindCount = Enum.GetValues<AttackKind>().Length;
+        var counts = buckets.ToDictionary(start => start, _ => new int[kindCount]);
         foreach (var hour in hours)
         {
             var at = hour.Hour * HourMs;
@@ -383,7 +410,7 @@ internal sealed partial class AttackMonitor(
 
         return new AttackSummary(
             [.. events.Select(TrafficMapper.ToInfo)],
-            [.. buckets.Select(start => new AttackPoint(start, counts[start][(int)AttackKind.Scan], counts[start][(int)AttackKind.BruteForce], counts[start][(int)AttackKind.Flood], counts[start][(int)AttackKind.Injection]))],
+            [.. buckets.Select(start => PointOf(start, counts[start]))],
             addresses,
             blocked);
     }
@@ -412,13 +439,27 @@ internal sealed partial class AttackMonitor(
         return TrafficMapper.ToDetails(row, [.. related.Select(TrafficMapper.ToInfo)]);
     }
 
+    private static AttackPoint PointOf(long start, int[] kinds) => new(
+        start,
+        kinds[(int)AttackKind.Scan],
+        kinds[(int)AttackKind.BruteForce],
+        kinds[(int)AttackKind.Flood],
+        kinds[(int)AttackKind.Injection],
+        kinds[(int)AttackKind.Shell]);
+
     private static AlertSeverity SeverityOf(Incident incident, AttackThresholds thresholds)
     {
+        if (incident.Answered)
+        {
+            return AlertSeverity.Critical;
+        }
+
         var threshold = incident.Kind switch
         {
             AttackKind.BruteForce => thresholds.BruteForceAttempts,
             AttackKind.Flood => thresholds.FloodRequestsPerMinute,
             AttackKind.Injection => thresholds.InjectionHits,
+            AttackKind.Shell => thresholds.ShellAttempts,
             _ => thresholds.ScanProbes,
         };
         return incident.Addresses.Count >= CriticalAddresses || incident.Total >= (long)CriticalFactor * threshold
@@ -431,6 +472,15 @@ internal sealed partial class AttackMonitor(
     {
         var site = incident.SiteName;
         var addresses = incident.Addresses.Values.OrderByDescending(a => a.Count).ThenBy(a => a.First).ToList();
+        if (incident.Answered)
+        {
+            var paths = string.Join(", ", incident.Paths.Take(TopNamed).Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Path} ({p.Status})")));
+            var morePaths = incident.Paths.Count > TopNamed ? $" and {incident.Paths.Count - TopNamed} more" : string.Empty;
+            var others = addresses.Count > 1 ? $" and {Count(addresses.Count - 1, "more address", "more addresses")}" : string.Empty;
+            var lead = incident.Paths.Count == 1 ? "A web shell path answered" : "Web shell paths answered";
+            return $"{lead} on {site}: {paths}{morePaths}, asked by {Who(addresses[0])}{others}. The site may be compromised.";
+        }
+
         if (incident.Kind == AttackKind.Flood && addresses.All(a => a.SiteWide))
         {
             return $"{site} is getting far more requests than usual ({Times(incident.Total)} from {Count(addresses.Count, "address", "addresses")}). Busiest: {string.Join(", ", addresses.Take(TopNamed).Select(Named))}.";
@@ -441,6 +491,7 @@ internal sealed partial class AttackMonitor(
             AttackKind.BruteForce => $"tried passwords on {site}",
             AttackKind.Flood => $"flooded {site} with requests",
             AttackKind.Injection => $"sent injection probes to {site}",
+            AttackKind.Shell => $"looked for web shells on {site}",
             _ => $"probed {site} for files and admin pages",
         };
         if (addresses.Count == 1)
@@ -478,12 +529,34 @@ internal sealed partial class AttackMonitor(
     [LoggerMessage(Level = LogLevel.Warning, Message = "More than {Max} addresses take part in one {Kind} attack on {Site}; the rest are not followed or auto-blocked until it ends.")]
     private static partial void LogIncidentFull(ILogger logger, int max, AttackKind kind, string site);
 
-    /// <summary>One site under one kind of attack, while it lasts.</summary>
-    private sealed class Incident(string site, AttackKind kind, string siteName)
+    /// <summary>One site under one kind of attack (one alert kind), while it lasts.</summary>
+    private sealed class Incident(string site, AlertKind alert, AttackKind kind, string siteName)
     {
         public string Site { get; } = site;
 
+        public AlertKind Alert { get; } = alert;
+
         public AttackKind Kind { get; } = kind;
+
+        /// <summary>A web shell path that answered 2xx, rather than attempts.</summary>
+        public bool Answered => Alert == AlertKind.WebShellAnswered;
+
+        /// <summary>The paths (without their query) that answered, in the order first seen, with the first answer's status.</summary>
+        public List<(string Path, int Status)> Paths { get; } = [];
+
+        /// <summary>Whether a path answered that the open alert does not name yet.</summary>
+        public bool NewPath { get; set; }
+
+        public void Answer(string path, int status)
+        {
+            var question = path.IndexOf('?', StringComparison.Ordinal);
+            var bare = question < 0 ? path : path[..question];
+            if (Paths.Count < MaxAnsweredPaths && !Paths.Exists(p => p.Path == bare))
+            {
+                Paths.Add((bare, status));
+                NewPath = true;
+            }
+        }
 
         public string SiteName { get; } = siteName;
 

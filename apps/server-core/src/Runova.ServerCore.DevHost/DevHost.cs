@@ -295,7 +295,7 @@ internal static class DevHost
     /// <param name="Seed">The same seed gives the same lines.</param>
     internal sealed record DevTrafficRequest(string SiteId, int Count = 500, int DaysBack = 7, int Seed = 1);
 
-    /// <param name="Kind">"scan", "bruteForce", "flood" or "injection".</param>
+    /// <param name="Kind">"scan", "bruteForce", "flood", "injection" or "shell" (attempts, then one shell path that answered).</param>
     /// <param name="Address">Where the burst comes from; 198.51.100.23 unless given.</param>
     internal sealed record DevAttackRequest(string SiteId, string Kind, string? Address = null);
 

@@ -1953,6 +1953,12 @@ namespace Runova.ServerCore.Data.Migrations
                     b.Property<int>("ScanWindowMinutes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("ShellAttempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShellWindowMinutes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(64)

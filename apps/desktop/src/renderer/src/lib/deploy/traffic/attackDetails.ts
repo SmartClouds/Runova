@@ -54,12 +54,12 @@ export function answerBands(statuses: readonly AttackTally[]): AnswerCount[] {
     .sort((a, b) => b.count - a.count);
 }
 
-/** Probes and injections the server answered with a 2xx, and the paths that did it, once each. */
+/** Probes, injections and web shells the server answered with a 2xx, and the paths that did it, once each. */
 export function answeredProbes(
   kind: AttackKind,
   requests: readonly AttackRequestInfo[],
 ): { count: number; paths: string[] } {
-  if (kind !== 'scan' && kind !== 'injection') return { count: 0, paths: [] };
+  if (kind !== 'scan' && kind !== 'injection' && kind !== 'shell') return { count: 0, paths: [] };
   const answered = requests.filter((request) => bandOf(request.status) === 'answered');
   return { count: answered.length, paths: [...new Set(answered.map((request) => request.path))] };
 }

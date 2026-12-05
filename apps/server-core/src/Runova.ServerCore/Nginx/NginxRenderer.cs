@@ -618,6 +618,15 @@ internal static class NginxRenderer
         var headers = ResponseHeaders(site, overTls);
         writer.Section(headers);
 
+        if (site.BlockUploadScripts)
+        {
+            // nginx tries regex locations in the order written, before falling back to the longest
+            // prefix, so this one wins over location / and over a PHP location in the snippet below.
+            writer.Open($"location ~* {Traffic.ShellSignals.UploadScriptsLocation}");
+            writer.Section("return 403;");
+            writer.Close();
+        }
+
         if (!string.IsNullOrWhiteSpace(site.ServerSnippet))
         {
             writer.Section($"include {directory}/{SnippetPath(site, NginxSnippetContext.Server)};");

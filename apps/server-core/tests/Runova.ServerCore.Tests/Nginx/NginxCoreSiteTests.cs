@@ -159,6 +159,7 @@ public sealed class NginxCoreSiteTests
         Assert.NotEmpty(Refused(CoreSite() with { BasicAuth = new NginxBasicAuth([new NginxBasicAuthUser("a", "$6$x$y")]) }));
         Assert.NotEmpty(Refused(CoreSite() with { ProxyCache = new NginxProxyCache() }));
         Assert.NotEmpty(Refused(CoreSite() with { ResponseHeaders = [new NginxHeader("X-Test", "1")] }));
+        Assert.NotEmpty(Refused(CoreSite() with { BlockUploadScripts = true }));
         Assert.NotEmpty(Refused(CoreSite() with { Upstream = new NginxCoreUpstream(0) }));
     }
 }

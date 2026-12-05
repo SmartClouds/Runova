@@ -92,6 +92,7 @@ const ATTACK_KINDS = [
   'bruteForce',
   'flood',
   'injection',
+  'shell',
 ] as const satisfies readonly AttackKind[];
 const THRESHOLD_KEYS = [
   'scanProbes',
@@ -102,6 +103,8 @@ const THRESHOLD_KEYS = [
   'floodRequestsPerMinute',
   'injectionHits',
   'injectionWindowMinutes',
+  'shellAttempts',
+  'shellWindowMinutes',
 ] as const satisfies readonly (keyof AttackThresholds)[];
 
 function count(value: unknown, what: string, min = 0, max = BIG): number {

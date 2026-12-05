@@ -86,6 +86,7 @@ internal static class NginxVariants
         "redirect-site",
         "redirect-temporary",
         "redirect-domains",
+        "upload-scripts",
     ];
 
     /// <summary>The layout a variant renders with, starting from the server's own.</summary>
@@ -110,6 +111,7 @@ internal static class NginxVariants
             OcspStapling = true,
         }),
         "websocket" => Sites(Site("ws", "ws.test") with { Websocket = true }),
+        "upload-scripts" => Sites(Site("wp", "wp.test") with { BlockUploadScripts = true }),
         "proxy-cache" => Sites(Site("cache", "cache.test") with
         {
             ProxyCache = new NginxProxyCache { TtlSeconds = 600, MaxSizeMegabytes = 256, BypassCookies = ["session"] },

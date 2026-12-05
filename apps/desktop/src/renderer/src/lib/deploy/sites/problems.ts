@@ -34,7 +34,10 @@ const TABS: ReadonlyArray<[RegExp, SiteTab]> = [
   [/^(upstream|websocket)\b/, 'proxy'],
   [/^(certificate|hsts|redirectToHttps|http2)\b/, 'ssl'],
   [/^(gzip|proxyCache|clientMaxBodySizeMegabytes|timeouts)\b/, 'performance'],
-  [/^(responseHeaders|securityHeaders|ipRules|basicAuth|rateLimit)\b/, 'security'],
+  [
+    /^(responseHeaders|securityHeaders|blockUploadScripts|ipRules|basicAuth|rateLimit)\b/,
+    'security',
+  ],
   [/^(serverSnippet|locationSnippet)\b/, 'advanced'],
 ];
 

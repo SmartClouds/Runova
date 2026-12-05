@@ -389,6 +389,8 @@ export class FakeTraffic {
   empty = false;
   /** While true GetAttack is unknown, as on a core from before attack details (E126). */
   detailsMissing = false;
+  /** While true the newest attack is a web shell hunt on blog, one of whose paths answered (T030). */
+  shellAttack = false;
   geoDatabaseReady = true;
   blocks: BlockedAddressInfo[] = [];
   private nextBlockId = 1;
@@ -514,7 +516,7 @@ export class FakeTraffic {
     const from = query.fromUnixMs ?? now - 7 * DAY;
     const to = query.toUnixMs ?? now;
     const blocked = new Set(this.blocks.map((block) => block.network));
-    const events = sampleAttacks(now)
+    const events = this.recent(now)
       .filter((event) => !query.siteId || event.siteId === query.siteId)
       .filter((event) => event.lastSeenAtUnixMs >= from && event.firstSeenAtUnixMs < to)
       .map((event) => ({ ...event, blocked: blocked.has(event.address) }))
@@ -530,6 +532,7 @@ export class FakeTraffic {
         bruteForce: Math.round(noise(seed + 1) * (byDay ? 16 : 2)),
         flood: noise(seed + 2) > 0.85 ? 1 : 0,
         injection: Math.round(noise(seed + 3) * (byDay ? 6 : 1)),
+        shell: noise(seed + 4) > 0.9 ? 1 : 0,
       });
     }
     return {
@@ -540,12 +543,17 @@ export class FakeTraffic {
     };
   }
 
+  /** The attacks of the last day, newest first. */
+  private recent(now: number): AttackEventInfo[] {
+    return this.shellAttack ? [shellAttack(now), ...sampleAttacks(now)] : sampleAttacks(now);
+  }
+
   /** One attack in full: requests made up from its sample paths, as the core would have kept them. */
   attack(id: number): AttackDetails {
     if (this.detailsMissing) throw new Error('Method does not exist.');
     const now = this.deps.now();
     const blocked = new Set(this.blocks.map((block) => block.network));
-    const all = [...sampleAttacks(now), ...earlierAttacks(now)].map((event) => ({
+    const all = [...this.recent(now), ...earlierAttacks(now)].map((event) => ({
       ...event,
       blocked: blocked.has(event.address),
     }));
@@ -566,7 +574,7 @@ export class FakeTraffic {
   /** As the core lists them: each with the newest attack kept from it, and its country. */
   blocked(): BlockedAddressInfo[] {
     const now = this.deps.now();
-    const attacks = [...sampleAttacks(now), ...earlierAttacks(now)];
+    const attacks = [...this.recent(now), ...earlierAttacks(now)];
     return this.blocks.map((block) => {
       const attack = attacks
         .filter((event) => event.address === block.network)
@@ -665,6 +673,25 @@ export function sampleAttacks(now: number): AttackEventInfo[] {
   ];
 }
 
+/** The path of the shell attack's that answered: its newest request, a POST that got a 200. */
+export const ANSWERED_SHELL = '/wp-content/uploads/2026/12/wp-update.php';
+
+/** A web shell hunt on blog in the last hour, one of whose paths answered (T030). */
+export function shellAttack(now: number): AttackEventInfo {
+  return {
+    id: 42,
+    siteId: 'blog',
+    kind: 'shell',
+    address: '203.0.113.99',
+    firstSeenAtUnixMs: now - 50 * 60_000,
+    lastSeenAtUnixMs: now - 60_000,
+    count: 9,
+    samplePaths: [ANSWERED_SHELL, '/c99.php', '/uploads/shell.php', '/?cmd=id'],
+    blocked: false,
+    country: 'US',
+  };
+}
+
 /** Attacks from before the last day, which only an attack's details name (as its address's others). */
 function earlierAttacks(now: number): AttackEventInfo[] {
   return [
@@ -688,6 +715,7 @@ const AGENTS: Record<AttackKind, readonly string[]> = {
   bruteForce: ['python-requests/2.32.3'],
   flood: ['Go-http-client/1.1'],
   injection: ['sqlmap/1.8.2#stable (https://sqlmap.org)'],
+  shell: ['Mozilla/5.0 zgrab/0.x'],
 };
 
 /** Up to 25 requests, newest first, spread over the attack, cycling through its sample paths. */
@@ -704,10 +732,19 @@ function sampleRequests(event: AttackEventInfo): AttackRequestInfo[] {
           ? path.startsWith('/wp-config')
             ? 200
             : 404
-          : 200;
+          : event.kind === 'shell'
+            ? i === 0
+              ? 200
+              : 404
+            : 200;
     return {
       atUnixMs: event.lastSeenAtUnixMs - Math.round((span / shown) * i),
-      method: event.kind === 'bruteForce' ? 'POST' : i % 3 === 2 ? 'HEAD' : 'GET',
+      method:
+        event.kind === 'bruteForce' || (event.kind === 'shell' && i === 0)
+          ? 'POST'
+          : i % 3 === 2
+            ? 'HEAD'
+            : 'GET',
       path,
       status,
       host: `${event.siteId}.example.com`,

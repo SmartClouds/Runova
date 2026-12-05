@@ -146,6 +146,10 @@ function attackTitle(alert: AlertInfo): string | null {
       return `${site} is being flooded`;
     case 'webInjection':
       return `Someone is probing ${site} for injections`;
+    case 'webShell':
+      return `Someone is looking for web shells on ${site}`;
+    case 'webShellAnswered':
+      return `A web shell may be installed on ${site}`;
     default:
       return null;
   }

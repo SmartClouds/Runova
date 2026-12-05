@@ -43,6 +43,12 @@ public enum AlertKind
 
     /// <summary>Injection probes (SQL, XSS, traversal, commands) against a site (E110). The resource is <c>site:&lt;id&gt;</c>.</summary>
     WebInjection,
+
+    /// <summary>Addresses looking for web shells on a site, and missing (T030). The resource is <c>site:&lt;id&gt;</c>.</summary>
+    WebShell,
+
+    /// <summary>A web shell path on a site answered 2xx (T030): the site may be compromised. Always Critical. The resource is <c>site:&lt;id&gt;</c>.</summary>
+    WebShellAnswered,
 }
 
 [TranspilationSource]

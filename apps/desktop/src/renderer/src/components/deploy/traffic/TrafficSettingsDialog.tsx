@@ -5,7 +5,7 @@ import type {
   TrafficStatus,
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { formatBytes } from '@shared/deploy/trafficFormat';
-import { ATTACK_KINDS, TRAFFIC_LIMITS } from '@shared/deploy/trafficValidation';
+import { ATTACK_KINDS, DEFAULT_THRESHOLDS, TRAFFIC_LIMITS } from '@shared/deploy/trafficValidation';
 import type { DeployTrafficSaveResult } from '@shared/deployTrafficTypes';
 import type { DeployServer } from '@shared/deployTypes';
 import { useQueryClient } from '@tanstack/react-query';
@@ -62,6 +62,13 @@ const THRESHOLD_FIELDS: ReadonlyArray<{
     fields: [
       { key: 'injectionHits', label: 'Probes' },
       { key: 'injectionWindowMinutes', label: 'Within minutes' },
+    ],
+  },
+  {
+    kind: 'shell',
+    fields: [
+      { key: 'shellAttempts', label: 'Attempts' },
+      { key: 'shellWindowMinutes', label: 'Within minutes' },
     ],
   },
 ];
@@ -167,8 +174,11 @@ export function TrafficSettingsDialog({
   }));
   const [detection, setDetection] = useState(() => ({
     enabled: status.attacks.enabled,
+    // A core from before a kind sends none of its thresholds: those start at the defaults.
     thresholds: Object.fromEntries(
-      Object.entries(status.attacks.thresholds).map(([key, value]) => [key, String(value)]),
+      Object.entries({ ...DEFAULT_THRESHOLDS, ...status.attacks.thresholds }).map(
+        ([key, value]) => [key, String(value)],
+      ),
     ) as Record<keyof AttackThresholds, string>,
     allowlist: status.attacks.allowlist.join('\n'),
     retention: String(status.attacks.eventRetentionDays),

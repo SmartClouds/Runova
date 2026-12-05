@@ -183,6 +183,34 @@ describe('DeployAlertWatcher', () => {
     expect(toasts.find((toast) => toast.title.startsWith('Scan'))?.route).toBe(scan?.route);
   });
 
+  it('names web shell attempts and answers, and an answer opens the shell attack itself (T030)', async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise(
+      'webShell',
+      'site:blog',
+      'warning',
+      '198.51.100.23 (NL) looked for web shells 6 times.',
+    );
+    core.raise('webShellAnswered', 'site:blog', 'critical', 'A web shell path answered on blog.');
+
+    await watcher.sync();
+    await settle();
+
+    expect(inbox.map((entry) => entry.title).sort()).toEqual([
+      'Web shell answered on blog (Production)',
+      'Web shell attempts on blog (Production)',
+    ]);
+    expect(inbox.find((entry) => entry.title.startsWith('Web shell attempts'))?.route).toBe(
+      '/deploy?server=srv-1&view=traffic&traffic=blog&panel=security',
+    );
+    expect(inbox.find((entry) => entry.title.startsWith('Web shell answered'))?.route).toBe(
+      '/deploy?server=srv-1&view=traffic&traffic=blog&panel=security&attack=shell',
+    );
+    expect(phoneItemId('srv-1', { kind: 'webShellAnswered', resource: 'site:blog' })).toBe(
+      'srv-1:blog',
+    );
+  });
+
   it("tells the phone which site an attack is on, so it opens that site's attacks (E111)", () => {
     const alert = (kind: string, resource: string) => ({ kind, resource }) as never;
     const server = '6f1c2a4e-9b7d-4c3e-8a2f-0d5e7b9c1a3f';

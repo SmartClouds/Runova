@@ -186,6 +186,37 @@ describe('TrafficSettingsDialog detection', () => {
     expect(fake.attackSettings.thresholds.scanProbes).toBe(40);
   });
 
+  it('sets how many web shell attempts flag an address, starting from the defaults (T030)', async () => {
+    const { user, bridge } = renderDialog({
+      tab: 'detection',
+      // A core from before web shells sends no shell thresholds.
+      prepare: (fake) => {
+        const {
+          shellAttempts: _a,
+          shellWindowMinutes: _w,
+          ...older
+        } = fake.attackSettings.thresholds;
+        fake.attackSettings.thresholds = older as typeof fake.attackSettings.thresholds;
+      },
+    });
+    const group = screen.getByRole('group', { name: 'Shell upload attempts' });
+    const attempts = within(group).getByLabelText('Attempts');
+    expect(attempts).toHaveValue('5');
+    expect(within(group).getByLabelText('Within minutes')).toHaveValue('10');
+    await user.clear(attempts);
+    await user.type(attempts, '3');
+    await user.click(screen.getByRole('button', { name: 'Save detection' }));
+
+    await waitFor(() =>
+      expect(bridge.$fn('deployTraffic.saveAttackSettings')).toHaveBeenLastCalledWith({
+        serverId: SERVER.id,
+        settings: expect.objectContaining({
+          thresholds: expect.objectContaining({ shellAttempts: 3, shellWindowMinutes: 10 }),
+        }),
+      }),
+    );
+  });
+
   it('names an allowlist entry that is not an address', async () => {
     const { user } = renderDialog({ tab: 'detection' });
     await user.type(screen.getByLabelText(/Never flag or block/), 'my-laptop');
@@ -213,6 +244,8 @@ describe('TrafficSettingsDialog auto-block', () => {
     await user.click(screen.getByRole('switch', { name: 'Block attackers by itself' }));
     await user.click(screen.getByRole('checkbox', { name: 'Floods' }));
     await user.click(screen.getByRole('checkbox', { name: 'Scans' }));
+    // Web shells can be blocked by themselves too (T030).
+    await user.click(screen.getByRole('checkbox', { name: 'Shell upload attempts' }));
     const minutes = screen.getByLabelText('Block for (minutes)');
     await user.clear(minutes);
     await user.type(minutes, '0');
@@ -223,7 +256,12 @@ describe('TrafficSettingsDialog auto-block', () => {
     await waitFor(() =>
       expect(bridge.$fn('deployTraffic.saveAutoBlock')).toHaveBeenLastCalledWith({
         serverId: SERVER.id,
-        settings: { enabled: true, kinds: ['bruteForce', 'flood'], minutes: 0, maxBlocked: 1000 },
+        settings: {
+          enabled: true,
+          kinds: ['bruteForce', 'flood', 'shell'],
+          minutes: 0,
+          maxBlocked: 1000,
+        },
         password: 'secret',
       }),
     );

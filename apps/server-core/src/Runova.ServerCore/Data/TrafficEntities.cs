@@ -174,6 +174,10 @@ internal sealed class TrafficSetting
 
     public int InjectionWindowMinutes { get; set; } = 10;
 
+    public int ShellAttempts { get; set; } = 5;
+
+    public int ShellWindowMinutes { get; set; } = 10;
+
     /// <summary>JSON array of addresses and CIDR networks never flagged or blocked.</summary>
     public string Allowlist { get; set; } = "[]";
 
@@ -182,7 +186,7 @@ internal sealed class TrafficSetting
     public bool AutoBlockEnabled { get; set; }
 
     /// <summary>JSON array of attack kinds that block.</summary>
-    public string AutoBlockKinds { get; set; } = "[\"scan\",\"bruteForce\",\"flood\",\"injection\"]";
+    public string AutoBlockKinds { get; set; } = "[\"scan\",\"bruteForce\",\"flood\",\"injection\",\"shell\"]";
 
     public int AutoBlockMinutes { get; set; } = 60;
 

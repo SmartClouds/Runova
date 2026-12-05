@@ -110,11 +110,11 @@ internal static partial class SiteMapping
         return ToProblemInfo(problem);
     }
 
-    /// <summary>A stored site as the app sees it; whether it is applied and its certificate come from the caller.</summary>
+    /// <summary>A stored site as the app sees it; whether it is applied, its certificate and whether it looks like WordPress come from the caller.</summary>
     [MapProperty(nameof(Site.Settings), nameof(SiteInfo.Settings), Use = nameof(ReadSiteSettings))]
     [MapProperty(nameof(Site.CreatedAt), nameof(SiteInfo.CreatedAtUnixMs))]
     [MapProperty(nameof(Site.UpdatedAt), nameof(SiteInfo.UpdatedAtUnixMs))]
-    public static partial SiteInfo ToInfo(Site site, bool applied, CertificateInfo? certificate);
+    public static partial SiteInfo ToInfo(Site site, bool applied, CertificateInfo? certificate, bool wordPress);
 
     /// <summary>A stored stream proxy; it is applied when nginx runs what is saved.</summary>
     [MapProperty(nameof(StreamProxy.Settings), nameof(StreamProxyInfo.Settings), Use = nameof(ReadStreamSettings))]
@@ -134,6 +134,7 @@ internal static partial class SiteMapping
     [MapProperty(nameof(SiteSettings.Upstream), nameof(NginxSite.Upstream), Use = nameof(SiteUpstream))]
     [MapProperty(nameof(SiteSettings.SecurityHeaders), nameof(NginxSite.SecurityHeaders), Use = nameof(SecurityHeadersOf))]
     [MapProperty(nameof(SiteSettings.ResponseHeaders), nameof(NginxSite.ResponseHeaders), Use = nameof(ResponseHeadersOf))]
+    [MapProperty(nameof(SiteSettings.BlockUploadScripts), nameof(NginxSite.BlockUploadScripts), Use = nameof(IsOn))]
     private static partial NginxSite ToModel(
         SiteSettings settings,
         NginxBasicAuth? basicAuth,
@@ -177,6 +178,9 @@ internal static partial class SiteMapping
 
     [SuppressMessage("Performance", "CA1859", Justification = "Mapperly needs the target member's own type.")]
     private static IReadOnlyList<string> OrNone(string[]? values) => values ?? [];
+
+    /// <summary>A switch the wire may leave out: off unless it says on.</summary>
+    private static bool IsOn(bool? value) => value == true;
 
     private static NginxSecurityHeaders SecurityHeadersOf(SiteSecurityHeaders? security) => ToModel(security ?? new SiteSecurityHeaders());
 

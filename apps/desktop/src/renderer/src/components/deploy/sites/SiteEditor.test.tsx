@@ -247,6 +247,41 @@ describe('SiteEditor performance and security', () => {
   }, 40_000);
 });
 
+describe('SiteEditor scripts in upload folders (T030)', () => {
+  it('turns the switch on, saying in one sentence what it blocks and that files still load', async () => {
+    const { user, bridge } = renderEditor({
+      site: SHOP,
+      tab: 'security',
+      bridge: { 'deploySites.save': { problems: [], site: SHOP } },
+    });
+    const toggle = screen.getByRole('switch', { name: 'Block scripts in upload folders' });
+    expect(toggle).not.toBeChecked();
+    expect(
+      screen.getByText(
+        /^Answers 403 to PHP and other scripts [^.]* images, PDFs and other files still load\.$/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/looks like WordPress/)).toBeNull();
+
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() =>
+      expect(bridge.$fn('deploySites.save')).toHaveBeenCalledWith(
+        SERVER.id,
+        expect.objectContaining({ blockUploadScripts: true }),
+      ),
+    );
+  });
+
+  it('suggests it for a WordPress site until it is on', async () => {
+    const { user } = renderEditor({ site: site({ wordPress: true }), tab: 'security' });
+
+    expect(screen.getByText(/looks like WordPress/)).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Block scripts in upload folders' }));
+    expect(screen.queryByText(/looks like WordPress/)).toBeNull();
+  });
+});
+
 describe('SiteEditor for a saved site', () => {
   it('deletes the site after asking', async () => {
     const { user, bridge, onClose, onChanged } = renderEditor({
@@ -458,5 +493,11 @@ describe('SiteEditor redirects', () => {
     expect(screen.getByRole('switch', { name: 'Gzip' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Domains' }));
     expect(screen.queryByRole('region', { name: 'Redirected here' })).toBeNull();
+  });
+
+  it('has no upload-folder script switch on a redirect site, which serves no files (T030)', () => {
+    renderEditor({ site: MOVED, tab: 'security' });
+    expect(screen.getByRole('switch', { name: 'Limit requests' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Block scripts in upload folders' })).toBeNull();
   });
 });

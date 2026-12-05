@@ -168,6 +168,7 @@ internal fun kindColor(kind: String): Color {
         "bruteForce" -> c.warning
         "flood" -> c.severityHigh
         "injection" -> c.destructive
+        "shell" -> c.severityLow
         else -> c.mutedForeground
     }
 }

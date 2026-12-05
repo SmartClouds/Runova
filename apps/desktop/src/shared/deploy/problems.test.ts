@@ -157,6 +157,20 @@ describe('buildProblems', () => {
     expect(problems[1]?.detail).toBe('198.51.100.23 probed 412 paths.');
   });
 
+  it('names web shell attempts and a web shell that answered by their site (T030)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, { kind: 'webShell', resource: 'site:blog' }),
+        alert(2, { kind: 'webShellAnswered', resource: 'site:blog', severity: 'critical' }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'critical', 'A web shell may be installed on blog'],
+      ['attack', 'warning', 'Someone is looking for web shells on blog'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

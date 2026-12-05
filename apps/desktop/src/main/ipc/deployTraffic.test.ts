@@ -249,6 +249,10 @@ describe('registerDeployTrafficHandlers', () => {
         settings: { ...settings, kinds: ['everything'] },
       }),
     ).rejects.toThrow();
+
+    const shells = { ...settings, kinds: ['shell'] };
+    await call(IPC.deployTraffic.saveAutoBlock, { serverId: 'srv-1', settings: shells });
+    expect(traffic.saveAutoBlock).toHaveBeenLastCalledWith({ serverId: 'srv-1', settings: shells });
   });
 
   it('checks blocking and unblocking', async () => {

@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -3411,7 +3411,7 @@ export type TrafficSettings = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackKind */
-export type AttackKind = "scan" | "bruteForce" | "flood" | "injection";
+export type AttackKind = "scan" | "bruteForce" | "flood" | "injection" | "shell";
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackThresholds */
 export type AttackThresholds = {
@@ -3431,6 +3431,10 @@ export type AttackThresholds = {
     injectionHits: number;
     /** Transpiled from int */
     injectionWindowMinutes: number;
+    /** Transpiled from int */
+    shellAttempts: number;
+    /** Transpiled from int */
+    shellWindowMinutes: number;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackSettings */
@@ -3555,6 +3559,8 @@ export type AttackPoint = {
     flood: number;
     /** Transpiled from int */
     injection: number;
+    /** Transpiled from int */
+    shell: number;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackSummary */
@@ -3893,6 +3899,8 @@ export type SiteSettings = {
     timeouts?: SiteTimeouts;
     /** Transpiled from string[]? */
     redirectDomains?: string[];
+    /** Transpiled from bool */
+    blockUploadScripts?: boolean;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.SiteSnippets */
@@ -3921,6 +3929,8 @@ export type SiteInfo = {
     locationSnippet?: string;
     /** Transpiled from Runova.ServerCore.Contracts.CertificateInfo? */
     certificate?: CertificateInfo;
+    /** Transpiled from bool */
+    wordPress?: boolean;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.NginxProblemInfo */

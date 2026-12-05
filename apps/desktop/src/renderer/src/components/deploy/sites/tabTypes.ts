@@ -10,4 +10,6 @@ export interface SiteTabProps {
   readOnly: boolean;
   /** The domains the site is saved with; empty for a new site. */
   savedDomains?: readonly string[];
+  /** The core recognised the site's app as WordPress (T030). */
+  wordPress?: boolean;
 }

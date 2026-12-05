@@ -454,6 +454,20 @@ describe('trafficMethods', () => {
     ]);
   });
 
+  it('names a web shell hunt for the phone, with the request that answered (T030)', async () => {
+    const { deps: d, fake } = deps({}, 'Viewer');
+    fake.shellAttack = true;
+
+    const attack = await call(d, 'deploy.trafficAttack', { serverId: 'srv-1', id: 42 });
+
+    expect(attack.event).toMatchObject({ kind: 'shell', kindLabel: 'Shell upload attempts' });
+    expect((attack.requests as Record<string, unknown>[])[0]).toMatchObject({
+      method: 'POST',
+      path: '/wp-content/uploads/2026/12/wp-update.php',
+      status: 200,
+    });
+  });
+
   it('says when the core is too old to tell more about an attack, and checks the id', async () => {
     const { deps: d } = deps({ attack: vi.fn(async () => ({ details: null })) });
 

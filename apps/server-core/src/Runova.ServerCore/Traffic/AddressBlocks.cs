@@ -382,6 +382,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
         AttackKind.BruteForce => "Brute force",
         AttackKind.Flood => "Flood",
         AttackKind.Injection => "Injection",
+        AttackKind.Shell => "Web shell",
         _ => "Scan",
     };
 

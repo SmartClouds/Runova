@@ -146,7 +146,7 @@ internal sealed partial class CoreHub
             ["enabled"] = settings?.Enabled.ToString(),
             ["thresholds"] = thresholds is null
                 ? null
-                : string.Create(CultureInfo.InvariantCulture, $"scan {thresholds.ScanProbes}/{thresholds.ScanNotFound} in {thresholds.ScanWindowMinutes}m, brute force {thresholds.BruteForceAttempts} in {thresholds.BruteForceWindowMinutes}m, flood {thresholds.FloodRequestsPerMinute}/m, injection {thresholds.InjectionHits} in {thresholds.InjectionWindowMinutes}m"),
+                : string.Create(CultureInfo.InvariantCulture, $"scan {thresholds.ScanProbes}/{thresholds.ScanNotFound} in {thresholds.ScanWindowMinutes}m, brute force {thresholds.BruteForceAttempts} in {thresholds.BruteForceWindowMinutes}m, flood {thresholds.FloodRequestsPerMinute}/m, injection {thresholds.InjectionHits} in {thresholds.InjectionWindowMinutes}m, shell {thresholds.ShellAttempts} in {thresholds.ShellWindowMinutes}m"),
             ["allowlist"] = settings?.Allowlist is { } allowlist ? string.Join(',', allowlist) : null,
             ["eventRetentionDays"] = settings?.EventRetentionDays.ToString(CultureInfo.InvariantCulture),
         };

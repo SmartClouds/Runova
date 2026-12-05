@@ -7,7 +7,8 @@ namespace Runova.ServerCore.Tests.Traffic;
 /// <summary>
 /// E110 T1: scans, brute force, floods and injection probes, each from sliding windows per address
 /// (and per site for floods) held in bounded maps. Private, loopback and link-local addresses, the
-/// allowlist and Cloudflare's own addresses are never flagged.
+/// allowlist and Cloudflare's own addresses are never flagged. T030 adds web shell attempts (a
+/// window of misses) and answers (a 2xx is a hit at once).
 /// </summary>
 public sealed class AttackDetectorTests
 {
@@ -290,6 +291,95 @@ public sealed class AttackDetectorTests
 
         var hit = Assert.Single(hits);
         Assert.Equal(("HEAD", 200, "shop.example.com", "zgrab/0.x", "/.git/config?x=1"), (hit.Method, hit.Status, hit.Host, hit.Agent, hit.Path));
+    }
+
+    [Theory]
+    [InlineData(403)]
+    [InlineData(404)]
+    [InlineData(500)]
+    [InlineData(301)]
+    public void Shell_attempts_that_miss_count_in_their_window(int status)
+    {
+        var detector = Detector();
+
+        var below = Feed(detector, Enumerable.Range(0, 4).Select(i => Request($"/wp-content/uploads/{i}.php", status: status, at: Start + (i * 1000))));
+        var crossing = Feed(detector, [Request("/c99.php", status: status, at: Start + 5000)]);
+        var after = Feed(detector, [Request("/", query: "cmd=id", status: status, at: Start + 6000)]);
+
+        Assert.DoesNotContain(below, hit => hit.Kind == AttackKind.Shell);
+        var hit = Assert.Single(crossing, hit => hit.Kind == AttackKind.Shell);
+        Assert.Equal((5, false), (hit.Count, hit.Answered));
+        Assert.Equal((1, false), (Assert.Single(after, hit => hit.Kind == AttackKind.Shell).Count, after.Single(hit => hit.Kind == AttackKind.Shell).Answered));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(204)]
+    [InlineData(206)]
+    public void One_shell_path_that_answers_is_an_answered_hit_at_once(int status)
+    {
+        var detector = Detector();
+
+        var hits = Feed(detector, [Request("/wp-content/uploads/2026/12/x.php", status: status)]);
+
+        var hit = Assert.Single(hits);
+        Assert.Equal((AttackKind.Shell, true, 1, status, "/wp-content/uploads/2026/12/x.php"), (hit.Kind, hit.Answered, hit.Count, hit.Status, hit.Path));
+    }
+
+    [Fact]
+    public void An_answer_is_not_counted_as_an_attempt_and_every_answer_is_a_hit()
+    {
+        var detector = Detector();
+
+        var answers = Feed(detector, Enumerable.Range(0, 3).Select(i => Request("/uploads/x.php", status: 200, at: Start + (i * 1000))));
+        var misses = Feed(detector, Enumerable.Range(0, 4).Select(i => Request("/uploads/y.php", status: 404, at: Start + 5000 + (i * 1000))));
+
+        Assert.Equal(3, answers.Count(hit => hit.Kind == AttackKind.Shell && hit.Answered));
+        Assert.DoesNotContain(misses, hit => hit.Kind == AttackKind.Shell);
+    }
+
+    [Fact]
+    public void Shell_attempts_spread_wider_than_the_window_are_not_an_attack()
+    {
+        var detector = Detector();
+
+        var hits = Feed(detector, Enumerable.Range(0, 10).Select(i => Request("/uploads/x.php", status: 404, at: Start + (i * 150_000))));
+
+        Assert.DoesNotContain(hits, hit => hit.Kind == AttackKind.Shell);
+    }
+
+    [Fact]
+    public void Shell_attempts_follow_their_own_thresholds()
+    {
+        var detector = Detector(_defaults with { ShellAttempts = 2, ShellWindowMinutes = 1 });
+
+        var hits = Feed(detector, [Request("/uploads/a.php", status: 404), Request("/uploads/b.php", status: 404, at: Start + 1000)]);
+
+        Assert.Equal(2, Assert.Single(hits, hit => hit.Kind == AttackKind.Shell).Count);
+    }
+
+    [Theory]
+    [InlineData("/uploads/photo.jpg", null)]
+    [InlineData("/blog/shell-companies", null)]
+    [InlineData("/c=1", null)]
+    [InlineData("/", "c=1")]
+    public void Ordinary_requests_never_make_a_shell_hit(string path, string? query)
+    {
+        var detector = Detector();
+
+        var hits = Feed(detector, Enumerable.Range(0, 60).Select(i => Request(path, query: query, status: i % 2 == 0 ? 200 : 404, at: Start + (i * 1000))));
+
+        Assert.DoesNotContain(hits, hit => hit.Kind == AttackKind.Shell);
+    }
+
+    [Fact]
+    public void Shell_hits_from_an_allowed_address_are_never_counted()
+    {
+        var detector = Detector(null, "203.0.113.0/24");
+
+        var hits = Feed(detector, [Request("/uploads/x.php", status: 200), .. Enumerable.Repeat(Request("/uploads/x.php", status: 404), 10)]);
+
+        Assert.Empty(hits);
     }
 
     [Theory]
