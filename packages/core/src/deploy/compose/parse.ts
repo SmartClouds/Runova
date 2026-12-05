@@ -1,5 +1,5 @@
 import { isNode, isScalar, isSeq, LineCounter, parseAllDocuments, visit } from 'yaml';
-import { interpolateComposeTree } from './interpolate.js';
+import { interpolateComposeTree, interpolateComposeValue } from './interpolate.js';
 
 /**
  * Reads a compose file into plain data, the way Docker Compose would, without trusting it:
@@ -41,7 +41,10 @@ export interface ComposeProject {
   data: Record<string, unknown>;
   /** Whether `${...}` was substituted from an environment. */
   interpolated: boolean;
-  /** Variables the file uses that the environment does not set. Compose reads them as "". */
+  /**
+   * Variables the file uses that the environment does not set. Compose reads them as "".
+   * COMPOSE_PROJECT_NAME counts as set when the file has a top-level `name`.
+   */
   missingVariables: string[];
 }
 
@@ -65,6 +68,30 @@ const refuse = (reason: string, line?: number): ComposeParse =>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Compose hands the project name to the file as this variable, so `${COMPOSE_PROJECT_NAME}` is
+ * set even when no environment names it.
+ */
+const PROJECT_NAME_VARIABLE = 'COMPOSE_PROJECT_NAME';
+
+/**
+ * The project name the top-level `name` gives, as Compose reads it: variables substituted, then
+ * lowercased with everything but letters, digits, `_` and `-` dropped, and no `_` or `-` in front.
+ */
+function fileProjectName(
+  name: unknown,
+  lookup: (name: string) => string | undefined,
+): string | undefined {
+  if (typeof name !== 'string') return undefined;
+  const substituted = interpolateComposeValue(name, lookup);
+  if (!substituted.ok) return undefined;
+  const normalized = substituted.value
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .replace(/^[_-]+/, '');
+  return normalized || undefined;
 }
 
 /** The first line of a YAML error, without the code frame that follows it. */
@@ -175,9 +202,14 @@ export function parseComposeFile(text: string, options: ComposeParseOptions = {}
   let missingVariables: string[] = [];
   const { environment } = options;
   if (environment) {
-    const result = interpolateComposeTree(data, (name) =>
-      Object.hasOwn(environment, name) ? environment[name] : undefined,
-    );
+    const fromEnvironment = (name: string) =>
+      Object.hasOwn(environment, name) ? environment[name] : undefined;
+    const projectName = fileProjectName(data.name, fromEnvironment);
+    const result = interpolateComposeTree(data, (name) => {
+      const value = fromEnvironment(name);
+      if (value === undefined && name === PROJECT_NAME_VARIABLE) return projectName;
+      return value;
+    });
     if (!result.ok) {
       return result.unsetVariable === undefined
         ? refuse(result.reason)

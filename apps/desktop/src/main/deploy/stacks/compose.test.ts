@@ -219,6 +219,21 @@ describe('previewStack', () => {
     expect(JSON.stringify(preview)).not.toContain(SECRET);
   });
 
+  it('never warns about COMPOSE_PROJECT_NAME, which the server always sets', async () => {
+    const folder = folderWith({
+      'compose.yaml':
+        'services:\n  db:\n    image: postgres:18\n    container_name: ${COMPOSE_PROJECT_NAME}-db\n',
+    });
+    const preview = await previewStack(deps(folder, [], environment([])), {
+      projectId: 'p1',
+      composePath: 'compose.yaml',
+      environmentId: 'e1',
+    });
+
+    expect(preview.blocking).toBeNull();
+    expect(preview.missingVariables).toEqual([]);
+  });
+
   it('lists the keys and file names of the picked env files only', async () => {
     const folder = folderWith({ 'compose.yaml': COMPOSE });
     const files: Record<

@@ -426,8 +426,12 @@ function servicePreview(
   return services;
 }
 
-/** Variables compose reads from the shell when no .env sets them; never worth a warning. */
-const SHELL_ONLY = new Set(['PWD', 'HOME', 'USER']);
+/**
+ * Variables that are set on the server whatever the .env holds, so never worth a warning: the ones
+ * compose reads from the shell, and the project name, which the server core always passes to
+ * compose and compose hands to the file as COMPOSE_PROJECT_NAME.
+ */
+const SHELL_ONLY = new Set(['PWD', 'HOME', 'USER', 'COMPOSE_PROJECT_NAME']);
 
 /**
  * What a compose file and environment turn into on the server: services, the ports once the

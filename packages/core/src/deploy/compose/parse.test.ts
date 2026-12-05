@@ -143,4 +143,21 @@ describe('parseComposeFile', () => {
       unsetVariable: 'IMAGE',
     });
   });
+
+  it('sets COMPOSE_PROJECT_NAME from the top-level name, as Compose does', () => {
+    const file =
+      'name: ${SITE:-Shop}.Web\nservices:\n  db:\n    container_name: ${COMPOSE_PROJECT_NAME}-db\n';
+    const named = project(file, {});
+    expect(named.services[0].definition).toEqual({ container_name: 'shopweb-db' });
+    expect(named.missingVariables).toEqual([]);
+
+    const fromEnvironment = project(file, { COMPOSE_PROJECT_NAME: 'store' });
+    expect(fromEnvironment.services[0].definition).toEqual({ container_name: 'store-db' });
+
+    const unnamed = project(
+      'services:\n  db:\n    container_name: ${COMPOSE_PROJECT_NAME}-db\n',
+      {},
+    );
+    expect(unnamed.missingVariables).toEqual(['COMPOSE_PROJECT_NAME']);
+  });
 });
