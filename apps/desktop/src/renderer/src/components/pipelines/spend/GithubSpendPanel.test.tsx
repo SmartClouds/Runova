@@ -1,5 +1,5 @@
 import type { GithubSpendOverview, GithubSpendPeriod } from '@shared/apiTypes';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountSpend, spendOverview } from '../../../../../test/renderer/githubSpendFixtures';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
@@ -185,6 +185,82 @@ describe('GithubSpendPanel', () => {
       'aria-expanded',
       'false',
     );
+  });
+
+  it('hides a tile from its corner, takes it out of the total, and offers an undo', async () => {
+    const { user } = renderPanel(spendOverview(ACCOUNTS, { period: THIS_MONTH }));
+    const list = await screen.findByRole('list', { name: 'GitHub accounts' });
+
+    await user.click(within(list).getByRole('button', { name: 'Hide acme' }));
+
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    expect(within(list).queryByText('acme')).toBeNull();
+    expect(screen.getByTestId('spend-total')).toHaveTextContent('$0.00 billed');
+    expect(toast).toHaveBeenCalledWith(
+      'acme is hidden',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
+    );
+    // A hidden account that was billed keeps a red dot on the header control.
+    expect(screen.getByTestId('hidden-billed-dot')).toBeInTheDocument();
+
+    const undo = toast.mock.calls.at(-1)?.[1] as { action: { onClick: () => void } };
+    act(() => undo.action.onClick());
+
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
+    expect(screen.getByTestId('spend-total')).toHaveTextContent('$6.20 billed');
+  });
+
+  it('remembers hidden accounts across launches and months', async () => {
+    const first = renderPanel(spendOverview(ACCOUNTS, { period: THIS_MONTH }));
+    const list = await screen.findByRole('list', { name: 'GitHub accounts' });
+    await first.user.click(within(list).getByRole('button', { name: 'Hide corp' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    first.unmount();
+
+    renderPanel(spendOverview(ACCOUNTS, { period: THIS_MONTH }));
+    const again = await screen.findByRole('list', { name: 'GitHub accounts' });
+    expect(within(again).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(again).queryByText('corp')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: '1 hidden, choose which accounts show' }),
+    ).toBeInTheDocument();
+  });
+
+  it('picks the accounts to show from the header menu', async () => {
+    const { user } = renderPanel(spendOverview(ACCOUNTS, { period: THIS_MONTH }));
+    const list = await screen.findByRole('list', { name: 'GitHub accounts' });
+
+    await user.click(screen.getByRole('button', { name: 'Choose which accounts show' }));
+    const menu = await screen.findByRole('dialog', { name: 'Accounts on this card' });
+    expect(within(menu).getByText('3 of 3 shown')).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Show all' })).toBeDisabled();
+
+    await user.click(within(menu).getByRole('switch', { name: 'Show octocat' }));
+    await user.click(within(menu).getByRole('switch', { name: 'Show corp' }));
+
+    expect(within(menu).getByRole('switch', { name: 'Show octocat' })).not.toBeChecked();
+    expect(within(menu).getByText('1 of 3 shown')).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+    expect(list).toHaveTextContent('acme');
+
+    await user.click(within(menu).getByRole('button', { name: 'Show all' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
+    expect(within(menu).getByText('3 of 3 shown')).toBeInTheDocument();
+  });
+
+  it('says so when every account is hidden, with a way back', async () => {
+    localStorage.setItem('runova:github-spend-hidden', JSON.stringify(['octocat', 'acme', 'corp']));
+    const { user } = renderPanel(spendOverview(ACCOUNTS, { period: THIS_MONTH }));
+
+    expect(await screen.findByText('All 3 accounts are hidden')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'GitHub accounts' })).toBeNull();
+    // Nothing on the card, so no total that would read as "nothing billed".
+    expect(screen.queryByTestId('spend-total')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Show all' }));
+
+    const list = await screen.findByRole('list', { name: 'GitHub accounts' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('refreshes on request', async () => {

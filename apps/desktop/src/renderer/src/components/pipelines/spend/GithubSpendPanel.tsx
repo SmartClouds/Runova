@@ -1,8 +1,9 @@
 import type { GithubSpendOverview, GithubSpendPeriod } from '@shared/apiTypes';
 import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useId, useMemo, useState } from 'react';
-import { ChevronDown, RefreshCw, Users } from '@/components/icons';
+import { toast } from 'sonner';
+import { ChevronDown, Eye, EyeOff, RefreshCw, Users } from '@/components/icons';
 import { Chip, Notice, PillTabs, Problem, SectionCardHeader } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,6 +13,8 @@ import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { AccountSpendDialog } from './AccountSpendDialog';
 import { AccountSpendTile } from './AccountSpendTile';
+import { AccountVisibilityMenu } from './AccountVisibilityMenu';
+import { useHiddenAccounts } from './hiddenAccounts';
 import { currentPeriod, formatUsd, periodLabel, previousPeriod } from './spendFormat';
 
 const COLLAPSED_KEY = 'runova:github-spend-collapsed';
@@ -58,6 +61,28 @@ function LoadingTiles(): React.JSX.Element {
   );
 }
 
+/** Every account is tucked away: say so calmly and offer the one way back. */
+function AllHidden({ count, onShowAll }: { count: number; onShowAll: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-foreground/[0.1] px-6 py-7 text-center">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground/[0.05] text-muted-foreground">
+        <EyeOff className="h-4 w-4" />
+      </span>
+      <div className="space-y-0.5">
+        <p className="text-sm font-medium text-foreground">
+          {count === 1 ? 'Your only account is hidden' : `All ${count} accounts are hidden`}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Bring them back here, or pick a few from the eye in the header.
+        </p>
+      </div>
+      <Button size="sm" variant="soft" onClick={onShowAll}>
+        <Eye className="h-3.5 w-3.5" /> Show all
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The card on top of the Pipelines page that lists the GitHub CLI's user and every organization
  * they belong to, each with its Actions spend for the month against what its plan includes.
@@ -73,6 +98,7 @@ export function GithubSpendPanel({
   const [month, setMonth] = useState<Month>('this');
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [openLogin, setOpenLogin] = useState<string | null>(null);
+  const visibility = useHiddenAccounts();
 
   const period: GithubSpendPeriod = useMemo(() => {
     const now = currentPeriod();
@@ -96,12 +122,17 @@ export function GithubSpendPanel({
 
   const result = lastGood.data;
   const ready = result?.ok ? result : null;
-  const totalBilled = ready
-    ? ready.accounts.reduce(
-        (sum, account) => sum + (account.access === 'ok' ? account.billedUsd : 0),
-        0,
-      )
-    : null;
+  const visibleAccounts = ready
+    ? ready.accounts.filter((account) => !visibility.isHidden(account.login))
+    : [];
+  // The total follows the grid: an account the user hid is out of both.
+  const totalBilled =
+    ready && (visibleAccounts.length > 0 || ready.accounts.length === 0)
+      ? visibleAccounts.reduce(
+          (sum, account) => sum + (account.access === 'ok' ? account.billedUsd : 0),
+          0,
+        )
+      : null;
   const openSpend = ready?.accounts.find((account) => account.login === openLogin) ?? null;
 
   // Signed out or no CLI: the run list already says how to fix that, once is enough.
@@ -111,6 +142,14 @@ export function GithubSpendPanel({
     const next = !collapsed;
     setCollapsed(next);
     writeCollapsed(next);
+  }
+
+  function hideAccount(login: string): void {
+    visibility.setHidden(login, true);
+    toast(`${login} is hidden`, {
+      description: 'Bring it back any time from the eye in the header.',
+      action: { label: 'Undo', onClick: () => visibility.setHidden(login, false) },
+    });
   }
 
   const hideLabel = collapsed ? 'Show organizations' : 'Hide organizations';
@@ -142,6 +181,9 @@ export function GithubSpendPanel({
         }
         actions={
           <>
+            {ready && ready.accounts.length > 0 ? (
+              <AccountVisibilityMenu accounts={ready.accounts} visibility={visibility} />
+            ) : null}
             <PillTabs<Month>
               id="github-spend-month"
               label="Billing month"
@@ -186,7 +228,8 @@ export function GithubSpendPanel({
       />
 
       {collapsed ? null : (
-        <div id={bodyId} className="rail-scroll min-h-0 space-y-2.5 overflow-y-auto px-4 pb-4">
+        // pt-2 leaves room for the hide button that floats over each tile's top corner.
+        <div id={bodyId} className="rail-scroll min-h-0 space-y-2.5 overflow-y-auto px-4 pb-4 pt-2">
           {!result ? (
             <LoadingTiles />
           ) : !ready ? (
@@ -208,23 +251,47 @@ export function GithubSpendPanel({
                   each one's spend.
                 </Notice>
               ) : null}
-              <ul aria-label="GitHub accounts" className={TILE_GRID}>
-                {ready.accounts.map((account, index) => (
-                  <motion.li
-                    key={account.login}
-                    className="flex"
-                    initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, delay: Math.min(index, 8) * 0.04 }}
-                  >
-                    <AccountSpendTile
-                      spend={account}
-                      onOpen={setOpenLogin}
-                      onGrantAccess={onGrantAccess}
-                    />
-                  </motion.li>
-                ))}
-              </ul>
+              {visibleAccounts.length === 0 && ready.accounts.length > 0 ? (
+                <AllHidden count={ready.accounts.length} onShowAll={visibility.showAll} />
+              ) : (
+                <ul aria-label="GitHub accounts" className={TILE_GRID}>
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {visibleAccounts.map((account, index) => (
+                      <motion.li
+                        key={account.login}
+                        layout={!reduceMotion}
+                        className="group/tile relative flex"
+                        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          scale: 1,
+                          // Only the first appearance staggers; a reflow after a hide moves as one.
+                          transition: { duration: 0.25, delay: Math.min(index, 8) * 0.04 },
+                        }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                      >
+                        <AccountSpendTile
+                          spend={account}
+                          onOpen={setOpenLogin}
+                          onGrantAccess={onGrantAccess}
+                        />
+                        <SimpleTooltip label={`Hide ${account.login}`}>
+                          <button
+                            type="button"
+                            aria-label={`Hide ${account.login}`}
+                            onClick={() => hideAccount(account.login)}
+                            className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 scale-75 cursor-pointer items-center justify-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow-md shadow-black/20 ring-1 ring-foreground/15 backdrop-blur transition-[opacity,transform,color] duration-150 hover:text-foreground focus-visible:scale-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 group-focus-within/tile:scale-100 group-focus-within/tile:opacity-100 group-hover/tile:scale-100 group-hover/tile:opacity-100 motion-reduce:scale-100 motion-reduce:transition-none"
+                          >
+                            <EyeOff className="h-3 w-3" />
+                          </button>
+                        </SimpleTooltip>
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              )}
             </>
           )}
         </div>

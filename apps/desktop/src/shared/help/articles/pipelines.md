@@ -3,7 +3,7 @@ title: Pipelines
 category: Ship
 order: 10
 summary: See every GitHub Actions run across all your projects in one list, stop or copy failures, watch your self-hosted runners, and see what each GitHub organization spends on Actions.
-keywords: pipelines, github actions, spend, billing, cost, minutes, plan, included minutes, organizations, orgs, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
+keywords: pipelines, github actions, spend, billing, cost, minutes, plan, included minutes, organizations, orgs, hide organization, hidden accounts, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
 route: /pipelines
 ---
 
@@ -38,6 +38,8 @@ The **Organizations** card at the top of the page lists your personal GitHub acc
 - **The bar.** How the minutes split between Linux, Windows and macOS runners. macOS minutes cost about ten times as much as Linux ones, so this usually explains a bill.
 
 Click a tile for the full month: the cost of the minutes, what the plan covered, what was billed, every runner with its minutes and per-minute rate, and the repositories that used the most minutes. **Open billing on GitHub** takes you to the account's billing page.
+
+To take an account off the card, hover its tile and click the crossed-out eye in its top corner. A note pops up with **Undo** in case it was a slip. The eye button in the card's header lists every account with a switch, so you can hide or bring back several at once, or click **Show all**. Once something is hidden the button reads, for example, **2 hidden**, and it gets a red dot if a hidden account has been billed this month, so hiding a tile never hides a bill. Hidden accounts stay out of the billed total, and Runova remembers your choice for every month.
 
 Use **This month** and **Last month** to switch months, and the arrow to fold the card away. Self-hosted runners and standard runners on public repositories are free, so they never show up here.
 
