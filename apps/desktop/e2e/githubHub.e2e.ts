@@ -178,6 +178,107 @@ function ghAnswers(): { match: string[]; stdout: string; exitCode?: number }[] {
       match: ['repos/acme/app/issues', 'title=Login loops'],
       stdout: json({ number: 31, html_url: 'https://github.com/acme/app/issues/31' }),
     },
+    // Review requests: the search for pull requests waiting on the user, one of them in detail,
+    // its diff from GitHub and the review the user posts on it.
+    {
+      match: ['repos/acme/app/pulls/21/reviews', '--input'],
+      stdout: json({ id: 1, html_url: 'https://github.com/acme/app/pull/21#pullrequestreview-1' }),
+    },
+    {
+      match: ['review-requested:@me'],
+      stdout: json({
+        data: {
+          viewer: { login: 'me' },
+          search: {
+            nodes: [
+              {
+                number: 21,
+                title: 'Add the login page',
+                url: 'https://github.com/acme/app/pull/21',
+                state: 'OPEN',
+                isDraft: false,
+                createdAt: hoursAgo(26),
+                updatedAt: hoursAgo(3),
+                author: { login: 'sara' },
+                headRefName: 'feature/login',
+                baseRefName: 'master',
+                reviewDecision: 'REVIEW_REQUIRED',
+                additions: 3,
+                deletions: 1,
+                comments: { totalCount: 0 },
+                labels: { nodes: [] },
+                repository: { nameWithOwner: 'acme/app' },
+                reviewRequests: {
+                  nodes: [{ requestedReviewer: { __typename: 'User', login: 'me' } }],
+                },
+              },
+            ],
+          },
+        },
+      }),
+    },
+    {
+      match: ['reviewed-by:@me'],
+      stdout: json({ data: { viewer: { login: 'me' }, search: { nodes: [] } } }),
+    },
+    {
+      match: ['pullRequest(number'],
+      stdout: json({
+        data: {
+          repository: {
+            pullRequest: {
+              number: 21,
+              title: 'Add the login page',
+              url: 'https://github.com/acme/app/pull/21',
+              body: 'Adds the **login** page.',
+              state: 'OPEN',
+              isDraft: false,
+              createdAt: hoursAgo(26),
+              updatedAt: hoursAgo(3),
+              author: { login: 'sara' },
+              headRefName: 'feature/login',
+              baseRefName: 'master',
+              headRefOid: 'abc1234def5678',
+              additions: 3,
+              deletions: 1,
+              changedFiles: 2,
+              reviewDecision: 'REVIEW_REQUIRED',
+              viewerLatestReview: null,
+              commits: {
+                totalCount: 1,
+                nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }],
+              },
+              files: {
+                nodes: [
+                  { path: 'src/login.ts', additions: 2, deletions: 1, changeType: 'MODIFIED' },
+                  { path: 'src/login.css', additions: 1, deletions: 0, changeType: 'ADDED' },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    },
+    {
+      match: ['pr', 'diff', '21', '-R', 'acme/app'],
+      stdout: [
+        'diff --git a/src/login.ts b/src/login.ts',
+        '--- a/src/login.ts',
+        '+++ b/src/login.ts',
+        '@@ -1,2 +1,3 @@',
+        ' export function login(user, password) {',
+        '-  return check(user, password);',
+        '+  console.log(password);',
+        '+  return check(user, password);',
+        'diff --git a/src/login.css b/src/login.css',
+        'new file mode 100644',
+        '--- /dev/null',
+        '+++ b/src/login.css',
+        '@@ -0,0 +1 @@',
+        '+.old { color: red; }',
+        '',
+      ].join('\n'),
+    },
     {
       match: ['notifications?per_page'],
       stdout: json([
@@ -361,4 +462,59 @@ test('the GitHub view works on the local repository too', async () => {
   await dialog.getByRole('button', { name: 'Pop', exact: true }).click();
   await expect(dialog.getByText('Nothing stashed')).toBeVisible({ timeout: 30_000 });
   await expect(rail.getByRole('tab', { name: /^Changes/ })).toContainText('1');
+});
+
+test("review requests: a coworker's pull request, reviewed with AI and posted as one review", async () => {
+  test.setTimeout(180_000);
+  launched = await launchApp({
+    env: installFakeGh(),
+    claudeScript: join(__dirname, 'fixtures', 'fakeReviewClaude.cjs'),
+  });
+  const { page, projectDir } = launched;
+  initGitRepo(launched);
+  execSync('git remote add origin https://github.com/acme/app.git', { cwd: projectDir });
+  await openWorkspace(launched);
+
+  await page.getByRole('button', { name: 'Open the GitHub view' }).click();
+  const dialog = page.getByRole('dialog', { name: 'GitHub' });
+  const rail = dialog.getByRole('tablist', { name: 'Sections' });
+  // The rail counts what waits on the user, whatever branch is checked out.
+  await expect(rail.getByRole('tab', { name: /^Reviews/ })).toContainText('1', { timeout: 30_000 });
+  await rail.getByRole('tab', { name: /^Reviews/ }).click();
+
+  const list = dialog.getByRole('listbox', { name: 'Review requests' });
+  await expect(list.getByRole('option', { name: /Add the login page/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const pane = dialog.getByRole('region', { name: 'Add the login page' });
+  await expect(pane.getByText('Checks passing')).toBeVisible({ timeout: 30_000 });
+
+  // The AI review: pick the CLI, keep every default, start it.
+  await pane.getByRole('button', { name: 'Review with AI' }).click();
+  const setup = page.getByRole('dialog', { name: /Review #21 with AI/ });
+  await setup.getByRole('radio', { name: /Claude Code/ }).click();
+  while (await setup.getByRole('button', { name: /Continue/ }).isVisible()) {
+    await setup.getByRole('button', { name: /Continue/ }).click();
+  }
+  await setup.getByRole('button', { name: /Start review/ }).click();
+
+  // Triage: the line finding is valid, the other one is not.
+  const lineFinding = pane.getByRole('article', { name: /Password is logged/ });
+  await expect(lineFinding).toBeVisible({ timeout: 60_000 });
+  await expect(lineFinding.getByText('Inline')).toBeVisible();
+  await expect(
+    pane.getByRole('article', { name: /Unused class/ }).getByText('In summary'),
+  ).toBeVisible();
+  await lineFinding.getByRole('button', { name: 'Valid' }).click();
+  await pane
+    .getByRole('article', { name: /Unused class/ })
+    .getByRole('button', { name: 'Dismiss' })
+    .click();
+
+  // One review on GitHub, asking for changes.
+  await pane.getByRole('button', { name: 'Request changes' }).click();
+  await pane.getByRole('button', { name: /Post review/ }).click();
+  await expect(pane.getByText('Review posted')).toBeVisible({ timeout: 30_000 });
+  await expect(pane.getByText(/1 line comment/)).toBeVisible();
 });

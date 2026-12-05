@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -9,10 +10,10 @@ const gh = vi.hoisted(() => ({
   runGh: vi.fn(),
   ghGraphql: vi.fn(),
 }));
-vi.mock('./githubCli', async (importOriginal) => ({
-  ghErrorMessage: (await importOriginal<typeof import('./githubCli')>()).ghErrorMessage,
-  ...gh,
-}));
+vi.mock('./githubCli', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./githubCli')>();
+  return { ghErrorMessage: actual.ghErrorMessage, assertRepoName: actual.assertRepoName, ...gh };
+});
 
 const plumbing = vi.hoisted(() => ({
   git: vi.fn(),
@@ -36,6 +37,7 @@ const {
   readPullRequestDiff,
   replyToReviewThread,
   setReviewThreadResolved,
+  submitPullRequestReview,
 } = await import('./pullRequests');
 
 const CWD = 'C:/repo';
@@ -137,6 +139,27 @@ describe('review actions', () => {
     gh.runGh.mockResolvedValue({ stdout: 'diff --git', stderr: '' });
     expect(await readPullRequestDiff(CWD, 7)).toBe('diff --git');
     expect(gh.runGh.mock.calls[0]?.[0]).toEqual(['pr', 'diff', '7', '--color', 'never']);
+  });
+
+  it('reads the diff of a pull request in another repository', async () => {
+    gh.runGh.mockResolvedValue({ stdout: 'diff --git', stderr: '' });
+    await readPullRequestDiff(CWD, 7, 'other/lib');
+    expect(gh.runGh.mock.calls[0]?.[0]).toEqual([
+      'pr',
+      'diff',
+      '7',
+      '--color',
+      'never',
+      '-R',
+      'other/lib',
+    ]);
+  });
+
+  it('refuses a repository name that could read as a flag or a path', async () => {
+    for (const repo of ['--flag/x', 'a/b --x', '../x', 'a/b/c', 'a', 'a /b']) {
+      await expect(readPullRequestDiff(CWD, 7, repo)).rejects.toThrow('not a repository');
+    }
+    expect(gh.runGh).not.toHaveBeenCalled();
   });
 
   it('marks a draft ready for review', async () => {
@@ -358,5 +381,66 @@ describe('cleanupAfterMerge', () => {
       expect(plumbing.checkoutBranch).not.toHaveBeenCalled();
       expect(result).toMatchObject({ ok: true, merged: true });
     });
+  });
+});
+
+describe('submitPullRequestReview', () => {
+  const review = {
+    commitId: 'abc123',
+    event: 'REQUEST_CHANGES' as const,
+    body: 'Two things.\n\n"; DROP TABLE x; --',
+    comments: [{ path: 'src/a.ts', line: 3, side: 'RIGHT' as const, body: '@here --flag' }],
+  };
+
+  it('posts one review from a payload file, so long text never goes on the command line', async () => {
+    let payload: unknown = null;
+    let file = '';
+    gh.runGh.mockImplementation(async (args: string[]) => {
+      file = args[args.indexOf('--input') + 1];
+      payload = JSON.parse(readFileSync(file, 'utf8'));
+      return {
+        stdout: JSON.stringify({ html_url: 'https://github.com/other/lib/pull/7#r1' }),
+        stderr: '',
+      };
+    });
+
+    await expect(submitPullRequestReview('other/lib', 7, review)).resolves.toEqual({
+      url: 'https://github.com/other/lib/pull/7#r1',
+    });
+
+    const args = gh.runGh.mock.calls[0]?.[0] as string[];
+    expect(args.slice(0, 6)).toEqual([
+      'api',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-X',
+      'POST',
+      'repos/other/lib/pulls/7/reviews',
+    ]);
+    expect(payload).toEqual({
+      commit_id: 'abc123',
+      event: 'REQUEST_CHANGES',
+      body: review.body,
+      comments: review.comments,
+    });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('removes the payload file when GitHub refuses the review', async () => {
+    let file = '';
+    gh.runGh.mockImplementation(async (args: string[]) => {
+      file = args[args.indexOf('--input') + 1];
+      throw ghFailure('HTTP 422: Unprocessable Entity');
+    });
+    await expect(submitPullRequestReview('other/lib', 7, review)).rejects.toThrow();
+    expect(file).not.toBe('');
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('refuses a bad repository or number before calling gh', async () => {
+    await expect(submitPullRequestReview('a/b --x', 7, review)).rejects.toThrow('not a repository');
+    await expect(submitPullRequestReview('other/lib', -1, review)).rejects.toThrow('number');
+    await expect(submitPullRequestReview('other/lib', 1.5, review)).rejects.toThrow('number');
+    expect(gh.runGh).not.toHaveBeenCalled();
   });
 });

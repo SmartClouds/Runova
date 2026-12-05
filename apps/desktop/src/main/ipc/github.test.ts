@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GithubHubResult, GithubIssueActionResult } from '../../shared/apiTypes';
+import type {
+  GithubHubResult,
+  GithubIssueActionResult,
+  SubmitReviewResult,
+} from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
 import {
   expectChannelsCovered,
@@ -26,8 +30,16 @@ const hub = vi.hoisted(() => ({
   readRelease: vi.fn(),
   createIssue: vi.fn(),
   setIssueState: vi.fn(),
+  listReviewRequests: vi.fn(),
+  readReviewPullRequest: vi.fn(),
 }));
 vi.mock('../git/githubHub', () => hub);
+
+const prs = vi.hoisted(() => ({
+  readPullRequestDiff: vi.fn(),
+  submitPullRequestReview: vi.fn(),
+}));
+vi.mock('../git/pullRequests', () => prs);
 
 const env = vi.hoisted(() => ({
   ghAvailable: true,
@@ -259,5 +271,200 @@ describe('setIssueState', () => {
       invoke(IPC.github.setIssueState, { projectId: PROJECT_ID, ...input }),
     ).rejects.toThrow();
     expect(hub.setIssueState).not.toHaveBeenCalled();
+  });
+});
+
+describe('review requests', () => {
+  it('lists the requests in the project repository', async () => {
+    hub.listReviewRequests.mockResolvedValue([{ number: 3 }]);
+    await expect(
+      invoke(IPC.github.reviewRequests, {
+        projectId: PROJECT_ID,
+        scope: 'repo',
+        filter: 'waiting',
+        search: 'login',
+      }),
+    ).resolves.toMatchObject({ ok: true, data: [{ number: 3 }] });
+    expect(hub.listReviewRequests).toHaveBeenCalledWith(REF, 'waiting', 'login');
+  });
+
+  it('lists every repository without needing the project on GitHub', async () => {
+    env.github = null;
+    hub.listReviewRequests.mockResolvedValue([]);
+    await expect(
+      invoke(IPC.github.reviewRequests, {
+        projectId: PROJECT_ID,
+        scope: 'all',
+        filter: 'reviewed',
+      }),
+    ).resolves.toMatchObject({ ok: true, onGithub: true, data: [] });
+    expect(hub.listReviewRequests).toHaveBeenCalledWith(null, 'reviewed', undefined);
+  });
+
+  it('still needs the project on GitHub for its own repository', async () => {
+    env.github = null;
+    await expect(
+      invoke(IPC.github.reviewRequests, {
+        projectId: PROJECT_ID,
+        scope: 'repo',
+        filter: 'waiting',
+      }),
+    ).resolves.toMatchObject({ ok: false, onGithub: false });
+    expect(hub.listReviewRequests).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown scope or filter', async () => {
+    await expect(
+      invoke(IPC.github.reviewRequests, {
+        projectId: PROJECT_ID,
+        scope: 'world',
+        filter: 'waiting',
+      }),
+    ).rejects.toThrow('Invalid GitHub request');
+    await expect(
+      invoke(IPC.github.reviewRequests, { projectId: PROJECT_ID, scope: 'repo', filter: 'mine' }),
+    ).rejects.toThrow('Invalid GitHub request');
+  });
+
+  it('reads one pull request of any repository', async () => {
+    env.github = null;
+    hub.readReviewPullRequest.mockResolvedValue({ number: 9 });
+    await expect(
+      invoke(IPC.github.reviewPullRequest, { projectId: PROJECT_ID, repo: 'other/lib', number: 9 }),
+    ).resolves.toMatchObject({ ok: true, data: { number: 9 } });
+    expect(hub.readReviewPullRequest).toHaveBeenCalledWith({ owner: 'other', repo: 'lib' }, 9);
+  });
+
+  it('refuses a hostile repository name or number', async () => {
+    for (const repo of ['--repo/x', 'a/b; rm -rf /', '../x', 'a', 7]) {
+      await expect(
+        invoke(IPC.github.reviewPullRequest, { projectId: PROJECT_ID, repo, number: 9 }),
+      ).rejects.toThrow();
+    }
+    for (const number of [0, -3, 1.5, '9', Number.NaN]) {
+      await expect(
+        invoke(IPC.github.reviewPullRequest, { projectId: PROJECT_ID, repo: 'other/lib', number }),
+      ).rejects.toThrow('Invalid GitHub request');
+    }
+    expect(hub.readReviewPullRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('submitReview', () => {
+  const DIFF = [
+    'diff --git a/src/a.ts b/src/a.ts',
+    '--- a/src/a.ts',
+    '+++ b/src/a.ts',
+    '@@ -1,2 +1,3 @@',
+    ' one',
+    '+two',
+    ' three',
+  ].join('\n');
+  const FINDING = {
+    id: 'f1',
+    path: 'src/a.ts',
+    line: 2,
+    severity: 'major',
+    title: 'Off by one',
+    body: 'Use <=.',
+  };
+  const input = {
+    projectId: PROJECT_ID,
+    repo: 'other/lib',
+    number: 9,
+    commitId: 'abc1234',
+    event: 'REQUEST_CHANGES',
+    summary: 'Please fix.',
+    findings: [FINDING, { ...FINDING, id: 'f2', line: 40, title: 'Elsewhere' }],
+  };
+
+  it('posts one review: diff lines inline, the rest in the text', async () => {
+    prs.readPullRequestDiff.mockResolvedValue(DIFF);
+    prs.submitPullRequestReview.mockResolvedValue({ url: 'https://github.com/r/1' });
+
+    await expect(invoke<SubmitReviewResult>(IPC.github.submitReview, input)).resolves.toEqual({
+      ok: true,
+      url: 'https://github.com/r/1',
+      inlineComments: 1,
+      folded: false,
+    });
+
+    expect(prs.readPullRequestDiff).toHaveBeenCalledWith(FOLDER, 9, 'other/lib');
+    const [repo, number, payload] = prs.submitPullRequestReview.mock.calls[0];
+    expect([repo, number]).toEqual(['other/lib', 9]);
+    expect(payload.commitId).toBe('abc1234');
+    expect(payload.event).toBe('REQUEST_CHANGES');
+    expect(payload.comments).toEqual([
+      expect.objectContaining({ path: 'src/a.ts', line: 2, side: 'RIGHT' }),
+    ]);
+    expect(payload.body).toContain('Please fix.');
+    expect(payload.body).toContain('`src/a.ts:40`');
+  });
+
+  it('folds every finding into the text when GitHub refuses a line', async () => {
+    prs.readPullRequestDiff.mockResolvedValue(DIFF);
+    prs.submitPullRequestReview
+      .mockRejectedValueOnce(
+        Object.assign(new Error('x'), {
+          stderr: 'gh: Unprocessable Entity (HTTP 422)\nLine could not be resolved',
+        }),
+      )
+      .mockResolvedValueOnce({ url: 'https://github.com/r/2' });
+
+    await expect(invoke<SubmitReviewResult>(IPC.github.submitReview, input)).resolves.toEqual({
+      ok: true,
+      url: 'https://github.com/r/2',
+      inlineComments: 0,
+      folded: true,
+    });
+    const retry = prs.submitPullRequestReview.mock.calls[1][2];
+    expect(retry.comments).toEqual([]);
+    expect(retry.body).toContain('`src/a.ts:2`');
+  });
+
+  it('hands any other failure back as a value', async () => {
+    prs.readPullRequestDiff.mockResolvedValue(DIFF);
+    prs.submitPullRequestReview.mockRejectedValue(
+      Object.assign(new Error('x'), { stderr: 'Can not request changes on your own pull request' }),
+    );
+    await expect(invoke<SubmitReviewResult>(IPC.github.submitReview, input)).resolves.toEqual({
+      ok: false,
+      error: 'Can not request changes on your own pull request',
+    });
+    expect(prs.submitPullRequestReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets an approval go with nothing to say, but not a comment', async () => {
+    prs.readPullRequestDiff.mockResolvedValue(DIFF);
+    prs.submitPullRequestReview.mockResolvedValue({ url: 'https://github.com/r/3' });
+    await expect(
+      invoke(IPC.github.submitReview, { ...input, event: 'APPROVE', summary: ' ', findings: [] }),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(
+      invoke(IPC.github.submitReview, { ...input, event: 'COMMENT', summary: ' ', findings: [] }),
+    ).resolves.toEqual({ ok: false, error: 'Write a summary or keep at least one finding.' });
+  });
+
+  it('checks every field before anything reaches gh', async () => {
+    const bad = [
+      { ...input, repo: '--x/y' },
+      { ...input, number: -1 },
+      { ...input, event: 'MERGE' },
+      { ...input, commitId: '--flag' },
+      { ...input, commitId: 'abc; rm' },
+      { ...input, summary: 'x'.repeat(65_537) },
+      { ...input, findings: 'nope' },
+      { ...input, findings: Array.from({ length: 51 }, () => FINDING) },
+      { ...input, findings: [{ ...FINDING, path: '' }] },
+      { ...input, findings: [{ ...FINDING, line: -2 }] },
+      { ...input, findings: [{ ...FINDING, severity: 'apocalyptic' }] },
+      { ...input, findings: [{ ...FINDING, title: '' }] },
+      { ...input, findings: [{ ...FINDING, body: 5 }] },
+    ];
+    for (const raw of bad) {
+      await expect(invoke(IPC.github.submitReview, raw)).rejects.toThrow('Invalid GitHub request');
+    }
+    expect(prs.readPullRequestDiff).not.toHaveBeenCalled();
+    expect(prs.submitPullRequestReview).not.toHaveBeenCalled();
   });
 });

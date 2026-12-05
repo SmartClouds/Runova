@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import type { PipelinesState } from '../usePipelineStatus';
 import { formatCompact, parseHexColor, plural, rgb } from './format';
 import { CardHeading, HubNotice, PersonAvatar } from './parts';
-import { type GithubHubTab, useRepoOverview } from './useGithubHub';
+import { type GithubHubTab, useRepoOverview, useReviewRequests } from './useGithubHub';
 
 /** A card on the overview: the soft inset well the rest of the app draws its panels with. */
 const CARD = 'rounded-2xl bg-foreground/[0.03] p-4 ring-1 ring-inset ring-foreground/[0.07]';
@@ -518,6 +518,52 @@ function Contributors({ repo }: { repo: GithubRepoOverview }): React.JSX.Element
   );
 }
 
+/** The pull requests in this repository waiting on the user's review. Hidden when there are none. */
+function WaitingReviews({
+  projectId,
+  onNavigate,
+}: {
+  projectId: string;
+  onNavigate: (tab: GithubHubTab) => void;
+}): React.JSX.Element | null {
+  const id = useId();
+  const result = useReviewRequests(projectId, 'repo', 'waiting', '').data;
+  const items = result?.ok ? (result.data ?? []) : [];
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className={cn(CARD, 'bg-primary/[0.05] ring-primary/20')}>
+      <CardHeading
+        id={id}
+        icon={<Eye />}
+        action={
+          <Button size="sm" variant="tint" shape="pill" onClick={() => onNavigate('reviews')}>
+            Review them <ArrowRight className="h-3 w-3" />
+          </Button>
+        }
+      >
+        Waiting for your review
+      </CardHeading>
+      <ul className="space-y-1.5">
+        {items.slice(0, 3).map((item) => (
+          <li
+            key={`${item.repo}#${item.number}`}
+            className="flex items-center gap-2.5 text-[12.5px]"
+          >
+            {item.author ? <PersonAvatar login={item.author} size="xs" /> : null}
+            <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">
+              #{item.number} · {timeAgo(item.updatedAt)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length > 3 ? (
+        <p className="mt-2 text-[11px] text-muted-foreground">And {items.length - 3} more.</p>
+      ) : null}
+    </section>
+  );
+}
+
 /** The repository at a glance, with a way into every other section from the part that matters. */
 export function OverviewTab({
   project,
@@ -558,6 +604,7 @@ export function OverviewTab({
       <Stats repo={repo} onNavigate={onNavigate} />
       <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
+          <WaitingReviews projectId={project.id} onNavigate={onNavigate} />
           <ThisBranch status={status} onNavigate={onNavigate} />
           <Pipelines pipelines={pipelines} onNavigate={onNavigate} />
           <Languages repo={repo} />

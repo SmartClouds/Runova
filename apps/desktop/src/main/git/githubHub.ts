@@ -8,6 +8,9 @@ import type {
   GithubReleaseDetails,
   GithubReleaseItem,
   GithubRepoOverview,
+  GithubReviewFilter,
+  GithubReviewPullRequest,
+  GithubReviewRequestItem,
 } from '../../shared/apiTypes';
 import { ghApi, ghGraphql } from './githubCli';
 
@@ -95,6 +98,30 @@ const RELEASE_QUERY = `query($owner: String!, $name: String!, $tag: String!) {
   }
 }`;
 
+const REVIEW_REQUEST_FIELDS = `${PR_FIELDS} createdAt
+  reviewRequests(first: 10) {
+    nodes { requestedReviewer { __typename ... on User { login } ... on Team { name } } }
+  }`;
+
+const REVIEW_REQUESTS_QUERY = `query($query: String!) {
+  viewer { login }
+  search(query: $query, type: ISSUE, first: ${LIST_LIMIT}) {
+    nodes { ... on PullRequest { ${REVIEW_REQUEST_FIELDS} } }
+  }
+}`;
+
+const REVIEW_PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      number title url body state isDraft createdAt updatedAt author { login }
+      headRefName baseRefName headRefOid additions deletions changedFiles reviewDecision
+      viewerLatestReview { state submittedAt }
+      commits(last: 1) { totalCount nodes { commit { statusCheckRollup { state } } } }
+      files(first: 100) { nodes { path additions deletions changeType } }
+    }
+  }
+}`;
+
 interface Connection<T> {
   nodes: T[];
 }
@@ -149,6 +176,38 @@ interface GqlPullRequest extends GqlLabelled {
   additions: number;
   deletions: number;
   comments: { totalCount: number };
+}
+
+interface GqlReviewRequest extends GqlPullRequest {
+  createdAt: string;
+  reviewRequests: Connection<{
+    requestedReviewer: { __typename: string; login?: string; name?: string } | null;
+  }> | null;
+}
+
+interface GqlReviewPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  body: string | null;
+  state: GithubReviewPullRequest['state'];
+  isDraft: boolean;
+  createdAt: string;
+  updatedAt: string;
+  author: { login: string } | null;
+  headRefName: string;
+  baseRefName: string;
+  headRefOid: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  reviewDecision: GithubReviewPullRequest['reviewDecision'];
+  viewerLatestReview: { state: string; submittedAt: string | null } | null;
+  commits: {
+    totalCount: number;
+    nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
+  } | null;
+  files: Connection<GithubReviewPullRequest['files'][number]> | null;
 }
 
 interface GqlIssue extends GqlLabelled {
@@ -338,6 +397,100 @@ export async function listPullRequests(
     repository: { pullRequests: Connection<GqlPullRequest> } | null;
   }>(PR_LIST_QUERY, { ...repoVariables(ref), states: state.toUpperCase() });
   return (payload.repository?.pullRequests.nodes ?? []).map(toPrItem);
+}
+
+const REVIEW_FILTER: Record<GithubReviewFilter, string> = {
+  waiting: 'review-requested:@me',
+  reviewed: 'reviewed-by:@me -author:@me',
+};
+
+/**
+ * Open pull requests someone asked the user (or one of their teams) to review, or the ones they
+ * already reviewed. With a repository the search is scoped to it, and hits from elsewhere (a
+ * second `repo:` typed in the search) are dropped; without one it covers every repository.
+ */
+export async function listReviewRequests(
+  ref: GithubRepoRef | null,
+  filter: GithubReviewFilter,
+  search?: string,
+): Promise<GithubReviewRequestItem[]> {
+  const parts = ['is:pr is:open archived:false', REVIEW_FILTER[filter], 'sort:updated-desc'];
+  if (ref) parts.push(`repo:${fullName(ref)}`);
+  const text = search?.trim();
+  if (text) parts.push(text);
+  const payload = await ghGraphql<{
+    viewer: { login: string };
+    search: Connection<Partial<GqlReviewRequest>>;
+  }>(REVIEW_REQUESTS_QUERY, { query: parts.join(' ') });
+  const viewer = payload.viewer.login.toLowerCase();
+  const nodes = payload.search.nodes.filter((node): node is GqlReviewRequest =>
+    ref ? fromRepo(ref)(node) : typeof node.number === 'number' && !!node.repository,
+  );
+  return nodes.map((node) => {
+    const reviewers = (node.reviewRequests?.nodes ?? []).flatMap((request) =>
+      request.requestedReviewer ? [request.requestedReviewer] : [],
+    );
+    return {
+      ...toPrItem(node),
+      repo: node.repository?.nameWithOwner ?? '',
+      createdAt: node.createdAt,
+      requestedFromYou: reviewers.some(
+        (reviewer) => reviewer.__typename === 'User' && reviewer.login?.toLowerCase() === viewer,
+      ),
+      teams: reviewers.flatMap((reviewer) =>
+        reviewer.__typename === 'Team' && reviewer.name ? [reviewer.name] : [],
+      ),
+    };
+  });
+}
+
+function checksOf(state: string | undefined): GithubReviewPullRequest['checks'] {
+  if (state === 'SUCCESS') return 'passing';
+  if (state === 'FAILURE' || state === 'ERROR') return 'failing';
+  if (state === 'PENDING' || state === 'EXPECTED') return 'pending';
+  return null;
+}
+
+/** One pull request, in any repository, as the review pane shows it. */
+export async function readReviewPullRequest(
+  ref: GithubRepoRef,
+  number: number,
+): Promise<GithubReviewPullRequest | null> {
+  const payload = await ghGraphql<{
+    repository: { pullRequest: GqlReviewPullRequest | null } | null;
+  }>(REVIEW_PR_QUERY, { ...repoVariables(ref), number });
+  const pr = payload.repository?.pullRequest;
+  if (!pr) return null;
+  return {
+    repo: fullName(ref),
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    body: pr.body ?? '',
+    author: pr.author?.login ?? null,
+    isDraft: pr.isDraft,
+    state: pr.state,
+    headRefName: pr.headRefName,
+    baseRefName: pr.baseRefName,
+    headRefOid: pr.headRefOid,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    changedFiles: pr.changedFiles,
+    commits: pr.commits?.totalCount ?? 0,
+    checks: checksOf(pr.commits?.nodes[0]?.commit.statusCheckRollup?.state),
+    reviewDecision: pr.reviewDecision ?? null,
+    viewerReview: pr.viewerLatestReview
+      ? { state: pr.viewerLatestReview.state, submittedAt: pr.viewerLatestReview.submittedAt }
+      : null,
+    files: (pr.files?.nodes ?? []).map((file) => ({
+      path: file.path,
+      additions: file.additions,
+      deletions: file.deletions,
+      changeType: file.changeType,
+    })),
+    createdAt: pr.createdAt,
+    updatedAt: pr.updatedAt,
+  };
 }
 
 export async function listIssues(

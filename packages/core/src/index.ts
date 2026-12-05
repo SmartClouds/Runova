@@ -62,6 +62,7 @@ export * from './errorTracking/index.js';
 export * from './git/commitMessage.js';
 export * from './git/lineHunks.js';
 export * from './git/pullRequest.js';
+export * from './git/prReview.js';
 export * from './git/remoteUrl.js';
 export * from './git/statusV2.js';
 export * from './git/version.js';

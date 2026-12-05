@@ -1,13 +1,16 @@
 import {
+  buildFindingsReviewPrompt,
   buildLocalReviewInstructions,
   buildLocalReviewPrompt,
   buildPrTextPrompt,
+  commentableLines,
   EFFORT_LABELS,
   getCliDefinition,
   launchDefaultArgs,
   type MergeMethod,
   type Project,
   parsePrText,
+  parseReviewFindings,
 } from '@runova/core';
 import { ipcMain } from 'electron';
 import type {
@@ -20,12 +23,14 @@ import type {
   PrThreadReplyInput,
   PrThreadResolveInput,
   PullRequestStatus,
+  RequestedReviewInput,
+  RequestedReviewResult,
   SuggestGitTextResult,
   SuggestPullRequestTextResult,
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
 import { cancelHeadlessPrompt, runHeadlessCliPrompt } from '../cli/headlessPrompt';
-import { ghErrorMessage, isGhCliAvailable } from '../git/githubCli';
+import { assertRepoName, ghErrorMessage, isGhCliAvailable } from '../git/githubCli';
 import { currentBranch, detectDefaultBranch, gitOrNull, primaryRemote } from '../git/plumbing';
 import {
   cleanupAfterMerge,
@@ -189,22 +194,110 @@ export async function reviewPullRequestLocally(
   } catch (error) {
     return { ok: false, error: ghErrorMessage(error) };
   }
-  if (diff.length > REVIEW_DIFF_LIMIT) {
-    diff = `${diff.slice(0, REVIEW_DIFF_LIMIT)}\n\n(diff cut here, read the rest from the repository)`;
-  }
   // A CLI the user picked runs or fails as itself: another one would not know its model flags.
-  const result = await runHeadlessCliPrompt(buildLocalReviewPrompt(instructions, diff), cwd, {
-    requestId,
-    preferredCliId: cliId ?? project.cliId,
-    strictCli: cliId !== null,
-    runArgs: cliId && input ? reviewRunArgs(cliId, input) : undefined,
-  });
+  const result = await runHeadlessCliPrompt(
+    buildLocalReviewPrompt(instructions, cutDiff(diff)),
+    cwd,
+    {
+      requestId,
+      preferredCliId: cliId ?? project.cliId,
+      strictCli: cliId !== null,
+      runArgs: cliId && input ? reviewRunArgs(cliId, input) : undefined,
+    },
+  );
   return {
     ok: result.ok,
     text: result.text,
     cliName: result.cliName,
     error: result.error,
     cancelled: result.cancelled,
+  };
+}
+
+function cutDiff(diff: string): string {
+  return diff.length > REVIEW_DIFF_LIMIT
+    ? `${diff.slice(0, REVIEW_DIFF_LIMIT)}
+
+(diff cut here, read the rest from the repository)`
+    : diff;
+}
+
+/**
+ * A read-only review of a pull request someone asked the user to review, in any repository. The
+ * diff comes from GitHub (no checkout needed), the CLI answers with findings in a fixed JSON
+ * shape, and each finding says whether GitHub can place it on a line of the diff. A CLI that
+ * answers in prose still gives a review: its text comes back as the summary.
+ */
+export async function reviewRequestedPullRequest(
+  projectId: string,
+  requestId: string,
+  input: RequestedReviewInput | undefined,
+): Promise<RequestedReviewResult> {
+  if (!input || typeof input !== 'object') return { ok: false, error: 'Nothing to review.' };
+  try {
+    assertRepoName(input.repo);
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+  if (typeof input.number !== 'number' || !Number.isSafeInteger(input.number) || input.number < 1) {
+    return { ok: false, error: 'The pull request number is not valid.' };
+  }
+  const instructions = typeof input.instructions === 'string' ? input.instructions.trim() : '';
+  if (!instructions) return { ok: false, error: 'The review prompt is empty.' };
+  if (instructions.length > REVIEW_INSTRUCTIONS_LIMIT) {
+    return {
+      ok: false,
+      error: `The review prompt is too long. Keep it under ${REVIEW_INSTRUCTIONS_LIMIT.toLocaleString('en-US')} characters.`,
+    };
+  }
+  const cliId =
+    typeof input.cliId === 'string' && getCliDefinition(input.cliId) ? input.cliId : null;
+  const project = await getProject(projectId);
+  const cwd = project.folderPath;
+  let diff: string;
+  try {
+    diff = await readPullRequestDiff(cwd, input.number, input.repo);
+  } catch (error) {
+    return { ok: false, error: ghErrorMessage(error) };
+  }
+  const result = await runHeadlessCliPrompt(
+    buildFindingsReviewPrompt(instructions, cutDiff(diff)),
+    cwd,
+    {
+      requestId,
+      preferredCliId: cliId ?? project.cliId,
+      strictCli: cliId !== null,
+      runArgs: cliId ? reviewRunArgs(cliId, input) : undefined,
+    },
+  );
+  if (!result.ok || !result.text) {
+    return {
+      ok: false,
+      cliName: result.cliName ?? undefined,
+      error: result.cancelled ? undefined : (result.error ?? 'The CLI did not return a review.'),
+      cancelled: result.cancelled,
+    };
+  }
+  const parsed = parseReviewFindings(result.text);
+  if (!parsed) {
+    return {
+      ok: true,
+      cliName: result.cliName ?? undefined,
+      summary: result.text.trim(),
+      findings: [],
+      unstructured: true,
+    };
+  }
+  const lines = commentableLines(diff);
+  return {
+    ok: true,
+    cliName: result.cliName ?? undefined,
+    summary: parsed.summary,
+    unstructured: false,
+    findings: parsed.findings.map((finding) => ({
+      ...finding,
+      onDiff: finding.line !== null && !!lines.get(finding.path)?.has(finding.line),
+    })),
   };
 }
 
@@ -229,6 +322,12 @@ export function registerPullRequestHandlers(): void {
     IPC.pullRequests.localReview,
     (_event, projectId: string, requestId: string, input?: LocalReviewInput) =>
       reviewPullRequestLocally(projectId, requestId, input),
+  );
+
+  ipcMain.handle(
+    IPC.pullRequests.requestedReview,
+    (_event, projectId: string, requestId: string, input?: RequestedReviewInput) =>
+      reviewRequestedPullRequest(projectId, requestId, input),
   );
 
   ipcMain.handle(IPC.pullRequests.cancelAi, (_event, requestId: string): boolean =>

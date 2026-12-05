@@ -21,8 +21,10 @@ const {
   listIssues,
   listPullRequests,
   listReleases,
+  listReviewRequests,
   readRelease,
   readRepoOverview,
+  readReviewPullRequest,
   setIssueState,
 } = await import('./githubHub');
 
@@ -247,6 +249,211 @@ describe('listPullRequests', () => {
     gh.ghGraphql.mockResolvedValue({ repository: { pullRequests: { nodes: [] } } });
     await listPullRequests(REPO, 'open', '   ');
     expect(gh.ghGraphql.mock.calls[0][0]).not.toContain('search(');
+  });
+});
+
+const REVIEW_NODE = {
+  ...PR_NODE,
+  isDraft: false,
+  createdAt: '2026-11-30T08:00:00Z',
+  reviewRequests: {
+    nodes: [
+      { requestedReviewer: { __typename: 'User', login: 'me' } },
+      { requestedReviewer: { __typename: 'Team', name: 'Web' } },
+      { requestedReviewer: null },
+    ],
+  },
+};
+
+describe('listReviewRequests', () => {
+  it('asks for open pull requests waiting on the user in this repository', async () => {
+    gh.ghGraphql.mockResolvedValue({ viewer: { login: 'me' }, search: { nodes: [REVIEW_NODE] } });
+
+    const items = await listReviewRequests(REPO, 'waiting');
+
+    const [query, variables] = gh.ghGraphql.mock.calls[0];
+    expect(query).toContain('viewer { login }');
+    expect(query).toContain('reviewRequests(');
+    expect(variables).toEqual({
+      query: 'is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app',
+    });
+    expect(items).toEqual([
+      expect.objectContaining({
+        number: 12,
+        repo: 'acme/app',
+        author: 'ada',
+        createdAt: '2026-11-30T08:00:00Z',
+        requestedFromYou: true,
+        teams: ['Web'],
+        comments: 3,
+      }),
+    ]);
+  });
+
+  it('lists the ones the user reviewed, without their own pull requests', async () => {
+    gh.ghGraphql.mockResolvedValue({ viewer: { login: 'me' }, search: { nodes: [] } });
+    await listReviewRequests(REPO, 'reviewed');
+    expect(gh.ghGraphql.mock.calls[0][1].query).toBe(
+      'is:pr is:open archived:false reviewed-by:@me -author:@me sort:updated-desc repo:acme/app',
+    );
+  });
+
+  it('searches every repository when there is no repository to scope to', async () => {
+    gh.ghGraphql.mockResolvedValue({
+      viewer: { login: 'me' },
+      search: {
+        nodes: [
+          { ...REVIEW_NODE, repository: { nameWithOwner: 'other/lib' } },
+          { ...REVIEW_NODE, number: 4, reviewRequests: { nodes: [] } },
+        ],
+      },
+    });
+
+    const items = await listReviewRequests(null, 'waiting');
+
+    expect(gh.ghGraphql.mock.calls[0][1].query).toBe(
+      'is:pr is:open archived:false review-requested:@me sort:updated-desc',
+    );
+    expect(items.map((item) => [item.repo, item.requestedFromYou])).toEqual([
+      ['other/lib', true],
+      ['acme/app', false],
+    ]);
+  });
+
+  it('keeps a search as one variable and drops hits from other repositories when scoped', async () => {
+    gh.ghGraphql.mockResolvedValue({
+      viewer: { login: 'me' },
+      search: {
+        nodes: [REVIEW_NODE, { ...REVIEW_NODE, repository: { nameWithOwner: 'evil/x' } }, {}],
+      },
+    });
+    const hostile = 'repo:evil/x --flag "; DROP TABLE x; --';
+
+    const items = await listReviewRequests(REPO, 'waiting', hostile);
+
+    expect(gh.ghGraphql.mock.calls[0][1]).toEqual({
+      query: `is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app ${hostile}`,
+    });
+    expect(items.map((item) => item.repo)).toEqual(['acme/app']);
+  });
+
+  it('matches the viewer whatever the case of the login', async () => {
+    gh.ghGraphql.mockResolvedValue({
+      viewer: { login: 'Me' },
+      search: { nodes: [REVIEW_NODE] },
+    });
+    const [item] = await listReviewRequests(REPO, 'waiting');
+    expect(item.requestedFromYou).toBe(true);
+  });
+});
+
+const REVIEW_PR = {
+  number: 12,
+  title: 'Add the GitHub view',
+  url: 'https://github.com/acme/app/pull/12',
+  body: 'It adds **things**.',
+  state: 'OPEN',
+  isDraft: false,
+  createdAt: '2026-11-30T08:00:00Z',
+  updatedAt: '2026-12-01T08:00:00Z',
+  author: { login: 'ada' },
+  headRefName: 'feature/github',
+  baseRefName: 'master',
+  headRefOid: 'abc123',
+  additions: 120,
+  deletions: 8,
+  changedFiles: 2,
+  reviewDecision: 'REVIEW_REQUIRED',
+  viewerLatestReview: { state: 'COMMENTED', submittedAt: '2026-12-01T09:00:00Z' },
+  commits: { totalCount: 3, nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE' } } }] },
+  files: {
+    nodes: [
+      { path: 'src/a.ts', additions: 100, deletions: 8, changeType: 'MODIFIED' },
+      { path: 'src/b.ts', additions: 20, deletions: 0, changeType: 'ADDED' },
+    ],
+  },
+};
+
+describe('readReviewPullRequest', () => {
+  it("reads one pull request with its files, checks and the user's last review", async () => {
+    gh.ghGraphql.mockResolvedValue({ repository: { pullRequest: REVIEW_PR } });
+
+    const pr = await readReviewPullRequest({ owner: 'other', repo: 'lib' }, 12);
+
+    const [query, variables] = gh.ghGraphql.mock.calls[0];
+    expect(query).toContain('pullRequest(number: $number)');
+    expect(query).toContain('viewerLatestReview');
+    expect(variables).toEqual({ owner: 'other', name: 'lib', number: 12 });
+    expect(pr).toEqual({
+      repo: 'other/lib',
+      number: 12,
+      title: 'Add the GitHub view',
+      url: 'https://github.com/acme/app/pull/12',
+      body: 'It adds **things**.',
+      author: 'ada',
+      isDraft: false,
+      state: 'OPEN',
+      headRefName: 'feature/github',
+      baseRefName: 'master',
+      headRefOid: 'abc123',
+      additions: 120,
+      deletions: 8,
+      changedFiles: 2,
+      commits: 3,
+      checks: 'failing',
+      reviewDecision: 'REVIEW_REQUIRED',
+      viewerReview: { state: 'COMMENTED', submittedAt: '2026-12-01T09:00:00Z' },
+      files: [
+        { path: 'src/a.ts', additions: 100, deletions: 8, changeType: 'MODIFIED' },
+        { path: 'src/b.ts', additions: 20, deletions: 0, changeType: 'ADDED' },
+      ],
+      createdAt: '2026-11-30T08:00:00Z',
+      updatedAt: '2026-12-01T08:00:00Z',
+    });
+  });
+
+  it('maps the check states and copes with no checks, body or review', async () => {
+    const states = [
+      ['SUCCESS', 'passing'],
+      ['ERROR', 'failing'],
+      ['PENDING', 'pending'],
+      ['EXPECTED', 'pending'],
+    ] as const;
+    for (const [state, checks] of states) {
+      gh.ghGraphql.mockResolvedValueOnce({
+        repository: {
+          pullRequest: {
+            ...REVIEW_PR,
+            commits: { totalCount: 1, nodes: [{ commit: { statusCheckRollup: { state } } }] },
+          },
+        },
+      });
+      await expect(readReviewPullRequest(REPO, 12)).resolves.toMatchObject({ checks });
+    }
+    gh.ghGraphql.mockResolvedValueOnce({
+      repository: {
+        pullRequest: {
+          ...REVIEW_PR,
+          body: null,
+          author: null,
+          viewerLatestReview: null,
+          commits: { totalCount: 0, nodes: [] },
+          files: null,
+        },
+      },
+    });
+    await expect(readReviewPullRequest(REPO, 12)).resolves.toMatchObject({
+      body: '',
+      author: null,
+      checks: null,
+      viewerReview: null,
+      files: [],
+    });
+  });
+
+  it('returns null when there is no such pull request', async () => {
+    gh.ghGraphql.mockResolvedValue({ repository: { pullRequest: null } });
+    await expect(readReviewPullRequest(REPO, 999)).resolves.toBeNull();
   });
 });
 

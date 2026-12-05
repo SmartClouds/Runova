@@ -171,6 +171,11 @@ export const queryKeys = {
   /** Prefix of a project's issue lists, for refreshing every state and search after a change. */
   githubIssuesAll: (projectId: string) => ['github-hub', projectId, 'issues'] as const,
   githubReleases: (projectId: string) => ['github-hub', projectId, 'releases'] as const,
+  githubReviewRequests: (projectId: string, scope: string, filter: string, search: string) =>
+    ['github-hub', projectId, 'reviews', scope, filter, search] as const,
+  githubReviewRequestsAll: (projectId: string) => ['github-hub', projectId, 'reviews'] as const,
+  githubReviewPr: (projectId: string, repo: string, number: number) =>
+    ['github-hub', projectId, 'review-pr', repo.toLowerCase(), number] as const,
   githubRelease: (projectId: string, tagName: string) =>
     ['github-hub', projectId, 'release', tagName] as const,
   /** Self-hosted runners behind the projects' repos, for the Pipelines page. */

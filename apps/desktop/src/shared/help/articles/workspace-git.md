@@ -231,7 +231,21 @@ The rail on the left has two groups. **Local** holds the repository on your disk
 - **Stashes**: every stash, newest first. The picked one shows the files it holds, its untracked files in their own list when it took them along, and the diff of the file you pick. **Pop**, **Apply** and **Drop** are at the top, and **Drop** asks first.
 - **Commits**: the current branch's history with its graph, tags and the commits not pushed yet. Pick one to see its files and their diffs. A merge commit is shown against its first parent.
 
-**GitHub** holds **Overview**, **Pull requests**, **Issues**, **Actions**, **Releases** and **Notifications**. Each rail entry can carry a count: changed files (red with conflicts), worktrees, stashes, unpushed commits, open pull requests and issues, and unread notifications. **Actions** has a dot for how the pipelines are doing.
+**GitHub** holds **Overview**, **Pull requests**, **Reviews**, **Issues**, **Actions**, **Releases** and **Notifications**. Each rail entry can carry a count: changed files (red with conflicts), worktrees, stashes, unpushed commits, open pull requests, reviews waiting on you, issues, and unread notifications. **Actions** has a dot for how the pipelines are doing.
+
+### Reviews
+
+**Reviews** lists the open pull requests a coworker asked you, or one of your teams, to review. It has nothing to do with the branch you have checked out. **Waiting for you** shows the ones still waiting, **You reviewed** the open ones you already reviewed. It starts on this repository; **All repositories** shows every request you have on GitHub. A request that names one of your teams rather than you says **via** and the team. **Overview** also lists the waiting ones, with **Review them** to come here.
+
+Pick a pull request (or move with the arrow keys) to see it on the right: its author, branches, size, checks, description and changed files. **Review with AI** walks you through the same steps as the branch's own review (CLI, model, effort, prompt), then the CLI reads the diff from GitHub in the background. Nothing is checked out and no file changes. You can pick another pull request or close the window while it works; its row shows **AI reviewing**, and **Stop review** ends it.
+
+The CLI answers with a summary and a list of findings, the worst first, each on a file and line:
+
+- **Valid** keeps a finding, **Dismiss** leaves it out, and **Edit** changes its title or text first. **Mark all valid** keeps them all. On a focused finding, A marks it valid, D dismisses it, E edits it, and J and K move to the next and previous one.
+- **Inline** means GitHub can place the finding on its line of the diff. **In summary** means it can't (the line is not in the diff, or the finding is about the whole file), so it goes in the review's text under "Also noticed".
+- Findings you haven't decided on are left out.
+
+At the bottom, pick **Comment**, **Request changes** or **Approve**, look at **Preview** to see exactly what the author will get, and **Post review**. It goes to the pull request as one GitHub review with a line comment per inline finding. If the branch moved and GitHub can no longer place a line, the review is sent again with every finding in its text. **View on GitHub** opens the posted review.
 
 The header shows the current branch (click it for **Branches**) and the same **Publish**, **Push**, **Pull** or **Sync** button and fetch button as the branch bar. **Refresh** reads everything again, local and GitHub alike. A merge or rebase stopped half way shows its banner under the header in every section. Anything that has to happen in the workspace, like opening a file in the editor or opening another worktree, closes the GitHub view first.
 

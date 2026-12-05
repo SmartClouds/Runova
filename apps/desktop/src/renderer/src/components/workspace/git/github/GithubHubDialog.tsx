@@ -10,6 +10,7 @@ import {
   CircleDot,
   CodeCompare,
   ExternalLink,
+  Eye,
   FolderTree,
   GitBranch,
   GitCommit,
@@ -41,8 +42,15 @@ import { NotificationsTab } from './NotificationsTab';
 import { OverviewTab } from './OverviewTab';
 import { PullRequestsTab } from './PullRequestsTab';
 import { ReleasesTab } from './ReleasesTab';
+import { ReviewRequestsTab } from './reviews/ReviewRequestsTab';
 import { StashesTab } from './StashesTab';
-import { type GithubHubTab, sameRepo, useNotifications, useRepoOverview } from './useGithubHub';
+import {
+  type GithubHubTab,
+  sameRepo,
+  useNotifications,
+  useRepoOverview,
+  useReviewRequests,
+} from './useGithubHub';
 import { WorktreesTab } from './WorktreesTab';
 
 export type { GithubHubTab } from './useGithubHub';
@@ -72,6 +80,7 @@ const GROUPS: { label: string; sections: Section[] }[] = [
     sections: [
       { value: 'overview', label: 'Overview', icon: LayoutDashboard },
       { value: 'pullRequests', label: 'Pull requests', icon: GitPullRequest },
+      { value: 'reviews', label: 'Reviews', icon: Eye },
       { value: 'issues', label: 'Issues', icon: CircleDot },
       { value: 'actions', label: 'Actions', icon: Play },
       { value: 'releases', label: 'Releases', icon: Tag },
@@ -278,6 +287,7 @@ function HubBody({
   const queryClient = useQueryClient();
   const overview = useRepoOverview(project.id).data;
   const notifications = useNotifications().data;
+  const reviewRequests = useReviewRequests(project.id, 'repo', 'waiting', '').data;
   const hubFetching = useIsFetching({ queryKey: queryKeys.githubHub(project.id) }) > 0;
   const busy = hubFetching || fetching || pipelines.fetching || fetchingRemote;
 
@@ -317,6 +327,7 @@ function HubBody({
         ? { text: `↑${gitState.ahead}`, spoken: `${gitState.ahead} unpushed` }
         : undefined,
     pullRequests: countBadge(repoData?.openPullRequests),
+    reviews: countBadge(reviewRequests?.ok ? reviewRequests.data?.length : undefined),
     issues: countBadge(repoData?.openIssues),
     notifications: countBadge(unread),
   };
@@ -369,7 +380,8 @@ function HubBody({
         ) : null}
         <DialogDescription className="sr-only">
           The project's repository: its changes, branches, worktrees, stashes and commits, and on
-          GitHub its pull requests, issues, pipelines, releases and notifications.
+          GitHub its pull requests, the reviews asked of you, issues, pipelines, releases and
+          notifications.
         </DialogDescription>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <SyncControls projectId={project.id} state={gitState} showFetch={false} />
@@ -467,6 +479,9 @@ function HubBody({
             onNewBranch={newBranch}
             onLeave={onClose}
           />
+        </TabsPrimitive.Content>
+        <TabsPrimitive.Content value="reviews" className={PANEL}>
+          <ReviewRequestsTab project={project} />
         </TabsPrimitive.Content>
         <TabsPrimitive.Content value="issues" className={PANEL}>
           <IssuesTab project={project} />

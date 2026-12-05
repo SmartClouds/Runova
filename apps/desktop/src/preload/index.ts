@@ -225,6 +225,10 @@ import type {
   GithubReleaseItem,
   GithubRepoLookup,
   GithubRepoOverview,
+  GithubReviewListInput,
+  GithubReviewPullRequest,
+  GithubReviewPullRequestInput,
+  GithubReviewRequestItem,
   GithubRunAnnotationsInput,
   GithubRunAnnotationsResult,
   GithubRunCancelRequest,
@@ -312,6 +316,8 @@ import type {
   RemoteState,
   RemoveWorktreeInput,
   RenameBranchInput,
+  RequestedReviewInput,
+  RequestedReviewResult,
   ResolveConflictWithAiResult,
   RunnerInstallDefaults,
   RunnerMachineLink,
@@ -357,6 +363,8 @@ import type {
   StartRdpAgentTaskInput,
   StartSshAgentTaskInput,
   StatusBarFeed,
+  SubmitReviewInput,
+  SubmitReviewResult,
   SuggestGitTextResult,
   SuggestPullRequestTextResult,
   SuggestTagResult,
@@ -2555,6 +2563,19 @@ const github = {
     ipcRenderer.invoke(IPC.github.createIssue, input),
   setIssueState: (input: GithubSetIssueStateInput): Promise<GithubIssueActionResult> =>
     ipcRenderer.invoke(IPC.github.setIssueState, input),
+  /** Open pull requests waiting on the user's review (or already reviewed by them). */
+  reviewRequests: (
+    input: GithubReviewListInput,
+  ): Promise<GithubHubResult<GithubReviewRequestItem[]>> =>
+    ipcRenderer.invoke(IPC.github.reviewRequests, input),
+  /** One pull request of any repository, with its files, for the review pane. */
+  reviewPullRequest: (
+    input: GithubReviewPullRequestInput,
+  ): Promise<GithubHubResult<GithubReviewPullRequest | null>> =>
+    ipcRenderer.invoke(IPC.github.reviewPullRequest, input),
+  /** Posts the findings the user kept as one review, with line comments where GitHub allows. */
+  submitReview: (input: SubmitReviewInput): Promise<SubmitReviewResult> =>
+    ipcRenderer.invoke(IPC.github.submitReview, input),
 };
 
 const pullRequests = {
@@ -2592,6 +2613,13 @@ const pullRequests = {
     input: LocalReviewInput,
   ): Promise<SuggestGitTextResult> =>
     ipcRenderer.invoke(IPC.pullRequests.localReview, projectId, requestId, input),
+  /** A structured, read-only AI review of a pull request someone asked the user to review. */
+  requestedReview: (
+    projectId: string,
+    requestId: string,
+    input: RequestedReviewInput,
+  ): Promise<RequestedReviewResult> =>
+    ipcRenderer.invoke(IPC.pullRequests.requestedReview, projectId, requestId, input),
   cancelAi: (requestId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC.pullRequests.cancelAi, requestId),
 };

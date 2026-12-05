@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   type MergeMethod,
   type PrReviewThread,
@@ -7,7 +10,7 @@ import {
 } from '@runova/core';
 import type { MergeStep, MergeStepResult } from '../../shared/apiTypes';
 import { githubRepoForFolder } from '../pipelines/githubActions';
-import { ghErrorMessage, ghGraphql, runGh } from './githubCli';
+import { assertRepoName, ghErrorMessage, ghGraphql, runGh } from './githubCli';
 import { checkoutBranch, deleteBranch, git, primaryRemote, worktreeHolding } from './plumbing';
 
 /** What `gh pr view` is asked for; everything the Pull request tab shows comes from this. */
@@ -103,12 +106,71 @@ export async function setReviewThreadResolved(threadId: string, resolved: boolea
   await ghGraphql(resolved ? RESOLVE_MUTATION : UNRESOLVE_MUTATION, { threadId });
 }
 
-export async function readPullRequestDiff(cwd: string, number: number): Promise<string> {
-  const { stdout } = await runGh(['pr', 'diff', String(number), '--color', 'never'], {
-    cwd,
-    readOnly: true,
-  });
+function assertPrNumber(number: number): void {
+  if (!Number.isSafeInteger(number) || number <= 0) {
+    throw new Error('The pull request number is not valid.');
+  }
+}
+
+/** The diff of a pull request, in the project's repository or, with `repo`, in another one. */
+export async function readPullRequestDiff(
+  cwd: string,
+  number: number,
+  repo?: string,
+): Promise<string> {
+  if (repo !== undefined) assertRepoName(repo);
+  const args = ['pr', 'diff', String(number), '--color', 'never'];
+  if (repo !== undefined) args.push('-R', repo);
+  const { stdout } = await runGh(args, { cwd, readOnly: true });
   return stdout;
+}
+
+export interface PullRequestReviewPayload {
+  commitId: string;
+  event: 'COMMENT' | 'REQUEST_CHANGES' | 'APPROVE';
+  body: string;
+  comments: { path: string; line: number; side: 'RIGHT'; body: string }[];
+}
+
+/**
+ * Posts one review with its line comments. The payload goes through a file (`--input`), so a long
+ * review never hits the command line's length limit and no text is read as a flag or an @file.
+ */
+export async function submitPullRequestReview(
+  repo: string,
+  number: number,
+  review: PullRequestReviewPayload,
+): Promise<{ url: string }> {
+  assertRepoName(repo);
+  assertPrNumber(number);
+  const dir = await mkdtemp(join(tmpdir(), 'runova-review-'));
+  const file = join(dir, 'review.json');
+  try {
+    await writeFile(
+      file,
+      JSON.stringify({
+        commit_id: review.commitId,
+        event: review.event,
+        body: review.body,
+        comments: review.comments,
+      }),
+      'utf8',
+    );
+    const { stdout } = await runGh([
+      'api',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-X',
+      'POST',
+      `repos/${repo}/pulls/${number}/reviews`,
+      '--input',
+      file,
+    ]);
+    const answer = JSON.parse(stdout) as { html_url?: string };
+    return { url: answer.html_url ?? `https://github.com/${repo}/pull/${number}` };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 export async function markPullRequestReady(cwd: string, number: number): Promise<void> {

@@ -3,6 +3,9 @@ import type {
   GithubIssueListState,
   GithubNotifications,
   GithubPrListState,
+  GithubReviewFilter,
+  GithubReviewScope,
+  SubmitReviewInput,
 } from '@shared/apiTypes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -21,6 +24,7 @@ export type GithubHubTab =
   | GithubHubLocalTab
   | 'overview'
   | 'pullRequests'
+  | 'reviews'
   | 'issues'
   | 'actions'
   | 'releases'
@@ -51,6 +55,52 @@ export function usePrList(
     staleTime: STALE_MS,
     placeholderData: (previous) => previous,
     meta: META,
+  });
+}
+
+/** Open pull requests waiting on the user's review, or the ones they already reviewed. */
+export function useReviewRequests(
+  projectId: string,
+  scope: GithubReviewScope,
+  filter: GithubReviewFilter,
+  search: string,
+) {
+  return useQuery({
+    queryKey: queryKeys.githubReviewRequests(projectId, scope, filter, search),
+    queryFn: () => window.runova.github.reviewRequests({ projectId, scope, filter, search }),
+    staleTime: STALE_MS,
+    refetchInterval: 3 * STALE_MS,
+    placeholderData: (previous) => previous,
+    meta: META,
+  });
+}
+
+/** One pull request of any repository, for the review pane. */
+export function useReviewPullRequest(projectId: string, repo: string, number: number) {
+  return useQuery({
+    queryKey: queryKeys.githubReviewPr(projectId, repo, number),
+    queryFn: () => window.runova.github.reviewPullRequest({ projectId, repo, number }),
+    staleTime: STALE_MS,
+    meta: META,
+  });
+}
+
+/** Posts a review. Success refreshes the review lists, so the pull request changes list. */
+export function useSubmitReview(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Omit<SubmitReviewInput, 'projectId'>) =>
+      window.runova.github.submitReview({ projectId, ...input }),
+    meta: META,
+    onSuccess: (result, input) => {
+      if (!result.ok) return;
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.githubReviewRequestsAll(projectId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.githubReviewPr(projectId, input.repo, input.number),
+      });
+    },
   });
 }
 

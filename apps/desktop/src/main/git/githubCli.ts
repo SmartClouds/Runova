@@ -137,6 +137,20 @@ export function parseGithubRemote(url: string): { owner: string; repo: string } 
   return { owner: match[1], repo: match[2] };
 }
 
+const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/**
+ * Checks an owner/name before it goes to gh: no leading dash (a flag), no dot-only part (a path),
+ * nothing but the characters GitHub allows.
+ */
+export function assertRepoName(repo: string): void {
+  const valid =
+    typeof repo === 'string' &&
+    REPO_NAME.test(repo) &&
+    repo.split('/').every((part) => !part.startsWith('-') && !/^\.+$/.test(part));
+  if (!valid) throw new Error(`"${String(repo)}" is not a repository name.`);
+}
+
 export async function isGhCliAvailable(): Promise<boolean> {
   try {
     await execFileAsync(await ghCommand(), ['--version'], { timeout: 5000, windowsHide: true });

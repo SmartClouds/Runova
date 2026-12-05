@@ -2121,7 +2121,9 @@ export const IPC = {
     merge: 'pullRequests:merge',
     cleanup: 'pullRequests:cleanup',
     localReview: 'pullRequests:localReview',
-    /** Stops a suggestText or localReview run by its request id. */
+    /** A structured AI review of a pull request someone asked the user to review. */
+    requestedReview: 'pullRequests:requestedReview',
+    /** Stops a suggestText, localReview or requestedReview run by its request id. */
     cancelAi: 'pullRequests:cancelAi',
   },
   /** The GitHub view of the source control panel: the repo, its PRs, issues and releases. */
@@ -2133,6 +2135,11 @@ export const IPC = {
     release: 'github:release',
     createIssue: 'github:createIssue',
     setIssueState: 'github:setIssueState',
+    /** Pull requests waiting on the user's review, in the project's repo or everywhere. */
+    reviewRequests: 'github:reviewRequests',
+    reviewPullRequest: 'github:reviewPullRequest',
+    /** Posts one review (line comments and a summary) on any repository's pull request. */
+    submitReview: 'github:submitReview',
   },
   /**
    * The in-app notification inbox. Distinct from the `notifications` group above,

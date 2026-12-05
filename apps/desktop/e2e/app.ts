@@ -192,7 +192,6 @@ export async function launchApp(seed: {
     ],
     env: {
       ...(process.env as Record<string, string>),
-      [pathKey]: `${binDir}${delimiter}${process.env[pathKey] ?? ''}`,
       ELECTRON_RENDERER_URL: '',
       // src/main/testMode.ts reads these before anything touches userData: the profile moves,
       // the single-instance lock and terminal host pipe move with it, and the startup work that
@@ -204,6 +203,9 @@ export async function launchApp(seed: {
       // real CLI started in place of the fake one above. An empty folder keeps those files out.
       ZDOTDIR: zdotdir,
       ...seed.env,
+      // The fake claude goes first on PATH even when a test brings a PATH of its own (a fake gh),
+      // or that test would start the real CLI installed on the machine.
+      [pathKey]: `${binDir}${delimiter}${seed.env?.[pathKey] ?? process.env[pathKey] ?? ''}`,
     },
   });
   const mainLogFile = captureMainOutput(app, root);

@@ -4,6 +4,7 @@ import type {
   MergePullRequestResult,
   PrActionResult,
   PullRequestStatus,
+  RequestedReviewResult,
   SuggestGitTextResult,
   SuggestPullRequestTextResult,
 } from '../../shared/apiTypes';
@@ -407,6 +408,148 @@ describe('AI help', () => {
     expect(huge.ok).toBe(false);
     expect(huge.error).toContain('too long');
     expect(prs.readBranchPullRequest).not.toHaveBeenCalled();
+    expect(headless.runHeadlessCliPrompt).not.toHaveBeenCalled();
+  });
+
+  it('reviews a pull request of another repository and returns its findings', async () => {
+    prs.readPullRequestDiff.mockResolvedValue(
+      [
+        'diff --git a/src/a.ts b/src/a.ts',
+        '--- a/src/a.ts',
+        '+++ b/src/a.ts',
+        '@@ -1 +1,2 @@',
+        ' one',
+        '+two',
+      ].join('\n'),
+    );
+    headless.runHeadlessCliPrompt.mockResolvedValue({
+      ok: true,
+      cliName: 'Claude Code',
+      text: [
+        'Thinking...',
+        '```json',
+        JSON.stringify({
+          summary: 'One bug.',
+          findings: [
+            { path: 'src/a.ts', line: 2, severity: 'major', title: 'Bug', body: 'Fix it.' },
+            { path: 'src/a.ts', line: 30, severity: 'nit', title: 'Far', body: 'Hm.' },
+          ],
+        }),
+        '```',
+      ].join('\n'),
+    });
+
+    const result = await invoke<RequestedReviewResult>(
+      IPC.pullRequests.requestedReview,
+      PROJECT_ID,
+      'req-r1',
+      { repo: 'other/lib', number: 12, instructions: 'Be kind.', cliId: 'claude-code' },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      cliName: 'Claude Code',
+      summary: 'One bug.',
+      unstructured: false,
+      findings: [
+        {
+          id: 'f1',
+          path: 'src/a.ts',
+          line: 2,
+          severity: 'major',
+          title: 'Bug',
+          body: 'Fix it.',
+          onDiff: true,
+        },
+        {
+          id: 'f2',
+          path: 'src/a.ts',
+          line: 30,
+          severity: 'nit',
+          title: 'Far',
+          body: 'Hm.',
+          onDiff: false,
+        },
+      ],
+    });
+    expect(prs.readPullRequestDiff).toHaveBeenCalledWith(FOLDER, 12, 'other/lib');
+    expect(prs.readBranchPullRequest).not.toHaveBeenCalled();
+    const [prompt, cwd, options] = headless.runHeadlessCliPrompt.mock.calls[0] ?? [];
+    expect(prompt).toMatch(/^Be kind\.\n\nThe diff:/);
+    expect(prompt).toContain('"findings"');
+    expect(cwd).toBe(FOLDER);
+    expect(options?.allowWrites).toBeFalsy();
+    expect(options).toMatchObject({
+      requestId: 'req-r1',
+      preferredCliId: 'claude-code',
+      strictCli: true,
+    });
+  });
+
+  it('hands a prose answer back as the summary', async () => {
+    prs.readPullRequestDiff.mockResolvedValue('diff --git a/x b/x');
+    headless.runHeadlessCliPrompt.mockResolvedValue({
+      ok: true,
+      text: ' Looks fine to me. ',
+      cliName: 'Codex',
+    });
+    await expect(
+      invoke(IPC.pullRequests.requestedReview, PROJECT_ID, 'req-r2', {
+        repo: 'other/lib',
+        number: 12,
+        instructions: 'Go.',
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      cliName: 'Codex',
+      summary: 'Looks fine to me.',
+      findings: [],
+      unstructured: true,
+    });
+  });
+
+  it('passes a failed or cancelled run through', async () => {
+    prs.readPullRequestDiff.mockResolvedValue('diff --git a/x b/x');
+    headless.runHeadlessCliPrompt.mockResolvedValue({ ok: false, cancelled: true });
+    await expect(
+      invoke(IPC.pullRequests.requestedReview, PROJECT_ID, 'req-r3', {
+        repo: 'other/lib',
+        number: 12,
+        instructions: 'Go.',
+      }),
+    ).resolves.toMatchObject({ ok: false, cancelled: true });
+    prs.readPullRequestDiff.mockRejectedValue(
+      Object.assign(new Error('x'), { stderr: 'no such PR' }),
+    );
+    await expect(
+      invoke(IPC.pullRequests.requestedReview, PROJECT_ID, 'req-r4', {
+        repo: 'other/lib',
+        number: 12,
+        instructions: 'Go.',
+      }),
+    ).resolves.toEqual({ ok: false, error: 'no such PR' });
+  });
+
+  it('refuses a hostile repository, number or prompt before reading anything', async () => {
+    const bad = [
+      { repo: '--repo/x', number: 1, instructions: 'Go.' },
+      { repo: 'a/b c', number: 1, instructions: 'Go.' },
+      { repo: 'other/lib', number: 0, instructions: 'Go.' },
+      { repo: 'other/lib', number: '1', instructions: 'Go.' },
+      { repo: 'other/lib', number: 1, instructions: '  ' },
+      { repo: 'other/lib', number: 1, instructions: 'x'.repeat(20_001) },
+      undefined,
+    ];
+    for (const input of bad) {
+      const result = await invoke<RequestedReviewResult>(
+        IPC.pullRequests.requestedReview,
+        PROJECT_ID,
+        'req-bad',
+        input,
+      );
+      expect(result.ok).toBe(false);
+    }
+    expect(prs.readPullRequestDiff).not.toHaveBeenCalled();
     expect(headless.runHeadlessCliPrompt).not.toHaveBeenCalled();
   });
 

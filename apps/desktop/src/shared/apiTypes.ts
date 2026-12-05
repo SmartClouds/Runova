@@ -24,6 +24,7 @@ import type {
   ProjectWorktreeSetup,
   ProxyMode,
   PullRequestInfo,
+  ReviewFinding,
   RunAssessment,
   RunnerMachineLink,
   RunPauseReason,
@@ -2183,6 +2184,114 @@ export interface GithubPrListItem {
   comments: number;
   labels: GithubLabel[];
   updatedAt: string;
+}
+
+/** Review requests: the project's repository, or every repository the user is asked on. */
+export type GithubReviewScope = 'repo' | 'all';
+/** Still waiting for the user, or already reviewed by them (and still open). */
+export type GithubReviewFilter = 'waiting' | 'reviewed';
+
+export interface GithubReviewListInput {
+  projectId: string;
+  scope: GithubReviewScope;
+  filter: GithubReviewFilter;
+  search?: string;
+}
+
+/** An open pull request someone asked the user (or one of their teams) to review. */
+export interface GithubReviewRequestItem extends GithubPrListItem {
+  /** owner/name */
+  repo: string;
+  createdAt: string;
+  /** True when the request names the user, not only a team they are on. */
+  requestedFromYou: boolean;
+  /** The teams the request names, by name. */
+  teams: string[];
+}
+
+export type GithubChecksState = 'passing' | 'failing' | 'pending';
+
+export interface GithubReviewFile {
+  path: string;
+  additions: number;
+  deletions: number;
+  changeType: 'ADDED' | 'DELETED' | 'MODIFIED' | 'RENAMED' | 'COPIED' | 'CHANGED';
+}
+
+/** One pull request as the review pane shows it. */
+export interface GithubReviewPullRequest {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  body: string;
+  author: string | null;
+  isDraft: boolean;
+  state: 'OPEN' | 'CLOSED' | 'MERGED';
+  headRefName: string;
+  baseRefName: string;
+  /** The commit the review's line comments are pinned to. */
+  headRefOid: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  commits: number;
+  checks: GithubChecksState | null;
+  reviewDecision: GithubPrListItem['reviewDecision'];
+  /** The user's own latest review of it, if any. */
+  viewerReview: { state: string; submittedAt: string | null } | null;
+  files: GithubReviewFile[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GithubReviewPullRequestInput {
+  projectId: string;
+  repo: string;
+  number: number;
+}
+
+export interface RequestedReviewInput extends LocalReviewInput {
+  repo: string;
+  number: number;
+}
+
+/** A finding as the review pane gets it: the core shape, plus whether GitHub can place it on a line. */
+export interface RequestedReviewFinding extends ReviewFinding {
+  onDiff: boolean;
+}
+
+export interface RequestedReviewResult {
+  ok: boolean;
+  summary?: string;
+  findings?: RequestedReviewFinding[];
+  /** True when the CLI answered in prose: the text is the summary and there are no findings. */
+  unstructured?: boolean;
+  cliName?: string;
+  error?: string;
+  cancelled?: boolean;
+}
+
+export type PullRequestReviewEvent = 'COMMENT' | 'REQUEST_CHANGES' | 'APPROVE';
+
+export interface SubmitReviewInput {
+  projectId: string;
+  repo: string;
+  number: number;
+  /** The head commit the findings were made on. */
+  commitId: string;
+  event: PullRequestReviewEvent;
+  summary: string;
+  findings: ReviewFinding[];
+}
+
+export interface SubmitReviewResult {
+  ok: boolean;
+  url?: string;
+  inlineComments?: number;
+  /** True when GitHub refused the line comments and every finding went into the review text. */
+  folded?: boolean;
+  error?: string;
 }
 
 export interface GithubIssueListItem {

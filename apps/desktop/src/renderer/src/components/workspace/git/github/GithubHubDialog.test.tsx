@@ -13,6 +13,7 @@ import {
   pipelines,
   project,
   prStatus,
+  reviewItem,
   stash,
   worktree,
 } from './testing/fixtures';
@@ -63,6 +64,7 @@ function renderDialog(
       bridge: {
         'github.overview': overviewRead,
         'github.pullRequests': ok([]),
+        'github.reviewRequests': ok([reviewItem(), reviewItem({ number: 22 })]),
         'github.issues': ok([]),
         'github.releases': ok([]),
         'git.githubNotifications': {
@@ -120,6 +122,7 @@ describe('GithubHubDialog', () => {
       'commits',
       'overview',
       'pullRequests',
+      'reviews',
       'issues',
       'actions',
       'releases',
@@ -130,6 +133,10 @@ describe('GithubHubDialog', () => {
       expect(within(rail).getByRole('tab', { name: /Pull requests/ })).toHaveTextContent('3'),
     );
     expect(within(rail).getByRole('tab', { name: /Issues/ })).toHaveTextContent('12');
+    // Review requests waiting on the user in this repository.
+    await waitFor(() =>
+      expect(within(rail).getByRole('tab', { name: /Reviews/ })).toHaveTextContent('2'),
+    );
     // Only this repository's unread notifications count.
     await waitFor(() =>
       expect(within(rail).getByRole('tab', { name: /Notifications/ })).toHaveTextContent('2'),

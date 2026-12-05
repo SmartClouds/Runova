@@ -9,9 +9,12 @@ import type {
   GithubReleaseDetails,
   GithubReleaseItem,
   GithubRepoOverview,
+  GithubReviewPullRequest,
+  GithubReviewRequestItem,
   GithubWorkflowRunInfo,
   GitStashEntry,
   PullRequestStatus,
+  RequestedReviewFinding,
   WorkspaceGitState,
 } from '@shared/apiTypes';
 import { vi } from 'vitest';
@@ -298,5 +301,76 @@ export function pipelines(view?: PipelinesView): PipelinesState {
     retrying: false,
     refresh: vi.fn(),
     fetching: false,
+  };
+}
+
+/** A pull request a coworker asked the user to review. */
+export function reviewItem(
+  overrides: Partial<GithubReviewRequestItem> = {},
+): GithubReviewRequestItem {
+  return {
+    ...prItem({
+      number: 21,
+      title: 'Add the login page',
+      url: 'https://github.com/acme/app/pull/21',
+      author: 'sara',
+      headRefName: 'feature/login',
+      baseRefName: 'master',
+      reviewDecision: 'REVIEW_REQUIRED',
+      additions: 140,
+      deletions: 12,
+      labels: [],
+      updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    }),
+    repo: 'acme/app',
+    createdAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+    requestedFromYou: true,
+    teams: [],
+    ...overrides,
+  };
+}
+
+export function reviewPr(
+  overrides: Partial<GithubReviewPullRequest> = {},
+): GithubReviewPullRequest {
+  return {
+    repo: 'acme/app',
+    number: 21,
+    title: 'Add the login page',
+    url: 'https://github.com/acme/app/pull/21',
+    body: 'Adds the **login** page.',
+    author: 'sara',
+    isDraft: false,
+    state: 'OPEN',
+    headRefName: 'feature/login',
+    baseRefName: 'master',
+    headRefOid: 'abc1234def',
+    additions: 140,
+    deletions: 12,
+    changedFiles: 2,
+    commits: 3,
+    checks: 'passing',
+    reviewDecision: 'REVIEW_REQUIRED',
+    viewerReview: null,
+    files: [
+      { path: 'src/login.ts', additions: 120, deletions: 10, changeType: 'MODIFIED' },
+      { path: 'src/login.css', additions: 20, deletions: 2, changeType: 'ADDED' },
+    ],
+    createdAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+    updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    ...overrides,
+  };
+}
+
+export function finding(overrides: Partial<RequestedReviewFinding> = {}): RequestedReviewFinding {
+  return {
+    id: 'f1',
+    path: 'src/login.ts',
+    line: 12,
+    severity: 'major',
+    title: 'Password is logged',
+    body: 'The password goes to the console. Drop the log line.',
+    onDiff: true,
+    ...overrides,
   };
 }
