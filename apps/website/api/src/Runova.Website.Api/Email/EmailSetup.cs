@@ -27,6 +27,12 @@ internal sealed class EmailOptions
 /// <remarks><paramref name="Kind"/> goes to SendGrid as a category, which splits its stats by kind of email.</remarks>
 internal sealed record OutgoingEmail(string To, string Kind, string Subject, string TextBody, string? HtmlBody);
 
+/// <summary>
+/// The transport has nothing to send with, such as no API key. Unlike a failed send it is not the
+/// email's fault, so the outbox keeps the email waiting without counting a try.
+/// </summary>
+internal sealed class EmailNotConfiguredException(string message) : InvalidOperationException(message);
+
 /// <summary>Hands an email to SendGrid. Tests swap in a fake.</summary>
 internal interface IEmailTransport
 {
@@ -94,8 +100,9 @@ internal sealed class EmailOutbox(AppDbContext db, TimeProvider time, IServicePr
 
 /// <summary>
 /// Sends what the outbox holds, oldest first. A failure waits a little longer each time (1, 2, 4
-/// minutes and so on, up to an hour) and gives up after ten tries. A sent message keeps its
-/// subject and kind but loses its bodies, which held one-time links.
+/// minutes and so on, up to an hour) and gives up after ten tries. While email is not configured
+/// nothing is tried and nothing counts, so what is queued goes out once a deploy brings the key.
+/// A sent message keeps its subject and kind but loses its bodies, which held one-time links.
 /// </summary>
 internal sealed partial class EmailOutboxJob(AppDbContext db, IEmailTransport transport, TimeProvider time, ILogger<EmailOutboxJob> logger)
 {
@@ -121,6 +128,13 @@ internal sealed partial class EmailOutboxJob(AppDbContext db, IEmailTransport tr
                 message.TextBody = null;
                 message.HtmlBody = null;
                 message.LastError = null;
+            }
+            catch (EmailNotConfiguredException e)
+            {
+                // The rest of the batch would fail the same way, so the run stops here.
+                message.LastError = e.Message;
+                await db.SaveChangesAsync(cancellationToken);
+                return;
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

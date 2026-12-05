@@ -166,6 +166,17 @@ public sealed partial class ComposeTests
         }
     }
 
+    [Fact]
+    public void Production_will_not_start_without_a_SendGrid_key_and_really_delivers()
+    {
+        // With an empty key the API took sign-ups but never sent a verify email, and nothing
+        // said so. A required variable makes Runova's deploy stop and name it instead.
+        var api = Services("docker-compose.production.yaml")["api"].Select(line => line.Trim()).ToList();
+
+        Assert.Contains("Email__SendGridApiKey: ${SENDGRID_API_KEY:?Set SENDGRID_API_KEY in the environment}", api);
+        Assert.DoesNotContain(api, line => line.StartsWith("Email__SandboxMode", StringComparison.Ordinal));
+    }
+
     // Only the file Runova deploys. The monitoring node's file is run by hand on any Docker host,
     // so it leaves the container name to Compose.
     [Theory]

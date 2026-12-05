@@ -71,9 +71,36 @@ public sealed class SendGridOutboxTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.NotNull(message.TextBody);
     }
 
-    private async Task<long> QueueAsync()
+    [Fact]
+    public async Task Without_a_key_the_email_waits_without_using_up_its_tries()
     {
-        using var scope = _factory.Services.CreateScope();
+        using var unconfigured = new WebsiteApiFactory(_connection, services: _sendGrid.Register);
+        var id = await QueueAsync(unconfigured);
+
+        for (var run = 0; run < EmailOutboxJob.MaxAttempts + 2; run++)
+        {
+            await RunJobAsync(unconfigured);
+        }
+
+        Assert.Empty(_sendGrid.Requests);
+        var waiting = await ReadAsync(id);
+        Assert.Null(waiting.SentAt);
+        Assert.Equal(0, waiting.Attempts);
+        Assert.Contains("Email__SendGridApiKey", waiting.LastError, StringComparison.Ordinal);
+        Assert.NotNull(waiting.TextBody);
+
+        // A deploy with the key: the same email goes out on the next run.
+        await RunJobAsync();
+
+        Assert.Single(_sendGrid.Requests);
+        Assert.NotNull((await ReadAsync(id)).SentAt);
+    }
+
+    private Task<long> QueueAsync() => QueueAsync(_factory);
+
+    private static async Task<long> QueueAsync(WebsiteApiFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var message = scope.ServiceProvider.GetRequiredService<EmailOutbox>()
             .Add("sam@example.test", new EmailContent("VerifyEmail", "Confirm your email", "Text body", "<p>Html body</p>"));
@@ -81,9 +108,11 @@ public sealed class SendGridOutboxTests(PostgresFixture postgres) : IAsyncLifeti
         return message.Id;
     }
 
-    private async Task RunJobAsync()
+    private Task RunJobAsync() => RunJobAsync(_factory);
+
+    private static async Task RunJobAsync(WebsiteApiFactory factory)
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<EmailOutboxJob>().RunAsync(TestContext.Current.CancellationToken);
     }
 

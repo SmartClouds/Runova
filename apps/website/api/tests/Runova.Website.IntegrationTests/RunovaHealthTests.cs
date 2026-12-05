@@ -5,8 +5,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Runova.Website.Api.Health;
 using Runova.Website.Api.Jobs;
+using Runova.Website.Data;
+using Runova.Website.Data.Email;
 using Runova.Website.IntegrationTests.Infrastructure;
 
 namespace Runova.Website.IntegrationTests;
@@ -167,7 +170,7 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
 
         var checks = root.GetProperty("checks");
         Assert.Equal(
-            ["postgres:connection", "migrations:pending", "hangfire:servers", "hangfire:recurring", "releases:latest", "media:storage", "disk:free", "github:api"],
+            ["postgres:connection", "migrations:pending", "hangfire:servers", "hangfire:recurring", "email:outbox", "releases:latest", "media:storage", "disk:free", "github:api"],
             checks.EnumerateObject().Select(c => c.Name));
         foreach (var entry in checks.EnumerateObject().SelectMany(c => c.Value.EnumerateArray()))
         {
@@ -193,6 +196,109 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
         var recurring = checks.GetProperty("hangfire:recurring").EnumerateArray().ToList();
         Assert.Equal(RecurringJobRegistry.Schedules.Keys, recurring.Select(r => r.GetProperty("componentId").GetString()));
         Assert.All(recurring, r => Assert.Equal("pass", r.GetProperty("status").GetString()));
+
+        // The test host has no SendGrid key, which is just what production had when sign-ups
+        // got no email.
+        var email = Single(checks, "email:outbox");
+        Assert.Equal("fail", email.GetProperty("status").GetString());
+        Assert.Contains("Email__SendGridApiKey", email.GetProperty("output").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_a_SendGrid_key_email_fails_and_counts_what_waits()
+    {
+        var factory = Factory();
+        await QueueEmailAsync(factory, attempts: 0);
+        await QueueEmailAsync(factory, attempts: 0);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("fail", email.GetProperty("status").GetString());
+        Assert.Equal("component", email.GetProperty("componentType").GetString());
+        Assert.Equal(2, email.GetProperty("observedValue").GetInt32());
+        Assert.Equal("emails", email.GetProperty("observedUnit").GetString());
+        Assert.Equal("Email__SendGridApiKey is not set, so no email is sent (2 waiting)", email.GetProperty("output").GetString());
+        Assert.False(string.IsNullOrEmpty(email.GetProperty("runova").GetProperty("hint").GetString()));
+    }
+
+    [Fact]
+    public async Task With_a_key_and_nothing_stuck_email_passes()
+    {
+        var factory = Factory(settings: SendGridKey());
+        await QueueEmailAsync(factory, attempts: 0);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("pass", email.GetProperty("status").GetString());
+        Assert.Equal(1, email.GetProperty("observedValue").GetInt32());
+    }
+
+    [Fact]
+    public async Task Failing_sends_warn_with_what_SendGrid_said()
+    {
+        var factory = Factory(settings: SendGridKey());
+        await QueueEmailAsync(factory, attempts: 2, lastError: "HttpRequestException: SendGrid answered 403: The from address does not match a verified Sender Identity.");
+
+        var text = await (await GetAsync(factory.CreateClient(), "Bearer " + _key)).Content.ReadAsStringAsync(Cancel);
+        using var report = JsonDocument.Parse(text);
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("warn", email.GetProperty("status").GetString());
+        Assert.Equal("1 email failed to send and will be tried again", email.GetProperty("output").GetString());
+        Assert.Contains("verified Sender Identity", email.GetProperty("runova").GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(SendGridKey()["Email:SendGridApiKey"], text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_email_given_up_on_fails()
+    {
+        var factory = Factory(settings: SendGridKey());
+        await QueueEmailAsync(factory, attempts: 1, lastError: "HttpRequestException: SendGrid answered 500: try later");
+        await QueueEmailAsync(factory, attempts: Runova.Website.Api.Email.EmailOutboxJob.MaxAttempts, lastError: "HttpRequestException: SendGrid answered 401: The provided authorization grant is invalid, expired, or revoked");
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("fail", email.GetProperty("status").GetString());
+        Assert.Equal("1 email was given up on after 10 tries in the last 7 days", email.GetProperty("output").GetString());
+        Assert.Contains("401", email.GetProperty("runova").GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sandbox_mode_warns_that_nothing_is_delivered()
+    {
+        var settings = SendGridKey();
+        settings["Email:SandboxMode"] = "true";
+        var factory = Factory(settings: settings);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("warn", email.GetProperty("status").GetString());
+        Assert.Equal("Email__SandboxMode is on, so SendGrid delivers no email", email.GetProperty("output").GetString());
+    }
+
+    private static Dictionary<string, string> SendGridKey() => new() { ["Email:SendGridApiKey"] = "SG.health-test-key-0123456789" };
+
+    private static async Task QueueEmailAsync(WebsiteApiFactory factory, int attempts, string? lastError = null)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        db.EmailMessages.Add(new EmailMessage
+        {
+            To = "sam@example.test",
+            Kind = "VerifyEmail",
+            Subject = "Confirm your email",
+            TextBody = "Text body",
+            CreatedAt = now,
+            NextAttemptAt = now.AddMinutes(attempts),
+            Attempts = attempts,
+            LastError = lastError,
+        });
+        await db.SaveChangesAsync(Cancel);
     }
 
     [Fact]
@@ -316,18 +422,23 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("GET https://user:s3cret@example.com/path", "GET https://***@example.com/path")]
     [InlineData("the token ghp_configuredtoken leaked", "the token *** leaked")]
     [InlineData("the stored password Configured9Password showed up", "the stored password *** showed up")]
+    [InlineData("SendGrid refused key SG.configured-sendgrid-key here", "SendGrid refused key *** here")]
     public void Redaction_takes_secrets_out_of_error_text(string text, string redacted)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GitHub:Token"] = "ghp_configuredtoken",
+            ["Email:SendGridApiKey"] = "SG.configured-sendgrid-key",
             ["ConnectionStrings:Default"] = "Host=db;Username=runova;Password=Configured9Password",
         }).Build();
 
         Assert.Equal(redacted, new HealthRedaction(configuration).Redact(text));
     }
 
-    private HttpClient Client(string? connectionString = null, string? keyHash = "{default}", IReadOnlyDictionary<string, string>? settings = null)
+    private HttpClient Client(string? connectionString = null, string? keyHash = "{default}", IReadOnlyDictionary<string, string>? settings = null) =>
+        Factory(connectionString, keyHash, settings).CreateClient(new() { AllowAutoRedirect = false });
+
+    private WebsiteApiFactory Factory(string? connectionString = null, string? keyHash = "{default}", IReadOnlyDictionary<string, string>? settings = null)
     {
         var all = new Dictionary<string, string> { ["Website:MediaPath"] = _media };
         if (keyHash is not null)
@@ -342,7 +453,7 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
 
         var factory = new WebsiteApiFactory(connectionString ?? _database, settings: all, services: _github.Register);
         _factories.Add(factory);
-        return factory.CreateClient(new() { AllowAutoRedirect = false });
+        return factory;
     }
 
     private static HttpRequestMessage Request(HttpMethod method, string? authorization, string caller = Caller)

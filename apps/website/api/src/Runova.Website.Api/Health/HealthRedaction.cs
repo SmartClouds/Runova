@@ -23,6 +23,7 @@ internal sealed partial class HealthRedaction
         var secrets = new List<string?>
         {
             configuration["GitHub:Token"],
+            configuration["Email:SendGridApiKey"],
             configuration["Sentry:Dsn"],
             configuration["OTEL_EXPORTER_OTLP_HEADERS"],
             configuration[RunovaHealthEndpoint.TokenHashVariable],

@@ -4,6 +4,8 @@ using Hangfire;
 using Hangfire.States;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Runova.Website.Api.Email;
 using Runova.Website.Api.Jobs;
 using Runova.Website.Api.Media;
 using Runova.Website.Api.Releases;
@@ -14,7 +16,7 @@ namespace Runova.Website.Api.Health;
 
 /// <summary>
 /// What the website depends on: PostgreSQL and its migrations, the Hangfire job server and its
-/// recurring jobs, the stored desktop release, the media folder and its disk, GitHub's API, and
+/// recurring jobs, the email settings and outbox, the stored desktop release, the media folder and its disk, GitHub's API, and
 /// the site container when <c>Website:InternalSiteUrl</c> names it. Every check only reads.
 /// </summary>
 internal static class RunovaHealthChecks
@@ -28,6 +30,7 @@ internal static class RunovaHealthChecks
     private const double DiskWarnPercent = 10;
     private const double DiskFailPercent = 2;
     private static readonly TimeSpan _heartbeatWindow = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan _givenUpWindow = TimeSpan.FromDays(7);
 
     public static IReadOnlyList<HealthCheckDefinition> For(IConfiguration configuration)
     {
@@ -48,6 +51,9 @@ internal static class RunovaHealthChecks
             new("hangfire:recurring", "component", "Read the recurring jobs from Hangfire's storage", Fail,
                 "Open /hangfire as an Admin to see each job's last run and its error.",
                 RecurringJobsAsync),
+            new("email:outbox", "component", "Read the email settings and the emails waiting in the outbox", Fail,
+                "Set SENDGRID_API_KEY in the Production environment and redeploy. Each email's LastError in the EmailMessages table says what SendGrid answered.",
+                EmailOutboxAsync),
             new("releases:latest", "component", "Read the latest stored desktop release", Warn,
                 "The releases-sync job stores the latest release from GitHub every 15 minutes. See github:api and hangfire:recurring.",
                 LatestReleaseAsync),
@@ -219,6 +225,96 @@ internal static class RunovaHealthChecks
         }
 
         return new HealthCheckEntry { ComponentId = id, Status = Pass };
+    }
+
+    /// <summary>
+    /// Fails when nothing can be sent (no key) or an email was given up on, and warns while sends
+    /// fail or SendGrid only pretends to deliver. Sign-ups go on in all of these cases, so without
+    /// this check nobody would notice that the verify emails never arrive.
+    /// </summary>
+    private static async Task<IReadOnlyList<HealthCheckEntry>> EmailOutboxAsync(IServiceProvider services, CancellationToken cancel)
+    {
+        var settings = services.GetRequiredService<IOptions<EmailOptions>>().Value;
+        var db = services.GetRequiredService<AppDbContext>();
+        var since = services.GetRequiredService<TimeProvider>().GetUtcNow() - _givenUpWindow;
+        var unsent = db.EmailMessages.AsNoTracking().Where(m => m.SentAt == null);
+        var waiting = await unsent.CountAsync(m => m.Attempts < EmailOutboxJob.MaxAttempts, cancel);
+
+        if (string.IsNullOrWhiteSpace(settings.SendGridApiKey))
+        {
+            return [new HealthCheckEntry
+            {
+                Status = Fail,
+                ObservedValue = waiting,
+                ObservedUnit = "emails",
+                Output = $"Email__SendGridApiKey is not set, so no email is sent ({waiting.ToString(CultureInfo.InvariantCulture)} waiting)",
+                Runova = new HealthCheckDetails
+                {
+                    Detail = "People can sign up, but verify, password reset and invitation emails stay in the outbox until the key is set.",
+                    Hint = "Set SENDGRID_API_KEY in the Production environment and redeploy. What waits goes out on the next run.",
+                },
+            }];
+        }
+
+        var givenUp = await unsent
+            .Where(m => m.Attempts >= EmailOutboxJob.MaxAttempts && m.CreatedAt >= since)
+            .OrderByDescending(m => m.Id)
+            .Select(m => new { m.LastError })
+            .ToListAsync(cancel);
+        if (givenUp.Count > 0)
+        {
+            return [new HealthCheckEntry
+            {
+                Status = Fail,
+                ObservedValue = givenUp.Count,
+                ObservedUnit = "emails",
+                Output = $"{Count(givenUp.Count, "email")} {(givenUp.Count == 1 ? "was" : "were")} given up on after {EmailOutboxJob.MaxAttempts.ToString(CultureInfo.InvariantCulture)} tries in the last {_givenUpWindow.TotalDays.ToString(CultureInfo.InvariantCulture)} days",
+                Runova = new HealthCheckDetails
+                {
+                    Detail = $"The last error: {givenUp[0].LastError ?? "none stored"}",
+                    Hint = "Fix what SendGrid answered (a revoked key, a sender that is not verified), then ask people to send the email again.",
+                },
+            }];
+        }
+
+        var failing = await unsent
+            .Where(m => m.Attempts > 0 && m.Attempts < EmailOutboxJob.MaxAttempts)
+            .OrderByDescending(m => m.Id)
+            .Select(m => new { m.LastError })
+            .ToListAsync(cancel);
+        if (failing.Count > 0)
+        {
+            return [new HealthCheckEntry
+            {
+                Status = Warn,
+                ObservedValue = failing.Count,
+                ObservedUnit = "emails",
+                Output = $"{Count(failing.Count, "email")} failed to send and will be tried again",
+                Runova = new HealthCheckDetails
+                {
+                    Detail = $"The last error: {failing[0].LastError ?? "none stored"}",
+                    Hint = "Each email waits a little longer between tries and is given up on after 10.",
+                },
+            }];
+        }
+
+        if (settings.SandboxMode)
+        {
+            return [new HealthCheckEntry
+            {
+                Status = Warn,
+                ObservedValue = waiting,
+                ObservedUnit = "emails",
+                Output = "Email__SandboxMode is on, so SendGrid delivers no email",
+                Runova = new HealthCheckDetails
+                {
+                    Detail = "SendGrid accepts every email and drops it. That suits staging, never production.",
+                    Hint = "Remove Email__SandboxMode or set it to false.",
+                },
+            }];
+        }
+
+        return [new HealthCheckEntry { Status = Pass, ObservedValue = waiting, ObservedUnit = "emails" }];
     }
 
     private static async Task<IReadOnlyList<HealthCheckEntry>> LatestReleaseAsync(IServiceProvider services, CancellationToken cancel)

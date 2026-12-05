@@ -31,7 +31,7 @@ internal sealed partial class SendGridEmailTransport(HttpClient http, IOptions<E
         if (string.IsNullOrWhiteSpace(settings.SendGridApiKey))
         {
             LogNotConfigured(logger);
-            throw new InvalidOperationException("Email is not configured. Set Email__SendGridApiKey.");
+            throw new EmailNotConfiguredException("Email is not configured. Set Email__SendGridApiKey.");
         }
 
         List<Content> content = [new("text/plain", email.TextBody)];

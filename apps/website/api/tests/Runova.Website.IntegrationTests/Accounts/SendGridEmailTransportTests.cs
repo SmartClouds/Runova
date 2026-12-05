@@ -103,7 +103,7 @@ public sealed class SendGridEmailTransportTests
     [InlineData("  ")]
     public async Task Without_a_key_it_refuses_and_calls_nobody(string? key)
     {
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SendAsync(_email, o => o.SendGridApiKey = key));
+        var error = await Assert.ThrowsAsync<EmailNotConfiguredException>(() => SendAsync(_email, o => o.SendGridApiKey = key));
 
         Assert.Contains("Email__SendGridApiKey", error.Message, StringComparison.Ordinal);
         Assert.Empty(_sendGrid.Requests);
