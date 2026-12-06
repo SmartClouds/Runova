@@ -154,6 +154,7 @@ describe('privacy page content', () => {
     const words = text();
     for (const name of [
       'Twilio SendGrid',
+      'Brevo',
       'Stripe',
       'NOWPayments',
       'Cloudflare Turnstile',

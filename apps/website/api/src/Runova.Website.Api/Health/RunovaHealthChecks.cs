@@ -52,7 +52,7 @@ internal static class RunovaHealthChecks
                 "Open /hangfire as an Admin to see each job's last run and its error.",
                 RecurringJobsAsync),
             new("email:outbox", "component", "Read the email settings and the emails waiting in the outbox", Fail,
-                "Set SENDGRID_API_KEY in the Production environment and redeploy. Each email's LastError in the EmailMessages table says what SendGrid answered.",
+                "Set EMAIL_PROVIDER and its key (SENDGRID_API_KEY or BREVO_API_KEY) in the Production environment and redeploy. Each email's LastError in the EmailMessages table says what the provider answered.",
                 EmailOutboxAsync),
             new("releases:latest", "component", "Read the latest stored desktop release", Warn,
                 "The releases-sync job stores the latest release from GitHub every 15 minutes. See github:api and hangfire:recurring.",
@@ -229,29 +229,32 @@ internal static class RunovaHealthChecks
 
     /// <summary>
     /// Fails when nothing can be sent (no key) or an email was given up on, and warns while sends
-    /// fail or SendGrid only pretends to deliver. Sign-ups go on in all of these cases, so without
-    /// this check nobody would notice that the verify emails never arrive.
+    /// fail or SendGrid only pretends to deliver. Only the provider Email__Provider picks counts.
+    /// Sign-ups go on in all of these cases, so without this check nobody would notice that the
+    /// verify emails never arrive.
     /// </summary>
     private static async Task<IReadOnlyList<HealthCheckEntry>> EmailOutboxAsync(IServiceProvider services, CancellationToken cancel)
     {
         var settings = services.GetRequiredService<IOptions<EmailOptions>>().Value;
+        var brevo = settings.Provider == EmailProvider.Brevo;
+        var provider = brevo ? "Brevo" : "SendGrid";
         var db = services.GetRequiredService<AppDbContext>();
         var since = services.GetRequiredService<TimeProvider>().GetUtcNow() - _givenUpWindow;
         var unsent = db.EmailMessages.AsNoTracking().Where(m => m.SentAt == null);
         var waiting = await unsent.CountAsync(m => m.Attempts < EmailOutboxJob.MaxAttempts, cancel);
 
-        if (string.IsNullOrWhiteSpace(settings.SendGridApiKey))
+        if (string.IsNullOrWhiteSpace(settings.ActiveApiKey))
         {
             return [new HealthCheckEntry
             {
                 Status = Fail,
                 ObservedValue = waiting,
                 ObservedUnit = "emails",
-                Output = $"Email__SendGridApiKey is not set, so no email is sent ({waiting.ToString(CultureInfo.InvariantCulture)} waiting)",
+                Output = $"{settings.ActiveKeySetting} is not set, so no email is sent ({waiting.ToString(CultureInfo.InvariantCulture)} waiting)",
                 Runova = new HealthCheckDetails
                 {
-                    Detail = "People can sign up, but verify, password reset and invitation emails stay in the outbox until the key is set.",
-                    Hint = "Set SENDGRID_API_KEY in the Production environment and redeploy. What waits goes out on the next run.",
+                    Detail = $"Email__Provider is {provider}. People can sign up, but verify, password reset and invitation emails stay in the outbox until its key is set.",
+                    Hint = $"Set {(brevo ? "BREVO_API_KEY" : "SENDGRID_API_KEY")} in the Production environment, or switch EMAIL_PROVIDER, and redeploy. What waits goes out on the next run.",
                 },
             }];
         }
@@ -272,7 +275,7 @@ internal static class RunovaHealthChecks
                 Runova = new HealthCheckDetails
                 {
                     Detail = $"The last error: {givenUp[0].LastError ?? "none stored"}",
-                    Hint = "Fix what SendGrid answered (a revoked key, a sender that is not verified), then ask people to send the email again.",
+                    Hint = $"Fix what {provider} answered (a revoked key, a sender that is not verified), then ask people to send the email again.",
                 },
             }];
         }
@@ -298,7 +301,8 @@ internal static class RunovaHealthChecks
             }];
         }
 
-        if (settings.SandboxMode)
+        // Brevo has no sandbox mode, so the setting does nothing there.
+        if (settings.SandboxMode && !brevo)
         {
             return [new HealthCheckEntry
             {

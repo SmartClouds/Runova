@@ -371,8 +371,14 @@ password. Setting a password ends every other session.
 ```
 
 Emails wait in an outbox saved with the change that sends them and go out through SendGrid's Mail
-Send API (`Email__SendGridApiKey`, `Email__From`, `Email__FromName`, and `Email__SandboxMode` for
-staging). Click and open tracking are off, so one-time links reach the reader as written. A failed
+Send API or Brevo's transactional email API. `Email__Provider` (`EMAIL_PROVIDER` in the env file)
+picks one, `SendGrid` by default or `Brevo`, and only that one's key is used
+(`Email__SendGridApiKey` or `Email__BrevoApiKey`). `Email__From` and `Email__FromName` apply to
+both, and `Email__SandboxMode` (staging) only to SendGrid, since Brevo has none. With
+`Email__Required` on, as in production, the API will not start without the chosen provider's key.
+SendGrid's click and open tracking are off per email, so one-time links reach the reader as
+written. Brevo can only turn click tracking off in its account settings, which has to be done
+before switching to it. A failed
 send is retried with a growing wait, up to ten times. A sent email keeps its subject but loses its
 body, which held a one-time link.
 

@@ -24,6 +24,7 @@ internal sealed partial class HealthRedaction
         {
             configuration["GitHub:Token"],
             configuration["Email:SendGridApiKey"],
+            configuration["Email:BrevoApiKey"],
             configuration["Sentry:Dsn"],
             configuration["OTEL_EXPORTER_OTLP_HEADERS"],
             configuration[RunovaHealthEndpoint.TokenHashVariable],

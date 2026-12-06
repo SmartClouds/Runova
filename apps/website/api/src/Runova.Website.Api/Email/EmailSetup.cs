@@ -1,30 +1,57 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Runova.Website.Core.Email;
 using Runova.Website.Data;
 using Runova.Website.Data.Email;
 
 namespace Runova.Website.Api.Email;
 
+/// <summary>The service that sends the API's emails, chosen with <c>Email__Provider</c>.</summary>
+internal enum EmailProvider
+{
+    SendGrid,
+    Brevo,
+}
+
 /// <summary>
-/// SendGrid settings, from <c>Email__*</c>. With no API key the API keeps emails queued and logs
-/// that it can not send. The From address, or its domain, has to be verified in SendGrid.
+/// Email settings, from <c>Email__*</c>. <see cref="Provider"/> picks SendGrid or Brevo, and only
+/// that one's key is used. With no key for it the API keeps emails queued and logs that it can not
+/// send. The From address, or its domain, has to be verified with the provider.
 /// </summary>
 internal sealed class EmailOptions
 {
+    public EmailProvider Provider { get; set; } = EmailProvider.SendGrid;
+
     /// <summary>A SendGrid API key. Mail Send is the only permission it needs.</summary>
     public string? SendGridApiKey { get; set; }
+
+    /// <summary>A Brevo API key (Settings, SMTP and API, API keys).</summary>
+    public string? BrevoApiKey { get; set; }
 
     public string From { get; set; } = "no-reply@runovahq.com";
 
     public string FromName { get; set; } = "Runova";
 
-    /// <summary>SendGrid checks each email and answers as usual but delivers none. For staging.</summary>
+    /// <summary>SendGrid checks each email and answers as usual but delivers none. For staging. Brevo has no such mode.</summary>
     public bool SandboxMode { get; set; }
+
+    /// <summary>
+    /// The API refuses to start when the chosen provider has no key. Production sets it, so a
+    /// deploy that forgot the key stops and names it rather than taking sign-ups that never get
+    /// their verify email.
+    /// </summary>
+    public bool Required { get; set; }
+
+    /// <summary>The key of the chosen provider, or null.</summary>
+    public string? ActiveApiKey => Provider == EmailProvider.Brevo ? BrevoApiKey : SendGridApiKey;
+
+    /// <summary>The setting that holds the chosen provider's key, as an environment variable.</summary>
+    public string ActiveKeySetting => Provider == EmailProvider.Brevo ? "Email__BrevoApiKey" : "Email__SendGridApiKey";
 }
 
 /// <summary>One email on its way out.</summary>
-/// <remarks><paramref name="Kind"/> goes to SendGrid as a category, which splits its stats by kind of email.</remarks>
+/// <remarks><paramref name="Kind"/> goes to the provider as a category (SendGrid) or tag (Brevo), which splits its stats by kind of email.</remarks>
 internal sealed record OutgoingEmail(string To, string Kind, string Subject, string TextBody, string? HtmlBody);
 
 /// <summary>
@@ -33,7 +60,7 @@ internal sealed record OutgoingEmail(string To, string Kind, string Subject, str
 /// </summary>
 internal sealed class EmailNotConfiguredException(string message) : InvalidOperationException(message);
 
-/// <summary>Hands an email to SendGrid. Tests swap in a fake.</summary>
+/// <summary>Hands an email to SendGrid or Brevo. Tests swap in a fake.</summary>
 internal interface IEmailTransport
 {
     Task SendAsync(OutgoingEmail email, CancellationToken cancellationToken);
@@ -43,11 +70,27 @@ internal static class EmailSetup
 {
     public static IServiceCollection AddWebsiteEmail(this IServiceCollection services)
     {
-        services.AddOptions<EmailOptions>().BindConfiguration("Email");
-        services.AddHttpClient<IEmailTransport, SendGridEmailTransport>(SendGridEmailTransport.Configure);
+        services.AddOptions<EmailOptions>().BindConfiguration("Email").ValidateOnStart();
+        services.AddSingleton<IValidateOptions<EmailOptions>, RequiredEmailKey>();
+        services.AddHttpClient<SendGridEmailTransport>(SendGridEmailTransport.Configure);
+        services.AddHttpClient<BrevoEmailTransport>(BrevoEmailTransport.Configure);
+        services.AddTransient<IEmailTransport>(provider =>
+            provider.GetRequiredService<IOptions<EmailOptions>>().Value.Provider == EmailProvider.Brevo
+                ? provider.GetRequiredService<BrevoEmailTransport>()
+                : provider.GetRequiredService<SendGridEmailTransport>());
         services.AddScoped<EmailOutbox>();
         services.AddScoped<EmailOutboxJob>();
         return services;
+    }
+
+    /// <summary>With <see cref="EmailOptions.Required"/> on, the chosen provider's key has to be set.</summary>
+    private sealed class RequiredEmailKey : IValidateOptions<EmailOptions>
+    {
+        public ValidateOptionsResult Validate(string? name, EmailOptions options) =>
+            !options.Required || !string.IsNullOrWhiteSpace(options.ActiveApiKey)
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail(
+                    $"Email__Provider is {options.Provider} but {options.ActiveKeySetting} is not set, so no email could be sent. Set it, or pick the other provider.");
     }
 }
 

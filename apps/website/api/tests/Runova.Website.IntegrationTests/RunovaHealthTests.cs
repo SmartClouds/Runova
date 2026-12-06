@@ -280,7 +280,69 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal("Email__SandboxMode is on, so SendGrid delivers no email", email.GetProperty("output").GetString());
     }
 
+    [Fact]
+    public async Task With_Brevo_chosen_but_only_a_SendGrid_key_email_fails_and_names_the_Brevo_key()
+    {
+        var settings = SendGridKey();
+        settings["Email:Provider"] = "Brevo";
+        var factory = Factory(settings: settings);
+        await QueueEmailAsync(factory, attempts: 0);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("fail", email.GetProperty("status").GetString());
+        Assert.Equal("Email__BrevoApiKey is not set, so no email is sent (1 waiting)", email.GetProperty("output").GetString());
+        Assert.Contains("BREVO_API_KEY", email.GetProperty("runova").GetProperty("hint").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_Brevo_and_its_key_email_passes_without_a_SendGrid_key()
+    {
+        var factory = Factory(settings: BrevoKey());
+        await QueueEmailAsync(factory, attempts: 0);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("pass", email.GetProperty("status").GetString());
+        Assert.Equal(1, email.GetProperty("observedValue").GetInt32());
+    }
+
+    [Fact]
+    public async Task Sandbox_mode_means_nothing_under_Brevo()
+    {
+        var settings = BrevoKey();
+        settings["Email:SandboxMode"] = "true";
+        var factory = Factory(settings: settings);
+
+        using var report = await ReportAsync(await GetAsync(factory.CreateClient(), "Bearer " + _key));
+
+        Assert.Equal("pass", Single(report.RootElement.GetProperty("checks"), "email:outbox").GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Failing_Brevo_sends_warn_with_what_Brevo_said_and_without_its_key()
+    {
+        var factory = Factory(settings: BrevoKey());
+        await QueueEmailAsync(factory, attempts: 2, lastError: "HttpRequestException: Brevo answered 401: Key not found " + BrevoKey()["Email:BrevoApiKey"]);
+
+        var text = await (await GetAsync(factory.CreateClient(), "Bearer " + _key)).Content.ReadAsStringAsync(Cancel);
+        using var report = JsonDocument.Parse(text);
+
+        var email = Single(report.RootElement.GetProperty("checks"), "email:outbox");
+        Assert.Equal("warn", email.GetProperty("status").GetString());
+        Assert.Contains("Key not found", email.GetProperty("runova").GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(BrevoKey()["Email:BrevoApiKey"], text, StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, string> SendGridKey() => new() { ["Email:SendGridApiKey"] = "SG.health-test-key-0123456789" };
+
+    private static Dictionary<string, string> BrevoKey() => new()
+    {
+        ["Email:Provider"] = "Brevo",
+        ["Email:BrevoApiKey"] = "xkeysib-health-test-key-0123456789",
+    };
 
     private static async Task QueueEmailAsync(WebsiteApiFactory factory, int attempts, string? lastError = null)
     {
@@ -423,12 +485,14 @@ public sealed class RunovaHealthTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("the token ghp_configuredtoken leaked", "the token *** leaked")]
     [InlineData("the stored password Configured9Password showed up", "the stored password *** showed up")]
     [InlineData("SendGrid refused key SG.configured-sendgrid-key here", "SendGrid refused key *** here")]
+    [InlineData("Brevo refused key xkeysib-configured-brevo-key here", "Brevo refused key *** here")]
     public void Redaction_takes_secrets_out_of_error_text(string text, string redacted)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GitHub:Token"] = "ghp_configuredtoken",
             ["Email:SendGridApiKey"] = "SG.configured-sendgrid-key",
+            ["Email:BrevoApiKey"] = "xkeysib-configured-brevo-key",
             ["ConnectionStrings:Default"] = "Host=db;Username=runova;Password=Configured9Password",
         }).Build();
 

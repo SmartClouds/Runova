@@ -167,14 +167,29 @@ public sealed partial class ComposeTests
     }
 
     [Fact]
-    public void Production_will_not_start_without_a_SendGrid_key_and_really_delivers()
+    public void Production_will_not_start_without_the_chosen_email_providers_key_and_really_delivers()
     {
         // With an empty key the API took sign-ups but never sent a verify email, and nothing
-        // said so. A required variable makes Runova's deploy stop and name it instead.
+        // said so. EMAIL_PROVIDER picks SendGrid or Brevo, and Email__Required makes the API
+        // refuse to start without that provider's key, so the deploy stops and names it.
         var api = Services("docker-compose.production.yaml")["api"].Select(line => line.Trim()).ToList();
 
-        Assert.Contains("Email__SendGridApiKey: ${SENDGRID_API_KEY:?Set SENDGRID_API_KEY in the environment}", api);
+        Assert.Contains("Email__Provider: ${EMAIL_PROVIDER:-SendGrid}", api);
+        Assert.Contains("Email__SendGridApiKey: ${SENDGRID_API_KEY:-}", api);
+        Assert.Contains("Email__BrevoApiKey: ${BREVO_API_KEY:-}", api);
+        Assert.Contains("Email__Required: \"true\"", api);
         Assert.DoesNotContain(api, line => line.StartsWith("Email__SandboxMode", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Development_can_pick_the_email_provider_too()
+    {
+        var api = Services("compose.yaml")["api"].Select(line => line.Trim()).ToList();
+
+        Assert.Contains("Email__Provider: ${EMAIL_PROVIDER:-SendGrid}", api);
+        Assert.Contains("Email__SendGridApiKey: ${SENDGRID_API_KEY:-}", api);
+        Assert.Contains("Email__BrevoApiKey: ${BREVO_API_KEY:-}", api);
+        Assert.DoesNotContain(api, line => line.StartsWith("Email__Required", StringComparison.Ordinal));
     }
 
     // Only the file Runova deploys. The monitoring node's file is run by hand on any Docker host,
