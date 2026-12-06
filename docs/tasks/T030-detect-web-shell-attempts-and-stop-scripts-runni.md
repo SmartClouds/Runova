@@ -1,7 +1,7 @@
 ---
 id: T030
 title: Detect web shell attempts and stop scripts running in upload folders
-status: in-progress
+status: done
 specs:
   - docs/epics/110-attack-detection.md
   - docs/epics/126-attack-details.md
@@ -10,6 +10,7 @@ specs:
 priority: p1
 size: l
 started: 2026-12-05T10:21:09Z
+finished: 2026-12-06T14:11:49Z
 ---
 
 ## Goal
