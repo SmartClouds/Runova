@@ -41,8 +41,8 @@ public sealed class UsersTests : IDisposable
             .SelectMany(e => e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods
                 .Select(method => (Method: method, Path: e.RoutePattern.RawText!.Replace("{id:long}", "1", StringComparison.Ordinal))))
             .ToList();
-        // Eight for the users themselves, three for the plan an Admin gives one (E53).
-        Assert.Equal(11, routes.Count);
+        // Ten for the users themselves, three for the plan an Admin gives one (E53).
+        Assert.Equal(13, routes.Count);
         var editor = await TestUsers.SignedInClientAsync(_factory, await TestUsers.CreateAsync(_factory.Services));
 
         foreach (var (method, path) in routes)
@@ -380,6 +380,8 @@ public sealed class UsersTests : IDisposable
     [InlineData("POST", "/password-resets")]
     [InlineData("DELETE", "/two-factor")]
     [InlineData("POST", "/invitations")]
+    [InlineData("POST", "/email-verifications")]
+    [InlineData("POST", "/verification-emails")]
     public async Task A_change_to_an_unknown_user_answers_404(string method, string suffix)
     {
         var admin = await AdminClientAsync();

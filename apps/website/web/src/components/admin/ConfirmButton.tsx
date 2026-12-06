@@ -36,6 +36,11 @@ interface ConfirmButtonProps {
   shortLabel?: string;
   /** Tints the opening button red, for an action that destroys something. */
   danger?: boolean;
+  /**
+   * The main action on its card, which changes something but destroys nothing: the opening
+   * button is solid and the dialog's button is not red.
+   */
+  primary?: boolean;
 }
 
 /**
@@ -54,6 +59,7 @@ export function ConfirmButton({
   icon,
   shortLabel,
   danger = false,
+  primary = false,
 }: ConfirmButtonProps) {
   const rest =
     shortLabel && label.startsWith(shortLabel) ? label.slice(shortLabel.length).trim() : null;
@@ -63,7 +69,7 @@ export function ConfirmButton({
         <Button
           ref={triggerRef}
           type="button"
-          variant="outline"
+          variant={primary ? 'default' : 'outline'}
           size={size}
           aria-label={shortLabel && rest === null ? label : undefined}
           className={cn(
@@ -90,7 +96,7 @@ export function ConfirmButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            className={buttonVariants({ variant: 'destructive' })}
+            className={buttonVariants({ variant: primary ? 'default' : 'destructive' })}
             onClick={onConfirm}
           >
             {confirmLabel}

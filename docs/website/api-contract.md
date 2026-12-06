@@ -291,6 +291,8 @@ or a sign-in in the last 10 minutes.
 | POST | `/api/v1/users/{id}/password-resets` | Admin | none | 201 `SetupLinkDto`; 401; 403; 404 |
 | DELETE | `/api/v1/users/{id}/two-factor` | Admin | none | 204 (two-factor off, recovery codes gone); 401; 403; 404 |
 | POST | `/api/v1/users/{id}/invitations` | Admin | none | 201 `SetupLinkDto` (a new link; the old one stops working); 401; 403; 404; 409 already accepted |
+| POST | `/api/v1/users/{id}/email-verifications` | Admin | none | 200 `UserDto` with its `ETag` (email confirmed; the emailed link stops working); 401; 403; 404; 409 verified already or staff |
+| POST | `/api/v1/users/{id}/verification-emails` | Admin | none | 202 (a new verification email is queued; the old link stops working); 401; 403; 404; 409 verified already, staff or disabled |
 | POST | `/api/v1/password-setups` | Anonymous (with antiforgery) | `{ "token": string, "password": string }` | 204 (password set, email confirmed); 400 bad password; 404 unknown, used or expired token; 429 |
 
 `UserInvitedDto`: `{ "user": UserDto, "setupLink": SetupLinkDto }`. `SetupLinkDto`:
@@ -300,6 +302,11 @@ reaches a server log. It is 32 random bytes in base64url, stored only as its SHA
 and expires after 24 hours. Disabling a user ends their sessions. An Admin can not disable,
 demote or delete themselves if they are the last Admin (409), and no route ever removes the last
 Admin. An Editor gets 403 on every route in this table.
+
+`email-verifications` and `verification-emails` are for a Runova account (no staff role) whose
+email was never confirmed, when its verification email went missing. Confirming it lets the
+account sign in at once and keeps the unverified-account cleanup from deleting it; staff confirm
+their email by setting a password from their invitation link instead.
 
 `UserDto`:
 
@@ -1269,7 +1276,8 @@ neither (a provider only) must have signed in within the last 10 minutes. A fail
 `AuditEntryDto`: `{ "id": number, "at": time, "actorKind": "user" | "api-client" | "system",
 "actorId": number | null, "action": string, "targetType": string, "targetId": string,
 "ip": string | null }`. Actions are `<resource>.<verb>`: `user.invite`, `user.update`,
-`user.delete`, `user.password-reset`, `user.two-factor-reset`, `news.create`, `news.update`,
+`user.delete`, `user.password-reset`, `user.two-factor-reset`, `user.email-verify`,
+`user.verification-email`, `news.create`, `news.update`,
 `news.archive`, `news.publish`, `post.create`, `post.update`, `post.archive`, `post.publish`,
 `media.upload`, `media.delete`, `api-client.create`, `api-client.update`, `api-client.revoke`,
 `api-client.rotate`, `sign-in-settings.update`, `account-type.create`, `account-type.update`,

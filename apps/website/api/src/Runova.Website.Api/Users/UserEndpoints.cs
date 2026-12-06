@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Runova.Website.Api.Audit;
+using Runova.Website.Api.Email;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
 using Runova.Website.Api.Paging;
 using Runova.Website.Api.Problems;
 using Runova.Website.Core.Audit;
+using Runova.Website.Core.Email;
 using Runova.Website.Core.Identity;
 using Runova.Website.Core.Paging;
 using Runova.Website.Core.Problems;
@@ -55,6 +57,8 @@ internal static class UserEndpoints
         users.MapPost("/{id:long}/password-resets", ResetPasswordAsync);
         users.MapDelete("/{id:long}/two-factor", ResetTwoFactorAsync);
         users.MapPost("/{id:long}/invitations", InviteAgainAsync);
+        users.MapPost("/{id:long}/email-verifications", VerifyEmailAsync);
+        users.MapPost("/{id:long}/verification-emails", SendVerificationEmailAsync);
         return api;
     }
 
@@ -344,6 +348,80 @@ internal static class UserEndpoints
         audit.Add(AuditActions.UserInvite, AuditTargetTypes.User, user.Id, new { email = user.Email });
         await db.SaveChangesAsync();
         return TypedResults.Created((string?)null, link);
+    }
+
+    /// <summary>
+    /// Confirms a Runova account's email for someone whose verification email never came, so they
+    /// can sign in. The link already sent stops working, so it can not sign anyone in later.
+    /// </summary>
+    private static async Task<Results<Ok<UserDto>, ProblemHttpResult>> VerifyEmailAsync(
+        long id, UserManager<AppUser> users, AppDbContext db, SetupLinks links, AuditLog audit, TimeProvider time, HttpResponse response)
+    {
+        if (await FindAsync(users, id) is not { } user)
+        {
+            return NotFound();
+        }
+
+        if (await NotAnUnverifiedAccountAsync(users, user) is { } refused)
+        {
+            return refused;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        user.EmailConfirmed = true;
+        Succeeded(await users.UpdateAsync(user));
+        await links.RevokeAsync(user, SetupLinkPurposes.EmailVerification);
+        audit.Add(AuditActions.UserEmailVerify, AuditTargetTypes.User, user.Id, new { email = user.Email });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        Versions.SetETag(response, user.Version);
+        return TypedResults.Ok(UserViews.ToDto(user, [], time));
+    }
+
+    /// <summary>Emails a Runova account a new verification link; the one sent before stops working.</summary>
+    private static async Task<Results<Accepted, ProblemHttpResult>> SendVerificationEmailAsync(
+        long id, UserManager<AppUser> users, AppDbContext db, SetupLinks links, EmailOutbox outbox, AuditLog audit)
+    {
+        if (await FindAsync(users, id) is not { } user)
+        {
+            return NotFound();
+        }
+
+        if (await NotAnUnverifiedAccountAsync(users, user) is { } refused)
+        {
+            return refused;
+        }
+
+        if (user.DisabledAt is not null)
+        {
+            return ApiProblems.Of(ProblemTypes.Conflict, "This account is disabled. Enable it before sending a verification email.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var link = await links.IssueAsync(user, SetupLinkPurposes.EmailVerification);
+        outbox.Add(user.Email!, EmailTemplates.VerifyEmail(user.DisplayName, link.Url));
+        audit.Add(AuditActions.UserVerificationEmail, AuditTargetTypes.User, user.Id, new { email = user.Email });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        outbox.SendSoon();
+        return TypedResults.Accepted((string?)null);
+    }
+
+    /// <summary>
+    /// Why an Admin can not verify this user's email or send them a link, or null when they can.
+    /// Staff confirm theirs by setting a password from their invitation.
+    /// </summary>
+    private static async Task<ProblemHttpResult?> NotAnUnverifiedAccountAsync(UserManager<AppUser> users, AppUser user)
+    {
+        if (user.EmailConfirmed)
+        {
+            return ApiProblems.Of(ProblemTypes.Conflict, "This email is verified already.");
+        }
+
+        return (await users.GetRolesAsync(user)).Count > 0
+            ? ApiProblems.Of(ProblemTypes.Conflict, "Staff confirm their email by setting a password from their invitation link. Send a new invitation instead.")
+            : null;
     }
 
     /// <summary>Reads the merge patch, naming every field that is not valid or not allowed.</summary>

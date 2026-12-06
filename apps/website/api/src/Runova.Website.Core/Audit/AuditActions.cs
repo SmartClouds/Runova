@@ -8,6 +8,8 @@ public static class AuditActions
     public const string UserDelete = "user.delete";
     public const string UserPasswordReset = "user.password-reset";
     public const string UserTwoFactorReset = "user.two-factor-reset";
+    public const string UserEmailVerify = "user.email-verify";
+    public const string UserVerificationEmail = "user.verification-email";
     public const string NewsCreate = "news.create";
     public const string NewsUpdate = "news.update";
     public const string NewsArchive = "news.archive";
@@ -39,7 +41,7 @@ public static class AuditActions
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
-        UserInvite, UserUpdate, UserDelete, UserPasswordReset, UserTwoFactorReset,
+        UserInvite, UserUpdate, UserDelete, UserPasswordReset, UserTwoFactorReset, UserEmailVerify, UserVerificationEmail,
         NewsCreate, NewsUpdate, NewsArchive, NewsPublish,
         PostCreate, PostUpdate, PostArchive, PostPublish,
         MediaUpload, MediaDelete,

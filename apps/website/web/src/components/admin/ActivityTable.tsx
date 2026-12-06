@@ -22,6 +22,8 @@ const ACTION_LABELS: Record<string, string> = {
   'user.delete': 'Deleted a user',
   'user.password-reset': 'Reset a password',
   'user.two-factor-reset': 'Reset two-factor',
+  'user.email-verify': 'Verified an email',
+  'user.verification-email': 'Sent a verification email',
   'news.create': 'Wrote a news item',
   'news.update': 'Edited a news item',
   'news.archive': 'Archived a news item',

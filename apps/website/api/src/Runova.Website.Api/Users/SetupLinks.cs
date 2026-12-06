@@ -54,6 +54,10 @@ internal sealed class SetupLinks(AppDbContext db, TimeProvider time, IConfigurat
         return db.SetupLinks.SingleOrDefaultAsync(l => l.TokenHash == hash && l.ExpiresAt > now && allowed.Contains(l.Purpose));
     }
 
+    /// <summary>Deletes the user's links of one purpose, so none of them works any more.</summary>
+    public Task RevokeAsync(AppUser user, string purpose) =>
+        db.SetupLinks.Where(l => l.UserId == user.Id && l.Purpose == purpose).ExecuteDeleteAsync();
+
     /// <summary>Deletes a link; false when another request used it first.</summary>
     public async Task<bool> UseAsync(SetupLink link) =>
         await db.SetupLinks.Where(l => l.Id == link.Id).ExecuteDeleteAsync() == 1;

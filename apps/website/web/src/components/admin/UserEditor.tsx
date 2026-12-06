@@ -1,4 +1,4 @@
-import { KeyRound, Link2, ShieldOff, UserCheck, UserX } from 'lucide-react';
+import { CircleCheck, KeyRound, Link2, ShieldOff, UserCheck, UserX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import {
   userStatus,
 } from '@/lib/admin/users';
 import { ConfirmButton } from './ConfirmButton';
+import { EmailVerificationPanel } from './EmailVerificationPanel';
 import { ErrorSummary } from './ErrorSummary';
 import { Field } from './Field';
 import { RoleField } from './RoleField';
@@ -41,6 +42,8 @@ export default function UserEditor({ id }: { id: number }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [link, setLink] = useState<{ kind: LinkKind; link: SetupLink } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
 
@@ -59,6 +62,7 @@ export default function UserEditor({ id }: { id: number }) {
     setProblem(next);
     setErrors(next.errors);
     setMessage(null);
+    setNotice(null);
   };
 
   const load = useCallback(async () => {
@@ -117,6 +121,35 @@ export default function UserEditor({ id }: { id: number }) {
       setLink({ kind, link: response.value });
     });
 
+  const verifyEmail = () =>
+    once(async (current) => {
+      const response = await apiRequest<StaffUser>(`/users/${current.id}/email-verifications`, {
+        method: 'POST',
+      });
+      if (!response.ok) return fail(response.problem);
+      show(response.value);
+      setProblem(null);
+      setErrors({});
+      setNotice(`The email is verified. ${response.value.displayName} can sign in now.`);
+    });
+
+  const resendVerification = () =>
+    once(async (current) => {
+      setSending(true);
+      try {
+        const response = await apiRequest(`/users/${current.id}/verification-emails`, {
+          method: 'POST',
+        });
+        if (!response.ok) return fail(response.problem);
+        setProblem(null);
+        setNotice(
+          `A new verification email is on its way to ${current.email}. The link in the earlier one no longer works.`,
+        );
+      } finally {
+        setSending(false);
+      }
+    });
+
   const status = user ? userStatus(user) : null;
   const staff = user ? isStaffUser(user) : false;
 
@@ -142,6 +175,23 @@ export default function UserEditor({ id }: { id: number }) {
       {loading && <p className="text-muted-foreground">Loading.</p>}
       {user && status && (
         <>
+          {notice && (
+            <p
+              role="status"
+              className="flex items-start gap-2.5 rounded-inner border border-success/30 bg-success/8 p-3 text-sm"
+            >
+              <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+              {notice}
+            </p>
+          )}
+          {!staff && !user.emailConfirmed && (
+            <EmailVerificationPanel
+              user={user}
+              sending={sending}
+              onVerify={() => void verifyEmail()}
+              onResend={() => void resendVerification()}
+            />
+          )}
           <form
             noValidate
             className="grid gap-6"

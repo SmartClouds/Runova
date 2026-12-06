@@ -385,6 +385,110 @@ describe('UserEditor', () => {
   });
 });
 
+describe('UserEditor email verification', () => {
+  const unverified = { ...account, emailConfirmed: false };
+  const verified = { ...account, emailConfirmed: true, version: '78' };
+  const panel = () => screen.findByRole('region', { name: 'Email not verified' });
+
+  it('explains what an unverified account can not do, and when it goes', async () => {
+    fakeFetch({ 'GET /api/v1/users/12': json(unverified, etag('77')) });
+    render(<UserEditor id={12} />);
+
+    const region = await panel();
+    expect(region).toHaveTextContent('ada@example.com');
+    expect(region).toHaveTextContent(/can not sign in/);
+    expect(region).toHaveTextContent(/deleted a week after they signed up/);
+    expect(within(region).getByRole('button', { name: 'Verify email' })).toBeVisible();
+    expect(within(region).getByRole('button', { name: 'Resend verification email' })).toBeVisible();
+  });
+
+  it('verifies the email only after a confirmation, then shows the account as active', async () => {
+    const api = fakeFetch({
+      'GET /api/v1/users/12': json(unverified, etag('77')),
+      'POST /api/v1/users/12/email-verifications': json(verified, etag('78')),
+    });
+    const user = userEvent.setup();
+    render(<UserEditor id={12} />);
+
+    await user.click(within(await panel()).getByRole('button', { name: 'Verify email' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Verify ada@example.com?' });
+    expect(confirm).toHaveTextContent(/belongs to Ada Account/);
+    expect(api.calls('POST /api/v1/users/12/email-verifications')).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: 'Verify email' }));
+
+    expect(
+      await screen.findByText('The email is verified. Ada Account can sign in now.'),
+    ).toBeVisible();
+    expect(api.calls('POST /api/v1/users/12/email-verifications')).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Email not verified' })).toBeNull();
+    const details = screen.getByRole('region', { name: 'Account' });
+    expect(within(details).getByText('Active')).toBeVisible();
+  });
+
+  it('resends the verification email and says where it went', async () => {
+    const api = fakeFetch({
+      'GET /api/v1/users/12': json(unverified, etag('77')),
+      'POST /api/v1/users/12/verification-emails': new Response(null, { status: 202 }),
+    });
+    const user = userEvent.setup();
+    render(<UserEditor id={12} />);
+
+    await user.click(
+      within(await panel()).getByRole('button', { name: 'Resend verification email' }),
+    );
+
+    const sent = await screen.findByText(
+      'A new verification email is on its way to ada@example.com. The link in the earlier one no longer works.',
+    );
+    expect(sent).toBeVisible();
+    expect(api.calls('POST /api/v1/users/12/verification-emails')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Email not verified' })).toBeVisible();
+  });
+
+  it('shows the refusal from the API', async () => {
+    fakeFetch({
+      'GET /api/v1/users/12': json(unverified, etag('77')),
+      'POST /api/v1/users/12/verification-emails': problem(409, 'conflict', {
+        detail: 'This email is verified already.',
+      }),
+    });
+    const user = userEvent.setup();
+    render(<UserEditor id={12} />);
+
+    await user.click(
+      within(await panel()).getByRole('button', { name: 'Resend verification email' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email is verified already.');
+  });
+
+  it('sends a disabled account no email, but still lets it be verified', async () => {
+    fakeFetch({ 'GET /api/v1/users/12': json({ ...unverified, disabled: true }, etag('77')) });
+    render(<UserEditor id={12} />);
+
+    const region = await panel();
+    expect(within(region).queryByRole('button', { name: 'Resend verification email' })).toBeNull();
+    expect(region).toHaveTextContent('Enable the account to send it a verification email.');
+    expect(within(region).getByRole('button', { name: 'Verify email' })).toBeVisible();
+  });
+
+  it('is not offered to a verified account or to invited staff', async () => {
+    fakeFetch({
+      'GET /api/v1/users/12': json(account, etag('77')),
+      'GET /api/v1/users/8': json(invited, etag('1234')),
+    });
+    const { unmount } = render(<UserEditor id={12} />);
+    await screen.findByRole('region', { name: 'Account' });
+    expect(screen.queryByRole('region', { name: 'Email not verified' })).toBeNull();
+    unmount();
+
+    render(<UserEditor id={8} />);
+    await screen.findByRole('region', { name: 'Account' });
+    expect(screen.queryByRole('region', { name: 'Email not verified' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New invitation link' })).toBeVisible();
+  });
+});
+
 describe('SetPasswordForm', () => {
   const TOKEN = 'dG9rZW4tZm9yLXRlc3RzLW9ubHktMzItYnl0ZXMtbG9uZw';
 
