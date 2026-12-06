@@ -78,6 +78,28 @@ internal static class DockerCli
         return result.Output;
     }
 
+    /// <summary>
+    /// Makes sure the image is on this machine. One that is already there is used as it is, with
+    /// no trip to its registry, so a runner that has run these tests before needs no network.
+    /// A missing one is pulled, with three tries, since registry pulls fail now and then on a slow
+    /// network (a TLS handshake timeout from gcr.io failed a whole nightly run).
+    /// </summary>
+    public static async Task EnsureImageAsync(string image, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var present = await RunAsync(["image", "inspect", "--format", "{{.Id}}", image], TimeSpan.FromMinutes(1), cancellationToken);
+        for (var attempt = 1; !present.Succeeded; attempt++)
+        {
+            var pulled = await RunAsync(["pull", "-q", image], timeout, cancellationToken);
+            if (pulled.Succeeded)
+            {
+                return;
+            }
+
+            Assert.True(attempt < 3, $"docker pull {image} failed three times: {pulled.Describe()}");
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+        }
+    }
+
     private static string? Probe()
     {
         try

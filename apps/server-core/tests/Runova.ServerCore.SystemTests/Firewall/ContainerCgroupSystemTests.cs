@@ -32,7 +32,7 @@ public sealed class ContainerCgroupSystemTests
     public async Task A_program_in_a_container_is_tied_to_that_container(string network)
     {
         DockerCli.RequireAvailable();
-        await DockerCli.CheckedAsync(["pull", "-q", Alpine], TimeSpan.FromMinutes(5), Cancel);
+        await DockerCli.EnsureImageAsync(Alpine, TimeSpan.FromMinutes(5), Cancel);
         var name = $"runova-cgroup-{Guid.NewGuid():N}"[..26];
         try
         {
@@ -54,7 +54,7 @@ public sealed class ContainerCgroupSystemTests
     public async Task The_hosts_own_programs_belong_to_no_container()
     {
         DockerCli.RequireAvailable();
-        await DockerCli.CheckedAsync(["pull", "-q", Alpine], TimeSpan.FromMinutes(5), Cancel);
+        await DockerCli.EnsureImageAsync(Alpine, TimeSpan.FromMinutes(5), Cancel);
 
         var cgroup = await HostFileAsync("/proc/1/cgroup");
 

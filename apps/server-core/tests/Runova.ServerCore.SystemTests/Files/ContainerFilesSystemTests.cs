@@ -74,7 +74,7 @@ public sealed class FilesDocker : IAsyncLifetime
         var none = CancellationToken.None;
         foreach (var image in new[] { Alpine, Debian, Distroless, $"busybox@{VolumeHelpers.Digest}" })
         {
-            await DockerCli.CheckedAsync(["pull", "-q", image], minute, none);
+            await DockerCli.EnsureImageAsync(image, minute, none);
         }
 
         await DockerCli.CheckedAsync(["run", "-d", "--name", AlpineName, Alpine, "sleep", "100000"], minute, none);
