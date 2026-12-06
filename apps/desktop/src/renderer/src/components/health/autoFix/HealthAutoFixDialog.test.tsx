@@ -209,6 +209,30 @@ describe('HealthAutoFixDialog', () => {
     await waitFor(() => expect(location()).toBe('/deploy?server=srv-1&view=apps&app=stack-1'));
   });
 
+  it('explains each command mode and warns about the password only for auto-run', async () => {
+    const { user } = renderDialog({ appLink: APP });
+    const view = await dialog();
+    await user.click(within(view).getByRole('radio', { name: 'Deploy AI' }));
+
+    const group = within(view).getByRole('radiogroup', { name: 'Commands on the server' });
+    expect(within(group).getByRole('radio', { name: 'Keep as it is' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(
+      within(group).getByRole('radio', { name: 'Approve every command' }),
+    ).toHaveAccessibleDescription(/Nothing runs until you click Run/);
+    expect(within(view).queryByText(/may ask for your password/)).toBeNull();
+
+    await user.click(within(group).getByRole('radio', { name: 'Auto-run diagnostics' }));
+
+    expect(within(group).getByRole('radio', { name: 'Auto-run diagnostics' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(within(view).getByText(/may ask for your password/)).toBeVisible();
+  });
+
   it('starts a new Deploy AI chat and keeps the command mode unless asked', async () => {
     useDeployAssistantStore.setState({
       runs: {

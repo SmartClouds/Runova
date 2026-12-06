@@ -16,7 +16,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EffortPicker } from '@/components/cli/RunSettingsFields';
 import { cliOptionIcon } from '@/components/cliLogos';
-import { Copy, Robot, Run, TerminalSquare, Wand2 } from '@/components/icons';
+import { Copy, Lock, Pin, Robot, Run, Shield, TerminalSquare, Wand2 } from '@/components/icons';
 import {
   FOOTER_HAIRLINE,
   Notice,
@@ -74,13 +74,111 @@ const SETTINGS_PROVIDER = '__settings__';
 /** Picker value for "keep the command mode the server has now". */
 const KEEP_MODE = 'keep';
 
-const COMMAND_MODES: ReadonlyArray<{ value: AssistantMode | typeof KEEP_MODE; label: string }> = [
-  { value: KEEP_MODE, label: 'Keep as it is' },
-  { value: 'approveEveryCommand', label: 'Approve every command' },
-  { value: 'autoRunDiagnostics', label: 'Auto-run diagnostics' },
+type CommandMode = AssistantMode | typeof KEEP_MODE;
+
+const COMMAND_MODES: ReadonlyArray<{
+  value: CommandMode;
+  label: string;
+  detail: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    value: KEEP_MODE,
+    label: 'Keep as it is',
+    detail: 'Use whatever mode the server has now.',
+    icon: Pin,
+  },
+  {
+    value: 'approveEveryCommand',
+    label: 'Approve every command',
+    detail: 'Nothing runs until you click Run on it.',
+    icon: Lock,
+  },
+  {
+    value: 'autoRunDiagnostics',
+    label: 'Auto-run diagnostics',
+    detail: 'Read-only checks like docker ps run on their own. The rest waits for you.',
+    icon: Shield,
+  },
 ];
 
-/** A row of mutually exclusive choices, drawn like the other segmented controls. */
+/**
+ * The command modes as a stacked list, one row each with what it means, since the choice decides
+ * what the AI may run as root without asking.
+ */
+function CommandModePicker({
+  value,
+  onChange,
+}: {
+  value: CommandMode;
+  onChange: (value: CommandMode) => void;
+}): React.JSX.Element {
+  const id = useId();
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Commands on the server"
+      className="divide-y divide-foreground/[0.06] overflow-hidden rounded-lg bg-background/40 ring-1 ring-inset ring-foreground/[0.08]"
+    >
+      {COMMAND_MODES.map((option) => {
+        const checked = option.value === value;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            aria-label={option.label}
+            aria-describedby={`${id}-${option.value}`}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              checked ? 'bg-primary/[0.08]' : 'hover:bg-foreground/[0.04]',
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ring-1 ring-inset transition-colors',
+                checked ? 'bg-primary ring-primary' : 'ring-foreground/25',
+              )}
+            >
+              {checked ? <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> : null}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span
+                className={cn(
+                  'flex items-center gap-1.5 text-xs font-medium',
+                  checked ? 'text-foreground' : 'text-foreground/85',
+                )}
+              >
+                {option.label}
+                <Icon
+                  className={cn(
+                    'h-3 w-3 shrink-0',
+                    checked ? 'text-primary' : 'text-muted-foreground/60',
+                  )}
+                />
+              </span>
+              <span
+                id={`${id}-${option.value}`}
+                className="text-[11px] leading-snug text-muted-foreground"
+              >
+                {option.detail}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A row of mutually exclusive choices, drawn like the other segmented controls. The options share
+ * the width evenly on one line, so a long label never pushes one onto a row of its own.
+ */
 function Choices<T extends string>({
   label,
   value,
@@ -96,7 +194,7 @@ function Choices<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="flex flex-wrap gap-0.5 rounded-full bg-foreground/8 p-0.5"
+      className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-foreground/8 p-0.5"
     >
       {options.map((option) => (
         <button
@@ -106,12 +204,13 @@ function Choices<T extends string>({
           aria-checked={option.value === value}
           disabled={option.disabled}
           onClick={() => onChange(option.value)}
+          title={option.label}
           className={cn(
             segmentClass(option.value === value),
-            'h-7 flex-1 whitespace-nowrap px-2.5 disabled:cursor-not-allowed disabled:opacity-50',
+            'h-7 min-w-0 px-1.5 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
           )}
         >
-          {option.label}
+          <span className="truncate">{option.label}</span>
         </button>
       ))}
     </div>
@@ -245,7 +344,7 @@ function AutoFixBody({
       : aiModel
         ? (defaultEffortFor(aiModel) ?? null)
         : null;
-  const [commandMode, setCommandMode] = useState<AssistantMode | typeof KEEP_MODE>(KEEP_MODE);
+  const [commandMode, setCommandMode] = useState<CommandMode>(KEEP_MODE);
   const [allowEdits, setAllowEdits] = useState(lastAccess?.allowEdits ?? false);
 
   function copyPrompt(): void {
@@ -514,14 +613,16 @@ function AutoFixBody({
               ) : null}
               <Field
                 label="Commands on the server"
-                hint="Changing it may ask for your password when the drawer opens."
+                hint={
+                  commandMode === 'autoRunDiagnostics' ? (
+                    <span className="flex items-center gap-1">
+                      <Lock className="h-2.5 w-2.5 shrink-0" />
+                      Turning it on may ask for your password when the drawer opens.
+                    </span>
+                  ) : undefined
+                }
               >
-                <Choices
-                  label="Commands on the server"
-                  value={commandMode}
-                  onChange={setCommandMode}
-                  options={COMMAND_MODES}
-                />
+                <CommandModePicker value={commandMode} onChange={setCommandMode} />
               </Field>
               {aiCli ? (
                 <Field label="Project code" hint={project ? `In ${project.name}.` : undefined}>
