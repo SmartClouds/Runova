@@ -13,9 +13,10 @@ import type {
   CloudflareZone,
 } from '@shared/cloudflareTypes';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Spinner } from '@/components/icons';
+import { ArrowRight, Check, CircleAlert, Clock, Cloud, Globe, Spinner } from '@/components/icons';
+import { Chip, FOOTER_HAIRLINE, SECTION_HEADING, SECTION_WELL } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import {
@@ -27,12 +28,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cloudflareFailureText } from '@/lib/cloudflare/feedback';
 import { relativeName, ttlLabel } from '@/lib/cloudflare/labels';
 import { queryKeys } from '@/lib/queryKeys';
-import { Field } from './fields';
+import { cn } from '@/lib/utils';
+import { Field, SegmentedChoice } from './fields';
 
 interface Draft {
   type: CloudflareRecordType;
@@ -52,6 +55,30 @@ interface Draft {
 }
 
 const TTL_OPTIONS = TTL_CHOICES.map((ttl) => ({ value: String(ttl), label: ttlLabel(ttl) }));
+
+const TYPE_OPTIONS = CLOUDFLARE_RECORD_TYPES.map((type) => ({ value: type, label: type }));
+
+/** What each type is for, shown under the picker so the choice does not need a DNS manual. */
+const TYPE_HINT: Record<CloudflareRecordType, string> = {
+  A: 'Points the name at an IPv4 address.',
+  AAAA: 'Points the name at an IPv6 address.',
+  CNAME: 'Makes the name an alias of another hostname.',
+  TXT: 'Holds text, like an SPF policy or a site verification code.',
+  MX: "Sends the name's email to a mail server.",
+  CAA: 'Says which certificate authorities may issue certificates for the name.',
+  SRV: 'Points a service, like SIP, at a host and port.',
+};
+
+/** What the preview calls the part of the record that is still missing. */
+const MISSING_NOUN: Record<CloudflareRecordType, string> = {
+  A: 'IPv4 address',
+  AAAA: 'IPv6 address',
+  CNAME: 'target',
+  TXT: 'content',
+  MX: 'mail server',
+  CAA: 'value',
+  SRV: 'target',
+};
 
 const CONTENT_LABEL: Partial<Record<CloudflareRecordType, string>> = {
   A: 'IPv4 address',
@@ -107,6 +134,27 @@ function draftOf(record: CloudflareDnsRecord, zoneName: string): Draft {
     srvTarget: record.srv?.target ?? '',
     comment: record.comment ?? '',
   };
+}
+
+/** The record's data as the DNS records list writes it, or nothing while its main field is empty. */
+function previewContent(draft: Draft): string {
+  switch (draft.type) {
+    case 'MX':
+      return draft.content.trim() && `${draft.priority} ${draft.content.trim()}`;
+    case 'CAA':
+      return (
+        draft.caaValue.trim() && `${draft.caaFlags} ${draft.caaTag} "${draft.caaValue.trim()}"`
+      );
+    case 'SRV':
+      return (
+        draft.srvTarget.trim() &&
+        `${draft.srvPriority} ${draft.srvWeight} ${draft.srvPort || '?'} ${draft.srvTarget.trim()}`
+      );
+    case 'TXT':
+      return draft.content;
+    default:
+      return draft.content.trim();
+  }
 }
 
 /** The record the form describes, or what is wrong with it. */
@@ -196,6 +244,7 @@ export function RecordDialog({
   );
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -248,53 +297,94 @@ export function RecordDialog({
       />
     </Field>
   );
+  const contentField = (
+    <Field label={CONTENT_LABEL[draft.type] ?? 'Content'} htmlFor={field('content')}>
+      <Input
+        id={field('content')}
+        value={draft.content}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={CONTENT_PLACEHOLDER[draft.type]}
+        className="font-mono"
+        onChange={(event) => update({ content: event.target.value })}
+      />
+    </Field>
+  );
+  const ttl = proxied ? 1 : draft.ttl;
+  const shownContent = previewContent(draft);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent
+        className="max-w-xl"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          nameRef.current?.focus();
+        }}
+      >
+        {/* The content is a header, body and footer grid. Spanning all three rows keeps the
+            empty rows' gaps from leaving a blank strip under the buttons. */}
         <form
           onSubmit={(event) => void save(event)}
-          className="flex max-h-[calc(85vh-3rem)] min-h-0 flex-col gap-4"
+          className="row-span-3 flex max-h-[calc(85vh-3rem)] min-h-0 flex-col gap-5"
         >
-          <DialogHeader>
-            <DialogTitle>
-              {record ? `Edit the ${record.type} record` : 'Add a DNS record'}
-            </DialogTitle>
-            <DialogDescription>
-              Changes reach Cloudflare as soon as you save. Most resolvers see them within minutes.
-            </DialogDescription>
+          <DialogHeader className="flex-row items-start gap-3 pr-8">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+              <Globe className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <DialogTitle>
+                {record ? `Edit the ${record.type} record` : 'Add a DNS record'}
+              </DialogTitle>
+              <DialogDescription>
+                Changes reach Cloudflare as soon as you save. Most resolvers see them within
+                minutes.
+              </DialogDescription>
+            </div>
           </DialogHeader>
-          <div className="-mx-1 min-h-0 space-y-4 overflow-y-auto px-1">
-            <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <Field label="Type" htmlFor={field('type')}>
-                <Combobox
-                  id={field('type')}
-                  searchable={false}
-                  options={CLOUDFLARE_RECORD_TYPES.map((type) => ({ value: type, label: type }))}
-                  value={draft.type}
-                  disabled={Boolean(record)}
-                  onChange={(type) => update({ type: type as CloudflareRecordType, content: '' })}
-                />
-              </Field>
+
+          {/* The padding keeps a focused field's ring inside the scroller, which clips sideways
+              too; the negative margin gives the fields their width back. */}
+          <div className="-mx-1 min-h-0 space-y-4 overflow-y-auto px-1 py-0.5">
+            <div className="space-y-2">
+              <Label id={field('typeLabel')}>Type</Label>
+              <SegmentedChoice
+                labelledBy={field('typeLabel')}
+                layoutId={field('typePill')}
+                options={TYPE_OPTIONS}
+                value={draft.type}
+                disabled={Boolean(record)}
+                fill
+                onChange={(type) => update({ type, content: '' })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {record
+                  ? `${TYPE_HINT[draft.type]} The type of a saved record stays as it is.`
+                  : TYPE_HINT[draft.type]}
+              </p>
+            </div>
+
+            <div className={cn('grid gap-3', proxiable && 'sm:grid-cols-2')}>
               <Field
                 label="Name"
                 htmlFor={field('name')}
                 hint={
                   <>
-                    Saved as{' '}
-                    <span className="font-mono">{fullName ?? 'a name DNS cannot hold'}</span>. Use @
-                    for {zone.name} itself.
+                    Use <span className="font-mono">@</span> for {zone.name} itself.
                   </>
                 }
               >
                 <Input
+                  ref={nameRef}
                   id={field('name')}
                   value={draft.name}
                   autoComplete="off"
                   spellCheck={false}
+                  className="font-mono"
                   onChange={(event) => update({ name: event.target.value })}
                 />
               </Field>
+              {proxiable && contentField}
             </div>
 
             {draft.type === 'TXT' && (
@@ -310,20 +400,12 @@ export function RecordDialog({
                 />
               </Field>
             )}
-            {(proxiable || draft.type === 'MX') && (
-              <Field label={CONTENT_LABEL[draft.type] ?? 'Content'} htmlFor={field('content')}>
-                <Input
-                  id={field('content')}
-                  value={draft.content}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={CONTENT_PLACEHOLDER[draft.type]}
-                  className="font-mono"
-                  onChange={(event) => update({ content: event.target.value })}
-                />
-              </Field>
+            {draft.type === 'MX' && (
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                {contentField}
+                {numberField('priority', 'Priority')}
+              </div>
             )}
-            {draft.type === 'MX' && numberField('priority', 'Priority')}
             {draft.type === 'CAA' && (
               <div className="grid gap-3 sm:grid-cols-[6rem_9rem_minmax(0,1fr)]">
                 {numberField('caaFlags', 'Flags')}
@@ -368,16 +450,19 @@ export function RecordDialog({
               </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={cn(SECTION_WELL, 'p-0')}>
               {proxiable && (
-                <div className="flex items-center justify-between gap-3 rounded-xl bg-foreground/[0.03] px-3 py-2 ring-1 ring-inset ring-foreground/[0.08]">
-                  <div className="min-w-0">
+                <div className="flex items-center gap-3 px-3 py-2.5">
+                  <RowIcon active={proxied}>
+                    <Cloud className="h-3.5 w-3.5" />
+                  </RowIcon>
+                  <div className="min-w-0 flex-1">
                     <p id={field('proxyLabel')} className="text-sm font-medium">
                       Proxy through Cloudflare
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {proxied
-                        ? 'Proxied: visitors reach Cloudflare first.'
+                        ? 'Visitors reach Cloudflare first, which hides the address and caches.'
                         : 'DNS only: visitors reach the server directly.'}
                     </p>
                   </div>
@@ -388,51 +473,138 @@ export function RecordDialog({
                   />
                 </div>
               )}
-              <Field
-                label="TTL"
-                htmlFor={field('ttl')}
-                hint={proxied ? 'Proxied records always use Auto.' : undefined}
+              <div
+                className={cn('flex items-center gap-3 px-3 py-2.5', proxiable && FOOTER_HAIRLINE)}
               >
+                <RowIcon active={false}>
+                  <Clock className="h-3.5 w-3.5" />
+                </RowIcon>
+                <div className="min-w-0 flex-1">
+                  <label htmlFor={field('ttl')} className="text-sm font-medium">
+                    TTL
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    {proxied
+                      ? 'Proxied records always use Auto.'
+                      : 'How long resolvers may keep the answer.'}
+                  </p>
+                </div>
                 <Combobox
                   id={field('ttl')}
                   searchable={false}
                   options={TTL_OPTIONS}
-                  value={String(proxied ? 1 : draft.ttl)}
+                  value={String(ttl)}
                   disabled={proxied}
-                  onChange={(ttl) => update({ ttl: Number(ttl) })}
+                  className="w-32 shrink-0"
+                  onChange={(next) => update({ ttl: Number(next) })}
                 />
-              </Field>
+              </div>
             </div>
 
-            <Field
-              label="Comment"
-              htmlFor={field('comment')}
-              hint="Only you see it; DNS ignores it."
-            >
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <Label htmlFor={field('comment')}>Comment</Label>
+                <span className="text-xs text-muted-foreground">Optional</span>
+              </div>
               <Input
                 id={field('comment')}
                 value={draft.comment}
                 maxLength={500}
+                placeholder="Only you see it; DNS ignores it."
                 onChange={(event) => update({ comment: event.target.value })}
               />
-            </Field>
+            </div>
 
-            {problem && (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
+            <section
+              aria-labelledby={field('previewLabel')}
+              className={cn(SECTION_WELL, 'space-y-2.5')}
+            >
+              <p id={field('previewLabel')} className={SECTION_HEADING}>
+                Preview
               </p>
-            )}
+              <div className="flex items-start gap-3">
+                <span className="flex h-6 min-w-11 shrink-0 items-center justify-center rounded-md bg-primary/12 px-1.5 font-mono text-[11px] font-semibold text-primary">
+                  {draft.type}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate font-mono text-[13px] leading-6">
+                    {fullName ?? (
+                      <span className="font-sans text-destructive">a name DNS cannot hold</span>
+                    )}
+                  </p>
+                  <p className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                    <ArrowRight className="h-3 w-3 shrink-0 opacity-60" />
+                    {shownContent ? (
+                      <span className="truncate text-foreground/80">{shownContent}</span>
+                    ) : (
+                      <span className="truncate font-sans italic">
+                        No {MISSING_NOUN[draft.type]} yet
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                  {proxiable && (
+                    <Chip tone={proxied ? 'warning' : 'neutral'}>
+                      <Cloud />
+                      {proxied ? 'Proxied' : 'DNS only'}
+                    </Chip>
+                  )}
+                  <Chip>
+                    <Clock />
+                    {ttlLabel(ttl)}
+                  </Chip>
+                </div>
+              </div>
+            </section>
           </div>
+
+          {/* Outside the scroller, so the reason a save was refused is never scrolled away. */}
+          {problem && (
+            <p
+              role="alert"
+              className="-mt-1 flex shrink-0 items-start gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive ring-1 ring-inset ring-destructive/20"
+            >
+              <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{problem}</span>
+            </p>
+          )}
           <DialogFooter>
-            <Button type="button" variant="soft" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy && <Spinner className="h-3.5 w-3.5 motion-safe:animate-spin" />} Save record
+              {busy ? (
+                <Spinner className="h-3.5 w-3.5 motion-safe:animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              Save record
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The small tile in front of a setting row, tinted Cloudflare orange while it is on. */
+function RowIcon({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+        active ? 'bg-warning/12 text-warning' : 'bg-foreground/[0.06] text-muted-foreground',
+      )}
+    >
+      {children}
+    </span>
   );
 }

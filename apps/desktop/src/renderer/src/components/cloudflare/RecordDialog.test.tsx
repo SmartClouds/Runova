@@ -1,5 +1,5 @@
 import type { CloudflareDnsRecord } from '@shared/cloudflareTypes';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../test/renderer/renderWithProviders';
 import { A_RECORD, ipcError, ZONE } from './testing/fixtures';
@@ -29,11 +29,20 @@ describe('RecordDialog', () => {
       'cloudflare.createRecord': async () => A_RECORD,
     });
 
+    // The name is the field people change first, so it has the focus when the dialog opens.
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    expect(screen.getByText('Points the name at an IPv4 address.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Name'));
     await user.type(screen.getByLabelText('Name'), 'app');
-    expect(screen.getByText('app.example.com')).toBeInTheDocument();
     await user.type(screen.getByLabelText('IPv4 address'), '203.0.113.10');
     expect(screen.getByLabelText('TTL')).toBeDisabled();
+
+    // The preview shows the record as Cloudflare will hold it, full name included.
+    const preview = within(screen.getByRole('region', { name: 'Preview' }));
+    expect(preview.getByText('app.example.com')).toBeInTheDocument();
+    expect(preview.getByText('203.0.113.10')).toBeInTheDocument();
+    expect(preview.getByText('Proxied')).toBeInTheDocument();
+    expect(preview.getByText('Auto')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save record' }));
 
     expect(bridge.$fn('cloudflare.createRecord')).toHaveBeenCalledWith(ZONE.id, {
@@ -49,14 +58,15 @@ describe('RecordDialog', () => {
 
   it('shows the fields each type needs', async () => {
     const { user, bridge } = renderDialog({ 'cloudflare.createRecord': async () => A_RECORD });
-    const type = screen.getByRole('combobox', { name: 'Type' });
-    const pickType = async (name: string) => {
-      await user.click(type);
-      await user.click(await screen.findByRole('option', { name }));
-    };
+    const pickType = (name: string) => user.click(screen.getByRole('radio', { name }));
 
     await pickType('MX');
+    expect(screen.getByRole('radio', { name: 'MX' })).toBeChecked();
+    expect(screen.getByText("Sends the name's email to a mail server.")).toBeInTheDocument();
     await user.type(screen.getByLabelText('Mail server'), 'mail.example.com');
+    expect(
+      within(screen.getByRole('region', { name: 'Preview' })).getByText('10 mail.example.com'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Priority')).toHaveValue(10);
     expect(screen.queryByRole('switch')).toBeNull();
     await user.click(screen.getByRole('combobox', { name: 'TTL' }));
@@ -111,10 +121,12 @@ describe('RecordDialog', () => {
   it('turns the proxy off for a DNS-only record, which can then have its own TTL', async () => {
     const { user, bridge } = renderDialog({ 'cloudflare.createRecord': async () => A_RECORD });
 
-    await user.click(screen.getByRole('combobox', { name: 'Type' }));
-    await user.click(await screen.findByRole('option', { name: 'CNAME' }));
+    await user.click(screen.getByRole('radio', { name: 'CNAME' }));
     await user.type(screen.getByLabelText('Target'), 'example.net');
     await user.click(screen.getByRole('switch', { name: 'Proxy through Cloudflare' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Preview' })).getByText('DNS only'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'TTL' }));
     await user.click(await screen.findByRole('option', { name: '5 min' }));
     await user.click(screen.getByRole('button', { name: 'Save record' }));
@@ -138,13 +150,25 @@ describe('RecordDialog', () => {
     expect(() => bridge.$fn('cloudflare.createRecord')).toThrow();
   });
 
+  it('flags a name DNS cannot hold in the preview while it is typed', async () => {
+    const { user } = renderDialog({});
+
+    await user.clear(screen.getByLabelText('Name'));
+    await user.type(screen.getByLabelText('Name'), 'bad name');
+
+    expect(
+      within(screen.getByRole('region', { name: 'Preview' })).getByText('a name DNS cannot hold'),
+    ).toBeInTheDocument();
+  });
+
   it('edits an existing record, keeping its type', async () => {
     const { user, bridge } = renderDialog(
       { 'cloudflare.updateRecord': async () => A_RECORD },
       { ...A_RECORD, name: 'www.example.com', comment: 'Site' },
     );
 
-    expect(screen.getByLabelText('Type')).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'A' })).toBeChecked();
+    for (const type of screen.getAllByRole('radio')) expect(type).toBeDisabled();
     expect(screen.getByLabelText('Name')).toHaveValue('www');
     expect(screen.getByLabelText('Comment')).toHaveValue('Site');
     await user.clear(screen.getByLabelText('IPv4 address'));

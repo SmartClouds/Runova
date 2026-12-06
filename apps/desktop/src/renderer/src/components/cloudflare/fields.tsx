@@ -121,6 +121,7 @@ export function SegmentedChoice<T extends string>({
   options,
   value,
   disabled,
+  fill = false,
   onChange,
 }: {
   /** The id of the title that names the group. */
@@ -130,6 +131,8 @@ export function SegmentedChoice<T extends string>({
   options: readonly { value: T; label: string }[];
   value: T;
   disabled: boolean;
+  /** Stretches the track across its row and shares the width out evenly between the options. */
+  fill?: boolean;
   onChange: (next: T) => void;
 }): React.JSX.Element {
   const reduceMotion = useReducedMotion();
@@ -137,7 +140,10 @@ export function SegmentedChoice<T extends string>({
     <div
       role="radiogroup"
       aria-labelledby={labelledBy}
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-full bg-foreground/[0.06] p-0.5"
+      className={cn(
+        'items-center gap-0.5 rounded-full bg-foreground/[0.06] p-0.5',
+        fill ? 'flex w-full' : 'inline-flex flex-wrap',
+      )}
     >
       {options.map((option) => {
         const active = value === option.value;
@@ -153,6 +159,7 @@ export function SegmentedChoice<T extends string>({
             }}
             className={cn(
               'relative h-7 cursor-pointer rounded-full px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+              fill && 'min-w-0 flex-1 px-2',
               active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >

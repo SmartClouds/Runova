@@ -113,12 +113,13 @@ The **DNS records** card lists every record in the zone with its **Type**, **Nam
 ### Add or edit a record
 
 1. Click **Add record**, or the pencil on a row.
-2. Choose the **Type**: A, AAAA, CNAME, TXT, MX, CAA or SRV (fixed when editing).
-3. Type the **Name**. It is saved relative to the zone, and the full name is shown under the field. Use `@` for the zone itself.
+2. Choose the **Type** from the row at the top: A, AAAA, CNAME, TXT, MX, CAA or SRV. A line under it says what that type is for. The type is fixed when editing.
+3. Type the **Name**. It is saved relative to the zone. Use `@` for the zone itself.
 4. Fill in the fields for the type: an IPv4 address, IPv6 address, target, content, mail server with **Priority**, CAA **Flags**, **Tag** (issue, issuewild, iodef) and **Value**, or SRV **Priority**, **Weight**, **Port** and **Target**.
 5. For A, AAAA and CNAME, choose whether to **Proxy through Cloudflare**. Proxied records always use the Auto TTL. Otherwise pick a **TTL** from Auto up to 1 day.
 6. Optionally add a **Comment** (up to 500 characters, only you see it).
-7. Click **Save record**. The change reaches Cloudflare as soon as you save.
+7. Check the **Preview** at the bottom. It shows the record as Cloudflare will hold it: the full name, what it points to, the proxy and the TTL. A name DNS cannot hold is flagged there as you type.
+8. Click **Save record**. The change reaches Cloudflare as soon as you save.
 
 ### Point a domain to a server
 
