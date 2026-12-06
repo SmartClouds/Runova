@@ -324,7 +324,12 @@ describe('CloudflareView', () => {
       BARE,
     );
     await screen.findByText('Cloudflare token');
-    expect(document.querySelector('nav[aria-busy="true"] .shimmer')).not.toBeNull();
+    // The shimmer takes the intro's place, so the intro does not replace a domain list once the
+    // domains are in.
+    const loading = screen.getByRole('status', { name: 'Loading your domains' });
+    expect(loading.querySelector('.shimmer')).not.toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Zones' })).toBeNull();
+    expect(screen.queryByText(/cannot see any domains yet/)).toBeNull();
     unmount();
 
     renderPage({ 'cloudflare.listZones': async () => [] });

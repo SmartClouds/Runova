@@ -87,15 +87,69 @@ function ZoneIntro({
   );
 }
 
+/** The domain picker's place in the header while there is nothing to pick from yet. */
+function PickerSkeleton(): React.JSX.Element {
+  return <Skeleton className="h-9 w-72 max-w-full rounded-full" />;
+}
+
+/** A zone's place while it loads: its own panel when one is about to open. */
+function ZoneSkeleton(): React.JSX.Element {
+  return (
+    <div className={cn(GLASS_CARD, 'space-y-3 p-4')} aria-busy="true">
+      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+    </div>
+  );
+}
+
+/**
+ * The intro's place while the domains load, drawn in the intro's own shape (tile, title, two
+ * lines, two buttons and the shortcut hint), so the page fills in rather than swapping cards.
+ */
+function ZoneIntroSkeleton(): React.JSX.Element {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading your domains"
+      className={cn(GLASS_CARD, 'flex flex-col items-center gap-4 px-6 py-14')}
+    >
+      <Skeleton className="h-14 w-14 rounded-2xl" />
+      {/* Each bar sits in a box the height of the line it stands for. */}
+      <div className="flex w-full max-w-sm flex-col items-center space-y-1">
+        <div className="flex h-6 items-center">
+          <Skeleton className="h-5 w-48" />
+        </div>
+        <div className="flex h-[22.75px] w-full items-center justify-center">
+          <Skeleton className="h-3.5 w-full" />
+        </div>
+        <div className="!mt-0 flex h-[22.75px] w-full items-center justify-center">
+          <Skeleton className="h-3.5 w-3/4" />
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-36 rounded-full" />
+          <Skeleton className="h-8 w-32 rounded-full" />
+        </div>
+        <div className="flex h-4 items-center">
+          <Skeleton className="h-3 w-44" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The cards the page will show, shimmering in their own places while the status loads, so
- * nothing jumps when the real thing arrives.
+ * nothing jumps when the real thing arrives: the zone's panel when one is about to open, else
+ * the intro.
  */
-function CloudflareSkeleton(): React.JSX.Element {
+function CloudflareSkeleton({ zone }: { zone: boolean }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-2" aria-busy="true">
       <CloudflareHeader>
-        <Skeleton className="h-9 w-72 max-w-full rounded-full" />
+        <PickerSkeleton />
       </CloudflareHeader>
       <div className={cn(GLASS_CARD, 'flex items-center gap-3 px-4 py-3')}>
         <Skeleton className="h-9 w-9 rounded-xl" />
@@ -104,10 +158,7 @@ function CloudflareSkeleton(): React.JSX.Element {
           <Skeleton className="h-3 w-56" />
         </div>
       </div>
-      <div className={cn(GLASS_CARD, 'space-y-3 p-4')}>
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-32 w-full rounded-lg" />
-      </div>
+      {zone ? <ZoneSkeleton /> : <ZoneIntroSkeleton />}
     </div>
   );
 }
@@ -178,7 +229,9 @@ export function CloudflareView(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [ready]);
 
-  if (statusQuery.isPending) return <CloudflareSkeleton />;
+  if (statusQuery.isPending) {
+    return <CloudflareSkeleton zone={(zoneParam ?? remembered.zoneId) !== null} />;
+  }
 
   if (statusQuery.isError) {
     return (
@@ -206,10 +259,9 @@ export function CloudflareView(): React.JSX.Element {
   const wantedZone = zoneParam ?? remembered.zoneId;
   const selected = allZones.find((zone) => zone.id === wantedZone);
   const tab = zoneTab(zoneParam ? tabParam : remembered.tab);
-  const waiting =
-    wantedZone !== null &&
-    !selected &&
-    groups.some((group) => group.zones === undefined && !group.error);
+  // An account whose list has not come in yet. Until every list is in, the page cannot tell the
+  // intro from "no domains", or find the zone to open again, so it shimmers in their place.
+  const zonesLoading = groups.some((group) => group.zones === undefined && !group.error);
   // The token card shown above the zone: the one asked for, else the selected zone's account.
   const requestedAccount = params.get('account');
   const managed =
@@ -307,6 +359,7 @@ export function CloudflareView(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <CloudflareHeader>
+        {allZones.length === 0 && zonesLoading && <PickerSkeleton />}
         {allZones.length > 0 && (
           <ZonePicker
             groups={groups}
@@ -392,12 +445,13 @@ export function CloudflareView(): React.JSX.Element {
                 })
               }
             />
-          ) : waiting ? (
-            // The zone to open again is in an account whose list has not come in yet.
-            <div className={cn(GLASS_CARD, 'space-y-3 p-4')} aria-busy="true">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-32 w-full rounded-lg" />
-            </div>
+          ) : zonesLoading ? (
+            // The zone to open again, or the intro, waits for the lists still coming in.
+            wantedZone !== null ? (
+              <ZoneSkeleton />
+            ) : (
+              <ZoneIntroSkeleton />
+            )
           ) : allZones.length > 0 ? (
             <ZoneIntro
               count={allZones.length}
