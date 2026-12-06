@@ -28,7 +28,6 @@ The strip at the top of **Source control** shows:
 - A pull request pill next to it. **#42** with a colored dot shows the branch's pull request and its state. **Create PR** appears once the branch is published and has no pull request yet. Click either to open the **Pull request** section.
 - One main button for what is needed now: **Publish** (the branch is not on the remote yet), **Push** (you have commits to send), **Pull** (the remote has new commits), or **Sync** (both, which pulls and then pushes). Arrows show how many commits are behind and ahead. When nothing is needed, only the fetch button shows.
 - **Fetch from remote** (the circular arrows) updates what Runova knows about the remote without changing your files. Runova fetches once by itself when the panel first shows, so the counts mean something.
-- **Show line totals** (the small chart icon) turns the line totals on and off, described below.
 - **Open the GitHub view** (the GitHub icon) opens everything about the repository in one large window, see [The GitHub view](#the-github-view). It only shows when the project has a remote.
 
 If the project has no remote, the sync buttons are not shown.
@@ -66,7 +65,7 @@ Each row shows the file name, its folder, how many lines were added and removed,
 
 ### Line totals
 
-With **Show line totals** on, a summary above the list shows how many files changed and how many lines were added and removed, with a small bar like GitHub's. Click it to see the same numbers per group. Binary files and files too large to read have no line counts and are left out.
+A summary above the list shows how many files changed and how many lines were added and removed, with a small bar like GitHub's. Click it to see the same numbers per group. Binary files and files too large to read have no line counts and are left out. To hide it, use **Hide line totals** (the small chart icon) on the **Changes** tab of the GitHub view.
 
 ## Writing a commit
 

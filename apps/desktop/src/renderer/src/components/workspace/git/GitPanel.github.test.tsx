@@ -104,8 +104,14 @@ describe('GitPanel GitHub view', () => {
 
   it('has no button when there is no remote to go to', async () => {
     renderPanel(gitState({ hasRemote: false, upstream: null }));
-    await screen.findByRole('button', { name: /line totals/ });
+    await screen.findByRole('button', { name: 'feature' });
     expect(screen.queryByRole('button', { name: 'Open the GitHub view' })).toBeNull();
+  });
+
+  it('leaves the line totals toggle out of the branch bar', async () => {
+    renderPanel();
+    await screen.findByRole('button', { name: 'Open the GitHub view' });
+    expect(screen.queryByRole('button', { name: /line totals/ })).toBeNull();
   });
 });
 
@@ -134,7 +140,7 @@ describe('GitPanel local sections in the GitHub view', () => {
 
   it('has no larger view without a remote', async () => {
     renderPanel(gitState({ hasRemote: false, upstream: null }));
-    await screen.findByRole('button', { name: /line totals/ });
+    await screen.findByRole('button', { name: 'feature' });
     expect(screen.queryByRole('button', { name: 'Open Changes in a larger view' })).toBeNull();
   });
 });

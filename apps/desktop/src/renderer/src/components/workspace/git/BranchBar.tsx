@@ -2,15 +2,7 @@ import type { GitOpResult, WorkspaceGitState } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import {
-  ArrowDown,
-  ArrowUp,
-  ChartSimple,
-  GitBranch,
-  Github,
-  RefreshCw,
-  Spinner,
-} from '@/components/icons';
+import { ArrowDown, ArrowUp, GitBranch, Github, RefreshCw, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
@@ -153,9 +145,7 @@ export function BranchBar({
   /** Opens the GitHub view. Only there when the repository has a remote to look at. */
   onOpenGithub?: () => void;
 }): React.JSX.Element {
-  const setGitPanel = useWorkspaceStore((s) => s.setGitPanel);
   const revealPanelSection = useWorkspaceStore((s) => s.revealPanelSection);
-  const showLineStats = useWorkspaceStore((s) => s.gitPanel.showLineStats);
   return (
     <div className={cn('flex h-9 shrink-0 items-center gap-1 pl-1.5 pr-1.5', HAIRLINE_BELOW)}>
       <SimpleTooltip
@@ -182,13 +172,6 @@ export function BranchBar({
       </SimpleTooltip>
       <BranchPrPill projectId={projectId} />
       <SyncControls projectId={projectId} state={state} />
-      <HeaderButton
-        label={showLineStats ? 'Hide line totals' : 'Show line totals'}
-        active={showLineStats}
-        onClick={() => setGitPanel({ showLineStats: !showLineStats })}
-      >
-        <ChartSimple className="h-3 w-3" />
-      </HeaderButton>
       {onOpenGithub ? (
         <HeaderButton label="Open the GitHub view" onClick={onOpenGithub}>
           <Github className="h-3 w-3" />
