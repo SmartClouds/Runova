@@ -147,6 +147,92 @@ test.describe('header menu', () => {
     release();
   });
 
+  test('resizes the surface to the panel when the newest entries arrive after it opened', async ({
+    page,
+  }) => {
+    // The placeholders hold the height of three entries, so six make the panel grow.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const entries = Array.from({ length: 6 }, (_, index) => ({
+      href: `/news/item-${index}`,
+      title: `News item ${index}`,
+      summary: 'A summary long enough to take its own line under the title.',
+      meta: 'Dec 2026',
+      tone: 'blue',
+      image: null,
+    }));
+    await page.route('**/nav/latest.json', async (route) => {
+      await held;
+      await route.fulfill({ json: { news: entries, blog: null } });
+    });
+    await page.goto('/features');
+    await main(page).getByRole('link', { name: 'News' }).hover();
+    const news = panel(page, 'news');
+    await expect(news).toBeVisible();
+    const sizes = () =>
+      news.evaluate((node) => ({
+        panel: `${(node as HTMLElement).offsetHeight}px`,
+        surface: document
+          .querySelector<HTMLElement>('[data-mega-surface]')
+          ?.style.getPropertyValue('--sh'),
+      }));
+    const before = await sizes();
+    expect(before.surface).toBe(before.panel);
+
+    release();
+    await expect(news.locator('.mp-body a')).toHaveCount(6);
+    await expect.poll(async () => (await sizes()).panel).not.toBe(before.panel);
+    await expect
+      .poll(async () => {
+        const { panel, surface } = await sizes();
+        return surface === panel;
+      })
+      .toBe(true);
+  });
+
+  test('watches no panel for size changes until one opens', async ({ page }) => {
+    // A ResizeObserver delivers a first callback in the next rendering update. Watching the closed
+    // panels from the start put that callback inside the page's first layout, and Lighthouse
+    // counted the whole layout against this script as blocking time.
+    await page.addInitScript(() => {
+      const panels = new Set<Element>();
+      (window as unknown as { watchedPanels: Set<Element> }).watchedPanels = panels;
+      const observe = ResizeObserver.prototype.observe;
+      const unobserve = ResizeObserver.prototype.unobserve;
+      ResizeObserver.prototype.observe = function (target, options) {
+        if (target.classList.contains('mega-panel')) panels.add(target);
+        return observe.call(this, target, options);
+      };
+      ResizeObserver.prototype.unobserve = function (target) {
+        panels.delete(target);
+        return unobserve.call(this, target);
+      };
+    });
+    const watched = () =>
+      page.evaluate(() =>
+        [...(window as unknown as { watchedPanels: Set<Element> }).watchedPanels].map(
+          (node) => node.id,
+        ),
+      );
+    await page.goto('/features');
+    await page.waitForLoadState('load');
+    expect(await watched()).toEqual([]);
+
+    await main(page).getByRole('link', { name: 'News' }).hover();
+    await expect(panel(page, 'news')).toBeVisible();
+    expect(await watched()).toEqual(['mega-news']);
+
+    await main(page).getByRole('link', { name: 'Blog' }).hover();
+    await expect(panel(page, 'blog')).toBeVisible();
+    expect(await watched()).toEqual(['mega-blog']);
+
+    await page.mouse.move(10, 600);
+    await expect(panel(page, 'blog')).toBeHidden();
+    expect(await watched()).toEqual([]);
+  });
+
   test('moves into a sheet on a phone, which opens, fills and closes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/features');

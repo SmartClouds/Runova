@@ -444,7 +444,10 @@ jobs:
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bun run e2e:stack
 
-      # Even when a full-stack spec fails, but only on a stack that came up.
+      # Even when a full-stack spec fails, but only on a stack that came up. Before each URL it
+      # waits, up to 25 minutes in all, for the machine to go quiet: the other runner on this box
+      # (or CuraLink's) running the desktop e2e tests cut Lighthouse's CPU benchmark to a third and
+      # failed the home page at random (scripts/quietHost.ts).
       - name: Lighthouse against the stack
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bun run lighthouse:stack

@@ -110,11 +110,21 @@ export function setUpMegaMenu(root: HTMLElement) {
     });
   };
 
+  // The newest entries arrive after the panel opens, so the surface follows the new height. Only
+  // the open panel is watched. Watching every panel from the start delivered a first callback
+  // inside the page's first layout, and Lighthouse then blamed that whole layout (up to 800 ms on
+  // the CI runner) on this script and counted it as blocking time.
+  const resized = new ResizeObserver(() => {
+    if (active) place(active);
+  });
+
   const show = (item: Item, open: boolean) => {
     item.trigger.setAttribute('aria-expanded', String(open));
     if (!item.panel) return;
     item.panel.dataset.state = open ? 'open' : 'closed';
     item.panel.inert = !open;
+    if (open) resized.observe(item.panel);
+    else resized.unobserve(item.panel);
   };
 
   const close = () => {
@@ -228,12 +238,6 @@ export function setUpMegaMenu(root: HTMLElement) {
   document.addEventListener('pointerdown', (event) => {
     if (active && !inMenu(event.target as Node)) close();
   });
-
-  // The newest entries arrive after the panel opens, so the surface follows the new height.
-  const resized = new ResizeObserver(() => {
-    if (active) place(active);
-  });
-  for (const item of items) if (item.panel) resized.observe(item.panel);
 
   addEventListener('resize', () => {
     if (active) place(active);
