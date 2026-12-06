@@ -212,7 +212,8 @@ export function GitSetupWizard({
           </DialogDescription>
         </DialogHeader>
 
-        <OverflowScroll fill>
+        {/* The scroller clips its children, so a field's 3px focus ring needs room inside it. */}
+        <OverflowScroll fill className="-mx-1 px-1 py-1">
           {step === 'init' && (
             <div className="space-y-3">
               <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
