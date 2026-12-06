@@ -20,6 +20,7 @@ import {
   TriangleAlert,
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { queryKeys } from '@/lib/queryKeys';
@@ -90,6 +91,10 @@ export const SSH_MODE_LABELS: Record<TunnelSshMode, string> = {
 };
 
 const DELAYS = [15, 30, 60, 120, 240];
+
+function delayLabel(minutes: number): string {
+  return minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
+}
 
 /** Servers whose tunnel was turned off here and still need their names and Cloudflare cleaned up. */
 const cleanUps = new Map<string, boolean>();
@@ -273,21 +278,17 @@ export function TunnelPanel({
             </p>
           </div>
           {status.breakGlassEnabled && (
-            <select
-              aria-label="Minutes before SSH reopens"
-              className="h-7 rounded-full bg-foreground/[0.06] px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={status.breakGlassDelayMinutes}
-              disabled={!canOwn || savingGlass}
-              onChange={(event) => void setBreakGlass(true, Number(event.target.value))}
-            >
-              {[...new Set([...DELAYS, status.breakGlassDelayMinutes])]
+            <Combobox
+              ariaLabel="Minutes before SSH reopens"
+              searchable={false}
+              className="h-7 w-28 shrink-0 gap-1 pl-3 pr-2 text-xs"
+              options={[...new Set([...DELAYS, status.breakGlassDelayMinutes])]
                 .sort((a, b) => a - b)
-                .map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {minutes < 60 ? `${minutes} min` : `${minutes / 60} h`}
-                  </option>
-                ))}
-            </select>
+                .map((minutes) => ({ value: String(minutes), label: delayLabel(minutes) }))}
+              value={String(status.breakGlassDelayMinutes)}
+              disabled={!canOwn || savingGlass}
+              onChange={(next) => void setBreakGlass(true, Number(next))}
+            />
           )}
           <Switch
             id={`${id}-glass`}

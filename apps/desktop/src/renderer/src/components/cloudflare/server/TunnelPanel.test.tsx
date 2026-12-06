@@ -319,6 +319,29 @@ describe('TunnelPanel', () => {
     expect(await screen.findByText(/After 30 minutes down/)).toBeTruthy();
   });
 
+  it('lets an Owner pick another break-glass delay from the list', async () => {
+    const glass = { ...CONNECTED, breakGlassEnabled: true, breakGlassDelayMinutes: 30 };
+    const { user, bridge } = render(
+      {
+        'cloudflareTunnel.status': async () => glass,
+        'cloudflareTunnel.breakGlass': async () => ({ ...glass, breakGlassDelayMinutes: 120 }),
+      },
+      { canOwn: true },
+    );
+
+    const picker = await screen.findByRole('combobox', { name: 'Minutes before SSH reopens' });
+    expect(picker).toHaveTextContent('30 min');
+    await user.click(picker);
+    await user.click(await screen.findByRole('option', { name: '2 h' }));
+
+    expect(bridge.$fn('cloudflareTunnel.breakGlass')).toHaveBeenCalledWith({
+      serverId: 'srv-1',
+      enabled: true,
+      delayMinutes: 120,
+    });
+    expect(await screen.findByText(/After 120 minutes down/)).toBeTruthy();
+  });
+
   it('turns off keeping the ports closed for the IP lock when asked', async () => {
     const { user, bridge, onApplied } = render({
       'cloudflareTunnel.status': async () => CONNECTED,
