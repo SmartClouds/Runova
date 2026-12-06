@@ -226,7 +226,7 @@ describe('listPullRequests', () => {
     const [query, variables] = gh.ghGraphql.mock.calls[0];
     expect(query).toContain('search(');
     expect(variables).toEqual({
-      query: `repo:acme/app is:pr is:merged sort:updated-desc ${hostile}`,
+      search: `repo:acme/app is:pr is:merged sort:updated-desc ${hostile}`,
     });
   });
 
@@ -275,7 +275,7 @@ describe('listReviewRequests', () => {
     expect(query).toContain('viewer { login }');
     expect(query).toContain('reviewRequests(');
     expect(variables).toEqual({
-      query: 'is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app',
+      search: 'is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app',
     });
     expect(items).toEqual([
       expect.objectContaining({
@@ -293,7 +293,7 @@ describe('listReviewRequests', () => {
   it('lists the ones the user reviewed, without their own pull requests', async () => {
     gh.ghGraphql.mockResolvedValue({ viewer: { login: 'me' }, search: { nodes: [] } });
     await listReviewRequests(REPO, 'reviewed');
-    expect(gh.ghGraphql.mock.calls[0][1].query).toBe(
+    expect(gh.ghGraphql.mock.calls[0][1].search).toBe(
       'is:pr is:open archived:false reviewed-by:@me -author:@me sort:updated-desc repo:acme/app',
     );
   });
@@ -311,7 +311,7 @@ describe('listReviewRequests', () => {
 
     const items = await listReviewRequests(null, 'waiting');
 
-    expect(gh.ghGraphql.mock.calls[0][1].query).toBe(
+    expect(gh.ghGraphql.mock.calls[0][1].search).toBe(
       'is:pr is:open archived:false review-requested:@me sort:updated-desc',
     );
     expect(items.map((item) => [item.repo, item.requestedFromYou])).toEqual([
@@ -332,7 +332,7 @@ describe('listReviewRequests', () => {
     const items = await listReviewRequests(REPO, 'waiting', hostile);
 
     expect(gh.ghGraphql.mock.calls[0][1]).toEqual({
-      query: `is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app ${hostile}`,
+      search: `is:pr is:open archived:false review-requested:@me sort:updated-desc repo:acme/app ${hostile}`,
     });
     expect(items.map((item) => item.repo)).toEqual(['acme/app']);
   });
@@ -494,7 +494,7 @@ describe('listIssues', () => {
     gh.ghGraphql.mockResolvedValue({ search: { nodes: [ISSUE_NODE] } });
     await listIssues(REPO, 'open', "' OR '1'='1");
     expect(gh.ghGraphql.mock.calls[0][1]).toEqual({
-      query: "repo:acme/app is:issue is:open sort:updated-desc ' OR '1'='1",
+      search: "repo:acme/app is:issue is:open sort:updated-desc ' OR '1'='1",
     });
   });
 });

@@ -69,14 +69,14 @@ const ISSUE_LIST_QUERY = `query($owner: String!, $name: String!, $states: [Issue
   }
 }`;
 
-const PR_SEARCH_QUERY = `query($query: String!) {
-  search(query: $query, type: ISSUE, first: ${LIST_LIMIT}) {
+const PR_SEARCH_QUERY = `query($search: String!) {
+  search(query: $search, type: ISSUE, first: ${LIST_LIMIT}) {
     nodes { ... on PullRequest { ${PR_FIELDS} } }
   }
 }`;
 
-const ISSUE_SEARCH_QUERY = `query($query: String!) {
-  search(query: $query, type: ISSUE, first: ${LIST_LIMIT}) {
+const ISSUE_SEARCH_QUERY = `query($search: String!) {
+  search(query: $search, type: ISSUE, first: ${LIST_LIMIT}) {
     nodes { ... on Issue { ${ISSUE_FIELDS} } }
   }
 }`;
@@ -103,9 +103,9 @@ const REVIEW_REQUEST_FIELDS = `${PR_FIELDS} createdAt
     nodes { requestedReviewer { __typename ... on User { login } ... on Team { name } } }
   }`;
 
-const REVIEW_REQUESTS_QUERY = `query($query: String!) {
+const REVIEW_REQUESTS_QUERY = `query($search: String!) {
   viewer { login }
-  search(query: $query, type: ISSUE, first: ${LIST_LIMIT}) {
+  search(query: $search, type: ISSUE, first: ${LIST_LIMIT}) {
     nodes { ... on PullRequest { ${REVIEW_REQUEST_FIELDS} } }
   }
 }`;
@@ -371,7 +371,7 @@ function toIssueItem(node: GqlIssue): GithubIssueListItem {
  * by `fromRepo` afterwards.
  */
 function searchQuery(ref: GithubRepoRef, kind: 'pr' | 'issue', state: string, text: string) {
-  return { query: `repo:${fullName(ref)} is:${kind} is:${state} sort:updated-desc ${text}` };
+  return { search: `repo:${fullName(ref)} is:${kind} is:${state} sort:updated-desc ${text}` };
 }
 
 function fromRepo(ref: GithubRepoRef) {
@@ -421,7 +421,7 @@ export async function listReviewRequests(
   const payload = await ghGraphql<{
     viewer: { login: string };
     search: Connection<Partial<GqlReviewRequest>>;
-  }>(REVIEW_REQUESTS_QUERY, { query: parts.join(' ') });
+  }>(REVIEW_REQUESTS_QUERY, { search: parts.join(' ') });
   const viewer = payload.viewer.login.toLowerCase();
   const nodes = payload.search.nodes.filter((node): node is GqlReviewRequest =>
     ref ? fromRepo(ref)(node) : typeof node.number === 'number' && !!node.repository,

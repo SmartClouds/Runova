@@ -197,6 +197,12 @@ interface GithubGraphqlPayload<T> {
 }
 
 /**
+ * Fields `gh api graphql` keeps for itself. Any other field becomes a variable, and a variable
+ * with one of these names makes gh fail with "unexpected override existing field under \"query\"".
+ */
+const GH_GRAPHQL_RESERVED_FIELDS = new Set(['query', 'operationName']);
+
+/**
  * One `gh api graphql` call. Throws when GitHub returns errors in the payload. Strings go in as
  * `-f` (raw), so user text such as a comment starting with "@" is never read as a file path;
  * only numbers and booleans use the typed `-F`.
@@ -205,6 +211,10 @@ export async function ghGraphql<T>(
   query: string,
   variables: Record<string, string | number | boolean> = {},
 ): Promise<T> {
+  const reserved = Object.keys(variables).find((name) => GH_GRAPHQL_RESERVED_FIELDS.has(name));
+  if (reserved) {
+    throw new Error(`A GraphQL variable can't be called "${reserved}": gh uses that field itself.`);
+  }
   const args = ['-f', `query=${query}`];
   for (const [name, value] of Object.entries(variables)) {
     args.push(typeof value === 'string' ? '-f' : '-F', `${name}=${value}`);
