@@ -2,6 +2,7 @@ import type { WorkspaceGitState } from '@shared/apiTypes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveConfirm, useConfirmStore } from '@/stores/confirmStore';
+import { useGithubHubStore } from '@/stores/githubHubStore';
 import { renderWithProviders } from '../../../../../../test/renderer/renderWithProviders';
 import { GithubHubDialog, type GithubHubTab } from './GithubHubDialog';
 import {
@@ -100,6 +101,7 @@ beforeEach(() => {
   abortOperation.mockResolvedValue({ ok: true, message: 'Aborted.' });
   stashList.mockResolvedValue([stash(0), stash(1)]);
   resolveConfirm(false);
+  useGithubHubStore.getState().setMaximized(false);
 });
 
 describe('GithubHubDialog', () => {
@@ -288,6 +290,31 @@ describe('GithubHubDialog', () => {
     const { user } = renderDialog();
     await user.click(await screen.findByRole('button', { name: 'Open acme/app on GitHub' }));
     expect(openExternal).toHaveBeenCalledWith('https://github.com/acme/app');
+  });
+
+  it('maximizes to fill the window from the header, and restores', async () => {
+    const { user } = renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'GitHub' });
+    expect(dialog).not.toHaveAttribute('data-maximized');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Maximize' }));
+    expect(dialog).toHaveAttribute('data-maximized', 'true');
+    expect(useGithubHubStore.getState().maximized).toBe(true);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Restore size' }));
+    expect(dialog).not.toHaveAttribute('data-maximized');
+    expect(useGithubHubStore.getState().maximized).toBe(false);
+  });
+
+  it('opens maximized when it was left maximized', async () => {
+    useGithubHubStore.getState().setMaximized(true);
+    renderDialog();
+    const dialog = await screen.findByRole('dialog', { name: 'GitHub' });
+    expect(dialog).toHaveAttribute('data-maximized', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Restore size' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('refreshes everything it shows from the header', async () => {

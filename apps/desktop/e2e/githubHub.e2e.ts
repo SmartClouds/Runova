@@ -335,6 +335,22 @@ test('the GitHub view opens from the branch bar and walks every section', async 
 
   // Overview: the repository at a glance, read through gh.
   await expect(dialog.getByText('Agents that ship')).toBeVisible({ timeout: 30_000 });
+
+  // Maximize fills the window, and restore brings back the normal size.
+  const normal = await dialog.boundingBox();
+  const viewport =
+    page.viewportSize() ??
+    (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
+  await dialog.getByRole('button', { name: 'Maximize' }).click();
+  await expect
+    .poll(async () => (await dialog.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(viewport.height - 24);
+  await expect
+    .poll(async () => (await dialog.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(viewport.width - 24);
+  await dialog.getByRole('button', { name: 'Restore size' }).click();
+  await expect.poll(async () => (await dialog.boundingBox())?.height).toBe(normal?.height);
+
   const stats = dialog.getByRole('list', { name: 'Repository stats' });
   await expect(stats.getByText('1.2k')).toBeVisible();
   await expect(

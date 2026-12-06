@@ -20,6 +20,8 @@ import {
   Play,
   RefreshCw,
   Tag,
+  WindowMaximize,
+  WindowRestore,
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -27,6 +29,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useWorktrees } from '@/hooks/useWorktrees';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import { useGithubHubStore } from '@/stores/githubHubStore';
 import { SyncControls } from '../BranchBar';
 import { OperationNotice } from '../OperationNotice';
 import { PipelinesBody } from '../PipelinesDialog';
@@ -290,6 +293,8 @@ function HubBody({
   const reviewRequests = useReviewRequests(project.id, 'repo', 'waiting', '').data;
   const hubFetching = useIsFetching({ queryKey: queryKeys.githubHub(project.id) }) > 0;
   const busy = hubFetching || fetching || pipelines.fetching || fetchingRemote;
+  const maximized = useGithubHubStore((state) => state.maximized);
+  const setMaximized = useGithubHubStore((state) => state.setMaximized);
 
   const repoData = overview?.ok ? overview.data : undefined;
   const repo =
@@ -409,6 +414,17 @@ function HubBody({
               </Button>
             </SimpleTooltip>
           ) : null}
+          <SimpleTooltip label={maximized ? 'Restore size' : 'Maximize'}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={maximized ? 'Restore size' : 'Maximize'}
+              aria-pressed={maximized}
+              onClick={() => setMaximized(!maximized)}
+            >
+              {maximized ? <WindowRestore /> : <WindowMaximize />}
+            </Button>
+          </SimpleTooltip>
         </div>
       </header>
       <OperationNotice
@@ -518,16 +534,24 @@ export function GithubHubDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
+  const maximized = useGithubHubStore((state) => state.maximized);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         tabIndex={-1}
+        data-maximized={maximized || undefined}
         // Focus the dialog itself: landing on the first toolbar button would pop its tooltip.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();
         }}
-        className="flex h-[min(56rem,90vh)] max-h-[90vh] w-[calc(100vw-2rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0 outline-none sm:rounded-2xl"
+        className={cn(
+          'flex flex-col gap-0 overflow-hidden p-0 outline-none transition-[width,height,max-width,max-height] duration-200 ease-out motion-reduce:transition-none sm:rounded-2xl',
+          maximized
+            ? // Fills the window, with a thin margin so it still reads as a layer over the app.
+              'h-[calc(100vh-1rem)] max-h-[calc(100vh-1rem)] w-[calc(100vw-1rem)] max-w-none'
+            : 'h-[min(56rem,90vh)] max-h-[90vh] w-[calc(100vw-2rem)] max-w-6xl',
+        )}
       >
         <HubBody {...props} onClose={() => onOpenChange(false)} />
       </DialogContent>
