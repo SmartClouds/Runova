@@ -1,7 +1,7 @@
 ---
 id: T032
 title: Report files changed since the deployed release, with docker diff
-status: todo
+status: in-progress
 depends: [T030]
 specs:
   - docs/epics/105-deploy-sources.md
@@ -10,6 +10,7 @@ specs:
   - docs/epics/07-compose-stacks.md
 priority: p1
 size: xl
+started: 2026-12-07T23:31:00Z
 ---
 
 ## Goal
