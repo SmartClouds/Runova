@@ -1,7 +1,7 @@
 ---
 id: T031
 title: Detect SSH password guessing and block guessers at the firewall
-status: todo
+status: in-progress
 specs:
   - docs/epics/13-firewall.md
   - docs/epics/15-security-center.md
@@ -9,6 +9,7 @@ specs:
   - docs/epics/30-telegram-notifications.md
 priority: p1
 size: xl
+started: 2026-12-07T20:05:18Z
 ---
 
 ## Goal
