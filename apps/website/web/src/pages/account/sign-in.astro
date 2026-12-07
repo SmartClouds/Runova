@@ -1,10 +1,13 @@
 ---
 import { SignIn } from '../../components/account/AuthForms';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 
 export const prerender = false;
 ---
 
 <AuthLayout title="Sign in">
-  <SignIn client:only="react" />
+  <SignIn client:only="react">
+    <IslandLoading slot="fallback" />
+  </SignIn>
 </AuthLayout>

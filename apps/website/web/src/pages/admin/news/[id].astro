@@ -1,5 +1,6 @@
 ---
 import NewsEditor from '../../../components/admin/NewsEditor';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import NotFound from '../../../components/NotFound.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { itemId } from '../../../lib/admin/routes';
@@ -15,7 +16,9 @@ if (id === null) Astro.response.status = 404;
     <NotFound />
   ) : (
     <AdminLayout title="Edit news item">
-      <NewsEditor id={id} client:only="react" />
+      <NewsEditor id={id} client:only="react">
+        <IslandLoading slot="fallback" />
+      </NewsEditor>
     </AdminLayout>
   )
 }

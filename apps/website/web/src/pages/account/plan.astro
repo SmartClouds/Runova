@@ -1,10 +1,13 @@
 ---
 import Plan from '../../components/account/Plan';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Plan">
-  <Plan client:only="react" />
+  <Plan client:only="react">
+    <IslandLoading slot="fallback" />
+  </Plan>
 </AccountLayout>

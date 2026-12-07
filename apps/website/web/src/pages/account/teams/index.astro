@@ -1,10 +1,13 @@
 ---
 import { Teams } from '../../../components/account/SyncTeams';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AccountLayout from '../../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Teams">
-  <Teams client:only="react" />
+  <Teams client:only="react">
+    <IslandLoading slot="fallback" />
+  </Teams>
 </AccountLayout>

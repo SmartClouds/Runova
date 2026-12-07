@@ -1,0 +1,26 @@
+---
+/**
+ * What a `client:only` island shows until its script has loaded: Astro renders nothing for one on
+ * the server, so without this the page sits on an empty card or an empty panel. Put it in the
+ * island's fallback slot: `<Form client:only="react"><IslandLoading slot="fallback" /></Form>`.
+ */
+import { Loader2 } from 'lucide-react';
+
+interface Props {
+  label?: string;
+  class?: string;
+}
+
+const { label = 'Loading', class: className } = Astro.props;
+---
+
+<div
+  role="status"
+  class:list={[
+    'island-loading flex min-h-48 items-center justify-center gap-2.5 text-muted-foreground text-sm',
+    className,
+  ]}
+>
+  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+  <span>{label}…</span>
+</div>

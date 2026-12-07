@@ -1,10 +1,13 @@
 ---
 import { Sessions } from '../../components/account/Panel';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Devices and sessions">
-  <Sessions client:only="react" />
+  <Sessions client:only="react">
+    <IslandLoading slot="fallback" />
+  </Sessions>
 </AccountLayout>

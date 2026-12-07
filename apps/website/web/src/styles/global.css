@@ -666,6 +666,17 @@
   --tooltip-x: -0.25rem;
 }
 
+/* IslandLoading: held back a moment, so a page whose script is already cached never flashes it. */
+.island-loading {
+  animation: island-loading-in 200ms ease-out 150ms both;
+}
+
+@keyframes island-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes tooltip-in {
   from {
     opacity: 0;

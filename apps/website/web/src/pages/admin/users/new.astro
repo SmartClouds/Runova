@@ -1,10 +1,13 @@
 ---
 import InviteForm from '../../../components/admin/InviteForm';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
 ---
 
 <AdminLayout title="Invite a user">
-  <InviteForm client:only="react" />
+  <InviteForm client:only="react">
+    <IslandLoading slot="fallback" />
+  </InviteForm>
 </AdminLayout>

@@ -1,10 +1,13 @@
 ---
 import ItemList from '../../../components/admin/ItemList';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
 ---
 
 <AdminLayout title="News">
-  <ItemList kind="news" client:only="react" />
+  <ItemList kind="news" client:only="react">
+    <IslandLoading slot="fallback" />
+  </ItemList>
 </AdminLayout>

@@ -1,10 +1,13 @@
 ---
 import Notifications from '../../components/account/Notifications';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Notifications">
-  <Notifications client:only="react" />
+  <Notifications client:only="react">
+    <IslandLoading slot="fallback" />
+  </Notifications>
 </AccountLayout>

@@ -1,6 +1,7 @@
 ---
 import SettingsNav from '../../components/admin/SettingsNav.astro';
 import SignInSettingsEditor from '../../components/admin/SignInSettingsEditor';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -8,5 +9,7 @@ export const prerender = false;
 
 <AdminLayout title="Sign-in settings">
   <SettingsNav />
-  <SignInSettingsEditor client:only="react" />
+  <SignInSettingsEditor client:only="react">
+    <IslandLoading slot="fallback" />
+  </SignInSettingsEditor>
 </AdminLayout>

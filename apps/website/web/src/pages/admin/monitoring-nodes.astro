@@ -1,5 +1,6 @@
 ---
 import MonitoringNodesBoard from '../../components/admin/MonitoringNodesBoard';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -12,5 +13,7 @@ export const prerender = false;
     certificate and gets its share of the monitors; one that goes quiet for 45 seconds is offline
     and its monitors move to the others.
   </p>
-  <MonitoringNodesBoard client:only="react" />
+  <MonitoringNodesBoard client:only="react">
+    <IslandLoading slot="fallback" />
+  </MonitoringNodesBoard>
 </AdminLayout>

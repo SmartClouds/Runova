@@ -1,5 +1,6 @@
 ---
 import AuthorizeDevice from '../../components/account/AuthorizeDevice';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 
 export const prerender = false;
@@ -8,5 +9,7 @@ const email = Astro.locals.account?.email ?? '';
 ---
 
 <AuthLayout title="Sign in Runova on your computer" wide>
-  <AuthorizeDevice client:only="react" email={email} />
+  <AuthorizeDevice client:only="react" email={email}>
+    <IslandLoading slot="fallback" />
+  </AuthorizeDevice>
 </AuthLayout>

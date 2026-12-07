@@ -1,5 +1,6 @@
 ---
 import { TeamDetail } from '../../../components/account/SyncTeams';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AccountLayout from '../../../layouts/AccountLayout.astro';
 
 export const prerender = false;
@@ -9,5 +10,7 @@ const meId = Astro.locals.account?.id ?? 0;
 ---
 
 <AccountLayout title="Team">
-  <TeamDetail client:only="react" teamId={teamId} meId={meId} />
+  <TeamDetail client:only="react" teamId={teamId} meId={meId}>
+    <IslandLoading slot="fallback" />
+  </TeamDetail>
 </AccountLayout>

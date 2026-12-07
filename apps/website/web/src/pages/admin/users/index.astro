@@ -1,10 +1,13 @@
 ---
 import UserList from '../../../components/admin/UserList';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
 ---
 
 <AdminLayout title="Users">
-  <UserList selfId={Astro.locals.adminUser?.id} client:only="react" />
+  <UserList selfId={Astro.locals.adminUser?.id} client:only="react">
+    <IslandLoading slot="fallback" />
+  </UserList>
 </AdminLayout>

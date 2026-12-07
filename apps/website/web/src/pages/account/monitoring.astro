@@ -1,10 +1,13 @@
 ---
 import Monitoring from '../../components/account/monitoring/Monitoring';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Monitoring">
-  <Monitoring client:only="react" />
+  <Monitoring client:only="react">
+    <IslandLoading slot="fallback" />
+  </Monitoring>
 </AccountLayout>

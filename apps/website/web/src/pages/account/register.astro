@@ -1,10 +1,13 @@
 ---
 import { Register } from '../../components/account/AuthForms';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 
 export const prerender = false;
 ---
 
 <AuthLayout title="Make an account">
-  <Register client:only="react" />
+  <Register client:only="react">
+    <IslandLoading slot="fallback" />
+  </Register>
 </AuthLayout>

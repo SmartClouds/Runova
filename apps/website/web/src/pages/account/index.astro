@@ -1,10 +1,13 @@
 ---
 import { Overview } from '../../components/account/Panel';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Overview">
-  <Overview client:only="react" />
+  <Overview client:only="react">
+    <IslandLoading slot="fallback" />
+  </Overview>
 </AccountLayout>

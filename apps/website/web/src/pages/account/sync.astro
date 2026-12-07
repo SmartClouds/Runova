@@ -1,10 +1,13 @@
 ---
 import { SyncPage } from '../../components/account/SyncTeams';
+import IslandLoading from '../../components/IslandLoading.astro';
 import AccountLayout from '../../layouts/AccountLayout.astro';
 
 export const prerender = false;
 ---
 
 <AccountLayout title="Sync">
-  <SyncPage client:only="react" />
+  <SyncPage client:only="react">
+    <IslandLoading slot="fallback" />
+  </SyncPage>
 </AccountLayout>

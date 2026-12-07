@@ -1,5 +1,6 @@
 ---
 import PaymentSettingsEditor from '../../../components/admin/PaymentSettingsEditor';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -24,5 +25,7 @@ export const prerender = false;
     ))
   }
 </nav>
-  <PaymentSettingsEditor client:only="react" />
+  <PaymentSettingsEditor client:only="react">
+    <IslandLoading slot="fallback" />
+  </PaymentSettingsEditor>
 </AdminLayout>

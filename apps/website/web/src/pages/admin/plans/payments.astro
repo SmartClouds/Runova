@@ -1,5 +1,6 @@
 ---
 import PaymentsList from '../../../components/admin/PaymentsList';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -24,5 +25,7 @@ export const prerender = false;
     ))
   }
 </nav>
-  <PaymentsList client:only="react" />
+  <PaymentsList client:only="react">
+    <IslandLoading slot="fallback" />
+  </PaymentsList>
 </AdminLayout>

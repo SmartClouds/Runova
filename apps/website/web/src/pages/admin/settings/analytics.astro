@@ -1,6 +1,7 @@
 ---
 import AnalyticsSettingsEditor from '../../../components/admin/AnalyticsSettingsEditor';
 import SettingsNav from '../../../components/admin/SettingsNav.astro';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -8,5 +9,7 @@ export const prerender = false;
 
 <AdminLayout title="Analytics settings">
   <SettingsNav />
-  <AnalyticsSettingsEditor client:only="react" />
+  <AnalyticsSettingsEditor client:only="react">
+    <IslandLoading slot="fallback" />
+  </AnalyticsSettingsEditor>
 </AdminLayout>

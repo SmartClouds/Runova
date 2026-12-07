@@ -1,5 +1,6 @@
 ---
 import AccountTypesEditor from '../../../components/admin/AccountTypesEditor';
+import IslandLoading from '../../../components/IslandLoading.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 export const prerender = false;
@@ -28,5 +29,7 @@ export const prerender = false;
     ))
   }
 </nav>
-  <AccountTypesEditor client:only="react" />
+  <AccountTypesEditor client:only="react">
+    <IslandLoading slot="fallback" />
+  </AccountTypesEditor>
 </AdminLayout>
