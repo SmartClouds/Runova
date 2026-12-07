@@ -29,8 +29,35 @@ function toWindow(limit: RawLimit, now: number): SubscriptionWindow {
   return { key, label, percent: limit.percent, resetAt: limit.resetAt };
 }
 
+/**
+ * Codex logs its plan as a bare id (`prolite`, `self_serve_business_usage_based`), which
+ * reads badly when just capitalized. The ids it knows get the name the plan is sold under;
+ * an id it adds later falls back to its words in title case.
+ */
+const PLAN_LABELS: Record<string, string> = {
+  free: 'Free',
+  go: 'Go',
+  plus: 'Plus',
+  pro: 'Pro',
+  prolite: 'Pro Lite',
+  team: 'Team',
+  business: 'Business',
+  self_serve_business_usage_based: 'Business',
+  enterprise: 'Enterprise',
+  enterprise_cbp_usage_based: 'Enterprise',
+  edu: 'Edu',
+  education: 'Edu',
+};
+
 function planLabel(id: string): string {
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  return (
+    PLAN_LABELS[id] ??
+    id
+      .split(/[_\s-]+/)
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ')
+  );
 }
 
 /**
@@ -52,7 +79,9 @@ export function codexSubscription(
     windows.push(window);
   }
 
-  const planId = limits.planType?.trim().toLowerCase();
+  const rawPlan = limits.planType?.trim().toLowerCase();
+  // `unknown` is what Codex logs when the backend sent a plan it has no name for.
+  const planId = rawPlan && rawPlan !== 'unknown' ? rawPlan : null;
   return {
     mode: 'subscription',
     plan: planId ? { id: planId, label: planLabel(planId) } : null,

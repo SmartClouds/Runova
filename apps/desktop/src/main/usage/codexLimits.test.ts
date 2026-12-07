@@ -55,6 +55,58 @@ describe('codexSubscription', () => {
     ]);
   });
 
+  it('reads a weekly-only plan like Pro Lite, as Codex logs it', () => {
+    const subscription = codexSubscription(
+      {
+        windows: [{ minutes: 10080, percent: 35, resetAt: later(76) }],
+        planType: 'prolite',
+        at: now,
+      },
+      now,
+    );
+
+    expect(subscription?.plan).toEqual({ id: 'prolite', label: 'Pro Lite' });
+    expect(subscription?.windows).toEqual([
+      { key: 'week', label: 'Weekly', percent: 35, resetAt: later(76) },
+    ]);
+  });
+
+  it.each([
+    ['free', 'Free'],
+    ['go', 'Go'],
+    ['plus', 'Plus'],
+    ['pro', 'Pro'],
+    ['prolite', 'Pro Lite'],
+    ['team', 'Team'],
+    ['business', 'Business'],
+    ['self_serve_business_usage_based', 'Business'],
+    ['enterprise', 'Enterprise'],
+    ['enterprise_cbp_usage_based', 'Enterprise'],
+    ['edu', 'Edu'],
+    ['education', 'Edu'],
+    ['some_new_plan', 'Some New Plan'],
+  ])('names the %s plan %s', (planType, label) => {
+    const subscription = codexSubscription(
+      { windows: [{ minutes: 10080, percent: 1, resetAt: later(5) }], planType, at: now },
+      now,
+    );
+
+    expect(subscription?.plan).toEqual({ id: planType, label });
+  });
+
+  it('shows no plan when Codex does not know it', () => {
+    const subscription = codexSubscription(
+      {
+        windows: [{ minutes: 10080, percent: 1, resetAt: later(5) }],
+        planType: 'unknown',
+        at: now,
+      },
+      now,
+    );
+
+    expect(subscription?.plan).toBeNull();
+  });
+
   it('treats a window whose reset has passed as rolled over', () => {
     const subscription = codexSubscription(
       { windows: [{ minutes: 300, percent: 97, resetAt: later(-1) }], planType: null, at: now },

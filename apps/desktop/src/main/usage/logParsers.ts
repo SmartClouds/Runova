@@ -267,6 +267,8 @@ interface CodexLine {
     model?: string;
     info?: { last_token_usage?: CodexTokenBreakdown; total_token_usage?: CodexTokenBreakdown };
     rate_limits?: {
+      /** `codex` for the plan's own limit; other ids are limits on a single model. */
+      limit_id?: string | null;
       primary?: CodexRateLimitWindow | null;
       secondary?: CodexRateLimitWindow | null;
       plan_type?: string | null;
@@ -339,6 +341,11 @@ function parseCodexLine(line: string, state: FileScanState): void {
       });
     }
   }
+
+  // Newer Codex logs a snapshot per limit: `codex` is the plan's, and a model with a limit of
+  // its own gets another id. Only the plan's says how much of the plan is left.
+  const limitId = payload.rate_limits?.limit_id;
+  if (limitId && limitId !== 'codex') return;
 
   const primary = payload.rate_limits?.primary;
   if (primary && (!state.window || at > state.window.at)) {

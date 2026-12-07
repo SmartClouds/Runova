@@ -554,6 +554,41 @@ describe('Codex logs', () => {
     expect(result.limits?.planType).toBe('free');
   });
 
+  it('keeps the plan limit when a later snapshot is for a single model', async () => {
+    writeCodexLog('rollout.jsonl', [
+      codexTokenCount({
+        at: now - 2 * HOUR_MS,
+        input: 10,
+        output: 1,
+        rateLimits: {
+          limit_id: 'codex',
+          primary: { used_percent: 35, window_minutes: 10080 },
+          plan_type: 'prolite',
+        },
+      }),
+      codexTokenCount({
+        at: now - HOUR_MS,
+        input: 10,
+        output: 1,
+        rateLimits: {
+          limit_id: 'codex_other_model',
+          limit_name: 'Other model',
+          primary: { used_percent: 90, window_minutes: 300 },
+          plan_type: 'prolite',
+        },
+      }),
+    ]);
+
+    const result = await scanCodex();
+
+    expect(result.limits).toEqual({
+      windows: [{ minutes: 10080, percent: 35, resetAt: null }],
+      planType: 'prolite',
+      at: now - 2 * HOUR_MS,
+    });
+    expect(result.window?.percent).toBe(35);
+  });
+
   it('takes the limits from the newest snapshot across several session files', async () => {
     writeCodexLog('older.jsonl', [
       codexTokenCount({ at: now - 5 * HOUR_MS, input: 10, output: 1, usedPercent: 10 }),
