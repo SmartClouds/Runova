@@ -1988,6 +1988,30 @@ button.search-pill:hover {
   padding: 0 8px;
 }
 
+/* Every row starts with an icon slot, spaced like the app's own menus. monacoMenuIcons.ts
+   sets --monaco-menu-icon per item; without one the slot stays blank and the text lines up. */
+.context-view.monaco-menu-container
+  .monaco-menu
+  .monaco-action-bar.vertical
+  .action-label:not(.separator) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.context-view.monaco-menu-container
+  .monaco-menu
+  .monaco-action-bar.vertical
+  .action-label:not(.separator)::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  mask:
+    var(--monaco-menu-icon, linear-gradient(transparent, transparent)) center / contain no-repeat;
+}
+
 .context-view.monaco-menu-container .monaco-menu .monaco-action-bar.vertical .keybinding {
   font-size: 11px;
   letter-spacing: 0.02em;

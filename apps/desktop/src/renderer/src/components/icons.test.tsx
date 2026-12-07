@@ -62,6 +62,16 @@ describe('icons', () => {
     expect(classes[0]).not.toContain('rotate-90');
   });
 
+  it('draws an icon as a CSS url for places that mask with it', () => {
+    const url = icons.iconMaskUrl(icons.Copy);
+    const svg = decodeURIComponent(url.slice('url("data:image/svg+xml,'.length, -'")'.length));
+    const definition = definitions.get('copy') as IconDefinition;
+    const [width, height, , , path] = definition.icon;
+    expect(url.startsWith('url("data:image/svg+xml,')).toBe(true);
+    expect(svg).toContain(`viewBox="0 0 ${width} ${height}"`);
+    expect(svg).toContain(`d="${path}"`);
+  });
+
   it('forwards a ref and a click handler', () => {
     // The declared type leaves the ref out, but forwardRef passes one through all the same.
     const Copy = icons.Copy as ForwardRefExoticComponent<

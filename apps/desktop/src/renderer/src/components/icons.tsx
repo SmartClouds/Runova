@@ -4,6 +4,7 @@ import {
   type IconDefinition,
 } from '@fortawesome/fontawesome-svg-core';
 import {
+  faAlignLeft,
   faAnglesLeft,
   faAnglesRight,
   faArrowDown,
@@ -12,6 +13,7 @@ import {
   faArrowsRotate,
   faArrowUp,
   faArrowUpRightFromSquare,
+  faAt,
   faBan,
   faBell,
   faBold,
@@ -77,6 +79,7 @@ import {
   faFileCirclePlus,
   faFileCode,
   faFileLines,
+  faFileSignature,
   faFilter,
   faFlask,
   faFloppyDisk,
@@ -96,8 +99,10 @@ import {
   faHeart,
   faHeartPulse,
   faHouse,
+  faICursor,
   faImage,
   faInbox,
+  faIndent,
   faInfinity,
   faItalic,
   faKey,
@@ -148,6 +153,7 @@ import {
   faScaleBalanced,
   faScissors,
   faServer,
+  faShapes,
   faShield,
   faShieldHalved,
   faSliders,
@@ -240,7 +246,22 @@ function makeIcon(icon: IconDefinition): React.ForwardRefExoticComponent<IconPro
     return ref || Object.keys(props).length > 0 ? React.cloneElement(svg, { ...props, ref }) : svg;
   });
   Icon.displayName = `Icon(${icon.iconName})`;
+  definitions.set(Icon, icon);
   return Icon;
+}
+
+const definitions = new WeakMap<object, IconDefinition>();
+
+/**
+ * One of these icons as a CSS `url()`, for places that can only draw it as a mask because they
+ * can't hold an element, like Monaco's right-click menu.
+ */
+export function iconMaskUrl(Icon: React.ComponentType<IconProps>): string {
+  const definition = definitions.get(Icon);
+  if (!definition) throw new Error('iconMaskUrl takes an icon made in this file');
+  const [width, height, , , path] = definition.icon;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><path d="${path}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 // Names mirror the lucide-react icons they replace so call sites didn't need
@@ -524,3 +545,11 @@ export const CalendarX = makeIcon(faCalendarXmark);
 export const ChevronLeft = makeIcon(faChevronLeft);
 export const Scissors = makeIcon(faScissors);
 export const Paste = makeIcon(faPaste);
+
+// The editor's right-click menu.
+export const TextCursor = makeIcon(faICursor);
+export const FileSignature = makeIcon(faFileSignature);
+export const Shapes = makeIcon(faShapes);
+export const AtSign = makeIcon(faAt);
+export const AlignLeft = makeIcon(faAlignLeft);
+export const Indent = makeIcon(faIndent);
