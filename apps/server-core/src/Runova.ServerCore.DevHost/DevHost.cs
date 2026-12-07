@@ -68,6 +68,7 @@ internal static class DevHost
         app.MapPost("/dev/containers/crash", Crash).AllowAnonymous();
         app.MapPost("/dev/sites/traffic", SeedTrafficAsync).AllowAnonymous();
         app.MapPost("/dev/sites/attack", SeedAttackAsync).AllowAnonymous();
+        app.MapPost("/dev/ssh/failures", SeedSshFailuresAsync).AllowAnonymous();
         await app.StartAsync();
         await EnsureDevOwnerAsync(app.Services);
         await app.WaitForShutdownAsync();
@@ -285,6 +286,38 @@ internal static class DevHost
 
         await tailer.FlushAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Wrong SSH passwords (T031): a burst from one address, one past the guard's threshold unless a
+    /// count is given, read by the guard at once so the alert and the counts are there when this returns.
+    /// </summary>
+    private static async Task<IResult> SeedSshFailuresAsync(DevSshFailuresRequest request, HttpContext http, Fakes.DevSshLog log, Hardening.SshGuard guard, TimeProvider time)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var text = string.IsNullOrWhiteSpace(request.Address) ? DevSshAddress : request.Address.Trim();
+        if (!IPAddress.TryParse(text, out var address) || request.Count is < 1 or > 500
+            || (request.User is { } named && (named.Length is 0 or > 64 || named.Any(char.IsControl))))
+        {
+            return Results.BadRequest();
+        }
+
+        var settings = await guard.SettingsAsync(http.RequestAborted);
+        var count = request.Count ?? settings.Attempts + 1;
+        log.AddFailures(address, request.User ?? "root", count, time.GetUtcNow().ToUnixTimeMilliseconds());
+        await guard.TickAsync(http.RequestAborted);
+        return Results.Ok(new DevSshFailuresResponse(count));
+    }
+
+    /// <summary>Where SSH guesses come from unless asked otherwise: a documentation address, not the app's own.</summary>
+    public const string DevSshAddress = "198.51.100.24";
+
+    internal sealed record DevSshFailuresRequest(string? Address = null, string? User = null, int? Count = null);
+
+    internal sealed record DevSshFailuresResponse(int Added);
 
     /// <summary>The address attack bursts come from unless asked otherwise: a documentation address, not the app's own.</summary>
     public const string DevAttackAddress = "198.51.100.23";

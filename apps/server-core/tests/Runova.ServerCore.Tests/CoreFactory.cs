@@ -21,6 +21,7 @@ using Runova.ServerCore.Stacks;
 using Runova.ServerCore.Tests.Cloudflare;
 using Runova.ServerCore.Tests.Docker;
 using Runova.ServerCore.Tests.ErrorReporting;
+using Runova.ServerCore.Tests.Hardening;
 using Runova.ServerCore.Tests.Notifications;
 using Runova.ServerCore.Tests.Traffic;
 using Runova.ServerCore.Traffic;
@@ -140,6 +141,11 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             // Website traffic (E109, E110): nothing tails the logs unless a test ticks the tailer, and
             // DB-IP's country file never comes from the internet.
             services.AddSingleton(new TrafficOptions(RunInBackground: false));
+
+            // The SSH guard (T031): sshd's log in memory, read only when a test ticks the guard.
+            services.AddSingleton(new SshGuardOptions(RunInBackground: false));
+            services.AddSingleton<FakeSshLog>();
+            services.AddSingleton<ISshLog>(provider => provider.GetRequiredService<FakeSshLog>());
             services.AddSingleton(new GeoDownload(new FakeGeoHttp()));
 
             // Telegram notifications (E30): a fake Bot API, so no alert a test raises reaches a chat.

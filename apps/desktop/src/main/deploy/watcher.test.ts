@@ -211,6 +211,19 @@ describe('DeployAlertWatcher', () => {
     );
   });
 
+  it('names SSH password guessing and opens the SSH sign-ins tab (T031)', async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise('sshBruteForce', 'ssh', 'warning', '12 wrong SSH passwords from 1 address.');
+
+    await watcher.sync();
+    await settle();
+
+    const entry = inbox.find((item) => item.title.includes('SSH'));
+    expect(entry?.title).toBe('Someone is guessing SSH passwords on Production');
+    expect(entry?.route).toBe('/deploy?server=srv-1&view=security&tab=ssh');
+    expect(phoneItemId('srv-1', { kind: 'sshBruteForce', resource: 'ssh' })).toBe('srv-1');
+  });
+
   it("tells the phone which site an attack is on, so it opens that site's attacks (E111)", () => {
     const alert = (kind: string, resource: string) => ({ kind, resource }) as never;
     const server = '6f1c2a4e-9b7d-4c3e-8a2f-0d5e7b9c1a3f';

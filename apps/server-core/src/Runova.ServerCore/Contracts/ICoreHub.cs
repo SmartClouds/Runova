@@ -503,6 +503,26 @@ public interface ICoreHub
     /// <summary>Puts the old drop-in back now and reloads sshd.</summary>
     Task<SshHardeningChangeInfo> RevertSshHardening(Guid changeId);
 
+    // The SSH guard (T031). Every role reads the attempts and blocks. Admins block, unblock and set
+    // the guard up; auto-block lets the core block by itself, so it is an Owner's call with a step-up.
+
+    /// <summary>Wrong SSH passwords in the last day and week, the top addresses and user names, and whether sshd still takes passwords.</summary>
+    Task<SshAttemptsInfo> GetSshAttempts();
+
+    Task<SshBlockInfo[]> ListSshBlocks();
+
+    /// <summary>Denies sshd's ports to the address at the firewall until the block ends. Admin.</summary>
+    Task<BlockSshAddressResult> BlockSshAddress(BlockSshAddressRequest request);
+
+    /// <summary>Lets the address back to SSH. Admin. Problems say why the firewall did not.</summary>
+    Task<string[]> UnblockSshAddress(long blockId);
+
+    /// <summary>The guard on or off, how many wrong passwords in what time flag an address, and how long a block lasts. Admin.</summary>
+    Task<SshGuardSaveResult> SaveSshGuardSettings(SaveSshGuardSettingsRequest request);
+
+    /// <summary>Lets the guard block flagged addresses by itself. Owner, with a step-up.</summary>
+    Task<SshGuardSaveResult> SaveSshAutoBlock(bool autoBlock);
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

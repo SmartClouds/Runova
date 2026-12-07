@@ -171,6 +171,18 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists SSH password guessing as an attack on the server (T031)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, { kind: 'sshBruteForce', resource: 'ssh', message: '12 wrong SSH passwords' }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title, p.detail])).toEqual([
+      ['attack', 'warning', 'Someone is guessing SSH passwords', '12 wrong SSH passwords'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

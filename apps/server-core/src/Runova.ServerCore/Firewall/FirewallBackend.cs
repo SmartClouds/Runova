@@ -63,6 +63,17 @@ internal interface IFirewallBackend
     Task<FirewallSnapshot> SnapshotAsync(CancellationToken cancellationToken);
 
     Task RestoreAsync(FirewallSnapshot snapshot, Action<string> log, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The SSH guard's commands to add or remove its own rules (<see cref="FirewallGuardRules.For"/>),
+    /// outside any change set. Changes nothing.
+    /// </summary>
+    IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add) =>
+        throw new FirewallRefusedException("This server has no firewall the core can block addresses with.");
+
+    /// <summary>Runs steps in order and stops at the first that fails (FirewallStepFailedException).</summary>
+    Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken) =>
+        throw new FirewallRefusedException("This server has no firewall the core can block addresses with.");
 }
 
 /// <summary>A step of a change failed; the message says which and what the program printed.</summary>

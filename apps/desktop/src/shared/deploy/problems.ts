@@ -134,7 +134,10 @@ function stackProblems(stacks: readonly StackInfo[]): Problem[] {
   return found;
 }
 
-/** What an attack on a website (E110) is called, by its site; null for any other alert. */
+/**
+ * What an attack is called: one on a website (E110) by its site, SSH password guessing (T031) by
+ * itself; null for any other alert.
+ */
 function attackTitle(alert: AlertInfo): string | null {
   const site = alert.resource.startsWith('site:') ? alert.resource.slice(5) : alert.resource;
   switch (alert.kind) {
@@ -150,6 +153,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return `Someone is looking for web shells on ${site}`;
     case 'webShellAnswered':
       return `A web shell may be installed on ${site}`;
+    case 'sshBruteForce':
+      return 'Someone is guessing SSH passwords';
     default:
       return null;
   }

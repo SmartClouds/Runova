@@ -600,6 +600,7 @@ import { createDeployFiles } from './deployFiles';
 import { createDeployHardening } from './deployHardening';
 import { createDeployRegistry } from './deployRegistry';
 import { createDeployServerBackups } from './deployServerBackups';
+import { createDeploySshGuard } from './deploySshGuard';
 import { createDeployTelegram } from './deployTelegram';
 import { createDeployTraffic } from './deployTraffic';
 import { createDeployWordPress } from './deployWordPress';
@@ -2129,6 +2130,8 @@ const deployCoreDomain = createDeployCoreDomain();
 const deployErrorReporting = createDeployErrorReporting();
 const deployTelegram = createDeployTelegram();
 const deployTraffic = createDeployTraffic(subscribe);
+/** The SSH guard (T031): wrong SSH passwords and the blocks at the firewall. */
+const deploySshGuard = createDeploySshGuard();
 
 /** The Security center (E15): the checklist, its SSH fixes, backups and restores. */
 const deployHardening = createDeployHardening(subscribe);
@@ -3389,6 +3392,7 @@ const runovaApi = {
   deployErrorReporting,
   deployTelegram,
   deployTraffic,
+  deploySshGuard,
   deployAssistant,
   deployLogs,
   deploySites,

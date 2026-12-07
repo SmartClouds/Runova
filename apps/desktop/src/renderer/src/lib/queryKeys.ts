@@ -351,6 +351,10 @@ export const queryKeys = {
     ['deploy', 'traffic', serverId, 'attack', id] as const,
   deployTrafficGeolocation: (serverId: string) =>
     ['deploy', 'traffic', serverId, 'geolocation'] as const,
+  /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
+  deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
+  deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,
+  deploySshBlocks: (serverId: string) => ['deploy', 'sshGuard', serverId, 'blocks'] as const,
   /** Prefix of a server's Backups section (E28): the secret, destinations, plans and runs. */
   deployServerBackups: (serverId: string) => ['deploy', 'serverBackups', serverId] as const,
   deployBackupSecret: (serverId: string) =>

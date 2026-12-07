@@ -53,6 +53,31 @@ internal sealed class FakeFirewallBackend(MutationLog mutations) : IFirewallBack
         State = _saved[snapshot.Files[0].Content!];
         return Task.CompletedTask;
     }
+
+    private (IReadOnlyList<FirewallRule> Rules, bool Add)? _guard;
+
+    /// <summary>The SSH guard's rules (T031): first in the list, as ufw's prepend puts them.</summary>
+    public IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add)
+    {
+        _guard = (rules, add);
+        return [.. rules.Select(rule => new FirewallStep($"{(add ? "add" : "remove")} {FirewallEvaluation.Describe(rule)}"))];
+    }
+
+    public Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken)
+    {
+        if (_guard is { } guard)
+        {
+            mutations.Add($"firewall.guard={(guard.Add ? "add" : "remove")} {guard.Rules.Count}");
+            State = State with
+            {
+                Rules = Ordered(guard.Add
+                    ? [.. guard.Rules, .. State.Rules]
+                    : State.Rules.Where(rule => !guard.Rules.Any(own => FirewallGuardRules.Same(rule, own)))),
+            };
+        }
+
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>The rollback timer in memory: armed and disarmed in the mutation log, reverting in-process.</summary>

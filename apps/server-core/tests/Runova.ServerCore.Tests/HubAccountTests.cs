@@ -392,7 +392,9 @@ public sealed class HubAccountTests
         [
             "GetAttack", "GetTrafficDimension", "GetTrafficReport", "GetTrafficStatus", "ListAttacks", "ListBlockedAddresses", "StreamTrafficLive",
         ];
-        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic];
+        // The SSH guard (T031): wrong SSH passwords and the addresses blocked for them.
+        string[] sshGuard = ["GetSshAttempts", "ListSshBlocks"];
+        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard];
         Assert.Equal(account.Concat(reads).Concat(firewallReads).Order(StringComparer.Ordinal), open.Order(StringComparer.Ordinal));
     }
 

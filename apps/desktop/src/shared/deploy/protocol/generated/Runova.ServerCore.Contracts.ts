@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2674,6 +2674,130 @@ export type SecurityChecklist = {
 export type SecurityChecklistRequest = {
     /** Transpiled from string? */
     availableCoreVersion?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshGuardSettings */
+export type SshGuardSettings = {
+    /** Transpiled from bool */
+    enabled: boolean;
+    /** Transpiled from int */
+    attempts: number;
+    /** Transpiled from int */
+    windowMinutes: number;
+    /** Transpiled from bool */
+    autoBlock: boolean;
+    /** Transpiled from int */
+    blockMinutes: number;
+    /** Transpiled from long */
+    changedAtUnixMs?: number;
+    /** Transpiled from string? */
+    changedBy?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SaveSshGuardSettingsRequest */
+export type SaveSshGuardSettingsRequest = {
+    /** Transpiled from bool */
+    enabled: boolean;
+    /** Transpiled from int */
+    attempts: number;
+    /** Transpiled from int */
+    windowMinutes: number;
+    /** Transpiled from int */
+    blockMinutes: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshGuardSaveResult */
+export type SshGuardSaveResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.SshGuardSettings */
+    settings: SshGuardSettings;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshAttemptAddressInfo */
+export type SshAttemptAddressInfo = {
+    /** Transpiled from string */
+    address: string;
+    /** Transpiled from int */
+    count: number;
+    /** Transpiled from long */
+    lastAtUnixMs: number;
+    /** Transpiled from string? */
+    country?: string;
+    /** Transpiled from long */
+    blockId?: number;
+    /** Transpiled from long */
+    blockedUntilUnixMs?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshAttemptUserInfo */
+export type SshAttemptUserInfo = {
+    /** Transpiled from string */
+    userName: string;
+    /** Transpiled from int */
+    count: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshAttemptsInfo */
+export type SshAttemptsInfo = {
+    /** Transpiled from int */
+    last24Hours: number;
+    /** Transpiled from int */
+    last7Days: number;
+    /** Transpiled from Runova.ServerCore.Contracts.SshAttemptAddressInfo[] */
+    addresses: SshAttemptAddressInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.SshAttemptUserInfo[] */
+    users: SshAttemptUserInfo[];
+    /** Transpiled from bool */
+    passwordsAccepted?: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.FirewallBackendKind */
+    firewall: FirewallBackendKind;
+    /** Transpiled from bool */
+    firewallActive: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.SshGuardSettings */
+    settings: SshGuardSettings;
+    /** Transpiled from string? */
+    readProblem?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshBlockInfo */
+export type SshBlockInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string */
+    address: string;
+    /** Transpiled from int[] */
+    ports: number[];
+    /** Transpiled from string */
+    reason: string;
+    /** Transpiled from bool */
+    automatic: boolean;
+    /** Transpiled from long */
+    createdAtUnixMs: number;
+    /** Transpiled from long */
+    expiresAtUnixMs: number;
+    /** Transpiled from string? */
+    createdBy?: string;
+    /** Transpiled from string? */
+    country?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlockSshAddressRequest */
+export type BlockSshAddressRequest = {
+    /** Transpiled from string */
+    address: string;
+    /** Transpiled from int */
+    minutes?: number;
+    /** Transpiled from string? */
+    reason?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlockSshAddressResult */
+export type BlockSshAddressResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.SshBlockInfo? */
+    blocked?: SshBlockInfo;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.StackStatus */

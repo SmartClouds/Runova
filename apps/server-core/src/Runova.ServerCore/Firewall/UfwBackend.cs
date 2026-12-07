@@ -146,6 +146,18 @@ internal sealed class UfwBackend(IProcessRunner runner, IFirewallCommands comman
     public Task ApplyAsync(FirewallChangePlan plan, IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken) =>
         FirewallSteps.RunAsync(steps, commands, files, log, cancellationToken);
 
+    /// <summary>"ufw prepend deny ... comment 'runova ssh guard'" puts each rule first in its family's list; delete takes it out.</summary>
+    public IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return [.. rules.Select(rule => add
+            ? Command(["prepend", UfwRules.ActionWord(rule.Action), .. UfwRules.Spec(rule), "comment", FirewallGuardRules.Comment])
+            : Command(["--force", "delete", UfwRules.ActionWord(rule.Action), .. UfwRules.Spec(rule)]))];
+    }
+
+    public Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken) =>
+        FirewallSteps.RunAsync(steps, commands, files, log, cancellationToken);
+
     public Task<FirewallSnapshot> SnapshotAsync(CancellationToken cancellationToken)
     {
         var saved = new List<SnapshotFile>();

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Runova.ServerCore.Backups;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Execution;
@@ -6,7 +7,10 @@ using Runova.ServerCore.Hosting;
 namespace Runova.ServerCore.Hardening;
 
 /// <summary>What the hub's Security center methods use, in one place so the hub takes one parameter for them.</summary>
-internal sealed record SecurityCenterServices(SshHardeningManager Ssh, BackupService Backups);
+internal sealed record SecurityCenterServices(SshHardeningManager Ssh, BackupService Backups, SshGuardServices Guard);
+
+/// <summary>The SSH guard (T031): its reader and alert, and its blocks at the firewall.</summary>
+internal sealed record SshGuardServices(SshGuard Guard, SshBlocks Blocks);
 
 internal static class SecurityCenterRegistration
 {
@@ -28,8 +32,37 @@ internal static class SecurityCenterRegistration
             provider.GetRequiredService<CoreDirectories>()));
         services.AddSingleton<SshHardeningManager>();
         services.AddSingleton<BackupService>();
+        services.AddSshGuard();
         services.AddSingleton<SecurityCenterServices>();
         services.AddHostedService(provider => provider.GetRequiredService<SshHardeningManager>());
+        return services;
+    }
+
+    /// <summary>
+    /// The SSH guard: sshd's log through journalctl (or auth.log / secure), the firewall manager for
+    /// blocks, the traffic allowlist and the apps' addresses for what is never blocked. The DevHost
+    /// registers a fake log after this.
+    /// </summary>
+    private static IServiceCollection AddSshGuard(this IServiceCollection services)
+    {
+        services.TryAddSingleton(new SshGuardOptions());
+        services.TryAddSingleton(new SshLogReaderOptions());
+        services.AddSingleton<ISshLog>(provider => new SshLogReader(
+            provider.GetRequiredService<IProcessRunner>(),
+            new LogFiles(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<SshLogReaderOptions>()));
+        services.AddSingleton<ISshPasswordPolicy, SshdPasswordPolicy>();
+        services.AddSingleton<IFirewallGuard>(provider => provider.GetRequiredService<Firewall.FirewallManager>());
+        services.AddSingleton<ISshNeverBlockSource>(provider => new SshNeverBlockSource(
+            provider.GetRequiredService<Traffic.IAppAddresses>(),
+            provider.GetRequiredService<Traffic.TrafficManager>(),
+            provider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Data.CoreDbContext>>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<SshBlocks>();
+        services.AddSingleton<SshGuard>();
+        services.AddSingleton<SshGuardServices>();
+        services.AddHostedService(provider => provider.GetRequiredService<SshGuard>());
         return services;
     }
 }

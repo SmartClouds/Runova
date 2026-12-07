@@ -8,6 +8,7 @@ import type {
   AttackSettings,
   AutoBlockSettings,
   BlockAddressRequest,
+  BlockSshAddressRequest,
   CertificateIssueRequest,
   CertificateRemoveRequest,
   CertificateUploadRequest,
@@ -72,6 +73,7 @@ import type {
   NetworkInfo,
   OriginCertificateInstall,
   OriginLockRequest,
+  SaveSshGuardSettingsRequest,
   SiteLogBatch,
   SiteLogKind,
   SiteLogRequest,
@@ -504,6 +506,20 @@ export class FakeCoreConnection implements ICoreHub {
     this.traffic('BlockAddress', ADMINS, (t) => t.block(request));
   unblockAddress = async (blockId: number) =>
     this.traffic('UnblockAddress', ADMINS, (t) => t.unblock(blockId));
+
+  // The SSH guard (T031): every role reads, Admins block, unblock and set it up, and auto-block
+  // is an Owner's call with a step-up.
+
+  getSshAttempts = async () => this.sshGuard('GetSshAttempts', VIEWERS, (g) => g.attempts());
+  listSshBlocks = async () => this.sshGuard('ListSshBlocks', VIEWERS, (g) => g.blocks());
+  blockSshAddress = async (request: BlockSshAddressRequest) =>
+    this.sshGuard('BlockSshAddress', ADMINS, (g) => g.block(request));
+  unblockSshAddress = async (blockId: number) =>
+    this.sshGuard('UnblockSshAddress', ADMINS, (g) => g.unblock(blockId));
+  saveSshGuardSettings = async (request: SaveSshGuardSettingsRequest) =>
+    this.sshGuard('SaveSshGuardSettings', ADMINS, (g) => g.saveSettings(request));
+  saveSshAutoBlock = async (autoBlock: boolean) =>
+    this.sshGuard('SaveSshAutoBlock', OWNERS, (g) => g.saveAutoBlock(autoBlock), { stepUp: true });
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1242,6 +1258,25 @@ export class FakeCoreConnection implements ICoreHub {
     } catch (error) {
       throw invocationError(method, (error as Error).message);
     }
+  }
+
+  private sshGuard<T>(
+    method: string,
+    allowed: ReadonlySet<string>,
+    work: (guard: FakeCore['sshGuard']) => T,
+    options: { stepUp?: boolean } = {},
+  ): T {
+    this.assertOpen();
+    if (this.core.sshGuardMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, allowed);
+    if (options.stepUp && this.core.stepUpUntil <= this.core.now()) {
+      throw unauthorizedError(method);
+    }
+    return structuredClone(work(this.core.sshGuard));
   }
 
   private traffic<T>(

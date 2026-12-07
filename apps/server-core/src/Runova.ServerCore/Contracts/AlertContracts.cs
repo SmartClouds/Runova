@@ -49,6 +49,9 @@ public enum AlertKind
 
     /// <summary>A web shell path on a site answered 2xx (T030): the site may be compromised. Always Critical. The resource is <c>site:&lt;id&gt;</c>.</summary>
     WebShellAnswered,
+
+    /// <summary>Someone keeps guessing SSH passwords (T031), raised only while sshd accepts passwords. The resource is <c>ssh</c>.</summary>
+    SshBruteForce,
 }
 
 [TranspilationSource]

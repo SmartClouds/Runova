@@ -1,3 +1,4 @@
+import { FakeSshGuard } from '@shared/deploy/testing/fakeSshGuard';
 import { act, screen, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,8 @@ import { MARIA, SERVER, signedIn, THIS_COMPUTER, THIS_SESSION } from './testing/
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const { SecurityPanel } = await import('./SecurityPanel');
+
+const SSH_GUARD = new FakeSshGuard({ now: () => Date.now(), userName: () => 'maria' });
 
 /** Shows the page's address, which is where the open tab is kept. */
 function Address(): React.JSX.Element {
@@ -38,6 +41,8 @@ function renderPanel(access: unknown, route?: string) {
         'deploySecurity.queryAudit': async () => ({ events: [] }),
         'deployHardening.checklist': async () => CHECKLIST,
         'deployErrorReporting.status': async () => notSetUp(),
+        'deploySshGuard.attempts': async () => SSH_GUARD.attempts(),
+        'deploySshGuard.blocks': async () => SSH_GUARD.blocks(),
       },
     },
   );
@@ -68,6 +73,7 @@ describe('SecurityPanel', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Checklist',
+      'SSH sign-ins',
       'Users',
       'Devices and sessions',
       'Audit trail',
@@ -91,6 +97,7 @@ describe('SecurityPanel', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Checklist',
+      'SSH sign-ins',
       'Devices and sessions',
       'Audit trail',
       'Error reporting',
@@ -169,8 +176,21 @@ describe('SecurityPanel', () => {
     renderPanel(async () => signedIn(['viewer']));
 
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Devices and sessions', 'Connection']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'SSH sign-ins',
+      'Devices and sessions',
+      'Connection',
+    ]);
     expect(await screen.findByText(/Your computers enrolled on this core/)).toBeTruthy();
     expect(screen.getByText('Your sessions')).toBeTruthy();
+  });
+
+  it('opens SSH sign-ins from the address an SSH alert links to, for every role (T031)', async () => {
+    renderPanel(async () => signedIn(['viewer']), '/deploy?server=srv-1&view=security&tab=ssh');
+
+    expect(await screen.findByText('No wrong SSH passwords in the last 7 days.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'SSH sign-ins' }).getAttribute('data-state')).toBe(
+      'active',
+    );
   });
 });

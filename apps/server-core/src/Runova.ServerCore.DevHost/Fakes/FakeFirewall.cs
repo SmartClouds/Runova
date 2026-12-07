@@ -133,6 +133,41 @@ internal sealed class FakeFirewall(TimeProvider time) : IFirewallBackendSource, 
         return Task.CompletedTask;
     }
 
+    private (IReadOnlyList<FirewallRule> Rules, bool Add)? _guard;
+
+    /// <summary>The SSH guard's rules (T031), as the real ufw backend writes them: prepend deny, or delete.</summary>
+    public IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _guard = (rules, add);
+        return [.. rules.Select(rule => new FirewallStep(add
+            ? $"ufw prepend {UfwRules.ActionWord(rule.Action)} {string.Join(' ', UfwRules.Spec(rule))} comment '{FirewallGuardRules.Comment}'"
+            : $"ufw --force delete {UfwRules.ActionWord(rule.Action)} {string.Join(' ', UfwRules.Spec(rule))}"))];
+    }
+
+    public Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(log);
+        foreach (var step in steps)
+        {
+            log(step.Display);
+        }
+
+        if (_guard is { } guard)
+        {
+            lock (_gate)
+            {
+                var kept = guard.Add
+                    ? [.. guard.Rules, .. _state.Rules]
+                    : _state.Rules.Where(rule => !guard.Rules.Any(own => FirewallGuardRules.Same(rule, own))).ToList();
+                _state = _state with { Rules = [.. kept.Select((rule, order) => rule with { Ipv4Order = order, Ipv6Order = order })] };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     private static FirewallRule Rule(FirewallAction action, int? port, FirewallProtocol protocol, string? source, int order, string? comment)
     {
         IPNetwork? network = null;

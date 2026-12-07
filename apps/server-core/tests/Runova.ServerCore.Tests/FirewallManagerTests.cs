@@ -552,6 +552,78 @@ public sealed class FirewallManagerTests : IAsyncLifetime
         Assert.Contains("waiting for its confirmation", refused.Message, StringComparison.Ordinal);
     }
 
+    private static FirewallGuardBlock Guard(string network = "198.51.100.23/32") => new(IPNetwork.Parse(network), [22]);
+
+    [Fact]
+    public async Task A_guard_block_goes_in_at_once_before_the_ssh_allow_with_no_change_set_and_no_timer()
+    {
+        var added = await _manager.ApplyGuardAsync([Guard()], add: true, Cancel);
+
+        Assert.Equal(1, added);
+        Assert.False(FirewallEvaluation.Evaluate(_firewall.State, new Probe(IPAddress.Parse("198.51.100.23"), 22, FirewallProtocol.Tcp)).Allowed);
+        Assert.True(FirewallEvaluation.Evaluate(_firewall.State, new Probe(App, 22, FirewallProtocol.Tcp)).Allowed);
+        Assert.DoesNotContain(_processes.Calls, IsArm);
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        Assert.Empty(await db.FirewallChangeSets.ToListAsync(Cancel));
+        Assert.Equal(["guard"], _firewall.Events);
+    }
+
+    [Fact]
+    public async Task A_guard_block_already_in_place_is_not_added_twice_and_comes_out_again()
+    {
+        await _manager.ApplyGuardAsync([Guard()], add: true, Cancel);
+
+        Assert.Equal(0, await _manager.ApplyGuardAsync([Guard()], add: true, Cancel));
+        Assert.Equal(1, await _manager.ApplyGuardAsync([Guard()], add: false, Cancel));
+        Assert.Equal(0, await _manager.ApplyGuardAsync([Guard()], add: false, Cancel));
+        Assert.True(FirewallEvaluation.Evaluate(_firewall.State, new Probe(IPAddress.Parse("198.51.100.23"), 22, FirewallProtocol.Tcp)).Allowed);
+    }
+
+    [Fact]
+    public async Task A_guard_block_is_refused_while_the_firewall_is_off()
+    {
+        _firewall.State = Ufw(active: false, rules: [Allow(22)]);
+
+        var refused = await Assert.ThrowsAsync<FirewallRefusedException>(() => _manager.ApplyGuardAsync([Guard()], add: true, Cancel));
+
+        Assert.Contains("firewall is off", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(_firewall.Events);
+    }
+
+    [Fact]
+    public async Task A_guard_block_goes_on_while_a_person_s_change_waits_and_a_rollback_loses_it_only_until_it_is_put_back()
+    {
+        var change = await AppliedAsync();
+
+        await _manager.ApplyGuardAsync([Guard()], add: true, Cancel);
+        Assert.Equal(FirewallChangeState.AwaitingConfirmation, (await RowAsync(change.Id)).State);
+        await _manager.RevertAsync(change.Id, Over(50002), Cancel);
+        Assert.Equal(1, await _manager.ApplyGuardAsync([Guard()], add: true, Cancel));
+
+        Assert.False(FirewallEvaluation.Evaluate(_firewall.State, new Probe(IPAddress.Parse("198.51.100.23"), 22, FirewallProtocol.Tcp)).Allowed);
+    }
+
+    [Fact]
+    public async Task A_rule_that_did_not_take_fails_the_block()
+    {
+        _firewall.IgnoreChanges = true;
+
+        await Assert.ThrowsAsync<FirewallStepFailedException>(() => _manager.ApplyGuardAsync([Guard()], add: true, Cancel));
+    }
+
+    [Fact]
+    public async Task Guard_rules_show_as_locked_and_no_change_set_can_remove_them()
+    {
+        await _manager.ApplyGuardAsync([Guard()], add: true, Cancel);
+        var status = await _manager.StatusAsync(Cancel);
+        var guard = Assert.Single(status.Rules, rule => rule.Source == "198.51.100.23");
+
+        Assert.False(guard.Editable);
+        Assert.Contains("SSH sign-ins", guard.Note, StringComparison.Ordinal);
+        var refused = await Assert.ThrowsAsync<FirewallRefusedException>(() => _manager.PreviewAsync(Request(Remove(guard.Id)), Over(50001), Cancel));
+        Assert.Contains("cannot be changed from Runova", refused.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>An in-memory firewall that records what was done to it.</summary>
     private sealed class MemoryFirewall : IFirewallBackend
     {
@@ -610,6 +682,30 @@ public sealed class FirewallManagerTests : IAsyncLifetime
             }
 
             State = _saved[snapshot.Files[0].Content!];
+            return Task.CompletedTask;
+        }
+
+        private (IReadOnlyList<FirewallRule> Rules, bool Add)? _guard;
+
+        public IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add)
+        {
+            _guard = (rules, add);
+            return [.. rules.Select(rule => new FirewallStep($"{(add ? "add" : "remove")} {FirewallEvaluation.Describe(rule)}"))];
+        }
+
+        public Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken)
+        {
+            Events.Add("guard");
+            if (_guard is { } guard && !IgnoreChanges)
+            {
+                State = State with
+                {
+                    Rules = Ordered(guard.Add
+                        ? [.. guard.Rules, .. State.Rules]
+                        : State.Rules.Where(rule => !guard.Rules.Any(own => FirewallGuardRules.Same(rule, own)))),
+                };
+            }
+
             return Task.CompletedTask;
         }
     }

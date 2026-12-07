@@ -3,7 +3,7 @@ title: Deploy firewall and security
 category: Deploy
 order: 60
 summary: Change a server's firewall rules with a safety net that undoes mistakes, and use the Security center to harden SSH, make backups, restore them and export the audit trail.
-keywords: firewall, ufw, firewalld, ports, rules, safe apply, lockout, security, hardening, ssh, password login, backup, restore, audit, checklist, exposure, make private, cloudflare origin lock
+keywords: firewall, ufw, firewalld, ports, rules, safe apply, lockout, security, hardening, ssh, password login, password guessing, brute force, ssh sign-ins, block address, auto-block, backup, restore, audit, checklist, exposure, make private, cloudflare origin lock
 route: /deploy
 ---
 
@@ -25,6 +25,9 @@ Everyone who is signed in can read the Firewall section. Changes need more.
 | Make a container private from the Exposure card | Operator or higher |
 | Add, edit or remove rules, turn the firewall on or off, keep or revert a change | Admin or higher |
 | Security checklist and audit trail | Admin or Owner |
+| See SSH sign-in attempts and blocked addresses | Any role (Viewer and up) |
+| Block or unblock an address from SSH, change how guessing is watched | Admin or higher |
+| Turn auto-block for SSH guessers on or off | Owner, after confirming the password |
 | Change how sshd lets people in (SSH fixes), Users tab, Backups tab | Owner |
 
 The core checks the role again on every call, so the buttons you cannot use are hidden or disabled with a hint.
@@ -137,6 +140,7 @@ The Security section is split into tabs. Which tabs you see depends on your role
 | Tab | Who sees it |
 | --- | --- |
 | **Checklist** | Admin, Owner |
+| **SSH sign-ins** | Everyone |
 | **Users** | Owner |
 | **Devices and sessions** | Everyone |
 | **Audit trail** | Admin, Owner |
@@ -181,6 +185,27 @@ The two SSH fixes (**Turn off passwords** and **Keys only for root**) cannot loc
 3. **Keep the change** signs in once more with the key over a new connection, under the new settings. **Revert** puts the old settings back. At zero the server puts the old settings back by itself.
 
 Open SSH sessions stay open, only new logins get the new settings. Only an Owner can keep or revert it.
+
+### SSH sign-ins
+
+Every server on the internet gets SSH password guessing. The core reads sshd's log (the journal, or `/var/log/auth.log` and `/var/log/secure` when there is no journal) and counts every wrong password by address and by the user name tried. It picks up where it stopped after a restart and follows the log through rotation.
+
+The **SSH sign-ins** tab shows:
+
+- How many wrong passwords came in over the last 24 hours and the last 7 days.
+- The addresses behind them, with their country and when each last tried. An address that is blocked says so and when the block ends.
+- The user names they tried, such as `root`, `admin` or `oracle`.
+- The addresses blocked from SSH at the firewall, why, by whom, and when each block ends.
+
+If sshd still accepts passwords, a yellow box says so. That is the real fix: with password sign-in off only keys work, and guessing stops mattering. **Turn off password sign-in** opens the checklist, where the **Turn off passwords** fix does it safely (see [SSH hardening fixes](#ssh-hardening-fixes)).
+
+**The alert.** When one address gets 10 passwords wrong within 10 minutes (you can change both), the core raises one **Someone is guessing SSH passwords** alert, in the app and on Telegram if you set that up. It names the busiest addresses with their country and count. The alert is raised only while sshd accepts passwords, since guessing cannot get in once it does not. It resolves after 10 quiet minutes, or as soon as passwords are turned off.
+
+**Block an address.** An Admin can press **Block** next to an address. The dialog says what happens first: the firewall (ufw or firewalld) drops that address's connections to sshd's port for the block length (60 minutes by default). Websites and every other port stay reachable. An IPv6 address is blocked with the rest of its /64, since one machine usually holds many addresses in it. Every block ends by itself, and **Unblock** lets the address back in at once. The firewall has to be on for a block to do anything, so the button is hidden while it is off. A blocked address shows as a locked rule in the Firewall section, and a firewall change never touches it.
+
+Some addresses are never blocked, by hand or by auto-block: this server's own addresses, the address this computer (or any computer signed in to the core) connects from, and anything on the traffic allowlist (**Traffic**, **Settings**, **Detection**). Auto-block also leaves alone private addresses and any address that signed in to SSH successfully in the last day.
+
+**Settings.** The **Settings** button sets how many wrong passwords in how many minutes flag an address (3 to 100 in 1 to 1440 minutes), how long a block lasts (up to 30 days), and whether guessing is watched at all. **Block guessers by itself** (auto-block) is off until an Owner turns it on after confirming their password. With it on, the firewall blocks a flagged address right away for the block length.
 
 ### Users, devices and sessions
 
@@ -247,6 +272,7 @@ The **Connection** tab holds the core domain and direct TLS settings that decide
 - Stage several firewall changes and review them together, they apply as one change set.
 - Use **Make private** for containers that only a website in front of them needs to reach.
 - Export the audit trail before you remove the core if you need a record.
+- Blocking SSH guessers helps, but turning password sign-in off is what stops guessing for good.
 
 ## Related
 

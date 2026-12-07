@@ -208,6 +208,31 @@ internal sealed partial class FirewalldBackend(IProcessRunner runner, IFirewallC
     public Task ApplyAsync(FirewallChangePlan plan, IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken) =>
         FirewallSteps.RunAsync(steps, commands, files, log, cancellationToken);
 
+    /// <summary>
+    /// Each rich rule into the running zone and the saved one, without a reload: the two stay the
+    /// same (so change sets still run), and a reload would cost every block a moment of no rules.
+    /// </summary>
+    public IReadOnlyList<FirewallStep> GuardSteps(FirewallState current, IReadOnlyList<FirewallRule> rules, bool add)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(rules);
+        var zone = current.Zone ?? throw new FirewallRefusedException("The core could not tell which firewalld zone to change.");
+        if (!current.Active)
+        {
+            throw new FirewallRefusedException("firewalld is not running, so blocking an address would do nothing. Turn the firewall on first.");
+        }
+
+        var verb = add ? "--add-rich-rule=" : "--remove-rich-rule=";
+        return [.. rules.SelectMany(rule => new[]
+        {
+            Command(Program, [$"--zone={zone}", verb + FirewalldListing.RichText(rule)]),
+            Command(Program, ["--permanent", $"--zone={zone}", verb + FirewalldListing.RichText(rule)]),
+        })];
+    }
+
+    public Task RunStepsAsync(IReadOnlyList<FirewallStep> steps, Action<string> log, CancellationToken cancellationToken) =>
+        FirewallSteps.RunAsync(steps, commands, files, log, cancellationToken);
+
     public async Task<FirewallSnapshot> SnapshotAsync(CancellationToken cancellationToken)
     {
         var running = await IsRunningAsync(cancellationToken);

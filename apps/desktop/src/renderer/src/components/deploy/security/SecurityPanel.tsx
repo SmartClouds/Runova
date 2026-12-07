@@ -20,6 +20,7 @@ import { DirectTlsCard } from './directTls/DirectTlsCard';
 import { hasRole } from './format';
 import { SECURITY_CARD } from './SecurityCard';
 import { SessionsCard } from './SessionsCard';
+import { SshAttemptsCard } from './ssh/SshAttemptsCard';
 import { UsersCard } from './UsersCard';
 
 /** One tab, drawn as the main menu's tinted pill when it is the one shown. */
@@ -28,6 +29,7 @@ const TAB =
 
 type SecurityTab =
   | 'checklist'
+  | 'ssh'
   | 'users'
   | 'devices'
   | 'audit'
@@ -43,6 +45,7 @@ type SecurityTab =
 function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
   const tabs: SecurityTab[] = [];
   if (admin) tabs.push('checklist');
+  tabs.push('ssh');
   if (owner) tabs.push('users');
   tabs.push('devices');
   if (admin) tabs.push('audit');
@@ -53,7 +56,8 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
 }
 
 /**
- * A server's Security area: the security checklist (Admins and Owners), who can sign in (Owners),
+ * A server's Security area: the security checklist (Admins and Owners), wrong SSH passwords and
+ * the addresses blocked for them (everyone reads, Admins block), who can sign in (Owners),
  * the computers enrolled and the sessions signed in (everyone's own; Admins see every computer),
  * the audit trail (Admins and Owners), backups (Owners), error reporting to Sentry (Admins read
  * it, Owners change it) and how the app reaches the core (direct TLS, which Owners change). It
@@ -126,6 +130,9 @@ export function SecurityPanel({
             Checklist
           </TabsTrigger>
         )}
+        <TabsTrigger value="ssh" className={TAB}>
+          SSH sign-ins
+        </TabsTrigger>
         {owner && (
           <TabsTrigger value="users" className={TAB}>
             Users
@@ -158,6 +165,9 @@ export function SecurityPanel({
           <ChecklistCard server={server} owner={owner} admin={admin} onUpdateCore={onUpdateCore} />
         </TabsContent>
       )}
+      <TabsContent value="ssh" className="mt-0">
+        <SshAttemptsCard server={server} admin={admin} owner={owner} />
+      </TabsContent>
       {owner && (
         <TabsContent value="users" className="mt-0">
           <UsersCard server={server} />

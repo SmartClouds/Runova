@@ -90,6 +90,18 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<BlockedAddress> BlockedAddresses => Set<BlockedAddress>();
 
+    public DbSet<SshGuardSetting> SshGuardSettings => Set<SshGuardSetting>();
+
+    public DbSet<SshLogState> SshLogStates => Set<SshLogState>();
+
+    public DbSet<SshAttemptHour> SshAttemptHours => Set<SshAttemptHour>();
+
+    public DbSet<SshUserHour> SshUserHours => Set<SshUserHour>();
+
+    public DbSet<SshSignIn> SshSignIns => Set<SshSignIn>();
+
+    public DbSet<SshBlock> SshBlocks => Set<SshBlock>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -183,6 +195,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         CloudflareModel.Configure(builder);
         BackupModel.Configure(builder);
         TrafficModel.Configure(builder);
+        SshGuardModel.Configure(builder);
     }
 }
 

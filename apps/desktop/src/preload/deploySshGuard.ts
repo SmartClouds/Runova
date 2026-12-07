@@ -1,0 +1,35 @@
+import { ipcRenderer } from 'electron';
+import type {
+  BlockSshAddressResult,
+  DeploySshAutoBlockInput,
+  DeploySshBlockInput,
+  DeploySshGuardSaveResult,
+  DeploySshGuardSettingsInput,
+  DeploySshUnblockInput,
+  SshAttemptsInfo,
+  SshBlockInfo,
+  SshGuardSaveResult,
+} from '../shared/deploySshGuardTypes';
+import { IPC } from '../shared/ipcChannels';
+
+/**
+ * A server's SSH guard (T031): wrong SSH passwords, the blocks at the firewall, and the settings. A
+ * missing role comes back as `[core:forbidden]`; a missing step-up (auto-block) as
+ * `[core:stepUpRequired]`: pass the password or a code.
+ */
+export function createDeploySshGuard() {
+  return {
+    attempts: (serverId: string): Promise<SshAttemptsInfo> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.attempts, serverId),
+    blocks: (serverId: string): Promise<SshBlockInfo[]> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.blocks, serverId),
+    block: (input: DeploySshBlockInput): Promise<BlockSshAddressResult> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.block, input),
+    unblock: (input: DeploySshUnblockInput): Promise<string[]> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.unblock, input),
+    saveSettings: (input: DeploySshGuardSettingsInput): Promise<DeploySshGuardSaveResult> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.saveSettings, input),
+    saveAutoBlock: (input: DeploySshAutoBlockInput): Promise<SshGuardSaveResult> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.saveAutoBlock, input),
+  };
+}

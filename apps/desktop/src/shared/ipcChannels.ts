@@ -1680,6 +1680,25 @@ export const IPC = {
     turnOnGeolocation: 'deployTraffic:turnOnGeolocation',
   },
   /**
+   * The SSH guard on a server (T031): wrong SSH passwords, the addresses blocked at the firewall
+   * for them, and the guard's settings. Every role reads; Admins block, unblock and set it up;
+   * auto-block is an Owner's call with a step-up.
+   */
+  deploySshGuard: {
+    /** (serverId) -> SshAttemptsInfo. */
+    attempts: 'deploySshGuard:attempts',
+    /** (serverId) -> SshBlockInfo[]. */
+    blocks: 'deploySshGuard:blocks',
+    /** (DeploySshBlockInput) -> BlockSshAddressResult; Admin. */
+    block: 'deploySshGuard:block',
+    /** (DeploySshUnblockInput) -> string[] (problems); Admin. */
+    unblock: 'deploySshGuard:unblock',
+    /** (DeploySshGuardSettingsInput) -> DeploySshGuardSaveResult; Admin. */
+    saveSettings: 'deploySshGuard:saveSettings',
+    /** (DeploySshAutoBlockInput) -> SshGuardSaveResult; Owner, may need a step-up. */
+    saveAutoBlock: 'deploySshGuard:saveAutoBlock',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

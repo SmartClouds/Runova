@@ -51,6 +51,7 @@ You need to be an Owner on the server. Admins can see how it stands and send a t
 | Injection probes on a website | Requests carried SQL injection, script injection, path traversal or Log4Shell attempts. |
 | Web shell attempts on a website | An address looked for a web shell, such as a script in an upload folder, and missed. |
 | Web shell answered on a website | A web shell path answered (critical). The website may be compromised. |
+| SSH password guessing | An address kept guessing SSH passwords while sshd accepts them. See [SSH sign-ins](deploy-firewall-security.md#ssh-sign-ins). |
 
 A message looks like this:
 

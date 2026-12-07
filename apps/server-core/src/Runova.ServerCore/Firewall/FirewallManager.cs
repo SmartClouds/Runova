@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Runova.ServerCore.Alerts;
@@ -32,7 +33,7 @@ internal sealed partial class FirewallManager(
     CoreDirectories directories,
     FirewallOptions options,
     TimeProvider time,
-    ILogger<FirewallManager> logger) : BackgroundService
+    ILogger<FirewallManager> logger) : BackgroundService, Hardening.IFirewallGuard
 {
     public const string AlertResource = "firewall";
 
@@ -59,7 +60,7 @@ internal sealed partial class FirewallManager(
         string? error = null;
         try
         {
-            state = await backend.ReadAsync(cancellationToken);
+            state = await ReadMarkedAsync(backend, cancellationToken);
         }
         catch (Exception failure) when (IsMachineFailure(failure))
         {
@@ -307,7 +308,7 @@ internal sealed partial class FirewallManager(
             }
 
             var backend = backends.Current();
-            var plan = FirewallChangePlanner.Plan(await backend.ReadAsync(cancellationToken), changes);
+            var plan = FirewallChangePlanner.Plan(await ReadMarkedAsync(backend, cancellationToken), changes);
             if (plan.Enable is not null || plan.DefaultIncoming is not null
                 || plan.Added.Concat(plan.Removed).Any(rule => !IsAllowFor(rule, ports)))
             {
@@ -368,7 +369,7 @@ internal sealed partial class FirewallManager(
             }
 
             var backend = backends.Current();
-            var state = await backend.ReadAsync(cancellationToken);
+            var state = await ReadMarkedAsync(backend, cancellationToken);
             bool IsOwn(FirewallRule rule) =>
                 rule is { Action: FirewallAction.Allow, Source: null, SourceNegated: false, Interface: null, Destination: null, PortList: null, Outgoing: false, Routed: false, Unknown: null }
                 && rule.Editable
@@ -391,6 +392,90 @@ internal sealed partial class FirewallManager(
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The SSH guard's blocks (T031): adds (or removes) its deny rules for these networks at once,
+    /// outside any change set. Nothing to confirm and no revert timer, since a deny for an address
+    /// the guard checked can never cut off the app; it goes on even while a person's change waits
+    /// for its confirmation, and if that change is rolled back the guard puts its rules back. The
+    /// firewall must be on, or a block would do nothing. Returns how many rules were added or removed.
+    /// </summary>
+    public async Task<int> ApplyGuardAsync(IReadOnlyCollection<FirewallGuardBlock> blocks, bool add, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var backend = backends.Current();
+            var state = await backend.ReadAsync(cancellationToken);
+            if (!state.Installed || backend.Kind == FirewallBackendKind.None)
+            {
+                throw new FirewallRefusedException("Neither ufw nor firewalld is installed on this server, so the core cannot block addresses at the firewall.");
+            }
+
+            if (!state.Active)
+            {
+                throw new FirewallRefusedException("The firewall is off, so a block would do nothing. Turn it on under Firewall first.");
+            }
+
+            if (state.RefusalReason is { } reason)
+            {
+                throw new FirewallRefusedException(reason);
+            }
+
+            var rules = blocks.SelectMany(block => FirewallGuardRules.For(backend.Kind, block.Network, block.Ports)).ToList();
+            var needed = rules.Where(rule => add != state.Rules.Any(existing => FirewallGuardRules.Same(existing, rule))).ToList();
+            if (needed.Count == 0)
+            {
+                return 0;
+            }
+
+            var steps = backend.GuardSteps(state, needed, add);
+            await backend.RunStepsAsync(steps, line => LogGuardStep(logger, line), CancellationToken.None);
+            var after = await backend.ReadAsync(CancellationToken.None);
+            var wrong = needed.Where(rule => add != after.Rules.Any(existing => FirewallGuardRules.Same(existing, rule))).ToList();
+            if (wrong.Count > 0)
+            {
+                throw new FirewallStepFailedException(
+                    $"After blocking, {string.Join("; ", wrong.Select(rule => $"\"{FirewallEvaluation.Describe(rule)}\" {(add ? "is not in" : "is still in")} the firewall's rules"))}.");
+            }
+
+            return needed.Count;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The firewall as the backend reads it, with the SSH guard's rules marked so no change set touches them.</summary>
+    private async Task<FirewallState> ReadMarkedAsync(IFirewallBackend backend, CancellationToken cancellationToken)
+    {
+        var state = await backend.ReadAsync(cancellationToken);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var rows = await db.SshBlocks.AsNoTracking().Select(block => new { block.Network, block.Ports }).ToListAsync(cancellationToken);
+        var blocks = rows
+            .Select(row => IPNetwork.TryParse(row.Network, out var network) && SshPorts(row.Ports) is { } ports
+                ? new FirewallGuardBlock(network, ports)
+                : null)
+            .OfType<FirewallGuardBlock>()
+            .ToList();
+        return FirewallGuardRules.Mark(state, blocks);
+    }
+
+    /// <summary>A block's ports as saved (a JSON array of numbers), or null when they cannot be read.</summary>
+    internal static int[]? SshPorts(string json)
+    {
+        try
+        {
+            var ports = JsonSerializer.Deserialize<int[]>(json);
+            return ports is { Length: > 0 } && ports.All(port => port is > 0 and <= 65535) ? ports : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -707,7 +792,7 @@ internal sealed partial class FirewallManager(
         FirewallState current;
         try
         {
-            current = await backend.ReadAsync(cancellationToken);
+            current = await ReadMarkedAsync(backend, cancellationToken);
         }
         catch (Exception failure) when (IsMachineFailure(failure))
         {
@@ -902,6 +987,9 @@ internal sealed partial class FirewallManager(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Firewall change {ChangeSetId} was not decided and its timer is {State}; rolling it back.")]
     private static partial void LogRevertingItself(ILogger logger, Guid changeSetId, ScheduleState state);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "SSH guard firewall rule: {Line}")]
+    private static partial void LogGuardStep(ILogger logger, string line);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not check the open firewall changes.")]
     private static partial void LogReconcileFailed(ILogger logger, Exception error);

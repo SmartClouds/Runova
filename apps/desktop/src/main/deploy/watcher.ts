@@ -67,6 +67,7 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
  */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
+  if (alert.kind === 'sshBruteForce') return `${server}&view=security&tab=ssh`;
   if (!WEB_ATTACKS.has(alert.kind)) return server;
   const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
   return alert.kind === 'webShellAnswered' ? `${security}&attack=shell` : security;
@@ -124,6 +125,8 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Web shell attempts on ${siteOf(alert)} (${server})`;
     case 'webShellAnswered':
       return `Web shell answered on ${siteOf(alert)} (${server})`;
+    case 'sshBruteForce':
+      return `Someone is guessing SSH passwords on ${server}`;
     default:
       return `Alert on ${server}`;
   }

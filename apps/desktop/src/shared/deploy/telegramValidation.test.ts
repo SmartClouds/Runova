@@ -92,6 +92,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       webInjection: true,
       webShell: true,
       webShellAnswered: true,
+      sshBruteForce: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

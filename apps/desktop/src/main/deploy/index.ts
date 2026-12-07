@@ -21,6 +21,7 @@ import { registerDeployHardeningHandlers } from '../ipc/deployHardening';
 import { registerDeploySecurityHandlers } from '../ipc/deploySecurity';
 import { registerDeployServerBackupsHandlers } from '../ipc/deployServerBackups';
 import { registerDeploySitesHandlers } from '../ipc/deploySites';
+import { registerDeploySshGuardHandlers } from '../ipc/deploySshGuard';
 import { registerDeployStacksHandlers } from '../ipc/deployStacks';
 import { registerDeploySystemHandlers, subscriptionOwners } from '../ipc/deploySystem';
 import { registerDeployTelegramHandlers } from '../ipc/deployTelegram';
@@ -81,6 +82,7 @@ import { ServerBackups } from './serverBackups/service';
 import { DeployService } from './service';
 import { DeploySites } from './sites/deploySites';
 import { SiteLogSubscriptions } from './sites/siteLogs';
+import { DeploySshGuard } from './sshGuard/service';
 import { buildContextTarball } from './stacks/buildContext';
 import { DeployStacks } from './stacks/service';
 import { DeployState, jsonFilePort } from './state';
@@ -296,6 +298,13 @@ export function registerDeployIpc(): void {
     },
     guard,
     owner: (event) => trafficLiveOwnerOf(event.sender),
+  });
+
+  // The SSH guard (T031): wrong SSH passwords and the blocks at the firewall.
+  registerDeploySshGuardHandlers({
+    ipc: ipcMain,
+    guardService: new DeploySshGuard({ links: service.links, roles: (id) => service.roles(id) }),
+    guard,
   });
 
   // Private registries (E08): this computer's sign-ins go with each deploy that pulls from them.

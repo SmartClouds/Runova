@@ -26,6 +26,7 @@ import { FakeErrorReporting } from './fakeErrorReporting';
 import { FakeFiles } from './fakeFiles';
 import { FakeFirewall } from './fakeFirewall';
 import { FakeNginx } from './fakeNginx';
+import { FakeSshGuard } from './fakeSshGuard';
 import { FakeTelegram } from './fakeTelegram';
 import { FakeTraffic } from './fakeTraffic';
 
@@ -182,6 +183,15 @@ export class FakeCore {
 
   /** While true the traffic calls answer as a core from before E109 does. */
   trafficMissing = false;
+
+  /** The SSH guard (T031): no guesses until a test adds them, passwords on, ufw on. */
+  readonly sshGuard: FakeSshGuard = new FakeSshGuard({
+    now: () => this.now(),
+    userName: () => this.userName,
+  });
+
+  /** While true the SSH guard calls answer as a core from before T031 does. */
+  sshGuardMissing = false;
 
   constructor(readonly now: () => number = Date.now) {
     this.firewall = new FakeFirewall(now, (change) =>

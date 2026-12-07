@@ -104,6 +104,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'Web shell answered on a website',
     hint: 'A web shell path answered. The website may be compromised.',
   },
+  {
+    value: 'sshBruteForce',
+    label: 'SSH password guessing',
+    hint: 'An address kept guessing SSH passwords while the server accepts them.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));

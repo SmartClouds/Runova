@@ -43,6 +43,10 @@ internal static class FakePlatform
         services.AddSingleton<ISshLoginLog>(provider => provider.GetRequiredService<FakeSshLoginLog>());
         services.AddSingleton<ISshHardeningTimer, FakeSshHardeningTimer>();
 
+        // sshd's log for the SSH guard (T031): wrong passwords only when /dev/ssh/failures adds them.
+        services.AddSingleton<DevSshLog>();
+        services.AddSingleton<ISshLog>(provider => provider.GetRequiredService<DevSshLog>());
+
         // Docker: two compose projects with moving stats, growing logs and consoles (E06).
         services.AddSingleton(provider =>
         {
