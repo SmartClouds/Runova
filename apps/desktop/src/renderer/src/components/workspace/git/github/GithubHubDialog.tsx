@@ -3,7 +3,7 @@ import { type Project, parseScopeId } from '@runova/core';
 import type { PullRequestStatus, WorkspaceGitState } from '@shared/apiTypes';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Archive,
   Bell,
@@ -224,7 +224,8 @@ function RailGroup({
 
 interface HubProps {
   project: Project;
-  initialTab: GithubHubTab;
+  /** The section to open on. Left out, the view comes back to the one this project had open. */
+  initialTab?: GithubHubTab;
   /** The panel's live working tree state, so the panel and this view never disagree. */
   gitState: WorkspaceGitState;
   status: PullRequestStatus | undefined;
@@ -281,11 +282,17 @@ function HubBody({
   pipelines,
   onClose,
 }: HubProps): React.JSX.Element {
-  const [tab, setTab] = useState<GithubHubTab>(initialTab);
+  // A worktree is the same repository on GitHub, so it shares its project's section.
+  const { projectId } = parseScopeId(project.id);
+  const [tab, setTab] = useState<GithubHubTab>(
+    () => initialTab ?? useGithubHubStore.getState().lastTabs[projectId] ?? 'overview',
+  );
+  const setLastTab = useGithubHubStore((state) => state.setLastTab);
+  useEffect(() => setLastTab(projectId, tab), [projectId, tab, setLastTab]);
   const [creatingBranch, setCreatingBranch] = useState(false);
   const [fetchingRemote, setFetchingRemote] = useState(false);
   const actions = useGitActions(project.id);
-  const worktreeCount = useWorktrees(parseScopeId(project.id).projectId).data?.length;
+  const worktreeCount = useWorktrees(projectId).data?.length;
   const stashCount = useStashes(project.id, gitState.isRepo).data?.length;
   const queryClient = useQueryClient();
   const overview = useRepoOverview(project.id).data;
@@ -347,7 +354,7 @@ function HubBody({
       queryKeys.gitWorkspaceState(project.id),
       queryKeys.gitStatus(project.id),
       queryKeys.gitStashList(project.id),
-      queryKeys.worktrees(parseScopeId(project.id).projectId),
+      queryKeys.worktrees(projectId),
     ]) {
       void queryClient.invalidateQueries({ queryKey });
     }

@@ -399,6 +399,16 @@ test('the GitHub view opens from the branch bar and walks every section', async 
     'aria-selected',
     'true',
   );
+
+  // Closed and opened again, it comes back to that section, also after the window reloads.
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open the GitHub view' }).click();
+  await expect(dialog.getByRole('tab', { name: /Actions/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });
 
 test('the GitHub view works on the local repository too', async () => {

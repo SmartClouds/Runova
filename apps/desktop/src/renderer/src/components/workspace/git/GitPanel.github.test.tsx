@@ -2,6 +2,7 @@ import type { Project } from '@runova/core';
 import type { PullRequestStatus, WorkspaceGitState } from '@shared/apiTypes';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useGithubHubStore } from '@/stores/githubHubStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
 import { GitPanel } from './GitPanel';
@@ -53,8 +54,8 @@ function gitState(overrides: Partial<WorkspaceGitState> = {}): WorkspaceGitState
 
 const pipelineStatus = vi.fn();
 
-function renderPanel(state: WorkspaceGitState = gitState()) {
-  return renderWithProviders(<GitPanel project={project} visible />, {
+function renderPanel(state: WorkspaceGitState = gitState(), shown: Project = project) {
+  return renderWithProviders(<GitPanel project={shown} visible />, {
     bridge: {
       'git.workspaceState': state,
       'git.fetch': { ok: true, message: '' },
@@ -63,6 +64,7 @@ function renderPanel(state: WorkspaceGitState = gitState()) {
       'settings.get': { reviewCommands: [] },
       'pipelines.status': pipelineStatus,
       'github.overview': ok(overview),
+      'github.releases': ok([]),
       'shell.openExternal': vi.fn(),
     },
   });
@@ -70,6 +72,7 @@ function renderPanel(state: WorkspaceGitState = gitState()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useGithubHubStore.setState({ lastTabs: {} });
   useWorkspaceStore.getState().setSourceSectionOpen('pipelines', false);
   pipelineStatus.mockResolvedValue({
     projectId: 'p1',
@@ -112,6 +115,62 @@ describe('GitPanel GitHub view', () => {
     renderPanel();
     await screen.findByRole('button', { name: 'Open the GitHub view' });
     expect(screen.queryByRole('button', { name: /line totals/ })).toBeNull();
+  });
+});
+
+describe('GitPanel GitHub view, opened again', () => {
+  type User = ReturnType<typeof renderPanel>['user'];
+
+  async function openView(user: User): Promise<HTMLElement> {
+    await user.click(await screen.findByRole('button', { name: 'Open the GitHub view' }));
+    return screen.findByRole('dialog', { name: 'GitHub' });
+  }
+
+  async function leaveOnReleases(user: User): Promise<void> {
+    const dialog = await openView(user);
+    await user.click(within(dialog).getByRole('tab', { name: /Releases/ }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'GitHub' })).toBeNull());
+  }
+
+  function expectSelected(dialog: HTMLElement, name: RegExp): void {
+    expect(within(dialog).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+  }
+
+  it('comes back to the section it was left on', async () => {
+    const { user } = renderPanel();
+    await leaveOnReleases(user);
+    expectSelected(await openView(user), /Releases/);
+  });
+
+  it('keeps a section for each project', async () => {
+    const first = renderPanel();
+    await leaveOnReleases(first.user);
+    first.unmount();
+
+    const other = renderPanel(gitState(), { ...project, id: 'p2' });
+    expectSelected(await openView(other.user), /Overview/);
+    other.unmount();
+
+    const again = renderPanel();
+    expectSelected(await openView(again.user), /Releases/);
+  });
+
+  it("shares the project's section with its worktrees", async () => {
+    const main = renderPanel();
+    await leaveOnReleases(main.user);
+    main.unmount();
+
+    const worktree = renderPanel(gitState(), { ...project, id: 'p1~wt-1' });
+    expectSelected(await openView(worktree.user), /Releases/);
+  });
+
+  it('still opens the section asked for from its header', async () => {
+    useWorkspaceStore.getState().setSourceSectionOpen('changes', true);
+    const { user } = renderPanel();
+    await leaveOnReleases(user);
+    await user.click(screen.getByRole('button', { name: 'Open Changes in a larger view' }));
+    expectSelected(await screen.findByRole('dialog', { name: 'GitHub' }), /Changes/);
   });
 });
 

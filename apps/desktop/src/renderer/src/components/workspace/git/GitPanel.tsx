@@ -117,9 +117,9 @@ function SourceControlBody({
     open: boolean;
     workflowId: number | null;
   }>({ open: false, workflowId: null });
-  const [githubHub, setGithubHub] = useState<{ open: boolean; tab: GithubHubTab }>({
+  // No tab means the one the view was last left on.
+  const [githubHub, setGithubHub] = useState<{ open: boolean; tab?: GithubHubTab }>({
     open: false,
-    tab: 'overview',
   });
   const pipelines = usePipelineStatus(project.id, {
     enabled:
@@ -222,9 +222,7 @@ function SourceControlBody({
       <BranchBar
         projectId={project.id}
         state={state}
-        onOpenGithub={
-          state.hasRemote ? () => setGithubHub({ open: true, tab: 'overview' }) : undefined
-        }
+        onOpenGithub={state.hasRemote ? () => setGithubHub({ open: true }) : undefined}
       />
       <OperationNotice project={project} state={state} actions={actions} />
       <WorktreeFinishSlot project={project} />
