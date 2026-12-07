@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useBlueprintStepStore } from '@/stores/blueprintStepStore';
 import { BlueprintRelayBanner } from './BlueprintRelayBanner';
 import { BlueprintReviewStep } from './BlueprintReviewStep';
 import { BlueprintRevisionsDialog } from './BlueprintRevisionsDialog';
@@ -11,15 +12,19 @@ import { BlueprintStepEditor } from './BlueprintStepEditor';
 import { BlueprintStepRail } from './BlueprintStepRail';
 import { useProjectBlueprint } from './useBlueprint';
 import type { BlueprintWizardStep } from './wizardSteps';
-import { BLUEPRINT_WIZARD_STEPS, wizardStepIndex } from './wizardSteps';
+import { BLUEPRINT_WIZARD_STEPS, isWizardStep, wizardStepIndex } from './wizardSteps';
 
 /**
  * The Blueprint wizard, as a section of the project page rather than a dialog.
  * It holds long text, attachments and a revision history, and it gets reopened
- * for the life of the project, none of which belongs behind a modal.
+ * for the life of the project, none of which belongs behind a modal. It opens on
+ * the step the project had open last (see `blueprintStepStore`).
  */
 export function BlueprintTab({ project }: { project: Project }): React.JSX.Element {
-  const [step, setStep] = useState<BlueprintWizardStep>('idea');
+  const saved = useBlueprintStepStore((state) => state.steps[project.id]);
+  const step: BlueprintWizardStep = isWizardStep(saved) ? saved : 'idea';
+  const setStep = (next: BlueprintWizardStep): void =>
+    useBlueprintStepStore.getState().setStep(project.id, next);
   const [historyFor, setHistoryFor] = useState<BlueprintStepId | null | undefined>(undefined);
   const {
     blueprint,

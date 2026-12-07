@@ -35,6 +35,11 @@ export const BLUEPRINT_WIZARD_STEPS: BlueprintWizardStepMeta[] = [
   { id: 'review', label: 'Review', hint: 'Write the prompt', icon: Sparkles },
 ];
 
+/** False for anything the wizard no longer has, such as a step saved by an older version. */
+export function isWizardStep(value: unknown): value is BlueprintWizardStep {
+  return BLUEPRINT_WIZARD_STEPS.some((entry) => entry.id === value);
+}
+
 export function wizardStepIndex(step: BlueprintWizardStep): number {
   return BLUEPRINT_WIZARD_STEPS.findIndex((entry) => entry.id === step);
 }

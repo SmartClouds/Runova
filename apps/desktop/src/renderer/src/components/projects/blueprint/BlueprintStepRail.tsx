@@ -34,6 +34,7 @@ export function BlueprintStepRail({
             <li key={entry.id} className="min-w-0">
               <button
                 type="button"
+                aria-current={active ? 'step' : undefined}
                 onClick={() => onSelect(entry.id)}
                 // h-full so a hint that wraps lifts the whole row instead of
                 // leaving one tall cell among six short ones.
