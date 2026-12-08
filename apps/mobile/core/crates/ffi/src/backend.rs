@@ -196,7 +196,8 @@ impl Backend for LiveBackend {
             .bearer_auth(token)
             // The server refuses a change with no version unless it is told any version will do.
             .header("if-match", "*")
-            .json(&body)
+            // Set before json(), which then keeps it. Set after, it is a second Content-Type
+            // line, and the website answers 415 to both types at once.
             .header(
                 reqwest::header::CONTENT_TYPE,
                 if method == "PATCH" {
@@ -205,6 +206,7 @@ impl Backend for LiveBackend {
                     "application/json"
                 },
             )
+            .json(&body)
             .send()
             .await
             .map_err(failed)?;

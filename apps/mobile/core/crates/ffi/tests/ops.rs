@@ -11,7 +11,7 @@ fn local() -> Value {
 }
 
 fn cloud() -> Value {
-    json!({"items": [{"id": "m1", "name": "Shop", "paused": false, "canWrite": true,
+    json!({"items": [{"id": 7, "name": "Shop", "paused": false, "canWrite": true,
         "status": {"verdict": "down", "latencyMs": null, "uptime24h": 0.9, "problem": "Timed out"}}]})
 }
 
@@ -38,6 +38,8 @@ async fn local_and_cloud_monitors_are_both_listed_and_labeled() {
     assert_eq!(here.uptime_label.as_deref(), Some("99.5%"));
     assert_eq!(here.samples, [40.0, 50.0]);
     let there = &view.monitoring.cloud[0];
+    // The website's monitor ids are numbers, the computer's are text.
+    assert_eq!(there.id, "7");
     assert_eq!(there.source, MonitorSource::Cloud);
     assert_eq!(there.state, MonitorState::Down);
     assert_eq!(there.detail.as_deref(), Some("Timed out"));
@@ -87,7 +89,7 @@ async fn pausing_goes_to_whoever_runs_the_monitor() {
         "monitoring.pause",
         json!({"ok": true, "message": "Paused."}),
     );
-    world.backend.answer("/api/v1/cloud-monitors/m1", json!({}));
+    world.backend.answer("/api/v1/cloud-monitors/7", json!({}));
 
     world
         .engine
@@ -100,7 +102,7 @@ async fn pausing_goes_to_whoever_runs_the_monitor() {
         .await;
     world
         .engine
-        .monitor_set_paused("m1".into(), MonitorSource::Cloud, true);
+        .monitor_set_paused("7".into(), MonitorSource::Cloud, true);
     world
         .until(|_| !world.backend.sent().is_empty(), "cloud")
         .await;
@@ -113,7 +115,7 @@ async fn pausing_goes_to_whoever_runs_the_monitor() {
         world.backend.sent(),
         vec![(
             "PATCH".to_owned(),
-            "/api/v1/cloud-monitors/m1".to_owned(),
+            "/api/v1/cloud-monitors/7".to_owned(),
             json!({"paused": true})
         )]
     );
@@ -128,9 +130,9 @@ async fn a_monitor_opens_and_closes() {
         .until(|v| !v.monitoring.cloud.is_empty(), "the list")
         .await;
 
-    world.engine.monitor_open("m1".into());
+    world.engine.monitor_open("7".into());
     world
-        .until(|v| v.monitoring.open.as_deref() == Some("m1"), "open")
+        .until(|v| v.monitoring.open.as_deref() == Some("7"), "open")
         .await;
 
     world.engine.monitor_close();

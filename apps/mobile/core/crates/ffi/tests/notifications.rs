@@ -208,7 +208,7 @@ async fn a_change_to_a_cloud_monitor_refreshes_the_list_at_once() {
     let world = signed_in().await;
     world.backend.answer(
         "/api/v1/cloud-monitors",
-        json!({"items": [{"id": "m1", "name": "Shop", "paused": false, "canWrite": true,
+        json!({"items": [{"id": 7, "name": "Shop", "paused": false, "canWrite": true,
                           "status": {"verdict": "up"}}]}),
     );
     world.engine.open_section(Some(Section::Monitoring));
@@ -217,7 +217,7 @@ async fn a_change_to_a_cloud_monitor_refreshes_the_list_at_once() {
         .await;
     world.backend.answer(
         "/api/v1/cloud-monitors",
-        json!({"items": [{"id": "m1", "name": "Shop", "paused": false, "canWrite": true,
+        json!({"items": [{"id": 7, "name": "Shop", "paused": false, "canWrite": true,
                           "status": {"verdict": "down"}}]}),
     );
 

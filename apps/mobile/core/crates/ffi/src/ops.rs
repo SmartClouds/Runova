@@ -50,6 +50,7 @@ struct CloudStatusDto {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CloudDto {
+    #[serde(deserialize_with = "id_text")]
     id: String,
     name: String,
     #[serde(default)]
@@ -63,6 +64,21 @@ struct CloudDto {
 struct CloudListDto {
     #[serde(default)]
     items: Vec<CloudDto>,
+}
+
+/// The website numbers its monitors and the computer names its own, and a monitor's id is text on
+/// the phone either way.
+fn id_text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Number(i64),
+        Text(String),
+    }
+    Ok(match Id::deserialize(deserializer)? {
+        Id::Number(number) => number.to_string(),
+        Id::Text(text) => text,
+    })
 }
 
 #[derive(Deserialize)]
