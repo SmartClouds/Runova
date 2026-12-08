@@ -1,13 +1,14 @@
 ---
 id: T033
 title: Notify on SSH sign-ins, louder from new places
-status: todo
+status: in-progress
 depends: [T031]
 specs:
   - docs/epics/15-security-center.md
   - docs/epics/30-telegram-notifications.md
 priority: p2
 size: l
+started: 2026-12-08T01:29:20Z
 ---
 
 ## Goal
