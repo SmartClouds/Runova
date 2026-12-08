@@ -156,6 +156,7 @@ export const ATTACK_DETAILS_TEXT = {
   blockThis: 'Block this address',
   openFiles: 'Open Files',
   openWebsites: 'Open Websites',
+  checkSiteFiles: "Check the site's files",
   active: 'Active now',
   quietFor: (age: string) => `Quiet for ${age}`,
   glance: 'At a glance',

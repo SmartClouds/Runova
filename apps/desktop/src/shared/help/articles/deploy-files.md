@@ -3,7 +3,7 @@ title: Server files
 category: Deploy
 order: 35
 summary: Browse a Deploy server's files in the two-pane file manager. Pick the server's own disk, a container or a Docker volume, then upload, download, rename, delete, change permissions and edit text files.
-keywords: files, file manager, browse files, container files, volume files, docker volume, docker cp, upload, download, database dump, backup, uploads folder, config file, edit in container, permissions, chmod, stopped container, distroless, partial listing, admin, sftp, server disk
+keywords: files, file manager, changed files, file integrity, manifest, new script, web shell, expected files, release, browse files, container files, volume files, docker volume, docker cp, upload, download, database dump, backup, uploads folder, config file, edit in container, permissions, chmod, stopped container, distroless, partial listing, admin, sftp, server disk
 route: /deploy
 ---
 
@@ -59,6 +59,22 @@ In a stopped or shell-less container, a folder is read from an archive Docker ma
 | **Docker is not installed** or **Docker is not running** | Click **Open Containers** to install or start it. |
 | **No containers** or **No volumes** | The server has none yet. They show up once an app or a compose stack makes them. |
 | **(name) is not on (server) anymore** | The container or volume in the address was removed or renamed. Pick another one. |
+
+## Changed files on a website
+
+Every website that an app Runova deployed has a **Files** tab of its own: open the site in the **Websites** section and pick **Files**. It compares what is on the server now with the release Runova deployed, so a file someone planted, such as a web shell in an upload folder, stands out.
+
+When a release is deployed, the core writes down every file in its folder (name, size, permissions and a SHA-256 hash). The check compares the folder with that list, and also asks Docker which files changed inside the app's containers since they started. It runs every hour, at once when a web shell answers on the site, and when you click **Check now**. Files whose size and time did not move are not read again, so a check of a big site stays quick.
+
+The tab lists what it found in three groups: **Added** (a rename counts here), **Changed** (also files whose permissions changed) and **Deleted**. A **new script** (a `.php`, `.sh`, `.py` or similar file, anything starting with `#!`, or a file someone may run) is red and comes first, and it raises a critical **Files changed on a website** alert, which [Telegram](deploy-telegram-notifications.md) can send too. A script that was already in the release and changed is red as well, without an alert. Links are listed with where they point and never followed.
+
+Admins can do more on each row:
+
+- **Show** opens the start of the file (64 KB at most) as plain text, read-only. A file that changed since the release shows what changed against the copy the release kept.
+- **Open in Files** opens the folder in this section: the release folder on the server's disk, or the container.
+- Pick rows and click **This is expected** to stop them showing, with a reason that goes to the audit trail. You can expect a whole folder instead, such as an uploads folder; a new script in it still shows. An expected file that changes again shows again.
+
+Some things are not covered: a release deployed before this feature has no list of its files, so the tab says **No manifest for this release** and checks only the containers until the next deploy. Volumes and folders mounted from the server are not checked. A website that points at an address rather than an app Runova deployed has nothing to compare with.
 
 ## Safety
 

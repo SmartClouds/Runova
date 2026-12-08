@@ -144,6 +144,9 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
 
             // The SSH guard (T031): sshd's log in memory, read only when a test ticks the guard.
             services.AddSingleton(new SshGuardOptions(RunInBackground: false));
+
+            // The file check (T032): no hourly round, and a web shell alert starts nothing unless a test asks.
+            services.AddSingleton(new Runova.ServerCore.FileIntegrity.FileIntegrityOptions(RunInBackground: false, WatchShellAlerts: false));
             services.AddSingleton<FakeSshLog>();
             services.AddSingleton<ISshLog>(provider => provider.GetRequiredService<FakeSshLog>());
             services.AddSingleton(new GeoDownload(new FakeGeoHttp()));

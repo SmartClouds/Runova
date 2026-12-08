@@ -224,6 +224,19 @@ describe('DeployAlertWatcher', () => {
     expect(phoneItemId('srv-1', { kind: 'sshBruteForce', resource: 'ssh' })).toBe('srv-1');
   });
 
+  it("names changed files on a website and opens that site's Files tab (T032)", async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise('filesChanged', 'site:shop', 'critical', 'A new script appeared on shop.');
+
+    await watcher.sync();
+    await settle();
+
+    const entry = inbox.find((item) => item.title.startsWith('Files changed'));
+    expect(entry?.title).toBe('Files changed on shop (Production)');
+    expect(entry?.route).toBe('/deploy?server=srv-1&view=websites&site=shop&tab=files');
+    expect(phoneItemId('srv-1', { kind: 'filesChanged', resource: 'site:shop' })).toBe('srv-1');
+  });
+
   it("tells the phone which site an attack is on, so it opens that site's attacks (E111)", () => {
     const alert = (kind: string, resource: string) => ({ kind, resource }) as never;
     const server = '6f1c2a4e-9b7d-4c3e-8a2f-0d5e7b9c1a3f';

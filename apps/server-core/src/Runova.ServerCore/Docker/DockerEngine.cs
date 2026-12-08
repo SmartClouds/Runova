@@ -92,6 +92,16 @@ internal sealed partial class DockerEngine(Uri endpoint, ILogger<DockerEngine> l
             },
             cancellationToken);
 
+    public Task<IReadOnlyList<FileIntegrity.ContainerChange>> GetContainerChangesAsync(string container, CancellationToken cancellationToken) =>
+        CallAsync<IReadOnlyList<FileIntegrity.ContainerChange>>(
+            async client =>
+            {
+                // Docker answers null rather than [] for a container with no changes.
+                var changes = await client.Containers.InspectChangesAsync(container, cancellationToken);
+                return [.. (changes ?? []).Select(change => new FileIntegrity.ContainerChange(change.Path, DockerMapping.ChangeKind(change.Kind)))];
+            },
+            cancellationToken);
+
     public Task UpdateContainerLimitsAsync(string container, long nanoCpus, long memoryBytes, CancellationToken cancellationToken) =>
         CallAsync(
             client => client.Containers.UpdateContainerAsync(

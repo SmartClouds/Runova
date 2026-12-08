@@ -24,6 +24,9 @@ public enum JobKind
     StackDelete,
     CloudflareTunnelSetup,
     CloudflareMeshSetup,
+
+    /// <summary>A website's files compared with its release (T032), or every website's on the hourly round.</summary>
+    FileCheck,
 }
 
 [TranspilationSource]

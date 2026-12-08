@@ -102,6 +102,12 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<SshBlock> SshBlocks => Set<SshBlock>();
 
+    public DbSet<FileManifestRecord> FileManifests => Set<FileManifestRecord>();
+
+    public DbSet<FileCheckRecord> FileChecks => Set<FileCheckRecord>();
+
+    public DbSet<FileExpectationRecord> FileExpectations => Set<FileExpectationRecord>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -196,6 +202,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         BackupModel.Configure(builder);
         TrafficModel.Configure(builder);
         SshGuardModel.Configure(builder);
+        FileIntegrityModel.Configure(builder);
     }
 }
 

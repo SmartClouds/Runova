@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2001,6 +2001,159 @@ export type FileChmodRequest = {
     mode: number;
 }
 
+/** Transpiled from Runova.ServerCore.Contracts.SiteFileSource */
+export type SiteFileSource = "disk" | "container";
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFileChangeKind */
+export type SiteFileChangeKind = "added" | "changed" | "deleted" | "renamed" | "modeChanged";
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFilesCoverage */
+export type SiteFilesCoverage = "releaseAndContainers" | "containersOnly" | "none";
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFileChangeInfo */
+export type SiteFileChangeInfo = {
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileSource */
+    source: SiteFileSource;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileChangeKind */
+    kind: SiteFileChangeKind;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    script: boolean;
+    /** Transpiled from string? */
+    container?: string;
+    /** Transpiled from string? */
+    oldPath?: string;
+    /** Transpiled from long */
+    size?: number;
+    /** Transpiled from int */
+    mode?: number;
+    /** Transpiled from int */
+    oldMode?: number;
+    /** Transpiled from string? */
+    linkTarget?: string;
+    /** Transpiled from bool */
+    linkOutside: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFilesProgress */
+export type SiteFilesProgress = {
+    /** Transpiled from string */
+    phase: string;
+    /** Transpiled from int */
+    done: number;
+    /** Transpiled from int */
+    total: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFileExpectationInfo */
+export type SiteFileExpectationInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileSource */
+    source: SiteFileSource;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    folder: boolean;
+    /** Transpiled from string */
+    reason: string;
+    /** Transpiled from string */
+    createdBy: string;
+    /** Transpiled from long */
+    createdAtUnixMs: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFilesInfo */
+export type SiteFilesInfo = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFilesCoverage */
+    coverage: SiteFilesCoverage;
+    /** Transpiled from bool */
+    hasManifest: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileChangeInfo[] */
+    changes: SiteFileChangeInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileExpectationInfo[] */
+    expected: SiteFileExpectationInfo[];
+    /** Transpiled from int */
+    release?: number;
+    /** Transpiled from string? */
+    app?: string;
+    /** Transpiled from long */
+    deployedAtUnixMs?: number;
+    /** Transpiled from long */
+    checkedAtUnixMs?: number;
+    /** Transpiled from int */
+    checkedRelease?: number;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFilesProgress? */
+    running?: SiteFilesProgress;
+    /** Transpiled from string? */
+    problem?: string;
+    /** Transpiled from string? */
+    releaseFolder?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFilePreviewRequest */
+export type SiteFilePreviewRequest = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileSource */
+    source: SiteFileSource;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from string? */
+    container?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFilePreview */
+export type SiteFilePreview = {
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from long */
+    size: number;
+    /** Transpiled from bool */
+    binary: boolean;
+    /** Transpiled from bool */
+    truncated: boolean;
+    /** Transpiled from string? */
+    text?: string;
+    /** Transpiled from string? */
+    original?: string;
+    /** Transpiled from bool */
+    originalKept: boolean;
+    /** Transpiled from string? */
+    problem?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFileExpectItem */
+export type SiteFileExpectItem = {
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileSource */
+    source: SiteFileSource;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    folder: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ExpectSiteFilesRequest */
+export type ExpectSiteFilesRequest = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFileExpectItem[] */
+    items: SiteFileExpectItem[];
+    /** Transpiled from string */
+    reason: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ExpectSiteFilesResult */
+export type ExpectSiteFilesResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFilesInfo? */
+    files?: SiteFilesInfo;
+}
+
 /** Transpiled from Runova.ServerCore.Contracts.FirewallBackendKind */
 export type FirewallBackendKind = "none" | "ufw" | "firewalld";
 
@@ -2308,7 +2461,7 @@ export type PingResponse = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.JobKind */
-export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup";
+export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup" | "fileCheck";
 
 /** Transpiled from Runova.ServerCore.Contracts.JobState */
 export type JobState = "running" | "succeeded" | "failed" | "cancelled" | "interrupted";

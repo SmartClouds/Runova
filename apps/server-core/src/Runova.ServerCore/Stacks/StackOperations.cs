@@ -39,7 +39,8 @@ internal sealed partial class StackOperations(
     ILogger<StackOperations> logger,
     RegistryCredentials registries,
     RegistryAuthFolders registryFolders,
-    Releases.ReleaseDownloads releases) : IDisposable
+    Releases.ReleaseDownloads releases,
+    FileIntegrity.ReleaseManifests manifests) : IDisposable
 {
     public const string ComposeFileName = "compose.yaml";
 
@@ -57,10 +58,14 @@ internal sealed partial class StackOperations(
 
     public static string LockOf(string name) => $"stack:{name}";
 
-    public string StackFolder(Guid stackId) => Path.Combine(directories.Stacks, stackId.ToString("N"));
+    public string StackFolder(Guid stackId) => StackFolderIn(directories.Stacks, stackId);
 
-    public string RevisionFolder(Guid stackId, int number) =>
-        Path.Combine(StackFolder(stackId), "revisions", number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    public static string StackFolderIn(string stacks, Guid stackId) => Path.Combine(stacks, stackId.ToString("N"));
+
+    public string RevisionFolder(Guid stackId, int number) => RevisionFolderIn(directories.Stacks, stackId, number);
+
+    public static string RevisionFolderIn(string stacks, Guid stackId, int number) =>
+        Path.Combine(StackFolderIn(stacks, stackId), "revisions", number.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     public async Task<StackInfo[]> ListAsync(CancellationToken cancellationToken)
     {

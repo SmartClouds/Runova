@@ -167,6 +167,12 @@ internal sealed partial class FakeDockerDaemon : IAsyncDisposable
                 }
 
                 return;
+            case ("GET", ["containers", var id, "changes"]):
+                // Docker answers null, not [], for a container with no changes.
+                await (Find(id) is null
+                    ? ErrorAsync(context, 404, $"No such container: {id}")
+                    : JsonAsync(context, Find(id)!["Name"]?.GetValue<string>() == "/shop-api-1" ? Read("changes-shop-api-1.json") : "null"));
+                return;
             case ("GET", ["containers", var id, "stats"]):
                 await StreamStatsAsync(context, id, query["stream"] != "false" && query["stream"] != "0");
                 return;

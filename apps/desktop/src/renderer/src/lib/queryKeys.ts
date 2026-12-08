@@ -351,6 +351,9 @@ export const queryKeys = {
     ['deploy', 'traffic', serverId, 'attack', id] as const,
   deployTrafficGeolocation: (serverId: string) =>
     ['deploy', 'traffic', serverId, 'geolocation'] as const,
+  /** Files changed on a website since its release (T032). */
+  deploySiteFiles: (serverId: string, siteId: string) =>
+    ['deploy', 'siteFiles', serverId, siteId] as const,
   /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,

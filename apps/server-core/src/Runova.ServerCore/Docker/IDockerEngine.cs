@@ -87,6 +87,13 @@ internal interface IDockerEngine
     Task<ExecResult> RunExecAsync(string container, IReadOnlyList<string> command, string? user, TimeSpan timeout, int outputCapBytes, CancellationToken cancellationToken);
 
     /// <summary>The archive API's stat of a path (HEAD); null when nothing is there. Throws <see cref="DockerNotFoundException"/> for a container that does not exist.</summary>
+    /// <summary>
+    /// What changed in a container's own layer since it was made from its image (GET
+    /// /containers/{id}/changes, docker diff): added, changed and deleted paths, folders included.
+    /// Not the volumes and bind mounts, which are not in that layer.
+    /// </summary>
+    Task<IReadOnlyList<FileIntegrity.ContainerChange>> GetContainerChangesAsync(string container, CancellationToken cancellationToken);
+
     Task<PathStat?> StatPathAsync(string container, string path, CancellationToken cancellationToken);
 
     /// <summary>

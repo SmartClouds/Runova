@@ -26,6 +26,7 @@ import { FakeErrorReporting } from './fakeErrorReporting';
 import { FakeFiles } from './fakeFiles';
 import { FakeFirewall } from './fakeFirewall';
 import { FakeNginx } from './fakeNginx';
+import { FakeSiteFiles } from './fakeSiteFiles';
 import { FakeSshGuard } from './fakeSshGuard';
 import { FakeTelegram } from './fakeTelegram';
 import { FakeTraffic } from './fakeTraffic';
@@ -192,6 +193,16 @@ export class FakeCore {
 
   /** While true the SSH guard calls answer as a core from before T031 does. */
   sshGuardMissing = false;
+
+  /** Files changed on the websites (T032): no site until a test reports one. */
+  readonly siteFiles: FakeSiteFiles = new FakeSiteFiles({
+    now: () => this.now(),
+    userName: () => this.userName,
+    startJob: (kind, title, options) => this.startJob(kind, title, options),
+  });
+
+  /** While true the file check calls answer as a core from before T032 does. */
+  siteFilesMissing = false;
 
   constructor(readonly now: () => number = Date.now) {
     this.firewall = new FakeFirewall(now, (change) =>

@@ -62,12 +62,16 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
 }
 
 /**
- * Where a click on the entry goes: an attack opens the Security view of that site's traffic, and a
- * web shell that answered (T030) opens that site's newest shell attack itself.
+ * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
+ * web shell that answered (T030) opens that site's newest shell attack itself, and changed files
+ * (T032) open the site's Files tab.
  */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
   if (alert.kind === 'sshBruteForce') return `${server}&view=security&tab=ssh`;
+  if (alert.kind === 'filesChanged') {
+    return `${server}&view=websites&site=${encodeURIComponent(siteOf(alert))}&tab=files`;
+  }
   if (!WEB_ATTACKS.has(alert.kind)) return server;
   const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
   return alert.kind === 'webShellAnswered' ? `${security}&attack=shell` : security;
@@ -127,6 +131,8 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Web shell answered on ${siteOf(alert)} (${server})`;
     case 'sshBruteForce':
       return `Someone is guessing SSH passwords on ${server}`;
+    case 'filesChanged':
+      return `Files changed on ${siteOf(alert)} (${server})`;
     default:
       return `Alert on ${server}`;
   }

@@ -47,6 +47,14 @@ internal static partial class DockerMapping
             | (int)(goMode & 0x1FF);
     }
 
+    /// <summary>Docker's change kinds (0 modified, 1 added, 2 deleted) as the file check names them.</summary>
+    public static SiteFileChangeKind ChangeKind(FileSystemChangeKind kind) => kind switch
+    {
+        FileSystemChangeKind.Add => SiteFileChangeKind.Added,
+        FileSystemChangeKind.Delete => SiteFileChangeKind.Deleted,
+        _ => SiteFileChangeKind.Changed,
+    };
+
     public const string ProjectLabel = "com.docker.compose.project";
 
     public const string ServiceLabel = "com.docker.compose.service";

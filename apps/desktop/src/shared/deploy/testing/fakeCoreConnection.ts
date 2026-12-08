@@ -45,6 +45,7 @@ import type {
   ErrorReportingRequest,
   ExecOutput,
   ExecRequest,
+  ExpectSiteFilesRequest,
   FileChmodRequest,
   FileEntry,
   FileListing,
@@ -74,6 +75,7 @@ import type {
   OriginCertificateInstall,
   OriginLockRequest,
   SaveSshGuardSettingsRequest,
+  SiteFilePreviewRequest,
   SiteLogBatch,
   SiteLogKind,
   SiteLogRequest,
@@ -520,6 +522,22 @@ export class FakeCoreConnection implements ICoreHub {
     this.sshGuard('SaveSshGuardSettings', ADMINS, (g) => g.saveSettings(request));
   saveSshAutoBlock = async (autoBlock: boolean) =>
     this.sshGuard('SaveSshAutoBlock', OWNERS, (g) => g.saveAutoBlock(autoBlock), { stepUp: true });
+
+  // Files changed since the release (T032): every role reads, Operators check, Admins read a file
+  // and mark paths as expected.
+
+  getSiteFiles = async (siteId: string) =>
+    this.siteFiles('GetSiteFiles', VIEWERS, (f) => f.status(siteId));
+  checkSiteFiles = async (siteId: string) =>
+    this.siteFiles('CheckSiteFiles', OPERATORS, (f) => f.check(siteId));
+  previewSiteFile = async (request: SiteFilePreviewRequest) =>
+    this.siteFiles('PreviewSiteFile', ADMINS, (f) => f.preview(request));
+  expectSiteFiles = async (request: ExpectSiteFilesRequest) =>
+    this.siteFiles('ExpectSiteFiles', ADMINS, (f) => f.expect(request));
+  removeSiteFileExpectation = async (siteId: string, expectationId: number) =>
+    this.siteFiles('RemoveSiteFileExpectation', ADMINS, (f) =>
+      f.removeExpectation(siteId, expectationId),
+    );
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1277,6 +1295,25 @@ export class FakeCoreConnection implements ICoreHub {
       throw unauthorizedError(method);
     }
     return structuredClone(work(this.core.sshGuard));
+  }
+
+  private siteFiles<T>(
+    method: string,
+    allowed: ReadonlySet<string>,
+    work: (files: FakeCore['siteFiles']) => T,
+  ): T {
+    this.assertOpen();
+    if (this.core.siteFilesMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, allowed);
+    try {
+      return structuredClone(work(this.core.siteFiles));
+    } catch (error) {
+      throw invocationError(method, (error as Error).message);
+    }
   }
 
   private traffic<T>(

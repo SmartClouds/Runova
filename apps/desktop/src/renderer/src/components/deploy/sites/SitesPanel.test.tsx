@@ -331,6 +331,30 @@ describe('SitesPanel from Cloudflare', () => {
     expect(screen.queryByDisplayValue('bad name')).toBeNull();
     expect(screen.getByDisplayValue('app-example-com')).toBeInTheDocument();
   });
+
+  it("opens a site's Files tab from an alert's link (T032)", async () => {
+    renderWithProviders(<SitesPanel server={SERVER} />, {
+      bridge: {
+        ...sitesBridge(),
+        'deploySiteFiles.status': async () => {
+          throw new Error('There is no such website.');
+        },
+      },
+      route: '/deploy?view=websites&site=blog&tab=files',
+    });
+
+    expect(await screen.findByRole('tab', { name: 'Files', selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Changed files' })).toBeInTheDocument();
+  });
+
+  it('ignores a link to a tab that is not one', async () => {
+    renderWithProviders(<SitesPanel server={SERVER} />, {
+      bridge: sitesBridge(),
+      route: '/deploy?view=websites&site=blog&tab=nope',
+    });
+
+    expect(await screen.findByRole('tab', { name: 'Domains', selected: true })).toBeInTheDocument();
+  });
 });
 
 describe('SitesPanel WebSockets on a row', () => {

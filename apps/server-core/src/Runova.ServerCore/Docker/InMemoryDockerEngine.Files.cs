@@ -221,11 +221,61 @@ internal sealed partial class InMemoryDockerEngine
             };
             node.Permissions = mode ?? node.Permissions;
             node.MtimeMs = mtimeUnixMs ?? NowMs;
+            var existed = parent.Children.ContainsKey(FilePaths.Name(normalized));
             parent.Children[FilePaths.Name(normalized)] = node;
+            if (kind == FileTargetKind.Container && type != 'd')
+            {
+                lock (_gate)
+                {
+                    Record(Find(id), normalized, existed ? SiteFileChangeKind.Changed : SiteFileChangeKind.Added);
+                }
+            }
         }
         finally
         {
             _filesGate.Release();
+        }
+    }
+
+    /// <summary>Notes a change in a container's layer for docker diff (T032), as a running app would make it.</summary>
+    public void RecordChange(string container, string path, SiteFileChangeKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        lock (_gate)
+        {
+            Record(Find(container), FilePaths.Normalize(path), kind);
+        }
+    }
+
+    public Task<IReadOnlyList<FileIntegrity.ContainerChange>> GetContainerChangesAsync(string container, CancellationToken cancellationToken)
+    {
+        EnsureRunning();
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<FileIntegrity.ContainerChange>>([.. Find(container).LayerChanges]);
+        }
+    }
+
+    /// <summary>The change, and the folders above it as changed, the way Docker lists them. A later change to the same path replaces the earlier one.</summary>
+    private static void Record(Container target, string path, SiteFileChangeKind kind)
+    {
+        for (var parent = FilePaths.Parent(path); parent != "/"; parent = FilePaths.Parent(parent))
+        {
+            if (target.LayerChanges.All(change => change.Path != parent))
+            {
+                target.LayerChanges.Add(new FileIntegrity.ContainerChange(parent, SiteFileChangeKind.Changed));
+            }
+        }
+
+        var existing = target.LayerChanges.FindIndex(change => change.Path == path);
+        var change = new FileIntegrity.ContainerChange(path, existing >= 0 && target.LayerChanges[existing].Kind == SiteFileChangeKind.Added && kind != SiteFileChangeKind.Deleted ? SiteFileChangeKind.Added : kind);
+        if (existing >= 0)
+        {
+            target.LayerChanges[existing] = change;
+        }
+        else
+        {
+            target.LayerChanges.Add(change);
         }
     }
 

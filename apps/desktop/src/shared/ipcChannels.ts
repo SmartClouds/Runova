@@ -1699,6 +1699,22 @@ export const IPC = {
     saveAutoBlock: 'deploySshGuard:saveAutoBlock',
   },
   /**
+   * Files changed on a website since its deployed release (T032). Every role reads; Operators
+   * start a check; Admins read a changed file and mark paths as expected, with a reason.
+   */
+  deploySiteFiles: {
+    /** (DeploySiteFilesInput) -> SiteFilesInfo. */
+    status: 'deploySiteFiles:status',
+    /** (DeploySiteFilesInput) -> JobInfo; Operator. */
+    check: 'deploySiteFiles:check',
+    /** (DeploySiteFilePreviewInput) -> SiteFilePreview; Admin. */
+    preview: 'deploySiteFiles:preview',
+    /** (DeploySiteFilesExpectInput) -> ExpectSiteFilesResult; Admin. */
+    expect: 'deploySiteFiles:expect',
+    /** (DeploySiteFileUnexpectInput) -> SiteFilesInfo; Admin. */
+    unexpect: 'deploySiteFiles:unexpect',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

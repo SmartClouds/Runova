@@ -109,6 +109,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'SSH password guessing',
     hint: 'An address kept guessing SSH passwords while the server accepts them.',
   },
+  {
+    value: 'filesChanged',
+    label: 'Files changed on a website',
+    hint: 'A new script appeared in a website since its release. The website may be compromised.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));

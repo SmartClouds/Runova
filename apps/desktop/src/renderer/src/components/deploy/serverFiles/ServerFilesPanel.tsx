@@ -1,7 +1,7 @@
 import { coreErrorMessage } from '@shared/coreErrors';
 import type { DeployServer } from '@shared/deployTypes';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Archive, Docker, HardDrive, Lock } from '@/components/icons';
 import { EmptyState, GLASS_CARD, LoadFailure, Notice } from '@/components/pageKit';
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { allContainers } from '@/lib/deploy/containers/list';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import { useSftpStore } from '@/stores/sftpStore';
 import { SignInGate } from '../SignInGate';
 import { hasRole, isRole, withArticle } from '../security/format';
 import {
@@ -20,6 +21,7 @@ import {
   fileManagerId,
   filesChoice,
   filesParams,
+  filesPath,
 } from './params';
 
 /**
@@ -144,6 +146,23 @@ export function ServerFilesPanel({ server }: { server: DeployServer }): React.JS
   const noun = choice.source === 'volume' ? 'volume' : 'container';
   const listed = ready && list.data !== undefined && targetOptions.length > 0;
   const id = fileManagerId(serverId, choice);
+
+  // A link to a folder (a site's changed file, T032) opens it once the file manager has listed
+  // its first folder, so the connection's own first listing does not land on top of it.
+  const folder = filesPath(params);
+  const shown = useSftpStore((state) => (id ? (state.servers[id]?.remote.path ?? null) : null));
+  useEffect(() => {
+    if (!folder || !id || shown === null) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('path');
+        return next;
+      },
+      { replace: true },
+    );
+    void useSftpStore.getState().navigate(id, 'remote', folder);
+  }, [folder, id, shown, setParams]);
 
   let body: React.ReactNode;
   if (!docker) {

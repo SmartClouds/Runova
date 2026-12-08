@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileManagerId, filesChoice, filesParams, serverFilesHref } from './params';
+import { fileManagerId, filesChoice, filesParams, filesPath, serverFilesHref } from './params';
 
 /**
  * Where the Files section of a Deploy server points (E27): the server's own disk, a container or
@@ -75,6 +75,21 @@ describe('filesParams and serverFilesHref', () => {
     expect(serverFilesHref('srv-1', { source: 'volume', target: 'shop_db-data' })).toBe(
       '/deploy?server=srv-1&view=files&source=volume&target=shop_db-data',
     );
+  });
+
+  it('builds a link to a folder, which the section opens once (T032)', () => {
+    const href = serverFilesHref('srv-1', { source: 'server', target: null }, '/srv/a b/uploads');
+
+    expect(href).toBe('/deploy?server=srv-1&view=files&source=server&path=%2Fsrv%2Fa+b%2Fuploads');
+    expect(filesPath(new URLSearchParams(href.split('?')[1]))).toBe('/srv/a b/uploads');
+  });
+
+  it('takes only an absolute folder from the address', () => {
+    expect(filesPath(params('path=uploads'))).toBeNull();
+    expect(filesPath(params('path='))).toBeNull();
+    expect(filesPath(params(`path=/${'a'.repeat(5000)}`))).toBeNull();
+    expect(filesPath(params('path=/srv/x%00y'))).toBeNull();
+    expect(filesPath(params('path=/var/www'))).toBe('/var/www');
   });
 });
 

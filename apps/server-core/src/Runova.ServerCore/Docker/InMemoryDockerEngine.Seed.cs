@@ -219,6 +219,9 @@ internal sealed partial class InMemoryDockerEngine
         /// <summary>The networks its compose service names, which decide a recreate; a live connect does not.</summary>
         public IReadOnlyList<string>? ComposeNetworks { get; init; }
 
+        /// <summary>What docker diff reports for it (T032): planted files and recorded changes, gone with the container.</summary>
+        public List<FileIntegrity.ContainerChange> LayerChanges { get; } = [];
+
         public bool Tty { get; init; }
 
         public ContainerHealth Health { get; init; }

@@ -5,9 +5,12 @@ using Runova.ServerCore;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Docker;
+using Runova.ServerCore.FileIntegrity;
 using Runova.ServerCore.Files;
+using Runova.ServerCore.Jobs;
 using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Security;
+using Runova.ServerCore.Stacks;
 using Runova.ServerCore.Traffic;
 
 namespace Runova.ServerCore.DevHost;
@@ -69,6 +72,8 @@ internal static class DevHost
         app.MapPost("/dev/sites/traffic", SeedTrafficAsync).AllowAnonymous();
         app.MapPost("/dev/sites/attack", SeedAttackAsync).AllowAnonymous();
         app.MapPost("/dev/ssh/failures", SeedSshFailuresAsync).AllowAnonymous();
+        app.MapPost("/dev/sites/release", SeedSiteReleaseAsync).AllowAnonymous();
+        app.MapPost("/dev/sites/files", PlantSiteFileAsync).AllowAnonymous();
         await app.StartAsync();
         await EnsureDevOwnerAsync(app.Services);
         await app.WaitForShutdownAsync();
@@ -311,6 +316,107 @@ internal static class DevHost
         await guard.TickAsync(http.RequestAborted);
         return Results.Ok(new DevSshFailuresResponse(count));
     }
+
+    /// <summary>
+    /// Deploys a small app (T032) on the port a proxy site points at, through the real deploy job,
+    /// so the release gets its manifest like any other. Then the site has a release to check.
+    /// Loopback only.
+    /// </summary>
+    private static async Task<IResult> SeedSiteReleaseAsync(DevSiteReleaseRequest request, HttpContext http, CoreDbContext db, StackOperations stacks, JobEngine jobs, UserManager<CoreUser> users)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var site = string.IsNullOrEmpty(request.SiteId) ? null : await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SiteId, http.RequestAborted);
+        if (site is null)
+        {
+            return Results.NotFound();
+        }
+
+        var settings = Web.SiteMapping.Deserialize<SiteSettings>(site.Settings);
+        if (settings.Upstream is not { Kind: UpstreamKind.ServicePort, Port: int port })
+        {
+            return Results.BadRequest();
+        }
+
+        await EnsureDevOwnerAsync(http.RequestServices);
+        var owner = (await users.FindByNameAsync(DevUserName))!;
+        var caller = new StackCaller(owner.Id, DevUserName);
+        var name = new string([.. site.Id.Take(50)]);
+        var stack = await stacks.CreateAsync(new CreateStackRequest(name), caller, http.RequestAborted);
+        var compose = $"""
+            services:
+              web:
+                image: nginx:1.29
+                ports:
+                  - "{port}:80"
+            """;
+        var revision = await stacks.UploadAsync(stack.Id, new StackRevisionUpload(compose, string.Empty, ["web"], []), caller, http.RequestAborted);
+        var job = await stacks.DeployAsync(stack.Id, revision.Number, caller, http.RequestAborted);
+        var finished = await jobs.WhenFinishedAsync(job.Id, http.RequestAborted);
+        return finished.State == JobState.Succeeded
+            ? Results.Ok(new DevSiteReleaseResponse(stack.Id, revision.Number))
+            : Results.Problem($"The deploy ended {finished.State}.");
+    }
+
+    /// <summary>
+    /// Plants a file the way an attacker would (T032), in the site's release folder ("disk", a path
+    /// under it such as files/uploads/x.php) or in its container ("container", an absolute path),
+    /// then runs the site's file check, so the card and any alert are there when this returns.
+    /// Loopback only.
+    /// </summary>
+    private static async Task<IResult> PlantSiteFileAsync(DevSiteFileRequest request, HttpContext http, SiteReleases sites, ReleaseManifests manifests, InMemoryDockerEngine engine, FileCheckJobs checks, JobEngine jobs)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        if (string.IsNullOrEmpty(request.SiteId) || (await sites.FindAsync(request.SiteId, http.RequestAborted)) is not { Release: { } release })
+        {
+            return Results.NotFound();
+        }
+
+        var content = System.Text.Encoding.UTF8.GetBytes(request.Content ?? string.Empty);
+        if (request.Where == "disk" && SiteFilePaths.TryParse(request.Path, out var names))
+        {
+            var file = Path.Combine(manifests.RevisionFolder(release.StackId, release.Number), names.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllBytesAsync(file, content, http.RequestAborted);
+        }
+        else if (request.Where == "container" && FilePaths.TryNormalize(request.Path, out var path))
+        {
+            var container = (await engine.ListContainersAsync(http.RequestAborted))
+                .Select(c => c.Summary)
+                .FirstOrDefault(c => c.ComposeProject == release.App && c.ComposeService == release.Service);
+            if (container is null)
+            {
+                return Results.NotFound();
+            }
+
+            engine.PlantEntry(FileTargetKind.Container, container.Name, path, 'f', request.Mode, content);
+        }
+        else
+        {
+            return Results.BadRequest();
+        }
+
+        var job = await checks.StartAsync(request.SiteId, null, null, http.RequestAborted);
+        var finished = await jobs.WhenFinishedAsync(job.Id, http.RequestAborted);
+        return Results.Ok(new DevSiteFileResponse(finished.State));
+    }
+
+    internal sealed record DevSiteReleaseRequest(string SiteId);
+
+    internal sealed record DevSiteReleaseResponse(Guid StackId, int Release);
+
+    /// <param name="Where">"disk" (a path in the release folder) or "container" (an absolute path in its container).</param>
+    /// <param name="Mode">Permission bits of a container file (0755 is 493).</param>
+    internal sealed record DevSiteFileResponse(JobState Check);
+
+    internal sealed record DevSiteFileRequest(string SiteId, string Path, string? Content = null, string Where = "disk", int? Mode = null);
 
     /// <summary>Where SSH guesses come from unless asked otherwise: a documentation address, not the app's own.</summary>
     public const string DevSshAddress = "198.51.100.24";

@@ -20,6 +20,7 @@ import { registerDeployFirewallHandlers } from '../ipc/deployFirewall';
 import { registerDeployHardeningHandlers } from '../ipc/deployHardening';
 import { registerDeploySecurityHandlers } from '../ipc/deploySecurity';
 import { registerDeployServerBackupsHandlers } from '../ipc/deployServerBackups';
+import { registerDeploySiteFilesHandlers } from '../ipc/deploySiteFiles';
 import { registerDeploySitesHandlers } from '../ipc/deploySites';
 import { registerDeploySshGuardHandlers } from '../ipc/deploySshGuard';
 import { registerDeployStacksHandlers } from '../ipc/deployStacks';
@@ -80,6 +81,7 @@ import { DeploySecurity } from './security';
 import { ServerRestores } from './serverBackups/restore';
 import { ServerBackups } from './serverBackups/service';
 import { DeployService } from './service';
+import { DeploySiteFiles } from './siteFiles/service';
 import { DeploySites } from './sites/deploySites';
 import { SiteLogSubscriptions } from './sites/siteLogs';
 import { DeploySshGuard } from './sshGuard/service';
@@ -382,6 +384,12 @@ export function registerDeployIpc(): void {
     logs: siteLogs,
     guard,
     owner: (event) => siteLogOwnerOf(event.sender),
+  });
+  // Files changed on a website since its release (T032).
+  registerDeploySiteFilesHandlers({
+    ipc: ipcMain,
+    files: new DeploySiteFiles({ links: service.links, roles: (id) => service.roles(id) }),
+    guard,
   });
 
   watcher = new DeployAlertWatcher({

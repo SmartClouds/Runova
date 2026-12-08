@@ -54,6 +54,7 @@ internal sealed partial class CoreHub(
     AssistantHubServices assistant,
     Files.ContainerFilesService files,
     Traffic.TrafficHubServices traffic,
+    FileIntegrity.FileIntegrityServices fileIntegrity,
     IAuthorizationService authorization) : Hub<ICoreHubReceiver>, ICoreHub
 {
     public const string Path = "/hubs/core";

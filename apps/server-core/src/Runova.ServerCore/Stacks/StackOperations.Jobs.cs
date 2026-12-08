@@ -401,8 +401,27 @@ internal sealed partial class StackOperations
             throw;
         }
 
+        await SaveManifestAsync(stack.Id, row.Number, folder, job);
         await FinishRevisionAsync(stack.Id, row.Number, nameof(StackRevisionState.Live), steps, null);
         job.Log($"{stack.Name} runs revision {row.Number}.");
+    }
+
+    /// <summary>
+    /// The release's manifest for the file check (T032), kept before the revision goes live so a
+    /// check never sees a live release without one. It never fails a deploy that worked.
+    /// </summary>
+    private async Task SaveManifestAsync(Guid stackId, int number, string folder, JobContext job)
+    {
+        try
+        {
+            var saved = await manifests.SaveAsync(stackId, number, folder, CancellationToken.None);
+            job.Log($"Kept a manifest of {saved.Files} files for the file check.");
+        }
+        catch (Exception error) when (error is FileIntegrity.FileCheckException or IOException or UnauthorizedAccessException or DbUpdateException)
+        {
+            job.Log("The file check has no manifest of this release: " + error.Message, JobLogSource.Err);
+            LogManifestFailed(logger, stackId, number, error.Message);
+        }
     }
 
     private async Task<string?> RunStepAsync(
@@ -669,4 +688,7 @@ internal sealed partial class StackOperations
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Marked {Count} stack deploys failed: the core stopped while they ran.")]
     private static partial void LogRecovered(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not keep the file manifest of stack {StackId} revision {Number}: {Reason}")]
+    private static partial void LogManifestFailed(ILogger logger, Guid stackId, int number, string reason);
 }

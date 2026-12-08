@@ -523,6 +523,24 @@ public interface ICoreHub
     /// <summary>Lets the guard block flagged addresses by itself. Owner, with a step-up.</summary>
     Task<SshGuardSaveResult> SaveSshAutoBlock(bool autoBlock);
 
+    // Files changed since the deployed release (T032). Every role reads a site's changes; Operators
+    // start a check; Admins read a changed file and mark paths as expected, with a reason.
+
+    /// <summary>The site's release, what the last check found less what is expected, and the check running now.</summary>
+    Task<SiteFilesInfo> GetSiteFiles(string siteId);
+
+    /// <summary>Checks the site's files now, as a job; the one running already when there is one. Operator.</summary>
+    Task<JobInfo> CheckSiteFiles(string siteId);
+
+    /// <summary>The start of a changed file as text, read-only, with the release's copy for a changed one. Admin.</summary>
+    Task<SiteFilePreview> PreviewSiteFile(SiteFilePreviewRequest request);
+
+    /// <summary>Marks paths as expected, with the reason, which the audit trail keeps. Admin.</summary>
+    Task<ExpectSiteFilesResult> ExpectSiteFiles(ExpectSiteFilesRequest request);
+
+    /// <summary>Lets an expected path show again. Admin.</summary>
+    Task<SiteFilesInfo> RemoveSiteFileExpectation(string siteId, long expectationId);
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

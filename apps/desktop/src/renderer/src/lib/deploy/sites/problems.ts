@@ -14,7 +14,25 @@ export type SiteTab =
   | 'security'
   | 'advanced'
   | 'logs'
-  | 'traffic';
+  | 'traffic'
+  | 'files';
+
+/** Every tab, for a link that names one (`&tab=files`). */
+export const SITE_TABS: readonly SiteTab[] = [
+  'domains',
+  'proxy',
+  'ssl',
+  'performance',
+  'security',
+  'advanced',
+  'logs',
+  'traffic',
+  'files',
+];
+
+export function isSiteTab(value: string | null): value is SiteTab {
+  return SITE_TABS.includes(value as SiteTab);
+}
 
 export interface PlacedProblem {
   scope: 'site' | 'stream' | 'general';

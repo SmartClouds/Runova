@@ -4,6 +4,7 @@ using Runova.ServerCore.Backups;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Docker;
 using Runova.ServerCore.Execution;
+using Runova.ServerCore.FileIntegrity;
 using Runova.ServerCore.Files;
 using Runova.ServerCore.Firewall;
 using Runova.ServerCore.Hardening;
@@ -127,6 +128,9 @@ internal static class CoreOperations
 
         // Compose stacks (E07): after the job engine, so its recovery runs after the jobs' own.
         services.AddCoreStacks();
+
+        // Files changed since the deployed release (T032): the check, its jobs and its schedule.
+        services.AddCoreFileIntegrity();
 
         // Server backups (E28): plans on Hangfire's schedule, then its server.
         services.AddCoreBackups();

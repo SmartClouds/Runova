@@ -40,6 +40,7 @@ internal static class TelegramMessages
         AlertKind.WebShell => "Someone is looking for web shells on a website",
         AlertKind.WebShellAnswered => "A web shell may be installed on a website",
         AlertKind.SshBruteForce => "Someone is guessing SSH passwords",
+        AlertKind.FilesChanged => "Files changed on a website",
         _ => "Something needs a look",
     };
 

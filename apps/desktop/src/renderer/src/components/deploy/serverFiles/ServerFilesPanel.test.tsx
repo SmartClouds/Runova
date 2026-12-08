@@ -233,3 +233,33 @@ describe('ServerFilesPanel, when it cannot open', () => {
     expect(screen.queryByTestId('files-view')).toBeNull();
   });
 });
+
+describe('ServerFilesPanel, a link to a folder (T032)', () => {
+  it('opens the folder once the file manager has listed its first one, then forgets it', async () => {
+    const { useSftpStore } = await import('@/stores/sftpStore');
+    const navigate = vi.fn(async () => undefined);
+    useSftpStore.setState({ navigate } as never);
+    renderPanel('server=srv-1&view=files&source=server&path=%2Fsrv%2Frevisions%2F3%2Ffiles');
+    await view();
+
+    expect(navigate).not.toHaveBeenCalled();
+    useSftpStore.setState(
+      (state) =>
+        ({
+          servers: {
+            ...state.servers,
+            'srv-1': {
+              ...state.servers['srv-1'],
+              remote: { ...state.servers['srv-1']?.remote, path: '/home/deployer' },
+            },
+          },
+        }) as never,
+    );
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('srv-1', 'remote', '/srv/revisions/3/files'),
+    );
+    await waitFor(() => expect(search().has('path')).toBe(false));
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});

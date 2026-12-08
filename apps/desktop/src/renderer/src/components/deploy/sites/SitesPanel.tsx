@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { GLASS_CARD } from '@/components/pageKit';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { SiteTab } from '@/lib/deploy/sites/problems';
+import { isSiteTab, type SiteTab } from '@/lib/deploy/sites/problems';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { useFinishedOnce, useFollowedJob } from '@/stores/deployFollowedJobStore';
@@ -63,20 +63,32 @@ export function SitesPanel({ server }: { server: DeployServer }): React.JSX.Elem
   const refresh = useRefreshWeb(server.id);
   const [params, setParams] = useSearchParams();
   const linkedDomains = domainsFrom(params.get('newSite'));
+  // `&site=<id>&tab=<tab>` opens a saved site on a tab, as a changed-files alert does (T032).
+  const linkedSite = params.get('site');
+  const linkedTab = params.get('tab');
   const [editing, setEditing] = useState<Editing | null>(() =>
-    linkedDomains ? { siteId: null, tab: 'domains', domains: linkedDomains } : null,
+    linkedDomains
+      ? { siteId: null, tab: 'domains', domains: linkedDomains }
+      : linkedSite
+        ? { siteId: linkedSite, tab: isSiteTab(linkedTab) ? linkedTab : 'domains' }
+        : null,
   );
   useEffect(() => {
-    if (!params.has('newSite')) return;
+    if (!params.has('newSite') && !params.has('site')) return;
+    if (linkedSite && !linkedDomains) {
+      setEditing({ siteId: linkedSite, tab: isSiteTab(linkedTab) ? linkedTab : 'domains' });
+    }
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
         next.delete('newSite');
+        next.delete('site');
+        next.delete('tab');
         return next;
       },
       { replace: true },
     );
-  }, [params, setParams]);
+  }, [params, setParams, linkedSite, linkedTab, linkedDomains]);
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState<NginxApplyResult | null>(null);
   const [installJob, setInstallJob] = useFollowedJob(server.id, 'nginx');

@@ -183,6 +183,23 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists a new script on a website as an attack on it (T032)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'filesChanged',
+          resource: 'site:shop',
+          severity: 'critical',
+          message: 'A new script appeared on shop',
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'critical', 'New scripts appeared on shop'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

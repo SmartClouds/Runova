@@ -52,6 +52,9 @@ public enum AlertKind
 
     /// <summary>Someone keeps guessing SSH passwords (T031), raised only while sshd accepts passwords. The resource is <c>ssh</c>.</summary>
     SshBruteForce,
+
+    /// <summary>A new script or executable appeared in a website's release files or containers (T032). Always Critical. The resource is <c>site:&lt;id&gt;</c>.</summary>
+    FilesChanged,
 }
 
 [TranspilationSource]

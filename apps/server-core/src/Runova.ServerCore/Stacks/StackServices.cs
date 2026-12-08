@@ -26,6 +26,7 @@ internal static class StackServices
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
             .RemoveAllLoggers();
+        services.AddSingleton<FileIntegrity.ReleaseManifests>();
         services.AddSingleton<StackOperations>();
         services.AddHostedService<StackRecovery>();
         return services;

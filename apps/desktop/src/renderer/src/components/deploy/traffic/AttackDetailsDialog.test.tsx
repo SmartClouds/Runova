@@ -186,6 +186,11 @@ describe('AttackDetailsDialog', () => {
     expect(navigate).toHaveBeenLastCalledWith(`/deploy?server=${SERVER.id}&view=files`);
     await user.click(within(steps).getByRole('button', { name: 'Open Websites' }));
     expect(navigate).toHaveBeenLastCalledWith(`/deploy?server=${SERVER.id}&view=websites`);
+    // The site's Files tab lists what changed since its release (T032).
+    await user.click(within(steps).getByRole('button', { name: "Check the site's files" }));
+    expect(navigate).toHaveBeenLastCalledWith(
+      `/deploy?server=${SERVER.id}&view=websites&site=blog&tab=files`,
+    );
   });
 
   it('gives a Viewer the steps without the Block button', async () => {

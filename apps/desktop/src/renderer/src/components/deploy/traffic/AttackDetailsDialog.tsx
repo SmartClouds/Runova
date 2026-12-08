@@ -462,7 +462,24 @@ function ShellAnswered({
             </Button>
           </div>
         </li>
-        <li>{TEXT.shellStepCheck}</li>
+        <li>
+          <div className={step}>
+            <span>{TEXT.shellStepCheck}</span>
+            {event.siteId && (
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() =>
+                  navigate(
+                    `/deploy?server=${server}&view=websites&site=${encodeURIComponent(event.siteId ?? '')}&tab=files`,
+                  )
+                }
+              >
+                {TEXT.checkSiteFiles}
+              </Button>
+            )}
+          </div>
+        </li>
       </ol>
     </Notice>
   );

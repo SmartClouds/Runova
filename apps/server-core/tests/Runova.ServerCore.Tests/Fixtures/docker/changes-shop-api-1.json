@@ -1,0 +1,11 @@
+[
+  {"Path":"/etc","Kind":0},
+  {"Path":"/etc/motd","Kind":2},
+  {"Path":"/run","Kind":0},
+  {"Path":"/run/nginx.pid","Kind":1},
+  {"Path":"/srv","Kind":0},
+  {"Path":"/srv/app","Kind":0},
+  {"Path":"/srv/app/uploads","Kind":0},
+  {"Path":"/srv/app/uploads/x.php","Kind":1},
+  {"Path":"/srv/app/config.php","Kind":0}
+]
