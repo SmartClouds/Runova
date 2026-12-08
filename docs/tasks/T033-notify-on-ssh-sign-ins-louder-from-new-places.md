@@ -1,7 +1,7 @@
 ---
 id: T033
 title: Notify on SSH sign-ins, louder from new places
-status: in-progress
+status: done
 depends: [T031]
 specs:
   - docs/epics/15-security-center.md
@@ -9,6 +9,7 @@ specs:
 priority: p2
 size: l
 started: 2026-12-08T01:29:20Z
+finished: 2026-12-08T09:40:51Z
 ---
 
 ## Goal
