@@ -119,6 +119,8 @@ internal sealed partial class SshGuard(
         {
             var settings = await SettingsRowAsync(cancellationToken);
             var now = time.GetUtcNow();
+            // Before the read, so a new guess from an address a person let back in counts toward a block at once.
+            ForgetLetIn();
             if (settings.Enabled)
             {
                 _detector.Configure(settings.Attempts, settings.WindowMinutes);
@@ -126,7 +128,7 @@ internal sealed partial class SshGuard(
                 await AlertAsync(cancellationToken);
                 if (settings.AutoBlock)
                 {
-                    await AutoBlockAsync(settings.BlockMinutes, cancellationToken);
+                    await AutoBlockAsync(cancellationToken);
                 }
             }
             else if (_incident is { } open)
@@ -506,7 +508,7 @@ internal sealed partial class SshGuard(
         incident.Dirty = false;
     }
 
-    private async Task AutoBlockAsync(int minutes, CancellationToken cancellationToken)
+    private async Task AutoBlockAsync(CancellationToken cancellationToken)
     {
         if (_incident is not { } incident)
         {
@@ -530,16 +532,37 @@ internal sealed partial class SshGuard(
 
         await SafelyAsync(async () =>
         {
-            var blocked = await blocks.AutoBlockAsync([.. pending.Select(o => new SshFlagged(o.Visitor, o.Address, o.Count, o.Last))], minutes, cancellationToken);
+            // One ladder per server: the one saved with the nginx auto-block settings (T034).
+            AutoBlockSettings ladder;
+            await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
+            {
+                ladder = await BlockHistoryStore.SettingsAsync(db, cancellationToken);
+            }
+
+            var blocked = await blocks.AutoBlockAsync([.. pending.Select(o => new SshFlagged(o.Visitor, o.Address, o.Count, o.Last))], ladder, cancellationToken);
             foreach (var done in blocked)
             {
-                if (incident.Addresses.TryGetValue(done.Visitor, out var offender))
+                if (incident.Addresses.TryGetValue(done.Flagged.Visitor, out var offender))
                 {
                     offender.Pending = false;
-                    offender.BlockedUntil = nowMs + (minutes * 60_000L);
+                    offender.BlockedUntil = done.ExpiresAt;
                 }
             }
         });
+    }
+
+    /// <summary>A block a person lifted no longer holds its address back: its next guess is offered for a block again.</summary>
+    private void ForgetLetIn()
+    {
+        foreach (var text in blocks.TakeLetIn())
+        {
+            if (_incident is { } incident
+                && IPNetwork.TryParse(text, out var network)
+                && incident.Addresses.TryGetValue(new IpNetwork(IpKey.FromAddress(network.BaseAddress), network.PrefixLength), out var offender))
+            {
+                offender.BlockedUntil = 0;
+            }
+        }
     }
 
     private async Task PruneAsync(CancellationToken cancellationToken)
@@ -550,6 +573,8 @@ internal sealed partial class SshGuard(
         await db.SshAttemptHours.Where(h => h.HourUnixMs < cutoff).ExecuteDeleteAsync(cancellationToken);
         await db.SshUserHours.Where(h => h.HourUnixMs < cutoff).ExecuteDeleteAsync(cancellationToken);
         await db.SshSignIns.Where(s => s.LastAt < signInCutoff).ExecuteDeleteAsync(cancellationToken);
+        var ladder = await BlockHistoryStore.SettingsAsync(db, cancellationToken);
+        await BlockHistoryStore.PruneAsync(db, BlockSource.Ssh, time, BlockLadder.LookbackOf(ladder), cancellationToken);
     }
 
     private async Task<SshGuardSaveResult> SaveAsync(List<string> problems, Action<SshGuardSetting> change, CancellationToken cancellationToken)

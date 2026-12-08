@@ -196,11 +196,14 @@ public sealed record AttackSettings(
     int EventRetentionDays);
 
 /// <summary>
-/// Blocking addresses by itself (Owner, with a step-up). Kinds are the attacks that block; Minutes
-/// is how long a block lasts, 0 for good; MaxBlocked caps how many addresses are blocked at once.
+/// Blocking addresses by itself (Owner, with a step-up). Kinds are the attacks that block;
+/// MaxBlocked caps how many addresses are blocked at once. Steps (T034) is the ladder: offence N
+/// is blocked for step N in minutes, the last step repeating, 0 for good; the offences are the
+/// unforgiven blocks that began within LookbackDays (30 when not given). Minutes is the first step,
+/// for clients from before the ladder; a save without Steps sets the first step and keeps the rest.
 /// </summary>
 [TranspilationSource]
-public sealed record AutoBlockSettings(bool Enabled, AttackKind[] Kinds, int Minutes, int MaxBlocked);
+public sealed record AutoBlockSettings(bool Enabled, AttackKind[] Kinds, int Minutes, int MaxBlocked, int[]? Steps = null, int? LookbackDays = null);
 
 /// <summary>A site as statistics see it. LoggingOff: its snippet turns access_log off somewhere, so that traffic is missed.</summary>
 [TranspilationSource]
@@ -278,9 +281,31 @@ public sealed record AttackTally(string Value, int Count);
 [TranspilationSource]
 public sealed record AttackDetails(AttackEventInfo Event, AttackRequestInfo[] Requests, AttackTally[] Statuses, AttackTally[] Agents, AttackEventInfo[] Related);
 
+/// <summary>Where an automatic block was made (T034): nginx on every site, or the SSH guard's firewall rules.</summary>
+[TranspilationSource]
+public enum BlockSource
+{
+    Nginx,
+    Ssh,
+}
+
+/// <summary>
+/// An earlier automatic block of the same address (T034): which offence it was, why, when it began
+/// and when it ended (null: it was for good). Kind is the attack that set it off, for nginx blocks.
+/// </summary>
+[TranspilationSource]
+public sealed record BlockHistoryInfo(
+    int Offence,
+    string Reason,
+    long StartedAtUnixMs,
+    long? EndedAtUnixMs = null,
+    AttackKind? Kind = null);
+
 /// <summary>
 /// Automatic blocks have no CreatedBy. A null ExpiresAtUnixMs is for good. Country is ISO 3166
 /// alpha-2 when known; Attack is the newest attack kept from the address, when there is one.
+/// Offence (T034) is which offence an automatic block is, 0 for a block made by hand; Earlier
+/// holds the address's earlier automatic blocks that still count, newest first.
 /// </summary>
 [TranspilationSource]
 public sealed record BlockedAddressInfo(
@@ -293,7 +318,9 @@ public sealed record BlockedAddressInfo(
     string? CreatedBy = null,
     long? ExpiresAtUnixMs = null,
     string? Country = null,
-    AttackEventInfo? Attack = null);
+    AttackEventInfo? Attack = null,
+    int? Offence = null,
+    BlockHistoryInfo[]? Earlier = null);
 
 /// <summary>An address or CIDR range to block on every site. Minutes null or 0 blocks it for good.</summary>
 [TranspilationSource]

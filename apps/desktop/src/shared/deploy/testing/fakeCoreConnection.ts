@@ -510,6 +510,11 @@ export class FakeCoreConnection implements ICoreHub {
     this.traffic('BlockAddress', ADMINS, (t) => t.block(request));
   unblockAddress = async (blockId: number) =>
     this.traffic('UnblockAddress', ADMINS, (t) => t.unblock(blockId));
+  forgiveAddress = async (blockId: number) =>
+    this.traffic('ForgiveAddress', ADMINS, (t) => {
+      this.assertForgive('ForgiveAddress');
+      t.unblock(blockId, true);
+    });
 
   // The SSH guard (T031): every role reads, Admins block, unblock and set it up, and auto-block
   // is an Owner's call with a step-up.
@@ -520,6 +525,11 @@ export class FakeCoreConnection implements ICoreHub {
     this.sshGuard('BlockSshAddress', ADMINS, (g) => g.block(request));
   unblockSshAddress = async (blockId: number) =>
     this.sshGuard('UnblockSshAddress', ADMINS, (g) => g.unblock(blockId));
+  forgiveSshAddress = async (blockId: number) =>
+    this.sshGuard('ForgiveSshAddress', ADMINS, (g) => {
+      this.assertForgive('ForgiveSshAddress');
+      return g.unblock(blockId, true);
+    });
   saveSshGuardSettings = async (request: SaveSshGuardSettingsRequest) =>
     this.sshGuard('SaveSshGuardSettings', ADMINS, (g) => g.saveSettings(request));
   saveSshAutoBlock = async (autoBlock: boolean) =>
@@ -1322,6 +1332,15 @@ export class FakeCoreConnection implements ICoreHub {
       return structuredClone(work(this.core.siteFiles));
     } catch (error) {
       throw invocationError(method, (error as Error).message);
+    }
+  }
+
+  /** A core from before the ladder (T034) has no forgive. */
+  private assertForgive(method: string): void {
+    if (this.core.forgiveMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
     }
   }
 

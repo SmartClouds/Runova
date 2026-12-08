@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
@@ -16,7 +17,8 @@ internal sealed record AutoBlocked(IpKey Address, long? ExpiresAt);
 /// through <see cref="BlockList"/> after each change. A change nginx refuses is not kept. Loopback,
 /// networks nearly as wide as the internet, and the address the person is connected from cannot be
 /// blocked, so nobody shuts themselves out. Expired blocks stop counting at once and are deleted by
-/// <see cref="PruneExpiredAsync"/>.
+/// <see cref="PruneExpiredAsync"/>. Automatic blocks follow the ladder (T034): each is kept in the
+/// block history, so an address that comes back is blocked for the next step.
 /// </summary>
 /// <param name="geo">Places blocked addresses in countries; none leaves a block without one unless an attack from it had one.</param>
 internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> contexts, BlockList nginx, TimeProvider time, ILogger<AddressBlocks> logger, GeoCountry? geo = null) : IDisposable
@@ -40,11 +42,29 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    private readonly ConcurrentQueue<string> _letIn = new();
+
     private long _nextCapWarning;
 
     private long Now => time.GetUtcNow().ToUnixTimeMilliseconds();
 
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>
+    /// The networks let back in by a person since the last call (T034). Auto-block remembers when
+    /// the block it made ends, so it would not offer an address again before then; this tells it
+    /// the block is gone, so a new attack from the address is blocked at once, for the next step.
+    /// </summary>
+    public IReadOnlyList<string> TakeLetIn()
+    {
+        var taken = new List<string>();
+        while (_letIn.TryDequeue(out var network))
+        {
+            taken.Add(network);
+        }
+
+        return taken;
+    }
 
     /// <summary>
     /// Blocks in force, newest first, each with the country it is in and the newest attack kept
@@ -60,7 +80,9 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
             .ThenByDescending(b => b.Id)
             .ToListAsync(cancellationToken);
         var attacks = await NewestAttacksAsync(db, [.. rows.Select(row => row.Network)], cancellationToken);
-        return [.. rows.Select(row => Info(row, attacks.GetValueOrDefault(row.Network)))];
+        var settings = await BlockHistoryStore.SettingsAsync(db, cancellationToken);
+        var offences = await BlockHistoryStore.OffencesAsync(db, BlockSource.Nginx, [.. rows.Select(row => (row.Network, row.CreatedAt))], time, BlockLadder.LookbackOf(settings), cancellationToken);
+        return [.. rows.Select(row => Info(row, attacks.GetValueOrDefault(row.Network), offences.GetValueOrDefault((row.Network, row.CreatedAt), BlockOffences.None)))];
     }
 
     /// <summary>The newest attack from each of the networks, by address; only the chosen rows are read in full.</summary>
@@ -81,8 +103,8 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
             : await db.AttackEvents.AsNoTracking().Where(e => newest.Contains(e.Id)).ToDictionaryAsync(e => e.Address, cancellationToken);
     }
 
-    private BlockedAddressInfo Info(BlockedAddress row, AttackEvent? attack) =>
-        TrafficMapper.ToInfo(row, attack?.Country ?? Country(row.Network), attack is null ? null : TrafficMapper.ToInfo(attack));
+    private BlockedAddressInfo Info(BlockedAddress row, AttackEvent? attack, BlockOffences offences) =>
+        TrafficMapper.ToInfo(row, attack?.Country ?? Country(row.Network), attack is null ? null : TrafficMapper.ToInfo(attack), offences.Offence, offences.Earlier);
 
     /// <summary>
     /// Where a block is, from the country file: an address, or a network narrow enough to sit in
@@ -141,6 +163,12 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
                 db.BlockedAddresses.Add(row);
             }
 
+            if (row.Automatic)
+            {
+                // A block by hand takes the place of the automatic one, which ends here.
+                await BlockHistoryStore.EndAsync(db, BlockSource.Nginx, canonical, now, cancellationToken);
+            }
+
             row.Reason = reason;
             row.Automatic = false;
             row.CreatedAt = now;
@@ -157,7 +185,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
 
             await db.SaveChangesAsync(cancellationToken);
             await db.AttackEvents.Where(e => e.Address == canonical).ExecuteUpdateAsync(update => update.SetProperty(e => e.Blocked, true), cancellationToken);
-            return new BlockAddressResult([], Info(row, null));
+            return new BlockAddressResult([], Info(row, null, BlockOffences.None));
         }
         finally
         {
@@ -166,7 +194,13 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
     }
 
     /// <summary>The network let back, or null when there is no such block. Throws when nginx refuses the list without it, which then stays as it was.</summary>
-    public async Task<string?> UnblockAsync(long id, CancellationToken cancellationToken)
+    public Task<string?> UnblockAsync(long id, CancellationToken cancellationToken) => UnblockAsync(id, forgive: false, cancellationToken);
+
+    /// <summary>
+    /// Lets the network back. Forgiving also resets its count, so its next offence is the first
+    /// again; otherwise the count stays and only the block's end moves to now (T034).
+    /// </summary>
+    public async Task<string?> UnblockAsync(long id, bool forgive, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -186,7 +220,15 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
 
             db.BlockedAddresses.Remove(row);
             await db.SaveChangesAsync(cancellationToken);
+            var now = Now;
+            await BlockHistoryStore.EndAsync(db, BlockSource.Nginx, row.Network, now, cancellationToken);
+            if (forgive)
+            {
+                await BlockHistoryStore.ForgiveAsync(db, BlockSource.Nginx, row.Network, now, cancellationToken);
+            }
+
             await db.AttackEvents.Where(e => e.Address == row.Network).ExecuteUpdateAsync(update => update.SetProperty(e => e.Blocked, false), cancellationToken);
+            _letIn.Enqueue(row.Network);
             return row.Network;
         }
         finally
@@ -227,7 +269,10 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
                 }
             }
 
-            var added = new List<BlockedAddress>();
+            var steps = BlockLadder.StepsOf(settings);
+            var offences = await BlockHistoryStore.NextOffencesAsync(
+                db, BlockSource.Nginx, [.. candidates.Select(c => c.Address.Visitor.Text)], time, BlockLadder.LookbackOf(settings), cancellationToken);
+            var added = new List<(BlockedAddress Row, AttackKind Kind, int Offence)>();
             var already = new List<AutoBlocked>();
             var blocked = new List<IpKey>();
             var overCap = 0;
@@ -254,6 +299,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
                 }
 
                 var reason = $"{KindName(candidate.Kind)} on {candidate.SiteName}";
+                var offence = offences[visitor.Text];
                 var row = new BlockedAddress
                 {
                     Network = visitor.Text,
@@ -261,9 +307,9 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
                     Automatic = true,
                     CreatedAt = now,
                     SiteId = candidate.SiteId,
-                    ExpiresAt = settings.Minutes > 0 ? now + (settings.Minutes * 60_000L) : null,
+                    ExpiresAt = BlockLadder.ExpiresAt(now, BlockLadder.Minutes(offence, steps)),
                 };
-                added.Add(row);
+                added.Add((row, candidate.Kind, offence));
                 blocked.Add(address);
             }
 
@@ -279,7 +325,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
                 return already;
             }
 
-            var outcome = await nginx.ApplyAsync([.. active, .. added.Select(row => row.Network)], cancellationToken);
+            var outcome = await nginx.ApplyAsync([.. active, .. added.Select(a => a.Row.Network)], cancellationToken);
             if (!outcome.Applied)
             {
                 LogAutoBlockRefused(logger, outcome.Error);
@@ -287,14 +333,20 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
             }
 
             // A block of the same network that ran out may not be pruned yet; the new one takes its place.
-            var texts = added.Select(row => row.Network).ToList();
+            var texts = added.Select(a => a.Row.Network).ToList();
             await db.BlockedAddresses.Where(b => texts.Contains(b.Network) && b.ExpiresAt != null && b.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
-            db.BlockedAddresses.AddRange(added);
+            foreach (var (row, kind, offence) in added)
+            {
+                db.BlockedAddresses.Add(row);
+                BlockHistoryStore.Add(db, BlockSource.Nginx, row.Network, kind, row.Reason, offence, now, row.ExpiresAt);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
 
             await db.AttackEvents.Where(e => texts.Contains(e.Address)).ExecuteUpdateAsync(update => update.SetProperty(e => e.Blocked, true), cancellationToken);
             LogAutoBlocked(logger, added.Count);
-            return [.. already, .. blocked.Select(address => new AutoBlocked(address, settings.Minutes > 0 ? now + (settings.Minutes * 60_000L) : null))];
+            var ends = added.ToDictionary(a => a.Row.Network, a => a.Row.ExpiresAt, StringComparer.Ordinal);
+            return [.. already, .. blocked.Select(address => new AutoBlocked(address, ends[address.Visitor.Text]))];
         }
         finally
         {
@@ -302,7 +354,10 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
         }
     }
 
-    /// <summary>Deletes the blocks that have expired and lets nginx know. Returns how many went.</summary>
+    /// <summary>
+    /// Deletes the blocks that have expired and lets nginx know, and the block history that began
+    /// before the ladder's lookback. Returns how many blocks went.
+    /// </summary>
     public async Task<int> PruneExpiredAsync(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -310,6 +365,8 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
         {
             var now = Now;
             await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+            var settings = await BlockHistoryStore.SettingsAsync(db, cancellationToken);
+            await BlockHistoryStore.PruneAsync(db, BlockSource.Nginx, time, BlockLadder.LookbackOf(settings), cancellationToken);
             var expired = await db.BlockedAddresses.Where(b => b.ExpiresAt != null && b.ExpiresAt <= now).ToListAsync(cancellationToken);
             if (expired.Count == 0)
             {

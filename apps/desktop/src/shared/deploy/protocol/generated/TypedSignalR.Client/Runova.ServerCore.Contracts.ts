@@ -871,11 +871,17 @@ export type ICoreHub = {
     */
     blockSshAddress(request: BlockSshAddressRequest): Promise<BlockSshAddressResult>;
     /**
-    * Lets the address back to SSH. Admin. Problems say why the firewall did not.
+    * Lets the address back to SSH. Its earlier blocks still count toward its next one (T034). Admin. Problems say why the firewall did not.
     * @param blockId Transpiled from long
     * @returns Transpiled from System.Threading.Tasks.Task<string[]>
     */
     unblockSshAddress(blockId: number): Promise<string[]>;
+    /**
+    * Lets the address back to SSH and forgives its earlier blocks, so its next one is the first again (T034). Admin.
+    * @param blockId Transpiled from long
+    * @returns Transpiled from System.Threading.Tasks.Task<string[]>
+    */
+    forgiveSshAddress(blockId: number): Promise<string[]>;
     /**
     * The guard on or off, how many wrong passwords in what time flag an address, and how long a block lasts. Admin.
     * @param request Transpiled from Runova.ServerCore.Contracts.SaveSshGuardSettingsRequest
@@ -1215,11 +1221,17 @@ export type ICoreHub = {
     */
     blockAddress(request: BlockAddressRequest): Promise<BlockAddressResult>;
     /**
-    * Lets the address back. Admin.
+    * Lets the address back. Its earlier blocks still count toward its next one (T034). Admin.
     * @param blockId Transpiled from long
     * @returns Transpiled from System.Threading.Tasks.Task
     */
     unblockAddress(blockId: number): Promise<void>;
+    /**
+    * Lets the address back and forgives its earlier blocks, so its next one is the first again (T034). Admin.
+    * @param blockId Transpiled from long
+    * @returns Transpiled from System.Threading.Tasks.Task
+    */
+    forgiveAddress(blockId: number): Promise<void>;
     /**
     * Downloads the release from its GitHub address, checks it against the app's checksum and
     * switches to it a few seconds later. A failed download is an outcome, not an error, so the

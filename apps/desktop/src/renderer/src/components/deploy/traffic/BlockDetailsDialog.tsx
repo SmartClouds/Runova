@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { OffenceChip } from '../security/blocks/OffenceChip';
 import { ago, dateTime, fromNow } from '../security/format';
 import { SECURITY_TEXT, BLOCK_DETAILS_TEXT as TEXT } from './messages';
 
@@ -75,6 +76,7 @@ export function BlockDetailsDialog({
                 <Chip tone="neutral">
                   <Ban /> {SECURITY_TEXT.blocked}
                 </Chip>
+                <OffenceChip offence={entry.offence} earlier={entry.earlier} />
               </div>
               <DialogDescription asChild>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">

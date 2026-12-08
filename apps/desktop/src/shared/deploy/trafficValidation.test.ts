@@ -156,6 +156,16 @@ describe('checkAttackSettings', () => {
 });
 
 describe('checkAutoBlock', () => {
+  it('checks the ladder too (T034)', () => {
+    expect(checkAutoBlock({ ...AUTO, steps: [60, 1440, 0], lookbackDays: 30 })).toEqual([]);
+    expect(checkAutoBlock({ ...AUTO, steps: [0, 60], lookbackDays: 30 })).toEqual([
+      'Only the last step can block for good.',
+    ]);
+    expect(checkAutoBlock({ ...AUTO, steps: [60], lookbackDays: 0 })).toEqual([
+      'Count earlier blocks over 1 to 365 days.',
+    ]);
+  });
+
   it('passes a sound setup, and anything when it is off', () => {
     expect(checkAutoBlock(AUTO)).toEqual([]);
     expect(checkAutoBlock({ ...AUTO, minutes: 0 })).toEqual([]);

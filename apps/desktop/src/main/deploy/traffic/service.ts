@@ -46,6 +46,10 @@ const MISSING_METHOD = /Method does not exist/i;
 export const OLDER_CORE =
   'This server runs an older core without traffic statistics. Update the core from the Overview, then try again.';
 
+/** A core from before the auto-block ladder (T034) can let an address in but not forgive it. */
+export const OLDER_CORE_FORGIVE =
+  'This server runs an older core that cannot forgive a block. Update the core from the Overview, or just let the address in.';
+
 async function stepUp(hub: ICoreHub, proof: DeployTrafficProof): Promise<void> {
   if (proof.password || proof.totpCode) {
     await hub.stepUp({
@@ -146,16 +150,22 @@ export class DeployTraffic {
     return this.call(serverId, (hub) => hub.unblockAddress(blockId));
   }
 
+  /** Lets the address in and forgives its earlier blocks, so its next one is the first again (T034). */
+  forgive({ serverId, blockId }: DeployUnblockInput): Promise<void> {
+    return this.call(serverId, (hub) => hub.forgiveAddress(blockId), undefined, OLDER_CORE_FORGIVE);
+  }
+
   private async call<T>(
     serverId: string,
     work: (hub: ICoreHub) => Promise<T>,
     stepUpFor?: ReadonlySet<string>,
+    olderCore = OLDER_CORE,
   ): Promise<T> {
     try {
       return await callCore(this.deps, serverId, work, stepUpFor ? { stepUpFor } : {});
     } catch (error) {
       if (error instanceof Error && MISSING_METHOD.test(error.message)) {
-        throw new Error(OLDER_CORE);
+        throw new Error(olderCore);
       }
       throw error;
     }

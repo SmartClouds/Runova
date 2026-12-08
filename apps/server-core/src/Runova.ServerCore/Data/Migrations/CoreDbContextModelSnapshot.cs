@@ -574,6 +574,52 @@ namespace Runova.ServerCore.Data.Migrations
                     b.ToTable("BackupRunTargets");
                 });
 
+            modelBuilder.Entity("Runova.ServerCore.Data.BlockHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("EndedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ForgivenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Offence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("Network", "Source", "StartedAt");
+
+                    b.ToTable("BlockHistory");
+                });
+
             modelBuilder.Entity("Runova.ServerCore.Data.BlockedAddress", b =>
                 {
                     b.Property<long>("Id")
@@ -2288,11 +2334,19 @@ namespace Runova.ServerCore.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("AutoBlockLookbackDays")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("AutoBlockMaxBlocked")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("AutoBlockMinutes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("AutoBlockSteps")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("BruteForceAttempts")
                         .HasColumnType("INTEGER");

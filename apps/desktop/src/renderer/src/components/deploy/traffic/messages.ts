@@ -114,6 +114,8 @@ export const SECURITY_TEXT = {
   unblockTitle: (address: string) => `Let ${address} back in?`,
   unblockBody: 'nginx answers it again on every site within a few seconds.',
   unblockedToast: (address: string) => `${address} can reach the sites again.`,
+  forgivenToast: (address: string) =>
+    `${address} can reach the sites again, and its count starts over.`,
   forGood: 'For good',
   automatic: 'Automatic',
   showDetails: (address: string) => `Show details for ${address}`,

@@ -262,6 +262,87 @@ describe('SecurityCard', () => {
     expect(bridge.$fn('deployTraffic.unblock')).toHaveBeenCalledTimes(1);
   });
 
+  it('marks a repeat offender and lists its earlier blocks without opening the block (T034)', async () => {
+    const { user } = renderCard({
+      prepare: (fake) => {
+        const first = fake.autoBlockAddress('203.0.113.77', 'scan', 'blog.example.com');
+        fake.unblock(first.id);
+        fake.autoBlockAddress('203.0.113.77', 'injection', 'blog.example.com');
+      },
+    });
+
+    const list = await screen.findByRole('table', { name: 'Blocked addresses' });
+    const row = within(list).getByText('203.0.113.77').closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: '2nd time' }));
+
+    const panel = await screen.findByRole('dialog', { name: 'Earlier blocks that count' });
+    expect(panel).toHaveTextContent('Scan on blog.example.com');
+    expect(screen.queryByRole('dialog', { name: /203\.0\.113\.77/ })).toBeNull();
+  });
+
+  it('marks a repeat offender in the block details (T034)', async () => {
+    const { user } = renderCard({
+      prepare: (fake) => {
+        fake.unblock(fake.autoBlockAddress('203.0.113.77', 'scan', 'blog.example.com').id);
+        fake.autoBlockAddress('203.0.113.77', 'scan', 'blog.example.com');
+      },
+    });
+    const list = await screen.findByRole('table', { name: 'Blocked addresses' });
+
+    await user.click(within(list).getByRole('button', { name: 'Show details for 203.0.113.77' }));
+    const block = await screen.findByRole('dialog', { name: /203\.0\.113\.77/ });
+    expect(within(block).getByRole('button', { name: '2nd time' })).toBeInTheDocument();
+  });
+
+  it('marks a repeat offender in the attack details (T034)', async () => {
+    const { user } = renderCard({
+      prepare: (fake) => {
+        fake.unblock(fake.autoBlockAddress('198.51.100.23', 'scan', 'blog.example.com').id);
+        fake.autoBlockAddress('198.51.100.23', 'scan', 'blog.example.com');
+      },
+    });
+    const list = await screen.findByRole('table', { name: 'Blocked addresses' });
+
+    await user.click(within(list).getByRole('button', { name: 'Show details for 198.51.100.23' }));
+    const attack = await screen.findByRole('dialog', { name: /198\.51\.100\.23/ });
+    expect(within(attack).getByRole('button', { name: '2nd time' })).toBeInTheDocument();
+  });
+
+  it('lets an automatic block in, keeping or forgiving its count (T034)', async () => {
+    const { user, bridge } = renderCard({
+      prepare: (fake) => {
+        fake.autoBlockAddress('203.0.113.77', 'scan', 'blog.example.com');
+        fake.autoBlockAddress('203.0.113.78', 'scan', 'blog.example.com');
+      },
+    });
+    const list = await screen.findByRole('table', { name: 'Blocked addresses' });
+
+    await user.click(within(list).getByRole('button', { name: 'Unblock 203.0.113.77' }));
+    const ask = await screen.findByRole('dialog', { name: 'Let 203.0.113.77 back in?' });
+    expect(ask).toHaveTextContent('that is its 2nd time and it is blocked for 1 day.');
+    await user.click(within(ask).getByRole('button', { name: 'Unblock' }));
+    await waitFor(() =>
+      expect(bridge.$fn('deployTraffic.unblock')).toHaveBeenCalledWith({
+        serverId: SERVER.id,
+        blockId: 1,
+      }),
+    );
+
+    await user.click(within(list).getByRole('button', { name: 'Unblock 203.0.113.78' }));
+    await user.click(await screen.findByRole('radio', { name: /Forgive/ }));
+    await user.click(screen.getByRole('button', { name: 'Unblock' }));
+    await waitFor(() =>
+      expect(bridge.$fn('deployTraffic.forgive')).toHaveBeenCalledWith({
+        serverId: SERVER.id,
+        blockId: 2,
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      '203.0.113.78 can reach the sites again, and its count starts over.',
+    );
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it('says why an unblock failed', async () => {
     const { user } = renderCard({
       prepare: (fake) => fake.block({ network: '10.9.9.9' }),

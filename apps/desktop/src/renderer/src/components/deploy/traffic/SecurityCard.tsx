@@ -1,4 +1,5 @@
 import { coreErrorMessage } from '@shared/coreErrors';
+import { lookbackOf, stepsOf } from '@shared/deploy/blockLadder';
 import type {
   AttackEventInfo,
   AttackKind,
@@ -19,11 +20,13 @@ import { useChartColors } from '@/lib/chartColors';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
+import { OffenceChip } from '../security/blocks/OffenceChip';
+import { hasCount, useUnblockChoice } from '../security/blocks/UnblockDialog';
 import { ago, fromNow } from '../security/format';
 import { CARD_BODY, SecurityCard as Card, TABLE_CELL, TABLE_HEAD } from '../security/SecurityCard';
 import { AttackDetailsDialog } from './AttackDetailsDialog';
 import { BlockDetailsDialog } from './BlockDetailsDialog';
-import { useAttacks, useBlocked } from './hooks';
+import { useAttacks, useBlocked, useTrafficStatus } from './hooks';
 import { SECURITY_TEXT } from './messages';
 import { StackedColumns } from './StackedColumns';
 
@@ -84,6 +87,8 @@ export const SecurityCard = forwardRef<
   const { categorical } = useChartColors();
   const attacks = useAttacks(serverId, siteId);
   const blocked = useBlocked(serverId);
+  const status = useTrafficStatus(serverId);
+  const unblockChoice = useUnblockChoice();
   const [busy, setBusy] = useState<string | null>(null);
   /** The attack open in full, and the list Previous and Next walk: the attacks or the blocks. */
   const [opened, setOpened] = useState<{
@@ -152,16 +157,35 @@ export const SecurityCard = forwardRef<
   }
 
   async function unblock(entry: BlockedAddressInfo): Promise<void> {
-    const confirmed = await confirmDialog({
-      title: SECURITY_TEXT.unblockTitle(entry.network),
-      description: SECURITY_TEXT.unblockBody,
-      confirmLabel: SECURITY_TEXT.unblock,
-    });
-    if (!confirmed) return;
+    // An automatic block has a count (T034): letting it in keeps it, forgiving starts it over.
+    const autoBlock = status.data?.autoBlock;
+    const choice = hasCount(entry)
+      ? await unblockChoice.ask({
+          title: SECURITY_TEXT.unblockTitle(entry.network),
+          description: SECURITY_TEXT.unblockBody,
+          offence: entry.offence ?? 1,
+          ...(autoBlock
+            ? { ladder: { steps: stepsOf(autoBlock), lookbackDays: lookbackOf(autoBlock) } }
+            : {}),
+        })
+      : (await confirmDialog({
+            title: SECURITY_TEXT.unblockTitle(entry.network),
+            description: SECURITY_TEXT.unblockBody,
+            confirmLabel: SECURITY_TEXT.unblock,
+          }))
+        ? 'letIn'
+        : null;
+    if (!choice) return;
     setBusy(entry.network);
     try {
-      await window.runova.deployTraffic.unblock({ serverId, blockId: entry.id });
-      toast.success(SECURITY_TEXT.unblockedToast(entry.network));
+      const input = { serverId, blockId: entry.id };
+      if (choice === 'forgive') await window.runova.deployTraffic.forgive(input);
+      else await window.runova.deployTraffic.unblock(input);
+      toast.success(
+        choice === 'forgive'
+          ? SECURITY_TEXT.forgivenToast(entry.network)
+          : SECURITY_TEXT.unblockedToast(entry.network),
+      );
       refresh();
     } catch (error) {
       toast.error(coreErrorMessage(error));
@@ -401,8 +425,11 @@ export const SecurityCard = forwardRef<
                       )}
                     </td>
                     <td className={TABLE_CELL}>
-                      <span className="block max-w-[18rem] truncate" title={entry.reason}>
-                        {entry.reason}
+                      <span className="flex items-center gap-1.5">
+                        <span className="block max-w-[18rem] truncate" title={entry.reason}>
+                          {entry.reason}
+                        </span>
+                        <OffenceChip offence={entry.offence} earlier={entry.earlier} />
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         {SECURITY_TEXT.blockedBy(entry.automatic, entry.createdBy)}
@@ -442,6 +469,7 @@ export const SecurityCard = forwardRef<
           </div>
         )}
       </Card>
+      {unblockChoice.element}
       {opened && (
         <AttackDetailsDialog
           serverId={serverId}

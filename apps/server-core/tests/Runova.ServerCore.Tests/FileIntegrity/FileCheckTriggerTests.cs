@@ -29,14 +29,16 @@ public sealed class FileCheckTriggerTests
         kit.Plant("files/wp-content/uploads/x.php", "<?php system($_GET['c']);");
 
         await kit.Services.GetRequiredService<AlertCenter>().RaiseAsync(AlertKind.WebShellAnswered, "site:shop", AlertSeverity.Critical, "/wp-content/uploads/x.php answered 200.", Cancel);
+        // The check saves its row before it raises the alert, so wait for both.
         FileCheckRecord? check = null;
-        for (var i = 0; i < 200 && (check = await LastCheckAsync(kit)) is null; i++)
+        IReadOnlyList<AlertInfo> alerts = [];
+        for (var i = 0; i < 200 && ((check = await LastCheckAsync(kit)) is null || (alerts = await kit.AlertsAsync()).Count == 0); i++)
         {
             await Task.Delay(50, Cancel);
         }
 
         Assert.NotNull(check);
-        var alert = Assert.Single(await kit.AlertsAsync());
+        var alert = Assert.Single(alerts);
         Assert.Contains("files/wp-content/uploads/x.php", alert.Message, StringComparison.Ordinal);
     }
 

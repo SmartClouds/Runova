@@ -1,4 +1,5 @@
 import { coreErrorMessage } from '@shared/coreErrors';
+import { ladderInBrief, sshLadderNote, stepsOf } from '@shared/deploy/blockLadder';
 import type { SshGuardSettings } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { SSH_GUARD_LIMITS } from '@shared/deploy/sshGuardValidation';
 import type { DeployServer } from '@shared/deployTypes';
@@ -21,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { queryKeys } from '@/lib/queryKeys';
 import { useProofStepUp } from '../../overview/useProofStepUp';
+import { useTrafficStatus } from '../../traffic/hooks';
 
 function NumberField({
   id,
@@ -76,6 +78,26 @@ function Toggle({
       </span>
       <Switch aria-label={label} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </label>
+  );
+}
+
+/**
+ * Auto-block takes its lengths from the one ladder in Traffic settings (T034, D013), so this says
+ * what that ladder is. A core without traffic settings still gets the pointer, without the steps.
+ */
+function LadderLine({ serverId }: { serverId: string }): React.JSX.Element {
+  const traffic = useTrafficStatus(serverId);
+  const steps = traffic.data ? stepsOf(traffic.data.autoBlock) : null;
+  const note = steps ? sshLadderNote(steps) : null;
+  return (
+    <div className="space-y-0.5 text-xs text-muted-foreground">
+      <p>
+        {steps
+          ? `Each automatic block follows the ladder in Traffic settings: ${ladderInBrief(steps)}.`
+          : 'Each automatic block follows the ladder in Traffic settings.'}
+      </p>
+      {note && <p>{note}</p>}
+    </div>
   );
 }
 
@@ -203,20 +225,21 @@ export function SshGuardSettingsDialog({
             </div>
             <NumberField
               id="ssh-guard-block"
-              label="Block for (minutes)"
+              label="Block by hand for (minutes)"
               value={form.blockMinutes}
               disabled={!admin}
-              hint={`${blockMinutes[0]} to ${blockMinutes[1]} (30 days). Every block ends by itself.`}
+              hint={`How long a block you make by hand lasts: ${blockMinutes[0]} to ${blockMinutes[1]} (30 days). Every block ends by itself.`}
               onChange={(value) => setForm((f) => ({ ...f, blockMinutes: value }))}
             />
             <div className="space-y-2 border-t border-foreground/[0.08] pt-4">
               <Toggle
                 label="Block guessers by itself"
-                hint="The firewall blocks a flagged address from SSH for the time above. Never this computer's address, your allowlist, private addresses, or one that signed in during the last day."
+                hint="The firewall blocks a flagged address from SSH. Never this computer's address, your allowlist, private addresses, or one that signed in during the last day."
                 checked={form.autoBlock}
                 disabled={!owner}
                 onChange={(autoBlock) => setForm((f) => ({ ...f, autoBlock }))}
               />
+              <LadderLine serverId={serverId} />
               {!owner && (
                 <Notice size="sm">
                   Only an Owner can change auto-block, after confirming their password.

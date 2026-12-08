@@ -57,6 +57,7 @@ public sealed class HubSshGuardTests
         {
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<BlockSshAddressResult>(nameof(ICoreHub.BlockSshAddress), new BlockSshAddressRequest("198.51.100.24"), Cancel)),
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<string[]>(nameof(ICoreHub.UnblockSshAddress), 1L, Cancel)),
+            await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<string[]>(nameof(ICoreHub.ForgiveSshAddress), 1L, Cancel)),
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<SshGuardSaveResult>(nameof(ICoreHub.SaveSshGuardSettings), new SaveSshGuardSettingsRequest(true, 5, 10, 60), Cancel)),
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<SshGuardSaveResult>(nameof(ICoreHub.SaveSshAutoBlock), true, Cancel)),
         };
@@ -124,5 +125,22 @@ public sealed class HubSshGuardTests
         Assert.DoesNotContain(firewall.State.Rules, rule => rule.Source == System.Net.IPNetwork.Parse("198.51.100.7/32"));
         Assert.Equal(["There is no such block."], missing);
         Assert.Equal(["ssh.block:denied", "ssh.block:success", "ssh.unblock:success", "ssh.unblock:failed"], await AuditAsync(harness));
+    }
+
+    [Fact]
+    public async Task An_admin_forgives_an_ssh_block_which_lets_it_back_and_is_audited()
+    {
+        await using var harness = await AuthHarness.CreateAsync(CoreRoles.Admin, fakeClock: false);
+        await using var hub = await ConnectAsync(harness, stepUp: false);
+        var firewall = harness.Services.GetRequiredService<FakeFirewallBackend>();
+
+        var other = await hub.InvokeAsync<BlockSshAddressResult>(nameof(ICoreHub.BlockSshAddress), new BlockSshAddressRequest("198.51.100.7", 30, "Guessing"), Cancel);
+        var forgiven = await hub.InvokeAsync<string[]>(nameof(ICoreHub.ForgiveSshAddress), other.Blocked!.Id, Cancel);
+        var missing = await hub.InvokeAsync<string[]>(nameof(ICoreHub.ForgiveSshAddress), other.Blocked.Id, Cancel);
+
+        Assert.Empty(forgiven);
+        Assert.DoesNotContain(firewall.State.Rules, rule => rule.Source == System.Net.IPNetwork.Parse("198.51.100.7/32"));
+        Assert.Equal(["There is no such block."], missing);
+        Assert.Equal(["ssh.block:success", "ssh.forgive:success", "ssh.forgive:failed"], await AuditAsync(harness));
     }
 }

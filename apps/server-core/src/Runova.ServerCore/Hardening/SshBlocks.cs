@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -18,6 +19,9 @@ internal interface IFirewallGuard
 
     Task<int> ApplyGuardAsync(IReadOnlyCollection<FirewallGuardBlock> blocks, bool add, CancellationToken cancellationToken);
 }
+
+/// <summary>A guesser auto-block took, and when its block ends.</summary>
+internal sealed record SshAutoBlocked(SshFlagged Flagged, long ExpiresAt);
 
 /// <summary>Who blocks or unblocks, as the audit trail records it.</summary>
 internal sealed record SshBlockActor(string Name, Guid? UserId = null, Guid? DeviceId = null, int? PeerUid = null);
@@ -70,6 +74,8 @@ internal sealed class SshNeverBlockSource(
 /// only once its rules are in, and every minute <see cref="SweepAsync"/> takes out the ones that
 /// ended and puts back any rule that went missing (a firewall change rolled back, a reload). The
 /// rules deny sshd's ports to the address alone, so nothing else on the server changes for it.
+/// Automatic blocks follow the server's auto-block ladder (T034), counted apart from nginx's, and
+/// last at most <see cref="MaxBlockMinutes"/>.
 /// </summary>
 internal sealed partial class SshBlocks(
     IDbContextFactory<CoreDbContext> contexts,
@@ -91,11 +97,31 @@ internal sealed partial class SshBlocks(
 
     public const string AuditUnblock = "ssh.unblock";
 
+    public const string AuditForgive = "ssh.forgive";
+
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    private readonly ConcurrentQueue<string> _letIn = new();
 
     private long Now => time.GetUtcNow().ToUnixTimeMilliseconds();
 
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>
+    /// The networks let back in by a person since the last call (T034). Auto-block remembers when
+    /// the block it made ends, so it would not offer an address again before then; this tells it
+    /// the block is gone, so a new attack from the address is blocked at once, for the next step.
+    /// </summary>
+    public IReadOnlyList<string> TakeLetIn()
+    {
+        var taken = new List<string>();
+        while (_letIn.TryDequeue(out var network))
+        {
+            taken.Add(network);
+        }
+
+        return taken;
+    }
 
     /// <summary>The blocks in force, newest first.</summary>
     public async Task<SshBlockInfo[]> ListAsync(CancellationToken cancellationToken)
@@ -103,8 +129,12 @@ internal sealed partial class SshBlocks(
         var now = Now;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var rows = await db.SshBlocks.AsNoTracking().Where(b => b.ExpiresAt > now).OrderByDescending(b => b.CreatedAt).ToListAsync(cancellationToken);
-        return [.. rows.Select(SshGuardMapper.ToInfo)];
+        var settings = await BlockHistoryStore.SettingsAsync(db, cancellationToken);
+        var offences = await BlockHistoryStore.OffencesAsync(db, BlockSource.Ssh, [.. rows.Select(row => (row.Network, row.CreatedAt))], time, BlockLadder.LookbackOf(settings), cancellationToken);
+        return [.. rows.Select(row => Info(row, offences.GetValueOrDefault((row.Network, row.CreatedAt), BlockOffences.None)))];
     }
+
+    private static SshBlockInfo Info(SshBlock row, BlockOffences offences) => SshGuardMapper.ToInfo(row, offences.Offence, offences.Earlier);
 
     /// <summary>A person's block. Refused with words when the address may not be blocked or the firewall cannot.</summary>
     public async Task<BlockSshAddressResult> BlockAsync(BlockSshAddressRequest request, int defaultMinutes, SshBlockActor by, IpKey? caller, CancellationToken cancellationToken)
@@ -135,7 +165,7 @@ internal sealed partial class SshBlocks(
         }
 
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? $"Blocked by {by.Name}" : request.Reason.Trim();
-        var outcome = await BlockCoreAsync(network, minutes, Clip(reason), automatic: false, by.Name, cancellationToken);
+        var outcome = await BlockCoreAsync(network, _ => minutes, Clip(reason), automatic: false, by.Name, cancellationToken);
         await AuditAsync(
             AuditBlock,
             outcome.Problems.Length == 0 ? AuditResult.Success : AuditResult.Failed,
@@ -146,19 +176,22 @@ internal sealed partial class SshBlocks(
     }
 
     /// <summary>
-    /// Auto-block: each flagged address that may be blocked and is not blocked now, for
-    /// <paramref name="minutes"/>. Returns the ones blocked; the rest are offered again later.
+    /// Auto-block: each flagged address that may be blocked and is not blocked now, for the step of
+    /// the ladder its offence takes (at most <see cref="MaxBlockMinutes"/>). Returns the ones
+    /// blocked with when each block ends; the rest are offered again later.
     /// </summary>
-    public async Task<IReadOnlyList<SshFlagged>> AutoBlockAsync(IReadOnlyList<SshFlagged> flagged, int minutes, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SshAutoBlocked>> AutoBlockAsync(IReadOnlyList<SshFlagged> flagged, AutoBlockSettings ladder, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flagged);
+        ArgumentNullException.ThrowIfNull(ladder);
         if (flagged.Count == 0)
         {
             return [];
         }
 
+        var steps = BlockLadder.StepsOf(ladder);
         var facts = await never.FactsAsync(caller: null, cancellationToken);
-        var blocked = new List<SshFlagged>();
+        var blocked = new List<SshAutoBlocked>();
         foreach (var candidate in flagged)
         {
             if (SshNeverBlock.Refusal(candidate.Visitor, automatic: true, facts) is { } refusal)
@@ -169,17 +202,26 @@ internal sealed partial class SshBlocks(
 
             var network = new IPNetwork(candidate.Visitor.Base.ToAddress(), candidate.Visitor.Prefix);
             var reason = $"Guessed {candidate.Count.ToString(CultureInfo.InvariantCulture)} SSH passwords";
-            var outcome = await BlockCoreAsync(network, minutes, reason, automatic: true, by: null, cancellationToken);
+            var minutes = 0;
+            var outcome = await BlockCoreAsync(
+                network,
+                offence => minutes = BlockLadder.ForSsh(BlockLadder.Minutes(offence, steps)),
+                reason,
+                automatic: true,
+                by: null,
+                cancellationToken,
+                BlockLadder.LookbackOf(ladder));
             if (outcome.Problems.Length > 0)
             {
                 LogAutoBlockFailed(logger, candidate.Visitor.Text, outcome.Problems[0]);
                 continue;
             }
 
-            blocked.Add(candidate);
+            blocked.Add(new SshAutoBlocked(candidate, outcome.Blocked!.ExpiresAtUnixMs));
             await AuditAsync(AuditBlock, AuditResult.Success, _core, NetworkText(network), new()
             {
                 ["minutes"] = minutes.ToString(CultureInfo.InvariantCulture),
+                ["offence"] = (outcome.Blocked.Offence ?? 0).ToString(CultureInfo.InvariantCulture),
                 ["automatic"] = "true",
                 ["reason"] = reason,
             });
@@ -189,7 +231,14 @@ internal sealed partial class SshBlocks(
     }
 
     /// <summary>Takes the block out now. Problems say why it could not be.</summary>
-    public async Task<string[]> UnblockAsync(long id, SshBlockActor by, CancellationToken cancellationToken)
+    public Task<string[]> UnblockAsync(long id, SshBlockActor by, CancellationToken cancellationToken) =>
+        UnblockAsync(id, by, forgive: false, cancellationToken);
+
+    /// <summary>
+    /// Takes the block out now. Forgiving also resets the address's count, so its next offence is
+    /// the first again; otherwise the count stays (T034). Problems say why it could not be.
+    /// </summary>
+    public async Task<string[]> UnblockAsync(long id, SshBlockActor by, bool forgive, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         string[] problems;
@@ -210,6 +259,14 @@ internal sealed partial class SshBlocks(
                 {
                     db.SshBlocks.Remove(row);
                     await db.SaveChangesAsync(cancellationToken);
+                    var now = Now;
+                    await BlockHistoryStore.EndAsync(db, BlockSource.Ssh, row.Network, now, cancellationToken);
+                    if (forgive)
+                    {
+                        await BlockHistoryStore.ForgiveAsync(db, BlockSource.Ssh, row.Network, now, cancellationToken);
+                    }
+
+                    _letIn.Enqueue(row.Network);
                 }
             }
         }
@@ -218,7 +275,7 @@ internal sealed partial class SshBlocks(
             _gate.Release();
         }
 
-        await AuditAsync(AuditUnblock, problems.Length == 0 ? AuditResult.Success : AuditResult.Failed, by, target, new()
+        await AuditAsync(forgive ? AuditForgive : AuditUnblock, problems.Length == 0 ? AuditResult.Success : AuditResult.Failed, by, target, new()
         {
             ["reason"] = problems.FirstOrDefault(),
         });
@@ -298,7 +355,16 @@ internal sealed partial class SshBlocks(
         return rows.ToDictionary(r => r.Network, r => (r.Id, r.ExpiresAt), StringComparer.Ordinal);
     }
 
-    private async Task<BlockSshAddressResult> BlockCoreAsync(IPNetwork network, int minutes, string reason, bool automatic, string? by, CancellationToken cancellationToken)
+    /// <param name="minutesFor">The block's length for the offence it is (for a block by hand, the length asked for).</param>
+    /// <param name="lookbackDays">How far back earlier blocks count; null reads it from the saved settings.</param>
+    private async Task<BlockSshAddressResult> BlockCoreAsync(
+        IPNetwork network,
+        Func<int, int> minutesFor,
+        string reason,
+        bool automatic,
+        string? by,
+        CancellationToken cancellationToken,
+        int? lookbackDays = null)
     {
         var ports = (await sshd.ReadAsync(cancellationToken)).Ports;
         if (ports.Length == 0)
@@ -333,10 +399,20 @@ internal sealed partial class SshBlocks(
             }
 
             var now = Now;
+            var lookback = lookbackDays ?? BlockLadder.LookbackOf(await BlockHistoryStore.SettingsAsync(db, cancellationToken));
+            var offence = automatic
+                ? (await BlockHistoryStore.NextOffencesAsync(db, BlockSource.Ssh, [text], time, lookback, cancellationToken))[text]
+                : 0;
+            var minutes = minutesFor(offence);
             if (row is null)
             {
                 row = new SshBlock { Network = text, Ports = "[]", Reason = reason };
                 db.SshBlocks.Add(row);
+            }
+            else if (row.Automatic && row.ExpiresAt > now)
+            {
+                // This block takes the place of the automatic one in force, which ends here.
+                await BlockHistoryStore.EndAsync(db, BlockSource.Ssh, text, now, cancellationToken);
             }
 
             row.Ports = JsonSerializer.Serialize(ports);
@@ -346,8 +422,14 @@ internal sealed partial class SshBlocks(
             row.CreatedBy = by;
             row.ExpiresAt = now + (minutes * 60_000L);
             row.Country = Country(network);
+            if (automatic)
+            {
+                BlockHistoryStore.Add(db, BlockSource.Ssh, text, kind: null, reason, offence, now, row.ExpiresAt);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
-            return new BlockSshAddressResult([], SshGuardMapper.ToInfo(row));
+            var offences = await BlockHistoryStore.OffencesAsync(db, BlockSource.Ssh, [(text, now)], time, lookback, cancellationToken);
+            return new BlockSshAddressResult([], Info(row, offences[(text, now)]));
         }
         finally
         {

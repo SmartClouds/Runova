@@ -58,7 +58,11 @@ public sealed record SshAttemptsInfo(
     SshGuardSettings Settings,
     string? ReadProblem = null);
 
-/// <summary>An address blocked from SSH at the firewall. Automatic blocks have no CreatedBy.</summary>
+/// <summary>
+/// An address blocked from SSH at the firewall. Automatic blocks have no CreatedBy. Offence (T034)
+/// is which offence an automatic block is, 0 for a block made by hand; Earlier holds the address's
+/// earlier automatic SSH blocks that still count, newest first.
+/// </summary>
 [TranspilationSource]
 public sealed record SshBlockInfo(
     long Id,
@@ -69,7 +73,9 @@ public sealed record SshBlockInfo(
     long CreatedAtUnixMs,
     long ExpiresAtUnixMs,
     string? CreatedBy = null,
-    string? Country = null);
+    string? Country = null,
+    int? Offence = null,
+    BlockHistoryInfo[]? Earlier = null);
 
 /// <summary>An IPv4 address, or an IPv6 address whose /64 is blocked. Minutes null takes the guard's block length.</summary>
 [TranspilationSource]

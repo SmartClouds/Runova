@@ -57,6 +57,8 @@ export class FakeSshGuard {
   appAddress = '203.0.113.50';
   readonly guesses: Guess[] = [];
   readonly blocked: SshBlockInfo[] = [];
+  /** The addresses whose count was reset by a forgive (T034). */
+  readonly forgiven: string[] = [];
   signInSettings: SshSignInSettings = { notify: 'newPlaces', trusted: [], keepDays: 90 };
   readonly signIns: SshSignInInfo[] = [];
   private nextBlockId = 1;
@@ -163,10 +165,12 @@ export class FakeSshGuard {
     return { problems: [], blocked: { ...block } };
   }
 
-  unblock(blockId: number): string[] {
+  /** Lets the address in; forgiving also resets its count (T034), which the fake only notes. */
+  unblock(blockId: number, forgive = false): string[] {
     const index = this.blocked.findIndex((b) => b.id === blockId);
     if (index < 0) return ['There is no such block.'];
-    this.blocked.splice(index, 1);
+    const [block] = this.blocked.splice(index, 1);
+    if (forgive) this.forgiven.push(block.address);
     return [];
   }
 

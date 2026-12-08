@@ -704,6 +704,10 @@ class ICoreHub_HubProxy implements ICoreHub {
         return await this.connection.invoke("UnblockSshAddress", blockId);
     }
 
+    public readonly forgiveSshAddress = async (blockId: number): Promise<string[]> => {
+        return await this.connection.invoke("ForgiveSshAddress", blockId);
+    }
+
     public readonly saveSshGuardSettings = async (request: SaveSshGuardSettingsRequest): Promise<SshGuardSaveResult> => {
         return await this.connection.invoke("SaveSshGuardSettings", request);
     }
@@ -946,6 +950,10 @@ class ICoreHub_HubProxy implements ICoreHub {
 
     public readonly unblockAddress = async (blockId: number): Promise<void> => {
         return await this.connection.invoke("UnblockAddress", blockId);
+    }
+
+    public readonly forgiveAddress = async (blockId: number): Promise<void> => {
+        return await this.connection.invoke("ForgiveAddress", blockId);
     }
 
     public readonly updateCore = async (request: CoreUpdateRequest): Promise<CoreUpdateResult> => {

@@ -1,4 +1,5 @@
 import type { IpcMainInvokeEvent } from 'electron';
+import { LADDER_LIMITS } from '../../shared/deploy/blockLadder';
 import type {
   AttackKind,
   AttackThresholds,
@@ -49,6 +50,7 @@ export interface DeployTrafficHandlerDeps {
     | 'blocked'
     | 'block'
     | 'unblock'
+    | 'forgive'
   >;
   live: Pick<TrafficLiveSubscriptions, 'watch' | 'unwatch'>;
   geolocation: Pick<CloudflareGeolocation, 'status' | 'turnOn'>;
@@ -246,6 +248,18 @@ function autoBlockInput(value: unknown): DeployAutoBlockInput {
       ),
       minutes: count(settings.minutes, 'block length'),
       maxBlocked: count(settings.maxBlocked, 'cap'),
+      ...(settings.steps === undefined || settings.steps === null
+        ? {}
+        : {
+            steps: list(settings.steps, LADDER_LIMITS.maxSteps, 'ladder steps').map((step) =>
+              count(step, 'ladder step', 0, LADDER_LIMITS.maxStepMinutes),
+            ),
+          }),
+      ...(settings.lookbackDays === undefined || settings.lookbackDays === null
+        ? {}
+        : {
+            lookbackDays: count(settings.lookbackDays, 'lookback', ...LADDER_LIMITS.lookbackDays),
+          }),
     },
   };
 }
@@ -324,6 +338,7 @@ export function registerDeployTrafficHandlers(deps: DeployTrafficHandlerDeps): v
   handle(IPC.deployTraffic.blocked, (_owner, id) => traffic.blocked(serverId(id)));
   handle(IPC.deployTraffic.block, (_owner, value) => traffic.block(blockInput(value)));
   handle(IPC.deployTraffic.unblock, (_owner, value) => traffic.unblock(unblockInput(value)));
+  handle(IPC.deployTraffic.forgive, (_owner, value) => traffic.forgive(unblockInput(value)));
   handle(IPC.deployTraffic.watchLive, (owner, value) => live.watch(owner(), liveInput(value)));
   handle(IPC.deployTraffic.unwatchLive, (owner, id) => live.unwatch(owner(), subscription(id)));
   handle(IPC.deployTraffic.geolocation, (_owner, id) => geolocation.status(serverId(id)));

@@ -188,7 +188,14 @@ internal sealed class TrafficSetting
     /// <summary>JSON array of attack kinds that block.</summary>
     public string AutoBlockKinds { get; set; } = "[\"scan\",\"bruteForce\",\"flood\",\"injection\",\"shell\"]";
 
+    /// <summary>The first step of <see cref="AutoBlockSteps"/>, kept for cores and clients from before the ladder.</summary>
     public int AutoBlockMinutes { get; set; } = 60;
+
+    /// <summary>JSON array of the ladder's steps in minutes, 0 for good (T034).</summary>
+    public string AutoBlockSteps { get; set; } = "[60,1440,10080]";
+
+    /// <summary>How many days back earlier blocks count toward the next offence.</summary>
+    public int AutoBlockLookbackDays { get; set; } = 30;
 
     public int AutoBlockMaxBlocked { get; set; } = 1000;
 
@@ -295,6 +302,7 @@ internal static class TrafficModel
             setting.Property(s => s.TimeZone).HasMaxLength(64);
             setting.Property(s => s.Allowlist).HasMaxLength(40_000);
             setting.Property(s => s.AutoBlockKinds).HasMaxLength(200);
+            setting.Property(s => s.AutoBlockSteps).HasMaxLength(200);
             setting.Property(s => s.ChangedBy).HasMaxLength(256);
         });
 

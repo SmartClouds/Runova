@@ -111,6 +111,8 @@ internal sealed partial class AttackMonitor(
         var nowMs = now.ToUnixTimeMilliseconds();
         lock (_gate)
         {
+            // Before the hits, so a new one from an address a person let back in is offered at once.
+            ForgetLetIn();
             foreach (var hit in hits)
             {
                 var alert = AlertKindOf(hit);
@@ -182,6 +184,8 @@ internal sealed partial class AttackMonitor(
         var allowlist = config.Attacks.Allowlist.Select(text => IpNetwork.TryParse(text, out var network) ? network : (IpNetwork?)null).OfType<IpNetwork>().ToList();
         lock (_gate)
         {
+            ForgetLetIn();
+
             // A new address goes at once; the ones left waiting (over the cap, refused by nginx) once a minute.
             var offer = _newlyPending || now - _lastAutoBlock >= UpdateEvery;
             if (offer)
@@ -255,6 +259,22 @@ internal sealed partial class AttackMonitor(
                     }
                 }
             });
+        }
+    }
+
+    /// <summary>
+    /// A person let these networks back in (T034): the blocks auto-block saw are gone, so a new hit
+    /// from them is offered again rather than waiting for the old block's end. Called under the lock.
+    /// </summary>
+    private void ForgetLetIn()
+    {
+        var letIn = blocks.TakeLetIn().Select(text => IpNetwork.TryParse(text, out var network) ? network : (IpNetwork?)null).OfType<IpNetwork>().ToList();
+        foreach (var activity in letIn.Count == 0 ? [] : _incidents.Values.SelectMany(incident => incident.Addresses.Values))
+        {
+            if (activity.BlockedUntil is not null && letIn.Any(network => network.Covers(activity.Address.Visitor)))
+            {
+                activity.BlockedUntil = null;
+            }
         }
     }
 

@@ -70,10 +70,23 @@ The address your app connects from, loopback and networks wider than /8 cannot b
 **Settings**, **Auto-block** lets the server block an address the moment it attacks. It is off to begin with, and only an Owner can turn it on, after confirming their password. Choose:
 
 - the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**),
-- how long a block lasts, in minutes (0 blocks for good),
+- how long a block lasts, as a ladder of steps (see below),
 - the most addresses blocked at once.
 
-Automatic blocks are marked **Automatic** in the blocked list and end on their own. Addresses on your own network are never blocked automatically.
+Automatic blocks are marked **Automatic** in the blocked list and end on their own, unless a step blocks for good. Addresses on your own network are never blocked automatically.
+
+### Longer blocks for repeat attackers
+
+An address that comes back is blocked for longer each time. **Block for** lists the steps: by default 1 hour the first time, 1 day the second and 7 days from the third on. Past the last step the last one repeats. Add up to 10 steps, remove them, move them up or down, and make the last one **for good** if you like. **Count earlier blocks over (days)** sets how far back earlier blocks count (30 days to begin with), so an address that stays away that long starts again at the first step. The sentence under the steps says in words what the ladder does, or what is wrong with it, as you edit.
+
+The same ladder blocks SSH password guessers, except that an SSH block lasts at most 30 days. Blocks you make by hand do not count and do not climb.
+
+An address blocked before shows a chip such as **3rd time** in the blocked list and in its details. Click it to see the earlier blocks that count, when they were and why.
+
+Pressing **Unblock** on an automatic block asks how to let it in:
+
+- **Just let them in now** lifts the block but keeps its count, so if it attacks again it takes the next step.
+- **Forgive (reset the count)** lifts the block and forgets its earlier blocks, so its next block is the first step again.
 
 ## Detection settings
 

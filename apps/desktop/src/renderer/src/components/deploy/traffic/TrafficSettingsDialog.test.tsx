@@ -246,9 +246,16 @@ describe('TrafficSettingsDialog auto-block', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Scans' }));
     // Web shells can be blocked by themselves too (T030).
     await user.click(screen.getByRole('checkbox', { name: 'Shell upload attempts' }));
-    const minutes = screen.getByLabelText('Block for (minutes)');
-    await user.clear(minutes);
-    await user.type(minutes, '0');
+    // The ladder (T034): 1 hour, then for good, counted over 14 days.
+    await user.click(screen.getByRole('button', { name: 'Remove step 2' }));
+    await user.click(screen.getByRole('combobox', { name: 'Step 2 unit' }));
+    await user.click(screen.getByRole('option', { name: 'for good' }));
+    const days = screen.getByRole('textbox', { name: 'Count earlier blocks over (days)' });
+    await user.clear(days);
+    await user.type(days, '14');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'A second offence within 14 days, and every one after it, is blocked for good.',
+    );
     await user.click(screen.getByRole('button', { name: 'Save auto-block' }));
     await user.type(await screen.findByLabelText('Password'), 'secret');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -259,14 +266,46 @@ describe('TrafficSettingsDialog auto-block', () => {
         settings: {
           enabled: true,
           kinds: ['bruteForce', 'flood', 'shell'],
-          minutes: 0,
+          minutes: 60,
           maxBlocked: 1000,
+          steps: [60, 0],
+          lookbackDays: 14,
         },
         password: 'secret',
       }),
     );
     expect(toast.success).toHaveBeenCalledWith('Auto-block is on.');
     expect(fake.autoBlock.enabled).toBe(true);
+    expect(fake.autoBlock.steps).toEqual([60, 0]);
+  });
+
+  it('shows the one length of a core from before the ladder as a single step (T034)', async () => {
+    renderDialog({
+      tab: 'autoBlock',
+      prepare: (fake) => {
+        fake.autoBlock = { enabled: true, kinds: ['scan'], minutes: 30, maxBlocked: 1000 };
+      },
+    });
+
+    expect(screen.getAllByRole('group', { name: /^Step \d+$/ })).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Every offence is blocked for 30 minutes.',
+    );
+  });
+
+  it('refuses a ladder that does not climb before asking the core (T034)', async () => {
+    const save = vi.fn();
+    const { user } = renderDialog({
+      tab: 'autoBlock',
+      bridge: { 'deployTraffic.saveAutoBlock': save },
+    });
+    await user.click(screen.getByRole('button', { name: 'Move step 3 up' }));
+    await user.click(screen.getByRole('button', { name: 'Save auto-block' }));
+
+    expect(
+      await screen.findAllByText('Each step must be at least as long as the one before.'),
+    ).not.toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('shows what the core refused', async () => {

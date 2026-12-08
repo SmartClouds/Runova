@@ -59,6 +59,9 @@ export function createDeployTraffic(subscribe: Subscribe) {
       ipcRenderer.invoke(IPC.deployTraffic.block, input),
     unblock: (input: DeployUnblockInput): Promise<void> =>
       ipcRenderer.invoke(IPC.deployTraffic.unblock, input),
+    /** Lets the address in and forgives its earlier blocks, so its next one is the first (T034). */
+    forgive: (input: DeployUnblockInput): Promise<void> =>
+      ipcRenderer.invoke(IPC.deployTraffic.forgive, input),
     /** Starts live visitors for this window; readings arrive on onLive. */
     watchLive: (input: DeployTrafficLiveWatchInput): Promise<string> =>
       ipcRenderer.invoke(IPC.deployTraffic.watchLive, input),

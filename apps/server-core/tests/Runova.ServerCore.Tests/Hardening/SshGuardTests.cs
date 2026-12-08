@@ -205,7 +205,7 @@ public sealed class SshGuardTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task With_auto_block_a_guesser_is_blocked_for_the_set_length_and_shows_as_blocked()
+    public async Task With_auto_block_a_guesser_is_blocked_for_the_first_step_of_the_ladder_and_shows_as_blocked()
     {
         await _guard.SaveSettingsAsync(new SaveSshGuardSettingsRequest(true, 5, 10, 30), "maria", Cancel);
         await _guard.SaveAutoBlockAsync(true, "maria", Cancel);
@@ -215,8 +215,29 @@ public sealed class SshGuardTests : IAsyncLifetime
 
         Assert.Equal(["198.51.100.24/32 22"], _firewall.Blocks);
         var listed = Assert.Single((await _guard.AttemptsAsync(Cancel)).Addresses);
-        Assert.Equal(Now + (30 * 60_000), listed.BlockedUntilUnixMs);
+        // The ladder, not the length for blocks by hand (T034): one hour by default.
+        Assert.Equal(Now + (60 * 60_000), listed.BlockedUntilUnixMs);
         Assert.NotNull(listed.BlockId);
+    }
+
+    [Fact]
+    public async Task A_guesser_let_back_in_who_guesses_again_is_blocked_at_once_for_the_next_step()
+    {
+        await _guard.SaveSettingsAsync(new SaveSshGuardSettingsRequest(true, 5, 10, 30), "maria", Cancel);
+        await _guard.SaveAutoBlockAsync(true, "maria", Cancel);
+        _log.Fail("198.51.100.24", "root", Now, count: 5);
+        await TickAsync();
+        var block = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Empty(await _blocks.UnblockAsync(block.Id, new SshBlockActor("maria"), Cancel));
+        Assert.Empty(_firewall.Blocks);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        _log.Fail("198.51.100.24", "root", Now, count: 1);
+        await TickAsync();
+
+        Assert.Equal(["198.51.100.24/32 22"], _firewall.Blocks);
+        var again = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Equal((2, Now + (1440 * 60_000L)), (again.Offence, again.ExpiresAtUnixMs));
     }
 
     [Fact]

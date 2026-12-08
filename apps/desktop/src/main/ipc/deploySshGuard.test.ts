@@ -18,6 +18,7 @@ function harness(trusted = true) {
     blocks: vi.fn(async () => []),
     block: vi.fn(async () => ({ problems: [] })),
     unblock: vi.fn(async () => []),
+    forgive: vi.fn(async () => []),
     saveSettings: vi.fn(async () => ({ problems: [], settings: null })),
     saveAutoBlock: vi.fn(async () => ({ problems: [], settings: {} })),
     signIns: vi.fn(async () => ({ items: [], settings: {} })),
@@ -104,6 +105,18 @@ describe('registerDeploySshGuardHandlers', () => {
 
     expect(service.unblock).toHaveBeenCalledWith({ serverId: 'srv-1', blockId: 4 });
     expect(service.unblock).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a forgive by its id only (T034)', async () => {
+    const { call, service } = harness();
+
+    await call(IPC.deploySshGuard.forgive, { serverId: 'srv-1', blockId: 4, extra: 1 });
+    await expect(
+      call(IPC.deploySshGuard.forgive, { serverId: 'srv-1', blockId: -1 }),
+    ).rejects.toThrow();
+
+    expect(service.forgive).toHaveBeenCalledWith({ serverId: 'srv-1', blockId: 4 });
+    expect(service.forgive).toHaveBeenCalledTimes(1);
   });
 
   it('passes the settings as whole numbers and a flag', async () => {

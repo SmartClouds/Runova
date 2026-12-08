@@ -1666,8 +1666,10 @@ export const IPC = {
     blocked: 'deployTraffic:blocked',
     /** (DeployBlockInput) -> BlockAddressResult; Admin. */
     block: 'deployTraffic:block',
-    /** (DeployUnblockInput) -> void; Admin. */
+    /** (DeployUnblockInput) -> void; Admin. Lets the address in; its earlier blocks still count. */
     unblock: 'deployTraffic:unblock',
+    /** (DeployUnblockInput) -> void; Admin. Lets the address in and resets its count (T034). */
+    forgive: 'deployTraffic:forgive',
     /** (DeployTrafficLiveWatchInput) -> subscription id; readings arrive on onLive. */
     watchLive: 'deployTraffic:watchLive',
     /** (subscriptionId) -> boolean. */
@@ -1693,6 +1695,8 @@ export const IPC = {
     block: 'deploySshGuard:block',
     /** (DeploySshUnblockInput) -> string[] (problems); Admin. */
     unblock: 'deploySshGuard:unblock',
+    /** (DeploySshUnblockInput) -> string[] problems; Admin. Lets the address in and resets its count (T034). */
+    forgive: 'deploySshGuard:forgive',
     /** (DeploySshGuardSettingsInput) -> DeploySshGuardSaveResult; Admin. */
     saveSettings: 'deploySshGuard:saveSettings',
     /** (DeploySshAutoBlockInput) -> SshGuardSaveResult; Owner, may need a step-up. */

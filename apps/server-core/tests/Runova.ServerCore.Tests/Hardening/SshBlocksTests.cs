@@ -233,14 +233,15 @@ public sealed class SshBlocksTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Auto_block_blocks_strangers_for_the_set_length_and_leaves_the_protected_alone()
+    public async Task Auto_block_blocks_strangers_for_the_first_step_and_leaves_the_protected_alone()
     {
         _facts.Value = _facts.Value with { SignedIn = [IpKey.FromAddress(IPAddress.Parse("198.51.100.30"))] };
         SshFlagged Flagged(string address) => new(IpKey.FromAddress(IPAddress.Parse(address)).Visitor, IPAddress.Parse(address), 12, 1_800_000_000_000);
 
-        var blocked = await _blocks.AutoBlockAsync([Flagged("198.51.100.24"), Flagged("10.0.0.9"), Flagged("198.51.100.30")], 45, Cancel);
+        var blocked = await _blocks.AutoBlockAsync([Flagged("198.51.100.24"), Flagged("10.0.0.9"), Flagged("198.51.100.30")], new AutoBlockSettings(true, [], 45, 1000, [45, 1440]), Cancel);
 
-        Assert.Equal(["198.51.100.24"], blocked.Select(b => b.Address.ToString()));
+        Assert.Equal(["198.51.100.24"], blocked.Select(b => b.Flagged.Address.ToString()));
+        Assert.Equal(1_800_000_000_000 + (45 * 60_000), Assert.Single(blocked).ExpiresAt);
         var row = Assert.Single(await _blocks.ListAsync(Cancel));
         Assert.True(row.Automatic);
         Assert.Null(row.CreatedBy);

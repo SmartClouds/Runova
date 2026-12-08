@@ -32,6 +32,9 @@ export function createDeploySshGuard() {
       ipcRenderer.invoke(IPC.deploySshGuard.block, input),
     unblock: (input: DeploySshUnblockInput): Promise<string[]> =>
       ipcRenderer.invoke(IPC.deploySshGuard.unblock, input),
+    /** Lets the address in and forgives its earlier blocks, so its next one is the first (T034). */
+    forgive: (input: DeploySshUnblockInput): Promise<string[]> =>
+      ipcRenderer.invoke(IPC.deploySshGuard.forgive, input),
     saveSettings: (input: DeploySshGuardSettingsInput): Promise<DeploySshGuardSaveResult> =>
       ipcRenderer.invoke(IPC.deploySshGuard.saveSettings, input),
     saveAutoBlock: (input: DeploySshAutoBlockInput): Promise<SshGuardSaveResult> =>

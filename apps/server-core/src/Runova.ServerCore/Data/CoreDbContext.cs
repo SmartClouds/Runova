@@ -114,6 +114,9 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<FileExpectationRecord> FileExpectations => Set<FileExpectationRecord>();
 
+    // Automatic blocks kept for the ladder (T034).
+    public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -210,6 +213,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         SshGuardModel.Configure(builder);
         SshSignInModel.Configure(builder);
         FileIntegrityModel.Configure(builder);
+        BlockHistoryModel.Configure(builder);
     }
 }
 

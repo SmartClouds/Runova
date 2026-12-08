@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../../../test/renderer/renderWithProviders';
+import { trafficFake } from '../../traffic/testing/fixtures';
 import { SERVER, signedIn } from '../testing/fixtures';
 
 /**
@@ -43,6 +44,9 @@ function guardBridge(fake: FakeSshGuard, roles = ['owner']) {
     ),
     'deploySshGuard.unblock': vi.fn(async ({ blockId }: DeploySshUnblockInput) =>
       fake.unblock(blockId),
+    ),
+    'deploySshGuard.forgive': vi.fn(async ({ blockId }: DeploySshUnblockInput) =>
+      fake.unblock(blockId, true),
     ),
   };
 }
@@ -180,6 +184,69 @@ describe('SshAttemptsCard', () => {
     await waitFor(() => expect(fake.blocked).toEqual([]));
     expect(toast.success).toHaveBeenLastCalledWith('198.51.100.24 can reach SSH again.');
     expect(await screen.findByText('No address is blocked from SSH.')).toBeInTheDocument();
+  });
+
+  it('marks a repeat guesser, and lets it in keeping or forgiving its count (T034)', async () => {
+    const fake = guardFake();
+    const now = Date.now();
+    for (const [id, address] of [
+      [41, '198.51.100.24'],
+      [42, '198.51.100.25'],
+    ] as const) {
+      fake.blocked.push({
+        id,
+        address,
+        ports: [22],
+        reason: 'Guessed 12 SSH passwords',
+        automatic: true,
+        createdAtUnixMs: now - 60_000,
+        expiresAtUnixMs: now + 1440 * 60_000,
+        offence: 2,
+        earlier: [
+          {
+            offence: 1,
+            reason: 'Guessed 10 SSH passwords',
+            startedAtUnixMs: now - 2 * 86_400_000,
+            endedAtUnixMs: now - 2 * 86_400_000 + 3_600_000,
+          },
+        ],
+      });
+    }
+    const traffic = trafficFake();
+    traffic.autoBlock = { ...traffic.autoBlock, steps: [60, 1440, 0] };
+    const { user, bridge } = renderCard({
+      fake,
+      bridge: { 'deployTraffic.status': async () => traffic.status() },
+    });
+    const list = await screen.findByRole('table', { name: 'Blocked from SSH' });
+
+    const row = within(list).getByText('198.51.100.24').closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: '2nd time' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Earlier blocks that count' }),
+    ).toHaveTextContent('Guessed 10 SSH passwords');
+    await user.keyboard('{Escape}');
+
+    await user.click(within(list).getByRole('button', { name: 'Unblock 198.51.100.24' }));
+    const ask = await screen.findByRole('dialog', { name: 'Let 198.51.100.24 back in?' });
+    // The ladder's for good step blocks SSH for 30 days.
+    expect(ask).toHaveTextContent('that is its 3rd time and it is blocked for 30 days.');
+    await user.click(within(ask).getByRole('button', { name: 'Unblock' }));
+    await waitFor(() =>
+      expect(bridge.$fn('deploySshGuard.unblock')).toHaveBeenCalledWith({
+        serverId: SERVER.id,
+        blockId: 41,
+      }),
+    );
+
+    await user.click(within(list).getByRole('button', { name: 'Unblock 198.51.100.25' }));
+    await user.click(await screen.findByRole('radio', { name: /Forgive/ }));
+    await user.click(screen.getByRole('button', { name: 'Unblock' }));
+    await waitFor(() => expect(fake.forgiven).toEqual(['198.51.100.25']));
+    expect(toast.success).toHaveBeenCalledWith(
+      '198.51.100.25 can reach SSH again, and its count starts over.',
+    );
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('says why the core refused a block', async () => {

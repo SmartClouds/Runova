@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coreErrorCode } from '../../../shared/coreErrors';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { FakeCore } from '../../../shared/deploy/testing/fakeCore';
-import { DeployTraffic } from './service';
+import { DeployTraffic, OLDER_CORE_FORGIVE } from './service';
 
 /**
  * Traffic statistics and attacks on a server (E109, E110) through the fake core: reading, saving
@@ -156,7 +156,7 @@ describe('DeployTraffic', () => {
       settings,
       password: owner.core.password,
     });
-    expect(saved.status?.autoBlock).toEqual(settings);
+    expect(saved.status?.autoBlock).toMatchObject({ ...settings, steps: [60, 1440, 10080] });
   });
 
   it('lists attacks, blocks an address and lets it back', async () => {
@@ -177,6 +177,37 @@ describe('DeployTraffic', () => {
 
     await traffic.unblock({ serverId: 'srv', blockId: blocked.blocked?.id ?? 0 });
     expect(await traffic.blocked('srv')).toEqual([]);
+  });
+
+  it('lists repeat offences, lets an address in keeping its count, and forgives (T034)', async () => {
+    const { core, traffic } = setup(['admin']);
+    core.traffic.autoBlockAddress('198.51.100.23', 'scan', 'blog.example.com');
+    const [first] = await traffic.blocked('srv');
+    expect(first).toMatchObject({ offence: 1, earlier: [], expiresAtUnixMs: NOW + 60 * 60_000 });
+
+    await traffic.unblock({ serverId: 'srv', blockId: first.id });
+    core.traffic.autoBlockAddress('198.51.100.23', 'injection', 'blog.example.com');
+    const [second] = await traffic.blocked('srv');
+    expect(second).toMatchObject({ offence: 2, expiresAtUnixMs: NOW + 1440 * 60_000 });
+    expect(second.earlier?.map((entry) => entry.reason)).toEqual(['Scan on blog.example.com']);
+
+    await traffic.forgive({ serverId: 'srv', blockId: second.id });
+    expect(
+      core.traffic.autoBlockAddress('198.51.100.23', 'scan', 'blog.example.com'),
+    ).toMatchObject({
+      offence: 1,
+      earlier: [],
+    });
+  });
+
+  it('says to update a core from before forgiving (T034)', async () => {
+    const { core, traffic } = setup(['admin']);
+    const block = core.traffic.autoBlockAddress('198.51.100.23', 'scan', 'blog.example.com');
+    core.forgiveMissing = true;
+
+    await expect(traffic.forgive({ serverId: 'srv', blockId: block.id })).rejects.toThrow(
+      OLDER_CORE_FORGIVE,
+    );
   });
 
   it('reads one attack in full, with its requests and the others from its address', async () => {

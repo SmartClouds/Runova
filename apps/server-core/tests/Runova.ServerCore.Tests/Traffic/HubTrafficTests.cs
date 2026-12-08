@@ -65,6 +65,7 @@ public sealed class HubTrafficTests
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<TrafficStatus>(nameof(ICoreHub.DeleteTrafficData), null, Cancel)),
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<BlockAddressResult>(nameof(ICoreHub.BlockAddress), new BlockAddressRequest("198.51.100.7"), Cancel)),
             await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync(nameof(ICoreHub.UnblockAddress), 1L, Cancel)),
+            await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync(nameof(ICoreHub.ForgiveAddress), 1L, Cancel)),
         };
 
         Assert.False(status.Settings.Enabled);
@@ -129,6 +130,23 @@ public sealed class HubTrafficTests
         Assert.DoesNotContain("198.51.100.7", machine.Text(NginxLayout.Debian.BlockListFile), StringComparison.Ordinal);
         Assert.Contains("no such block", missing.Message, StringComparison.Ordinal);
         Assert.Equal(["address.block:denied", "address.block:success", "address.unblock:success", "address.unblock:failed"], await AuditAsync(harness));
+    }
+
+    [Fact]
+    public async Task An_admin_forgives_a_block_which_lets_it_back_and_is_audited()
+    {
+        await using var harness = await AuthHarness.CreateAsync(CoreRoles.Admin, fakeClock: false);
+        await using var hub = await ConnectAsync(harness, stepUp: false);
+        var machine = harness.Services.GetRequiredService<SimulatedNginxMachine>();
+
+        var other = await hub.InvokeAsync<BlockAddressResult>(nameof(ICoreHub.BlockAddress), new BlockAddressRequest("198.51.100.7", "Scanning", 60), Cancel);
+        await hub.InvokeAsync(nameof(ICoreHub.ForgiveAddress), other.Blocked!.Id, Cancel);
+        var missing = await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync(nameof(ICoreHub.ForgiveAddress), other.Blocked.Id, Cancel));
+
+        Assert.Empty(await hub.InvokeAsync<BlockedAddressInfo[]>(nameof(ICoreHub.ListBlockedAddresses), Cancel));
+        Assert.DoesNotContain("198.51.100.7", machine.Text(NginxLayout.Debian.BlockListFile), StringComparison.Ordinal);
+        Assert.Contains("no such block", missing.Message, StringComparison.Ordinal);
+        Assert.Equal(["address.block:success", "address.forgive:success", "address.forgive:failed"], await AuditAsync(harness));
     }
 
     [Fact]

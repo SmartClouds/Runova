@@ -2933,6 +2933,10 @@ export type SshBlockInfo = {
     createdBy?: string;
     /** Transpiled from string? */
     country?: string;
+    /** Transpiled from int */
+    offence?: number;
+    /** Transpiled from Runova.ServerCore.Contracts.BlockHistoryInfo[]? */
+    earlier?: BlockHistoryInfo[];
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.BlockSshAddressRequest */
@@ -3818,6 +3822,10 @@ export type AutoBlockSettings = {
     minutes: number;
     /** Transpiled from int */
     maxBlocked: number;
+    /** Transpiled from int[]? */
+    steps?: number[];
+    /** Transpiled from int */
+    lookbackDays?: number;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.TrafficSiteStatus */
@@ -3972,6 +3980,23 @@ export type AttackDetails = {
     related: AttackEventInfo[];
 }
 
+/** Transpiled from Runova.ServerCore.Contracts.BlockSource */
+export type BlockSource = "nginx" | "ssh";
+
+/** Transpiled from Runova.ServerCore.Contracts.BlockHistoryInfo */
+export type BlockHistoryInfo = {
+    /** Transpiled from int */
+    offence: number;
+    /** Transpiled from string */
+    reason: string;
+    /** Transpiled from long */
+    startedAtUnixMs: number;
+    /** Transpiled from long */
+    endedAtUnixMs?: number;
+    /** Transpiled from Runova.ServerCore.Contracts.AttackKind */
+    kind?: AttackKind;
+}
+
 /** Transpiled from Runova.ServerCore.Contracts.BlockedAddressInfo */
 export type BlockedAddressInfo = {
     /** Transpiled from long */
@@ -3994,6 +4019,10 @@ export type BlockedAddressInfo = {
     country?: string;
     /** Transpiled from Runova.ServerCore.Contracts.AttackEventInfo? */
     attack?: AttackEventInfo;
+    /** Transpiled from int */
+    offence?: number;
+    /** Transpiled from Runova.ServerCore.Contracts.BlockHistoryInfo[]? */
+    earlier?: BlockHistoryInfo[];
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.BlockAddressRequest */

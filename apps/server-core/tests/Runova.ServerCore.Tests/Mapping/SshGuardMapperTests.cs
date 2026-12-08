@@ -31,6 +31,7 @@ public sealed class SshGuardMapperTests
     [InlineData("2001:db8:1:2::/64", "2001:db8:1:2::/64")]
     public void A_block_shows_an_ipv4_address_alone_and_an_ipv6_one_as_its_64(string network, string shown)
     {
+        BlockHistoryInfo[] earlier = [new(3, "Guessed 10 SSH passwords", 0, 1)];
         var info = SshGuardMapper.ToInfo(new SshBlock
         {
             Id = 4,
@@ -41,17 +42,21 @@ public sealed class SshGuardMapperTests
             CreatedAt = 1,
             ExpiresAt = 2,
             Country = "DE",
-        });
+        },
+        4,
+        earlier);
 
         Assert.Equal(shown, info.Address);
         Assert.Equal([22, 2222], info.Ports);
         Assert.Equal((4L, "Guessed 12 SSH passwords", true, 1L, 2L, (string?)null, "DE"), (info.Id, info.Reason, info.Automatic, info.CreatedAtUnixMs, info.ExpiresAtUnixMs, info.CreatedBy, info.Country));
+        Assert.Equal(4, info.Offence);
+        Assert.Same(earlier, info.Earlier);
     }
 
     [Fact]
     public void Ports_that_cannot_be_read_map_to_none()
     {
-        var info = SshGuardMapper.ToInfo(new SshBlock { Network = "203.0.113.7/32", Ports = "not json", Reason = "x" });
+        var info = SshGuardMapper.ToInfo(new SshBlock { Network = "203.0.113.7/32", Ports = "not json", Reason = "x" }, 0, []);
 
         Assert.Empty(info.Ports);
     }

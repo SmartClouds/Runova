@@ -1,3 +1,4 @@
+import { FOR_GOOD, lookbackOf, stepsOf } from '../blockLadder';
 import type {
   AttackDetails,
   AttackEventInfo,
@@ -10,6 +11,7 @@ import type {
   BlockAddressRequest,
   BlockAddressResult,
   BlockedAddressInfo,
+  BlockHistoryInfo,
   TrafficBreakdown,
   TrafficCount,
   TrafficDimension,
@@ -33,6 +35,12 @@ import {
   DEFAULT_THRESHOLDS,
 } from '../trafficValidation';
 
+/** An automatic block as the core's block history keeps it (T034). */
+interface FakeBlockHistory extends BlockHistoryInfo {
+  network: string;
+  forgiven: boolean;
+}
+
 /**
  * Website traffic and attacks on the pretend server (E109, E110). Values follow the real core's
  * conventions: browsers without a version, devices as Desktop, Mobile and Tablet, cities as
@@ -45,6 +53,15 @@ import {
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
+
+/** How the core names an attack kind in an automatic block's reason. */
+const KIND_NAMES: Record<AttackKind, string> = {
+  scan: 'Scan',
+  bruteForce: 'Brute force',
+  flood: 'Flood',
+  injection: 'Injection',
+  shell: 'Web shell',
+};
 
 /** Weighted values for each breakdown, most common first. */
 const DIMENSIONS: Record<TrafficDimension, ReadonlyArray<readonly [string, number]>> = {
@@ -380,7 +397,11 @@ export class FakeTraffic {
     kinds: ['scan', 'bruteForce'],
     minutes: 60,
     maxBlocked: 1000,
+    steps: [60, 1440, 10080],
+    lookbackDays: 30,
   };
+  /** Every automatic block, kept after the block goes, so a returning address climbs the ladder. */
+  readonly history: FakeBlockHistory[] = [];
   /** Sites whose snippet turns access_log off. */
   loggingOff = new Set<string>();
   /** What `deleteData` was asked to delete, `*` for every site. */
@@ -412,7 +433,11 @@ export class FakeTraffic {
         thresholds: { ...this.attackSettings.thresholds },
         allowlist: [...this.attackSettings.allowlist],
       },
-      autoBlock: { ...this.autoBlock, kinds: [...this.autoBlock.kinds] },
+      autoBlock: {
+        ...this.autoBlock,
+        kinds: [...this.autoBlock.kinds],
+        ...(this.autoBlock.steps ? { steps: [...this.autoBlock.steps] } : {}),
+      },
       sites: this.deps.sites().map((site) => ({
         siteId: site.siteId,
         domains: [...site.domains],
@@ -506,7 +531,24 @@ export class FakeTraffic {
   saveAutoBlock(settings: AutoBlockSettings): TrafficSaveResult {
     const problems = checkAutoBlock(settings);
     if (problems.length > 0) return { problems };
-    this.autoBlock = { ...settings, kinds: [...settings.kinds] };
+    // A client from before the ladder sends only minutes: the first step changes, the rest stays.
+    const steps = settings.steps
+      ? [...settings.steps]
+      : settings.minutes === FOR_GOOD
+        ? [FOR_GOOD]
+        : [
+            settings.minutes,
+            ...stepsOf(this.autoBlock)
+              .slice(1)
+              .filter((step) => step === FOR_GOOD || step > settings.minutes),
+          ];
+    this.autoBlock = {
+      ...settings,
+      kinds: [...settings.kinds],
+      steps,
+      minutes: steps[0],
+      lookbackDays: settings.lookbackDays ?? lookbackOf(this.autoBlock),
+    };
     this.touch();
     return { problems: [], status: this.status() };
   }
@@ -584,8 +626,66 @@ export class FakeTraffic {
         ...block,
         ...(country ? { country } : {}),
         ...(attack ? { attack: { ...attack, blocked: true } } : {}),
+        ...this.offences(block),
       };
     });
+  }
+
+  /** Which offence a block is and the earlier blocks that still count, as the core works them out. */
+  private offences(block: BlockedAddressInfo): Pick<BlockedAddressInfo, 'offence' | 'earlier'> {
+    const since = this.deps.now() - lookbackOf(this.autoBlock) * DAY;
+    const mine = this.history.filter((entry) => entry.network === block.network && !entry.forgiven);
+    // The newest entry that began with the block is its own; tests often keep the clock still.
+    const own = [...mine]
+      .reverse()
+      .find((entry) => entry.startedAtUnixMs === block.createdAtUnixMs);
+    const earlier = mine
+      .filter(
+        (entry) =>
+          entry !== own &&
+          entry.startedAtUnixMs <= block.createdAtUnixMs &&
+          entry.startedAtUnixMs > since,
+      )
+      .sort((a, b) => b.startedAtUnixMs - a.startedAtUnixMs)
+      .map(({ network: _network, forgiven: _forgiven, ...info }) => info);
+    return { offence: own?.offence ?? 0, earlier };
+  }
+
+  /**
+   * Auto-block as the core does it (T034): the address is blocked for the step of the ladder its
+   * offence takes, and the block is kept in the history.
+   */
+  autoBlockAddress(network: string, kind: AttackKind, siteName: string): BlockedAddressInfo {
+    const now = this.deps.now();
+    const since = now - lookbackOf(this.autoBlock) * DAY;
+    const steps = stepsOf(this.autoBlock);
+    const offence =
+      this.history.filter(
+        (entry) => entry.network === network && !entry.forgiven && entry.startedAtUnixMs > since,
+      ).length + 1;
+    const minutes = steps[Math.min(offence, steps.length) - 1];
+    const reason = `${KIND_NAMES[kind]} on ${siteName}`;
+    const expiresAtUnixMs = minutes === FOR_GOOD ? undefined : now + minutes * 60_000;
+    this.blocks = this.blocks.filter((block) => block.network !== network);
+    const block: BlockedAddressInfo = {
+      id: this.nextBlockId++,
+      network,
+      reason,
+      automatic: true,
+      createdAtUnixMs: now,
+      ...(expiresAtUnixMs === undefined ? {} : { expiresAtUnixMs }),
+    };
+    this.blocks.push(block);
+    this.history.push({
+      network,
+      offence,
+      reason,
+      kind,
+      startedAtUnixMs: now,
+      ...(expiresAtUnixMs === undefined ? {} : { endedAtUnixMs: expiresAtUnixMs }),
+      forgiven: false,
+    });
+    return { ...block, ...this.offences(block) };
   }
 
   block(request: BlockAddressRequest): BlockAddressResult {
@@ -609,10 +709,17 @@ export class FakeTraffic {
     return { problems: [], blocked: { ...block } };
   }
 
-  unblock(blockId: number): void {
+  /** Lets the address in. Forgiving also resets its count, so its next offence is the first (T034). */
+  unblock(blockId: number, forgive = false): void {
     const index = this.blocks.findIndex((block) => block.id === blockId);
     if (index < 0) throw new Error('That address is not blocked any more.');
-    this.blocks.splice(index, 1);
+    const [block] = this.blocks.splice(index, 1);
+    const now = this.deps.now();
+    for (const entry of this.history) {
+      if (entry.network !== block.network) continue;
+      if (entry.endedAtUnixMs === undefined || entry.endedAtUnixMs > now) entry.endedAtUnixMs = now;
+      if (forgive) entry.forgiven = true;
+    }
   }
 
   private touch(): void {

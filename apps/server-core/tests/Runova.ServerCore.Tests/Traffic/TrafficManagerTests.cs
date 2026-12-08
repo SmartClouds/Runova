@@ -194,6 +194,51 @@ public sealed class TrafficManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Auto_block_saves_its_ladder_with_the_first_step_as_its_minutes()
+    {
+        var result = await _manager.SaveAutoBlockAsync(new AutoBlockSettings(true, [AttackKind.Scan], 5, 200, [30, 720, 0], 14), "olga", Cancel);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal([30, 720, 0], _manager.Current.AutoBlock.Steps!);
+        Assert.Equal((30, 14), (_manager.Current.AutoBlock.Minutes, _manager.Current.AutoBlock.LookbackDays));
+        Assert.Equal([30, 720, 0], result.Status!.AutoBlock.Steps!);
+    }
+
+    [Fact]
+    public async Task A_new_server_has_the_default_ladder()
+    {
+        await _manager.EnsureLoadedAsync(Cancel);
+
+        Assert.Equal([60, 1440, 10080], _manager.Current.AutoBlock.Steps!);
+        Assert.Equal((60, 30), (_manager.Current.AutoBlock.Minutes, _manager.Current.AutoBlock.LookbackDays));
+    }
+
+    [Theory]
+    [InlineData(120, new[] { 120, 1440, 10080 })]
+    [InlineData(2000, new[] { 2000, 10080 })]
+    [InlineData(0, new[] { 0 })]
+    public async Task A_client_without_the_ladder_sets_the_first_step_and_keeps_the_longer_ones(int minutes, int[] steps)
+    {
+        var result = await _manager.SaveAutoBlockAsync(new AutoBlockSettings(true, [AttackKind.Scan], minutes, 200), "olga", Cancel);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(steps, _manager.Current.AutoBlock.Steps!);
+        Assert.Equal(minutes, _manager.Current.AutoBlock.Minutes);
+    }
+
+    [Theory]
+    [InlineData(new[] { 0, 60 }, 30, "last step")]
+    [InlineData(new[] { 1440, 60 }, 30, "one before")]
+    [InlineData(new[] { 60 }, 400, "days")]
+    public async Task A_bad_ladder_is_not_saved(int[] steps, int lookbackDays, string words)
+    {
+        var result = await _manager.SaveAutoBlockAsync(new AutoBlockSettings(true, [AttackKind.Scan], 60, 200, steps, lookbackDays), "olga", Cancel);
+
+        Assert.Contains(result.Problems, problem => problem.Contains(words, StringComparison.Ordinal));
+        Assert.False(_manager.Current.AutoBlock.Enabled);
+    }
+
+    [Fact]
     public async Task Auto_block_saves_its_kinds()
     {
         var result = await _manager.SaveAutoBlockAsync(new AutoBlockSettings(true, [AttackKind.BruteForce, AttackKind.Scan], 0, 200), "olga", Cancel);

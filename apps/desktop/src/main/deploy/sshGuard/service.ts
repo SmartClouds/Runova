@@ -34,6 +34,10 @@ const MISSING_METHOD = /Method does not exist/i;
 export const OLDER_CORE =
   'This server runs an older core that does not track SSH sign-in attempts. Update the core from the Overview, then try again.';
 
+/** A core from before the auto-block ladder (T034) can let an address in but not forgive it. */
+export const OLDER_CORE_FORGIVE =
+  'This server runs an older core that cannot forgive a block. Update the core from the Overview, or just let the address in.';
+
 export const OLDER_CORE_SIGN_INS =
   'This server runs an older core that does not record SSH sign-ins. Update the core from the Overview, then try again.';
 
@@ -56,6 +60,16 @@ export class DeploySshGuard {
 
   unblock({ serverId, blockId }: DeploySshUnblockInput): Promise<string[]> {
     return this.call(serverId, (hub) => hub.unblockSshAddress(blockId));
+  }
+
+  /** Lets the address in and forgives its earlier blocks, so its next one is the first again (T034). */
+  forgive({ serverId, blockId }: DeploySshUnblockInput): Promise<string[]> {
+    return this.call(
+      serverId,
+      (hub) => hub.forgiveSshAddress(blockId),
+      undefined,
+      OLDER_CORE_FORGIVE,
+    );
   }
 
   async saveSettings({

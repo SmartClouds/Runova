@@ -189,26 +189,33 @@ internal sealed partial class CoreHub
     }
 
     [Authorize(Policy = CorePolicies.Admin)]
-    public async Task UnblockAddress(long blockId)
+    public Task UnblockAddress(long blockId) => LetInAsync(blockId, forgive: false);
+
+    [Authorize(Policy = CorePolicies.Admin)]
+    public Task ForgiveAddress(long blockId) => LetInAsync(blockId, forgive: true);
+
+    /// <summary>Lets the address back; forgiving also resets its count (T034).</summary>
+    private async Task LetInAsync(long blockId, bool forgive)
     {
+        var action = forgive ? "address.forgive" : "address.unblock";
         string? network;
         try
         {
-            network = await traffic.Blocks.UnblockAsync(blockId, Context.ConnectionAborted);
+            network = await traffic.Blocks.UnblockAsync(blockId, forgive, Context.ConnectionAborted);
         }
         catch (InvalidOperationException refused)
         {
-            await AuditAsync("address.unblock", AuditResult.Failed, blockId.ToString(CultureInfo.InvariantCulture), new() { ["reason"] = refused.Message });
+            await AuditAsync(action, AuditResult.Failed, blockId.ToString(CultureInfo.InvariantCulture), new() { ["reason"] = refused.Message });
             throw new HubException(refused.Message);
         }
 
         if (network is null)
         {
-            await AuditAsync("address.unblock", AuditResult.Failed, blockId.ToString(CultureInfo.InvariantCulture), new() { ["reason"] = "There is no such block." });
+            await AuditAsync(action, AuditResult.Failed, blockId.ToString(CultureInfo.InvariantCulture), new() { ["reason"] = "There is no such block." });
             throw new HubException("There is no such block.");
         }
 
-        await AuditAsync("address.unblock", AuditResult.Success, network);
+        await AuditAsync(action, AuditResult.Success, network);
     }
 
     private Task AuditTrafficAsync(string action, string[] problems, string? target, Dictionary<string, string?> parameters)

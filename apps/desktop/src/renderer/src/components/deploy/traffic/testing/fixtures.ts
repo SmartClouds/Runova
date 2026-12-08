@@ -109,6 +109,9 @@ export function trafficBridge(fake: FakeTraffic, roles: string[] = ['owner']) {
     'deployTraffic.unblock': vi.fn(async ({ blockId }: DeployUnblockInput) =>
       fake.unblock(blockId),
     ),
+    'deployTraffic.forgive': vi.fn(async ({ blockId }: DeployUnblockInput) =>
+      fake.unblock(blockId, true),
+    ),
     'deployTraffic.watchLive': vi.fn(async () => 'live-1'),
     'deployTraffic.unwatchLive': vi.fn(async () => true),
     'deployTraffic.geolocation': vi.fn(async () => GEOLOCATION),

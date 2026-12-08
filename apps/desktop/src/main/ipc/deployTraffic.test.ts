@@ -32,6 +32,7 @@ function harness(trusted = true) {
     blocked: vi.fn(async () => []),
     block: vi.fn(async () => ({ problems: [] })),
     unblock: vi.fn(async () => undefined),
+    forgive: vi.fn(async () => undefined),
   };
   const live = { watch: vi.fn(() => SUBSCRIPTION), unwatch: vi.fn(() => true) };
   const geolocation = {
@@ -253,6 +254,45 @@ describe('registerDeployTrafficHandlers', () => {
     const shells = { ...settings, kinds: ['shell'] };
     await call(IPC.deployTraffic.saveAutoBlock, { serverId: 'srv-1', settings: shells });
     expect(traffic.saveAutoBlock).toHaveBeenLastCalledWith({ serverId: 'srv-1', settings: shells });
+  });
+
+  it('passes the ladder of auto-block on (T034)', async () => {
+    const { call, traffic } = harness();
+    const settings = {
+      enabled: true,
+      kinds: ['scan'],
+      minutes: 60,
+      maxBlocked: 100,
+      steps: [60, 1440, 0],
+      lookbackDays: 30,
+    };
+
+    await call(IPC.deployTraffic.saveAutoBlock, { serverId: 'srv-1', settings });
+    expect(traffic.saveAutoBlock).toHaveBeenLastCalledWith({ serverId: 'srv-1', settings });
+    for (const bad of [
+      { steps: 'all' },
+      { steps: [1.5] },
+      { steps: Array(11).fill(60) },
+      { lookbackDays: -1 },
+    ]) {
+      await expect(
+        call(IPC.deployTraffic.saveAutoBlock, {
+          serverId: 'srv-1',
+          settings: { ...settings, ...bad },
+        }),
+      ).rejects.toThrow();
+    }
+    expect(traffic.saveAutoBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a forgive by its id only (T034)', async () => {
+    const { call, traffic } = harness();
+
+    await call(IPC.deployTraffic.forgive, { serverId: 'srv-1', blockId: 4, extra: true });
+    expect(traffic.forgive).toHaveBeenCalledWith({ serverId: 'srv-1', blockId: 4 });
+    await expect(
+      call(IPC.deployTraffic.forgive, { serverId: 'srv-1', blockId: 0 }),
+    ).rejects.toThrow();
   });
 
   it('checks blocking and unblocking', async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coreErrorCode } from '../../../shared/coreErrors';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { FakeCore } from '../../../shared/deploy/testing/fakeCore';
-import { DeploySshGuard, OLDER_CORE, OLDER_CORE_SIGN_INS } from './service';
+import { DeploySshGuard, OLDER_CORE, OLDER_CORE_FORGIVE, OLDER_CORE_SIGN_INS } from './service';
 
 /**
  * The SSH guard on a server (T031) through the fake core: reading the attempts, blocking with the
@@ -98,6 +98,19 @@ describe('DeploySshGuard', () => {
       password: owner.core.password,
     });
     expect(saved.settings.autoBlock).toBe(true);
+  });
+
+  it('forgives a block, and says to update a core from before forgiving (T034)', async () => {
+    const { core, guard } = setup(['admin']);
+    const blocked = await guard.block({ serverId: 'srv', address: '198.51.100.24', minutes: 30 });
+
+    expect(await guard.forgive({ serverId: 'srv', blockId: blocked.blocked!.id })).toEqual([]);
+    expect(core.sshGuard.forgiven).toEqual(['198.51.100.24']);
+    const again = await guard.block({ serverId: 'srv', address: '198.51.100.24', minutes: 30 });
+    core.forgiveMissing = true;
+    await expect(guard.forgive({ serverId: 'srv', blockId: again.blocked!.id })).rejects.toThrow(
+      OLDER_CORE_FORGIVE,
+    );
   });
 
   it('says to update a core from before the SSH guard', async () => {

@@ -1,12 +1,8 @@
 /** Words the SSH guard's card and dialog share (T031). */
 
-/** A length in minutes the way a person says it: 45 minutes, 2 hours, 1 day. */
-export function minutesText(minutes: number): string {
-  const unit = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
-  if (minutes >= 1440 && minutes % 1440 === 0) return unit(minutes / 1440, 'day');
-  if (minutes >= 60 && minutes % 60 === 0) return unit(minutes / 60, 'hour');
-  return unit(minutes, 'minute');
-}
+import { minutesText } from '@shared/deploy/blockLadder';
+
+export { minutesText };
 
 /** "port 22" or "ports 22 and 2222". */
 export function portsText(ports: readonly number[]): string {
@@ -42,6 +38,7 @@ export const SSH_TEXT = {
   unblockBody:
     'Its SSH connections go through again right away. If it keeps guessing, the alert comes back, and auto-block (when on) blocks it again.',
   unblocked: (address: string) => `${address} can reach SSH again.`,
+  forgiven: (address: string) => `${address} can reach SSH again, and its count starts over.`,
   blockedBy: (automatic: boolean, by: string | undefined) =>
     automatic ? 'by auto-block' : by ? `by ${by}` : 'by hand',
 } as const;

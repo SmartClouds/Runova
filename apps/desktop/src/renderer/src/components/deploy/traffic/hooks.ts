@@ -89,6 +89,8 @@ export function useBlocked(serverId: string) {
     queryFn: () => window.runova.deployTraffic.blocked(serverId),
     retry: false,
     staleTime: 30_000,
+    // Auto-block adds rows by itself, so the list follows the attacks list's minute.
+    refetchInterval: MINUTE,
   });
 }
 

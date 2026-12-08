@@ -26,6 +26,8 @@ internal static partial class TrafficMapper
     [MapProperty(nameof(TrafficSetting.AutoBlockKinds), nameof(AutoBlockSettings.Kinds), Use = nameof(ReadKinds))]
     [MapProperty(nameof(TrafficSetting.AutoBlockMinutes), nameof(AutoBlockSettings.Minutes))]
     [MapProperty(nameof(TrafficSetting.AutoBlockMaxBlocked), nameof(AutoBlockSettings.MaxBlocked))]
+    [MapProperty(nameof(TrafficSetting.AutoBlockSteps), nameof(AutoBlockSettings.Steps), Use = nameof(ReadSteps))]
+    [MapProperty(nameof(TrafficSetting.AutoBlockLookbackDays), nameof(AutoBlockSettings.LookbackDays))]
     public static partial AutoBlockSettings ToAutoBlock(TrafficSetting row);
 
     /// <summary>The settings row with what only the caller knows: each site, the country file and the storage used.</summary>
@@ -61,6 +63,8 @@ internal static partial class TrafficMapper
     [MapProperty(nameof(AutoBlockSettings.Kinds), nameof(TrafficSetting.AutoBlockKinds), Use = nameof(WriteKinds))]
     [MapProperty(nameof(AutoBlockSettings.Minutes), nameof(TrafficSetting.AutoBlockMinutes))]
     [MapProperty(nameof(AutoBlockSettings.MaxBlocked), nameof(TrafficSetting.AutoBlockMaxBlocked))]
+    [MapProperty(nameof(AutoBlockSettings.Steps), nameof(TrafficSetting.AutoBlockSteps), Use = nameof(WriteSteps))]
+    [MapProperty(nameof(AutoBlockSettings.LookbackDays), nameof(TrafficSetting.AutoBlockLookbackDays), Use = nameof(LookbackOrDefault))]
     public static partial void Apply(AutoBlockSettings source, TrafficSetting target);
 
     [MapProperty(nameof(AttackEvent.FirstSeenAt), nameof(AttackEventInfo.FirstSeenAtUnixMs))]
@@ -77,11 +81,12 @@ internal static partial class TrafficMapper
 
     /// <summary>
     /// CreatedBy is the name of whoever blocked it; automatic blocks have none. The country and the
-    /// newest attack from the address are the caller's to find.
+    /// newest attack from the address are the caller's to find, and so are which offence the block
+    /// is and the earlier blocks that still count (T034).
     /// </summary>
     [MapProperty(nameof(BlockedAddress.CreatedAt), nameof(BlockedAddressInfo.CreatedAtUnixMs))]
     [MapProperty(nameof(BlockedAddress.ExpiresAt), nameof(BlockedAddressInfo.ExpiresAtUnixMs))]
-    public static partial BlockedAddressInfo ToInfo(BlockedAddress row, string? country, AttackEventInfo? attack);
+    public static partial BlockedAddressInfo ToInfo(BlockedAddress row, string? country, AttackEventInfo? attack, int offence, BlockHistoryInfo[] earlier);
 
     /// <summary>The flat threshold columns as the app's record.</summary>
     private static partial AttackThresholds ToThresholds(TrafficSetting row);
@@ -123,6 +128,17 @@ internal static partial class TrafficMapper
             return [];
         }
     }
+
+    /// <summary>The ladder's steps; a row that does not read has the default ladder.</summary>
+    private static int[] ReadSteps(string json)
+    {
+        var steps = ReadArray<int>(json);
+        return steps.Length > 0 ? steps : [.. BlockLadder.DefaultSteps];
+    }
+
+    private static int LookbackOrDefault(int? days) => days ?? BlockLadder.DefaultLookbackDays;
+
+    private static string WriteSteps(int[]? steps) => JsonSerializer.Serialize(steps ?? [], CoreJson.Options);
 
     private static AttackKind[] ReadKinds(string json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<AttackKind[]>(json, CoreJson.Options) ?? [];

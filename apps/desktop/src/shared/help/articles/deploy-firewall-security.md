@@ -207,7 +207,7 @@ If sshd still accepts passwords, a yellow box says so. That is the real fix: wit
 
 Some addresses are never blocked, by hand or by auto-block: this server's own addresses, the address this computer (or any computer signed in to the core) connects from, and anything on the traffic allowlist (**Traffic**, **Settings**, **Detection**). Auto-block also leaves alone private addresses and any address that signed in to SSH successfully in the last day.
 
-**Settings.** The **Settings** button sets how many wrong passwords in how many minutes flag an address (3 to 100 in 1 to 1440 minutes), how long a block lasts (up to 30 days), and whether guessing is watched at all. **Block guessers by itself** (auto-block) is off until an Owner turns it on after confirming their password. With it on, the firewall blocks a flagged address right away for the block length.
+**Settings.** The **Settings** button sets how many wrong passwords in how many minutes flag an address (3 to 100 in 1 to 1440 minutes), how long a block lasts (up to 30 days), and whether guessing is watched at all. **Block guessers by itself** (auto-block) is off until an Owner turns it on after confirming their password. With it on, the firewall blocks a flagged address right away, for as long as the auto-block ladder in **Traffic**, **Settings**, **Auto-block** says: by default 1 hour, then 1 day, then 7 days for an address that keeps coming back. An SSH block lasts at most 30 days, so a longer or permanent step blocks SSH for 30 days. The block length in these settings is for blocks you make by hand. A repeat guesser shows a chip such as **2nd time**, and **Unblock** offers to just let it in (its count stays) or to forgive it (the count starts over).
 
 #### Recent sign-ins
 

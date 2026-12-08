@@ -1,4 +1,5 @@
 import { coreErrorMessage } from '@shared/coreErrors';
+import { checkLadder, lookbackOf, stepsOf } from '@shared/deploy/blockLadder';
 import type {
   AttackKind,
   AttackThresholds,
@@ -32,6 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { queryKeys } from '@/lib/queryKeys';
 import { confirmDialog } from '@/stores/confirmStore';
 import { useProofStepUp } from '../overview/useProofStepUp';
+import { BlockLadderEditor, draftLookback, draftSteps, ladderDraft } from './BlockLadderEditor';
 import { GeolocationBlock } from './GeolocationBlock';
 import { TEXT } from './messages';
 
@@ -186,9 +188,12 @@ export function TrafficSettingsDialog({
   const [auto, setAuto] = useState(() => ({
     enabled: status.autoBlock.enabled,
     kinds: new Set<AttackKind>(status.autoBlock.kinds),
-    minutes: String(status.autoBlock.minutes),
     maxBlocked: String(status.autoBlock.maxBlocked),
   }));
+  // A core from before the ladder (T034) sends one length: it shows as a single step.
+  const [ladder, setLadder] = useState(() =>
+    ladderDraft(stepsOf(status.autoBlock), lookbackOf(status.autoBlock)),
+  );
   const zones = useMemo(
     () =>
       timeZones(stats.timeZone).map((zone) => ({
@@ -264,6 +269,13 @@ export function TrafficSettingsDialog({
 
   const saveAutoBlock = () =>
     run('autoBlock', async () => {
+      const steps = draftSteps(ladder);
+      const lookbackDays = draftLookback(ladder);
+      const ladderProblems = checkLadder(steps, lookbackDays);
+      if (ladderProblems.length > 0) {
+        setProblems(ladderProblems);
+        return;
+      }
       const result = await stepUp.run(
         (proof) =>
           window.runova.deployTraffic.saveAutoBlock({
@@ -271,8 +283,11 @@ export function TrafficSettingsDialog({
             settings: {
               enabled: auto.enabled,
               kinds: ATTACK_KINDS.map((kind) => kind.value).filter((kind) => auto.kinds.has(kind)),
-              minutes: Number(auto.minutes),
+              // Older cores read only the first step.
+              minutes: steps[0],
               maxBlocked: Number(auto.maxBlocked),
+              steps,
+              lookbackDays,
             },
             ...proof,
           }),
@@ -580,8 +595,8 @@ export function TrafficSettingsDialog({
                     onCheckedChange={(enabled) => setAuto((a) => ({ ...a, enabled }))}
                   />
                 </label>
-                <fieldset className="space-y-1.5">
-                  <legend className="text-xs">For these attacks</legend>
+                <fieldset className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                  <legend className="mb-1.5 text-xs">For these attacks</legend>
                   {ATTACK_KINDS.map((kind) => (
                     <span key={kind.value} className="flex items-center gap-2">
                       <Checkbox
@@ -603,15 +618,8 @@ export function TrafficSettingsDialog({
                     </span>
                   ))}
                 </fieldset>
-                <div className="grid grid-cols-2 gap-3">
-                  <NumberField
-                    id="traffic-auto-minutes"
-                    label="Block for (minutes)"
-                    value={auto.minutes}
-                    disabled={!owner}
-                    hint="0 blocks for good."
-                    onChange={(minutes) => setAuto((a) => ({ ...a, minutes }))}
-                  />
+                <BlockLadderEditor draft={ladder} onChange={setLadder} disabled={!owner} />
+                <div className="max-w-[16rem]">
                   <NumberField
                     id="traffic-auto-max"
                     label="Most addresses blocked at once"

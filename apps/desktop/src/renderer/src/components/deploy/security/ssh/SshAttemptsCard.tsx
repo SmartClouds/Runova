@@ -1,4 +1,5 @@
 import { coreErrorMessage } from '@shared/coreErrors';
+import { type Ladder, lookbackOf, stepsOf } from '@shared/deploy/blockLadder';
 import type {
   SshAttemptAddressInfo,
   SshBlockInfo,
@@ -17,6 +18,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
+import { OffenceChip } from '../blocks/OffenceChip';
+import { hasCount, type UnblockChoice, useUnblockChoice } from '../blocks/UnblockDialog';
 import { ago, fromNow } from '../format';
 import {
   CARD_BODY,
@@ -74,6 +77,7 @@ export function SshAttemptsCard({
 }): React.JSX.Element {
   const serverId = server.id;
   const queryClient = useQueryClient();
+  const unblockChoice = useUnblockChoice();
   const [, setParams] = useSearchParams();
   const [unblocking, setUnblocking] = useState<string | null>(null);
   const blocker = useSshBlock(serverId);
@@ -117,21 +121,55 @@ export function SshAttemptsCard({
     );
   }
 
+  /** The ladder in Traffic settings (T034), for naming the next block's length; none on a failure. */
+  async function ladder(): Promise<Ladder | undefined> {
+    try {
+      const status = await queryClient.fetchQuery({
+        queryKey: queryKeys.deployTrafficStatus(serverId),
+        queryFn: () => window.runova.deployTraffic.status(serverId),
+        staleTime: 30_000,
+      });
+      return { steps: stepsOf(status.autoBlock), lookbackDays: lookbackOf(status.autoBlock) };
+    } catch {
+      return undefined;
+    }
+  }
+
   async function unblock(entry: SshBlockInfo): Promise<void> {
-    const confirmed = await confirmDialog({
-      title: SSH_TEXT.unblockTitle(entry.address),
-      description: SSH_TEXT.unblockBody,
-      confirmLabel: 'Unblock',
-    });
-    if (!confirmed) return;
+    // An automatic block has a count (T034): letting it in keeps it, forgiving starts it over.
+    let choice: UnblockChoice | null;
+    if (hasCount(entry)) {
+      const known = await ladder();
+      choice = await unblockChoice.ask({
+        title: SSH_TEXT.unblockTitle(entry.address),
+        description: SSH_TEXT.unblockBody,
+        offence: entry.offence ?? 1,
+        ssh: true,
+        ...(known ? { ladder: known } : {}),
+      });
+    } else {
+      const confirmed = await confirmDialog({
+        title: SSH_TEXT.unblockTitle(entry.address),
+        description: SSH_TEXT.unblockBody,
+        confirmLabel: 'Unblock',
+      });
+      choice = confirmed ? 'letIn' : null;
+    }
+    if (!choice) return;
     setUnblocking(entry.address);
     try {
-      const problems = await window.runova.deploySshGuard.unblock({ serverId, blockId: entry.id });
+      const input = { serverId, blockId: entry.id };
+      const problems =
+        choice === 'forgive'
+          ? await window.runova.deploySshGuard.forgive(input)
+          : await window.runova.deploySshGuard.unblock(input);
       if (problems.length > 0) {
         toast.error(problems.join(' '));
         return;
       }
-      toast.success(SSH_TEXT.unblocked(entry.address));
+      toast.success(
+        choice === 'forgive' ? SSH_TEXT.forgiven(entry.address) : SSH_TEXT.unblocked(entry.address),
+      );
       refresh();
     } catch (error) {
       toast.error(coreErrorMessage(error));
@@ -339,8 +377,11 @@ export function SshAttemptsCard({
                       <Address address={entry.address} country={entry.country} />
                     </td>
                     <td className={TABLE_CELL}>
-                      <span className="block max-w-[18rem] truncate" title={entry.reason}>
-                        {entry.reason}
+                      <span className="flex items-center gap-1.5">
+                        <span className="block max-w-[18rem] truncate" title={entry.reason}>
+                          {entry.reason}
+                        </span>
+                        <OffenceChip offence={entry.offence} earlier={entry.earlier} />
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         {SSH_TEXT.blockedBy(entry.automatic, entry.createdBy)},{' '}
@@ -376,6 +417,7 @@ export function SshAttemptsCard({
           </div>
         )}
       </Card>
+      {unblockChoice.element}
       {settingsOpen && info && (
         <SshGuardSettingsDialog
           server={server}

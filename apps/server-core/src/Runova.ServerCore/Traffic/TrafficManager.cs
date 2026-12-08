@@ -242,12 +242,21 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
 
         Range(problems, settings.Minutes, 0, MaxBlockMinutes, $"A block lasts 0 (for good) to {MaxBlockMinutes} minutes (a year).");
         Range(problems, settings.MaxBlocked, 1, MaxBlockedAtOnce, $"Block 1 to {MaxBlockedAtOnce} addresses at once.");
+        if (settings.Steps is { } steps)
+        {
+            problems.AddRange(BlockLadder.Problems(steps, BlockLadder.LookbackOf(settings)));
+        }
+
         return SaveAsync(
             (_, row) =>
             {
                 if (problems.Count == 0)
                 {
-                    TrafficMapper.Apply(settings with { Kinds = [.. Enum.GetValues<AttackKind>().Where(kinds.Contains)] }, row);
+                    var ladder = settings.Steps ?? LadderFromMinutes(settings.Minutes, TrafficMapper.ToAutoBlock(row).Steps ?? []);
+                    var lookback = settings.LookbackDays ?? row.AutoBlockLookbackDays;
+                    TrafficMapper.Apply(
+                        settings with { Kinds = [.. Enum.GetValues<AttackKind>().Where(kinds.Contains)], Steps = ladder, Minutes = ladder[0], LookbackDays = lookback },
+                        row);
                 }
 
                 return Task.FromResult(problems);
@@ -255,6 +264,15 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
             by,
             cancellationToken);
     }
+
+    /// <summary>
+    /// A save from a client from before the ladder (T034): its minutes become the first step, and the
+    /// saved steps longer than it stay after it. For good is a ladder of its own.
+    /// </summary>
+    private static int[] LadderFromMinutes(int minutes, int[] saved) =>
+        minutes == BlockLadder.ForGood
+            ? [BlockLadder.ForGood]
+            : [minutes, .. saved.Skip(1).Where(step => step == BlockLadder.ForGood || step > minutes)];
 
     public async Task<TrafficStatus> DeleteAsync(string? siteId, CancellationToken cancellationToken)
     {

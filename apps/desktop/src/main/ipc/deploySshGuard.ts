@@ -26,6 +26,7 @@ export interface DeploySshGuardHandlerDeps {
     | 'blocks'
     | 'block'
     | 'unblock'
+    | 'forgive'
     | 'saveSettings'
     | 'saveAutoBlock'
     | 'signIns'
@@ -135,6 +136,7 @@ export function registerDeploySshGuardHandlers(deps: DeploySshGuardHandlerDeps):
   handle(IPC.deploySshGuard.blocks, (id) => guardService.blocks(serverId(id)));
   handle(IPC.deploySshGuard.block, (value) => guardService.block(blockInput(value)));
   handle(IPC.deploySshGuard.unblock, (value) => guardService.unblock(unblockInput(value)));
+  handle(IPC.deploySshGuard.forgive, (value) => guardService.forgive(unblockInput(value)));
   handle(IPC.deploySshGuard.saveSettings, (value) =>
     guardService.saveSettings(settingsInput(value)),
   );

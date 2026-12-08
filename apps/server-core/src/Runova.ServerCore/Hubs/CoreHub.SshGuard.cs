@@ -31,7 +31,11 @@ internal sealed partial class CoreHub
 
     [Authorize(Policy = CorePolicies.Admin)]
     public Task<string[]> UnblockSshAddress(long blockId) =>
-        security.Guard.Blocks.UnblockAsync(blockId, SshActor, Context.ConnectionAborted);
+        security.Guard.Blocks.UnblockAsync(blockId, SshActor, forgive: false, Context.ConnectionAborted);
+
+    [Authorize(Policy = CorePolicies.Admin)]
+    public Task<string[]> ForgiveSshAddress(long blockId) =>
+        security.Guard.Blocks.UnblockAsync(blockId, SshActor, forgive: true, Context.ConnectionAborted);
 
     [Authorize(Policy = CorePolicies.Admin)]
     public async Task<SshGuardSaveResult> SaveSshGuardSettings(SaveSshGuardSettingsRequest request)

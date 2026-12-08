@@ -35,7 +35,7 @@ internal static partial class SshGuardMapper
     [MapProperty(nameof(SshBlock.Ports), nameof(SshBlockInfo.Ports), Use = nameof(ReadPorts))]
     [MapProperty(nameof(SshBlock.CreatedAt), nameof(SshBlockInfo.CreatedAtUnixMs))]
     [MapProperty(nameof(SshBlock.ExpiresAt), nameof(SshBlockInfo.ExpiresAtUnixMs))]
-    public static partial SshBlockInfo ToInfo(SshBlock row);
+    public static partial SshBlockInfo ToInfo(SshBlock row, int offence, BlockHistoryInfo[] earlier);
 
     /// <summary>An IPv4 block shows as its address alone; an IPv6 one as its /64.</summary>
     public static string AddressOf(string network) =>

@@ -514,8 +514,11 @@ public interface ICoreHub
     /// <summary>Denies sshd's ports to the address at the firewall until the block ends. Admin.</summary>
     Task<BlockSshAddressResult> BlockSshAddress(BlockSshAddressRequest request);
 
-    /// <summary>Lets the address back to SSH. Admin. Problems say why the firewall did not.</summary>
+    /// <summary>Lets the address back to SSH. Its earlier blocks still count toward its next one (T034). Admin. Problems say why the firewall did not.</summary>
     Task<string[]> UnblockSshAddress(long blockId);
+
+    /// <summary>Lets the address back to SSH and forgives its earlier blocks, so its next one is the first again (T034). Admin.</summary>
+    Task<string[]> ForgiveSshAddress(long blockId);
 
     /// <summary>The guard on or off, how many wrong passwords in what time flag an address, and how long a block lasts. Admin.</summary>
     Task<SshGuardSaveResult> SaveSshGuardSettings(SaveSshGuardSettingsRequest request);
@@ -712,8 +715,11 @@ public interface ICoreHub
     /// <summary>Makes nginx refuse the address on every site. Admin.</summary>
     Task<BlockAddressResult> BlockAddress(BlockAddressRequest request);
 
-    /// <summary>Lets the address back. Admin.</summary>
+    /// <summary>Lets the address back. Its earlier blocks still count toward its next one (T034). Admin.</summary>
     Task UnblockAddress(long blockId);
+
+    /// <summary>Lets the address back and forgives its earlier blocks, so its next one is the first again (T034). Admin.</summary>
+    Task ForgiveAddress(long blockId);
 
     // Updating the core itself, without SSH. Owner, with a step-up: the release runs as root.
 

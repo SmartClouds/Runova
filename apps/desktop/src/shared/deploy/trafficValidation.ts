@@ -1,3 +1,4 @@
+import { checkLadder, lookbackOf } from './blockLadder';
 import type {
   AttackKind,
   AttackSettings,
@@ -202,6 +203,7 @@ export function checkAutoBlock(settings: AutoBlockSettings): string[] {
   if (!whole(settings.minutes, minMinutes, maxMinutes)) {
     problems.push(`Block for 0 (for good) to ${maxMinutes} minutes.`);
   }
+  if (settings.steps) problems.push(...checkLadder(settings.steps, lookbackOf(settings)));
   const [minBlocked, maxBlocked] = TRAFFIC_LIMITS.maxBlocked;
   if (!whole(settings.maxBlocked, minBlocked, maxBlocked)) {
     problems.push(`Cap blocked addresses at ${minBlocked} to ${maxBlocked}.`);

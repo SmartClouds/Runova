@@ -218,6 +218,23 @@ public sealed class AttackMonitorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_address_let_back_in_that_attacks_again_is_blocked_at_once_for_the_next_step()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Scan], 60, 1000, [60, 1440], 30);
+        Record(Hit(count: 20));
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+        var first = Assert.Single(await _blocks.ListAsync(Cancel));
+        await _blocks.UnblockAsync(first.Id, forgive: false, Cancel);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Record(Hit());
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        var again = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Equal((2, Now + (1440 * 60_000L)), (again.Offence, again.ExpiresAtUnixMs));
+    }
+
+    [Fact]
     public async Task An_address_the_cap_kept_out_is_blocked_within_a_minute_of_room_coming_free()
     {
         var autoBlock = new AutoBlockSettings(true, [AttackKind.Scan], 60, 1);

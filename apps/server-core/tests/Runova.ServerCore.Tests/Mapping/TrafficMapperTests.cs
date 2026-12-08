@@ -7,6 +7,8 @@ namespace Runova.ServerCore.Tests.Mapping;
 /// <summary>E109 and E110: the settings row to and from the app's settings, attack events and blocks to what the app shows.</summary>
 public sealed class TrafficMapperTests
 {
+    private static readonly BlockHistoryInfo[] _none = [];
+
     private static TrafficSetting Row() => new()
     {
         Enabled = false,
@@ -31,6 +33,8 @@ public sealed class TrafficMapperTests
         AutoBlockEnabled = true,
         AutoBlockKinds = "[\"scan\",\"flood\"]",
         AutoBlockMinutes = 120,
+        AutoBlockSteps = "[120,1440,0]",
+        AutoBlockLookbackDays = 14,
         AutoBlockMaxBlocked = 50,
         ChangedAt = 2_000,
         ChangedBy = "maria",
@@ -61,8 +65,31 @@ public sealed class TrafficMapperTests
     {
         var block = TrafficMapper.ToAutoBlock(Row());
 
-        Assert.Equal((true, 120, 50), (block.Enabled, block.Minutes, block.MaxBlocked));
+        Assert.Equal((true, 120, 50, 14), (block.Enabled, block.Minutes, block.MaxBlocked, block.LookbackDays));
         Assert.Equal([AttackKind.Scan, AttackKind.Flood], block.Kinds);
+        Assert.Equal([120, 1440, 0], block.Steps!);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    public void A_ladder_that_does_not_read_is_the_default_one(string steps)
+    {
+        var row = Row();
+        row.AutoBlockSteps = steps;
+
+        Assert.Equal([60, 1440, 10080], TrafficMapper.ToAutoBlock(row).Steps!);
+    }
+
+    [Fact]
+    public void A_saved_ladder_goes_back_into_the_row()
+    {
+        var row = Row();
+
+        TrafficMapper.Apply(new AutoBlockSettings(true, [AttackKind.Scan], 30, 9, [30, 60, 0], 7), row);
+
+        Assert.Equal(("[30,60,0]", 7, 30), (row.AutoBlockSteps, row.AutoBlockLookbackDays, row.AutoBlockMinutes));
     }
 
     [Fact]
@@ -161,6 +188,7 @@ public sealed class TrafficMapperTests
     public void A_block_reaches_the_app()
     {
         var attack = new AttackEventInfo(4, "app", AttackKind.Scan, "198.51.100.0/24", 10, 20, 30, ["/.env"], true, "NL");
+        BlockHistoryInfo[] earlier = [new(2, "Scan on app.example.com", 50, 60, AttackKind.Scan)];
 
         var info = TrafficMapper.ToInfo(new BlockedAddress
         {
@@ -173,16 +201,38 @@ public sealed class TrafficMapperTests
             ExpiresAt = 200,
         },
         "NL",
-        attack);
+        attack,
+        3,
+        earlier);
 
-        Assert.Equal(new BlockedAddressInfo(9, "198.51.100.0/24", "Scan on app.example.com", true, 100, "app", null, 200, "NL", attack), info);
+        Assert.Equal(new BlockedAddressInfo(9, "198.51.100.0/24", "Scan on app.example.com", true, 100, "app", null, 200, "NL", attack, 3, earlier), info);
     }
 
     [Fact]
     public void A_block_without_a_country_or_an_attack_has_neither()
     {
-        var info = TrafficMapper.ToInfo(new BlockedAddress { Id = 3, Network = "192.0.2.1", Reason = "By hand", CreatedAt = 5, CreatedBy = "maria" }, null, null);
+        var info = TrafficMapper.ToInfo(new BlockedAddress { Id = 3, Network = "192.0.2.1", Reason = "By hand", CreatedAt = 5, CreatedBy = "maria" }, null, null, 0, _none);
 
-        Assert.Equal(new BlockedAddressInfo(3, "192.0.2.1", "By hand", false, 5, null, "maria", null, null, null), info);
+        Assert.Equal(new BlockedAddressInfo(3, "192.0.2.1", "By hand", false, 5, null, "maria", null, null, null, 0, _none), info);
+    }
+
+    [Fact]
+    public void An_earlier_block_reaches_the_app_without_its_address_or_whether_it_was_forgiven()
+    {
+        var info = BlockHistoryMapper.ToInfo(new BlockHistory
+        {
+            Id = 7,
+            Network = "198.51.100.7",
+            Source = BlockSource.Nginx,
+            Kind = AttackKind.Injection,
+            Reason = "Injection on shop",
+            Offence = 2,
+            StartedAt = 1_000,
+            EndedAt = 2_000,
+            ForgivenAt = null,
+        });
+
+        Assert.Equal(new BlockHistoryInfo(2, "Injection on shop", 1_000, 2_000, AttackKind.Injection), info);
+        Assert.Null(BlockHistoryMapper.ToInfo(new BlockHistory { Network = "x", Reason = "for good", Source = BlockSource.Ssh }).EndedAtUnixMs);
     }
 }

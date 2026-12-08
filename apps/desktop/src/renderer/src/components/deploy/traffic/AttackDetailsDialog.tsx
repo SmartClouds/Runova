@@ -45,6 +45,7 @@ import {
 } from '@/lib/deploy/traffic/attackDetails';
 import { shortAge } from '@/lib/time';
 import { cn } from '@/lib/utils';
+import { OffenceChip } from '../security/blocks/OffenceChip';
 import { ago, dateTime, fromNow } from '../security/format';
 import { useAttack } from './hooks';
 import { ATTACK_DETAILS_TEXT as TEXT } from './messages';
@@ -251,6 +252,7 @@ function AttackBody(
               </DialogTitle>
               <CopyButton text={event.address} label={`Copy ${event.address}`} alwaysVisible />
               <StateChip event={event} blocked={blocked} />
+              {entry && <OffenceChip offence={entry.offence} earlier={entry.earlier} />}
             </div>
             <DialogDescription asChild>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
