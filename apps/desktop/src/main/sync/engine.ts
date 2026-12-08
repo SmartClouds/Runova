@@ -41,8 +41,12 @@ import {
 
 const PAGE = 500;
 const PUSH_BATCH = 100;
-/** The server takes 16 MB a push; stay well under it. */
-const PUSH_BYTES = 8 * 1024 * 1024;
+/**
+ * The most payload one push carries. The server takes 16 MB, but some links upload only a few KB a
+ * second, and a push has to finish inside its request's time limit. Each push that goes through
+ * is kept, so small pushes mean a slow link still gets everything out over a few runs.
+ */
+const PUSH_BYTES = 64 * 1024;
 /** Marks an item to push after the person kept this computer's version. */
 const KEEP_MINE = 'keep-mine';
 
@@ -94,6 +98,26 @@ function sealsMore(a: EncryptionPolicy, b: EncryptionPolicy): boolean {
 
 function sealsWhole(collection: SyncCollection, policy: EncryptionPolicy): boolean {
   return sealingFor(collection, policy, true).mode === 'seal-all';
+}
+
+/** Errors of a connection that failed (Node's fetch), as opposed to the server's or our own. */
+const NETWORK_CODES =
+  /^(UND_ERR_|ECONN|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|EPIPE|ERR_TLS|ERR_SSL)/;
+
+/**
+ * True when the server could not be reached, or the request ran out of time. A TypeError alone
+ * is not enough: a bug in our own code throws one too, and calling that Offline hides it.
+ */
+export function isNetworkFailure(error: unknown): boolean {
+  const { name, message, cause } = (error ?? {}) as {
+    name?: unknown;
+    message?: unknown;
+    cause?: { code?: unknown };
+  };
+  if (name === 'TimeoutError') return true;
+  if (!(error instanceof TypeError)) return false;
+  if (message === 'fetch failed') return true;
+  return typeof cause?.code === 'string' && NETWORK_CODES.test(cause.code);
 }
 
 function inScope(item: LocalItem, scope: SyncScopeInfo): boolean {
@@ -543,10 +567,8 @@ export function createSyncEngine(deps: SyncEngineDeps) {
       await dropLostTeams(scopes);
       setStatus({ phase: 'idle', lastSyncedAt: now(), needsKey });
     } catch (error) {
-      const offline =
-        error instanceof TypeError || (error as { name?: string }).name === 'TimeoutError';
       setStatus({
-        phase: offline ? 'offline' : 'error',
+        phase: isNetworkFailure(error) ? 'offline' : 'error',
         error: error instanceof Error ? error.message : String(error),
       });
       throw error;

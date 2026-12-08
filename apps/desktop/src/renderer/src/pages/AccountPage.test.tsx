@@ -119,6 +119,42 @@ describe('AccountPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('says everything is in sync only after a sync went through', async () => {
+    const synced = overview({ scopes: [scope({ hasKey: true, unlockedHere: true })] });
+    const view = renderWithProviders(<AccountPage />, {
+      route: '/account',
+      bridge: signedInBridge(synced),
+    });
+
+    expect(await screen.findByText(/Everything is in sync/)).toBeInTheDocument();
+    view.unmount();
+
+    renderWithProviders(<AccountPage />, {
+      route: '/account',
+      bridge: signedInBridge({ ...synced, phase: 'offline', lastSyncedAt: null }),
+    });
+
+    expect(await screen.findByText(/Can not reach runovahq.com/)).toBeInTheDocument();
+    expect(screen.queryByText(/Everything is in sync/)).not.toBeInTheDocument();
+  });
+
+  it('shows why sync stopped instead of calling it offline', async () => {
+    renderWithProviders(<AccountPage />, {
+      route: '/account',
+      bridge: signedInBridge(
+        overview({
+          scopes: [scope({ hasKey: true, unlockedHere: true })],
+          phase: 'error',
+          error: 'Too many requests',
+        }),
+      ),
+    });
+
+    expect(await screen.findAllByText(/Sync stopped: Too many requests/)).not.toHaveLength(0);
+    expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Everything is in sync/)).not.toBeInTheDocument();
+  });
+
   it('asks for the key on a computer where the scope is locked', async () => {
     renderWithProviders(<AccountPage />, {
       route: '/account?tab=sync',

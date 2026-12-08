@@ -19,8 +19,35 @@ import type { AccountState } from './state';
 export const DEFAULT_ACCOUNT_API_URL = 'https://runovahq.com/api/v1';
 export const DESKTOP_CLIENT_ID = 'runova-desktop';
 const TIMEOUT_MS = 20_000;
+/**
+ * The slowest upload a request still waits for. Some links send only a few KB a second, so a body
+ * gets this much more time on top of TIMEOUT_MS, or a sync push could never finish.
+ */
+const SLOWEST_UPLOAD_BYTES_PER_SECOND = 1024;
+/**
+ * Failures before the connection opened, when nothing reached the server and sending again is
+ * safe. A slow TLS handshake runs past Node's 10 s connect limit now and then.
+ */
+const NEVER_CONNECTED = new Set([
+  'UND_ERR_CONNECT_TIMEOUT',
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+]);
 /** Refresh a little before the server would refuse the token. */
 const EXPIRY_MARGIN_MS = 60_000;
+
+/** How long a request with a body of this many bytes may take, answer included. */
+export function requestTimeoutMs(bodyBytes: number): number {
+  return TIMEOUT_MS + Math.ceil((bodyBytes / SLOWEST_UPLOAD_BYTES_PER_SECOND) * 1000);
+}
+
+function neverConnected(error: unknown): boolean {
+  const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return error instanceof TypeError && typeof code === 'string' && NEVER_CONNECTED.has(code);
+}
 
 /** Only a development build may point the app at another server, for e2e tests and local work. */
 export function accountApiBaseUrl(input: {
@@ -112,12 +139,20 @@ export function createAccountClient(deps: AccountClientDeps) {
       );
     }
     if (init.token) headers.set('authorization', `Bearer ${init.token}`);
-    return deps.fetch(`${deps.baseUrl}${path}`, {
-      ...init,
-      headers,
-      credentials: 'omit',
-      signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const bytes = typeof init.body === 'string' ? Buffer.byteLength(init.body) : 0;
+    const attempt = () =>
+      deps.fetch(`${deps.baseUrl}${path}`, {
+        ...init,
+        headers,
+        credentials: 'omit',
+        signal: init.signal ?? AbortSignal.timeout(requestTimeoutMs(bytes)),
+      });
+    try {
+      return await attempt();
+    } catch (error) {
+      if (!neverConnected(error) || init.signal?.aborted) throw error;
+      return attempt();
+    }
   }
 
   async function takeTokens(tokens: DeviceTokens): Promise<void> {

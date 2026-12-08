@@ -410,6 +410,118 @@ describe('sync engine', () => {
     expect(a.engine.status().phase).toBe('idle');
   });
 
+  it('reports offline for a connection that never opened or a request that ran out of time', async () => {
+    const failures = [
+      Object.assign(new TypeError('fetch failed'), {
+        cause: { code: 'UND_ERR_CONNECT_TIMEOUT' },
+      }),
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+    ];
+    for (const failure of failures) {
+      const engine = createSyncEngine({
+        api: { ...createMemorySyncServer().client(), scopes: async () => Promise.reject(failure) },
+        db: openSyncDb(join(mkdtempSync(join(tmpdir(), 'runova-sync-')), 's.db')),
+        adapters: [],
+        key: async () => null,
+      });
+
+      await expect(engine.sync()).rejects.toBe(failure);
+
+      expect(engine.status().phase).toBe('offline');
+    }
+  });
+
+  it('reports a bug as an error with its message, never as offline', async () => {
+    // A bug in our own code throws a TypeError too, and "Offline" would hide it for good.
+    const engine = createSyncEngine({
+      api: {
+        ...createMemorySyncServer().client(),
+        scopes: async () =>
+          Promise.reject(new TypeError("Cannot read properties of undefined (reading 'policy')")),
+      },
+      db: openSyncDb(join(mkdtempSync(join(tmpdir(), 'runova-sync-')), 's.db')),
+      adapters: [],
+      key: async () => null,
+    });
+
+    await expect(engine.sync()).rejects.toThrow(TypeError);
+
+    expect(engine.status()).toMatchObject({
+      phase: 'error',
+      error: "Cannot read properties of undefined (reading 'policy')",
+    });
+  });
+
+  it('pushes in pieces small enough to go out over a slow link', async () => {
+    // At a few KB a second, one push of everything ran past the request's time limit on every
+    // run, so nothing ever went out and the app said Offline forever.
+    const server = createMemorySyncServer();
+    const a = computer(server);
+    const sizes: number[] = [];
+    const api = server.client();
+    const engine = createSyncEngine({
+      api: {
+        ...api,
+        push: async (scopeId, records) => {
+          sizes.push(records.reduce((sum, r) => sum + (r.payload?.length ?? 0), 0));
+          return api.push(scopeId, records);
+        },
+      },
+      db: openSyncDb(join(mkdtempSync(join(tmpdir(), 'runova-sync-')), 's.db')),
+      adapters: [a.projects],
+      key: async () => null,
+    });
+    for (let i = 0; i < 6; i++) {
+      a.projects.items.set(`p${i}`, project(`p${i}`, 'x'.repeat(20_000), 'C:\\a'));
+    }
+
+    await engine.sync();
+
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(64 * 1024);
+    expect(server.stored(1, 'projects', 'p5')?.deleted).toBe(false);
+  });
+
+  it('keeps what earlier pushes sent when a later one fails, so the next run sends only the rest', async () => {
+    const server = createMemorySyncServer();
+    const a = computer(server);
+    const api = server.client();
+    const sent: string[][] = [];
+    let pushes = 0;
+    const engine = createSyncEngine({
+      api: {
+        ...api,
+        push: async (scopeId, records) => {
+          // The second push of all ran out of time on the slow link.
+          if (++pushes === 2) {
+            throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+          }
+          sent.push(records.map((r) => r.itemId));
+          return api.push(scopeId, records);
+        },
+      },
+      db: openSyncDb(join(mkdtempSync(join(tmpdir(), 'runova-sync-')), 's.db')),
+      adapters: [a.projects],
+      key: async () => null,
+      maxPushBytes: 2_000,
+    });
+    for (let i = 0; i < 4; i++) {
+      a.projects.items.set(`p${i}`, project(`p${i}`, 'x'.repeat(1_500), 'C:\\a'));
+    }
+
+    await expect(engine.sync()).rejects.toMatchObject({ name: 'TimeoutError' });
+    const first = sent.flat();
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.length).toBeLessThan(4);
+
+    sent.length = 0;
+    await engine.sync();
+
+    const second = sent.flat();
+    expect(second.sort()).toEqual(['p0', 'p1', 'p2', 'p3'].filter((id) => !first.includes(id)));
+    expect(engine.status().phase).toBe('idle');
+  });
+
   it('seals everything again under a new key after a rotation, on the same revisions', async () => {
     const server = createMemorySyncServer([{ id: 1, keyVersion: 1 }]);
     const a = computer(server, { key: KEY });

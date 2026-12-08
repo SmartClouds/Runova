@@ -341,11 +341,26 @@ function OverviewTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
               Passwords and keys stay on this computer until you set an encryption key.
             </Notice>
           )}
-          {sync && sync.conflicts === 0 && locked.length === 0 && noKey.length === 0 && (
-            <Notice tone="success" size="sm">
-              Everything is in sync and encrypted end to end.
+          {sync?.phase === 'offline' && (
+            <Notice tone="warning" size="sm">
+              Can not reach runovahq.com right now.
             </Notice>
           )}
+          {sync?.phase === 'error' && (
+            <Notice tone="warning" size="sm">
+              Sync stopped: {sync.error ?? 'the server refused it'}
+            </Notice>
+          )}
+          {sync &&
+            sync.phase === 'idle' &&
+            sync.lastSyncedAt !== null &&
+            sync.conflicts === 0 &&
+            locked.length === 0 &&
+            noKey.length === 0 && (
+              <Notice tone="success" size="sm">
+                Everything is in sync and encrypted end to end.
+              </Notice>
+            )}
         </div>
       </SectionCard>
       {profile.data && !profile.data.twoFactorEnabled && (

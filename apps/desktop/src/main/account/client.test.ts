@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountApiError, accountApiBaseUrl, createAccountClient, siteUrlFor } from './client';
+import {
+  AccountApiError,
+  accountApiBaseUrl,
+  createAccountClient,
+  requestTimeoutMs,
+  siteUrlFor,
+} from './client';
 import { type AccountStatePort, createAccountState } from './state';
 
 const BASE = 'https://runova.test/api/v1';
@@ -135,6 +141,68 @@ describe('createAccountClient', () => {
     const me = calls.find((c) => c.url.endsWith('/accounts/me'));
     expect(new Headers(me?.init.headers).get('authorization')).toBe('Bearer access-1');
     expect(me?.init.credentials).toBe('omit');
+  });
+
+  it('gives a large body time to go out over a slow link', async () => {
+    // A 300 KB push took a minute at the few KB a second some links manage, and a flat 20 s
+    // limit cut it off every time.
+    expect(requestTimeoutMs(0)).toBe(20_000);
+    expect(requestTimeoutMs(300 * 1024)).toBeGreaterThanOrEqual(300_000);
+
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    const { fetch } = fakeFetch((url) =>
+      url.endsWith('/device-tokens') ? tokens(1) : Response.json({ accepted: [], conflicts: [] }),
+    );
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const records = [{ payload: 'é'.repeat(100_000) }];
+    const bytes = Buffer.byteLength(JSON.stringify({ records }));
+
+    try {
+      await client.request('POST', '/sync-scopes/1/records', { records });
+
+      expect(timeout).toHaveBeenLastCalledWith(requestTimeoutMs(bytes));
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('tries once more when the connection never opened, since nothing was sent', async () => {
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    let failed = false;
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith('/device-tokens')) return tokens(1);
+      if (!failed) {
+        failed = true;
+        throw Object.assign(new TypeError('fetch failed'), {
+          cause: { code: 'UND_ERR_CONNECT_TIMEOUT' },
+        });
+      }
+      return Response.json(ACCOUNT);
+    });
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+
+    expect((await client.me()).email).toBe('sam@example.com');
+    expect(calls.filter((c) => c.url.endsWith('/accounts/me'))).toHaveLength(2);
+  });
+
+  it('never sends a request again once it may have reached the server', async () => {
+    // A push that went out and lost its answer must not go again: it would come back as a
+    // conflict with itself.
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith('/device-tokens')) return tokens(1);
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+    });
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+
+    await expect(client.request('POST', '/sync-scopes/1/records', { records: [] })).rejects.toThrow(
+      'fetch failed',
+    );
+    expect(calls.filter((c) => c.url.endsWith('/records'))).toHaveLength(1);
   });
 
   it('sends extra headers a route needs and hands out a live access token', async () => {
