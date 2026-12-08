@@ -1,13 +1,14 @@
 ---
 id: T035
 title: Add trap paths that catch scanners on their first request
-status: todo
+status: in-progress
 depends: [T034]
 specs:
   - docs/epics/110-attack-detection.md
   - docs/epics/109-website-traffic.md
 priority: p2
 size: m
+started: 2026-12-08T16:48:11Z
 ---
 
 ## Goal

@@ -1,7 +1,7 @@
 ---
 id: T034
 title: Escalate auto-block length for repeat attackers
-status: in-progress
+status: done
 depends: [T030, T031]
 specs:
   - docs/epics/110-attack-detection.md
@@ -9,6 +9,7 @@ specs:
 priority: p2
 size: m
 started: 2026-12-08T09:40:52Z
+finished: 2026-12-08T16:48:11Z
 ---
 
 ## Goal
