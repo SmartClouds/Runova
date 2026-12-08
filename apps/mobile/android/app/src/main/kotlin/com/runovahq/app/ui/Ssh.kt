@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.runovahq.app.design.BadgeTone
 import com.runovahq.app.design.ChipTone
+import com.runovahq.app.design.RunovaBadge
 import com.runovahq.app.design.RunovaCard
 import com.runovahq.app.design.RunovaChip
 import com.runovahq.app.design.RunovaIcon
@@ -29,9 +32,10 @@ import com.runovahq.app.design.RunovaType
 import uniffi.runova_ffi.SshAddressView
 import uniffi.runova_ffi.SshBlockView
 import uniffi.runova_ffi.SshGuardScreen
+import uniffi.runova_ffi.SshSignInView
 import uniffi.runova_ffi.SshTileView
 
-/** What the SSH sign-ins screen asks the core for (T031). */
+/** What the SSH sign-ins screen asks the core for (T031); it lists recent sign-ins too (T033). */
 data class SshIntents(
     val open: () -> Unit = {},
     val close: () -> Unit = {},
@@ -54,6 +58,9 @@ internal fun SshOverlay(ssh: SshGuardScreen?, error: String?, intents: SshIntent
             ) {
                 error?.let { item(key = "error") { ErrorText(it) } }
                 ssh.passwordsWarning?.let { item(key = "warning") { WarningCard(it) } }
+                item(key = "h/signins") { RunovaSectionTitle("Recent sign-ins") }
+                ssh.signInsEmpty?.let { item(key = "s/none") { Muted(it) } }
+                itemsIndexed(ssh.signIns, key = { index, _ -> "s/$index" }) { _, signIn -> SignInCard(signIn) }
                 items(ssh.notices, key = { "n/$it" }) { Muted(it) }
                 item(key = "tiles") { Tiles(ssh.tiles) }
                 item(key = "h/addresses") { RunovaSectionTitle("Addresses that guessed") }
@@ -104,6 +111,27 @@ private fun Tile(tile: SshTileView, modifier: Modifier) {
             Muted(tile.label)
             RunovaText(tile.value, style = RunovaType.heading)
             Muted(tile.detail)
+        }
+    }
+}
+
+/** One sign-in sshd accepted (T033); one from a new place carries a warning badge. */
+@Composable
+private fun SignInCard(signIn: SshSignInView) {
+    RunovaCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RunovaText(signIn.user, style = RunovaType.mono, maxLines = 1)
+                    RunovaText(
+                        listOfNotNull(signIn.flag, signIn.address).joinToString(" "),
+                        style = RunovaType.labelStrong,
+                        maxLines = 1,
+                    )
+                }
+                Muted(signIn.detail)
+            }
+            signIn.mark?.let { RunovaBadge(it, if (signIn.newPlace) BadgeTone.Warning else BadgeTone.Neutral) }
         }
     }
 }

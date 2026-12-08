@@ -183,6 +183,33 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists an SSH sign-in from a new place, but not a note about a known one (T033)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'sshSignIn',
+          resource: 'ssh-sign-in:7',
+          message: 'deploy signed in from 192.0.2.77',
+        }),
+        alert(2, {
+          kind: 'sshSignIn',
+          resource: 'ssh-sign-in:8',
+          severity: 'info',
+          message: 'deploy signed in',
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title, p.detail])).toEqual([
+      [
+        'attack',
+        'warning',
+        'Someone signed in over SSH from a new place',
+        'deploy signed in from 192.0.2.77',
+      ],
+    ]);
+  });
+
   it('lists a new script on a website as an attack on it (T032)', () => {
     const problems = buildProblems({
       now: NOW,

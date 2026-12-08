@@ -23,9 +23,11 @@ internal static class TelegramPolicy
             return null;
         }
 
+        // A sign-in is something that happened, not a condition that clears: its alert resolves
+        // after a day with nothing to report.
         if (change.ResolvedAtUnixMs is not null)
         {
-            return announced is not null && config.SendResolved ? TelegramChange.Resolved : null;
+            return announced is not null && config.SendResolved && change.Kind != AlertKind.SshSignIn ? TelegramChange.Resolved : null;
         }
 
         if (announced is not AlertSeverity told)

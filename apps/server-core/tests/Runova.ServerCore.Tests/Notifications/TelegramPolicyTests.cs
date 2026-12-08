@@ -67,6 +67,13 @@ public sealed class TelegramPolicyTests
     }
 
     [Fact]
+    public void A_sign_in_is_sent_when_it_opens_and_never_again_when_it_is_cleared_a_day_later()
+    {
+        Assert.Equal(TelegramChange.Opened, TelegramPolicy.Decide(Alert(kind: AlertKind.SshSignIn), announced: null, Config()));
+        Assert.Null(TelegramPolicy.Decide(Alert(kind: AlertKind.SshSignIn, resolvedAt: 3_000), AlertSeverity.Warning, Config()));
+    }
+
+    [Fact]
     public void Clearing_a_problem_nobody_was_told_about_is_not_sent()
     {
         Assert.Null(TelegramPolicy.Decide(Alert(resolvedAt: 3_000), announced: null, Config()));

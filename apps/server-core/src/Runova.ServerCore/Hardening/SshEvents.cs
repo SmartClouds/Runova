@@ -37,7 +37,8 @@ internal enum SshEventKind
 /// <summary>
 /// One sshd message about one connection. <paramref name="User"/> is what the client typed (an
 /// attacker's text), null where the message names none; <paramref name="InvalidUser"/> says sshd
-/// does not know that name.
+/// does not know that name. <paramref name="Key"/> is the key a sign-in used, as sshd logs it
+/// ("ED25519 SHA256:..."), and null where it logs none (passwords, or a key line without it).
 /// </summary>
 internal sealed record SshEvent(
     SshEventKind Kind,
@@ -46,7 +47,8 @@ internal sealed record SshEvent(
     string? User,
     bool InvalidUser,
     string? Method,
-    long AtUnixMs);
+    long AtUnixMs,
+    string? Key = null);
 
 /// <summary>
 /// Reads sshd's messages (the text after "sshd[pid]: ", or a journal entry's MESSAGE). The user
@@ -107,7 +109,9 @@ internal static partial class SshEventLines
                 "publickey" => SshEventKind.FailedKey,
                 _ => SshEventKind.FailedOther,
             };
-        return Build(match, kind, match.Groups["invalid"].Success, method, atUnixMs);
+        var found = Build(match, kind, match.Groups["invalid"].Success, method, atUnixMs);
+        var key = match.Groups["key"];
+        return found is not null && kind == SshEventKind.Accepted && key.Success ? found with { Key = key.Value } : found;
     }
 
     private static SshEvent? Closing(string line, long atUnixMs)
@@ -200,9 +204,11 @@ internal static partial class SshEventLines
     // "Failed password for invalid user admin from 203.0.113.7 port 51234 ssh2", and
     // "Accepted publickey for root from ... ssh2: ED25519 SHA256:..." (the key, or a certificate
     // with its ID). A password line ends at "ssh2", so the longest user always stops at the real
-    // address; only a key line can carry text after it, and key failures are never counted.
+    // address; only a key line can carry text after it, and key failures are never counted. The
+    // key is its type and fingerprint (SHA256, or the colon-separated MD5 of OpenSSH before 6.8);
+    // a certificate goes on with " ID ... CA ...", which is not kept.
     [GeneratedRegex(
-        @"^(?<verb>Failed|Accepted) (?<method>[^ ]+) for (?<invalid>invalid user )?(?<user>.*) from (?<addr>[0-9A-Fa-f:.]+) port (?<port>[0-9]{1,5}) ssh2(?:: .*)?$",
+        @"^(?<verb>Failed|Accepted) (?<method>[^ ]+) for (?<invalid>invalid user )?(?<user>.*) from (?<addr>[0-9A-Fa-f:.]+) port (?<port>[0-9]{1,5}) ssh2(?:: (?:(?<key>[A-Z0-9][A-Z0-9@.-]{0,47} (?:SHA256:[A-Za-z0-9+/]{1,86}=*|MD5:[0-9a-f:]{1,64}|[0-9a-f]{2}(?::[0-9a-f]{2}){15}))(?: .*)?|.*))?$",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 250)]
     private static partial Regex AuthenticationLine();

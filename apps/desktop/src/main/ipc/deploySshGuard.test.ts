@@ -20,6 +20,8 @@ function harness(trusted = true) {
     unblock: vi.fn(async () => []),
     saveSettings: vi.fn(async () => ({ problems: [], settings: null })),
     saveAutoBlock: vi.fn(async () => ({ problems: [], settings: {} })),
+    signIns: vi.fn(async () => ({ items: [], settings: {} })),
+    saveSignInSettings: vi.fn(async () => ({ problems: [], settings: null })),
   };
   registerDeploySshGuardHandlers({
     ipc: { handle: (channel, listener) => handlers.set(channel, listener) },
@@ -146,5 +148,55 @@ describe('registerDeploySshGuardHandlers', () => {
       autoBlock: true,
       password: 'pw',
     });
+  });
+
+  it('reads the sign-ins with an optional address and limit, both checked (T033)', async () => {
+    const { call, service } = harness();
+
+    await call(IPC.deploySshGuard.signIns, { serverId: 'srv-1' });
+    await call(IPC.deploySshGuard.signIns, { serverId: 'srv-1', address: '192.0.2.77', limit: 20 });
+    for (const bad of [
+      { serverId: 'srv-1', address: 'x'.repeat(65) },
+      { serverId: 'srv-1', address: 7 },
+      { serverId: 'srv-1', limit: 0 },
+      { serverId: 'srv-1', limit: 501 },
+      { serverId: '../x' },
+      'srv-1',
+    ]) {
+      await expect(call(IPC.deploySshGuard.signIns, bad)).rejects.toThrow();
+    }
+
+    expect(service.signIns.mock.calls).toEqual([
+      [{ serverId: 'srv-1' }],
+      [{ serverId: 'srv-1', address: '192.0.2.77', limit: 20 }],
+    ]);
+  });
+
+  it('passes the sign-in settings with a known policy, a short list and the step-up proof (T033)', async () => {
+    const { call, service } = harness();
+    const settings = { notify: 'every', trusted: ['203.0.113.0/24'], keepDays: 30 };
+
+    await call(IPC.deploySshGuard.saveSignInSettings, {
+      serverId: 'srv-1',
+      settings: { ...settings, extra: 'x' },
+      password: 'pw',
+    });
+    for (const bad of [
+      { serverId: 'srv-1', settings: { ...settings, notify: 'sometimes' } },
+      { serverId: 'srv-1', settings: { ...settings, trusted: '203.0.113.0/24' } },
+      { serverId: 'srv-1', settings: { ...settings, trusted: [7] } },
+      { serverId: 'srv-1', settings: { ...settings, trusted: ['x'.repeat(65)] } },
+      {
+        serverId: 'srv-1',
+        settings: { ...settings, trusted: Array.from({ length: 201 }, () => '10.0.0.1') },
+      },
+      { serverId: 'srv-1', settings: { ...settings, keepDays: 1.5 } },
+    ]) {
+      await expect(call(IPC.deploySshGuard.saveSignInSettings, bad)).rejects.toThrow();
+    }
+
+    expect(service.saveSignInSettings.mock.calls).toEqual([
+      [{ serverId: 'srv-1', settings, password: 'pw' }],
+    ]);
   });
 });

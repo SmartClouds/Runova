@@ -3,7 +3,7 @@ title: Deploy firewall and security
 category: Deploy
 order: 60
 summary: Change a server's firewall rules with a safety net that undoes mistakes, and use the Security center to harden SSH, make backups, restore them and export the audit trail.
-keywords: firewall, ufw, firewalld, ports, rules, safe apply, lockout, security, hardening, ssh, password login, password guessing, brute force, ssh sign-ins, block address, auto-block, backup, restore, audit, checklist, exposure, make private, cloudflare origin lock
+keywords: firewall, ufw, firewalld, ports, rules, safe apply, lockout, security, hardening, ssh, password login, password guessing, brute force, ssh sign-ins, new place, known places, sign-in alert, trusted networks, block address, auto-block, backup, restore, audit, checklist, exposure, make private, cloudflare origin lock
 route: /deploy
 ---
 
@@ -28,6 +28,8 @@ Everyone who is signed in can read the Firewall section. Changes need more.
 | See SSH sign-in attempts and blocked addresses | Any role (Viewer and up) |
 | Block or unblock an address from SSH, change how guessing is watched | Admin or higher |
 | Turn auto-block for SSH guessers on or off | Owner, after confirming the password |
+| See recent SSH sign-ins | Any role (Viewer and up) |
+| Change who hears about SSH sign-ins | Owner, after confirming the password |
 | Change how sshd lets people in (SSH fixes), Users tab, Backups tab | Owner |
 
 The core checks the role again on every call, so the buttons you cannot use are hidden or disabled with a hint.
@@ -206,6 +208,24 @@ If sshd still accepts passwords, a yellow box says so. That is the real fix: wit
 Some addresses are never blocked, by hand or by auto-block: this server's own addresses, the address this computer (or any computer signed in to the core) connects from, and anything on the traffic allowlist (**Traffic**, **Settings**, **Detection**). Auto-block also leaves alone private addresses and any address that signed in to SSH successfully in the last day.
 
 **Settings.** The **Settings** button sets how many wrong passwords in how many minutes flag an address (3 to 100 in 1 to 1440 minutes), how long a block lasts (up to 30 days), and whether guessing is watched at all. **Block guessers by itself** (auto-block) is off until an Owner turns it on after confirming their password. With it on, the firewall blocks a flagged address right away for the block length.
+
+#### Recent sign-ins
+
+The **Recent sign-ins** card at the top of the tab lists every SSH sign-in sshd accepted, newest first: the user, how they got in (**Key**, **Password**, **Password (PAM)**), the address with its country, and when. A sign-in from somewhere that user never came from before is marked **New place**, and the first sign-in the server has seen for a user is marked **First sign-in**. Sign-ins from this app's own connection are marked **This app**, and those from a trusted network **Trusted**.
+
+**Known places.** For each user the core remembers the countries and networks they signed in from. A network is the address's /24 for IPv4 and its /64 for IPv6, so a home connection that changes its last digits stays known. A sign-in is from a new place when its country is new for that user, or its network is, even inside a known country. When the country of an address is not known (no country database, or a private address), only the network counts. A place is forgotten after a year without a sign-in from it. Deleting old sign-ins does not make a place new again.
+
+**The alert.** By default a sign-in from a new place raises a **SSH sign-in from a new place** warning, in the app and on Telegram if you set that up. It says who signed in, from which address and country, how, and why the place is new, and ends with what to do if it was not you. A mobile network or a VPN can hand out addresses from many networks, so expect a few of these at first; add such a network to the trusted list to quiet it. The alert clears by itself after a day, and Telegram sends no "resolved" note for it, since a sign-in is something that happened, not a problem that goes away.
+
+These never raise an alert, but are still listed and still teach known places:
+
+- This app's own connection, and any address this app connected from in the last day.
+- Addresses and networks on the trusted list.
+- Sign-ins from before the feature first ran on the server, so updating the core does not flood you.
+
+**Open an address.** Click an address to see where it is, why the sign-in counted as a new place, the key sshd logged for it (a fingerprint such as `ED25519 SHA256:...`, or a note that sshd logged none), and every sign-in from that address. An Admin can press **Block** there, which is the same block as for guessers above. If a sign-in was not you, block the address, then change that user's password or replace the SSH keys it signs in with, and check the audit trail.
+
+**Settings.** The card's **Settings** button sets who hears about sign-ins: **Only from new places** (the default), **Every sign-in** (new places as a warning, the rest as a quiet note), or **Never** (still listed, nobody told). It also holds the trusted addresses and networks (one a line, such as `203.0.113.0/24`, up to 100) and how many days sign-ins are kept (7 to 365, 90 by default; at most the newest 20,000 are kept). Since these settings can silence the warning about a break-in, only an Owner changes them, after confirming their password. The change is in the audit trail.
 
 ### Users, devices and sessions
 

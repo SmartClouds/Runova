@@ -1614,7 +1614,7 @@ pub use crate::receive_view::*;
 pub use crate::recovery_phrases_view::*;
 pub use crate::send_view::*;
 pub use crate::ssh_guard::{
-    SshAddressView, SshBlockView, SshGuardScreen, SshTileView, SshUserView,
+    SshAddressView, SshBlockView, SshGuardScreen, SshSignInView, SshTileView, SshUserView,
 };
 pub use crate::tasks_view::*;
 pub use crate::traffic_view::*;

@@ -21,6 +21,7 @@ import { hasRole } from './format';
 import { SECURITY_CARD } from './SecurityCard';
 import { SessionsCard } from './SessionsCard';
 import { SshAttemptsCard } from './ssh/SshAttemptsCard';
+import { SshSignInsCard } from './ssh/SshSignInsCard';
 import { UsersCard } from './UsersCard';
 
 /** One tab, drawn as the main menu's tinted pill when it is the one shown. */
@@ -165,7 +166,8 @@ export function SecurityPanel({
           <ChecklistCard server={server} owner={owner} admin={admin} onUpdateCore={onUpdateCore} />
         </TabsContent>
       )}
-      <TabsContent value="ssh" className="mt-0">
+      <TabsContent value="ssh" className="mt-0 space-y-2">
+        <SshSignInsCard server={server} admin={admin} owner={owner} />
         <SshAttemptsCard server={server} admin={admin} owner={owner} />
       </TabsContent>
       {owner && (

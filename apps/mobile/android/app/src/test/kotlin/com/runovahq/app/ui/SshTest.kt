@@ -27,6 +27,7 @@ import uniffi.runova_ffi.ServerDetailView
 import uniffi.runova_ffi.SshAddressView
 import uniffi.runova_ffi.SshBlockView
 import uniffi.runova_ffi.SshGuardScreen
+import uniffi.runova_ffi.SshSignInView
 import uniffi.runova_ffi.SshTileView
 import uniffi.runova_ffi.SshUserView
 
@@ -39,7 +40,7 @@ private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTE
 private val servers = listOf(DeployServerView("srv1", "Prod", "10.0.0.1", "Online", true, null))
 private val server = ServerDetailView("srv1", "Prod", false, null, emptyList(), emptyList(), emptyList(), null)
 
-private fun ssh(canAdmin: Boolean = true, warning: Boolean = true) = SshGuardScreen(
+private fun ssh(canAdmin: Boolean = true, warning: Boolean = true, signIns: Boolean = true) = SshGuardScreen(
     serverId = "srv1",
     serverName = "Prod",
     loading = false,
@@ -62,6 +63,15 @@ private fun ssh(canAdmin: Boolean = true, warning: Boolean = true) = SshGuardScr
     ),
     empty = null,
     blocksEmpty = null,
+    signIns = if (signIns) {
+        listOf(
+            SshSignInView("deploy", "192.0.2.77", "🇧🇷", "Password, Brazil, 5m ago", "New place", true),
+            SshSignInView("deploy", "198.51.100.24", "🇳🇱", "Key, Netherlands, 2h ago", null, false),
+        )
+    } else {
+        emptyList()
+    },
+    signInsEmpty = if (signIns) null else "No SSH sign-ins yet. They show up here as sshd accepts them.",
 )
 
 private fun view(screen: SshGuardScreen?) = appView(
@@ -102,6 +112,23 @@ class SshTest {
         compose.onNodeWithText("Blocked, lifted in 59m").assertExists()
         compose.onNodeWithText("root").performScrollTo().assertExists()
         compose.onNodeWithText("Auto-block, 2h ago, port 22. Lifted in 59m.").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun theNewestSignInsShowWithANewPlaceMarked() {
+        show(view(ssh()))
+
+        compose.onNodeWithText("RECENT SIGN-INS").assertExists()
+        compose.onNodeWithText("🇧🇷 192.0.2.77").assertExists()
+        compose.onNodeWithText("Password, Brazil, 5m ago").assertExists()
+        compose.onNodeWithText("New place").assertExists()
+    }
+
+    @Test
+    fun noSignInsSaySo() {
+        show(view(ssh(signIns = false)))
+
+        compose.onNodeWithText("No SSH sign-ins yet. They show up here as sshd accepts them.").assertExists()
     }
 
     @Test

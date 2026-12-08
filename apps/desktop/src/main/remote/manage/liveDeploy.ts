@@ -55,5 +55,6 @@ export const liveSshGuard: ManageSshGuardDeps = {
     blocks: (id) => liveDeployService('sshGuard').blocks(id),
     block: (input) => liveDeployService('sshGuard').block(input),
     unblock: (input) => liveDeployService('sshGuard').unblock(input),
+    signIns: (input) => liveDeployService('sshGuard').signIns(input),
   },
 };

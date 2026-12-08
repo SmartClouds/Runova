@@ -18,7 +18,8 @@ private struct Muted: View {
     var body: some View { RunovaText(text, style: RunovaType.small, color: palette.mutedForeground) }
 }
 
-/// A server's wrong SSH passwords, the addresses and user names behind them, and the blocked list.
+/// A server's recent SSH sign-ins (T033), wrong SSH passwords, the addresses and user names behind
+/// them, and the blocked list.
 struct SshOverlay: View {
     let ssh: SshGuardScreen
     let error: String?
@@ -35,6 +36,9 @@ struct SshOverlay: View {
                     VStack(alignment: .leading, spacing: 12) {
                         if let error { ErrorText(message: error) }
                         if let warning = ssh.passwordsWarning { WarningCard(text: warning) }
+                        RunovaSectionTitle(text: "Recent sign-ins")
+                        if let none = ssh.signInsEmpty { Muted(none) }
+                        ForEach(Array(ssh.signIns.enumerated()), id: \.offset) { SignInCard(signIn: $0.element) }
                         ForEach(ssh.notices, id: \.self) { Muted($0) }
                         Tiles(tiles: ssh.tiles)
                         RunovaSectionTitle(text: "Addresses that guessed")
@@ -104,6 +108,32 @@ private struct Tile: View {
                 Muted(tile.detail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One sign-in sshd accepted (T033); one from a new place carries a warning badge.
+private struct SignInCard: View {
+    let signIn: SshSignInView
+
+    var body: some View {
+        RunovaCard {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        RunovaText(signIn.user, style: RunovaType.mono, maxLines: 1)
+                        RunovaText(
+                            [signIn.flag, signIn.address].compactMap { $0 }.joined(separator: " "),
+                            style: RunovaType.labelStrong, maxLines: 1)
+                    }
+                    Muted(signIn.detail)
+                }
+                Spacer()
+                if let mark = signIn.mark {
+                    RunovaBadge(text: mark, tone: signIn.newPlace ? .warning : .neutral)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }

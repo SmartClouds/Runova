@@ -46,6 +46,10 @@ internal static class FakePlatform
         // sshd's log for the SSH guard (T031): wrong passwords only when /dev/ssh/failures adds them.
         services.AddSingleton<DevSshLog>();
         services.AddSingleton<ISshLog>(provider => provider.GetRequiredService<DevSshLog>());
+        // Sign-ins (T033) from /dev/ssh/sign-ins, with the country it gives, and a short grace for
+        // the app's own connection so a notice arrives within a guard tick or two.
+        services.AddSingleton<DevCountries>();
+        services.AddSingleton(new SshSignInOptions(AppGrace: TimeSpan.FromSeconds(2)));
 
         // Docker: two compose projects with moving stats, growing logs and consoles (E06).
         services.AddSingleton(provider =>

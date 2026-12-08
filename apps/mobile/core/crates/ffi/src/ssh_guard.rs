@@ -1,11 +1,12 @@
 //! Wrong SSH passwords on a Deploy server (T031), as the desktop's Security, SSH sign-ins tab has
 //! them: the counts, the addresses that guessed with their country, the user names they tried, and
 //! the addresses blocked at the firewall. An Admin blocks an address or lets it back in, each behind
-//! a question. The settings and auto-block (an Owner's, with a step-up) stay on the computer.
+//! a question. The settings and auto-block (an Owner's, with a step-up) stay on the computer. The
+//! newest SSH sign-ins (T033) are listed too, a sign-in from a new place marked.
 
 use crate::engine::{Engine, Runner};
 use crate::labels::ago_label;
-use crate::traffic::{grouped, in_label, minutes_label, now_ms};
+use crate::traffic::{flag, grouped, in_label, minutes_label, now_ms};
 use crate::view::ConfirmView;
 use serde::Deserialize;
 use serde_json::json;
@@ -14,6 +15,7 @@ use serde_json::json;
 const EVERY_TICKS: u32 = 8;
 const NO_ATTEMPTS: &str = "No wrong SSH passwords in the last 7 days.";
 const NO_BLOCKS: &str = "No address is blocked from SSH.";
+const NO_SIGN_INS: &str = "No SSH sign-ins yet. They show up here as sshd accepts them.";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
 pub struct SshTileView {
@@ -50,6 +52,21 @@ pub struct SshBlockView {
     pub can_unblock: bool,
 }
 
+/// One SSH sign-in sshd accepted (T033).
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct SshSignInView {
+    pub user: String,
+    pub address: String,
+    /// The country's flag, when known.
+    pub flag: Option<String>,
+    /// "Password, Brazil, 5m ago".
+    pub detail: String,
+    /// "New place", "This app" or "Trusted".
+    pub mark: Option<String>,
+    /// Drawn as a warning.
+    pub new_place: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
 pub struct SshGuardScreen {
     pub server_id: String,
@@ -69,6 +86,13 @@ pub struct SshGuardScreen {
     pub empty: Option<String>,
     /// Said in place of the blocked list when it is empty.
     pub blocks_empty: Option<String>,
+    /// The newest sign-ins (T033). Last and with defaults, so screens built without them need no
+    /// change.
+    #[uniffi(default = [])]
+    pub sign_ins: Vec<SshSignInView>,
+    /// Said in place of the sign-ins when there are none.
+    #[uniffi(default = None)]
+    pub sign_ins_empty: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -104,6 +128,20 @@ struct BlockDto {
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
+struct SignInDto {
+    user: String,
+    method: String,
+    address: String,
+    country: Option<String>,
+    country_name: Option<String>,
+    new_place: bool,
+    from_app: bool,
+    trusted: bool,
+    at: i64,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
 struct AttemptsDto {
     role: Option<String>,
     last24_hours: i64,
@@ -120,6 +158,7 @@ struct AttemptsDto {
     addresses: Vec<AddressDto>,
     users: Vec<UserDto>,
     blocks: Vec<BlockDto>,
+    sign_ins: Vec<SignInDto>,
 }
 
 fn passwords(count: i64) -> String {
@@ -250,6 +289,33 @@ fn fill(screen: &mut SshGuardScreen, dto: AttemptsDto, now: i64) {
         })
         .collect();
     screen.blocks_empty = screen.blocks.is_empty().then(|| NO_BLOCKS.to_owned());
+    screen.sign_ins = dto
+        .sign_ins
+        .into_iter()
+        .map(|s| {
+            let mut detail = vec![s.method];
+            detail.extend(s.country_name);
+            detail.push(ago_label(now - s.at));
+            let mark = if s.new_place {
+                Some("New place")
+            } else if s.from_app {
+                Some("This app")
+            } else if s.trusted {
+                Some("Trusted")
+            } else {
+                None
+            };
+            SshSignInView {
+                flag: s.country.as_deref().and_then(flag),
+                detail: detail.join(", "),
+                mark: mark.map(str::to_owned),
+                new_place: s.new_place,
+                user: s.user,
+                address: s.address,
+            }
+        })
+        .collect();
+    screen.sign_ins_empty = screen.sign_ins.is_empty().then(|| NO_SIGN_INS.to_owned());
 }
 
 impl Runner {

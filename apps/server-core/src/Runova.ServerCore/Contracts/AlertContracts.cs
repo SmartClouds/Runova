@@ -55,6 +55,13 @@ public enum AlertKind
 
     /// <summary>A new script or executable appeared in a website's release files or containers (T032). Always Critical. The resource is <c>site:&lt;id&gt;</c>.</summary>
     FilesChanged,
+
+    /// <summary>
+    /// Someone signed in over SSH (T033): a Warning from a place new for that user, a note from a
+    /// known place when the owner asked for every sign-in. One alert per sign-in, resolved after a
+    /// day; the resource is <c>ssh-sign-in:&lt;id&gt;</c>.
+    /// </summary>
+    SshSignIn,
 }
 
 [TranspilationSource]

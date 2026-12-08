@@ -3,17 +3,24 @@ import type {
   BlockSshAddressResult,
   FirewallBackendKind,
   SaveSshGuardSettingsRequest,
+  SaveSshSignInSettingsRequest,
   SshAttemptAddressInfo,
   SshAttemptsInfo,
   SshBlockInfo,
   SshGuardSaveResult,
   SshGuardSettings,
+  SshSignInInfo,
+  SshSignInSaveResult,
+  SshSignInSettings,
+  SshSignInsInfo,
+  SshSignInsQuery,
 } from '../protocol/generated/Runova.ServerCore.Contracts';
 import { checkSshAddress, checkSshGuardSettings } from '../sshGuardValidation';
+import { checkSshSignInSettings } from '../sshSignInValidation';
 
 /**
  * The SSH guard on the pretend server (T031): wrong passwords a test adds, blocks at a ufw that is
- * on, and the settings. Values follow the real core: an IPv6 address counts and blocks as its /64,
+ * on, and the settings; and the sign-ins a test adds with their settings (T033). Values follow the real core: an IPv6 address counts and blocks as its /64,
  * the app's own address is never blocked, and settings are checked with the form's rules.
  */
 
@@ -25,6 +32,9 @@ interface Guess {
   at: number;
   country?: string;
 }
+
+/** What a test can say about a sign-in it adds; the rest takes a plain default. */
+export type FakeSignIn = Partial<Omit<SshSignInInfo, 'id' | 'address' | 'user'>>;
 
 export interface FakeSshGuardDeps {
   now: () => number;
@@ -47,7 +57,10 @@ export class FakeSshGuard {
   appAddress = '203.0.113.50';
   readonly guesses: Guess[] = [];
   readonly blocked: SshBlockInfo[] = [];
+  signInSettings: SshSignInSettings = { notify: 'newPlaces', trusted: [], keepDays: 90 };
+  readonly signIns: SshSignInInfo[] = [];
   private nextBlockId = 1;
+  private nextSignInId = 1;
 
   constructor(private readonly deps: FakeSshGuardDeps) {}
 
@@ -167,6 +180,43 @@ export class FakeSshGuard {
   saveAutoBlock(autoBlock: boolean): SshGuardSaveResult {
     this.settings = { ...this.settings, autoBlock, ...this.changed() };
     return { problems: [], settings: { ...this.settings } };
+  }
+
+  /** A sign-in sshd accepted, now unless told otherwise; a key sign-in from a known place by default. */
+  signIn(address: string, user = 'deploy', details: FakeSignIn = {}): SshSignInInfo {
+    const row: SshSignInInfo = {
+      id: this.nextSignInId++,
+      user,
+      method: 'publickey',
+      address,
+      port: 51234,
+      atUnixMs: this.deps.now(),
+      place: 'known',
+      fromApp: false,
+      trusted: false,
+      notified: false,
+      ...details,
+    };
+    this.signIns.push(row);
+    return { ...row };
+  }
+
+  listSignIns(query: SshSignInsQuery): SshSignInsInfo {
+    const limit = Math.min(Math.max(query.limit ?? 100, 1), 500);
+    const address = query.address?.trim().toLowerCase();
+    const items = this.signIns
+      .filter((row) => !address || row.address === address)
+      .sort((a, b) => b.atUnixMs - a.atUnixMs || b.id - a.id)
+      .slice(0, limit)
+      .map((row) => ({ ...row }));
+    return { items, settings: structuredClone(this.signInSettings) };
+  }
+
+  saveSignInSettings(request: SaveSshSignInSettingsRequest): SshSignInSaveResult {
+    const problems = checkSshSignInSettings(request);
+    if (problems.length > 0) return { problems, settings: structuredClone(this.signInSettings) };
+    this.signInSettings = { ...request, trusted: [...request.trusted], ...this.changed() };
+    return { problems: [], settings: structuredClone(this.signInSettings) };
   }
 
   private active(): SshBlockInfo[] {

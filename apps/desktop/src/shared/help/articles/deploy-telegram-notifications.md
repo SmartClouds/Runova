@@ -53,6 +53,7 @@ You need to be an Owner on the server. Admins can see how it stands and send a t
 | Web shell answered on a website | A web shell path answered (critical). The website may be compromised. |
 | SSH password guessing | An address kept guessing SSH passwords while sshd accepts them. See [SSH sign-ins](deploy-firewall-security.md#ssh-sign-ins). |
 | Files changed on a website | A new script appeared in a website since its release (critical). See [Changed files on a website](deploy-files.md#changed-files-on-a-website). |
+| SSH sign-ins | Someone signed in over SSH from a country or network that user never used (warning), or at all when every sign-in is asked for. No resolved note follows. See [SSH sign-ins](deploy-firewall-security.md#ssh-sign-ins). |
 
 A message looks like this:
 

@@ -75,12 +75,14 @@ import type {
   OriginCertificateInstall,
   OriginLockRequest,
   SaveSshGuardSettingsRequest,
+  SaveSshSignInSettingsRequest,
   SiteFilePreviewRequest,
   SiteLogBatch,
   SiteLogKind,
   SiteLogRequest,
   SiteSettings,
   SiteSnippets,
+  SshSignInsQuery,
   StepUpRequest,
   StreamProxySettings,
   TelegramNotificationsRequest,
@@ -522,6 +524,13 @@ export class FakeCoreConnection implements ICoreHub {
     this.sshGuard('SaveSshGuardSettings', ADMINS, (g) => g.saveSettings(request));
   saveSshAutoBlock = async (autoBlock: boolean) =>
     this.sshGuard('SaveSshAutoBlock', OWNERS, (g) => g.saveAutoBlock(autoBlock), { stepUp: true });
+  // SSH sign-ins (T033): every role reads them; the settings are an Owner's call with a step-up.
+  listSshSignIns = async (query: SshSignInsQuery) =>
+    this.sshGuard('ListSshSignIns', VIEWERS, (g) => g.listSignIns(query));
+  saveSshSignInSettings = async (request: SaveSshSignInSettingsRequest) =>
+    this.sshGuard('SaveSshSignInSettings', OWNERS, (g) => g.saveSignInSettings(request), {
+      stepUp: true,
+    });
 
   // Files changed since the release (T032): every role reads, Operators check, Admins read a file
   // and mark paths as expected.

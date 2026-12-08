@@ -224,6 +224,37 @@ describe('DeployAlertWatcher', () => {
     expect(phoneItemId('srv-1', { kind: 'sshBruteForce', resource: 'ssh' })).toBe('srv-1');
   });
 
+  it('names an SSH sign-in, louder from a new place, and opens the SSH sign-ins tab (T033)', async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise(
+      'sshSignIn',
+      'ssh-sign-in:7',
+      'warning',
+      'deploy signed in from 192.0.2.77 (Brazil) with a key.',
+    );
+    core.raise(
+      'sshSignIn',
+      'ssh-sign-in:8',
+      'info',
+      'deploy signed in from 198.51.100.24 (Netherlands) with a key.',
+    );
+
+    await watcher.sync();
+    await settle();
+
+    const titles = inbox
+      .filter((item) => item.title.includes('SSH sign-in'))
+      .map((item) => item.title);
+    expect(titles.sort()).toEqual([
+      'SSH sign-in from a new place on Production',
+      'SSH sign-in on Production',
+    ]);
+    expect(inbox.find((item) => item.title.includes('new place'))?.route).toBe(
+      '/deploy?server=srv-1&view=security&tab=ssh',
+    );
+    expect(phoneItemId('srv-1', { kind: 'sshSignIn', resource: 'ssh-sign-in:7' })).toBe('srv-1');
+  });
+
   it("names changed files on a website and opens that site's Files tab (T032)", async () => {
     const { core, inbox, watcher } = setup();
     core.raise('filesChanged', 'site:shop', 'critical', 'A new script appeared on shop.');

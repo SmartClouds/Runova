@@ -102,6 +102,12 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<SshBlock> SshBlocks => Set<SshBlock>();
 
+    public DbSet<SshSignInRecord> SshSignInHistory => Set<SshSignInRecord>();
+
+    public DbSet<SshKnownPlace> SshKnownPlaces => Set<SshKnownPlace>();
+
+    public DbSet<SshSignInSetting> SshSignInSettings => Set<SshSignInSetting>();
+
     public DbSet<FileManifestRecord> FileManifests => Set<FileManifestRecord>();
 
     public DbSet<FileCheckRecord> FileChecks => Set<FileCheckRecord>();
@@ -202,6 +208,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         BackupModel.Configure(builder);
         TrafficModel.Configure(builder);
         SshGuardModel.Configure(builder);
+        SshSignInModel.Configure(builder);
         FileIntegrityModel.Configure(builder);
     }
 }

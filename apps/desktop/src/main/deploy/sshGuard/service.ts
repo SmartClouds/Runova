@@ -1,15 +1,20 @@
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { checkSshAddress, checkSshGuardSettings } from '../../../shared/deploy/sshGuardValidation';
+import { checkSshSignInSettings } from '../../../shared/deploy/sshSignInValidation';
 import type {
   BlockSshAddressResult,
   DeploySshAutoBlockInput,
   DeploySshBlockInput,
   DeploySshGuardSaveResult,
   DeploySshGuardSettingsInput,
+  DeploySshSignInSaveResult,
+  DeploySshSignInSettingsInput,
+  DeploySshSignInsInput,
   DeploySshUnblockInput,
   SshAttemptsInfo,
   SshBlockInfo,
   SshGuardSaveResult,
+  SshSignInsInfo,
 } from '../../../shared/deploySshGuardTypes';
 import { type CoreCallDeps, callCore } from '../coreCalls';
 
@@ -18,6 +23,8 @@ import { type CoreCallDeps, callCore } from '../coreCalls';
  * unblock and set the guard up. Auto-block lets the core block addresses by itself, so it is an
  * Owner's call with a step-up, made on the way when the call is handed the password or a code.
  * Addresses and settings are checked with the form's rules first, and the core checks them again.
+ * The sign-ins it reads (T033) are listed for every role; their settings decide who hears about a
+ * sign-in, so they are an Owner's call with a step-up too.
  */
 
 const OWNER_ROLES: ReadonlySet<string> = new Set(['owner']);
@@ -26,6 +33,9 @@ const OWNER_ROLES: ReadonlySet<string> = new Set(['owner']);
 const MISSING_METHOD = /Method does not exist/i;
 export const OLDER_CORE =
   'This server runs an older core that does not track SSH sign-in attempts. Update the core from the Overview, then try again.';
+
+export const OLDER_CORE_SIGN_INS =
+  'This server runs an older core that does not record SSH sign-ins. Update the core from the Overview, then try again.';
 
 export class DeploySshGuard {
   constructor(private readonly deps: CoreCallDeps) {}
@@ -73,16 +83,46 @@ export class DeploySshGuard {
     );
   }
 
+  signIns({ serverId, address, limit }: DeploySshSignInsInput): Promise<SshSignInsInfo> {
+    const query = {
+      ...(address?.trim() ? { address: address.trim().toLowerCase() } : {}),
+      ...(limit === undefined ? {} : { limit }),
+    };
+    return this.call(serverId, (hub) => hub.listSshSignIns(query), undefined, OLDER_CORE_SIGN_INS);
+  }
+
+  async saveSignInSettings(
+    input: DeploySshSignInSettingsInput,
+  ): Promise<DeploySshSignInSaveResult> {
+    const problems = checkSshSignInSettings(input.settings);
+    if (problems.length > 0) return { problems, settings: null };
+    return this.call(
+      input.serverId,
+      async (hub) => {
+        if (input.password || input.totpCode) {
+          await hub.stepUp({
+            ...(input.password ? { password: input.password } : {}),
+            ...(input.totpCode ? { totpCode: input.totpCode } : {}),
+          });
+        }
+        return hub.saveSshSignInSettings(input.settings);
+      },
+      OWNER_ROLES,
+      OLDER_CORE_SIGN_INS,
+    );
+  }
+
   private async call<T>(
     serverId: string,
     work: (hub: ICoreHub) => Promise<T>,
     stepUpFor?: ReadonlySet<string>,
+    older = OLDER_CORE,
   ): Promise<T> {
     try {
       return await callCore(this.deps, serverId, work, stepUpFor ? { stepUpFor } : {});
     } catch (error) {
       if (error instanceof Error && MISSING_METHOD.test(error.message)) {
-        throw new Error(OLDER_CORE);
+        throw new Error(older);
       }
       throw error;
     }

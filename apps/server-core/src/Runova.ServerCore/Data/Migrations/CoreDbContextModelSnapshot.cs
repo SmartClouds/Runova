@@ -1687,6 +1687,41 @@ namespace Runova.ServerCore.Data.Migrations
                     b.ToTable("SshGuardSettings");
                 });
 
+            modelBuilder.Entity("Runova.ServerCore.Data.SshKnownPlace", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("FirstAtUnixMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("LastAtUnixMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("User")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastAtUnixMs");
+
+                    b.HasIndex("User", "Kind", "Value")
+                        .IsUnique();
+
+                    b.ToTable("SshKnownPlaces");
+                });
+
             modelBuilder.Entity("Runova.ServerCore.Data.SshLogState", b =>
                 {
                     b.Property<int>("Id")
@@ -1720,6 +1755,101 @@ namespace Runova.ServerCore.Data.Migrations
                     b.HasIndex("LastAt");
 
                     b.ToTable("SshSignIns");
+                });
+
+            modelBuilder.Entity("Runova.ServerCore.Data.SshSignInRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AtUnixMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FromApp")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Notice")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Place")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Trusted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("User")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Address");
+
+                    b.HasIndex("AtUnixMs");
+
+                    b.HasIndex("Notice");
+
+                    b.ToTable("SshSignInHistory");
+                });
+
+            modelBuilder.Entity("Runova.ServerCore.Data.SshSignInSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ChangedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("KeepDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Notify")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartedAtUnixMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Trusted")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SshSignInSettings");
                 });
 
             modelBuilder.Entity("Runova.ServerCore.Data.SshUserHour", b =>

@@ -110,6 +110,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     hint: 'An address kept guessing SSH passwords while the server accepts them.',
   },
   {
+    value: 'sshSignIn',
+    label: 'SSH sign-ins',
+    hint: 'Someone signed in over SSH from a new place, or at all when every sign-in is asked for.',
+  },
+  {
     value: 'filesChanged',
     label: 'Files changed on a website',
     hint: 'A new script appeared in a website since its release. The website may be compromised.',

@@ -1697,6 +1697,10 @@ export const IPC = {
     saveSettings: 'deploySshGuard:saveSettings',
     /** (DeploySshAutoBlockInput) -> SshGuardSaveResult; Owner, may need a step-up. */
     saveAutoBlock: 'deploySshGuard:saveAutoBlock',
+    /** (DeploySshSignInsInput) -> SshSignInsInfo: the newest sign-ins, or one address's (T033). */
+    signIns: 'deploySshGuard:signIns',
+    /** (DeploySshSignInSettingsInput) -> DeploySshSignInSaveResult; Owner, may need a step-up (T033). */
+    saveSignInSettings: 'deploySshGuard:saveSignInSettings',
   },
   /**
    * Files changed on a website since its deployed release (T032). Every role reads; Operators

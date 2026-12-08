@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coreErrorCode } from '../../../shared/coreErrors';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { FakeCore } from '../../../shared/deploy/testing/fakeCore';
-import { DeploySshGuard, OLDER_CORE } from './service';
+import { DeploySshGuard, OLDER_CORE, OLDER_CORE_SIGN_INS } from './service';
 
 /**
  * The SSH guard on a server (T031) through the fake core: reading the attempts, blocking with the
@@ -105,5 +105,60 @@ describe('DeploySshGuard', () => {
     core.sshGuardMissing = true;
 
     await expect(guard.attempts('srv')).rejects.toThrow(OLDER_CORE);
+  });
+
+  it('reads the sign-ins, and one address of them, as any role (T033)', async () => {
+    const { core, guard } = setup(['viewer']);
+    core.sshGuard.signIn('198.51.100.24', 'deploy', { country: 'NL', atUnixMs: NOW - 2000 });
+    core.sshGuard.signIn('192.0.2.77', 'deploy', {
+      country: 'BR',
+      place: 'newCountry',
+      atUnixMs: NOW - 1000,
+    });
+
+    const all = await guard.signIns({ serverId: 'srv' });
+    const one = await guard.signIns({ serverId: 'srv', address: ' 192.0.2.77 ', limit: 20 });
+
+    expect(all.items.map((row) => [row.address, row.place])).toEqual([
+      ['192.0.2.77', 'newCountry'],
+      ['198.51.100.24', 'known'],
+    ]);
+    expect(one.items.map((row) => row.address)).toEqual(['192.0.2.77']);
+    expect(all.settings.notify).toBe('newPlaces');
+  });
+
+  it('checks the sign-in settings first and saves them only for an Owner with a step-up (T033)', async () => {
+    const settings = { notify: 'every' as const, trusted: ['203.0.113.0/24'], keepDays: 30 };
+    const admin = setup(['admin']);
+    const forbidden = await admin.guard
+      .saveSignInSettings({ serverId: 'srv', settings, password: admin.core.password })
+      .catch((error: unknown) => error);
+    expect(coreErrorCode(forbidden)).toBe('forbidden');
+
+    const owner = setup(['owner']);
+    expect(
+      await owner.guard.saveSignInSettings({
+        serverId: 'srv',
+        settings: { ...settings, keepDays: 1 },
+      }),
+    ).toEqual({ problems: ['Keep sign-ins for 7 to 365 days.'], settings: null });
+    const asked = await owner.guard
+      .saveSignInSettings({ serverId: 'srv', settings })
+      .catch((error: unknown) => error);
+    expect(coreErrorCode(asked)).toBe('stepUpRequired');
+
+    const saved = await owner.guard.saveSignInSettings({
+      serverId: 'srv',
+      settings,
+      password: owner.core.password,
+    });
+    expect(saved.settings).toMatchObject(settings);
+  });
+
+  it('says to update a core from before SSH sign-ins were recorded (T033)', async () => {
+    const { core, guard } = setup();
+    core.sshGuardMissing = true;
+
+    await expect(guard.signIns({ serverId: 'srv' })).rejects.toThrow(OLDER_CORE_SIGN_INS);
   });
 });

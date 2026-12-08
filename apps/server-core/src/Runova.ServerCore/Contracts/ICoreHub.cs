@@ -523,6 +523,15 @@ public interface ICoreHub
     /// <summary>Lets the guard block flagged addresses by itself. Owner, with a step-up.</summary>
     Task<SshGuardSaveResult> SaveSshAutoBlock(bool autoBlock);
 
+    // SSH sign-ins (T033). Every role reads them; the settings decide who hears about a sign-in,
+    // so they are an Owner's call with a step-up.
+
+    /// <summary>The newest sign-ins sshd accepted, or one address's, with the sign-in settings.</summary>
+    Task<SshSignInsInfo> ListSshSignIns(SshSignInsQuery query);
+
+    /// <summary>When a sign-in tells the owner, the trusted addresses, and how long sign-ins are kept. Owner, with a step-up.</summary>
+    Task<SshSignInSaveResult> SaveSshSignInSettings(SaveSshSignInSettingsRequest request);
+
     // Files changed since the deployed release (T032). Every role reads a site's changes; Operators
     // start a check; Admins read a changed file and mark paths as expected, with a reason.
 

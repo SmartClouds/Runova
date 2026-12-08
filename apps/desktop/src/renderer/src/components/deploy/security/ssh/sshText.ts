@@ -45,3 +45,36 @@ export const SSH_TEXT = {
   blockedBy: (automatic: boolean, by: string | undefined) =>
     automatic ? 'by auto-block' : by ? `by ${by}` : 'by hand',
 } as const;
+
+export { methodText } from '@shared/deploy/sshSignInText';
+
+/** Words the sign-ins card and its dialogs share (T033). */
+export const SIGN_IN_TEXT = {
+  title: 'Recent sign-ins',
+  description:
+    'Every SSH sign-in sshd accepted, with where it came from. A sign-in from a country or network that user never used is marked as a new place.',
+  tableLabel: 'SSH sign-ins',
+  empty: 'No SSH sign-ins yet. They show up here as sshd accepts them.',
+  newPlace: 'New place',
+  firstEver: 'First sign-in',
+  thisApp: 'This app',
+  trusted: 'Trusted',
+  placeHint: {
+    known: 'From a country and network this user signed in from before.',
+    firstEver: 'The first sign-in the server has seen for this user.',
+    newCountry: 'This user never signed in from this country before.',
+    newNetwork: 'This user never signed in from this network before.',
+  },
+  notify: {
+    newPlaces: 'Tells you about sign-ins from new places.',
+    every: 'Tells you about every sign-in.',
+    never: 'Tells nobody about sign-ins.',
+  },
+  noKey: 'sshd did not log which key was used.',
+  noCountry: 'Country unknown',
+  otherSignIns: 'Sign-ins from this address',
+  notYou:
+    'Not you? Block the address, then change the password of that user or replace the SSH keys it signs in with.',
+  blockedUntil: (when: string) => `Blocked from SSH, ends ${when}`,
+  signInsBy: (address: string) => `SSH sign-ins from ${address}`,
+} as const;

@@ -358,6 +358,10 @@ export const queryKeys = {
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,
   deploySshBlocks: (serverId: string) => ['deploy', 'sshGuard', serverId, 'blocks'] as const,
+  /** SSH sign-ins (T033): the newest, and one address's. */
+  deploySshSignIns: (serverId: string) => ['deploy', 'sshGuard', serverId, 'signIns'] as const,
+  deploySshSignInsFrom: (serverId: string, address: string) =>
+    ['deploy', 'sshGuard', serverId, 'signIns', address] as const,
   /** Prefix of a server's Backups section (E28): the secret, destinations, plans and runs. */
   deployServerBackups: (serverId: string) => ['deploy', 'serverBackups', serverId] as const,
   deployBackupSecret: (serverId: string) =>

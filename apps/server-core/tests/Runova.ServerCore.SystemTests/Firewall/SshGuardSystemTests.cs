@@ -143,6 +143,95 @@ public sealed class SshGuardSystemTests
     }
 
     /// <summary>
+    /// Sign-ins (T033) as real sshd logs them: one with a key and one with a password, read from
+    /// the journal by the same reader. The key sign-in names the key's type and the fingerprint
+    /// ssh-keygen gives for it; the password one names none.
+    /// </summary>
+    [Theory]
+    [InlineData("debian-13")]
+    [InlineData("ubuntu-24.04")]
+    public async Task Sign_ins_are_read_from_the_journal_with_their_user_method_and_key(string server)
+    {
+        DockerCli.RequireAvailable();
+        await EnsureImageAsync(server);
+        await EnsureImageAsync("debian-13");
+
+        var id = Guid.NewGuid().ToString("N")[..10];
+        var network = $"runova-signin-{id}";
+        var host = $"runova-signin-srv-{id}";
+        var client = $"runova-signin-cli-{id}";
+        try
+        {
+            var subnet = await CreateNetworkAsync(network);
+            var hostIp = subnet + ".10";
+            var clientIp = subnet + ".66";
+            await DockerCli.CheckedAsync(
+                ["run", "-d", "--name", host, "--hostname", "signin", "--network", network, "--ip", hostIp,
+                    "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", $"runova-test-server:{server}"],
+                _minute,
+                Cancel);
+            await DockerCli.CheckedAsync(
+                ["run", "-d", "--name", client, "--network", network, "--ip", clientIp, "--entrypoint", "sleep", ClientImage, "infinity"],
+                _minute,
+                Cancel);
+            await WaitForSshAsync(client, hostIp);
+
+            await DockerCli.CheckedAsync(["exec", client, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "signin-test", "-f", "/root/id_signin"], _minute, Cancel);
+            var publicKey = await DockerCli.CheckedAsync(["exec", client, "cat", "/root/id_signin.pub"], _minute, Cancel);
+            var listed = (await DockerCli.CheckedAsync(["exec", client, "ssh-keygen", "-l", "-f", "/root/id_signin.pub"], _minute, Cancel)).Split(' ');
+            await DockerCli.CheckedAsync(["exec", host, "install", "-d", "-m", "700", "-o", "deployer", "-g", "deployer", "/home/deployer/.ssh"], _minute, Cancel);
+            await DockerCli.CheckedAsync(
+                ["exec", "-i", host, "install", "-m", "600", "-o", "deployer", "-g", "deployer", "/dev/stdin", "/home/deployer/.ssh/authorized_keys"],
+                _minute,
+                Cancel,
+                Encoding.UTF8.GetBytes(publicKey));
+            string[] common = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=no"];
+            await DockerCli.CheckedAsync(
+                ["exec", client, "timeout", "60", "ssh", .. common, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-i", "/root/id_signin", "-l", "deployer", hostIp, "true"],
+                TimeSpan.FromMinutes(2),
+                Cancel);
+            await DockerCli.CheckedAsync(["exec", client, "sh", "-c", "printf '#!/bin/sh\\necho root-test-pw\\n' > /tmp/pw && chmod +x /tmp/pw"], _minute, Cancel);
+            await DockerCli.CheckedAsync(
+                ["exec", "-e", "SSH_ASKPASS=/tmp/pw", "-e", "SSH_ASKPASS_REQUIRE=force", "-e", "DISPLAY=x", client,
+                    "timeout", "60", "ssh", .. common, "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password", "-l", "root", hostIp, "true"],
+                TimeSpan.FromMinutes(2),
+                Cancel);
+
+            var reader = new SshLogReader(new DockerExec(host), new LogFiles(Path.Combine(Path.GetTempPath(), "runova-no-logs")), TimeProvider.System, new SshLogReaderOptions());
+            var position = SshLogPosition.Start;
+            var seen = new List<SshEvent>();
+            var until = DateTimeOffset.UtcNow.AddSeconds(30);
+            while (seen.Count(e => e.Kind == SshEventKind.Accepted) < 2)
+            {
+                var batch = await reader.ReadAsync(position, Cancel);
+                Assert.Null(batch.Problem);
+                position = batch.Position;
+                seen.AddRange(batch.Events);
+                Assert.True(
+                    DateTimeOffset.UtcNow < until || seen.Count(e => e.Kind == SshEventKind.Accepted) >= 2,
+                    "Both sign-ins were not read from the journal within 30 seconds. Events read:\n"
+                    + string.Join('\n', seen.Select(found => $"{found.Kind} {found.Address} {found.User} {found.Method} {found.Key}")));
+                await Task.Delay(TimeSpan.FromSeconds(1), Cancel);
+            }
+
+            var signIns = seen.Where(e => e.Kind == SshEventKind.Accepted).ToList();
+            var withKey = Assert.Single(signIns, e => e.User == "deployer");
+            var withPassword = Assert.Single(signIns, e => e.User == "root");
+            Assert.Equal(IPAddress.Parse(clientIp), withKey.Address);
+            Assert.Equal("publickey", withKey.Method);
+            Assert.Equal($"ED25519 {listed[1]}", withKey.Key);
+            Assert.Equal(IPAddress.Parse(clientIp), withPassword.Address);
+            Assert.Equal("password", withPassword.Method);
+            Assert.Null(withPassword.Key);
+        }
+        finally
+        {
+            await DockerCli.RunAsync(["rm", "-f", host, client], _minute, CancellationToken.None);
+            await DockerCli.RunAsync(["network", "rm", network], _minute, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Builds a test server image from apps/server-core/test-servers when this machine does not
     /// have it, so the nightly runner needs no build step of its own. A -ufw or -firewalld image is
     /// built on its base image, so the base is made first. An image already there is used as it is.

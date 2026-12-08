@@ -157,6 +157,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return 'Someone is guessing SSH passwords';
     case 'filesChanged':
       return `New scripts appeared on ${site}`;
+    case 'sshSignIn':
+      return 'Someone signed in over SSH from a new place';
     default:
       return null;
   }
@@ -167,6 +169,8 @@ function alertProblems(alerts: readonly AlertInfo[], looping: ReadonlySet<string
   const found: Problem[] = [];
   for (const alert of alerts) {
     if (alert.resolvedAtUnixMs !== undefined || alert.kind === 'rebootRequired') continue;
+    // A sign-in from a known place (T033) is a note the owner asked for, not a problem.
+    if (alert.kind === 'sshSignIn' && alert.severity === 'info') continue;
     if (alert.kind === 'containerCrashLoop') {
       if (looping.has(alert.resource)) continue;
       found.push({

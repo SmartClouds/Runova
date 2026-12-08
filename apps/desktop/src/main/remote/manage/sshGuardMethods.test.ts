@@ -22,6 +22,7 @@ function deps(role = 'Admin') {
     blocks: vi.fn(async (_id: string) => fake.blocks()),
     block: vi.fn(async ({ serverId: _s, ...request }) => fake.block(request)),
     unblock: vi.fn(async ({ blockId }) => fake.unblock(blockId)),
+    signIns: vi.fn(async ({ serverId: _s, ...query }) => fake.listSignIns(query)),
   } as unknown as ManageSshGuardDeps['guard'];
   const all: ManageSshGuardDeps = {
     access: vi.fn(async () => ({
@@ -110,6 +111,61 @@ describe('sshGuardMethods', () => {
         ports: [22],
       }),
     ]);
+  });
+
+  it('adds the newest 20 sign-ins with their country and whether the place was new (T033)', async () => {
+    const { deps: d, fake, guard } = deps();
+    fake.signIn('198.51.100.24', 'deploy', { country: 'NL', atUnixMs: NOW - 60_000 });
+    fake.signIn('192.0.2.77', 'deploy', {
+      country: 'BR',
+      place: 'newCountry',
+      method: 'password',
+      atUnixMs: NOW - 30_000,
+    });
+    fake.signIn('203.0.113.50', 'deploy', { fromApp: true, place: 'firstEver', atUnixMs: NOW });
+
+    const read = await call(d, 'deploy.sshAttempts', { serverId: 'srv-1' });
+
+    expect(guard.signIns).toHaveBeenCalledWith({ serverId: 'srv-1', limit: 20 });
+    expect(read.signIns).toEqual([
+      {
+        user: 'deploy',
+        method: 'Key',
+        address: '203.0.113.50',
+        country: null,
+        countryName: null,
+        newPlace: false,
+        fromApp: true,
+        trusted: false,
+        at: NOW,
+      },
+      {
+        user: 'deploy',
+        method: 'Password',
+        address: '192.0.2.77',
+        country: 'BR',
+        countryName: 'Brazil',
+        newPlace: true,
+        fromApp: false,
+        trusted: false,
+        at: NOW - 30_000,
+      },
+      expect.objectContaining({
+        address: '198.51.100.24',
+        newPlace: false,
+        countryName: 'Netherlands',
+      }),
+    ]);
+  });
+
+  it('still reads the attempts from a core that does not record sign-ins (T033)', async () => {
+    const { deps: d, guard } = deps();
+    vi.mocked(guard.signIns).mockRejectedValueOnce(new Error('older core'));
+
+    const read = await call(d, 'deploy.sshAttempts', { serverId: 'srv-1' });
+
+    expect(read.signIns).toEqual([]);
+    expect(read.last24Hours).toBe(14);
   });
 
   it('refuses a server id that is not one before asking the core', async () => {

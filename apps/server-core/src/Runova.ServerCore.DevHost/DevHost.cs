@@ -72,6 +72,7 @@ internal static class DevHost
         app.MapPost("/dev/sites/traffic", SeedTrafficAsync).AllowAnonymous();
         app.MapPost("/dev/sites/attack", SeedAttackAsync).AllowAnonymous();
         app.MapPost("/dev/ssh/failures", SeedSshFailuresAsync).AllowAnonymous();
+        app.MapPost("/dev/ssh/sign-ins", SeedSshSignInAsync).AllowAnonymous();
         app.MapPost("/dev/sites/release", SeedSiteReleaseAsync).AllowAnonymous();
         app.MapPost("/dev/sites/files", PlantSiteFileAsync).AllowAnonymous();
         await app.StartAsync();
@@ -318,6 +319,46 @@ internal static class DevHost
     }
 
     /// <summary>
+    /// One SSH sign-in (T033) from an address, with the country it should look up to, read by the
+    /// guard at once so it is listed when this returns. The notice follows after the short grace
+    /// for the app's own connection. Loopback only.
+    /// </summary>
+    private static async Task<IResult> SeedSshSignInAsync(
+        DevSshSignInRequest request,
+        HttpContext http,
+        Fakes.DevSshLog log,
+        Fakes.DevCountries countries,
+        Traffic.GeoCountry geo,
+        Hardening.SshGuard guard,
+        TimeProvider time)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var method = request.Method ?? "publickey";
+        if (!IPAddress.TryParse(request.Address?.Trim(), out var address)
+            || request.User is not { Length: > 0 and <= 64 } user || user.Any(char.IsControl)
+            || method is not ("publickey" or "password" or "keyboard-interactive/pam")
+            || (request.Key is { } key && (key.Length > 160 || key.Any(char.IsControl)))
+            || (request.Country is { } country && (country.Length != 2 || !country.All(char.IsAsciiLetterUpper))))
+        {
+            return Results.BadRequest();
+        }
+
+        if (request.Country is not null)
+        {
+            countries.Set(address, request.Country);
+            geo.UseDatabase(countries);
+        }
+
+        log.AddAccepted(address, user, method, method == "publickey" ? request.Key : null, time.GetUtcNow().ToUnixTimeMilliseconds());
+        await guard.TickAsync(http.RequestAborted);
+        return Results.Ok(new DevSshFailuresResponse(1));
+    }
+
+    /// <summary>
     /// Deploys a small app (T032) on the port a proxy site points at, through the real deploy job,
     /// so the release gets its manifest like any other. Then the site has a release to check.
     /// Loopback only.
@@ -424,6 +465,10 @@ internal static class DevHost
     internal sealed record DevSshFailuresRequest(string? Address = null, string? User = null, int? Count = null);
 
     internal sealed record DevSshFailuresResponse(int Added);
+
+    /// <param name="Method">"publickey" (with Key when given), "password" or "keyboard-interactive/pam".</param>
+    /// <param name="Country">Two capital letters; the address looks up to it from now on.</param>
+    internal sealed record DevSshSignInRequest(string? Address, string? User, string? Method = null, string? Key = null, string? Country = null);
 
     /// <summary>The address attack bursts come from unless asked otherwise: a documentation address, not the app's own.</summary>
     public const string DevAttackAddress = "198.51.100.23";

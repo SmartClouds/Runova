@@ -300,3 +300,71 @@ async fn closing_the_server_closes_the_screen() {
 
     assert!(view.deploy.ssh.is_none());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_newest_sign_ins_show_with_new_places_marked() {
+    let now = now_ms();
+    let mut answer = attempts("viewer", false, true);
+    answer["signIns"] = json!([
+        {"user": "deploy", "method": "Password", "address": "192.0.2.77", "country": "BR",
+         "countryName": "Brazil", "newPlace": true, "fromApp": false, "trusted": false,
+         "at": now - 5 * MINUTE},
+        {"user": "deploy", "method": "Key", "address": "203.0.113.50", "country": null,
+         "countryName": null, "newPlace": false, "fromApp": true, "trusted": false,
+         "at": now - 2 * 60 * MINUTE},
+        {"user": "backup", "method": "Key", "address": "10.1.2.3", "country": null,
+         "countryName": null, "newPlace": false, "fromApp": false, "trusted": true,
+         "at": now - 3 * 24 * 60 * MINUTE},
+    ]);
+    let world = on_ssh(answer).await;
+
+    let ssh = screen(&world);
+    let rows: Vec<_> = ssh
+        .sign_ins
+        .iter()
+        .map(|s| {
+            (
+                s.user.as_str(),
+                s.address.as_str(),
+                s.detail.as_str(),
+                s.mark.as_deref(),
+                s.new_place,
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                "deploy",
+                "192.0.2.77",
+                "Password, Brazil, 5m ago",
+                Some("New place"),
+                true
+            ),
+            (
+                "deploy",
+                "203.0.113.50",
+                "Key, 2h ago",
+                Some("This app"),
+                false
+            ),
+            ("backup", "10.1.2.3", "Key, 3d ago", Some("Trusted"), false),
+        ]
+    );
+    assert_eq!(ssh.sign_ins[0].flag.as_deref(), Some("🇧🇷"));
+    assert!(ssh.sign_ins[1].flag.is_none());
+    assert!(ssh.sign_ins_empty.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_sign_ins_says_so_and_an_older_answer_reads_the_same() {
+    let world = on_ssh(attempts("admin", true, true)).await;
+
+    let ssh = screen(&world);
+    assert!(ssh.sign_ins.is_empty());
+    assert_eq!(
+        ssh.sign_ins_empty.as_deref(),
+        Some("No SSH sign-ins yet. They show up here as sshd accepts them.")
+    );
+}

@@ -28,6 +28,7 @@ import {
 } from '../SecurityCard';
 import { SshGuardSettingsDialog } from './SshGuardSettingsDialog';
 import { minutesText, portsText, SSH_TEXT } from './sshText';
+import { useSshBlock } from './useSshBlock';
 
 const ROW =
   'align-top transition-colors hover:bg-foreground/[0.03] [&>td]:shadow-[inset_0_1px_0_hsl(var(--foreground)/0.08)]';
@@ -74,7 +75,9 @@ export function SshAttemptsCard({
   const serverId = server.id;
   const queryClient = useQueryClient();
   const [, setParams] = useSearchParams();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [unblocking, setUnblocking] = useState<string | null>(null);
+  const blocker = useSshBlock(serverId);
+  const busy = blocker.busy ?? unblocking;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const attempts = useQuery({
     queryKey: queryKeys.deploySshAttempts(serverId),
@@ -107,32 +110,11 @@ export function SshAttemptsCard({
   }
 
   async function block(row: SshAttemptAddressInfo): Promise<void> {
-    const minutes = info?.settings.blockMinutes ?? 60;
-    const confirmed = await confirmDialog({
-      title: SSH_TEXT.blockTitle(row.address),
-      description: SSH_TEXT.blockBody(row.address, minutes),
-      confirmLabel: 'Block',
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
-    setBusy(row.address);
-    try {
-      const result = await window.runova.deploySshGuard.block({
-        serverId,
-        address: row.address,
-        reason: `Guessed ${row.count} SSH ${row.count === 1 ? 'password' : 'passwords'}`,
-      });
-      if (result.problems.length > 0) {
-        toast.error(result.problems.join(' '));
-        return;
-      }
-      toast.success(SSH_TEXT.blocked(result.blocked?.address ?? row.address));
-      refresh();
-    } catch (error) {
-      toast.error(coreErrorMessage(error));
-    } finally {
-      setBusy(null);
-    }
+    await blocker.block(
+      row.address,
+      info?.settings.blockMinutes ?? 60,
+      `Guessed ${row.count} SSH ${row.count === 1 ? 'password' : 'passwords'}`,
+    );
   }
 
   async function unblock(entry: SshBlockInfo): Promise<void> {
@@ -142,7 +124,7 @@ export function SshAttemptsCard({
       confirmLabel: 'Unblock',
     });
     if (!confirmed) return;
-    setBusy(entry.address);
+    setUnblocking(entry.address);
     try {
       const problems = await window.runova.deploySshGuard.unblock({ serverId, blockId: entry.id });
       if (problems.length > 0) {
@@ -154,7 +136,7 @@ export function SshAttemptsCard({
     } catch (error) {
       toast.error(coreErrorMessage(error));
     } finally {
-      setBusy(null);
+      setUnblocking(null);
     }
   }
 

@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Runova
 
-/// The same fixture and file name as `SshTest.kt`, for the comparison with Android (T031).
+/// The same fixture and file name as `SshTest.kt`, for the comparison with Android (T031, T033).
 @MainActor
 final class SshTests: XCTestCase {
     private let connected = ConnectionView(
@@ -39,7 +39,16 @@ final class SshTests: XCTestCase {
                     id: 7, address: "198.51.100.25", reason: "Guessed 11 SSH passwords",
                     detail: "Auto-block, 2h ago, port 22. Lifted in 59m.", canUnblock: canAdmin)
             ],
-            empty: nil, blocksEmpty: nil)
+            empty: nil, blocksEmpty: nil,
+            signIns: [
+                SshSignInView(
+                    user: "deploy", address: "192.0.2.77", flag: "🇧🇷", detail: "Password, Brazil, 5m ago",
+                    mark: "New place", newPlace: true),
+                SshSignInView(
+                    user: "deploy", address: "198.51.100.24", flag: "🇳🇱", detail: "Key, Netherlands, 2h ago",
+                    mark: nil, newPlace: false),
+            ],
+            signInsEmpty: nil)
     }
 
     private func view(_ screen: SshGuardScreen?) -> AppView {

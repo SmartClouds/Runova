@@ -9,8 +9,8 @@ namespace Runova.ServerCore.Hardening;
 /// <summary>What the hub's Security center methods use, in one place so the hub takes one parameter for them.</summary>
 internal sealed record SecurityCenterServices(SshHardeningManager Ssh, BackupService Backups, SshGuardServices Guard);
 
-/// <summary>The SSH guard (T031): its reader and alert, and its blocks at the firewall.</summary>
-internal sealed record SshGuardServices(SshGuard Guard, SshBlocks Blocks);
+/// <summary>The SSH guard (T031): its reader and alert, its blocks at the firewall, and the sign-ins it reads (T033).</summary>
+internal sealed record SshGuardServices(SshGuard Guard, SshBlocks Blocks, SshSignInRecorder SignIns);
 
 internal static class SecurityCenterRegistration
 {
@@ -40,8 +40,8 @@ internal static class SecurityCenterRegistration
 
     /// <summary>
     /// The SSH guard: sshd's log through journalctl (or auth.log / secure), the firewall manager for
-    /// blocks, the traffic allowlist and the apps' addresses for what is never blocked. The DevHost
-    /// registers a fake log after this.
+    /// blocks, the traffic allowlist and the apps' addresses for what is never blocked, and the
+    /// sign-in recorder as the reader's one sink (T033). The DevHost registers a fake log after this.
     /// </summary>
     private static IServiceCollection AddSshGuard(this IServiceCollection services)
     {
@@ -60,6 +60,9 @@ internal static class SecurityCenterRegistration
             provider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Data.CoreDbContext>>(),
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<SshBlocks>();
+        services.TryAddSingleton(new SshSignInOptions());
+        services.AddSingleton<SshSignInRecorder>();
+        services.AddSingleton<ISshEventSink>(provider => provider.GetRequiredService<SshSignInRecorder>());
         services.AddSingleton<SshGuard>();
         services.AddSingleton<SshGuardServices>();
         services.AddHostedService(provider => provider.GetRequiredService<SshGuard>());

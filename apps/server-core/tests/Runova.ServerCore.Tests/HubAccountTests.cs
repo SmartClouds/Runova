@@ -392,8 +392,8 @@ public sealed class HubAccountTests
         [
             "GetAttack", "GetTrafficDimension", "GetTrafficReport", "GetTrafficStatus", "ListAttacks", "ListBlockedAddresses", "StreamTrafficLive",
         ];
-        // The SSH guard (T031): wrong SSH passwords and the addresses blocked for them.
-        string[] sshGuard = ["GetSshAttempts", "ListSshBlocks"];
+        // The SSH guard (T031): wrong SSH passwords and the addresses blocked for them; SSH sign-ins (T033).
+        string[] sshGuard = ["GetSshAttempts", "ListSshBlocks", "ListSshSignIns"];
         // Files changed on a website since its release (T032): the last check, read from the database.
         string[] siteFiles = ["GetSiteFiles"];
         reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles];

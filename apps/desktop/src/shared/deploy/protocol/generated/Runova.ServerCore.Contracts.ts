@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2951,6 +2951,88 @@ export type BlockSshAddressResult = {
     problems: string[];
     /** Transpiled from Runova.ServerCore.Contracts.SshBlockInfo? */
     blocked?: SshBlockInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInPlace */
+export type SshSignInPlace = "known" | "firstEver" | "newCountry" | "newNetwork";
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInNotify */
+export type SshSignInNotify = "newPlaces" | "every" | "never";
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInInfo */
+export type SshSignInInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string */
+    user: string;
+    /** Transpiled from string */
+    method: string;
+    /** Transpiled from string */
+    address: string;
+    /** Transpiled from int */
+    port: number;
+    /** Transpiled from long */
+    atUnixMs: number;
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInPlace */
+    place: SshSignInPlace;
+    /** Transpiled from bool */
+    fromApp: boolean;
+    /** Transpiled from bool */
+    trusted: boolean;
+    /** Transpiled from bool */
+    notified: boolean;
+    /** Transpiled from string? */
+    key?: string;
+    /** Transpiled from string? */
+    country?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInSettings */
+export type SshSignInSettings = {
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInNotify */
+    notify: SshSignInNotify;
+    /** Transpiled from string[] */
+    trusted: string[];
+    /** Transpiled from int */
+    keepDays: number;
+    /** Transpiled from long */
+    changedAtUnixMs?: number;
+    /** Transpiled from string? */
+    changedBy?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInsQuery */
+export type SshSignInsQuery = {
+    /** Transpiled from string? */
+    address?: string;
+    /** Transpiled from int */
+    limit?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInsInfo */
+export type SshSignInsInfo = {
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInInfo[] */
+    items: SshSignInInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInSettings */
+    settings: SshSignInSettings;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SaveSshSignInSettingsRequest */
+export type SaveSshSignInSettingsRequest = {
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInNotify */
+    notify: SshSignInNotify;
+    /** Transpiled from string[] */
+    trusted: string[];
+    /** Transpiled from int */
+    keepDays: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SshSignInSaveResult */
+export type SshSignInSaveResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.SshSignInSettings */
+    settings: SshSignInSettings;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.StackStatus */

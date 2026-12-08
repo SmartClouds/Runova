@@ -31,6 +31,7 @@ const SECTIONS = [
 ];
 const SECURITY_TABS = [
   'Checklist',
+  'SSH sign-ins',
   'Users',
   'Devices and sessions',
   'Audit trail',

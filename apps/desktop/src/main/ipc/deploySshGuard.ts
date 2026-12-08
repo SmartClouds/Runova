@@ -3,15 +3,17 @@ import type {
   DeploySshAutoBlockInput,
   DeploySshBlockInput,
   DeploySshGuardSettingsInput,
+  DeploySshSignInSettingsInput,
+  DeploySshSignInsInput,
   DeploySshUnblockInput,
 } from '../../shared/deploySshGuardTypes';
 import { IPC } from '../../shared/ipcChannels';
 import type { DeploySshGuard } from '../deploy/sshGuard/service';
 import { type DeployIpcRegistry, object, serverId, stepUpInput } from './deploy';
-import { bounded, flag } from './deploySitesInput';
+import { bounded, flag, oneOf } from './deploySitesInput';
 
 /**
- * The SSH guard's channels (T031). Main window only, and every argument checked here for its shape
+ * The SSH guard's channels (T031) and the sign-ins it reads (T033). Main window only, and every argument checked here for its shape
  * and size; whether an address is one, and whether a setting is in range, is checked by the service
  * with the form's rules, and by the core again.
  */
@@ -20,7 +22,14 @@ export interface DeploySshGuardHandlerDeps {
   ipc: DeployIpcRegistry;
   guardService: Pick<
     DeploySshGuard,
-    'attempts' | 'blocks' | 'block' | 'unblock' | 'saveSettings' | 'saveAutoBlock'
+    | 'attempts'
+    | 'blocks'
+    | 'block'
+    | 'unblock'
+    | 'saveSettings'
+    | 'saveAutoBlock'
+    | 'signIns'
+    | 'saveSignInSettings'
   >;
   /** True only for the main window's own frame. */
   guard: (event: IpcMainInvokeEvent) => boolean;
@@ -29,6 +38,9 @@ export interface DeploySshGuardHandlerDeps {
 const MAX_ADDRESS = 64;
 const MAX_REASON = 200;
 const BIG = 1_000_000;
+/** More than the core keeps, so the service's own check can say how many it takes. */
+const MAX_TRUSTED = 200;
+const MAX_LISTED = 500;
 
 function count(value: unknown, what: string, min: number, max: number): number {
   if (!Number.isSafeInteger(value) || (value as number) < min || (value as number) > max) {
@@ -78,6 +90,35 @@ function autoBlockInput(value: unknown): DeploySshAutoBlockInput {
   return { ...stepUpInput(value), autoBlock: flag(input.autoBlock, 'auto-block') };
 }
 
+function signInsInput(value: unknown): DeploySshSignInsInput {
+  const input = object(value, 'sign-ins to read');
+  return {
+    serverId: serverId(input.serverId),
+    ...(input.address === undefined || input.address === null || input.address === ''
+      ? {}
+      : { address: bounded(input.address, MAX_ADDRESS, 'address') }),
+    ...(input.limit === undefined || input.limit === null
+      ? {}
+      : { limit: count(input.limit, 'number of sign-ins', 1, MAX_LISTED) }),
+  };
+}
+
+function signInSettingsInput(value: unknown): DeploySshSignInSettingsInput {
+  const input = object(value, 'SSH sign-in settings');
+  const settings = object(input.settings, 'SSH sign-in settings');
+  if (!Array.isArray(settings.trusted) || settings.trusted.length > MAX_TRUSTED) {
+    throw new Error(`The trusted list must be a list of at most ${MAX_TRUSTED} entries.`);
+  }
+  return {
+    ...stepUpInput(value),
+    settings: {
+      notify: oneOf(settings.notify, ['newPlaces', 'every', 'never'] as const, 'notice setting'),
+      trusted: settings.trusted.map((entry) => bounded(entry, MAX_ADDRESS, 'trusted entry')),
+      keepDays: count(settings.keepDays, 'number of days', 0, BIG),
+    },
+  };
+}
+
 /** The same checks for the phone's calls (T031). */
 export const deploySshGuardInputs = { blockInput, unblockInput };
 
@@ -99,5 +140,9 @@ export function registerDeploySshGuardHandlers(deps: DeploySshGuardHandlerDeps):
   );
   handle(IPC.deploySshGuard.saveAutoBlock, (value) =>
     guardService.saveAutoBlock(autoBlockInput(value)),
+  );
+  handle(IPC.deploySshGuard.signIns, (value) => guardService.signIns(signInsInput(value)));
+  handle(IPC.deploySshGuard.saveSignInSettings, (value) =>
+    guardService.saveSignInSettings(signInSettingsInput(value)),
   );
 }
