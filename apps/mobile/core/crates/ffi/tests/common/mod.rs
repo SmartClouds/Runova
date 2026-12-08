@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod cloudflare;
+pub mod website;
 
 use async_trait::async_trait;
 use base64::Engine as _;
@@ -90,6 +91,9 @@ pub struct FakeBackend {
     unattended: AtomicBool,
     /// More computers in the directory, after Sam's desk.
     pub extra: Mutex<Vec<SystemEntry>>,
+    /// Answers what the table does not, as the website's OpenAPI snapshot says it would, and
+    /// checks every call against it.
+    pub website: Mutex<Option<Arc<website::Website>>>,
 }
 
 impl FakeBackend {
@@ -131,12 +135,17 @@ impl Backend for FakeBackend {
     }
 
     async fn get_json(&self, path: &str) -> Result<Value, BackendError> {
-        self.rest
-            .lock()
-            .unwrap()
-            .get(path)
-            .cloned()
-            .ok_or_else(|| BackendError::Failed(format!("nothing at {path}")))
+        if let Some(value) = self.rest.lock().unwrap().get(path).cloned() {
+            return Ok(value);
+        }
+        let website = self.website.lock().unwrap().clone();
+        match website {
+            Some(website) => website
+                .call("GET", path, None, &[])
+                .map(|(_, answer)| answer)
+                .map_err(BackendError::Failed),
+            None => Err(BackendError::Failed(format!("nothing at {path}"))),
+        }
     }
 
     async fn send_json(
@@ -148,8 +157,18 @@ impl Backend for FakeBackend {
         self.changes
             .lock()
             .unwrap()
-            .push((method.to_owned(), path.to_owned(), body));
-        self.get_json(path).await
+            .push((method.to_owned(), path.to_owned(), body.clone()));
+        let website = self.website.lock().unwrap().clone();
+        match website {
+            Some(website) if !self.rest.lock().unwrap().contains_key(path) => {
+                let sent = [runova_ffi::backend::content_type(method).to_owned()];
+                website
+                    .call(method, path, Some(&body), &sent)
+                    .map(|(_, answer)| answer)
+                    .map_err(BackendError::Failed)
+            }
+            _ => self.get_json(path).await,
+        }
     }
 }
 
@@ -945,9 +964,23 @@ pub fn signed_in_store() -> Arc<MemoryStore> {
 
 /// Starts the app over `store`, as a cold start would, and waits for the computers.
 pub async fn start_signed_in(store: Arc<MemoryStore>, unattended: bool) -> World {
+    start_with(store, unattended, None).await
+}
+
+/// An app signed in to a website that answers from its OpenAPI snapshot, from the first call on.
+pub async fn signed_in_against(website: Arc<website::Website>) -> World {
+    start_with(signed_in_store(), false, Some(website)).await
+}
+
+async fn start_with(
+    store: Arc<MemoryStore>,
+    unattended: bool,
+    website: Option<Arc<website::Website>>,
+) -> World {
     let views = Arc::new(Views::default());
     let computer = Arc::new(Computer::default());
     let backend = Arc::new(FakeBackend::default());
+    *backend.website.lock().unwrap() = website;
     let feed = Arc::new(FakeFeed::default());
     backend.unattended.store(unattended, Ordering::SeqCst);
     let tokens = AccountTokens::new(store.clone());

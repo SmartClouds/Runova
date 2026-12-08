@@ -103,6 +103,15 @@ pub struct LiveBackend {
     client: reqwest::Client,
 }
 
+/// The type a change's body goes as: the website takes a PATCH only as a JSON merge patch.
+pub fn content_type(method: &str) -> &'static str {
+    if method == "PATCH" {
+        "application/merge-patch+json"
+    } else {
+        "application/json"
+    }
+}
+
 fn failed(error: impl ToString) -> BackendError {
     BackendError::Failed(error.to_string())
 }
@@ -198,14 +207,7 @@ impl Backend for LiveBackend {
             .header("if-match", "*")
             // Set before json(), which then keeps it. Set after, it is a second Content-Type
             // line, and the website answers 415 to both types at once.
-            .header(
-                reqwest::header::CONTENT_TYPE,
-                if method == "PATCH" {
-                    "application/merge-patch+json"
-                } else {
-                    "application/json"
-                },
-            )
+            .header(reqwest::header::CONTENT_TYPE, content_type(method))
             .json(&body)
             .send()
             .await
