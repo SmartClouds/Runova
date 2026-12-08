@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { lstatSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import {
   applyLineEdits,
@@ -344,19 +344,21 @@ export async function compareSnapshots(
 }
 
 /**
- * Puts one file back to a recorded version. It refuses when the file no longer holds `fromId`,
- * so an edit made after the run (by the user or anything else) is never silently thrown away.
- */
-/**
- * Checks a path and the versions named for it before anything is written, and that the file
- * still holds `fromId`. Returns the file's absolute path.
+ * Checks a path and the versions named for it before anything is written, and whether the file
+ * still holds `fromId`. A file that doesn't is only written when `wanted` says the disk already
+ * holds exactly what the write would leave, in which case there is nothing to write. That
+ * happens when two paths are one file on disk (a junction or symlinked folder git sees as a
+ * plain folder, like `.claude/skills/x` pointing at `.agents/skills/x`): writing the first
+ * path changes the second too. Any other difference is an edit made after the run, and it is
+ * never thrown away. Returns the file's absolute path, and whether the write can be skipped.
  */
 async function guardFile(
   root: string,
   path: string,
   fromId: string | null,
   ids: (string | null | undefined)[],
-): Promise<string> {
+  wanted: () => Promise<Buffer | null>,
+): Promise<{ absolute: string; alreadyThere: boolean }> {
   const absolute = resolve(root, path);
   const inside = relative(root, absolute);
   if (!path || isAbsolute(path) || inside.startsWith('..') || isAbsolute(inside)) {
@@ -373,12 +375,23 @@ async function guardFile(
     exists = false;
   }
   const currentId = exists ? (await gitText(root, ['hash-object', '--', path])).trim() : null;
-  if (currentId !== fromId) {
+  if (currentId === fromId) return { absolute, alreadyThere: false };
+
+  const target = await wanted().catch(() => undefined);
+  const alreadyThere =
+    target === null
+      ? !exists
+      : target !== undefined && exists && (await readFile(absolute)).equals(target);
+  if (!alreadyThere) {
     throw new Error(`${path} changed again after the run, so it was left as it is.`);
   }
-  return absolute;
+  return { absolute, alreadyThere };
 }
 
+/**
+ * Puts one file back to a recorded version. It refuses when the file no longer holds `fromId`,
+ * so an edit made after the run (by the user or anything else) is never silently thrown away.
+ */
 export async function swapFileVersion(
   root: string,
   path: string,
@@ -386,19 +399,27 @@ export async function swapFileVersion(
   toId: string | null,
   toRawId?: string | null,
 ): Promise<void> {
-  const absolute = await guardFile(root, path, fromId, [toId, toRawId]);
+  // The raw copy is the file byte for byte, line endings and all. Without one, --filters
+  // applies the same line-ending and smudge rules a checkout would.
+  let content: Buffer | null | undefined;
+  const target = async (): Promise<Buffer | null> => {
+    if (toId === null) return null;
+    content ??= toRawId
+      ? await runGit(root, ['cat-file', 'blob', toRawId])
+      : await runGit(root, ['cat-file', '--filters', `--path=${path}`, toId]);
+    return content;
+  };
+  const { absolute, alreadyThere } = await guardFile(root, path, fromId, [toId, toRawId], target);
+  if (alreadyThere) return;
 
   if (toId === null) {
     await rm(absolute, { force: true });
     return;
   }
-  // The raw copy is the file byte for byte, line endings and all. Without one, --filters
-  // applies the same line-ending and smudge rules a checkout would.
-  const content = toRawId
-    ? await runGit(root, ['cat-file', 'blob', toRawId])
-    : await runGit(root, ['cat-file', '--filters', `--path=${path}`, toId]);
+  const bytes = await target();
+  if (!bytes) return;
   await mkdir(dirname(absolute), { recursive: true });
-  await writeFile(absolute, content);
+  await writeFile(absolute, bytes);
 }
 
 /**
@@ -411,23 +432,29 @@ export async function writeFileHunks(
   input: Omit<WriteVersionHunksInput, 'projectId'>,
 ): Promise<string> {
   const { path, fromId } = input;
-  const absolute = await guardFile(root, path, fromId, [
-    input.beforeId,
-    input.afterId,
-    input.beforeRawId,
-    input.afterRawId,
-  ]);
-  const split = await splitFile(root, path, input);
-  if (!split) throw new Error(`${path} can no longer be split into separate changes.`);
-  const editCount = split.hunks.reduce((sum, hunk) => sum + lineEditCount(hunk), 0);
-  const revert = new Set(input.revertEdits);
-  for (const index of revert) {
-    if (!Number.isInteger(index) || index < 0 || index >= editCount) {
-      throw new Error('Unknown change in that file.');
+  // Built only after guardFile has checked the ids, since they go on git's command line.
+  let content: Buffer | undefined;
+  const target = async (): Promise<Buffer> => {
+    if (content) return content;
+    const split = await splitFile(root, path, input);
+    if (!split) throw new Error(`${path} can no longer be split into separate changes.`);
+    const editCount = split.hunks.reduce((sum, hunk) => sum + lineEditCount(hunk), 0);
+    const revert = new Set(input.revertEdits);
+    for (const index of revert) {
+      if (!Number.isInteger(index) || index < 0 || index >= editCount) {
+        throw new Error('Unknown change in that file.');
+      }
     }
-  }
-
-  const content = applyLineEdits(split.before, split.after, split.hunks, revert);
-  await writeFile(absolute, Buffer.from(content, 'latin1'));
+    content = Buffer.from(applyLineEdits(split.before, split.after, split.hunks, revert), 'latin1');
+    return content;
+  };
+  const { absolute, alreadyThere } = await guardFile(
+    root,
+    path,
+    fromId,
+    [input.beforeId, input.afterId, input.beforeRawId, input.afterRawId],
+    target,
+  );
+  if (!alreadyThere) await writeFile(absolute, await target());
   return (await gitText(root, ['hash-object', '--', path])).trim();
 }
