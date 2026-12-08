@@ -56,6 +56,7 @@ import type {
   FileTarget,
   FirewallChangeRequest,
   FirewallChangeSetQuery,
+  IgnoreMalwareRequest,
   ImageInfo,
   ImagePullRequest,
   ImageRemoveRequest,
@@ -74,6 +75,7 @@ import type {
   NetworkInfo,
   OriginCertificateInstall,
   OriginLockRequest,
+  QuarantineMalwareRequest,
   SaveSshGuardSettingsRequest,
   SaveSshSignInSettingsRequest,
   SiteFilePreviewRequest,
@@ -577,6 +579,31 @@ export class FakeCoreConnection implements ICoreHub {
     this.siteFiles('RemoveSiteFileExpectation', ADMINS, (f) =>
       f.removeExpectation(siteId, expectationId),
     );
+
+  // The malware scan (T036): every role reads (snippets for Admins), Operators scan, Admins
+  // quarantine, restore and mark, Owners delete for good with a fresh step-up.
+
+  getMalwareScan = async (siteId: string) =>
+    this.malware('GetMalwareScan', VIEWERS, (m) =>
+      m.status(
+        siteId,
+        this.core.roles.some((role) => ADMINS.has(role)),
+      ),
+    );
+  scanSiteForMalware = async (siteId: string) =>
+    this.malware('ScanSiteForMalware', OPERATORS, (m) => m.scan(siteId));
+  quarantineMalware = async (request: QuarantineMalwareRequest) =>
+    this.malware('QuarantineMalware', ADMINS, (m) => m.quarantine(request));
+  restoreQuarantined = async (siteId: string, quarantineId: number) =>
+    this.malware('RestoreQuarantined', ADMINS, (m) => m.restore(siteId, quarantineId));
+  deleteQuarantined = async (siteId: string, quarantineId: number) =>
+    this.malware('DeleteQuarantined', OWNERS, (m) => m.remove(siteId, quarantineId), {
+      stepUp: true,
+    });
+  ignoreMalwareFinding = async (request: IgnoreMalwareRequest) =>
+    this.malware('IgnoreMalwareFinding', ADMINS, (m) => m.ignore(request));
+  removeMalwareIgnore = async (siteId: string, ignoreId: number) =>
+    this.malware('RemoveMalwareIgnore', ADMINS, (m) => m.removeIgnore(siteId, ignoreId));
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1334,6 +1361,29 @@ export class FakeCoreConnection implements ICoreHub {
       throw unauthorizedError(method);
     }
     return structuredClone(work(this.core.sshGuard));
+  }
+
+  private malware<T>(
+    method: string,
+    allowed: ReadonlySet<string>,
+    work: (malware: FakeCore['malware']) => T,
+    options: { stepUp?: boolean } = {},
+  ): T {
+    this.assertOpen();
+    if (this.core.malwareMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, allowed);
+    if (options.stepUp && this.core.stepUpUntil <= this.core.now()) {
+      throw unauthorizedError(method);
+    }
+    try {
+      return structuredClone(work(this.core.malware));
+    } catch (error) {
+      throw invocationError(method, (error as Error).message);
+    }
   }
 
   private siteFiles<T>(

@@ -6,6 +6,7 @@ using Runova.ServerCore.Data;
 using Runova.ServerCore.FileIntegrity;
 using Runova.ServerCore.Jobs;
 using Runova.ServerCore.Security;
+using Runova.ServerCore.Tests.MalwareScan;
 
 namespace Runova.ServerCore.Tests.FileIntegrity;
 
@@ -26,7 +27,7 @@ public sealed class FileCheckTriggerTests
         await using var kit = await FileCheckKit.CreateAsync(
             CoreRoles.Admin,
             services: services => services.AddSingleton(new FileIntegrityOptions(RunInBackground: false, WatchShellAlerts: true)));
-        kit.Plant("files/wp-content/uploads/x.php", "<?php system($_GET['c']);");
+        kit.Plant("files/wp-content/uploads/x.php", MalwareSamples.CommandShell);
 
         await kit.Services.GetRequiredService<AlertCenter>().RaiseAsync(AlertKind.WebShellAnswered, "site:shop", AlertSeverity.Critical, "/wp-content/uploads/x.php answered 200.", Cancel);
         // The check saves its row before it raises the alert, so wait for both.

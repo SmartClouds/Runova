@@ -1728,6 +1728,27 @@ export const IPC = {
     unexpect: 'deploySiteFiles:unexpect',
   },
   /**
+   * The malware scan of a website (T036). Every role reads the findings; Operators scan; Admins
+   * quarantine, restore and mark files as not malware; Owners delete a quarantined file for good
+   * with a fresh step-up.
+   */
+  deployMalwareScan: {
+    /** (DeployMalwareInput) -> MalwareScanInfo. */
+    status: 'deployMalwareScan:status',
+    /** (DeployMalwareInput) -> JobInfo; Operator. */
+    scan: 'deployMalwareScan:scan',
+    /** (DeployMalwareQuarantineInput) -> MalwareActionResult; Admin. */
+    quarantine: 'deployMalwareScan:quarantine',
+    /** (DeployMalwareQuarantinedInput) -> MalwareActionResult; Admin. */
+    restore: 'deployMalwareScan:restore',
+    /** (DeployMalwareDeleteInput) -> MalwareActionResult; Owner with a step-up. */
+    remove: 'deployMalwareScan:remove',
+    /** (DeployMalwareIgnoreInput) -> MalwareActionResult; Admin. */
+    ignore: 'deployMalwareScan:ignore',
+    /** (DeployMalwareUnignoreInput) -> MalwareScanInfo; Admin. */
+    unignore: 'deployMalwareScan:unignore',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

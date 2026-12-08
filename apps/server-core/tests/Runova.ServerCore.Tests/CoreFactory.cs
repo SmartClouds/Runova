@@ -147,6 +147,17 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
 
             // The file check (T032): no hourly round, and a web shell alert starts nothing unless a test asks.
             services.AddSingleton(new Runova.ServerCore.FileIntegrity.FileIntegrityOptions(RunInBackground: false, WatchShellAlerts: false));
+
+            // The malware scan (T036): no nightly round, no alert trigger, no pacing and no ClamAV
+            // unless a test asks, and owners on restore are recorded rather than set.
+            services.AddSingleton(new Runova.ServerCore.MalwareScan.MalwareScanOptions(RunNightly: false, WatchAlerts: false)
+            {
+                Limits = new Runova.ServerCore.MalwareScan.ScanLimits(BytesPerSecond: null, Slice: null),
+            });
+            services.AddSingleton<MalwareScan.FakeFileOwners>();
+            services.AddSingleton<MalwareScan.FakeClamAv>();
+            services.AddSingleton<Runova.ServerCore.MalwareScan.IClamAv>(provider => provider.GetRequiredService<MalwareScan.FakeClamAv>());
+            services.AddSingleton<Runova.ServerCore.MalwareScan.IFileOwners>(provider => provider.GetRequiredService<MalwareScan.FakeFileOwners>());
             services.AddSingleton<FakeSshLog>();
             services.AddSingleton<ISshLog>(provider => provider.GetRequiredService<FakeSshLog>());
             services.AddSingleton(new GeoDownload(new FakeGeoHttp()));

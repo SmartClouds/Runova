@@ -197,7 +197,7 @@ internal sealed partial class InMemoryDockerEngine
     /// Puts an entry into a volume's or a container's tree, folders on the way made as needed
     /// (the DevHost's /dev/files/seed and the tests).
     /// </summary>
-    public void PlantEntry(FileTargetKind kind, string id, string path, char type, int? mode = null, byte[]? content = null, long? mtimeUnixMs = null, string? linkTarget = null)
+    public void PlantEntry(FileTargetKind kind, string id, string path, char type, int? mode = null, byte[]? content = null, long? mtimeUnixMs = null, string? linkTarget = null, int? uid = null, int? gid = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         _filesGate.Wait();
@@ -221,6 +221,8 @@ internal sealed partial class InMemoryDockerEngine
             };
             node.Permissions = mode ?? node.Permissions;
             node.MtimeMs = mtimeUnixMs ?? NowMs;
+            node.Uid = uid ?? node.Uid;
+            node.Gid = gid ?? node.Gid;
             var existed = parent.Children.ContainsKey(FilePaths.Name(normalized));
             parent.Children[FilePaths.Name(normalized)] = node;
             if (kind == FileTargetKind.Container && type != 'd')
@@ -228,6 +230,50 @@ internal sealed partial class InMemoryDockerEngine
                 lock (_gate)
                 {
                     Record(Find(id), normalized, existed ? SiteFileChangeKind.Changed : SiteFileChangeKind.Added);
+                }
+            }
+        }
+        finally
+        {
+            _filesGate.Release();
+        }
+    }
+
+    /// <summary>Takes the shell and every tool out of a container, as a distroless image would be (T036 tests).</summary>
+    public void RemoveShell(string container)
+    {
+        lock (_gate)
+        {
+            Find(container).Shell = false;
+        }
+    }
+
+    /// <summary>
+    /// Mounts a volume (made when missing) or a server folder into a container, as its compose file
+    /// would (T036 tests and the DevHost). A mount at the same place is replaced.
+    /// </summary>
+    public void Mount(string container, ContainerMount mount)
+    {
+        ArgumentNullException.ThrowIfNull(mount);
+        _filesGate.Wait();
+        try
+        {
+            lock (_gate)
+            {
+                var found = Find(container);
+                found.Mounts = [.. found.Mounts.Where(m => m.Destination != mount.Destination), mount];
+                if (mount is { Type: "volume", Name: { } volume })
+                {
+                    if (_volumes.All(v => v.Name != volume))
+                    {
+                        _volumes.Add(new VolumeEntry(volume, NowMs, 0, found.Labels.GetValueOrDefault(ComposeProjectLabel), Anonymous: false));
+                    }
+
+                    if (_containerRoots.TryGetValue(found.Id, out var root))
+                    {
+                        var parent = InMemoryFileTree.Folder(root, Parent(mount.Destination), 0x1ED, 0, 0, NowMs);
+                        parent.Children[mount.Destination[(mount.Destination.LastIndexOf('/') + 1)..]] = VolumeRoot(volume);
+                    }
                 }
             }
         }

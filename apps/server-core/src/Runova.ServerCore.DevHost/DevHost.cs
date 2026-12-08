@@ -75,6 +75,7 @@ internal static class DevHost
         app.MapPost("/dev/ssh/sign-ins", SeedSshSignInAsync).AllowAnonymous();
         app.MapPost("/dev/sites/release", SeedSiteReleaseAsync).AllowAnonymous();
         app.MapPost("/dev/sites/files", PlantSiteFileAsync).AllowAnonymous();
+        app.MapPost("/dev/sites/malware", PlantMalwareSampleAsync).AllowAnonymous();
         await app.StartAsync();
         await EnsureDevOwnerAsync(app.Services);
         await app.WaitForShutdownAsync();
@@ -449,6 +450,54 @@ internal static class DevHost
         var finished = await jobs.WhenFinishedAsync(job.Id, http.RequestAborted);
         return Results.Ok(new DevSiteFileResponse(finished.State));
     }
+
+    /// <summary>
+    /// A defanged web shell in a site (T036), for the malware scan's e2e test: put together here so no
+    /// whole sample sits in the repository, it exits before anything else, and what it would run is
+    /// a request value nobody sends. Nothing is scanned; the test presses Scan now.
+    /// </summary>
+    private static async Task<IResult> PlantMalwareSampleAsync(DevMalwareRequest request, HttpContext http, SiteReleases sites, ReleaseManifests manifests, InMemoryDockerEngine engine)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        if (string.IsNullOrEmpty(request.SiteId) || (await sites.FindAsync(request.SiteId, http.RequestAborted)) is not { Release: { } release })
+        {
+            return Results.NotFound();
+        }
+
+        var content = System.Text.Encoding.UTF8.GetBytes(string.Concat("<?", "php exit; ", "@ev", "al(", "$_PO", "ST['runova-test']);", "\n"));
+        if (request.Where == "disk" && SiteFilePaths.TryParse(request.Path, out var names))
+        {
+            var file = Path.Combine(manifests.RevisionFolder(release.StackId, release.Number), names.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllBytesAsync(file, content, http.RequestAborted);
+            return Results.Ok(new DevMalwareResponse(names));
+        }
+
+        if (request.Where == "container" && FilePaths.TryNormalize(request.Path, out var path))
+        {
+            var container = (await engine.ListContainersAsync(http.RequestAborted))
+                .Select(c => c.Summary)
+                .FirstOrDefault(c => c.ComposeProject == release.App && c.ComposeService == release.Service);
+            if (container is null)
+            {
+                return Results.NotFound();
+            }
+
+            engine.PlantEntry(FileTargetKind.Container, container.Name, path, 'f', 0x1A4, content, uid: 33, gid: 33);
+            return Results.Ok(new DevMalwareResponse(path));
+        }
+
+        return Results.BadRequest();
+    }
+
+    /// <param name="Where">"disk" (a path in the release folder) or "container" (an absolute path in its container).</param>
+    internal sealed record DevMalwareRequest(string SiteId, string Path, string Where = "disk");
+
+    internal sealed record DevMalwareResponse(string Path);
 
     internal sealed record DevSiteReleaseRequest(string SiteId);
 

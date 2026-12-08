@@ -76,6 +76,8 @@ Admins can do more on each row:
 
 Some things are not covered: a release deployed before this feature has no list of its files, so the tab says **No manifest for this release** and checks only the containers until the next deploy. Volumes and folders mounted from the server are not checked. A website that points at an address rather than an app Runova deployed has nothing to compare with.
 
+To look inside the files for web shells and backdoors, including volumes and mounted folders, use the website's [Malware](deploy-malware-scan.md) tab.
+
 ## Safety
 
 Browsing a container or volume goes through the server core, never through folders on the host. Each path is kept inside the container or the volume, and file names never reach a shell. Every download and every change (upload, new folder, rename, delete, permissions) is written to the server's audit trail, which Admins can read in the **Security** section.
@@ -85,6 +87,7 @@ A volume is opened through a small helper container that the core starts for it,
 ## Related
 
 - [SSH files (SFTP)](ssh-files.md)
+- [Malware scan of a website](deploy-malware-scan.md)
 - [Deploy: containers and stacks](deploy-containers-stacks.md)
 - [Deploy: firewall and security](deploy-firewall-security.md)
 - [Deploy](deploy.md)

@@ -3,7 +3,7 @@
 /* tslint:disable */
 // @ts-nocheck
 import type { IStreamResult, Subject } from '@microsoft/signalr';
-import type { PingResponse, AccountInfo, StepUpRequest, StepUpResponse, DeviceInfo, SessionInfo, TotpSetup, RecoveryCodes, CreateEnrollmentCodeRequest, EnrollmentCodeInfo, UserInfo, CreateUserRequest, ResetUserPasswordRequest, AuditQuery, AuditPage, AuditVerificationInfo, SystemInfo, ServiceInfo, MetricsHistoryRequest, MetricsHistory, MetricsStreamRequest, MetricsSample, UpdatesInfo, JobQuery, JobPage, JobInfo, JobStreamItem, AlertQuery, AlertInfo, AlertStreamRequest, ManagedService, FirewallStatus, FirewallPreset, FirewallChangeSetQuery, FirewallChangeSetInfo, ExposureInventory, FirewallChangeRequest, FirewallChangePreview, DockerStatus, ContainerList, ContainerDetails, ContainerStatsRequest, ContainerStatsBatch, ContainerLogsRequest, ContainerLogBatch, ImageInfo, VolumeInfo, NetworkInfo, DockerDiskUsage, DockerEventsRequest, DockerEvent, ContainerSummary, ContainerLimitsRequest, ContainerRemoveRequest, ImagePullRequest, ImageRemoveRequest, ContainerNetworkRequest, ContainerEnvVariable, ConsoleRequest, ConsoleInput, ConsoleOutput, DockerPruneRequest, DockerPruneResult, DockerInstallRequest, FileTarget, FileSessionInfo, FilePathRequest, FileListing, FileEntry, FileRenameRequest, FileRemoveRequest, FileChmodRequest, NginxStatus, SiteInfo, StreamProxyInfo, CertificateInfo, SiteLogRequest, SiteLogBatch, SiteSettings, SiteSaveResult, StreamProxySettings, StreamProxySaveResult, NginxApplyResult, CertificateIssueRequest, CertificateUploadRequest, CertificateUploadResult, CertificateRemoveRequest, StackInfo, StackDetails, StackRevisionRef, StackRevisionFiles, CreateStackRequest, AcknowledgeStackRisksRequest, StackRevisionInfo, StackActionRequest, ReviseStackRequest, StackEnvEntry, StackDeployRequest, RegistryCredentialInfo, SaveRegistryCredentialRequest, ReleaseTokenInfo, SaveReleaseTokenRequest, ReleaseAccessCheck, AssistantModeInfo, ExecApprovalNonce, ExecRequest, ExecOutput, JournalRequest, JournalBatch, SiteSnippets, OriginLockStatus, OriginLockRequest, OriginLockPreview, OriginLockResult, OriginCertificateRequestInfo, OriginCertificateInstall, DnsCredentialInfo, DnsCredentialRequest, DnsCredentialSaveResult, CloudflareTunnelStatus, CloudflareTunnelSetup, CloudflareTunnelFirewallRequest, CloudflareTunnelPreview, CloudflareTunnelResult, TunnelSshRequest, CloudflareTunnelOffRequest, TunnelBreakGlassRequest, CloudflareMeshJoin, SecurityChecklistRequest, SecurityChecklist, SshHardeningRequest, SshHardeningPreview, SshHardeningChangeInfo, SshAttemptsInfo, SshBlockInfo, BlockSshAddressRequest, BlockSshAddressResult, SaveSshGuardSettingsRequest, SshGuardSaveResult, SshSignInsQuery, SshSignInsInfo, SaveSshSignInSettingsRequest, SshSignInSaveResult, SiteFilesInfo, SiteFilePreviewRequest, SiteFilePreview, ExpectSiteFilesRequest, ExpectSiteFilesResult, BackupRequest, BackupInfo, BackupSecretStatus, SetBackupSecretRequest, BackupDestinationInfo, SaveBackupDestinationRequest, BackupDestinationTest, BackupPlanInfo, SaveBackupPlanRequest, BackupPlanPreviewRequest, BackupPlanPreview, BackupRunInfo, RunBackupNowRequest, StoredBackupInfo, StartTelegramLoginRequest, TelegramLoginState, ContinueTelegramLoginRequest, BackupFetchInfo, PendingServerRestore, RunServerRestoreRequest, ServerRestoreStatus, DirectTlsStatus, DirectTlsRequest, CoreDomainStatus, CoreDomainRequest, ErrorReportingStatus, ErrorReportingRequest, ErrorReportingSaveResult, ErrorReportingTestResult, TelegramNotificationsStatus, TelegramNotificationsRequest, TelegramNotificationsSaveResult, TelegramNotificationsTestResult, TrafficStatus, TrafficReportRequest, TrafficReport, TrafficDimensionRequest, TrafficDimensionPage, TrafficLiveRequest, TrafficLive, TrafficSettings, TrafficSaveResult, AttackQuery, AttackSummary, AttackDetails, AttackSettings, AutoBlockSettings, BlockedAddressInfo, BlockAddressRequest, BlockAddressResult, TrapsInfo, TrapRequest, TrapCheck, TrapSaveResult, CoreUpdateRequest, CoreUpdateResult } from '../Runova.ServerCore.Contracts';
+import type { PingResponse, AccountInfo, StepUpRequest, StepUpResponse, DeviceInfo, SessionInfo, TotpSetup, RecoveryCodes, CreateEnrollmentCodeRequest, EnrollmentCodeInfo, UserInfo, CreateUserRequest, ResetUserPasswordRequest, AuditQuery, AuditPage, AuditVerificationInfo, SystemInfo, ServiceInfo, MetricsHistoryRequest, MetricsHistory, MetricsStreamRequest, MetricsSample, UpdatesInfo, JobQuery, JobPage, JobInfo, JobStreamItem, AlertQuery, AlertInfo, AlertStreamRequest, ManagedService, FirewallStatus, FirewallPreset, FirewallChangeSetQuery, FirewallChangeSetInfo, ExposureInventory, FirewallChangeRequest, FirewallChangePreview, DockerStatus, ContainerList, ContainerDetails, ContainerStatsRequest, ContainerStatsBatch, ContainerLogsRequest, ContainerLogBatch, ImageInfo, VolumeInfo, NetworkInfo, DockerDiskUsage, DockerEventsRequest, DockerEvent, ContainerSummary, ContainerLimitsRequest, ContainerRemoveRequest, ImagePullRequest, ImageRemoveRequest, ContainerNetworkRequest, ContainerEnvVariable, ConsoleRequest, ConsoleInput, ConsoleOutput, DockerPruneRequest, DockerPruneResult, DockerInstallRequest, FileTarget, FileSessionInfo, FilePathRequest, FileListing, FileEntry, FileRenameRequest, FileRemoveRequest, FileChmodRequest, NginxStatus, SiteInfo, StreamProxyInfo, CertificateInfo, SiteLogRequest, SiteLogBatch, SiteSettings, SiteSaveResult, StreamProxySettings, StreamProxySaveResult, NginxApplyResult, CertificateIssueRequest, CertificateUploadRequest, CertificateUploadResult, CertificateRemoveRequest, StackInfo, StackDetails, StackRevisionRef, StackRevisionFiles, CreateStackRequest, AcknowledgeStackRisksRequest, StackRevisionInfo, StackActionRequest, ReviseStackRequest, StackEnvEntry, StackDeployRequest, RegistryCredentialInfo, SaveRegistryCredentialRequest, ReleaseTokenInfo, SaveReleaseTokenRequest, ReleaseAccessCheck, AssistantModeInfo, ExecApprovalNonce, ExecRequest, ExecOutput, JournalRequest, JournalBatch, SiteSnippets, OriginLockStatus, OriginLockRequest, OriginLockPreview, OriginLockResult, OriginCertificateRequestInfo, OriginCertificateInstall, DnsCredentialInfo, DnsCredentialRequest, DnsCredentialSaveResult, CloudflareTunnelStatus, CloudflareTunnelSetup, CloudflareTunnelFirewallRequest, CloudflareTunnelPreview, CloudflareTunnelResult, TunnelSshRequest, CloudflareTunnelOffRequest, TunnelBreakGlassRequest, CloudflareMeshJoin, SecurityChecklistRequest, SecurityChecklist, SshHardeningRequest, SshHardeningPreview, SshHardeningChangeInfo, SshAttemptsInfo, SshBlockInfo, BlockSshAddressRequest, BlockSshAddressResult, SaveSshGuardSettingsRequest, SshGuardSaveResult, SshSignInsQuery, SshSignInsInfo, SaveSshSignInSettingsRequest, SshSignInSaveResult, SiteFilesInfo, SiteFilePreviewRequest, SiteFilePreview, ExpectSiteFilesRequest, ExpectSiteFilesResult, MalwareScanInfo, QuarantineMalwareRequest, MalwareActionResult, IgnoreMalwareRequest, BackupRequest, BackupInfo, BackupSecretStatus, SetBackupSecretRequest, BackupDestinationInfo, SaveBackupDestinationRequest, BackupDestinationTest, BackupPlanInfo, SaveBackupPlanRequest, BackupPlanPreviewRequest, BackupPlanPreview, BackupRunInfo, RunBackupNowRequest, StoredBackupInfo, StartTelegramLoginRequest, TelegramLoginState, ContinueTelegramLoginRequest, BackupFetchInfo, PendingServerRestore, RunServerRestoreRequest, ServerRestoreStatus, DirectTlsStatus, DirectTlsRequest, CoreDomainStatus, CoreDomainRequest, ErrorReportingStatus, ErrorReportingRequest, ErrorReportingSaveResult, ErrorReportingTestResult, TelegramNotificationsStatus, TelegramNotificationsRequest, TelegramNotificationsSaveResult, TelegramNotificationsTestResult, TrafficStatus, TrafficReportRequest, TrafficReport, TrafficDimensionRequest, TrafficDimensionPage, TrafficLiveRequest, TrafficLive, TrafficSettings, TrafficSaveResult, AttackQuery, AttackSummary, AttackDetails, AttackSettings, AutoBlockSettings, BlockedAddressInfo, BlockAddressRequest, BlockAddressResult, TrapsInfo, TrapRequest, TrapCheck, TrapSaveResult, CoreUpdateRequest, CoreUpdateResult } from '../Runova.ServerCore.Contracts';
 
 /**
 * Everything the app can ask the core over the WebSocket. The desktop's typed client is
@@ -937,6 +937,51 @@ export type ICoreHub = {
     * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.SiteFilesInfo>
     */
     removeSiteFileExpectation(siteId: string, expectationId: number): Promise<SiteFilesInfo>;
+    /**
+    * The last scan's findings, the files marked as not malware, the quarantine, and the scan running now.
+    * @param siteId Transpiled from string
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareScanInfo>
+    */
+    getMalwareScan(siteId: string): Promise<MalwareScanInfo>;
+    /**
+    * Scans the site's files now, as a job; the one running already when there is one. Operator.
+    * @param siteId Transpiled from string
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.JobInfo>
+    */
+    scanSiteForMalware(siteId: string): Promise<JobInfo>;
+    /**
+    * Moves the findings' files into quarantine. Admin.
+    * @param request Transpiled from Runova.ServerCore.Contracts.QuarantineMalwareRequest
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareActionResult>
+    */
+    quarantineMalware(request: QuarantineMalwareRequest): Promise<MalwareActionResult>;
+    /**
+    * Puts a quarantined file back where it was, with its owner and permissions. Admin.
+    * @param siteId Transpiled from string
+    * @param quarantineId Transpiled from long
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareActionResult>
+    */
+    restoreQuarantined(siteId: string, quarantineId: number): Promise<MalwareActionResult>;
+    /**
+    * Deletes a quarantined file for good. Owner, with a fresh step-up.
+    * @param siteId Transpiled from string
+    * @param quarantineId Transpiled from long
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareActionResult>
+    */
+    deleteQuarantined(siteId: string, quarantineId: number): Promise<MalwareActionResult>;
+    /**
+    * Marks a finding's file as not malware until its content changes, with the reason. Admin.
+    * @param request Transpiled from Runova.ServerCore.Contracts.IgnoreMalwareRequest
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareActionResult>
+    */
+    ignoreMalwareFinding(request: IgnoreMalwareRequest): Promise<MalwareActionResult>;
+    /**
+    * Lets a file marked as not malware show again. Admin.
+    * @param siteId Transpiled from string
+    * @param ignoreId Transpiled from long
+    * @returns Transpiled from System.Threading.Tasks.Task<Runova.ServerCore.Contracts.MalwareScanInfo>
+    */
+    removeMalwareIgnore(siteId: string, ignoreId: number): Promise<MalwareScanInfo>;
     /**
     * Encrypts the core's state with the passphrase into a file that waits an hour to be downloaded
     * (GET /api/v1/backups/{id}). The passphrase is not kept.

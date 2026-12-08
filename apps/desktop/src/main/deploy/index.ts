@@ -18,6 +18,7 @@ import { registerDeployDockerHandlers } from '../ipc/deployDocker';
 import { registerDeployErrorReportingHandlers } from '../ipc/deployErrorReporting';
 import { registerDeployFirewallHandlers } from '../ipc/deployFirewall';
 import { registerDeployHardeningHandlers } from '../ipc/deployHardening';
+import { registerDeployMalwareScanHandlers } from '../ipc/deployMalwareScan';
 import { registerDeploySecurityHandlers } from '../ipc/deploySecurity';
 import { registerDeployServerBackupsHandlers } from '../ipc/deployServerBackups';
 import { registerDeploySiteFilesHandlers } from '../ipc/deploySiteFiles';
@@ -73,6 +74,7 @@ import { DockerSubscriptions } from './live/dockerSubscriptions';
 import { DeploySubscriptions } from './live/subscriptions';
 import { liveDeployService, setLiveDeployServices } from './liveServices';
 import { JournalSubscriptions } from './logs/journal';
+import { DeployMalwareScan } from './malwareScan/service';
 import { registerRecaptchaIpc } from './recaptcha';
 import { createDeployRegistries, registerDeployRegistryIpc } from './registry';
 import type { DeployRegistries } from './registry/service';
@@ -387,6 +389,12 @@ export function registerDeployIpc(): void {
   registerDeploySiteFilesHandlers({
     ipc: ipcMain,
     files: new DeploySiteFiles({ links: service.links, roles: (id) => service.roles(id) }),
+    guard,
+  });
+  // The malware scan of a website and its quarantine (T036).
+  registerDeployMalwareScanHandlers({
+    ipc: ipcMain,
+    malware: new DeployMalwareScan({ links: service.links, roles: (id) => service.roles(id) }),
     guard,
   });
 

@@ -1,5 +1,6 @@
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Notifications;
+using Runova.ServerCore.Tests.MalwareScan;
 
 namespace Runova.ServerCore.Tests.FileIntegrity;
 
@@ -36,14 +37,14 @@ public sealed class FileCheckerTests
     public async Task A_new_script_on_disk_is_reported_and_raises_one_critical_alert()
     {
         await using var kit = await FileCheckKit.CreateAsync();
-        kit.Plant("files/uploads/cache.php", "<?php system($_GET['c']);");
+        kit.Plant("files/uploads/cache.php", MalwareSamples.CommandShell);
 
         await kit.CheckAsync();
         await kit.CheckAsync();
         var status = await kit.StatusAsync();
 
         var change = Assert.Single(status.Changes);
-        Assert.Equal(new SiteFileChangeInfo(SiteFileSource.Disk, SiteFileChangeKind.Added, "files/uploads/cache.php", Script: true, Size: 25, Mode: change.Mode), change);
+        Assert.Equal(new SiteFileChangeInfo(SiteFileSource.Disk, SiteFileChangeKind.Added, "files/uploads/cache.php", Script: true, Size: System.Text.Encoding.UTF8.GetByteCount(MalwareSamples.CommandShell), Mode: change.Mode), change);
         var alert = Assert.Single(await kit.AlertsAsync());
         Assert.Equal(AlertSeverity.Critical, alert.Severity);
         Assert.Equal("site:shop", alert.Resource);
@@ -106,7 +107,7 @@ public sealed class FileCheckerTests
     public async Task A_changed_script_is_red_but_raises_no_alert()
     {
         await using var kit = await FileCheckKit.CreateAsync();
-        kit.Plant("files/index.php", "<?php eval($_POST['x']);");
+        kit.Plant("files/index.php", MalwareSamples.EvalShell);
 
         await kit.CheckAsync();
         var change = Assert.Single((await kit.StatusAsync()).Changes);

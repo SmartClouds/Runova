@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Runova.ServerCore.FileIntegrity;
 using Runova.ServerCore.Stacks;
+using Runova.ServerCore.Tests.MalwareScan;
 
 namespace Runova.ServerCore.Tests.FileIntegrity;
 
@@ -111,7 +112,7 @@ public sealed class DiskScannerTests : IDisposable
         // New size, same time.
         Write("files/assets/app.css", "body{color:red}");
         // A new file.
-        Write("files/uploads/x.php", "<?php system($_GET['c']);");
+        Write("files/uploads/x.php", MalwareSamples.CommandShell);
 
         var now = Scan(_root, release);
 

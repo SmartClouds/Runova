@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2461,7 +2461,7 @@ export type PingResponse = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.JobKind */
-export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup" | "fileCheck";
+export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup" | "fileCheck" | "malwareScan";
 
 /** Transpiled from Runova.ServerCore.Contracts.JobState */
 export type JobState = "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
@@ -2533,6 +2533,168 @@ export type JobPage = {
     jobs: JobInfo[];
     /** Transpiled from long */
     nextBeforeCreatedAtUnixMs?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareSource */
+export type MalwareSource = "release" | "bindMount" | "volume" | "container";
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareSeverity */
+export type MalwareSeverity = "medium" | "high" | "critical";
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareFindingInfo */
+export type MalwareFindingInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareSource */
+    source: MalwareSource;
+    /** Transpiled from string */
+    location: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from string */
+    ruleId: string;
+    /** Transpiled from string */
+    ruleName: string;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareSeverity */
+    severity: MalwareSeverity;
+    /** Transpiled from string */
+    why: string;
+    /** Transpiled from int */
+    line: number;
+    /** Transpiled from string */
+    sha256: string;
+    /** Transpiled from long */
+    size: number;
+    /** Transpiled from string? */
+    snippet?: string;
+    /** Transpiled from int */
+    matchStart: number;
+    /** Transpiled from int */
+    matchLength: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareIgnoreInfo */
+export type MalwareIgnoreInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareSource */
+    source: MalwareSource;
+    /** Transpiled from string */
+    location: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from string */
+    sha256: string;
+    /** Transpiled from string */
+    reason: string;
+    /** Transpiled from string */
+    createdBy: string;
+    /** Transpiled from long */
+    createdAtUnixMs: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.QuarantinedFileInfo */
+export type QuarantinedFileInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareSource */
+    source: MalwareSource;
+    /** Transpiled from string */
+    location: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from string */
+    ruleName: string;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareSeverity */
+    severity: MalwareSeverity;
+    /** Transpiled from long */
+    size: number;
+    /** Transpiled from string */
+    sha256: string;
+    /** Transpiled from int */
+    mode: number;
+    /** Transpiled from int */
+    uid: number;
+    /** Transpiled from int */
+    gid: number;
+    /** Transpiled from string */
+    quarantinedBy: string;
+    /** Transpiled from long */
+    quarantinedAtUnixMs: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareScanProgress */
+export type MalwareScanProgress = {
+    /** Transpiled from int */
+    checked: number;
+    /** Transpiled from int */
+    skipped: number;
+    /** Transpiled from string */
+    folder: string;
+    /** Transpiled from int */
+    secondsLeft?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareScanInfo */
+export type MalwareScanInfo = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from bool */
+    scannable: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareFindingInfo[] */
+    findings: MalwareFindingInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareIgnoreInfo[] */
+    ignored: MalwareIgnoreInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.QuarantinedFileInfo[] */
+    quarantined: QuarantinedFileInfo[];
+    /** Transpiled from long */
+    startedAtUnixMs?: number;
+    /** Transpiled from long */
+    finishedAtUnixMs?: number;
+    /** Transpiled from int */
+    filesChecked: number;
+    /** Transpiled from int */
+    skippedBinary: number;
+    /** Transpiled from int */
+    skippedTooBig: number;
+    /** Transpiled from string[]? */
+    notes?: string[];
+    /** Transpiled from bool */
+    cancelled: boolean;
+    /** Transpiled from string? */
+    problem?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareScanProgress? */
+    running?: MalwareScanProgress;
+    /** Transpiled from System.Guid */
+    runningJobId?: string;
+    /** Transpiled from bool */
+    clamAv: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.QuarantineMalwareRequest */
+export type QuarantineMalwareRequest = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from long[] */
+    findingIds: number[];
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.IgnoreMalwareRequest */
+export type IgnoreMalwareRequest = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from long */
+    findingId: number;
+    /** Transpiled from string */
+    reason: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.MalwareActionResult */
+export type MalwareActionResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.MalwareScanInfo? */
+    scan?: MalwareScanInfo;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.TelegramNotificationsStatus */

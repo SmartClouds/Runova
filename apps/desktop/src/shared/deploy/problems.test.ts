@@ -237,6 +237,23 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists malware found on a website as an attack on it (T036)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'malwareFound',
+          resource: 'site:shop',
+          severity: 'critical',
+          message: 'The malware scan of shop found a shell',
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'critical', 'The malware scan found suspicious code on shop'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

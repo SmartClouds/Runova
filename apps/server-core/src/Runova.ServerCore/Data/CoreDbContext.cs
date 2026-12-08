@@ -114,6 +114,15 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<FileExpectationRecord> FileExpectations => Set<FileExpectationRecord>();
 
+    // Malware scan (T036).
+    public DbSet<MalwareScanRecord> MalwareScans => Set<MalwareScanRecord>();
+
+    public DbSet<MalwareFindingRecord> MalwareFindings => Set<MalwareFindingRecord>();
+
+    public DbSet<MalwareIgnoreRecord> MalwareIgnores => Set<MalwareIgnoreRecord>();
+
+    public DbSet<QuarantinedFileRecord> QuarantinedFiles => Set<QuarantinedFileRecord>();
+
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
@@ -220,6 +229,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         FileIntegrityModel.Configure(builder);
         BlockHistoryModel.Configure(builder);
         TrapModel.Configure(builder);
+        MalwareScanModel.Configure(builder);
     }
 }
 

@@ -15,7 +15,8 @@ export type SiteTab =
   | 'advanced'
   | 'logs'
   | 'traffic'
-  | 'files';
+  | 'files'
+  | 'malware';
 
 /** Every tab, for a link that names one (`&tab=files`). */
 export const SITE_TABS: readonly SiteTab[] = [
@@ -28,6 +29,7 @@ export const SITE_TABS: readonly SiteTab[] = [
   'logs',
   'traffic',
   'files',
+  'malware',
 ];
 
 export function isSiteTab(value: string | null): value is SiteTab {

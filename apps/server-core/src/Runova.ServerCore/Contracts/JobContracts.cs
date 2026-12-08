@@ -27,6 +27,9 @@ public enum JobKind
 
     /// <summary>A website's files compared with its release (T032), or every website's on the hourly round.</summary>
     FileCheck,
+
+    /// <summary>A website's files scanned for malware (T036), or every website's on the nightly round.</summary>
+    MalwareScan,
 }
 
 [TranspilationSource]

@@ -107,7 +107,7 @@ public sealed class MediaUploadTests(PostgresFixture postgres) : IAsyncLifetime
         var editor = await EditorAsync();
         var bytes = @case switch
         {
-            "disguised" => await FixtureAsync("disguised.png"),
+            "disguised" => Disguised(),
             "gif" => _gif,
             "svg" => Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"),
             _ => Png(40, 20)[..40],
@@ -222,6 +222,12 @@ public sealed class MediaUploadTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<ApiClient> EditorAsync() =>
         await TestUsers.SignedInClientAsync(_factory, await TestUsers.CreateAsync(_factory.Services, Roles.Editor));
+
+    /// <summary>
+    /// A PHP script with a .png name, as an attacker would upload one. It is put together here, and
+    /// does nothing if run, so the repository holds no file a malware scanner would flag (T036).
+    /// </summary>
+    private static byte[] Disguised() => Encoding.UTF8.GetBytes(string.Concat("<?", "php ", "exit; ?>\n<script>alert(1)</script>\n"));
 
     private static Task<byte[]> FixtureAsync(string name) =>
         File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", name), TestContext.Current.CancellationToken);

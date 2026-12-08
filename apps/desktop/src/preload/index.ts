@@ -598,6 +598,7 @@ import { createDeployDocker } from './deployDocker';
 import { createDeployErrorReporting } from './deployErrorReporting';
 import { createDeployFiles } from './deployFiles';
 import { createDeployHardening } from './deployHardening';
+import { createDeployMalwareScan } from './deployMalwareScan';
 import { createDeployRegistry } from './deployRegistry';
 import { createDeployServerBackups } from './deployServerBackups';
 import { createDeploySiteFiles } from './deploySiteFiles';
@@ -2135,6 +2136,8 @@ const deployTraffic = createDeployTraffic(subscribe);
 const deploySshGuard = createDeploySshGuard();
 /** Files changed on a website since its release (T032). */
 const deploySiteFiles = createDeploySiteFiles();
+/** The malware scan of a website and its quarantine (T036). */
+const deployMalwareScan = createDeployMalwareScan();
 
 /** The Security center (E15): the checklist, its SSH fixes, backups and restores. */
 const deployHardening = createDeployHardening(subscribe);
@@ -3397,6 +3400,7 @@ const runovaApi = {
   deployTraffic,
   deploySshGuard,
   deploySiteFiles,
+  deployMalwareScan,
   deployAssistant,
   deployLogs,
   deploySites,

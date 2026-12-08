@@ -189,7 +189,7 @@ internal sealed partial class InMemoryDockerEngine
         public Kind Kind => kind;
 
         /// <summary>False for a distroless image: an exec finds no sh, stat or anything else.</summary>
-        public bool Shell { get; init; } = true;
+        public bool Shell { get; set; } = true;
 
         /// <summary>The image's USER, or null for root.</summary>
         public string? User { get; init; }
@@ -210,7 +210,7 @@ internal sealed partial class InMemoryDockerEngine
 
         public IReadOnlyList<KeyValuePair<string, string>> Environment { get; init; } = [];
 
-        public IReadOnlyList<ContainerMount> Mounts { get; init; } = [];
+        public IReadOnlyList<ContainerMount> Mounts { get; set; } = [];
 
         public IReadOnlyList<string> Command { get; init; } = [];
 

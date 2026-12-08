@@ -61,6 +61,35 @@ internal static class SiteFilePaths
         return Path.GetFullPath(current).StartsWith(Path.TrimEndingDirectorySeparator(full) + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? current : null;
     }
 
+    /// <summary>
+    /// The full path of the folder a file would go in, inside the root, or null: a bad path, a
+    /// missing folder, or a link anywhere on the way (T036, to put a quarantined file back).
+    /// </summary>
+    public static string? ResolveParent(string root, string path)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        if (!TryParse(path, out var parsed) || IsLink(root) || !Directory.Exists(root))
+        {
+            return null;
+        }
+
+        var full = Path.GetFullPath(root);
+        var current = full;
+        var names = parsed.Split('/');
+        for (var i = 0; i < names.Length - 1; i++)
+        {
+            current = Path.Combine(current, names[i]);
+            if (IsLink(current) || !Directory.Exists(current))
+            {
+                return null;
+            }
+        }
+
+        var inside = Path.TrimEndingDirectorySeparator(full) + Path.DirectorySeparatorChar;
+        var parent = Path.GetFullPath(current);
+        return parent == full || parent.StartsWith(inside, StringComparison.Ordinal) ? current : null;
+    }
+
     private static bool IsLink(string path)
     {
         try

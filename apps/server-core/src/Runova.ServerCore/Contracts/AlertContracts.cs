@@ -68,6 +68,13 @@ public enum AlertKind
     /// Raised on the first request; the resource is <c>site:&lt;id&gt;</c>.
     /// </summary>
     WebTrap,
+
+    /// <summary>
+    /// A malware scan found code that looks like a web shell or a backdoor in a website's files
+    /// (T036). Always Critical. Raised again only for a file it did not name before, resolved by a
+    /// scan that finds none. The resource is <c>site:&lt;id&gt;</c>.
+    /// </summary>
+    MalwareFound,
 }
 
 [TranspilationSource]

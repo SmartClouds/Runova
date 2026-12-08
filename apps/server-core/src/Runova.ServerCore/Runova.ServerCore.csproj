@@ -92,6 +92,11 @@
     <EmbeddedResource Include="Security\RecoveryPhrase\english.txt" LogicalName="Runova.ServerCore.RecoveryPhraseWords" />
   </ItemGroup>
 
+  <!-- The malware scan's rules (T036): patterns and plain-language explanations, compiled at start. -->
+  <ItemGroup>
+    <EmbeddedResource Include="MalwareScan\malware-rules.json" LogicalName="Runova.ServerCore.MalwareRules" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Runova.ServerCore.Tests" />
     <InternalsVisibleTo Include="Runova.ServerCore.SystemTests" />

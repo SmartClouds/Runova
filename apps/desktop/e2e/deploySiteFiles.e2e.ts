@@ -16,6 +16,8 @@ test.skip(!dotnetAvailable(), 'needs the .NET SDK to build the server core DevHo
 const SHOP = 'shop.example.com';
 const SHOP_ID = 'shop-example-com';
 const PLANTED = 'files/wp-content/uploads/2026/12/cache.php';
+// A new script is enough for the file check; it holds no shell, so no malware scanner flags this file (T036).
+const PLANTED_CONTENT = "<?php echo 'planted';";
 
 let devHost: DevHost | undefined;
 let launched: LaunchedApp | undefined;
@@ -62,7 +64,7 @@ test('a script planted in a release raises the alert, shows in the Files tab and
   await devPost(devHost.port, '/dev/sites/files', {
     siteId: SHOP_ID,
     path: PLANTED,
-    content: "<?php system($_GET['c']);",
+    content: PLANTED_CONTENT,
     where: 'disk',
   });
 
@@ -90,7 +92,7 @@ test('a script planted in a release raises the alert, shows in the Files tab and
   // It shows as text, read-only.
   await row.getByRole('button', { name: `Show ${PLANTED}` }).click();
   const preview = page.getByRole('dialog', { name: PLANTED });
-  await expect(preview.getByText("<?php system($_GET['c']);")).toBeVisible({ timeout: 30_000 });
+  await expect(preview.getByText(PLANTED_CONTENT)).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
 

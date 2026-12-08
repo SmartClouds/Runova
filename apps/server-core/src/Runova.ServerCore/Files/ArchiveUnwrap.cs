@@ -32,7 +32,8 @@ internal static class ArchiveUnwrap
         };
     }
 
-    private sealed class EntryBody(TarStreamReader reader) : Stream
+    /// <summary>The current entry's contents of a tar being read, as a stream that ends with the entry.</summary>
+    internal sealed class EntryBody(TarStreamReader reader) : Stream
     {
         public override bool CanRead => true;
 

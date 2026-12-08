@@ -289,6 +289,18 @@ describe('DeployAlertWatcher', () => {
     expect(phoneItemId('srv-1', { kind: 'filesChanged', resource: 'site:shop' })).toBe('srv-1');
   });
 
+  it("names malware found on a website and opens that site's Malware tab (T036)", async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise('malwareFound', 'site:shop', 'critical', 'The malware scan of shop found a shell.');
+
+    await watcher.sync();
+    await settle();
+
+    const entry = inbox.find((item) => item.title.startsWith('Malware found'));
+    expect(entry?.title).toBe('Malware found on shop (Production)');
+    expect(entry?.route).toBe('/deploy?server=srv-1&view=websites&site=shop&tab=malware');
+  });
+
   it("tells the phone which site an attack is on, so it opens that site's attacks (E111)", () => {
     const alert = (kind: string, resource: string) => ({ kind, resource }) as never;
     const server = '6f1c2a4e-9b7d-4c3e-8a2f-0d5e7b9c1a3f';

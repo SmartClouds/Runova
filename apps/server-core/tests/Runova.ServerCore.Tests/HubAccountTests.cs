@@ -398,7 +398,9 @@ public sealed class HubAccountTests
         string[] sshGuard = ["GetSshAttempts", "ListSshBlocks", "ListSshSignIns"];
         // Files changed on a website since its release (T032): the last check, read from the database.
         string[] siteFiles = ["GetSiteFiles"];
-        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles];
+        // The malware scan of a website (T036): its findings and quarantine, read from the database.
+        string[] malware = ["GetMalwareScan"];
+        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles, .. malware];
         Assert.Equal(account.Concat(reads).Concat(firewallReads).Order(StringComparer.Ordinal), open.Order(StringComparer.Ordinal));
     }
 

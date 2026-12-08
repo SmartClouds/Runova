@@ -359,6 +359,8 @@ export const queryKeys = {
   /** Files changed on a website since its release (T032). */
   deploySiteFiles: (serverId: string, siteId: string) =>
     ['deploy', 'siteFiles', serverId, siteId] as const,
+  deployMalwareScan: (serverId: string, siteId: string) =>
+    ['deploy', 'malwareScan', serverId, siteId] as const,
   /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,

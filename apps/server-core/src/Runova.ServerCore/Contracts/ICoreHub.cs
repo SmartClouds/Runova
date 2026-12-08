@@ -553,6 +553,31 @@ public interface ICoreHub
     /// <summary>Lets an expected path show again. Admin.</summary>
     Task<SiteFilesInfo> RemoveSiteFileExpectation(string siteId, long expectationId);
 
+    // Malware scan (T036). Every role reads a site's findings (snippets only for Admins); Operators
+    // start a scan; Admins quarantine, restore and mark files as not malware; deleting a file in
+    // quarantine for good is an Owner's, with a fresh step-up.
+
+    /// <summary>The last scan's findings, the files marked as not malware, the quarantine, and the scan running now.</summary>
+    Task<MalwareScanInfo> GetMalwareScan(string siteId);
+
+    /// <summary>Scans the site's files now, as a job; the one running already when there is one. Operator.</summary>
+    Task<JobInfo> ScanSiteForMalware(string siteId);
+
+    /// <summary>Moves the findings' files into quarantine. Admin.</summary>
+    Task<MalwareActionResult> QuarantineMalware(QuarantineMalwareRequest request);
+
+    /// <summary>Puts a quarantined file back where it was, with its owner and permissions. Admin.</summary>
+    Task<MalwareActionResult> RestoreQuarantined(string siteId, long quarantineId);
+
+    /// <summary>Deletes a quarantined file for good. Owner, with a fresh step-up.</summary>
+    Task<MalwareActionResult> DeleteQuarantined(string siteId, long quarantineId);
+
+    /// <summary>Marks a finding's file as not malware until its content changes, with the reason. Admin.</summary>
+    Task<MalwareActionResult> IgnoreMalwareFinding(IgnoreMalwareRequest request);
+
+    /// <summary>Lets a file marked as not malware show again. Admin.</summary>
+    Task<MalwareScanInfo> RemoveMalwareIgnore(string siteId, long ignoreId);
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

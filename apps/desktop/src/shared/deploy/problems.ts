@@ -159,6 +159,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return 'Someone is guessing SSH passwords';
     case 'filesChanged':
       return `New scripts appeared on ${site}`;
+    case 'malwareFound':
+      return `The malware scan found suspicious code on ${site}`;
     case 'sshSignIn':
       return 'Someone signed in over SSH from a new place';
     default:

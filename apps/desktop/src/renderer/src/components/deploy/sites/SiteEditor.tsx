@@ -22,6 +22,7 @@ import { TrafficPanel } from '../traffic/TrafficPanel';
 import { DomainsTab } from './DomainsTab';
 import { SiteFilesTab } from './files/SiteFilesTab';
 import { LogsTab } from './LogsTab';
+import { SiteMalwareTab } from './malware/SiteMalwareTab';
 import { PerformanceTab } from './PerformanceTab';
 import { ProxyTab } from './ProxyTab';
 import { SecurityTab } from './SecurityTab';
@@ -56,10 +57,11 @@ const TABS: ReadonlyArray<{ value: SiteTab; label: string }> = [
   { value: 'logs', label: 'Logs' },
   { value: 'traffic', label: 'Traffic' },
   { value: 'files', label: 'Files' },
+  { value: 'malware', label: 'Malware' },
 ];
 
 /** Tabs that read what a saved site did, so a new one has nothing to show there. */
-const SAVED_ONLY: ReadonlySet<SiteTab> = new Set(['logs', 'traffic', 'files']);
+const SAVED_ONLY: ReadonlySet<SiteTab> = new Set(['logs', 'traffic', 'files', 'malware']);
 
 export function SiteEditor({
   server,
@@ -279,6 +281,11 @@ export function SiteEditor({
           {site && (
             <TabsContent value="files" className="mt-0">
               <SiteFilesTab server={server} siteId={site.settings.id} />
+            </TabsContent>
+          )}
+          {site && (
+            <TabsContent value="malware" className="mt-0">
+              <SiteMalwareTab server={server} siteId={site.settings.id} />
             </TabsContent>
           )}
         </div>

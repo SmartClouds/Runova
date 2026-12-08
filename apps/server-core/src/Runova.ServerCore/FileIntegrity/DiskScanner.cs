@@ -21,17 +21,10 @@ internal static class DiskScanner
 {
     public const int DefaultMaxEntries = 200_000;
 
-    private static readonly string[] _skippedAtTop = [LoopbackOverride.FileName, StackOperations.ReleaseDownloadFileName];
+    /// <summary>The core's own files at the top of a release folder, never part of the app.</summary>
+    public static readonly IReadOnlyCollection<string> SkippedAtTop = [LoopbackOverride.FileName, StackOperations.ReleaseDownloadFileName];
 
     private static readonly string _emptySha = Convert.ToHexStringLower(SHA256.HashData([]));
-
-    private static readonly EnumerationOptions _oneLevel = new()
-    {
-        RecurseSubdirectories = false,
-        IgnoreInaccessible = true,
-        AttributesToSkip = 0,
-        ReturnSpecialDirectories = false,
-    };
 
     /// <param name="progress">Told the number of files done after each one.</param>
     public static ScanResult Scan(
@@ -50,45 +43,29 @@ internal static class DiskScanner
 
         var entries = new List<ManifestEntry>();
         var hashed = 0;
-        var pending = new Stack<(DirectoryInfo Folder, string Prefix)>();
-        pending.Push((top, string.Empty));
-        while (pending.TryPop(out var item))
+        foreach (var (path, info) in FolderWalker.Walk(top, SkippedAtTop, cancellationToken))
         {
-            foreach (var info in item.Folder.EnumerateFileSystemInfos("*", _oneLevel))
+            if (info.LinkTarget is { } target)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (item.Prefix.Length == 0 && _skippedAtTop.Contains(info.Name, StringComparer.Ordinal))
+                Add(entries, new ManifestEntry(path, ManifestEntryKind.Link, 0, null, null, Mtime(info), target), maxEntries);
+            }
+            else if (info is FileInfo file)
+            {
+                var size = file.Length;
+                var mtime = Mtime(file);
+                string sha;
+                if (known is not null && known.TryGetValue(path, out var before) && before is { Kind: ManifestEntryKind.File, Sha256: not null } && before.Size == size && before.MtimeMs == mtime)
                 {
-                    continue;
+                    sha = before.Sha256;
+                }
+                else
+                {
+                    sha = size == 0 ? _emptySha : Hash(file.FullName, cancellationToken);
+                    hashed++;
                 }
 
-                var path = item.Prefix + info.Name;
-                if (info.LinkTarget is { } target)
-                {
-                    Add(entries, new ManifestEntry(path, ManifestEntryKind.Link, 0, null, null, Mtime(info), target), maxEntries);
-                }
-                else if (info is DirectoryInfo folder)
-                {
-                    pending.Push((folder, path + "/"));
-                }
-                else if (info is FileInfo file)
-                {
-                    var size = file.Length;
-                    var mtime = Mtime(file);
-                    string sha;
-                    if (known is not null && known.TryGetValue(path, out var before) && before is { Kind: ManifestEntryKind.File, Sha256: not null } && before.Size == size && before.MtimeMs == mtime)
-                    {
-                        sha = before.Sha256;
-                    }
-                    else
-                    {
-                        sha = size == 0 ? _emptySha : Hash(file.FullName, cancellationToken);
-                        hashed++;
-                    }
-
-                    Add(entries, new ManifestEntry(path, ManifestEntryKind.File, size, sha, FileModes.Of(file.FullName), mtime), maxEntries);
-                    progress?.Invoke(entries.Count);
-                }
+                Add(entries, new ManifestEntry(path, ManifestEntryKind.File, size, sha, FileModes.Of(file.FullName), mtime), maxEntries);
+                progress?.Invoke(entries.Count);
             }
         }
 
@@ -122,6 +99,51 @@ internal static class DiskScanner
     }
 
     private static long Mtime(FileSystemInfo info) => new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+}
+
+/// <summary>
+/// Walks a folder one level at a time (T032, T036): every file and link under it with its path
+/// relative to the root, '/' between names. A link is reported and never followed, into a folder
+/// or to a file, so the walk cannot leave the root. Names in skippedAtTop are left out at the top.
+/// </summary>
+internal static class FolderWalker
+{
+    private static readonly EnumerationOptions _oneLevel = new()
+    {
+        RecurseSubdirectories = false,
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0,
+        ReturnSpecialDirectories = false,
+    };
+
+    public static IEnumerable<(string Path, FileSystemInfo Info)> Walk(DirectoryInfo top, IReadOnlyCollection<string> skippedAtTop, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(top);
+        ArgumentNullException.ThrowIfNull(skippedAtTop);
+        var pending = new Stack<(DirectoryInfo Folder, string Prefix)>();
+        pending.Push((top, string.Empty));
+        while (pending.TryPop(out var item))
+        {
+            foreach (var info in item.Folder.EnumerateFileSystemInfos("*", _oneLevel))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (item.Prefix.Length == 0 && skippedAtTop.Contains(info.Name, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                var path = item.Prefix + info.Name;
+                if (info.LinkTarget is null && info is DirectoryInfo folder)
+                {
+                    pending.Push((folder, path + "/"));
+                }
+                else
+                {
+                    yield return (path, info);
+                }
+            }
+        }
+    }
 }
 
 /// <summary>Permission bits of a file, where the platform has them (not on Windows). A link's own mode is not read.</summary>

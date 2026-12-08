@@ -20,6 +20,11 @@ internal sealed class CoreDirectories(string dataDirectory)
 
     public string EnsureStacks() => EnsurePrivate(Stacks);
 
+    /// <summary>Files the malware scan took out of a site (T036), one tar each, root only.</summary>
+    public string Quarantine => Path.Combine(Data, "quarantine");
+
+    public string EnsureQuarantine() => EnsurePrivate(Quarantine);
+
     private static string EnsurePrivate(string path)
     {
         if (OperatingSystem.IsWindows())

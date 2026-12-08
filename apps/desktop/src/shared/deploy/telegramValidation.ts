@@ -124,6 +124,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'Files changed on a website',
     hint: 'A new script appeared in a website since its release. The website may be compromised.',
   },
+  {
+    value: 'malwareFound',
+    label: 'Malware found on a website',
+    hint: 'The malware scan found code that looks like a web shell or a backdoor in a website.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));
