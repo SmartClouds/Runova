@@ -136,7 +136,7 @@ function stackProblems(stacks: readonly StackInfo[]): Problem[] {
 
 /**
  * What an attack is called: one on a website (E110) by its site, SSH password guessing (T031) by
- * itself, and a new script on a website (T032) by its site; null for any other alert.
+ * itself, a new script on a website (T032) and a trap path hit (T035) by its site; null for any other alert.
  */
 function attackTitle(alert: AlertInfo): string | null {
   const site = alert.resource.startsWith('site:') ? alert.resource.slice(5) : alert.resource;
@@ -153,6 +153,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return `Someone is looking for web shells on ${site}`;
     case 'webShellAnswered':
       return `A web shell may be installed on ${site}`;
+    case 'webTrap':
+      return `Someone asked ${site} for a trap path`;
     case 'sshBruteForce':
       return 'Someone is guessing SSH passwords';
     case 'filesChanged':

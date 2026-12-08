@@ -21,7 +21,8 @@ internal sealed record TrafficOptions(bool RunInBackground = true, long TickBudg
 /// Reads every site's access log as nginx writes it (E109, E110), while statistics or detection is
 /// on, and not at all otherwise. Every five seconds it reads what each log gained since its offset,
 /// in chunks, under a budget a tick that spreads a backlog over several ticks. Lines go to the
-/// aggregator (statistics), the detectors (attacks) and the live view. A line still being written
+/// aggregator (statistics), the detectors (attacks), the live view and the count of real visitors
+/// per path that trap paths are checked against (T035). A line still being written
 /// waits for its end. A log that shrank or whose first bytes changed was rotated: the old file is
 /// finished from <c>.1</c> when its first bytes are the ones the cursor knew, then the new one is read
 /// from its start. Once a minute the counts and the offsets they were read up to are written in one
@@ -38,6 +39,7 @@ internal sealed partial class TrafficTailer(
     AttackMonitor attacks,
     AddressBlocks blocks,
     TrafficLiveView live,
+    SiteTraps traps,
     OsInfo os,
     TimeProvider time,
     TrafficOptions options,
@@ -58,6 +60,7 @@ internal sealed partial class TrafficTailer(
     private readonly UserAgentClassifier _agents = new();
     private readonly Dictionary<string, Cursor> _cursors = new(StringComparer.Ordinal);
     private readonly List<AttackHit> _hits = [];
+    private readonly RealPathCounter _paths = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private TrafficConfig _config = manager.Current;
     private TrafficAggregator? _aggregator;
@@ -262,6 +265,10 @@ internal sealed partial class TrafficTailer(
             _detector = new AttackDetector(_config.Attacks.Thresholds, allowlist);
             _detectorVersion = _config.Version;
         }
+
+        // Traps change without a new detector, so its windows are kept (T035).
+        await traps.EnsureLoadedAsync(cancellationToken);
+        _detector.Traps = traps.Current;
 
         var now = time.GetUtcNow();
         if (_sitesVersion != _config.Version || now - _sitesAt >= SitesEvery)
@@ -493,6 +500,7 @@ internal sealed partial class TrafficTailer(
             visitors.Hash(line.RemoteAddress, line.UserAgent),
             line.UserAgent.IndexOf("${"u8) >= 0);
         cursor.LastLineAt = request.AtUnixMs;
+        _paths.Add(request);
         if (_config.Statistics.Enabled)
         {
             _aggregator!.Add(request);
@@ -513,6 +521,7 @@ internal sealed partial class TrafficTailer(
         try
         {
             var delta = _aggregator?.TakeDelta(now.ToUnixTimeMilliseconds()) ?? new TrafficDelta();
+            delta.Paths.AddRange(_paths.Take());
             var cursors = _cursors.Where(c => c.Value.Dirty)
                 .Select(c => new TrafficCursorState(c.Key, c.Value.Offset, c.Value.Fingerprint, c.Value.FingerprintLength, c.Value.LastLineAt))
                 .ToList();

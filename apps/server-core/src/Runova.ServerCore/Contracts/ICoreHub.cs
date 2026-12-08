@@ -721,6 +721,21 @@ public interface ICoreHub
     /// <summary>Lets the address back and forgives its earlier blocks, so its next one is the first again (T034). Admin.</summary>
     Task ForgiveAddress(long blockId);
 
+    /// <summary>A site's trap paths, what they caught and the suggested ones it lacks (T035).</summary>
+    Task<TrapsInfo> ListTraps(string siteId);
+
+    /// <summary>Whether a path can be a trap on a site, with the real visitors it had over the last 7 days (T035).</summary>
+    Task<TrapCheck> CheckTrap(TrapRequest request);
+
+    /// <summary>Sets a trap path, unless real visitors use it (T035). Admin.</summary>
+    Task<TrapSaveResult> AddTrap(TrapRequest request);
+
+    /// <summary>Sets the suggested traps for the site's kind that real visitors do not use (T035). Admin.</summary>
+    Task<TrapSaveResult> AddSuggestedTraps(string siteId);
+
+    /// <summary>Takes a trap path off a site (T035). Admin.</summary>
+    Task<TrapSaveResult> RemoveTrap(string siteId, long trapId);
+
     // Updating the core itself, without SSH. Owner, with a step-up: the release runs as root.
 
     /// <summary>

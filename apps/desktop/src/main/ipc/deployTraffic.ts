@@ -17,6 +17,9 @@ import type {
   DeployTrafficLiveWatchInput,
   DeployTrafficReportInput,
   DeployTrafficSettingsInput,
+  DeployTrapInput,
+  DeployTrapRemoveInput,
+  DeployTrapsInput,
   DeployUnblockInput,
 } from '../../shared/deployTrafficTypes';
 import { IPC } from '../../shared/ipcChannels';
@@ -51,6 +54,11 @@ export interface DeployTrafficHandlerDeps {
     | 'block'
     | 'unblock'
     | 'forgive'
+    | 'traps'
+    | 'checkTrap'
+    | 'addTrap'
+    | 'addSuggestedTraps'
+    | 'removeTrap'
   >;
   live: Pick<TrafficLiveSubscriptions, 'watch' | 'unwatch'>;
   geolocation: Pick<CloudflareGeolocation, 'status' | 'turnOn'>;
@@ -68,6 +76,8 @@ const BIG = 1_000_000_000;
 const MAX_SITES = 500;
 const MAX_ALLOWLIST = 1000;
 const MAX_NETWORK = 64;
+/** What the trap dialog may send as typed: well past the core's 200, so its own message shows. */
+const MAX_TRAP_TEXT = 1000;
 const MAX_SEARCH = 200;
 const MAX_REASON = 200;
 const MAX_TIME_ZONE = 64;
@@ -95,6 +105,7 @@ const ATTACK_KINDS = [
   'flood',
   'injection',
   'shell',
+  'trap',
 ] as const satisfies readonly AttackKind[];
 const THRESHOLD_KEYS = [
   'scanProbes',
@@ -288,6 +299,27 @@ function unblockInput(value: unknown): DeployUnblockInput {
   };
 }
 
+/** A site's traps (T035). */
+function trapsInput(value: unknown): DeployTrapsInput {
+  const input = object(value, "a site's traps");
+  return { serverId: serverId(input.serverId), siteId: siteId(input.siteId) };
+}
+
+/** The path is checked for its shape by the service and the core; here only for its size. */
+function trapInput(value: unknown): DeployTrapInput {
+  const input = object(value, 'a trap path');
+  return {
+    ...trapsInput(input),
+    path: bounded(input.path, MAX_TRAP_TEXT, 'trap path', true),
+    prefix: flag(input.prefix, 'whether the trap takes everything under the path'),
+  };
+}
+
+function trapRemoveInput(value: unknown): DeployTrapRemoveInput {
+  const input = object(value, 'a trap to remove');
+  return { ...trapsInput(input), trapId: count(input.trapId, 'trap', 1, Number.MAX_SAFE_INTEGER) };
+}
+
 function liveInput(value: unknown): DeployTrafficLiveWatchInput {
   const input = object(value, 'a live view');
   return { serverId: serverId(input.serverId), siteId: maybeSite(input.siteId) };
@@ -339,6 +371,15 @@ export function registerDeployTrafficHandlers(deps: DeployTrafficHandlerDeps): v
   handle(IPC.deployTraffic.block, (_owner, value) => traffic.block(blockInput(value)));
   handle(IPC.deployTraffic.unblock, (_owner, value) => traffic.unblock(unblockInput(value)));
   handle(IPC.deployTraffic.forgive, (_owner, value) => traffic.forgive(unblockInput(value)));
+  handle(IPC.deployTraffic.traps, (_owner, value) => traffic.traps(trapsInput(value)));
+  handle(IPC.deployTraffic.checkTrap, (_owner, value) => traffic.checkTrap(trapInput(value)));
+  handle(IPC.deployTraffic.addTrap, (_owner, value) => traffic.addTrap(trapInput(value)));
+  handle(IPC.deployTraffic.addSuggestedTraps, (_owner, value) =>
+    traffic.addSuggestedTraps(trapsInput(value)),
+  );
+  handle(IPC.deployTraffic.removeTrap, (_owner, value) =>
+    traffic.removeTrap(trapRemoveInput(value)),
+  );
   handle(IPC.deployTraffic.watchLive, (owner, value) => live.watch(owner(), liveInput(value)));
   handle(IPC.deployTraffic.unwatchLive, (owner, id) => live.unwatch(owner(), subscription(id)));
   handle(IPC.deployTraffic.geolocation, (_owner, id) => geolocation.status(serverId(id)));

@@ -15,7 +15,8 @@ internal sealed record TrafficHubServices(
     AttackMonitor Attacks,
     AddressBlocks Blocks,
     IAppAddresses App,
-    StreamLimits Streams);
+    StreamLimits Streams,
+    SiteTraps Traps);
 
 /// <summary>
 /// Keeps DB-IP's country file current while statistics or detection run with countries on: the file
@@ -90,6 +91,7 @@ internal static class TrafficOperations
         services.TryAddSingleton<IAppAddresses, AppAddresses>();
         services.AddSingleton<AttackMonitor>();
         services.AddSingleton(provider => new TrafficLiveView(provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<SiteTraps>();
         services.AddSingleton<TrafficTailer>();
         services.AddSingleton<TrafficHubServices>();
         services.AddHostedService(provider => provider.GetRequiredService<TrafficTailer>());

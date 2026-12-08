@@ -69,7 +69,10 @@ internal sealed class TrafficDelta
 
     public Dictionary<(string Site, int Day, TrafficDimension Dimension), TrafficDimensionDelta> Dimensions { get; } = [];
 
-    public bool IsEmpty => Hours.Count == 0 && Days.Count == 0 && Dimensions.Count == 0;
+    /// <summary>Real visitors per path (T035), from the tailer's <see cref="RealPathCounter"/>, not from the aggregator.</summary>
+    public List<RealPathCount> Paths { get; } = [];
+
+    public bool IsEmpty => Hours.Count == 0 && Days.Count == 0 && Dimensions.Count == 0 && Paths.Count == 0;
 }
 
 /// <summary>

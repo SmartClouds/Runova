@@ -65,6 +65,7 @@ public sealed class TelegramMessagesTests
     [InlineData(AlertKind.WebInjection, AlertSeverity.Warning, "A website is getting injection attacks")]
     [InlineData(AlertKind.WebShell, AlertSeverity.Warning, "Someone is looking for web shells on a website")]
     [InlineData(AlertKind.WebShellAnswered, AlertSeverity.Critical, "A web shell may be installed on a website")]
+    [InlineData(AlertKind.WebTrap, AlertSeverity.Warning, "Someone asked a website for a trap path")]
     [InlineData(AlertKind.SshBruteForce, AlertSeverity.Warning, "Someone is guessing SSH passwords")]
     [InlineData(AlertKind.FilesChanged, AlertSeverity.Critical, "Files changed on a website")]
     [InlineData(AlertKind.SshSignIn, AlertSeverity.Warning, "SSH sign-in from a new place")]

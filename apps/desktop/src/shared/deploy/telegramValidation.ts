@@ -105,6 +105,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     hint: 'A web shell path answered. The website may be compromised.',
   },
   {
+    value: 'webTrap',
+    label: 'Trap path hit on a website',
+    hint: 'An address asked for one of the trap paths set on a site. No real visitor asks for those.',
+  },
+  {
     value: 'sshBruteForce',
     label: 'SSH password guessing',
     hint: 'An address kept guessing SSH passwords while the server accepts them.',

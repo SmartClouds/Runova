@@ -382,6 +382,68 @@ public sealed class AttackDetectorTests
         Assert.Empty(hits);
     }
 
+    private static AttackDetector Trapped(params string[] allowlist)
+    {
+        var detector = Detector(null, allowlist);
+        detector.Traps = new TrapSet([new TrapRule(7, "app", "/secret-admin", Prefix: true), new TrapRule(8, "app", "/.git/config", Prefix: false)]);
+        return detector;
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(403)]
+    [InlineData(301)]
+    [InlineData(500)]
+    public void The_first_request_to_a_trap_is_a_hit_at_once(int status)
+    {
+        var hits = Feed(Trapped(), [Request("/Secret-Admin/%6Cogin", status: status, query: "x=1")]);
+
+        var hit = Assert.Single(hits, hit => hit.Kind == AttackKind.Trap);
+        Assert.Equal((1, false, status, "/Secret-Admin/%6Cogin?x=1", "app"), (hit.Count, hit.SiteWide, hit.Status, hit.Path, hit.Site));
+    }
+
+    [Fact]
+    public void Every_request_to_a_trap_is_a_hit()
+    {
+        var hits = Feed(Trapped(), [Request("//.git/config", status: 404), Request("/x/../.git/config", status: 404, at: Start + 1000), Request("/secret-admin", status: 404, at: Start + 2000)]);
+
+        Assert.Equal(3, hits.Count(hit => hit.Kind == AttackKind.Trap));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(204)]
+    public void A_trap_that_answered_is_a_real_page_and_no_hit(int status)
+    {
+        var hits = Feed(Trapped(), [Request("/secret-admin/", status: status)]);
+
+        Assert.DoesNotContain(hits, hit => hit.Kind == AttackKind.Trap);
+    }
+
+    [Fact]
+    public void Traps_only_catch_on_their_own_site_and_never_an_allowed_or_local_address()
+    {
+        var other = Feed(Trapped(), [Request("/secret-admin", status: 404, site: "shop")]);
+        var allowed = Feed(Trapped("203.0.113.0/24"), [Request("/secret-admin", status: 404)]);
+        var local = Feed(Trapped(), [Request("/secret-admin", status: 404, address: "192.168.1.20"), Request("/secret-admin", status: 404, address: "127.0.0.1")]);
+        var near = Feed(Trapped(), [Request("/secret-administration", status: 404), Request("/.git/config.bak", status: 404)]);
+
+        Assert.All(new[] { other, allowed, local, near }, hits => Assert.DoesNotContain(hits, hit => hit.Kind == AttackKind.Trap));
+    }
+
+    [Fact]
+    public void New_traps_keep_the_windows_counted_so_far()
+    {
+        var detector = Detector();
+        var before = Feed(detector, Enumerable.Range(0, 19).Select(i => Request("/.env", status: 404, at: Start + i)));
+
+        detector.Traps = new TrapSet([new TrapRule(1, "app", "/wp-login.php", Prefix: false)]);
+        var crossing = Feed(detector, [Request("/.env", status: 404, at: Start + 100)]);
+
+        Assert.Empty(before);
+        Assert.Equal(20, Assert.Single(crossing, hit => hit.Kind == AttackKind.Scan).Count);
+    }
+
     [Theory]
     [InlineData((int)TrafficMethod.Get, "GET")]
     [InlineData((int)TrafficMethod.Head, "HEAD")]

@@ -23,6 +23,12 @@ internal sealed class TrafficStore(IDbContextFactory<CoreDbContext> contexts, Ti
 
     public const int MaxDimensionPage = 500;
 
+    /// <summary>How far back a trap looks for real visitors (T035).</summary>
+    public const int RealVisitsDays = 7;
+
+    /// <summary>Days of real visitors per path kept: the week a trap looks at and the day it began in.</summary>
+    public const int RealPathKeepDays = RealVisitsDays + 1;
+
     public static readonly TimeSpan MaxHourlyRange = TimeSpan.FromDays(31);
 
     public static readonly TimeSpan MaxRange = TimeSpan.FromDays(3 * 366);
@@ -52,6 +58,7 @@ internal sealed class TrafficStore(IDbContextFactory<CoreDbContext> contexts, Ti
         await AddHoursAsync(db, delta, cancellationToken);
         await AddDaysAsync(db, delta, cancellationToken);
         await AddDimensionsAsync(db, delta, cancellationToken);
+        await AddPathsAsync(db, delta, cancellationToken);
         await SaveCursorsAsync(db, cursors, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -150,10 +157,12 @@ internal sealed class TrafficStore(IDbContextFactory<CoreDbContext> contexts, Ti
         var now = time.GetUtcNow();
         var hourCutoff = (now - TimeSpan.FromDays(hourlyDays)).ToUnixTimeMilliseconds();
         var dayCutoff = (now - TimeSpan.FromDays(dailyDays)).ToUnixTimeMilliseconds();
+        var pathCutoff = (int)(now.ToUnixTimeMilliseconds() / RealPathCounter.DayMs) - RealPathKeepDays;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await db.TrafficHours.Where(h => h.HourUnixMs < hourCutoff).ExecuteDeleteAsync(cancellationToken)
             + await db.TrafficDays.Where(d => d.StartUnixMs < dayCutoff).ExecuteDeleteAsync(cancellationToken)
-            + await db.TrafficDimensionDays.Where(d => d.StartUnixMs < dayCutoff).ExecuteDeleteAsync(cancellationToken);
+            + await db.TrafficDimensionDays.Where(d => d.StartUnixMs < dayCutoff).ExecuteDeleteAsync(cancellationToken)
+            + await db.TrafficPathDays.Where(p => p.Day < pathCutoff).ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>
@@ -168,12 +177,31 @@ internal sealed class TrafficStore(IDbContextFactory<CoreDbContext> contexts, Ti
             await db.TrafficHours.ExecuteDeleteAsync(cancellationToken);
             await db.TrafficDays.ExecuteDeleteAsync(cancellationToken);
             await db.TrafficDimensionDays.ExecuteDeleteAsync(cancellationToken);
+            await db.TrafficPathDays.ExecuteDeleteAsync(cancellationToken);
             return;
         }
 
         await db.TrafficHours.Where(h => h.SiteId == siteId).ExecuteDeleteAsync(cancellationToken);
         await db.TrafficDays.Where(d => d.SiteId == siteId).ExecuteDeleteAsync(cancellationToken);
         await db.TrafficDimensionDays.Where(d => d.SiteId == siteId).ExecuteDeleteAsync(cancellationToken);
+        await db.TrafficPathDays.Where(d => d.SiteId == siteId).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The real visitors of a path on a site over the last <see cref="RealVisitsDays"/> days (T035):
+    /// the path alone, or with a prefix also everything under it. Path is a trap's stored form.
+    /// </summary>
+    public async Task<RealVisits> RealVisitsAsync(string siteId, string path, bool prefix, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(siteId);
+        ArgumentNullException.ThrowIfNull(path);
+        var since = (int)((time.GetUtcNow().ToUnixTimeMilliseconds() - (RealVisitsDays * RealPathCounter.DayMs)) / RealPathCounter.DayMs);
+        var under = path + "/";
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var rows = db.TrafficPathDays.Where(p => p.SiteId == siteId && p.Day >= since && (p.Path == path || (prefix && p.Path.StartsWith(under))));
+        var requests = await rows.SumAsync(p => (long?)p.Requests, cancellationToken) ?? 0;
+        var visitors = await rows.SumAsync(p => (int?)p.Visitors, cancellationToken) ?? 0;
+        return new RealVisits(requests, visitors);
     }
 
     /// <summary>Roughly what statistics and attack events take in the database.</summary>
@@ -466,6 +494,30 @@ internal sealed class TrafficStore(IDbContextFactory<CoreDbContext> contexts, Ti
 
             other.Count += folded.Sum(d => d.Count);
             db.TrafficDimensionDays.RemoveRange(folded);
+        }
+    }
+
+    /// <summary>Adds each path's requests and keeps the larger count of visitors, since the counter's is the day's so far.</summary>
+    private static async Task AddPathsAsync(CoreDbContext db, TrafficDelta delta, CancellationToken cancellationToken)
+    {
+        foreach (var group in delta.Paths.GroupBy(p => (p.Site, p.Day)))
+        {
+            var (site, day) = group.Key;
+            var paths = group.Select(p => p.Path).ToList();
+            var rows = await db.TrafficPathDays.Where(p => p.SiteId == site && p.Day == day && paths.Contains(p.Path))
+                .ToDictionaryAsync(p => p.Path, StringComparer.Ordinal, cancellationToken);
+            foreach (var count in group)
+            {
+                if (!rows.TryGetValue(count.Path, out var row))
+                {
+                    row = new TrafficPathDay { SiteId = site, Day = day, Path = count.Path };
+                    db.TrafficPathDays.Add(row);
+                    rows[count.Path] = row;
+                }
+
+                row.Requests += count.Requests;
+                row.Visitors = Math.Max(row.Visitors, count.Visitors);
+            }
         }
     }
 

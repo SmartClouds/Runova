@@ -17,11 +17,17 @@ import type {
   DeployTrafficReportInput,
   DeployTrafficSaveResult,
   DeployTrafficSettingsInput,
+  DeployTrapInput,
+  DeployTrapRemoveInput,
+  DeployTrapsInput,
   DeployUnblockInput,
   TrafficDimensionPage,
   TrafficGeolocationStatus,
   TrafficReport,
   TrafficStatus,
+  TrapCheck,
+  TrapSaveResult,
+  TrapsInfo,
 } from '../shared/deployTrafficTypes';
 import { IPC } from '../shared/ipcChannels';
 
@@ -62,6 +68,18 @@ export function createDeployTraffic(subscribe: Subscribe) {
     /** Lets the address in and forgives its earlier blocks, so its next one is the first (T034). */
     forgive: (input: DeployUnblockInput): Promise<void> =>
       ipcRenderer.invoke(IPC.deployTraffic.forgive, input),
+    /** A site's trap paths, what they caught and the suggested ones it lacks (T035). */
+    traps: (input: DeployTrapsInput): Promise<TrapsInfo> =>
+      ipcRenderer.invoke(IPC.deployTraffic.traps, input),
+    /** Whether the path can be a trap, with the real visitors it had over the last week. */
+    checkTrap: (input: DeployTrapInput): Promise<TrapCheck> =>
+      ipcRenderer.invoke(IPC.deployTraffic.checkTrap, input),
+    addTrap: (input: DeployTrapInput): Promise<TrapSaveResult> =>
+      ipcRenderer.invoke(IPC.deployTraffic.addTrap, input),
+    addSuggestedTraps: (input: DeployTrapsInput): Promise<TrapSaveResult> =>
+      ipcRenderer.invoke(IPC.deployTraffic.addSuggestedTraps, input),
+    removeTrap: (input: DeployTrapRemoveInput): Promise<TrapSaveResult> =>
+      ipcRenderer.invoke(IPC.deployTraffic.removeTrap, input),
     /** Starts live visitors for this window; readings arrive on onLive. */
     watchLive: (input: DeployTrafficLiveWatchInput): Promise<string> =>
       ipcRenderer.invoke(IPC.deployTraffic.watchLive, input),

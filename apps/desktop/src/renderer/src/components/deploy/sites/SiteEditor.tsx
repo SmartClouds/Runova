@@ -26,6 +26,7 @@ import { PerformanceTab } from './PerformanceTab';
 import { ProxyTab } from './ProxyTab';
 import { SecurityTab } from './SecurityTab';
 import { SslTab } from './SslTab';
+import { TrapsCard } from './traps/TrapsCard';
 
 // The site's traffic tab is the Traffic section's report with this site fixed (E109). The Deploy
 // page already holds that section, so it is imported here as well rather than loaded on demand.
@@ -240,6 +241,11 @@ export function SiteEditor({
           </TabsContent>
           <TabsContent value="security" className="mt-0">
             <SecurityTab {...tabProps} />
+            {site && (
+              <div className="mt-3">
+                <TrapsCard serverId={server.id} siteId={site.settings.id} />
+              </div>
+            )}
           </TabsContent>
           <TabsContent value="advanced" className="mt-0">
             <Suspense fallback={<Skeleton className="h-40 w-full" aria-busy="true" />}>

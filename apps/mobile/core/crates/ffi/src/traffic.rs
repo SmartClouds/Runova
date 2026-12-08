@@ -709,6 +709,7 @@ fn kind_words(kind: &str) -> &str {
         "flood" => "floods",
         "injection" => "injection probes",
         "shell" => "web shell attempts",
+        "trap" => "trap paths",
         other => other,
     }
 }
@@ -732,6 +733,7 @@ fn explain(kind: &str) -> &'static str {
         "shell" => {
             "Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address."
         }
+        "trap" => "Asked for one of the trap paths set on this site, which no real visitor asks for.",
         _ => "Looked like an attack to the server.",
     }
 }
@@ -2204,6 +2206,15 @@ mod tests {
         );
         assert_eq!(kind_words("shell"), "web shell attempts");
         assert!(explain("shell").starts_with("Looked for a web shell"));
+    }
+
+    #[test]
+    fn a_trap_path_hit_reads_as_trap_paths_t035() {
+        assert_eq!(kind_words("trap"), "trap paths");
+        assert_eq!(
+            explain("trap"),
+            "Asked for one of the trap paths set on this site, which no real visitor asks for."
+        );
     }
 
     #[test]

@@ -12,6 +12,7 @@ import {
   checkAutoBlock,
   checkNetwork,
   checkTrafficSettings,
+  checkTrapPath,
   DEFAULT_THRESHOLDS,
   isTimeZone,
   TRAFFIC_LIMITS,
@@ -197,9 +198,12 @@ describe('ATTACK_KINDS', () => {
       'flood',
       'injection',
       'shell',
+      'trap',
     ]);
     expect(attackKindLabel('bruteForce')).toBe('Password guessing');
     expect(attackKindLabel('shell')).toBe('Shell upload attempts');
+    expect(attackKindLabel('trap')).toBe('Trap paths');
+    expect(attackKindOf('trap')).toBe('trap');
   });
 
   it('reads an attack kind from an address, and nothing else (T030)', () => {
@@ -212,5 +216,28 @@ describe('ATTACK_KINDS', () => {
 
   it('starts web shell attempts at the core default of 5 in 10 minutes', () => {
     expect(DEFAULT_THRESHOLDS).toMatchObject({ shellAttempts: 5, shellWindowMinutes: 10 });
+  });
+});
+
+describe('checkTrapPath (T035)', () => {
+  it('stores a path the way the core matches it', () => {
+    expect(checkTrapPath(' /Secret-Admin/ ')).toEqual({ ok: true, value: '/secret-admin' });
+    expect(checkTrapPath('//a/./b/../c')).toEqual({ ok: true, value: '/a/c' });
+    expect(checkTrapPath('/%77p-login.php')).toEqual({ ok: true, value: '/wp-login.php' });
+    expect(checkTrapPath('/100%')).toEqual({ ok: true, value: '/100%' });
+  });
+
+  it('says what is wrong with a path that cannot be a trap, as the core does', () => {
+    const problem = (path: string) => {
+      const result = checkTrapPath(path);
+      return result.ok ? null : result.reason;
+    };
+    expect(problem('')).toBe('Write a path that starts with /.');
+    expect(problem('wp-login.php')).toBe('Write a path that starts with /.');
+    expect(problem(`/${'a'.repeat(200)}`)).toBe('Keep the path to 200 characters.');
+    expect(problem('/a?b=1')).toBe('Leave out the query (after ?). A trap matches the path only.');
+    expect(problem('/a#top')).toBe('Leave out the part after #. Browsers never send it.');
+    expect(problem('/a b')).toBe('A path cannot hold spaces or control characters.');
+    expect(problem('/./')).toBe('A trap on / would catch every visitor. Name a path under it.');
   });
 });

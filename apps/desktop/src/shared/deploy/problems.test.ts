@@ -171,6 +171,16 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('names a trap path hit by its site (T035)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [alert(1, { kind: 'webTrap', resource: 'site:blog' })],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'warning', 'Someone asked blog for a trap path'],
+    ]);
+  });
+
   it('lists SSH password guessing as an attack on the server (T031)', () => {
     const problems = buildProblems({
       now: NOW,

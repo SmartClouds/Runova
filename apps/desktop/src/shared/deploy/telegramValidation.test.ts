@@ -95,6 +95,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       sshBruteForce: true,
       filesChanged: true,
       sshSignIn: true,
+      webTrap: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

@@ -155,6 +155,27 @@ describe('FakeTraffic', () => {
     );
   });
 
+  it('catches a request to a trap as the core does and blocks it when auto-block takes traps (T035)', () => {
+    const fake = traffic();
+    fake.addTrap({ siteId: 'blog', path: '/Secret-Admin/', prefix: true });
+
+    expect(fake.catchTrap('blog', '198.51.100.7', '/secret-admin-guide')).toBeNull();
+    expect(fake.catchTrap('shop', '198.51.100.7', '/secret-admin/x')).toBeNull();
+    const first = fake.catchTrap('blog', '198.51.100.7', '//SECRET-ADMIN/./login.php?x=1');
+    expect(first).toMatchObject({ kind: 'trap', count: 1, address: '198.51.100.7' });
+    expect(fake.blocks).toEqual([]);
+
+    fake.autoBlock = { ...fake.autoBlock, enabled: true, kinds: ['trap'] };
+    fake.catchTrap('blog', '198.51.100.8', '/secret-admin');
+    expect(
+      fake.blocks.map((block) => [block.network, block.reason, block.expiresAtUnixMs]),
+    ).toEqual([['198.51.100.8', 'Trap path on blog.example.com', NOW + 60 * 60_000]]);
+    const listed = fake.listTraps('blog');
+    expect(listed.addressesCaught).toBe(2);
+    expect(listed.traps[0]).toMatchObject({ path: '/secret-admin', caught: 2 });
+    expect(fake.attacks({ siteId: 'blog', limit: 10 }).events[0].kind).toBe('trap');
+  });
+
   it('forgets one site or every site', () => {
     const fake = traffic();
     fake.deleteData('blog');

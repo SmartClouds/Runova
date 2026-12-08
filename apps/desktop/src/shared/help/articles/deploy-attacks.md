@@ -2,8 +2,8 @@
 title: Attack detection and blocking
 category: Deploy
 order: 43
-summary: Have a server notice scans, password guessing, floods, injection probes and web shells on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
-keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, web shell, webshell, c99, uploads, php, compromised, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
+summary: Have a server notice scans, password guessing, floods, injection probes, web shells and trap paths on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
+keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, web shell, webshell, c99, uploads, php, compromised, trap, trap path, honeypot, canary, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
 route: /deploy
 ---
 
@@ -18,6 +18,7 @@ The server's core watches the access logs of its websites for attacks while they
 | Floods | One address sends 600 requests a minute, or a site gets ten times its usual traffic. |
 | Injection probes | One address sends 5 requests in 10 minutes carrying SQL injection, script injection, path traversal, shell commands or Log4Shell. |
 | Shell upload attempts | One address looks for a web shell 5 times in 10 minutes and misses (403 or 404): a script in an upload folder such as `/wp-content/uploads/x.php`, a known shell such as `c99.php`, or a command such as `?cmd=id`. |
+| Trap paths | One address asks for one of the [trap paths](#trap-paths) set on the site, once. A trap that answered (2xx) is not counted. |
 
 Addresses on the server's own network, loopback, Cloudflare's addresses and your **allowlist** are never counted.
 
@@ -47,6 +48,19 @@ When a scan or an injection probe got an answer (a 2xx), a warning at the top li
 
 When a web shell path answered, a red banner says the site may be compromised, lists the paths, and says what to do now: block the address, open the file in **Files** and delete it if you did not put it there, turn on **Block scripts in upload folders**, and check the site's other files and change its passwords.
 
+## Trap paths
+
+A trap path is a path no real visitor of a site has any reason to ask for, such as an old admin page or a file you never had. Scanners try them anyway, so the first request to one gives the address away, long before it reaches the scan threshold. With **Trap paths** ticked under [Auto-block](#block-attackers-automatically), that one request blocks the address at once, for the step of the ladder it is on.
+
+In **Websites**, open a saved site and its **Security** tab. The **Trap paths** card lists the site's traps, how many addresses each caught, and the addresses caught lately, with **Blocked** beside the ones auto-block blocked. Every role sees them; Admins and Owners change them.
+
+- **Add trap** opens a dialog. Type the path and pick **Exactly this path** or **This path and everything under it**. The path is checked as you type: it has to start with `/`, and holds no query, `#`, spaces or control characters. It is kept the way it is matched, in lower case, decoded, with `//`, `/./` and `/../` worked out and no trailing slash, so `/Secret-Admin/`, `//secret-admin` and `/%73ecret-admin` are one trap. A trap under a path catches whole parts only, so `/wp-admin` never catches `/wp-admin-guide`.
+- Before you can add it, the server looks at the last 7 days: if real visitors got an answer (2xx) from that path, or from anything under it, the dialog says how many and the trap is refused, so a trap never catches your own visitors. Bots are not counted as visitors.
+- **Add suggested traps** adds the usual ones for the kind of site: `/phpmyadmin` and everything under it, and `/.git/config`, everywhere; `/wp-login.php` and `/wp-admin` too on a site that is not WordPress. A site Runova recognises as WordPress never gets its own sign-in or admin pages as traps. Suggestions real visitors used are skipped, and the app says why.
+- The bin beside a trap removes it.
+
+Traps live only in the server's reading of the logs. They change nothing in nginx, take effect without **Save** or **Apply**, and a site looks exactly the same from outside with or without them. A site can have up to 50 traps. They need attack detection on, and catch nothing on a site left out of traffic. The alert is **Trap path hit**, a warning that turns critical when five addresses walk in. A new server ticks **Trap paths** in auto-block's kinds; a server set up before keeps its kinds until an Owner ticks it.
+
 ## Block scripts in upload folders
 
 In **Websites**, open a site and its **Security** tab, then turn on **Block scripts in upload folders**. nginx then answers 403 to PHP and other scripts under `uploads`, `wp-content/uploads`, `upload`, `files`, `images`, `media`, `assets/uploads` and `sites/default/files`, so a shell that does get uploaded never runs. Images, PDFs and other files there still load. Runova suggests it for sites it recognises as WordPress. Apply the site to put it live.
@@ -69,7 +83,7 @@ The address your app connects from, loopback and networks wider than /8 cannot b
 
 **Settings**, **Auto-block** lets the server block an address the moment it attacks. It is off to begin with, and only an Owner can turn it on, after confirming their password. Choose:
 
-- the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**),
+- the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**, and one request to a trap with **Trap paths**),
 - how long a block lasts, as a ladder of steps (see below),
 - the most addresses blocked at once.
 

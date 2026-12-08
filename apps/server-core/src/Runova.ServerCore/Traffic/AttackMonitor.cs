@@ -20,7 +20,9 @@ namespace Runova.ServerCore.Traffic;
 /// <see cref="MaxAddressesPerIncident"/> addresses per site and kind; past that the rest are logged.
 /// A web shell path that answered 2xx (T030) is an incident of its own, alert kind
 /// <see cref="AlertKind.WebShellAnswered"/>: always Critical, raised again only when another path
-/// answers, and resolved after <see cref="AnsweredQuietToResolve"/> rather than ten minutes.
+/// answers, and resolved after <see cref="AnsweredQuietToResolve"/> rather than ten minutes. A trap
+/// path (T035) is a hit on its first request, so its alert opens and its address is offered for a
+/// block in the same tick; it turns Critical only at <see cref="CriticalAddresses"/> addresses.
 /// </summary>
 internal sealed partial class AttackMonitor(
     IDbContextFactory<CoreDbContext> contexts,
@@ -87,7 +89,9 @@ internal sealed partial class AttackMonitor(
         AttackKind.Flood => AlertKind.WebFlood,
         AttackKind.Injection => AlertKind.WebInjection,
         AttackKind.Shell => AlertKind.WebShell,
-        _ => AlertKind.WebScan,
+        AttackKind.Trap => AlertKind.WebTrap,
+        AttackKind.Scan => AlertKind.WebScan,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>The alert a hit counts toward: its kind's, or the answered web shell one.</summary>
@@ -465,7 +469,8 @@ internal sealed partial class AttackMonitor(
         kinds[(int)AttackKind.BruteForce],
         kinds[(int)AttackKind.Flood],
         kinds[(int)AttackKind.Injection],
-        kinds[(int)AttackKind.Shell]);
+        kinds[(int)AttackKind.Shell],
+        kinds[(int)AttackKind.Trap]);
 
     private static AlertSeverity SeverityOf(Incident incident, AttackThresholds thresholds)
     {
@@ -474,13 +479,20 @@ internal sealed partial class AttackMonitor(
             return AlertSeverity.Critical;
         }
 
+        // A trap has no threshold: one address asking many times is still one scanner.
+        if (incident.Kind == AttackKind.Trap)
+        {
+            return incident.Addresses.Count >= CriticalAddresses ? AlertSeverity.Critical : AlertSeverity.Warning;
+        }
+
         var threshold = incident.Kind switch
         {
             AttackKind.BruteForce => thresholds.BruteForceAttempts,
             AttackKind.Flood => thresholds.FloodRequestsPerMinute,
             AttackKind.Injection => thresholds.InjectionHits,
             AttackKind.Shell => thresholds.ShellAttempts,
-            _ => thresholds.ScanProbes,
+            AttackKind.Scan => thresholds.ScanProbes,
+            _ => throw new ArgumentOutOfRangeException(nameof(incident), incident.Kind, null),
         };
         return incident.Addresses.Count >= CriticalAddresses || incident.Total >= (long)CriticalFactor * threshold
             ? AlertSeverity.Critical
@@ -512,11 +524,15 @@ internal sealed partial class AttackMonitor(
             AttackKind.Flood => $"flooded {site} with requests",
             AttackKind.Injection => $"sent injection probes to {site}",
             AttackKind.Shell => $"looked for web shells on {site}",
-            _ => $"probed {site} for files and admin pages",
+            AttackKind.Trap => $"asked {site} for {(addresses.Count == 1 && addresses[0].Samples.Count == 1 ? "a trap path" : "trap paths")}",
+            AttackKind.Scan => $"probed {site} for files and admin pages",
+            _ => throw new ArgumentOutOfRangeException(nameof(incident), incident.Kind, null),
         };
         if (addresses.Count == 1)
         {
-            return $"{Who(addresses[0])} {what} {Times(addresses[0].Count)}.";
+            // A trap names the paths, since each one is a page the site never had.
+            var paths = incident.Kind == AttackKind.Trap ? ": " + string.Join(", ", addresses[0].Samples.Select(Bare)) : string.Empty;
+            return $"{Who(addresses[0])} {what} {Times(addresses[0].Count)}{paths}.";
         }
 
         var more = addresses.Count > TopNamed ? $" and {addresses.Count - TopNamed} more" : string.Empty;
@@ -525,6 +541,8 @@ internal sealed partial class AttackMonitor(
         static string Who(Activity activity) => activity.Country is { } country ? $"{activity.Address.Visitor.Text} ({country})" : activity.Address.Visitor.Text;
 
         static string Named(Activity activity) => $"{Who(activity)} {Times(activity.Count)}";
+
+        static string Bare(string path) => path.IndexOf('?', StringComparison.Ordinal) is var question and >= 0 ? path[..question] : path;
     }
 
     private static string Times(long count) => count == 1 ? "once" : string.Create(CultureInfo.InvariantCulture, $"{count:N0} times");

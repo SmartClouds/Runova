@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coreErrorCode } from '../../../shared/coreErrors';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import { FakeCore } from '../../../shared/deploy/testing/fakeCore';
-import { DeployTraffic, OLDER_CORE_FORGIVE } from './service';
+import { DeployTraffic, OLDER_CORE_FORGIVE, OLDER_CORE_TRAPS } from './service';
 
 /**
  * Traffic statistics and attacks on a server (E109, E110) through the fake core: reading, saving
@@ -207,6 +207,61 @@ describe('DeployTraffic', () => {
 
     await expect(traffic.forgive({ serverId: 'srv', blockId: block.id })).rejects.toThrow(
       OLDER_CORE_FORGIVE,
+    );
+  });
+
+  it('sets a trap, checks a path real visitors use, adds the suggested ones and removes one (T035)', async () => {
+    const { traffic } = setup(['admin']);
+
+    const check = await traffic.checkTrap({
+      serverId: 'srv',
+      siteId: 'blog',
+      path: '/Members/Login/',
+      prefix: false,
+    });
+    expect(check).toMatchObject({ path: '/members/login', requests: 310, visitors: 42 });
+    expect(check.problem).toMatch(/^42 visitors got an answer from this path in the last 7 days/);
+
+    const added = await traffic.addTrap({
+      serverId: 'srv',
+      siteId: 'blog',
+      path: '/secret-admin/',
+      prefix: true,
+    });
+    expect(added.problems).toEqual([]);
+    expect(added.traps?.traps.map((trap) => [trap.path, trap.prefix])).toEqual([
+      ['/secret-admin', true],
+    ]);
+
+    const suggested = await traffic.addSuggestedTraps({ serverId: 'srv', siteId: 'blog' });
+    expect(suggested.traps?.traps).toHaveLength(5);
+    const listed = await traffic.traps({ serverId: 'srv', siteId: 'blog' });
+    expect(listed.suggested).toEqual([]);
+
+    const id = listed.traps[0].id;
+    const removed = await traffic.removeTrap({ serverId: 'srv', siteId: 'blog', trapId: id });
+    expect(removed.traps?.traps.map((trap) => trap.id)).not.toContain(id);
+  });
+
+  it('refuses a path that cannot be a trap without asking the core (T035)', async () => {
+    const { core, traffic } = setup(['admin']);
+
+    const added = await traffic.addTrap({
+      serverId: 'srv',
+      siteId: 'blog',
+      path: 'wp-login.php',
+      prefix: false,
+    });
+    expect(added).toEqual({ problems: ['Write a path that starts with /.'] });
+    expect(core.traffic.listTraps('blog').traps).toEqual([]);
+  });
+
+  it('says to update a core from before trap paths (T035)', async () => {
+    const { core, traffic } = setup(['admin']);
+    core.trapsMissing = true;
+
+    await expect(traffic.traps({ serverId: 'srv', siteId: 'blog' })).rejects.toThrow(
+      OLDER_CORE_TRAPS,
     );
   });
 

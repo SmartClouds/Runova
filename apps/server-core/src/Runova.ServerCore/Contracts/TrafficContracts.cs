@@ -164,6 +164,12 @@ public enum AttackKind
     /// parameter. Misses count in a window; one that answered 2xx is a hit at once.
     /// </summary>
     Shell,
+
+    /// <summary>
+    /// A request to one of the site's trap paths (T035), which no real visitor asks for: a hit on
+    /// the first one, with no window. An answer in 2xx is not one, since the path is a real page then.
+    /// </summary>
+    Trap,
 }
 
 /// <summary>
@@ -257,7 +263,7 @@ public sealed record AttackQuery(string? SiteId, long? FromUnixMs = null, long? 
 
 /// <summary>Attacks per hour (or per day over more than three days), per kind.</summary>
 [TranspilationSource]
-public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection, int Shell = 0);
+public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection, int Shell = 0, int Trap = 0);
 
 [TranspilationSource]
 public sealed record AttackSummary(AttackEventInfo[] Events, AttackPoint[] Series, int Addresses, int Blocked);

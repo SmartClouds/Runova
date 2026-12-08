@@ -1670,6 +1670,11 @@ export const IPC = {
     unblock: 'deployTraffic:unblock',
     /** (DeployUnblockInput) -> void; Admin. Lets the address in and resets its count (T034). */
     forgive: 'deployTraffic:forgive',
+    traps: 'deployTraffic:traps',
+    checkTrap: 'deployTraffic:checkTrap',
+    addTrap: 'deployTraffic:addTrap',
+    addSuggestedTraps: 'deployTraffic:addSuggestedTraps',
+    removeTrap: 'deployTraffic:removeTrap',
     /** (DeployTrafficLiveWatchInput) -> subscription id; readings arrive on onLive. */
     watchLive: 'deployTraffic:watchLive',
     /** (subscriptionId) -> boolean. */

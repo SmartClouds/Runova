@@ -14,6 +14,9 @@ import type {
   TrafficReportRequest,
   TrafficSettings,
   TrafficStatus,
+  TrapCheck,
+  TrapSaveResult,
+  TrapsInfo,
 } from './deploy/protocol/generated/Runova.ServerCore.Contracts';
 
 /**
@@ -32,6 +35,9 @@ export type {
   TrafficLive,
   TrafficReport,
   TrafficStatus,
+  TrapCheck,
+  TrapSaveResult,
+  TrapsInfo,
 };
 
 /** The password or authenticator code a step-up needs, when the core asked for one. */
@@ -91,6 +97,22 @@ export interface DeployBlockInput extends BlockAddressRequest {
 export interface DeployUnblockInput {
   serverId: string;
   blockId: number;
+}
+
+/** A site's trap paths (T035). */
+export interface DeployTrapsInput {
+  serverId: string;
+  siteId: string;
+}
+
+/** A trap path as written in the dialog: the core stores it the way it matches it (T035). */
+export interface DeployTrapInput extends DeployTrapsInput {
+  path: string;
+  prefix: boolean;
+}
+
+export interface DeployTrapRemoveInput extends DeployTrapsInput {
+  trapId: number;
 }
 
 /** Saved when `problems` is empty (and `status` says how it now stands); otherwise nothing was. */

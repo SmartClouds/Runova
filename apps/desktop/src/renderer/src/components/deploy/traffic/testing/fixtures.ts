@@ -1,4 +1,4 @@
-import { FakeTraffic } from '@shared/deploy/testing/fakeTraffic';
+import { FakeTraffic, type FakeTrafficSite } from '@shared/deploy/testing/fakeTraffic';
 import type {
   DeployAttackInput,
   DeployAttackListInput,
@@ -9,6 +9,9 @@ import type {
   DeployTrafficDimensionInput,
   DeployTrafficReportInput,
   DeployTrafficSettingsInput,
+  DeployTrapInput,
+  DeployTrapRemoveInput,
+  DeployTrapsInput,
   DeployUnblockInput,
   TrafficGeolocationStatus,
 } from '@shared/deployTrafficTypes';
@@ -28,14 +31,19 @@ export const OLDER_CORE =
 
 export const ZONE_ID = '023e105f4ecef8ad9ca31a8372d0c353';
 
-export function trafficFake(options: { enabled?: boolean; empty?: boolean } = {}): FakeTraffic {
+export const FAKE_SITES: readonly FakeTrafficSite[] = [
+  { siteId: 'blog', domains: ['blog.example.com'] },
+  { siteId: 'shop', domains: ['shop.example.com'] },
+];
+
+export function trafficFake(
+  options: { enabled?: boolean; empty?: boolean; sites?: readonly FakeTrafficSite[] } = {},
+): FakeTraffic {
+  const sites = options.sites ?? FAKE_SITES;
   const fake = new FakeTraffic({
     now: () => Date.now(),
     userName: () => 'maria',
-    sites: () => [
-      { siteId: 'blog', domains: ['blog.example.com'] },
-      { siteId: 'shop', domains: ['shop.example.com'] },
-    ],
+    sites: () => sites.map((site) => ({ ...site, domains: [...site.domains] })),
   });
   fake.settings.enabled = options.enabled ?? true;
   fake.empty = options.empty ?? false;
@@ -111,6 +119,19 @@ export function trafficBridge(fake: FakeTraffic, roles: string[] = ['owner']) {
     ),
     'deployTraffic.forgive': vi.fn(async ({ blockId }: DeployUnblockInput) =>
       fake.unblock(blockId, true),
+    ),
+    'deployTraffic.traps': vi.fn(async ({ siteId }: DeployTrapsInput) => fake.listTraps(siteId)),
+    'deployTraffic.checkTrap': vi.fn(async ({ serverId: _, ...request }: DeployTrapInput) =>
+      fake.checkTrap(request),
+    ),
+    'deployTraffic.addTrap': vi.fn(async ({ serverId: _, ...request }: DeployTrapInput) =>
+      fake.addTrap(request),
+    ),
+    'deployTraffic.addSuggestedTraps': vi.fn(async ({ siteId }: DeployTrapsInput) =>
+      fake.addSuggestedTraps(siteId),
+    ),
+    'deployTraffic.removeTrap': vi.fn(async ({ siteId, trapId }: DeployTrapRemoveInput) =>
+      fake.removeTrap(siteId, trapId),
     ),
     'deployTraffic.watchLive': vi.fn(async () => 'live-1'),
     'deployTraffic.unwatchLive': vi.fn(async () => true),

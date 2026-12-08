@@ -8,6 +8,7 @@ import {
   EMAIL_GATE_PLAN,
   SITE_HOST,
 } from '../../cloudflare/testing/fixtures';
+import { trafficFake } from '../traffic/testing/fixtures';
 import { certificate, SERVER, SHOP, site, sitesBridge } from './testing/fixtures';
 
 /**
@@ -283,6 +284,20 @@ describe('SiteEditor scripts in upload folders (T030)', () => {
 });
 
 describe('SiteEditor for a saved site', () => {
+  it("shows the site's trap paths in its Security tab, and none for a new site (T035)", async () => {
+    const traps = vi.fn(async () => trafficFake().listTraps('blog'));
+    renderEditor({ site: site(), tab: 'security', bridge: { 'deployTraffic.traps': traps } });
+
+    expect(await screen.findByRole('heading', { name: 'Trap paths' })).toBeInTheDocument();
+    expect(traps).toHaveBeenCalledWith({ serverId: SERVER.id, siteId: 'blog' });
+  });
+
+  it('has no trap paths before the site is saved (T035)', () => {
+    renderEditor({ tab: 'security' });
+
+    expect(screen.queryByRole('heading', { name: 'Trap paths' })).toBeNull();
+  });
+
   it('deletes the site after asking', async () => {
     const { user, bridge, onClose, onChanged } = renderEditor({
       site: site(),

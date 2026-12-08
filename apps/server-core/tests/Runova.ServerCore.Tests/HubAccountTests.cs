@@ -388,9 +388,11 @@ public sealed class HubAccountTests
         // The core domain (E44): its status, never the key.
         string[] coreDomain = ["GetCoreDomain"];
         // Website traffic (E109) and attacks (E110, E126): reports, the live view, attacks with their details and blocked addresses.
+        // Trap paths (T035): a site's traps, and whether a path could be one, which only reads.
         string[] traffic =
         [
             "GetAttack", "GetTrafficDimension", "GetTrafficReport", "GetTrafficStatus", "ListAttacks", "ListBlockedAddresses", "StreamTrafficLive",
+            "CheckTrap", "ListTraps",
         ];
         // The SSH guard (T031): wrong SSH passwords and the addresses blocked for them; SSH sign-ins (T033).
         string[] sshGuard = ["GetSshAttempts", "ListSshBlocks", "ListSshSignIns"];

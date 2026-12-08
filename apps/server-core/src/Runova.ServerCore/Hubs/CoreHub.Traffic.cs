@@ -218,6 +218,57 @@ internal sealed partial class CoreHub
         await AuditAsync(action, AuditResult.Success, network);
     }
 
+    [Authorize(Policy = CorePolicies.Viewer)]
+    public async Task<TrapsInfo> ListTraps(string siteId) =>
+        await traffic.Traps.ListAsync(TrapSiteOf(siteId), Context.ConnectionAborted) ?? throw NoSuchWebsite();
+
+    [Authorize(Policy = CorePolicies.Viewer)]
+    public async Task<TrapCheck> CheckTrap(TrapRequest request) =>
+        await traffic.Traps.CheckAsync(TrapSiteOf(request?.SiteId), request!.Path ?? string.Empty, request.Prefix, Context.ConnectionAborted) ?? throw NoSuchWebsite();
+
+    [Authorize(Policy = CorePolicies.Admin)]
+    public async Task<TrapSaveResult> AddTrap(TrapRequest request)
+    {
+        var siteId = TrapSiteOf(request?.SiteId);
+        var result = await traffic.Traps.AddAsync(siteId, request!.Path ?? string.Empty, request.Prefix, Caller.UserName, Context.ConnectionAborted) ?? throw NoSuchWebsite();
+        var path = request.Path ?? string.Empty;
+        var parameters = new Dictionary<string, string?>
+        {
+            ["path"] = path.Length > TrapPaths.MaxLength ? path[..TrapPaths.MaxLength] : path,
+            ["prefix"] = request.Prefix.ToString(),
+        };
+        await AuditTrafficAsync("traps.add", result.Problems, siteId, parameters);
+        return result;
+    }
+
+    [Authorize(Policy = CorePolicies.Admin)]
+    public async Task<TrapSaveResult> AddSuggestedTraps(string siteId)
+    {
+        siteId = TrapSiteOf(siteId);
+        var result = await traffic.Traps.AddSuggestedAsync(siteId, Caller.UserName, Context.ConnectionAborted) ?? throw NoSuchWebsite();
+        var parameters = new Dictionary<string, string?>
+        {
+            ["traps"] = string.Join(',', result.Traps?.Traps.Select(t => t.Prefix ? t.Path + "/*" : t.Path) ?? []),
+            ["skipped"] = string.Join(',', result.Skipped?.Select(s => s.Path) ?? []),
+        };
+        await AuditTrafficAsync("traps.suggested", result.Problems, siteId, parameters);
+        return result;
+    }
+
+    [Authorize(Policy = CorePolicies.Admin)]
+    public async Task<TrapSaveResult> RemoveTrap(string siteId, long trapId)
+    {
+        siteId = TrapSiteOf(siteId);
+        var result = await traffic.Traps.RemoveAsync(siteId, trapId, Context.ConnectionAborted) ?? throw NoSuchWebsite();
+        await AuditTrafficAsync("traps.remove", result.Problems, siteId, new() { ["trapId"] = trapId.ToString(CultureInfo.InvariantCulture) });
+        return result;
+    }
+
+    /// <summary>A site id as a trap method takes it; anything that cannot be one is no such website.</summary>
+    private static string TrapSiteOf(string? siteId) => siteId is not null && NginxValidator.IsId(siteId) ? siteId : throw NoSuchWebsite();
+
+    private static HubException NoSuchWebsite() => new("There is no such website.");
+
     private Task AuditTrafficAsync(string action, string[] problems, string? target, Dictionary<string, string?> parameters)
     {
         if (problems.Length > 0)

@@ -94,6 +94,37 @@ export function useBlocked(serverId: string) {
   });
 }
 
+/** A site's trap paths and what they caught (T035); catches come in with the attacks' minute. */
+export function useTraps(serverId: string, siteId: string) {
+  return useQuery({
+    queryKey: queryKeys.deployTrafficTraps(serverId, siteId),
+    queryFn: () => window.runova.deployTraffic.traps({ serverId, siteId }),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: MINUTE,
+  });
+}
+
+/**
+ * Whether `path` can be a trap on the site, with its real visitors over the last week, asked only
+ * for a path the local check let through (T035).
+ */
+export function useTrapCheck(
+  serverId: string,
+  siteId: string,
+  path: string | null,
+  prefix: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys.deployTrafficTrapCheck(serverId, siteId, path ?? '', prefix),
+    queryFn: () =>
+      window.runova.deployTraffic.checkTrap({ serverId, siteId, path: path ?? '', prefix }),
+    enabled: path !== null,
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
 export interface LiveReading {
   visitorsNow: number;
   requestsLastMinute: number;

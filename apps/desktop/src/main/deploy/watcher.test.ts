@@ -211,6 +211,27 @@ describe('DeployAlertWatcher', () => {
     );
   });
 
+  it('names a trap path hit and opens the trap attacks of that site (T035)', async () => {
+    const { core, inbox, watcher } = setup();
+    core.raise(
+      'webTrap',
+      'site:blog',
+      'warning',
+      '198.51.100.7 (DE) asked blog for a trap path once: /secret-admin/login.',
+    );
+
+    await watcher.sync();
+    await settle();
+
+    expect(inbox.map((entry) => [entry.title, entry.route])).toEqual([
+      [
+        'Trap path hit on blog (Production)',
+        '/deploy?server=srv-1&view=traffic&traffic=blog&panel=security&attack=trap',
+      ],
+    ]);
+    expect(phoneItemId('srv-1', { kind: 'webTrap', resource: 'site:blog' })).toBe('srv-1:blog');
+  });
+
   it('names SSH password guessing and opens the SSH sign-ins tab (T031)', async () => {
     const { core, inbox, watcher } = setup();
     core.raise('sshBruteForce', 'ssh', 'warning', '12 wrong SSH passwords from 1 address.');

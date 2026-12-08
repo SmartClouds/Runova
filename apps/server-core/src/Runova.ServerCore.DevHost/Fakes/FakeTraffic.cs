@@ -137,8 +137,14 @@ internal static class FakeTraffic
         return [.. lines.OrderBy(line => line.At).Take(count).Select(line => line.Text)];
     }
 
-    /// <summary>A burst from one address, at <paramref name="now"/>, a little past the threshold of its kind.</summary>
-    public static IReadOnlyList<string> Attack(AttackKind kind, string address, AttackThresholds thresholds, DateTimeOffset now)
+    /// <summary>The trap path a seeded trap hit asks for when none is given (T035).</summary>
+    public const string DefaultTrapPath = "/phpmyadmin/index.php";
+
+    /// <summary>
+    /// A burst from one address, at <paramref name="now"/>, a little past the threshold of its kind.
+    /// A trap needs no burst: one miss on <paramref name="path"/> (T035).
+    /// </summary>
+    public static IReadOnlyList<string> Attack(AttackKind kind, string address, AttackThresholds thresholds, DateTimeOffset now, string? path = null)
     {
         ArgumentNullException.ThrowIfNull(thresholds);
         var random = new Random(address.GetHashCode(StringComparison.Ordinal));
@@ -151,7 +157,9 @@ internal static class FakeTraffic
             AttackKind.Flood => thresholds.FloodRequestsPerMinute + 10,
             AttackKind.Injection => thresholds.InjectionHits + 2,
             AttackKind.Shell => thresholds.ShellAttempts + 3,
-            _ => thresholds.ScanProbes + 5,
+            AttackKind.Trap => 1,
+            AttackKind.Scan => thresholds.ScanProbes + 5,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
         for (var i = 0; i < count; i++)
         {
@@ -166,6 +174,7 @@ internal static class FakeTraffic
                 AttackKind.Shell => i == count - 1
                     ? Request(at, address, "POST", AnsweredShell, 200, "text/html", null, agent, false, place, random).Text
                     : Request(at, address, "GET", _shells[i % _shells.Length], i % 2 == 0 ? 404 : 403, "text/html", null, agent, false, place, random).Text,
+                AttackKind.Trap => Request(at, address, "GET", path ?? DefaultTrapPath, 404, "text/html", null, agent, false, place, random).Text,
                 // One probe in nine answered, and a second tool, so attack details (E126) have something to show.
                 _ => Request(at, address, i % 3 == 0 ? "HEAD" : "GET", _probes[i % _probes.Length], i % 9 == 4 ? 200 : 404, "text/html", null, i % 3 == 0 ? "curl/8.5.0" : agent, false, place, random).Text,
             });

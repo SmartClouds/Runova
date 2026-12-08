@@ -442,6 +442,103 @@ public sealed class AttackMonitorTests : IAsyncLifetime
         Assert.Contains("\"status\":200", answered.Requests, StringComparison.Ordinal);
     }
 
+    private AttackHit Trapped(string address = "198.51.100.7", string path = "/secret-admin/login", string? country = "DE") =>
+        Hit(address: address, kind: AttackKind.Trap, path: path, country: country);
+
+    [Fact]
+    public async Task One_request_to_a_trap_opens_a_warning_naming_the_address_and_the_path()
+    {
+        Record(Trapped());
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal((AlertKind.WebTrap, "site:app", AlertSeverity.Warning), (alert.Kind, alert.Resource, alert.Severity));
+        Assert.Equal("198.51.100.7 (DE) asked app.example.com for a trap path once: /secret-admin/login.", alert.Message);
+    }
+
+    [Fact]
+    public async Task A_trap_alert_turns_critical_at_five_addresses_not_with_requests()
+    {
+        Record([.. Enumerable.Repeat(Trapped(), 30)]);
+        await _monitor.UpdateAsync(Config(), Cancel);
+        Assert.Equal(AlertSeverity.Warning, Assert.Single(await OpenAsync()).Severity);
+
+        Record([.. Enumerable.Range(1, 4).Select(i => Trapped(address: $"192.0.2.{i}", country: null))]);
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal(AlertSeverity.Critical, alert.Severity);
+        Assert.StartsWith("5 addresses asked app.example.com for trap paths: 198.51.100.7 (DE) 30 times", alert.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_trap_hit_with_trap_auto_block_on_blocks_at_once_for_the_ladders_first_step()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Trap], 60, 1000, [60, 1440], 30);
+        Record(Trapped());
+
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        var block = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Equal(("198.51.100.7", 1, Now + (60 * 60_000L), "Trap path on app.example.com", true), (block.Network, block.Offence, block.ExpiresAtUnixMs, block.Reason, block.Automatic));
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        Assert.Equal(AttackKind.Trap, (await db.BlockHistory.SingleAsync(Cancel)).Kind);
+    }
+
+    [Fact]
+    public async Task A_trap_hit_after_an_earlier_block_climbs_the_ladder()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Trap], 60, 1000, [60, 1440], 30);
+        Record(Trapped());
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+        await _blocks.UnblockAsync(Assert.Single(await _blocks.ListAsync(Cancel)).Id, forgive: false, Cancel);
+
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        Record(Trapped(path: "/.git/config"));
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        var again = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Equal((2, Now + (1440 * 60_000L)), (again.Offence, again.ExpiresAtUnixMs));
+    }
+
+    [Fact]
+    public async Task A_trap_hit_is_not_blocked_unless_trap_is_chosen()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Scan, AttackKind.Shell], 60, 1000);
+        Record(Trapped());
+
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        Assert.Empty(await _blocks.ListAsync(Cancel));
+        Assert.Single(await OpenAsync());
+    }
+
+    [Fact]
+    public async Task Trap_hits_are_attack_events_of_their_own_kind_and_count_in_the_series()
+    {
+        Record(Trapped(), Trapped(address: "192.0.2.4"));
+        await _monitor.FlushAsync(Cancel);
+
+        var summary = await _monitor.ListAsync(new AttackQuery("app", Now - 3_600_000, Now + 1), Cancel);
+
+        Assert.All(summary.Events, e =>
+        {
+            Assert.Equal(AttackKind.Trap, e.Kind);
+            Assert.Equal(["/secret-admin/login"], e.SamplePaths);
+        });
+        Assert.Equal(2, summary.Series.Sum(point => point.Trap));
+    }
+
+    [Fact]
+    public void Every_attack_kind_has_its_own_alert_kind()
+    {
+        var alerts = Enum.GetValues<AttackKind>().Select(AttackMonitor.AlertKindOf).ToList();
+
+        Assert.Equal(alerts.Count, alerts.Distinct().Count());
+        Assert.Equal(AlertKind.WebTrap, AttackMonitor.AlertKindOf(AttackKind.Trap));
+    }
+
     [Fact]
     public async Task Old_attack_events_are_pruned()
     {

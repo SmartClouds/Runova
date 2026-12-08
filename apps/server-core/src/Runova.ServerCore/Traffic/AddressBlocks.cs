@@ -440,7 +440,9 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
         AttackKind.Flood => "Flood",
         AttackKind.Injection => "Injection",
         AttackKind.Shell => "Web shell",
-        _ => "Scan",
+        AttackKind.Trap => "Trap path",
+        AttackKind.Scan => "Scan",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>The networks blocked now, as saved, but for one.</summary>

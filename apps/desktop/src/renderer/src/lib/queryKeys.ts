@@ -351,6 +351,11 @@ export const queryKeys = {
     ['deploy', 'traffic', serverId, 'attack', id] as const,
   deployTrafficGeolocation: (serverId: string) =>
     ['deploy', 'traffic', serverId, 'geolocation'] as const,
+  /** A site's trap paths (T035), and one path checked as the dialog types it. */
+  deployTrafficTraps: (serverId: string, siteId: string) =>
+    ['deploy', 'traffic', serverId, 'traps', siteId] as const,
+  deployTrafficTrapCheck: (serverId: string, siteId: string, path: string, prefix: boolean) =>
+    ['deploy', 'traffic', serverId, 'traps', siteId, 'check', path, prefix] as const,
   /** Files changed on a website since its release (T032). */
   deploySiteFiles: (serverId: string, siteId: string) =>
     ['deploy', 'siteFiles', serverId, siteId] as const,

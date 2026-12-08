@@ -2313,6 +2313,32 @@ namespace Runova.ServerCore.Data.Migrations
                     b.ToTable("TrafficLogCursors");
                 });
 
+            modelBuilder.Entity("Runova.ServerCore.Data.TrafficPathDay", b =>
+                {
+                    b.Property<string>("SiteId")
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Path")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Requests")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("SiteId", "Day", "Path");
+
+                    b.HasIndex("Day");
+
+                    b.ToTable("TrafficPathDays");
+                });
+
             modelBuilder.Entity("Runova.ServerCore.Data.TrafficSetting", b =>
                 {
                     b.Property<int>("Id")
@@ -2419,6 +2445,41 @@ namespace Runova.ServerCore.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("TrafficSettings");
+                });
+
+            modelBuilder.Entity("Runova.ServerCore.Data.TrapPath", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Prefix")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SiteId")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "Path", "Prefix")
+                        .IsUnique();
+
+                    b.ToTable("TrapPaths");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -2546,6 +2607,15 @@ namespace Runova.ServerCore.Data.Migrations
                     b.HasOne("Runova.ServerCore.Data.StackRecord", null)
                         .WithMany()
                         .HasForeignKey("StackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Runova.ServerCore.Data.TrapPath", b =>
+                {
+                    b.HasOne("Runova.ServerCore.Data.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

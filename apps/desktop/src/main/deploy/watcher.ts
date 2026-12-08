@@ -54,6 +54,7 @@ const WEB_ATTACKS: ReadonlySet<AlertInfo['kind']> = new Set([
   'webInjection',
   'webShell',
   'webShellAnswered',
+  'webTrap',
 ]);
 
 /** The site an attack alert is about: its resource is `site:<id>` (E110). */
@@ -63,8 +64,9 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
 
 /**
  * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
- * web shell that answered (T030) opens that site's newest shell attack itself, changed files
- * (T032) open the site's Files tab, and SSH guessing and sign-ins (T031, T033) the SSH tab.
+ * web shell that answered (T030) opens that site's newest shell attack itself, a trap path hit
+ * (T035) that site's newest trap attack, changed files (T032) open the site's Files tab, and SSH
+ * guessing and sign-ins (T031, T033) the SSH tab.
  */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
@@ -76,7 +78,8 @@ function routeOf(serverId: string, alert: AlertInfo): string {
   }
   if (!WEB_ATTACKS.has(alert.kind)) return server;
   const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
-  return alert.kind === 'webShellAnswered' ? `${security}&attack=shell` : security;
+  if (alert.kind === 'webShellAnswered') return `${security}&attack=shell`;
+  return alert.kind === 'webTrap' ? `${security}&attack=trap` : security;
 }
 
 /** The most a push carries as the id of what it is about. */
@@ -131,6 +134,8 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Web shell attempts on ${siteOf(alert)} (${server})`;
     case 'webShellAnswered':
       return `Web shell answered on ${siteOf(alert)} (${server})`;
+    case 'webTrap':
+      return `Trap path hit on ${siteOf(alert)} (${server})`;
     case 'sshBruteForce':
       return `Someone is guessing SSH passwords on ${server}`;
     case 'filesChanged':

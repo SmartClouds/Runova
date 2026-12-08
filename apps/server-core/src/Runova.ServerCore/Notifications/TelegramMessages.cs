@@ -42,6 +42,7 @@ internal static class TelegramMessages
         AlertKind.SshBruteForce => "Someone is guessing SSH passwords",
         AlertKind.FilesChanged => "Files changed on a website",
         AlertKind.SshSignIn => severity == AlertSeverity.Info ? "SSH sign-in" : "SSH sign-in from a new place",
+        AlertKind.WebTrap => "Someone asked a website for a trap path",
         _ => "Something needs a look",
     };
 

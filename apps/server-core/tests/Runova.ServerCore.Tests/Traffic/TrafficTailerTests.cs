@@ -50,6 +50,8 @@ public sealed class TrafficTailerTests : IAsyncLifetime
 
     private TrafficLiveView _live = null!;
 
+    private SiteTraps _traps = null!;
+
     private int _line;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -65,6 +67,7 @@ public sealed class TrafficTailerTests : IAsyncLifetime
         _alerts = new AlertCenter(_database.Contexts, _clock, new Redactor(), NullLogger<AlertCenter>.Instance);
         _blocks = new AddressBlocks(_database.Contexts, new BlockList(_kit.Control, _kit.Applier, NginxKit.Ubuntu, NullLogger<BlockList>.Instance), _clock, NullLogger<AddressBlocks>.Instance);
         _live = new TrafficLiveView(_clock);
+        _traps = new SiteTraps(_database.Contexts, _store, _manager, _clock);
         await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
         db.Sites.AddRange(new Site { Id = "app", Settings = "{}" }, new Site { Id = "blog", Settings = "{}" });
         db.SiteDomains.AddRange(new SiteDomain { SiteId = "app", Domain = "app.example.com" }, new SiteDomain { SiteId = "blog", Domain = "blog.example.com" });
@@ -74,6 +77,7 @@ public sealed class TrafficTailerTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        _traps.Dispose();
         _blocks.Dispose();
         _alerts.Dispose();
         _manager.Dispose();
@@ -93,6 +97,7 @@ public sealed class TrafficTailerTests : IAsyncLifetime
         new AttackMonitor(_database.Contexts, _alerts, _blocks, new FixedAppAddresses(), _clock, NullLogger<AttackMonitor>.Instance),
         _blocks,
         _live,
+        _traps,
         NginxKit.Ubuntu,
         _clock,
         options ?? new TrafficOptions(RunInBackground: false),
@@ -399,6 +404,39 @@ public sealed class TrafficTailerTests : IAsyncLifetime
         Assert.Equal(0, await RequestsAsync());
         await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
         Assert.Equal(25, (await db.AttackEvents.SingleAsync(Cancel)).Count);
+    }
+
+    [Fact]
+    public async Task A_trap_set_while_the_logs_are_read_catches_the_next_request_to_it()
+    {
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+        Append(AppLog, Line("/.env", address: "192.0.2.77", status: 404));
+        await RunAsync(tailer);
+
+        Assert.Empty((await _traps.AddAsync("app", "/hidden-admin", prefix: true, "test", Cancel))!.Problems);
+        Append(AppLog, Line("/Hidden-Admin/setup.php", address: "192.0.2.78", status: 404) + Line("/hidden-admin/", address: "192.0.2.79", status: 200));
+        await RunAsync(tailer);
+
+        var alert = Assert.Single(await _alerts.ListAsync(new AlertQuery(), Cancel));
+        Assert.Equal((AlertKind.WebTrap, "site:app"), (alert.Kind, alert.Resource));
+        Assert.Contains("192.0.2.78", alert.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("192.0.2.79", alert.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Real_visitors_per_path_are_counted_with_detection_alone()
+    {
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+
+        Append(AppLog, Line("/members", address: "198.51.100.4") + Line("/members/", address: "198.51.100.5") + Line("/members", status: 404) + Line("/members", agent: "Googlebot/2.1"));
+        await RunAsync(tailer);
+
+        Assert.Equal(new RealVisits(2, 2), await _store.RealVisitsAsync("app", "/members", prefix: false, Cancel));
+        Assert.Equal(0, await RequestsAsync());
     }
 
     [Fact]

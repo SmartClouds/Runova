@@ -33,6 +33,11 @@ function harness(trusted = true) {
     block: vi.fn(async () => ({ problems: [] })),
     unblock: vi.fn(async () => undefined),
     forgive: vi.fn(async () => undefined),
+    traps: vi.fn(async () => ({})),
+    checkTrap: vi.fn(async () => ({})),
+    addTrap: vi.fn(async () => ({ problems: [] })),
+    addSuggestedTraps: vi.fn(async () => ({ problems: [] })),
+    removeTrap: vi.fn(async () => ({ problems: [] })),
   };
   const live = { watch: vi.fn(() => SUBSCRIPTION), unwatch: vi.fn(() => true) };
   const geolocation = {
@@ -254,6 +259,44 @@ describe('registerDeployTrafficHandlers', () => {
     const shells = { ...settings, kinds: ['shell'] };
     await call(IPC.deployTraffic.saveAutoBlock, { serverId: 'srv-1', settings: shells });
     expect(traffic.saveAutoBlock).toHaveBeenLastCalledWith({ serverId: 'srv-1', settings: shells });
+
+    const traps = { ...settings, kinds: ['trap'] };
+    await call(IPC.deployTraffic.saveAutoBlock, { serverId: 'srv-1', settings: traps });
+    expect(traffic.saveAutoBlock).toHaveBeenLastCalledWith({ serverId: 'srv-1', settings: traps });
+  });
+
+  it('passes trap paths on, checking the site, the path, exact or prefix and the trap (T035)', async () => {
+    const { call, traffic } = harness();
+    const trap = { serverId: 'srv-1', siteId: 'blog', path: '/secret-admin', prefix: true };
+
+    await call(IPC.deployTraffic.traps, { serverId: 'srv-1', siteId: 'blog' });
+    await call(IPC.deployTraffic.checkTrap, trap);
+    await call(IPC.deployTraffic.addTrap, { ...trap, path: 'not checked here' });
+    await call(IPC.deployTraffic.addSuggestedTraps, { serverId: 'srv-1', siteId: 'blog' });
+    await call(IPC.deployTraffic.removeTrap, { serverId: 'srv-1', siteId: 'blog', trapId: 3 });
+
+    expect(traffic.traps).toHaveBeenCalledWith({ serverId: 'srv-1', siteId: 'blog' });
+    expect(traffic.checkTrap).toHaveBeenCalledWith(trap);
+    expect(traffic.addTrap).toHaveBeenCalledWith({ ...trap, path: 'not checked here' });
+    expect(traffic.addSuggestedTraps).toHaveBeenCalledWith({ serverId: 'srv-1', siteId: 'blog' });
+    expect(traffic.removeTrap).toHaveBeenCalledWith({
+      serverId: 'srv-1',
+      siteId: 'blog',
+      trapId: 3,
+    });
+    for (const bad of [
+      { ...trap, siteId: '../etc' },
+      { ...trap, path: 42 },
+      { ...trap, path: 'x'.repeat(1001) },
+      { ...trap, prefix: 'yes' },
+    ]) {
+      await expect(call(IPC.deployTraffic.addTrap, bad)).rejects.toThrow();
+    }
+    await expect(
+      call(IPC.deployTraffic.removeTrap, { serverId: 'srv-1', siteId: 'blog', trapId: 0 }),
+    ).rejects.toThrow();
+    expect(traffic.addTrap).toHaveBeenCalledTimes(1);
+    expect(traffic.removeTrap).toHaveBeenCalledTimes(1);
   });
 
   it('passes the ladder of auto-block on (T034)', async () => {

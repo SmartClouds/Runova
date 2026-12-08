@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -3774,7 +3774,7 @@ export type TrafficSettings = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackKind */
-export type AttackKind = "scan" | "bruteForce" | "flood" | "injection" | "shell";
+export type AttackKind = "scan" | "bruteForce" | "flood" | "injection" | "shell" | "trap";
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackThresholds */
 export type AttackThresholds = {
@@ -3928,6 +3928,8 @@ export type AttackPoint = {
     injection: number;
     /** Transpiled from int */
     shell: number;
+    /** Transpiled from int */
+    trap: number;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackSummary */
@@ -4043,6 +4045,116 @@ export type BlockAddressResult = {
     problems: string[];
     /** Transpiled from Runova.ServerCore.Contracts.BlockedAddressInfo? */
     blocked?: BlockedAddressInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapInfo */
+export type TrapInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    prefix: boolean;
+    /** Transpiled from int */
+    caught: number;
+    /** Transpiled from long */
+    createdAtUnixMs: number;
+    /** Transpiled from string */
+    createdBy: string;
+    /** Transpiled from long */
+    lastCaughtAtUnixMs?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapCatchInfo */
+export type TrapCatchInfo = {
+    /** Transpiled from long */
+    attackId: number;
+    /** Transpiled from string */
+    address: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from long */
+    atUnixMs: number;
+    /** Transpiled from int */
+    count: number;
+    /** Transpiled from bool */
+    blocked: boolean;
+    /** Transpiled from string? */
+    country?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapSuggestion */
+export type TrapSuggestion = {
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    prefix: boolean;
+    /** Transpiled from string */
+    why: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapsInfo */
+export type TrapsInfo = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from Runova.ServerCore.Contracts.TrapInfo[] */
+    traps: TrapInfo[];
+    /** Transpiled from int */
+    addressesCaught: number;
+    /** Transpiled from Runova.ServerCore.Contracts.TrapCatchInfo[] */
+    recent: TrapCatchInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.TrapSuggestion[] */
+    suggested: TrapSuggestion[];
+    /** Transpiled from bool */
+    detectionOn: boolean;
+    /** Transpiled from int */
+    maxTraps: number;
+    /** Transpiled from bool */
+    wordPress: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapRequest */
+export type TrapRequest = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    prefix: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapCheck */
+export type TrapCheck = {
+    /** Transpiled from string? */
+    path?: string;
+    /** Transpiled from bool */
+    prefix: boolean;
+    /** Transpiled from long */
+    requests: number;
+    /** Transpiled from int */
+    visitors: number;
+    /** Transpiled from string? */
+    problem?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapSkipped */
+export type TrapSkipped = {
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from bool */
+    prefix: boolean;
+    /** Transpiled from string */
+    reason: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.TrapSaveResult */
+export type TrapSaveResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.TrapsInfo? */
+    traps?: TrapsInfo;
+    /** Transpiled from Runova.ServerCore.Contracts.TrapSkipped[]? */
+    skipped?: TrapSkipped[];
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.UpgradablePackage */

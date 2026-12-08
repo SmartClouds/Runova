@@ -91,6 +91,7 @@ import type {
   TrafficLiveRequest,
   TrafficReportRequest,
   TrafficSettings,
+  TrapRequest,
   TunnelBreakGlassRequest,
   TunnelSshRequest,
   VolumeInfo,
@@ -515,6 +516,25 @@ export class FakeCoreConnection implements ICoreHub {
       this.assertForgive('ForgiveAddress');
       t.unblock(blockId, true);
     });
+  // Trap paths (T035): every role reads and checks, Admins add and remove.
+  listTraps = async (siteId: string) =>
+    this.traffic('ListTraps', VIEWERS, (t) =>
+      this.trapWork('ListTraps', () => t.listTraps(siteId)),
+    );
+  checkTrap = async (request: TrapRequest) =>
+    this.traffic('CheckTrap', VIEWERS, (t) =>
+      this.trapWork('CheckTrap', () => t.checkTrap(request)),
+    );
+  addTrap = async (request: TrapRequest) =>
+    this.traffic('AddTrap', ADMINS, (t) => this.trapWork('AddTrap', () => t.addTrap(request)));
+  addSuggestedTraps = async (siteId: string) =>
+    this.traffic('AddSuggestedTraps', ADMINS, (t) =>
+      this.trapWork('AddSuggestedTraps', () => t.addSuggestedTraps(siteId)),
+    );
+  removeTrap = async (siteId: string, trapId: number) =>
+    this.traffic('RemoveTrap', ADMINS, (t) =>
+      this.trapWork('RemoveTrap', () => t.removeTrap(siteId, trapId)),
+    );
 
   // The SSH guard (T031): every role reads, Admins block, unblock and set it up, and auto-block
   // is an Owner's call with a step-up.
@@ -1336,6 +1356,22 @@ export class FakeCoreConnection implements ICoreHub {
   }
 
   /** A core from before the ladder (T034) has no forgive. */
+  /** A trap call as the core answers it: unknown before T035, and a refusal as a HubException. */
+  private trapWork<T>(method: string, work: () => T): T {
+    if (this.core.trapsMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    try {
+      return work();
+    } catch (error) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: ${(error as Error).message}`,
+      );
+    }
+  }
+
   private assertForgive(method: string): void {
     if (this.core.forgiveMissing) {
       throw new Error(

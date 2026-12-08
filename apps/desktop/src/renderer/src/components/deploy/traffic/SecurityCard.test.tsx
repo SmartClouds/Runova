@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
 import { SERVER, trafficBridge, trafficFake } from './testing/fixtures';
@@ -28,7 +29,7 @@ function renderCard(
     detectionOn?: boolean;
     bridge?: Record<string, unknown>;
     onOpenSettings?: () => void;
-    openKind?: 'shell';
+    openKind?: 'shell' | 'trap';
     prepare?: (fake: ReturnType<typeof trafficFake>) => void;
   } = {},
 ) {
@@ -92,6 +93,34 @@ describe('SecurityCard', () => {
     const others = ['198.51.100.23', '203.0.113.45', '192.0.2.77'].map(swatch);
     expect(swatch('203.0.113.99')).not.toBe('');
     expect(others).not.toContain(swatch('203.0.113.99'));
+  });
+
+  it('lists a trap catch as trap paths, in a colour of its own, and opens it for the alert (T035)', async () => {
+    renderCard({
+      openKind: 'trap',
+      prepare: (fake) => {
+        fake.shellAttack = true;
+        fake.addTrap({ siteId: 'blog', path: '/secret-admin', prefix: true });
+        fake.catchTrap('blog', '198.51.100.7', '/secret-admin/login.php', 'DE');
+      },
+    });
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '198.51.100.7' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/one of the trap paths set on this site/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    const table = await screen.findByRole('table', { name: 'Recent attacks' });
+    const colour = (address: string) => {
+      const row = within(table).getByText(address).closest('tr') as HTMLElement;
+      return (within(row).getAllByRole('cell')[1].querySelector('span > span') as HTMLElement).style
+        .backgroundColor;
+    };
+    const trap = within(table).getByText('198.51.100.7').closest('tr') as HTMLElement;
+    expect(within(trap).getByText('Trap paths')).toBeInTheDocument();
+    expect(colour('198.51.100.7')).not.toBe('');
+    expect(
+      ['198.51.100.23', '203.0.113.45', '192.0.2.77', '203.0.113.99'].map(colour),
+    ).not.toContain(colour('198.51.100.7'));
   });
 
   it('opens the newest web shell attack at once when the alert asks for it (T030)', async () => {

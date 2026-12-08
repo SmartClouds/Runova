@@ -65,6 +65,11 @@ export const ATTACK_KINDS: ReadonlyArray<{ value: AttackKind; label: string; hin
     label: 'Shell upload attempts',
     hint: 'Looking for a web shell: a script in an upload folder, a known shell such as c99.php, or a command in the address. One that answers raises its own critical alert.',
   },
+  {
+    value: 'trap',
+    label: 'Trap paths',
+    hint: 'A request for one of the trap paths set on a site, which no real visitor asks for. One is enough.',
+  },
 ];
 
 /** The kind an address names (an alert's `attack=` parameter), or undefined for anything else. */
@@ -135,6 +140,60 @@ export function checkNetwork(text: string): NetworkCheck {
     if (!/^\d{1,3}$/.test(prefix) || Number(prefix) > (v4 ? 32 : 128)) return fail;
   }
   return { ok: true, value };
+}
+
+/** The longest trap path the core keeps (T035). */
+export const TRAP_PATH_MAX = 200;
+
+/** Percent sequences decoded once; a sequence that is not UTF-8 stays as written, as the core leaves it. */
+function decodeOnce(path: string): string {
+  return path.replace(/(%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+/** The path as nginx serves it: decoded once, slashes merged, dot segments resolved (the core's Served). */
+function served(path: string): string {
+  const decoded = path.includes('%') ? decodeOnce(path) : path;
+  if (!decoded.includes('//') && !decoded.includes('/.')) return decoded;
+  const segments: string[] = [];
+  for (const segment of decoded.split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') segments.pop();
+    else segments.push(segment);
+  }
+  const result = `/${segments.join('/')}`;
+  return decoded.endsWith('/') && result.length > 1 ? `${result}/` : result;
+}
+
+/**
+ * A trap path as the core stores and matches it (T035): served, lowercase, no trailing slash; or
+ * why it cannot be a trap, in the core's words, so the dialog can say so before asking it.
+ */
+export function checkTrapPath(text: string): NetworkCheck {
+  const value = text.trim();
+  if (!value.startsWith('/')) return { ok: false, reason: 'Write a path that starts with /.' };
+  if (value.length > TRAP_PATH_MAX) {
+    return { ok: false, reason: `Keep the path to ${TRAP_PATH_MAX} characters.` };
+  }
+  if (value.includes('?')) {
+    return { ok: false, reason: 'Leave out the query (after ?). A trap matches the path only.' };
+  }
+  if (value.includes('#')) {
+    return { ok: false, reason: 'Leave out the part after #. Browsers never send it.' };
+  }
+  if (/[\s\p{Cc}]/u.test(value)) {
+    return { ok: false, reason: 'A path cannot hold spaces or control characters.' };
+  }
+  const lower = served(value).toLowerCase();
+  const path = lower.length > 1 && lower.endsWith('/') ? lower.slice(0, -1) : lower;
+  return path === '/'
+    ? { ok: false, reason: 'A trap on / would catch every visitor. Name a path under it.' }
+    : { ok: true, value: path };
 }
 
 export function isTimeZone(name: string): boolean {

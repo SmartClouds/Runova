@@ -5,6 +5,9 @@ import type {
   TrafficDimensionPage,
   TrafficReport,
   TrafficStatus,
+  TrapCheck,
+  TrapSaveResult,
+  TrapsInfo,
 } from '../../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import {
@@ -12,6 +15,7 @@ import {
   checkAutoBlock,
   checkNetwork,
   checkTrafficSettings,
+  checkTrapPath,
 } from '../../../shared/deploy/trafficValidation';
 import type {
   DeployAttackInput,
@@ -26,6 +30,9 @@ import type {
   DeployTrafficReportInput,
   DeployTrafficSaveResult,
   DeployTrafficSettingsInput,
+  DeployTrapInput,
+  DeployTrapRemoveInput,
+  DeployTrapsInput,
   DeployUnblockInput,
 } from '../../../shared/deployTrafficTypes';
 import { ADMIN_ROLES, type CoreCallDeps, callCore } from '../coreCalls';
@@ -49,6 +56,10 @@ export const OLDER_CORE =
 /** A core from before the auto-block ladder (T034) can let an address in but not forgive it. */
 export const OLDER_CORE_FORGIVE =
   'This server runs an older core that cannot forgive a block. Update the core from the Overview, or just let the address in.';
+
+/** A core from before trap paths (T035). */
+export const OLDER_CORE_TRAPS =
+  'This server runs an older core without trap paths. Update the core from the Overview, then try again.';
 
 async function stepUp(hub: ICoreHub, proof: DeployTrafficProof): Promise<void> {
   if (proof.password || proof.totpCode) {
@@ -153,6 +164,45 @@ export class DeployTraffic {
   /** Lets the address in and forgives its earlier blocks, so its next one is the first again (T034). */
   forgive({ serverId, blockId }: DeployUnblockInput): Promise<void> {
     return this.call(serverId, (hub) => hub.forgiveAddress(blockId), undefined, OLDER_CORE_FORGIVE);
+  }
+
+  /** A site's trap paths, what they caught and the suggested ones it lacks (T035). */
+  traps({ serverId, siteId }: DeployTrapsInput): Promise<TrapsInfo> {
+    return this.call(serverId, (hub) => hub.listTraps(siteId), undefined, OLDER_CORE_TRAPS);
+  }
+
+  /** Whether the path can be a trap on the site, with its real visitors over the last week. */
+  checkTrap({ serverId, ...request }: DeployTrapInput): Promise<TrapCheck> {
+    const shape = checkTrapPath(request.path);
+    if (!shape.ok) {
+      return Promise.resolve({
+        prefix: request.prefix,
+        requests: 0,
+        visitors: 0,
+        problem: shape.reason,
+      });
+    }
+    return this.call(serverId, (hub) => hub.checkTrap(request), undefined, OLDER_CORE_TRAPS);
+  }
+
+  /** Sets a trap path, checked here first and again by the core, which refuses one real visitors use. */
+  addTrap({ serverId, ...request }: DeployTrapInput): Promise<TrapSaveResult> {
+    const shape = checkTrapPath(request.path);
+    if (!shape.ok) return Promise.resolve({ problems: [shape.reason] });
+    return this.call(serverId, (hub) => hub.addTrap(request), undefined, OLDER_CORE_TRAPS);
+  }
+
+  addSuggestedTraps({ serverId, siteId }: DeployTrapsInput): Promise<TrapSaveResult> {
+    return this.call(serverId, (hub) => hub.addSuggestedTraps(siteId), undefined, OLDER_CORE_TRAPS);
+  }
+
+  removeTrap({ serverId, siteId, trapId }: DeployTrapRemoveInput): Promise<TrapSaveResult> {
+    return this.call(
+      serverId,
+      (hub) => hub.removeTrap(siteId, trapId),
+      undefined,
+      OLDER_CORE_TRAPS,
+    );
   }
 
   private async call<T>(

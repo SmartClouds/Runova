@@ -179,6 +179,7 @@ export class FakeCore {
       [...this.nginx.sites.values()].map((site) => ({
         siteId: site.settings.id,
         domains: [...site.settings.domains],
+        wordPress: site.wordPress ?? false,
       })),
   });
 
@@ -195,6 +196,8 @@ export class FakeCore {
   sshGuardMissing = false;
   /** While true ForgiveAddress and ForgiveSshAddress are unknown, as on a core from before the ladder (T034). */
   forgiveMissing = false;
+  /** While true the trap path calls are unknown, as on a core from before T035. */
+  trapsMissing = false;
 
   /** Files changed on the websites (T032): no site until a test reports one. */
   readonly siteFiles: FakeSiteFiles = new FakeSiteFiles({

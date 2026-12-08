@@ -117,6 +117,11 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
+    // Trap paths and the real visitors per path that keep them clear of real pages (T035).
+    public DbSet<TrapPath> TrapPaths => Set<TrapPath>();
+
+    public DbSet<TrafficPathDay> TrafficPathDays => Set<TrafficPathDay>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -214,6 +219,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         SshSignInModel.Configure(builder);
         FileIntegrityModel.Configure(builder);
         BlockHistoryModel.Configure(builder);
+        TrapModel.Configure(builder);
     }
 }
 

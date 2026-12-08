@@ -143,6 +143,7 @@ export const ATTACK_DETAILS_TEXT = {
     injection: 'Hid database, script or shell commands in the address or the user agent.',
     shell:
       'Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address.',
+    trap: 'Asked for one of the trap paths set on this site, which no real visitor asks for.',
   },
   shellAnswered: 'A web shell answered',
   shellAnsweredBody: (site: string, paths: number) =>

@@ -26,12 +26,20 @@ import type {
   TrafficSettings,
   TrafficStatus,
   TrafficTotals,
+  TrapCheck,
+  TrapInfo,
+  TrapRequest,
+  TrapSaveResult,
+  TrapSkipped,
+  TrapSuggestion,
+  TrapsInfo,
 } from '../protocol/generated/Runova.ServerCore.Contracts';
 import {
   checkAttackSettings,
   checkAutoBlock,
   checkNetwork,
   checkTrafficSettings,
+  checkTrapPath,
   DEFAULT_THRESHOLDS,
 } from '../trafficValidation';
 
@@ -61,6 +69,7 @@ const KIND_NAMES: Record<AttackKind, string> = {
   flood: 'Flood',
   injection: 'Injection',
   shell: 'Web shell',
+  trap: 'Trap path',
 };
 
 /** Weighted values for each breakdown, most common first. */
@@ -374,6 +383,66 @@ export function fakeTrafficReport(
 export interface FakeTrafficSite {
   siteId: string;
   domains: string[];
+  /** Looks like WordPress, so its sign-in and admin pages take no trap (T035). */
+  wordPress?: boolean;
+}
+
+/** A trap as the core keeps it (T035). */
+interface FakeTrap {
+  id: number;
+  siteId: string;
+  path: string;
+  prefix: boolean;
+  createdBy: string;
+  createdAtUnixMs: number;
+}
+
+/** Paths real visitors got answers from over the last 7 days, as the core counts them (T035). */
+export interface FakeRealVisits {
+  siteId: string;
+  path: string;
+  requests: number;
+  visitors: number;
+}
+
+const MAX_TRAPS = 50;
+
+const WORDPRESS_PAGES: readonly TrapSuggestion[] = [
+  {
+    path: '/wp-login.php',
+    prefix: false,
+    why: "WordPress's sign-in page. This site is not WordPress, so only scanners ask for it.",
+  },
+  {
+    path: '/wp-admin',
+    prefix: true,
+    why: "WordPress's admin pages, which this site does not have.",
+  },
+];
+
+const EVERYWHERE: readonly TrapSuggestion[] = [
+  {
+    path: '/phpmyadmin',
+    prefix: true,
+    why: 'phpMyAdmin, a database tool scanners look for on every server.',
+  },
+  {
+    path: '/.git/config',
+    prefix: false,
+    why: "A Git folder's settings. Scanners ask for it to download a site's source.",
+  },
+];
+
+/** Whether a request for `requested` walks into the trap, matched as the core matches it. */
+export function trapMatches(requested: string, trap: string, prefix: boolean): boolean {
+  const checked = checkTrapPath(requested.split('?')[0] ?? '');
+  if (!checked.ok) return false;
+  const path = checked.value;
+  return path === trap || (prefix && path.startsWith(`${trap}/`));
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
 }
 
 export class FakeTraffic {
@@ -414,6 +483,15 @@ export class FakeTraffic {
   shellAttack = false;
   geoDatabaseReady = true;
   blocks: BlockedAddressInfo[] = [];
+  /** Real visitors per path over the last 7 days (T035): a trap on one of these is refused. */
+  realVisits: FakeRealVisits[] = [
+    { siteId: 'blog', path: '/members/login', requests: 310, visitors: 42 },
+  ];
+  /** What the traps caught, newest first, as trap attacks (T035). */
+  readonly trapCatches: AttackEventInfo[] = [];
+  private traps: FakeTrap[] = [];
+  private nextTrapId = 1;
+  private nextCatchId = 100;
   private nextBlockId = 1;
   private changed: { at: number; by: string } | null = null;
 
@@ -575,6 +653,7 @@ export class FakeTraffic {
         flood: noise(seed + 2) > 0.85 ? 1 : 0,
         injection: Math.round(noise(seed + 3) * (byDay ? 6 : 1)),
         shell: noise(seed + 4) > 0.9 ? 1 : 0,
+        trap: noise(seed + 5) > 0.93 ? 1 : 0,
       });
     }
     return {
@@ -587,7 +666,208 @@ export class FakeTraffic {
 
   /** The attacks of the last day, newest first. */
   private recent(now: number): AttackEventInfo[] {
-    return this.shellAttack ? [shellAttack(now), ...sampleAttacks(now)] : sampleAttacks(now);
+    const samples = this.shellAttack
+      ? [shellAttack(now), ...sampleAttacks(now)]
+      : sampleAttacks(now);
+    return [...this.trapCatches, ...samples];
+  }
+
+  /** A site's traps, what they caught and the suggested ones it lacks (T035). */
+  listTraps(siteId: string): TrapsInfo {
+    const site = this.siteOf(siteId);
+    const catches = this.trapCatches.filter((event) => event.siteId === siteId);
+    const traps: TrapInfo[] = this.traps
+      .filter((trap) => trap.siteId === siteId)
+      .map((trap) => {
+        const caught = catches.filter((event) =>
+          event.samplePaths.some((path) => trapMatches(path, trap.path, trap.prefix)),
+        );
+        return {
+          id: trap.id,
+          path: trap.path,
+          prefix: trap.prefix,
+          caught: new Set(caught.map((event) => event.address)).size,
+          createdAtUnixMs: trap.createdAtUnixMs,
+          createdBy: trap.createdBy,
+          ...(caught.length > 0
+            ? { lastCaughtAtUnixMs: Math.max(...caught.map((event) => event.lastSeenAtUnixMs)) }
+            : {}),
+        };
+      });
+    const blocked = new Set(this.blocks.map((block) => block.network));
+    return {
+      siteId,
+      traps,
+      addressesCaught: new Set(catches.map((event) => event.address)).size,
+      recent: catches.slice(0, 10).map((event) => ({
+        attackId: event.id,
+        address: event.address,
+        path: (event.samplePaths[0] ?? '/').split('?')[0] ?? '/',
+        atUnixMs: event.lastSeenAtUnixMs,
+        count: event.count,
+        blocked: blocked.has(event.address),
+        ...(event.country ? { country: event.country } : {}),
+      })),
+      suggested: this.suggested(site),
+      detectionOn: this.attackSettings.enabled,
+      maxTraps: MAX_TRAPS,
+      wordPress: site.wordPress ?? false,
+    };
+  }
+
+  /** Whether the path can be a trap on the site, with its real visitors, in the core's words (T035). */
+  checkTrap(request: TrapRequest): TrapCheck {
+    const site = this.siteOf(request.siteId);
+    const shape = checkTrapPath(request.path);
+    if (!shape.ok)
+      return { prefix: request.prefix, requests: 0, visitors: 0, problem: shape.reason };
+    const path = shape.value;
+    const none = { path, prefix: request.prefix, requests: 0, visitors: 0 };
+    if (this.settings.excludedSites.includes(site.siteId)) {
+      return {
+        ...none,
+        problem:
+          'This site is left out of traffic and detection, so a trap there would catch nobody. Take it back in under Traffic settings first.',
+      };
+    }
+    if (
+      site.wordPress &&
+      (trapMatches('/wp-login.php', path, request.prefix) ||
+        trapMatches('/wp-admin', path, request.prefix) ||
+        path.startsWith('/wp-admin/'))
+    ) {
+      return {
+        ...none,
+        problem:
+          'This site looks like WordPress, and this is its sign-in or admin page, so its own people use it.',
+      };
+    }
+    const used = this.realVisits.filter(
+      (entry) =>
+        entry.siteId === site.siteId &&
+        (entry.path === path || (request.prefix && entry.path.startsWith(`${path}/`))),
+    );
+    const requests = used.reduce((sum, entry) => sum + entry.requests, 0);
+    if (requests === 0) return none;
+    const visitors = used.reduce((sum, entry) => sum + entry.visitors, 0);
+    const where = request.prefix ? 'from under this path' : 'from this path';
+    return {
+      path,
+      prefix: request.prefix,
+      requests,
+      visitors,
+      problem: `${plural(visitors, 'visitor', 'visitors')} got an answer ${where} in the last 7 days (${plural(requests, 'request', 'requests')}), so a trap here would catch real visitors.`,
+    };
+  }
+
+  addTrap(request: TrapRequest): TrapSaveResult {
+    const check = this.checkTrap(request);
+    const problem = this.refusal(request.siteId, check);
+    if (problem) return { problems: [problem] };
+    this.keep(request.siteId, check.path ?? '', request.prefix);
+    return { problems: [], traps: this.listTraps(request.siteId) };
+  }
+
+  addSuggestedTraps(siteId: string): TrapSaveResult {
+    const skipped: TrapSkipped[] = [];
+    for (const suggestion of this.suggested(this.siteOf(siteId))) {
+      const check = this.checkTrap({ siteId, path: suggestion.path, prefix: suggestion.prefix });
+      const problem = this.refusal(siteId, check);
+      if (problem)
+        skipped.push({ path: suggestion.path, prefix: suggestion.prefix, reason: problem });
+      else this.keep(siteId, check.path ?? '', suggestion.prefix);
+    }
+    return { problems: [], traps: this.listTraps(siteId), skipped };
+  }
+
+  removeTrap(siteId: string, trapId: number): TrapSaveResult {
+    this.siteOf(siteId);
+    const before = this.traps.length;
+    this.traps = this.traps.filter((trap) => !(trap.id === trapId && trap.siteId === siteId));
+    if (this.traps.length === before) return { problems: ['There is no such trap.'] };
+    return { problems: [], traps: this.listTraps(siteId) };
+  }
+
+  /**
+   * One request for `path` on the site from `address`, as the core's tailer would read it (T035):
+   * a trap it walks into raises a trap attack, and auto-block with Trap ticked blocks the address.
+   * Returns the attack, or null when no trap matched.
+   */
+  catchTrap(
+    siteId: string,
+    address: string,
+    path: string,
+    country?: string,
+  ): AttackEventInfo | null {
+    const site = this.siteOf(siteId);
+    if (!this.attackSettings.enabled) return null;
+    const trap = this.traps.find(
+      (candidate) =>
+        candidate.siteId === siteId && trapMatches(path, candidate.path, candidate.prefix),
+    );
+    if (!trap) return null;
+    // The tailer reads the line a moment after the request.
+    const at = this.deps.now() - 1000;
+    const event: AttackEventInfo = {
+      id: this.nextCatchId++,
+      siteId,
+      kind: 'trap',
+      address,
+      firstSeenAtUnixMs: at,
+      lastSeenAtUnixMs: at,
+      count: 1,
+      samplePaths: [path],
+      blocked: false,
+      ...(country ? { country } : {}),
+    };
+    this.trapCatches.unshift(event);
+    if (this.autoBlock.enabled && this.autoBlock.kinds.includes('trap')) {
+      this.autoBlockAddress(address, 'trap', site.domains[0] ?? siteId);
+    }
+    return event;
+  }
+
+  private siteOf(siteId: string): FakeTrafficSite {
+    const site = this.deps.sites().find((candidate) => candidate.siteId === siteId);
+    if (!site) throw new Error('There is no such website.');
+    return site;
+  }
+
+  private suggested(site: FakeTrafficSite): TrapSuggestion[] {
+    const suited = site.wordPress ? EVERYWHERE : [...WORDPRESS_PAGES, ...EVERYWHERE];
+    return suited
+      .filter(
+        (suggestion) =>
+          !this.traps.some(
+            (trap) =>
+              trap.siteId === site.siteId &&
+              trap.path === suggestion.path &&
+              trap.prefix === suggestion.prefix,
+          ),
+      )
+      .map((suggestion) => ({ ...suggestion }));
+  }
+
+  private refusal(siteId: string, check: TrapCheck): string | null {
+    if (check.problem) return check.problem;
+    const mine = this.traps.filter((trap) => trap.siteId === siteId);
+    if (mine.some((trap) => trap.path === check.path && trap.prefix === check.prefix)) {
+      return 'This trap is already set.';
+    }
+    return mine.length >= MAX_TRAPS
+      ? `A site can have at most ${MAX_TRAPS} traps. Remove one first.`
+      : null;
+  }
+
+  private keep(siteId: string, path: string, prefix: boolean): void {
+    this.traps.push({
+      id: this.nextTrapId++,
+      siteId,
+      path,
+      prefix,
+      createdBy: this.deps.userName(),
+      createdAtUnixMs: this.deps.now(),
+    });
   }
 
   /** One attack in full: requests made up from its sample paths, as the core would have kept them. */
@@ -823,6 +1103,7 @@ const AGENTS: Record<AttackKind, readonly string[]> = {
   flood: ['Go-http-client/1.1'],
   injection: ['sqlmap/1.8.2#stable (https://sqlmap.org)'],
   shell: ['Mozilla/5.0 zgrab/0.x'],
+  trap: ['Mozilla/5.0 (compatible; Nmap Scripting Engine)'],
 };
 
 /** Up to 25 requests, newest first, spread over the attack, cycling through its sample paths. */
@@ -843,7 +1124,9 @@ function sampleRequests(event: AttackEventInfo): AttackRequestInfo[] {
             ? i === 0
               ? 200
               : 404
-            : 200;
+            : event.kind === 'trap'
+              ? 404
+              : 200;
     return {
       atUnixMs: event.lastSeenAtUnixMs - Math.round((span / shown) * i),
       method:

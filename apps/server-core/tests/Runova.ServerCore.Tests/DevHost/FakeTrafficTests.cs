@@ -128,4 +128,23 @@ public sealed class FakeTrafficTests
         var answered = Assert.Single(hits, hit => hit.Answered);
         Assert.Equal(("/wp-content/uploads/2026/12/wp-update.php", 200), (answered.Path, answered.Status));
     }
+
+    [Theory]
+    [InlineData(null, "/phpmyadmin/index.php")]
+    [InlineData("/secret-admin/login", "/secret-admin/login")]
+    public void A_trap_is_one_miss_on_the_path_given_that_walks_into_it(string? path, string expected)
+    {
+        var detector = new AttackDetector(_thresholds, []) { Traps = new TrapSet([new TrapRule(1, "app", expected, Prefix: false)]) };
+        var hits = new List<AttackHit>();
+
+        var lines = FakeTraffic.Attack(AttackKind.Trap, "198.51.100.23", _thresholds, _now, path);
+        foreach (var request in Parse(lines))
+        {
+            detector.Observe(request, hits);
+        }
+
+        Assert.Single(lines);
+        var hit = Assert.Single(hits, hit => hit.Kind == AttackKind.Trap);
+        Assert.Equal((expected, 404), (hit.Path, hit.Status));
+    }
 }

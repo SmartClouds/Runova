@@ -62,6 +62,12 @@ public enum AlertKind
     /// day; the resource is <c>ssh-sign-in:&lt;id&gt;</c>.
     /// </summary>
     SshSignIn,
+
+    /// <summary>
+    /// Addresses asked a site for one of its trap paths (T035), which no real visitor asks for.
+    /// Raised on the first request; the resource is <c>site:&lt;id&gt;</c>.
+    /// </summary>
+    WebTrap,
 }
 
 [TranspilationSource]

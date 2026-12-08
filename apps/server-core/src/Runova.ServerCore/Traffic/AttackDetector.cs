@@ -34,7 +34,8 @@ internal readonly record struct AttackHit(
 /// probe paths or many 404s; brute force is POSTs to login pages; floods are one address over a rate,
 /// or a site at ten times its usual rate; injection is SQL, script, traversal, command or Log4Shell
 /// patterns in the decoded path, query or user agent; web shells (T030) are <see cref="ShellSignals"/>
-/// that missed, while one that answered 2xx is a hit at once. An address is flagged once a window reaches
+/// that missed, while one that answered 2xx is a hit at once; a request to a site's trap path
+/// (T035) that was not answered in 2xx is a hit at once too. An address is flagged once a window reaches
 /// its threshold and stays flagged while the window holds anything. Private, loopback and link-local
 /// addresses, the allowlist and Cloudflare's own addresses are never counted. At most
 /// <c>capacity</c> addresses are followed; past that the one quiet longest is forgotten. Times are
@@ -113,6 +114,12 @@ internal sealed class AttackDetector
 
     public int Tracked => _tracked.Count;
 
+    /// <summary>
+    /// The sites' trap paths (T035). The tailer sets it whenever they change, so the windows counted
+    /// so far are kept. A request to one that was not answered in 2xx is a hit at once.
+    /// </summary>
+    public TrapSet Traps { get; set; } = TrapSet.Empty;
+
     /// <summary>Whether the address is ever counted: not local, not allowed, not Cloudflare.</summary>
     public bool Watches(IpKey address)
     {
@@ -152,6 +159,11 @@ internal sealed class AttackDetector
         var visitor = request.Address.Visitor.Base;
         var tracked = TrackedOf(request.Site, visitor);
         var path = Shown(request);
+
+        if (request.Status is < 200 or >= 300 && Traps.Match(request.Site, request.Path) is not null)
+        {
+            hits.Add(HitOf(request, AttackKind.Trap, visitor, path, 1, siteWide: false));
+        }
 
         var probe = IsProbe(request.Path);
         var notFound = request.Status == 404;

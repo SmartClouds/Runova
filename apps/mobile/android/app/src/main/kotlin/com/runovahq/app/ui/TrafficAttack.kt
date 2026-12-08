@@ -169,6 +169,7 @@ internal fun kindColor(kind: String): Color {
         "flood" -> c.severityHigh
         "injection" -> c.destructive
         "shell" -> c.severityLow
+        "trap" -> c.severityMedium
         else -> c.mutedForeground
     }
 }
