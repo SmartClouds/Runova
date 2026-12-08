@@ -51,6 +51,7 @@ data class DeployIntents(
     val stackAction: (String, String) -> Unit = { _, _ -> },
     val redeploy: (String) -> Unit = {},
     val traffic: TrafficIntents = TrafficIntents(),
+    val ssh: SshIntents = SshIntents(),
 )
 
 /** A server or its logs take over the whole device screen. */
@@ -62,6 +63,7 @@ fun DeployOverlay(view: AppView, intents: DeployIntents): Boolean {
         return true
     }
     if (TrafficOverlay(view.deploy.traffic, view.error, intents.traffic)) return true
+    if (SshOverlay(view.deploy.ssh, view.error, intents.ssh)) return true
     val server = view.deploy.server ?: return false
     ServerScreen(server, view.error, intents)
     return true
@@ -114,6 +116,7 @@ private fun ServerScreen(server: ServerDetailView, error: String?, intents: Depl
                     items(server.problems, key = { "p/${it.id}" }) { ProblemRow(it) }
                 }
                 item(key = "traffic") { TrafficEntry(intents.traffic.open) }
+                item(key = "ssh") { SshEntry(intents.ssh.open) }
                 heading("Containers")
                 items(server.containers, key = { "c/${it.id}" }) { ContainerRow(it, intents) }
                 heading("Apps")

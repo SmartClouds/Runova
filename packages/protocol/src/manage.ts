@@ -135,6 +135,11 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'deploy.trafficBlocked': { scope: 'deploy', risk: 'read' },
   'deploy.trafficBlock': { scope: 'deploy', risk: 'danger' },
   'deploy.trafficUnblock': { scope: 'deploy', risk: 'danger' },
+  // Wrong SSH passwords and blocks at the firewall (T031). Its settings and auto-block (an Owner's,
+  // with a step-up) stay on the computer.
+  'deploy.sshAttempts': { scope: 'deploy', risk: 'read' },
+  'deploy.sshBlock': { scope: 'deploy', risk: 'danger' },
+  'deploy.sshUnblock': { scope: 'deploy', risk: 'danger' },
   // Cloudflare (E98 to E101): the desktop's own Cloudflare service and saved tokens.
   'cloudflare.status': { scope: 'cloudflare', risk: 'read' },
   'cloudflare.checkToken': { scope: 'cloudflare', risk: 'read' },

@@ -151,7 +151,12 @@ final class AppModel: NSObject, ObservableObject {
                     moreDimension: { [weak self] in self?.engine?.trafficDimensionMore() },
                     closeDimension: { [weak self] in self?.engine?.trafficCloseDimension() },
                     openAttack: { [weak self] in self?.engine?.trafficOpenAttack(eventId: $0) },
-                    closeAttack: { [weak self] in self?.engine?.trafficCloseAttack() })),
+                    closeAttack: { [weak self] in self?.engine?.trafficCloseAttack() }),
+                ssh: SshIntents(
+                    open: { [weak self] in self?.engine?.deployOpenSsh() },
+                    close: { [weak self] in self?.engine?.sshClose() },
+                    block: { [weak self] in self?.engine?.sshBlock(address: $0) },
+                    unblock: { [weak self] in self?.engine?.sshUnblock(blockId: $0) })),
             cloudflare: cloudflareIntents,
             monitoring: MonitoringIntents(
                 open: { [weak self] in self?.engine?.monitorOpen(id: $0) },

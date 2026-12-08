@@ -45,6 +45,7 @@ import com.runovahq.app.ui.AppIntents
 import com.runovahq.app.ui.AppRoot
 import com.runovahq.app.ui.CloudflareIntents
 import com.runovahq.app.ui.DeployIntents
+import com.runovahq.app.ui.SshIntents
 import com.runovahq.app.ui.TrafficIntents
 import com.runovahq.app.ui.GitIntents
 import com.runovahq.app.ui.LockIntents
@@ -215,6 +216,12 @@ class MainActivity : FragmentActivity(), ViewListener {
                 containerAction = { id, action -> engine.deployContainerAction(id, action) },
                 stackAction = { stack, action -> engine.deployStackAction(stack, action) },
                 redeploy = { engine.deployStackRedeploy(it) },
+                ssh = SshIntents(
+                    open = { engine.deployOpenSsh() },
+                    close = { engine.sshClose() },
+                    block = { engine.sshBlock(it) },
+                    unblock = { engine.sshUnblock(it) },
+                ),
                 traffic = TrafficIntents(
                     open = { engine.deployOpenTraffic() },
                     close = { engine.trafficClose() },

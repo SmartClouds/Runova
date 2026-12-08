@@ -1032,5 +1032,41 @@
   },
   "deploy.trafficSaveSettings": {
     "result": { "ok": true, "message": "Saved. The server uses the new settings from now on." }
+  },
+  "deploy.sshAttempts": {
+    "result": {
+      "role": "admin",
+      "last24Hours": 214,
+      "last7Days": 1893,
+      "passwordsAccepted": true,
+      "firewall": "ufw",
+      "firewallActive": true,
+      "enabled": true,
+      "attempts": 10,
+      "windowMinutes": 10,
+      "blockMinutes": 60,
+      "autoBlock": false,
+      "readProblem": null,
+      "addresses": [
+        { "address": "203.0.113.77", "count": 146, "lastSeen": 1795338240000, "country": "NL", "countryName": "Netherlands", "blockId": null, "blockedUntil": null },
+        { "address": "198.51.100.61", "count": 52, "lastSeen": 1795337460000, "country": "DE", "countryName": "Germany", "blockId": 12, "blockedUntil": 1795341060000 },
+        { "address": "2001:db8:4:9::/64", "count": 16, "lastSeen": 1795334760000, "country": null, "countryName": null, "blockId": null, "blockedUntil": null }
+      ],
+      "users": [
+        { "userName": "root", "count": 120 },
+        { "userName": "admin", "count": 48 },
+        { "userName": "ubuntu", "count": 30 },
+        { "userName": "oracle", "count": 16 }
+      ],
+      "blocks": [
+        { "id": 12, "address": "198.51.100.61", "reason": "Guessed 52 SSH passwords", "automatic": false, "createdBy": "ana", "createdAt": 1795337460000, "expiresAt": 1795341060000, "ports": [22], "countryName": "Germany" }
+      ]
+    }
+  },
+  "deploy.sshBlock": {
+    "result": { "ok": true, "message": "Blocked that address from SSH. The block ends by itself." }
+  },
+  "deploy.sshUnblock": {
+    "result": { "ok": true, "message": "Unblocked. That address can reach SSH again." }
   }
 }

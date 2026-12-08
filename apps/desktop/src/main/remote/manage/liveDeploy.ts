@@ -1,5 +1,6 @@
 import { liveDeployService } from '../../deploy/liveServices';
 import type { ManageDeployDeps } from './deployMethods';
+import type { ManageSshGuardDeps } from './sshGuardMethods';
 import type { ManageTrafficDeps } from './trafficMethods';
 
 const SERVER_READ_TIMEOUT_MS = 12_000;
@@ -44,4 +45,15 @@ export const liveTraffic: ManageTrafficDeps = {
     unblock: (input) => liveDeployService('traffic').unblock(input),
   },
   now: Date.now,
+};
+
+/** Wrong SSH passwords and the blocks at the firewall (T031), through the Security tab's service. */
+export const liveSshGuard: ManageSshGuardDeps = {
+  access: (id) => liveDeployService('deploy').access(id),
+  guard: {
+    attempts: (id) => liveDeployService('sshGuard').attempts(id),
+    blocks: (id) => liveDeployService('sshGuard').blocks(id),
+    block: (input) => liveDeployService('sshGuard').block(input),
+    unblock: (input) => liveDeployService('sshGuard').unblock(input),
+  },
 };

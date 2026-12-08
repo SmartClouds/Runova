@@ -78,6 +78,9 @@ function autoBlockInput(value: unknown): DeploySshAutoBlockInput {
   return { ...stepUpInput(value), autoBlock: flag(input.autoBlock, 'auto-block') };
 }
 
+/** The same checks for the phone's calls (T031). */
+export const deploySshGuardInputs = { blockInput, unblockInput };
+
 export function registerDeploySshGuardHandlers(deps: DeploySshGuardHandlerDeps): void {
   const { ipc, guardService } = deps;
   const handle = (channel: string, run: (...args: unknown[]) => unknown) => {

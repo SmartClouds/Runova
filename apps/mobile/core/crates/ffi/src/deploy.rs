@@ -183,6 +183,10 @@ impl Runner {
             self.refresh_traffic();
             return;
         }
+        if self.view.deploy.ssh.is_some() {
+            self.refresh_ssh();
+            return;
+        }
         let overview_due = self.ticks.is_multiple_of(OVERVIEW_EVERY_TICKS);
         self.ticks = self.ticks.wrapping_add(1);
         if overview_due {
@@ -214,6 +218,7 @@ impl Runner {
             .find(|s| s.id == id)
             .map_or_else(String::new, |s| s.name.clone());
         self.view.deploy.traffic = None;
+        self.view.deploy.ssh = None;
         self.view.deploy.server = Some(ServerDetailView {
             id,
             name,
@@ -375,6 +380,7 @@ impl Engine {
         self.run(|r| {
             r.view.deploy.logs = None;
             r.view.deploy.traffic = None;
+            r.view.deploy.ssh = None;
             r.view.deploy.server = None;
         });
     }

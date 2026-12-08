@@ -239,9 +239,12 @@ describe('deploy methods', () => {
   });
 
   it('runs every method the protocol names for deploy', () => {
-    // Website traffic (E111) has its own group, in trafficMethods.
+    // Website traffic (E111) and SSH sign-ins (T031) have their own groups.
     const named = Object.keys(MANAGE_METHODS).filter(
-      (name) => name.startsWith('deploy.') && !name.startsWith('deploy.traffic'),
+      (name) =>
+        name.startsWith('deploy.') &&
+        !name.startsWith('deploy.traffic') &&
+        !name.startsWith('deploy.ssh'),
     );
 
     expect(Object.keys(deployMethods(deps())).sort()).toEqual(named.sort());

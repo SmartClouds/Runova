@@ -303,11 +303,9 @@ export function registerDeployIpc(): void {
   });
 
   // The SSH guard (T031): wrong SSH passwords and the blocks at the firewall.
-  registerDeploySshGuardHandlers({
-    ipc: ipcMain,
-    guardService: new DeploySshGuard({ links: service.links, roles: (id) => service.roles(id) }),
-    guard,
-  });
+  const sshGuard = new DeploySshGuard({ links: service.links, roles: (id) => service.roles(id) });
+  setLiveDeployServices({ sshGuard });
+  registerDeploySshGuardHandlers({ ipc: ipcMain, guardService: sshGuard, guard });
 
   // Private registries (E08): this computer's sign-ins go with each deploy that pulls from them.
   const registries = createDeployRegistries();

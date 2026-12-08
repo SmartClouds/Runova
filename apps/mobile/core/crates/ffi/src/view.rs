@@ -609,6 +609,10 @@ pub struct DeployScreen {
     pub logs: Option<ContainerLogsView>,
     /// The open server's website traffic and attacks (E111).
     pub traffic: Option<TrafficScreen>,
+    /// The open server's wrong SSH passwords and the addresses blocked for them (T031). Last and
+    /// with a default, so screens built without it need no change.
+    #[uniffi(default = None)]
+    pub ssh: Option<SshGuardScreen>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
@@ -1609,6 +1613,9 @@ pub use crate::cloudflare_view::*;
 pub use crate::receive_view::*;
 pub use crate::recovery_phrases_view::*;
 pub use crate::send_view::*;
+pub use crate::ssh_guard::{
+    SshAddressView, SshBlockView, SshGuardScreen, SshTileView, SshUserView,
+};
 pub use crate::tasks_view::*;
 pub use crate::traffic_view::*;
 

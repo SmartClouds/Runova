@@ -9,6 +9,7 @@ struct DeployIntents {
     var stackAction: (String, String) -> Void = { _, _ in }
     var redeploy: (String) -> Void = { _ in }
     var traffic = TrafficIntents()
+    var ssh = SshIntents()
 }
 
 struct DeployTab: View {
@@ -80,6 +81,7 @@ struct ServerScreen: View {
                             ForEach(server.problems, id: \.id) { ProblemRow(problem: $0) }
                         }
                         TrafficEntry(onOpen: intents.traffic.open)
+                        SshEntry(onOpen: intents.ssh.open)
                         Heading(text: "Containers")
                         ForEach(server.containers, id: \.id) { ContainerRow(container: $0, intents: intents) }
                         Heading(text: "Apps")

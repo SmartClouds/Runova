@@ -37,6 +37,7 @@ pub mod remote;
 pub mod secure;
 pub mod send;
 pub(crate) mod send_view;
+pub mod ssh_guard;
 pub mod status;
 pub mod studio;
 pub mod studio_tools;

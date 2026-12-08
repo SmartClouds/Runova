@@ -105,6 +105,8 @@ struct DeviceShell: View {
                 LogsScreen(logs: logs, intents: intents.deploy)
             } else if let traffic = view.deploy.traffic {
                 TrafficOverlay(traffic: traffic, error: view.error, intents: intents.deploy.traffic)
+            } else if let ssh = view.deploy.ssh {
+                SshOverlay(ssh: ssh, error: view.error, intents: intents.deploy.ssh)
             } else if let server = view.deploy.server {
                 ServerScreen(server: server, error: view.error, intents: intents.deploy)
             } else if section == "cloudflare", CloudflareOverlay.shows(view) {

@@ -29,6 +29,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     vault: {} as ManageVaultDeps,
     deploy: {} as ManageDeployDeps,
     traffic: {} as never,
+    sshGuard: { access: async () => ({}) as never, guard: {} as never },
     cloudflare: {
       service: {} as never,
       servers: async () => [],

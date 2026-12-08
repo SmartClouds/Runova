@@ -15,6 +15,7 @@ import {
   opsMethods,
 } from './opsMethods';
 import { ManageError, type ManageMethods } from './session';
+import { type ManageSshGuardDeps, sshGuardMethods } from './sshGuardMethods';
 import { type ManageStatusDeps, statusMethods } from './statusMethods';
 import { type ManageStudioDeps, studioDownloads, studioMethods } from './studioMethods';
 import { type ManageTaskDeps, taskMethods } from './taskMethods';
@@ -45,6 +46,8 @@ export interface ManageMethodDeps {
   deploy: ManageDeployDeps;
   /** Website traffic and attacks of a Deploy server (E111). */
   traffic: ManageTrafficDeps;
+  /** Wrong SSH passwords and the blocks at the firewall of a Deploy server (T031). */
+  sshGuard: ManageSshGuardDeps;
   cloudflare: ManageCloudflareDeps;
   cloudflareOrigin: ManageCloudflareOriginDeps;
   /** Takes a phone off this computer's trusted list. */
@@ -125,6 +128,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       ...vaultMethods(deps.vault),
       ...deployMethods(deps.deploy),
       ...trafficMethods(deps.traffic),
+      ...sshGuardMethods(deps.sshGuard),
       ...cloudflareMethods(deps.cloudflare),
       ...cloudflareOriginMethods(deps.cloudflareOrigin),
       ...opsMethods(deps.monitoring, deps.pipelines, deps.errorTracking),

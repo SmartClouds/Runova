@@ -8,6 +8,7 @@ import type { DeployFirewall } from './firewall';
 import type { ServerBackups } from './serverBackups/service';
 import type { DeployService } from './service';
 import type { DeploySites } from './sites/deploySites';
+import type { DeploySshGuard } from './sshGuard/service';
 import type { DeployStacks } from './stacks/service';
 import type { DeploySystem } from './system';
 import type { DeployTraffic } from './traffic/service';
@@ -34,6 +35,8 @@ export interface LiveDeployServices {
   cloudflareGeolocation: CloudflareGeolocation;
   /** Website traffic and attacks (E109, E110), for the phone as well (E111). */
   traffic: DeployTraffic;
+  /** Wrong SSH passwords and the blocks at the firewall (T031), for the phone as well. */
+  sshGuard: DeploySshGuard;
   wordpress: WordPressProjectService;
   system: DeploySystem;
   firewall: DeployFirewall;

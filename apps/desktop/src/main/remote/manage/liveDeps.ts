@@ -38,7 +38,7 @@ import { getAllUsage } from '../../usage';
 import { getVaultService } from '../../vault';
 import { liveAgents } from './liveAgents';
 import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
-import { liveDeploy, liveTraffic } from './liveDeploy';
+import { liveDeploy, liveSshGuard, liveTraffic } from './liveDeploy';
 import { liveGit } from './liveGit';
 import { liveTasks } from './liveTasks';
 import type { ManageMethodDeps } from './methods';
@@ -135,6 +135,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
   },
   deploy: liveDeploy,
   traffic: liveTraffic,
+  sshGuard: liveSshGuard,
   tasks: liveTasks,
   cloudflare: liveCloudflare,
   cloudflareOrigin: liveCloudflareOrigin,

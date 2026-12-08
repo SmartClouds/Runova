@@ -50,7 +50,7 @@ and the blocked list.
 - [x] T5 Hub methods, contracts, mapper; DevHost seeding endpoint `/dev/ssh/failures`.
 - [x] T6 Desktop: SSH sign-ins tab, card, settings dialog, alert title and route, Telegram kind,
   help; tests and an e2e on the DevHost.
-- [ ] T7 Phone: attempts and blocked list on Android and iOS; tests.
+- [x] T7 Phone: attempts and blocked list on Android and iOS; tests.
 
 ## Acceptance criteria
 
@@ -76,3 +76,13 @@ and the blocked list.
 - The alert's inbox entry routes to `/deploy?server=<id>&view=security&tab=ssh`.
 - The system test builds a missing test-server image itself (base image first), so the nightly
   system test job needs no build step.
+
+## Phone notes
+
+- Manage methods `deploy.sshAttempts` (read), `deploy.sshBlock` and `deploy.sshUnblock` (danger),
+  in `apps/desktop/src/main/remote/manage/sshGuardMethods.ts`. The phone blocks with the reason
+  "Blocked from the phone"; settings and auto-block stay on the computer.
+- The Rust screen is `crates/ffi/src/ssh_guard.rs`, opened from a "Security" row under the server
+  on Android (`ui/Ssh.kt`) and iOS (`UI/Ssh.swift`). Block and Unblock ask first and read the list
+  again after. `DeployScreen.ssh` has a uniffi default, so older constructors need no change.
+- The iOS screen and its snapshot tests are only checked on CI.

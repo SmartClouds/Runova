@@ -320,7 +320,7 @@ impl TrafficState {
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
@@ -1054,7 +1054,7 @@ fn and_list(items: &[&str]) -> String {
     }
 }
 
-fn minutes_label(minutes: u32) -> String {
+pub(crate) fn minutes_label(minutes: u32) -> String {
     if minutes >= 1440 && minutes.is_multiple_of(1440) {
         format!("{}d", minutes / 1440)
     } else if minutes >= 60 && minutes.is_multiple_of(60) {
@@ -1067,7 +1067,7 @@ fn minutes_label(minutes: u32) -> String {
 }
 
 /// How long until a moment, in its biggest unit, counting a part as a whole.
-fn in_label(ms: i64) -> String {
+pub(crate) fn in_label(ms: i64) -> String {
     let minutes = ((ms.max(0) + 59_999) / 60_000).max(1);
     let (days, hours) = (minutes / 1440, minutes / 60);
     if days > 0 {
