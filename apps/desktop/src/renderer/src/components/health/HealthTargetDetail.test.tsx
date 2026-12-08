@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogHost } from '@/components/ConfirmDialog';
 import { renderWithProviders } from '../../../../test/renderer/renderWithProviders';
-import { detail, incident, NOW, project, reveal, target } from './testing/fixtures';
+import { detail, incident, NOW, project, report, reveal, target } from './testing/fixtures';
 
 vi.mock('@/lib/workspace/launch', () => ({
   launchPromptTab: vi.fn(() => 'tab-1'),
@@ -75,6 +75,20 @@ describe('HealthTargetDetail', () => {
     expect(within(error).getByText(/at connect \(db\.js:10:5\)/)).toBeInTheDocument();
     await user.click(within(error).getByRole('button', { name: 'Copy stack trace' }));
     expect(await navigator.clipboard.readText()).toContain('at connect (db.js:10:5)');
+  });
+
+  it('leaves the services out for a cloud monitor, which only reads the HTTP answer', async () => {
+    renderPanel({
+      'health.get': async () =>
+        detail({
+          target: target({ runMode: 'cloud' }),
+          report: report({ services: [] }),
+        }),
+    });
+    const view = await panel();
+    expect(within(view).getByText('Checked from')).toBeInTheDocument();
+    expect(within(view).queryByRole('region', { name: 'Services' })).toBeNull();
+    expect(within(view).queryByText('The endpoint lists no checks.')).toBeNull();
   });
 
   it('shows the reported version beside the release, or says it was not given', async () => {
