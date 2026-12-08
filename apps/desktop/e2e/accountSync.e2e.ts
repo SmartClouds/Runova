@@ -145,6 +145,10 @@ test('a server password leaves only sealed, and opens on the other computer afte
   await expect(first.page.getByText('Save your recovery key')).toBeVisible({ timeout: 60_000 });
   await first.page.getByLabel(/I saved my recovery key/).check();
   await first.page.getByRole('button', { name: 'Done' }).click();
+  // The card shows the key at once. It used to offer "Set a key" until a sync listed the scope
+  // again, and setting it a second time put a new key over the first.
+  await expect(first.page.getByRole('button', { name: /Set a key/ })).toHaveCount(0);
+  await expect(first.page.getByText('Secrets sealed')).toBeVisible();
   await syncNow(first);
 
   const stored = server.records().find((r) => r.collection === 'ssh-servers');

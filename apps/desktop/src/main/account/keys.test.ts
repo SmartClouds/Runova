@@ -46,13 +46,29 @@ describe('key service', () => {
     const state = memoryState();
     const service = createKeyService({ api: server.api, state, cost: FAST });
 
-    const { recoveryKey } = await service.setKey(1, 'correct horse battery staple');
+    const { recoveryKey, version } = await service.setKey(1, 'correct horse battery staple');
 
+    expect(version).toBe(1);
     expect(recoveryKey.split(' ')).toHaveLength(24);
     expect(isValidPhrase(recoveryKey)).toBe(true);
     expect(server.keys.get(1)?.version).toBe(1);
     expect((await service.key(1))?.version).toBe(1);
     expect(JSON.stringify(server.keys.get(1))).not.toContain('correct horse');
+  });
+
+  it('refuses to set a new key over one the server already holds', async () => {
+    const server = memoryServer();
+    const first = createKeyService({ api: server.api, state: memoryState(), cost: FAST });
+    await first.setKey(1, 'correct horse battery staple');
+    const before = JSON.stringify(server.keys.get(1));
+
+    // The same computer again, or another one that has not unlocked it yet.
+    const second = createKeyService({ api: server.api, state: memoryState(), cost: FAST });
+    await expect(first.setKey(1, 'a different long passphrase')).rejects.toThrow(/already has/);
+    await expect(second.setKey(1, 'a different long passphrase')).rejects.toThrow(/already has/);
+
+    expect(JSON.stringify(server.keys.get(1))).toBe(before);
+    expect(await second.key(1)).toBeNull();
   });
 
   it('takes a recovery phrase as the secret, and opens with it typed any way (E107)', async () => {

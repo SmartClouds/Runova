@@ -29,6 +29,7 @@ import { withTeamMap } from '../sync/teamMap';
 import type { SyncAdapter, SyncScopeInfo, SyncStatus } from '../sync/types';
 import { type AccountClient, accountApiBaseUrl, createAccountClient, siteUrlFor } from './client';
 import { createKeyService, type KeyService } from './keys';
+import { createScopeList } from './scopeList';
 import { type AccountState, type AccountStateFile, createAccountState } from './state';
 
 /**
@@ -130,7 +131,10 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
   let db: SyncDb | null = null;
   let engine: SyncEngine | null = null;
   let adapters: SyncAdapter[] = [];
-  let scopes: SyncScopeInfo[] = [];
+  const scopeList = createScopeList({
+    list: () => remote.scopes(),
+    forgetIfStale: (scopeId, version) => keys.forgetIfStale(scopeId, version),
+  });
   let disabled = new Set<string>();
   let timer: NodeJS.Timeout | null = null;
   let pending: NodeJS.Timeout | null = null;
@@ -150,11 +154,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
     adapters = options.adapters().map((adapter) => withTeamMap(adapter, opened));
     const remoteWithScopes = {
       ...remote,
-      scopes: async () => {
-        scopes = await remote.scopes();
-        for (const scope of scopes) await keys.forgetIfStale(scope.id, scope.keyVersion);
-        return scopes;
-      },
+      scopes: () => scopeList.refresh(),
     };
     engine = createSyncEngine({
       api: remoteWithScopes,
@@ -247,7 +247,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       needsKey: [],
     };
     const views: SyncScopeView[] = [];
-    for (const scope of signedIn ? scopes : []) {
+    for (const scope of signedIn ? scopeList.current() : []) {
       const held = await keys.key(scope.id);
       views.push(scopeView(scope, !!held && held.version === scope.keyVersion));
     }
@@ -304,7 +304,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       );
       views.push({
         scopeId: conflict.scopeId,
-        scopeName: scopes.find((s) => s.id === conflict.scopeId)?.name ?? 'Personal',
+        scopeName: scopeList.current().find((s) => s.id === conflict.scopeId)?.name ?? 'Personal',
         collection: conflict.collection,
         collectionLabel: adapter.collection.label,
         itemId: conflict.itemId,
@@ -366,7 +366,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       options.onSignedOut?.();
       await client.signOut();
       getEngine().reset();
-      scopes = [];
+      scopeList.clear();
       needsSignIn = false;
       await announceAccount();
       await announceSync();
@@ -443,16 +443,20 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
     usage: (scopeId: number) => remote.usage(scopeId),
 
     async setKey(scopeId: number, passphrase: string): Promise<{ recoveryKey: string }> {
-      const result = await keys.setKey(scopeId, passphrase);
-      trigger(0);
-      return result;
+      try {
+        return await scopeList.settingKey(scopeId, () => keys.setKey(scopeId, passphrase));
+      } finally {
+        // Refused because another computer set one is news too: the next sync shows its key.
+        trigger(0);
+        await announceSync();
+      }
     },
 
     async unlock(
       scopeId: number,
       secret: { passphrase?: string; recoveryKey?: string },
     ): Promise<void> {
-      await keys.unlock(scopeId, secret);
+      await scopeList.settingKey(scopeId, () => keys.unlock(scopeId, secret));
       trigger(0);
       await announceSync();
     },
@@ -461,11 +465,12 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       keys.changePassphrase(scopeId, passphrase),
 
     async rotateKey(scopeId: number, passphrase: string): Promise<{ recoveryKey: string }> {
-      const result = await keys.rotate(scopeId, passphrase);
+      const result = await scopeList.settingKey(scopeId, () => keys.rotate(scopeId, passphrase));
       // Everything sealed under the old key is sent again under the new one.
       getEngine();
       db?.markScopeChanged(scopeId);
       trigger(0);
+      await announceSync();
       return result;
     },
 
@@ -519,7 +524,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       const adapter = adapters.find((a) => a.collection.id === target.collection);
       if (!adapter?.collection.shareable) throw new Error('That can not be shared with a team.');
       if (target.teamId !== null) {
-        const scope = scopes.find((s) => s.teamId === target.teamId);
+        const scope = scopeList.current().find((s) => s.teamId === target.teamId);
         if (!scope?.canWrite) throw new Error('You can not add items to that team.');
         const sealing = sealingFor(adapter.collection, scope.policy, !!(await keys.key(scope.id)));
         if (sealing.mode === 'needs-key')

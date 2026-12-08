@@ -45,25 +45,36 @@ export function createKeyService(deps: { api: KeyApi; state: AccountState; cost?
     /** The key this computer holds for a scope, if it holds one. */
     key: (scopeId: number) => deps.state.key(scopeId),
 
-    async setKey(scopeId: number, passphrase: string): Promise<{ recoveryKey: string }> {
+    async setKey(
+      scopeId: number,
+      passphrase: string,
+    ): Promise<{ recoveryKey: string; version: number }> {
       const problem = passphraseProblem(passphrase);
       if (problem) throw new Error(problem);
+      // Putting a new first key over one the server holds would lock out everything sealed with
+      // it, and every computer that has it. Only unlocking, rotating or a reset may follow.
+      if (await deps.api.key(scopeId)) {
+        throw new Error(
+          'This already has a key. Unlock it with the passphrase or the recovery key instead.',
+        );
+      }
       const made = await createScopeKey({ scopeId, passphrase, ...cost });
       await deps.api.putKey(scopeId, made.envelope.version, made.envelope);
       await deps.state.putKey(scopeId, made.envelope.version, made.key);
-      return { recoveryKey: made.recoveryKey };
+      return { recoveryKey: made.recoveryKey, version: made.envelope.version };
     },
 
     async unlock(
       scopeId: number,
       secret: { passphrase?: string; recoveryKey?: string },
-    ): Promise<void> {
+    ): Promise<{ version: number }> {
       const stored = await deps.api.key(scopeId);
       if (!stored) throw new Error('This has no key yet. Set one first.');
       const key = secret.recoveryKey
         ? await unwrapWithRecoveryKey(stored.envelope, secret.recoveryKey, scopeId)
         : await unwrapWithPassphrase(stored.envelope, secret.passphrase ?? '', scopeId);
       await deps.state.putKey(scopeId, stored.version, key);
+      return { version: stored.version };
     },
 
     async changePassphrase(scopeId: number, passphrase: string): Promise<void> {
@@ -85,7 +96,10 @@ export function createKeyService(deps: { api: KeyApi; state: AccountState; cost?
     },
 
     /** A new key; the sync engine seals the scope's records again under it on its next run. */
-    async rotate(scopeId: number, passphrase: string): Promise<{ recoveryKey: string }> {
+    async rotate(
+      scopeId: number,
+      passphrase: string,
+    ): Promise<{ recoveryKey: string; version: number }> {
       const problem = passphraseProblem(passphrase);
       if (problem) throw new Error(problem);
       const stored = await deps.api.key(scopeId);
@@ -98,7 +112,7 @@ export function createKeyService(deps: { api: KeyApi; state: AccountState; cost?
       });
       await deps.api.putKey(scopeId, made.envelope.version, made.envelope);
       await deps.state.putKey(scopeId, made.envelope.version, made.key);
-      return { recoveryKey: made.recoveryKey };
+      return { recoveryKey: made.recoveryKey, version: made.envelope.version };
     },
 
     async reset(scopeId: number, stepUp: { password?: string; code?: string }): Promise<void> {
