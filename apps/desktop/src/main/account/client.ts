@@ -104,7 +104,13 @@ export function createAccountClient(deps: AccountClientDeps) {
     const headers = new Headers(init.headers);
     headers.set('accept', 'application/json');
     headers.set('user-agent', deps.userAgent);
-    if (init.body !== undefined) headers.set('content-type', 'application/json');
+    // The API's PATCH routes take only merge patches and answer 415 to plain JSON.
+    if (init.body !== undefined) {
+      headers.set(
+        'content-type',
+        init.method === 'PATCH' ? 'application/merge-patch+json' : 'application/json',
+      );
+    }
     if (init.token) headers.set('authorization', `Bearer ${init.token}`);
     return deps.fetch(`${deps.baseUrl}${path}`, {
       ...init,

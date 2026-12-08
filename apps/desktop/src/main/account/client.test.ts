@@ -159,6 +159,80 @@ describe('createAccountClient', () => {
     expect(await client.accessToken()).toBe('access-1');
   });
 
+  it('sends a PATCH body as a merge patch, which the server requires', async () => {
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    // Like the website API: its PATCH routes accept only application/merge-patch+json and
+    // answer 415 to anything else, so turning on "Also seal" failed with "answered 415".
+    const { fetch, calls } = fakeFetch((url, init) => {
+      if (url.endsWith('/device-tokens')) return tokens(1);
+      const type = new Headers(init.headers).get('content-type');
+      if (init.method === 'PATCH' && type !== 'application/merge-patch+json') {
+        return new Response(null, { status: 415 });
+      }
+      return Response.json({ id: 3, policy: { servers: true } });
+    });
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+
+    const scope = await client.request<{ id: number }>('PATCH', '/sync-scopes/3', {
+      policy: { servers: true, environments: false, everything: false },
+    });
+
+    expect(scope.id).toBe(3);
+    const patch = calls.find((c) => c.url.endsWith('/sync-scopes/3'));
+    expect(JSON.parse(String(patch?.init.body))).toEqual({
+      policy: { servers: true, environments: false, everything: false },
+    });
+  });
+
+  it('keeps plain JSON for every other method with a body', async () => {
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    const { fetch, calls } = fakeFetch((url) =>
+      url.endsWith('/device-tokens') ? tokens(1) : Response.json({}),
+    );
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+
+    await client.request('POST', '/sync-scopes/3/records', { records: [] });
+    await client.request('PUT', '/sync-scopes/3/keys/current', { version: 1 });
+    await client.request('DELETE', '/sessions', { password: 'pw', code: null });
+    await client.request('GET', '/sync-scopes');
+
+    const typeOf = (path: string) =>
+      new Headers(calls.find((c) => c.url.endsWith(path))?.init.headers).get('content-type');
+    expect(typeOf('/records')).toBe('application/json');
+    expect(typeOf('/keys/current')).toBe('application/json');
+    expect(typeOf('/sessions')).toBe('application/json');
+    expect(typeOf('/sync-scopes')).toBeNull();
+    // Refreshing the token is a POST too and stays plain JSON.
+    expect(typeOf('/device-tokens')).toBe('application/json');
+  });
+
+  it('keeps the merge patch type when it retries after a refresh', async () => {
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    let refused = false;
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith('/device-tokens')) return tokens(calls.length);
+      if (!refused) {
+        refused = true;
+        return new Response(null, { status: 401 });
+      }
+      return Response.json({ id: 1 });
+    });
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+
+    await client.request('PATCH', '/teams/1', { name: 'Ops' });
+
+    const patches = calls.filter((c) => c.url.endsWith('/teams/1'));
+    expect(patches).toHaveLength(2);
+    for (const call of patches) {
+      expect(new Headers(call.init.headers).get('content-type')).toBe(
+        'application/merge-patch+json',
+      );
+    }
+  });
+
   it('refreshes once when the access token is refused, then retries', async () => {
     const state = memoryState();
     await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });

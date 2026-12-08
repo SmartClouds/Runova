@@ -151,6 +151,13 @@ test('a server password leaves only sealed, and opens on the other computer afte
   expect(stored?.encryption).toBe('e2ee');
   expect(stored?.payload).not.toContain('the-real-password');
 
+  // "Also seal" sends a merge patch; plain JSON got a 415 from the real server.
+  const servers1 = first.page.getByRole('switch', { name: /Server connections/ });
+  await servers1.click();
+  await expect(servers1).toBeChecked({ timeout: 30_000 });
+  await expect(first.page.getByText(/answered 415/)).toHaveCount(0);
+  expect(server.scope().policy).toEqual(expect.objectContaining({ servers: true }));
+
   await syncNow(second);
   await second.page.getByRole('button', { name: 'Sync and encryption' }).click();
   await expect(second.page.getByText('Locked on this computer')).toBeVisible();

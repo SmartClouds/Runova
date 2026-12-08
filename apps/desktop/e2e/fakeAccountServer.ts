@@ -107,6 +107,19 @@ export async function startFakeAccountServer() {
       const path = url.pathname;
       const method = request.method ?? 'GET';
 
+      // Like the real API, whose PATCH routes accept only merge patches.
+      if (
+        method === 'PATCH' &&
+        request.headers['content-type']?.split(';')[0]?.trim() !== 'application/merge-patch+json'
+      ) {
+        json(response, 415, {
+          type: 'https://runovahq.com/problems/unsupported-media-type',
+          title: 'Unsupported Media Type',
+          status: 415,
+        });
+        return;
+      }
+
       if (method === 'GET' && path === '/account/authorize') {
         const code = base64url(randomBytes(16));
         const redirectUri = url.searchParams.get('redirect_uri') ?? '';
@@ -456,6 +469,8 @@ export async function startFakeAccountServer() {
     base: `http://127.0.0.1:${port}/api/v1`,
     /** What the server holds, exactly as the apps pushed it. */
     records: (scopeId = 1) => sync.all(scopeId),
+    /** A sync scope as the server holds it, with its policy. */
+    scope: (scopeId = 1) => sync.scope(scopeId),
     sessions: () => sessions,
     /** The package lists the app sent, by `scopeId:itemId`. */
     inventories: () => [...inventories.values()],
