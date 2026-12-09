@@ -566,6 +566,10 @@ pub struct ProblemView {
     pub severity: ProblemSeverity,
     pub title: String,
     pub detail: String,
+    /// The server whose suspicious processes (T038) this row opens; None for every other problem.
+    /// Last and with a default, so screens built without it need no change.
+    #[uniffi(default = None)]
+    pub evidence: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -613,6 +617,10 @@ pub struct DeployScreen {
     /// with a default, so screens built without it need no change.
     #[uniffi(default = None)]
     pub ssh: Option<SshGuardScreen>,
+    /// The open server's suspicious processes (T038), read only. Last and with a default, so
+    /// screens built without it need no change.
+    #[uniffi(default = None)]
+    pub processes: Option<ProcessEvidenceScreen>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
@@ -1610,6 +1618,9 @@ impl AppView {
 
 pub use crate::app_lock_view::*;
 pub use crate::cloudflare_view::*;
+pub use crate::process_evidence::{
+    ProcessEvidenceItemView, ProcessEvidenceScreen, ProcessLineView,
+};
 pub use crate::receive_view::*;
 pub use crate::recovery_phrases_view::*;
 pub use crate::send_view::*;

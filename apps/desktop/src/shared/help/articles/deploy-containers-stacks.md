@@ -114,6 +114,16 @@ To run one command instead, type it in **Command**, such as `php artisan migrate
 
 Opening and closing a console are recorded in the server's audit trail, with the command and the user. What you type into it is not. If the connection to the server changes while a shell is open, a new shell takes over and says so. A command is never run a second time by itself: its console ends with "The connection to the server changed, so the command was not run again."
 
+#### Processes
+
+The processes running in the container right now, for Admins only (a command line can hold a password or a token, so other roles see that this tab is for Admins). Each process sits under the one that started it, with its name, PID, user, CPU and when it started, and its command line cut short with a copy button for the whole of it. The container's main process is marked **Main process**. The tab reads the list again every ten seconds, and **Refresh** reads it now.
+
+A process the core's process watch would flag is tinted red, with its reasons as chips, such as "php-fpm started a shell" or "Named like a crypto miner (xmrig)". Its network connections are listed under it. See [Suspicious processes](deploy-firewall-security.md#suspicious-processes) for what is flagged.
+
+**Kill** (on hover, and always shown on a flagged process) ends one process at once with SIGKILL, after you confirm. The container and its main process keep running, so the site stays up. There is no Kill on the main process, since ending it stops the container: use **Stop** for that. The core names the process by its PID and the time it started, so if it already ended and its PID went to a new process, nothing is killed and you see "The process has already ended." It also refuses PID 1, the Runova core itself and kernel threads. Every kill and every refusal goes into the audit trail.
+
+The core reads this from the server's `/proc`. When it runs in a container of its own instead of on the server, it cannot see the other containers' processes, and the tab says so.
+
 ### Send a container's log to a project CLI
 
 **Send logs to the project CLI** (in the panel header and on the Logs tab) builds a prompt from the end of the container's log (200 lines) and a description of the container, with secrets taken out, for the coding CLI of one of your projects. No environment value is ever put in the prompt.

@@ -1763,6 +1763,22 @@ export const IPC = {
     undo: 'deployServerChanges:undo',
   },
   /**
+   * Suspicious processes (T038): the evidence the core's process watch kept and a container's
+   * live process tree, Admin only, since command lines can hold secrets.
+   */
+  deployProcessWatch: {
+    /** (DeployProcessEvidenceInput) -> ProcessEvidenceReport; Admin. */
+    evidence: 'deployProcessWatch:evidence',
+    /** (DeployContainerProcessesInput) -> ProcessTreeInfo; Admin. */
+    tree: 'deployProcessWatch:tree',
+    /** (DeployKillProcessInput) -> ProcessActionResult; Admin. */
+    kill: 'deployProcessWatch:kill',
+    /** (DeployStopProcessContainerInput) -> ProcessActionResult; Admin. */
+    stop: 'deployProcessWatch:stop',
+    /** (DeployReviewProcessEvidenceInput) -> ProcessEvidenceReport; Admin. */
+    review: 'deployProcessWatch:review',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

@@ -62,12 +62,20 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
   return alert.resource.startsWith('site:') ? alert.resource.slice('site:'.length) : alert.resource;
 }
 
+/** The container a suspicious process ran in: its resource is `process:<name>` (T038). */
+function processScope(alert: Pick<AlertInfo, 'resource'>): string {
+  return alert.resource.startsWith('process:')
+    ? alert.resource.slice('process:'.length)
+    : alert.resource;
+}
+
 /**
  * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
  * web shell that answered (T030) opens that site's newest shell attack itself, a trap path hit
  * (T035) that site's newest trap attack, changed files (T032) open the site's Files tab, malware
  * found by a scan (T036) its Malware tab, SSH guessing and sign-ins (T031, T033) the SSH tab,
- * and a change attackers use to stay on the server (T037) the Changes tab.
+ * a change attackers use to stay on the server (T037) the Changes tab, and a suspicious process
+ * (T038) the Processes tab, on the newest evidence for its container or the host.
  */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
@@ -75,6 +83,9 @@ function routeOf(serverId: string, alert: AlertInfo): string {
     return `${server}&view=security&tab=ssh`;
   }
   if (alert.kind === 'serverChanged') return `${server}&view=security&tab=changes`;
+  if (alert.kind === 'suspiciousProcess') {
+    return `${server}&view=security&tab=processes&scope=${encodeURIComponent(alert.resource)}`;
+  }
   if (alert.kind === 'filesChanged') {
     return `${server}&view=websites&site=${encodeURIComponent(siteOf(alert))}&tab=files`;
   }
@@ -149,6 +160,10 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Malware found on ${siteOf(alert)} (${server})`;
     case 'serverChanged':
       return `Something changed on ${server}`;
+    case 'suspiciousProcess':
+      return alert.resource === 'process:host'
+        ? `Suspicious process on ${server}`
+        : `Suspicious process in ${processScope(alert)} (${server})`;
     case 'sshSignIn':
       return alert.severity === 'info'
         ? `SSH sign-in on ${server}`

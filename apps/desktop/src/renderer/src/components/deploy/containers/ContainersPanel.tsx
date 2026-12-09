@@ -7,7 +7,7 @@ import type { DeployContainerAction } from '@shared/deployDockerTypes';
 import type { DeployServer } from '@shared/deployTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { GLASS_CARD, LoadFailure } from '@/components/pageKit';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -92,8 +92,12 @@ export function ContainersPanel({ server }: { server: DeployServer }): React.JSX
     RESOURCE_TABS.map((one) => one.value),
     'containers',
   );
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>('overview');
+  // A link can open a container's drawer on a tab: `&container=<id>&ctab=processes` (T038).
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => params.get('container'));
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() =>
+    params.get('ctab') === 'processes' ? 'processes' : 'overview',
+  );
   const [removing, setRemoving] = useState<ContainerSummary | null>(null);
   const [sending, setSending] = useState<{
     container: ContainerSummary;

@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged" | "suspiciousProcess";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2757,6 +2757,184 @@ export type TelegramNotificationsTestResult = {
     delivered: boolean;
     /** Transpiled from string */
     message: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessRule */
+export type ProcessRule = "webRuntimeShell" | "inlineCode" | "downloadToShell" | "tempExecutable" | "deletedExecutable" | "minerName" | "sustainedCpu" | "poolConnection";
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessReasonInfo */
+export type ProcessReasonInfo = {
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessRule */
+    rule: ProcessRule;
+    /** Transpiled from string */
+    text: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessConnectionInfo */
+export type ProcessConnectionInfo = {
+    /** Transpiled from string */
+    local: string;
+    /** Transpiled from string */
+    remote: string;
+    /** Transpiled from bool */
+    established: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessNodeInfo */
+export type ProcessNodeInfo = {
+    /** Transpiled from int */
+    pid: number;
+    /** Transpiled from int */
+    parentPid: number;
+    /** Transpiled from long */
+    startTicks: number;
+    /** Transpiled from string */
+    name: string;
+    /** Transpiled from string[] */
+    argv: string[];
+    /** Transpiled from bool */
+    argvTruncated: boolean;
+    /** Transpiled from string? */
+    exe?: string;
+    /** Transpiled from bool */
+    exeDeleted: boolean;
+    /** Transpiled from int */
+    uid?: number;
+    /** Transpiled from string? */
+    user?: string;
+    /** Transpiled from double */
+    cpuPercent?: number;
+    /** Transpiled from long */
+    startedAtUnixMs: number;
+    /** Transpiled from bool */
+    main: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessReasonInfo[] */
+    reasons: ProcessReasonInfo[];
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessConnectionInfo[] */
+    connections: ProcessConnectionInfo[];
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessTreeInfo */
+export type ProcessTreeInfo = {
+    /** Transpiled from string? */
+    containerId?: string;
+    /** Transpiled from string? */
+    containerName?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessNodeInfo[] */
+    nodes: ProcessNodeInfo[];
+    /** Transpiled from long */
+    readAtUnixMs: number;
+    /** Transpiled from string? */
+    problem?: string;
+    /** Transpiled from bool */
+    truncated: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ContainerProcessesQuery */
+export type ContainerProcessesQuery = {
+    /** Transpiled from string? */
+    container?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceStatus */
+export type ProcessEvidenceStatus = "open" | "reviewed";
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceInfo */
+export type ProcessEvidenceInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string */
+    resource: string;
+    /** Transpiled from string? */
+    containerId?: string;
+    /** Transpiled from string? */
+    containerName?: string;
+    /** Transpiled from string? */
+    stack?: string;
+    /** Transpiled from int */
+    pid: number;
+    /** Transpiled from long */
+    startTicks: number;
+    /** Transpiled from string */
+    processName: string;
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessReasonInfo[] */
+    reasons: ProcessReasonInfo[];
+    /** Transpiled from long */
+    firstSeenAtUnixMs: number;
+    /** Transpiled from long */
+    lastSeenAtUnixMs: number;
+    /** Transpiled from int */
+    occurrences: number;
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceStatus */
+    status: ProcessEvidenceStatus;
+    /** Transpiled from string? */
+    reviewedBy?: string;
+    /** Transpiled from long */
+    reviewedAtUnixMs?: number;
+    /** Transpiled from string? */
+    note?: string;
+    /** Transpiled from bool */
+    stillRunning: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessTreeInfo? */
+    snapshot?: ProcessTreeInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceQuery */
+export type ProcessEvidenceQuery = {
+    /** Transpiled from long */
+    id?: number;
+    /** Transpiled from bool */
+    includeReviewed: boolean;
+    /** Transpiled from int */
+    limit?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceReport */
+export type ProcessEvidenceReport = {
+    /** Transpiled from Runova.ServerCore.Contracts.ProcessEvidenceInfo[] */
+    items: ProcessEvidenceInfo[];
+    /** Transpiled from int */
+    openCount: number;
+    /** Transpiled from string? */
+    problem?: string;
+    /** Transpiled from long */
+    lastCheckAtUnixMs?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.KillProcessRequest */
+export type KillProcessRequest = {
+    /** Transpiled from string? */
+    container?: string;
+    /** Transpiled from int */
+    pid: number;
+    /** Transpiled from long */
+    startTicks: number;
+    /** Transpiled from long */
+    evidenceId?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.StopProcessContainerRequest */
+export type StopProcessContainerRequest = {
+    /** Transpiled from string */
+    container: string;
+    /** Transpiled from long */
+    evidenceId?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ReviewProcessEvidenceRequest */
+export type ReviewProcessEvidenceRequest = {
+    /** Transpiled from long[] */
+    ids: number[];
+    /** Transpiled from string? */
+    note?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ProcessActionResult */
+export type ProcessActionResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from string? */
+    done?: string;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.RegistryAuth */

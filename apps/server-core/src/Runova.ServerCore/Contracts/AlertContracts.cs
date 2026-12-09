@@ -84,6 +84,14 @@ public enum AlertKind
     /// <c>server-changes</c>.
     /// </summary>
     ServerChanged,
+
+    /// <summary>
+    /// A process looked like a web shell in use or a crypto miner (T038): a web runtime starting a
+    /// shell, a program in /tmp, a miner's name, a pool connection... Always Critical. One per
+    /// container (<c>process:&lt;name&gt;</c>) or <c>process:host</c>, raised again only for new
+    /// evidence, resolved when an Admin marks all of it reviewed.
+    /// </summary>
+    SuspiciousProcess,
 }
 
 [TranspilationSource]

@@ -27,6 +27,7 @@ import { FakeFiles } from './fakeFiles';
 import { FakeFirewall } from './fakeFirewall';
 import { FakeMalwareScan } from './fakeMalwareScan';
 import { FakeNginx } from './fakeNginx';
+import { FakeProcessWatch } from './fakeProcessWatch';
 import { FakeServerChanges } from './fakeServerChanges';
 import { FakeSiteFiles } from './fakeSiteFiles';
 import { FakeSshGuard } from './fakeSshGuard';
@@ -237,6 +238,33 @@ export class FakeCore {
 
   /** While true the Server changes calls answer as a core from before T037 does. */
   serverChangesMissing = false;
+
+  /** The process watch (T038): quiet trees until a test plants a web shell. */
+  readonly processWatch: FakeProcessWatch = new FakeProcessWatch({
+    now: () => this.now(),
+    userName: () => this.userName,
+    container: (idOrName) => this.docker.find(idOrName),
+    stop: (containerId) => {
+      this.docker.setState(containerId, 'exited', 'die');
+    },
+    raise: (resource, message) => {
+      this.raise('suspiciousProcess', resource, 'critical', message);
+    },
+    resolve: (resource) => {
+      for (const alert of this.alerts.values()) {
+        if (
+          alert.kind === 'suspiciousProcess' &&
+          alert.resource === resource &&
+          !alert.resolvedAtUnixMs
+        ) {
+          this.resolve(alert.id);
+        }
+      }
+    },
+  });
+
+  /** While true the process watch calls answer as a core from before T038 does. */
+  processWatchMissing = false;
 
   constructor(readonly now: () => number = Date.now) {
     this.firewall = new FakeFirewall(now, (change) =>

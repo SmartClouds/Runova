@@ -14,6 +14,7 @@ import {
   type ManagePipelineDeps,
   opsMethods,
 } from './opsMethods';
+import { type ManageProcessEvidenceDeps, processEvidenceMethods } from './processEvidenceMethods';
 import { ManageError, type ManageMethods } from './session';
 import { type ManageSshGuardDeps, sshGuardMethods } from './sshGuardMethods';
 import { type ManageStatusDeps, statusMethods } from './statusMethods';
@@ -48,6 +49,8 @@ export interface ManageMethodDeps {
   traffic: ManageTrafficDeps;
   /** Wrong SSH passwords and the blocks at the firewall of a Deploy server (T031). */
   sshGuard: ManageSshGuardDeps;
+  /** Suspicious processes on a Deploy server, read only (T038). */
+  processWatch: ManageProcessEvidenceDeps;
   cloudflare: ManageCloudflareDeps;
   cloudflareOrigin: ManageCloudflareOriginDeps;
   /** Takes a phone off this computer's trusted list. */
@@ -129,6 +132,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       ...deployMethods(deps.deploy),
       ...trafficMethods(deps.traffic),
       ...sshGuardMethods(deps.sshGuard),
+      ...processEvidenceMethods(deps.processWatch),
       ...cloudflareMethods(deps.cloudflare),
       ...cloudflareOriginMethods(deps.cloudflareOrigin),
       ...opsMethods(deps.monitoring, deps.pipelines, deps.errorTracking),

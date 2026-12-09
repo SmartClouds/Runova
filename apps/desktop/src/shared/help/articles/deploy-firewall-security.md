@@ -32,6 +32,7 @@ Everyone who is signed in can read the Firewall section. Changes need more.
 | Change who hears about SSH sign-ins | Owner, after confirming the password |
 | See server changes and check now | Admin or Owner |
 | Say "This was me" for a server change, or undo an added SSH key | Admin or Owner, after confirming the password |
+| See suspicious processes and a container's processes, Kill a process, Stop its container, Mark reviewed | Admin or Owner |
 | Change how sshd lets people in (SSH fixes), Users tab, Backups tab | Owner |
 
 The core checks the role again on every call, so the buttons you cannot use are hidden or disabled with a hint.
@@ -146,6 +147,7 @@ The Security section is split into tabs. Which tabs you see depends on your role
 | **Checklist** | Admin, Owner |
 | **SSH sign-ins** | Everyone |
 | **Changes** | Admin, Owner |
+| **Processes** | Admin, Owner |
 | **Users** | Owner |
 | **Devices and sessions** | Everyone |
 | **Audit trail** | Admin, Owner |
@@ -259,6 +261,35 @@ Someone who breaks into a server usually makes sure they can come back: they add
 **This was me.** Press **This was me** on a change (or on all of them) when it was you. You can add a note. The change goes into the baseline, the card shows who accepted it and when, and the audit trail keeps it with the note. Since this tells the core to stop warning, it asks for your password again.
 
 **Undo an added key.** For a new SSH key there is also **Undo**. The core reads the file again and removes exactly that one line, keeping every other line and the file's owner and permissions. It refuses when the line is gone, when the same key is there more than once, and for the key this app signs in to the server with (the key of this SSH connection, and the key saved for the server on this computer), so you cannot lock yourself out. It asks for your password again, and the audit trail keeps the removal or the refusal.
+
+### Suspicious processes
+
+An attacker who gets in through a website usually runs something: a shell started by PHP or Node, a download piped into `sh`, or a crypto miner that eats the CPU. The **Processes** tab (Admins and Owners) shows what the core's process watch caught.
+
+**How it watches.** Every minute the core reads the server's processes from `/proc`, for the server itself and for every running container. It flags a process when:
+
+| Reason | What it means |
+| --- | --- |
+| A web runtime started a shell or a network tool | php-fpm, php, Apache, nginx, Node, Python, Java, Ruby or .NET started `sh`, `bash`, `nc`, `socat` or `telnet` |
+| Inline code | a web runtime (or a shell it started) ran `python -c`, `perl -e` or `php -r` |
+| A download piped into a shell | `curl ... \| sh` or `wget ... \| bash`, anywhere |
+| Runs from a temp folder or from memory | its program is in `/tmp`, `/var/tmp` or `/dev/shm`, or has no file at all |
+| Its program was deleted | the program file was removed after it started (in a container) |
+| Looks like a crypto miner | its name or arguments mention xmrig, kinsing, kdevtmpfsi, `stratum+tcp` or `--donate-level` |
+| Sustained CPU | it used 80% of a core or more for 10 minutes in a row (not the container's main process or its workers) |
+| A mining pool port | it is connected to an outside address on a port mining pools use, such as 3333 or 4444 |
+
+A few things stay quiet on purpose: the image's own HEALTHCHECK, a shell you opened with `docker exec` or the app's console, Node running `git`, and php-fpm or nginx workers.
+
+**What you get.** Each flagged process is kept as evidence with its reasons, where it ran, when it was first and last seen, and a snapshot of the container's process tree at that moment, so you can still read it after the process is gone. It raises one **Critical** alert per container (or for the server itself), **Suspicious process on your server**, in the app and on Telegram if you set that up. The alert names the reasons and the program, never the command line, since a command line can hold a secret. Clicking it opens this tab on the newest evidence for that container.
+
+**What to do.** Open a piece of evidence with the chevron to see the tree as it was, with the flagged process outlined.
+
+- **Kill** on a process ends just that process (see the container's [Processes tab](deploy-containers-stacks.md#the-container-panel)).
+- **Stop container** stops the whole container. The site it serves is down until you start it again, so use it when killing the process is not enough, for example when it keeps coming back.
+- **Mark reviewed** closes the evidence, with an optional note for the audit trail. The alert clears once nothing open is left for that container. Kill and Stop do not clear it on their own: the way the attacker got in is still there until you deal with it. If the same thing runs again later, it opens again.
+
+None of these ask for your password again, so you can act fast. Every one goes into the audit trail. Reviewed evidence is kept for 90 days.
 
 ### Users, devices and sessions
 

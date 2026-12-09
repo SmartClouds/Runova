@@ -271,6 +271,30 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists a suspicious process as an attack on its container or the host (T038)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'suspiciousProcess',
+          resource: 'process:shop-web-1',
+          severity: 'critical',
+          message: 'In shop-web-1:\nphp-fpm started a shell (sh)',
+        }),
+        alert(2, {
+          kind: 'suspiciousProcess',
+          resource: 'process:host',
+          severity: 'critical',
+          message: 'On the host:\nNamed like a crypto miner (xmrig) (xmrig)',
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'critical', 'A suspicious process ran in shop-web-1'],
+      ['attack', 'critical', 'A suspicious process ran on the server'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

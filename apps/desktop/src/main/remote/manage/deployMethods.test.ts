@@ -114,6 +114,34 @@ describe('deploy methods', () => {
     expect(result.problems[0].severity).toBe('critical');
   });
 
+  it('marks a suspicious process so the phone opens its evidence (T038)', async () => {
+    const alert = (id: number, kind: string, resource: string) => ({
+      id,
+      kind,
+      resource,
+      severity: 'critical',
+      message: 'In shop-web-1:\nphp-fpm started a shell (sh)',
+      firstSeenAtUnixMs: 1,
+      lastSeenAtUnixMs: 1,
+      occurrences: 1,
+    });
+
+    const result = (await call(
+      deps({
+        alerts: async () =>
+          [
+            alert(41, 'suspiciousProcess', 'process:shop-web-1'),
+            alert(42, 'diskPressure', '/'),
+          ] as never,
+      }),
+      'deploy.overview',
+      { serverId: 'srv1' },
+    )) as { problems: { id: string; evidence: boolean }[] };
+
+    const byId = Object.fromEntries(result.problems.map((p) => [p.id, p.evidence]));
+    expect(byId).toEqual({ 'alert:41': true, 'alert:42': false });
+  });
+
   it('keeps what it could read when one part fails', async () => {
     const result = (await call(
       deps({
@@ -239,12 +267,14 @@ describe('deploy methods', () => {
   });
 
   it('runs every method the protocol names for deploy', () => {
-    // Website traffic (E111) and SSH sign-ins (T031) have their own groups.
+    // Website traffic (E111), SSH sign-ins (T031) and suspicious processes (T038) have their own
+    // groups.
     const named = Object.keys(MANAGE_METHODS).filter(
       (name) =>
         name.startsWith('deploy.') &&
         !name.startsWith('deploy.traffic') &&
-        !name.startsWith('deploy.ssh'),
+        !name.startsWith('deploy.ssh') &&
+        !name.startsWith('deploy.process'),
     );
 
     expect(Object.keys(deployMethods(deps())).sort()).toEqual(named.sort());

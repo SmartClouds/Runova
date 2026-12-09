@@ -599,6 +599,7 @@ import { createDeployErrorReporting } from './deployErrorReporting';
 import { createDeployFiles } from './deployFiles';
 import { createDeployHardening } from './deployHardening';
 import { createDeployMalwareScan } from './deployMalwareScan';
+import { createDeployProcessWatch } from './deployProcessWatch';
 import { createDeployRegistry } from './deployRegistry';
 import { createDeployServerBackups } from './deployServerBackups';
 import { createDeployServerChanges } from './deployServerChanges';
@@ -2140,6 +2141,8 @@ const deploySiteFiles = createDeploySiteFiles();
 /** The malware scan of a website and its quarantine (T036). */
 const deployMalwareScan = createDeployMalwareScan();
 const deployServerChanges = createDeployServerChanges();
+/** Suspicious processes in containers and their evidence (T038). */
+const deployProcessWatch = createDeployProcessWatch();
 
 /** The Security center (E15): the checklist, its SSH fixes, backups and restores. */
 const deployHardening = createDeployHardening(subscribe);
@@ -3404,6 +3407,7 @@ const runovaApi = {
   deploySiteFiles,
   deployMalwareScan,
   deployServerChanges,
+  deployProcessWatch,
   deployAssistant,
   deployLogs,
   deploySites,

@@ -19,6 +19,7 @@ import { registerDeployErrorReportingHandlers } from '../ipc/deployErrorReportin
 import { registerDeployFirewallHandlers } from '../ipc/deployFirewall';
 import { registerDeployHardeningHandlers } from '../ipc/deployHardening';
 import { registerDeployMalwareScanHandlers } from '../ipc/deployMalwareScan';
+import { registerDeployProcessWatchHandlers } from '../ipc/deployProcessWatch';
 import { registerDeploySecurityHandlers } from '../ipc/deploySecurity';
 import { registerDeployServerBackupsHandlers } from '../ipc/deployServerBackups';
 import { registerDeployServerChangesHandlers } from '../ipc/deployServerChanges';
@@ -76,6 +77,7 @@ import { DeploySubscriptions } from './live/subscriptions';
 import { liveDeployService, setLiveDeployServices } from './liveServices';
 import { JournalSubscriptions } from './logs/journal';
 import { DeployMalwareScan } from './malwareScan/service';
+import { DeployProcessWatch } from './processWatch/service';
 import { registerRecaptchaIpc } from './recaptcha';
 import { createDeployRegistries, registerDeployRegistryIpc } from './registry';
 import type { DeployRegistries } from './registry/service';
@@ -408,6 +410,12 @@ export function registerDeployIpc(): void {
       roles: (id) => service.roles(id),
       appKeyFingerprint: savedServerKeyFingerprint,
     }),
+    guard,
+  });
+  // Shells started by web runtimes and crypto miners in containers (T038).
+  registerDeployProcessWatchHandlers({
+    ipc: ipcMain,
+    processes: new DeployProcessWatch({ links: service.links, roles: (id) => service.roles(id) }),
     guard,
   });
 

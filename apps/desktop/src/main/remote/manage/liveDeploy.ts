@@ -1,5 +1,7 @@
 import { liveDeployService } from '../../deploy/liveServices';
+import { DeployProcessWatch } from '../../deploy/processWatch/service';
 import type { ManageDeployDeps } from './deployMethods';
+import type { ManageProcessEvidenceDeps } from './processEvidenceMethods';
 import type { ManageSshGuardDeps } from './sshGuardMethods';
 import type { ManageTrafficDeps } from './trafficMethods';
 
@@ -56,5 +58,29 @@ export const liveSshGuard: ManageSshGuardDeps = {
     block: (input) => liveDeployService('sshGuard').block(input),
     unblock: (input) => liveDeployService('sshGuard').unblock(input),
     signIns: (input) => liveDeployService('sshGuard').signIns(input),
+  },
+};
+
+let processWatch: DeployProcessWatch | undefined;
+
+/**
+ * Suspicious processes (T038), read only, through the same tunnels and roles as the Deploy pages.
+ * Made on first use, once Deploy has started, since the service keeps no state of its own.
+ */
+function liveProcesses(): DeployProcessWatch {
+  if (!processWatch) {
+    const deploy = liveDeployService('deploy');
+    processWatch = new DeployProcessWatch({
+      links: deploy.links,
+      roles: (id) => deploy.roles(id),
+    });
+  }
+  return processWatch;
+}
+
+export const liveProcessWatch: ManageProcessEvidenceDeps = {
+  access: (id) => liveDeployService('deploy').access(id),
+  processes: {
+    evidence: (input) => liveProcesses().evidence(input),
   },
 };

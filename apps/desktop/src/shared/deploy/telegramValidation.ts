@@ -134,6 +134,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'Something changed on the server',
     hint: 'A new SSH key, user, sudo rule, cron job, systemd unit, preloaded library or SUID file appeared, or another place attackers use to stay changed.',
   },
+  {
+    value: 'suspiciousProcess',
+    label: 'Suspicious process on the server',
+    hint: 'A website started a shell, or something that looks like a crypto miner ran in a container or on the server.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));

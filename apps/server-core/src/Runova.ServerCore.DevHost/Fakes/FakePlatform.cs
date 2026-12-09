@@ -67,6 +67,12 @@ internal static class FakePlatform
         services.AddSingleton<IDockerEngine>(provider => provider.GetRequiredService<InMemoryDockerEngine>());
         services.AddSingleton<IDockerSetup, FakeDockerSetup>();
 
+        // The process watch (T038): normal trees for the pretend containers; /dev/processes/suspicious plants a web shell.
+        services.AddSingleton(provider => new FakeProcesses(provider.GetRequiredService<InMemoryDockerEngine>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<Runova.ServerCore.ProcessWatch.IProcReader>(provider => provider.GetRequiredService<FakeProcesses>());
+        services.AddSingleton<Runova.ServerCore.ProcessWatch.IProcessSignals>(provider => provider.GetRequiredService<FakeProcesses>());
+        services.AddSingleton(new Runova.ServerCore.ProcessWatch.ProcessWatchOptions(FirstAfter: TimeSpan.FromSeconds(3), Every: TimeSpan.FromSeconds(15), CorePid: FakeProcesses.CorePid));
+
         // Server backups (E28): Docker as the pretend engine shows it, destinations in memory.
         FakeBackups.Add(services);
 

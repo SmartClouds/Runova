@@ -156,7 +156,10 @@ final class AppModel: NSObject, ObservableObject {
                     open: { [weak self] in self?.engine?.deployOpenSsh() },
                     close: { [weak self] in self?.engine?.sshClose() },
                     block: { [weak self] in self?.engine?.sshBlock(address: $0) },
-                    unblock: { [weak self] in self?.engine?.sshUnblock(blockId: $0) })),
+                    unblock: { [weak self] in self?.engine?.sshUnblock(blockId: $0) }),
+                processes: ProcessEvidenceIntents(
+                    open: { [weak self] in self?.engine?.deployOpenProcessEvidence(serverId: $0) },
+                    close: { [weak self] in self?.engine?.processEvidenceClose() })),
             cloudflare: cloudflareIntents,
             monitoring: MonitoringIntents(
                 open: { [weak self] in self?.engine?.monitorOpen(id: $0) },

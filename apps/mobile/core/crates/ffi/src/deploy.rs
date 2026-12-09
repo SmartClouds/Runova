@@ -47,6 +47,10 @@ struct ProblemDto {
     severity: String,
     title: String,
     detail: String,
+    /// A suspicious process (T038), whose row opens the server's evidence. Older computers leave
+    /// it out.
+    #[serde(default)]
+    evidence: bool,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +97,7 @@ fn state_label(state: &str) -> String {
 }
 
 fn apply_overview(server: &mut ServerDetailView, dto: OverviewDto) {
+    let server_id = server.id.clone();
     server.loading = false;
     if !dto.reachable {
         server.unreachable = Some("This computer can't reach that server right now.".to_owned());
@@ -135,6 +140,7 @@ fn apply_overview(server: &mut ServerDetailView, dto: OverviewDto) {
             } else {
                 ProblemSeverity::Warning
             },
+            evidence: p.evidence.then(|| server_id.clone()),
             id: p.id,
             title: p.title,
             detail: p.detail,
@@ -187,6 +193,10 @@ impl Runner {
             self.refresh_ssh();
             return;
         }
+        if self.view.deploy.processes.is_some() {
+            self.refresh_process_evidence();
+            return;
+        }
         let overview_due = self.ticks.is_multiple_of(OVERVIEW_EVERY_TICKS);
         self.ticks = self.ticks.wrapping_add(1);
         if overview_due {
@@ -219,6 +229,7 @@ impl Runner {
             .map_or_else(String::new, |s| s.name.clone());
         self.view.deploy.traffic = None;
         self.view.deploy.ssh = None;
+        self.view.deploy.processes = None;
         self.view.deploy.server = Some(ServerDetailView {
             id,
             name,
@@ -381,6 +392,7 @@ impl Engine {
             r.view.deploy.logs = None;
             r.view.deploy.traffic = None;
             r.view.deploy.ssh = None;
+            r.view.deploy.processes = None;
             r.view.deploy.server = None;
         });
     }

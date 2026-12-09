@@ -49,6 +49,7 @@ import { ActionMenu, type ContainerActions } from './ContainerList';
 import { ContainerLogsTab } from './ContainerLogsTab';
 import { ContainerNetworksTab } from './ContainerNetworksTab';
 import { ContainerStatsTab } from './ContainerStatsTab';
+import { ContainerProcessesTab } from './processes/ContainerProcessesTab';
 import { StateChip } from './StateChip';
 
 /**
@@ -65,6 +66,7 @@ export type DrawerTab =
   | 'mounts'
   | 'ports'
   | 'networks'
+  | 'processes'
   | 'console';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -473,6 +475,7 @@ export function ContainerDrawer({
                 <TabsTrigger value="mounts">Mounts</TabsTrigger>
                 <TabsTrigger value="ports">Ports</TabsTrigger>
                 <TabsTrigger value="networks">Networks</TabsTrigger>
+                <TabsTrigger value="processes">Processes</TabsTrigger>
                 <TabsTrigger value="console">Console</TabsTrigger>
               </TabsList>
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4">
@@ -550,6 +553,14 @@ export function ContainerDrawer({
                       canOperate={canOperate}
                     />
                   ))}
+                </TabsContent>
+                <TabsContent value="processes" className="mt-0">
+                  <ContainerProcessesTab
+                    serverId={serverId}
+                    container={container}
+                    canRead={canAdmin}
+                    active={tab === 'processes'}
+                  />
                 </TabsContent>
                 <TabsContent
                   value="console"

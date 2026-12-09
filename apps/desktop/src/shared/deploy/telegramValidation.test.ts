@@ -98,6 +98,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       webTrap: true,
       malwareFound: true,
       serverChanged: true,
+      suspiciousProcess: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

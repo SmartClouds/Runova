@@ -53,7 +53,7 @@ public sealed class TelegramSettingsTests : IDisposable
         var config = new TelegramStore(SettingsFile, _protector).Read();
 
         Assert.Equal(
-            [AlertKind.DiskPressure, AlertKind.BackupFailed, AlertKind.WebScan, AlertKind.WebBruteForce, AlertKind.WebFlood, AlertKind.WebInjection, AlertKind.WebShell, AlertKind.WebShellAnswered, AlertKind.SshBruteForce, AlertKind.FilesChanged, AlertKind.SshSignIn, AlertKind.WebTrap, AlertKind.MalwareFound, AlertKind.ServerChanged],
+            [AlertKind.DiskPressure, AlertKind.BackupFailed, AlertKind.WebScan, AlertKind.WebBruteForce, AlertKind.WebFlood, AlertKind.WebInjection, AlertKind.WebShell, AlertKind.WebShellAnswered, AlertKind.SshBruteForce, AlertKind.FilesChanged, AlertKind.SshSignIn, AlertKind.WebTrap, AlertKind.MalwareFound, AlertKind.ServerChanged, AlertKind.SuspiciousProcess],
             config!.Kinds);
     }
 

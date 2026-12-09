@@ -56,6 +56,7 @@ You need to be an Owner on the server. Admins can see how it stands and send a t
 | Files changed on a website | A new script appeared in a website since its release (critical). See [Changed files on a website](deploy-files.md#changed-files-on-a-website). |
 | Malware found on a website | The malware scan found code that looks like a web shell or a backdoor in a website (critical). See [Malware scan of a website](deploy-malware-scan.md). |
 | Something changed on the server | A new SSH key, user, sudo rule, cron job, systemd unit, preloaded library or SUID file appeared, or another place attackers use to stay changed (critical for keys, users, sudo and preload, a warning for the rest). See [Server changes](deploy-firewall-security.md#server-changes). |
+| Suspicious process on the server | A website started a shell, or something that looks like a crypto miner ran in a container or on the server (critical). The message names the reasons and the program, never the command line. See [Suspicious processes](deploy-firewall-security.md#suspicious-processes). |
 | SSH sign-ins | Someone signed in over SSH from a country or network that user never used (warning), or at all when every sign-in is asked for. No resolved note follows. See [SSH sign-ins](deploy-firewall-security.md#ssh-sign-ins). |
 
 A message looks like this:

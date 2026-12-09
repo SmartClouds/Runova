@@ -596,6 +596,23 @@ public interface ICoreHub
     /// </summary>
     Task<ServerChangesActionResult> UndoServerChange(UndoServerChangeRequest request);
 
+    // Suspicious processes (T038). Admins only: command lines can hold secrets.
+
+    /// <summary>What the process watch flagged, newest first; one piece with its snapshot when the query names it.</summary>
+    Task<ProcessEvidenceReport> GetProcessEvidence(ProcessEvidenceQuery? query);
+
+    /// <summary>The processes of a container (by id or name), or of the host, right now, with reason chips.</summary>
+    Task<ProcessTreeInfo> GetContainerProcesses(ContainerProcessesQuery? query);
+
+    /// <summary>SIGKILL to one process, only while its pid still has that start time. Audited.</summary>
+    Task<ProcessActionResult> KillProcess(KillProcessRequest request);
+
+    /// <summary>Stops the container a flagged process runs in. Audited.</summary>
+    Task<ProcessActionResult> StopProcessContainer(StopProcessContainerRequest request);
+
+    /// <summary>Marks evidence reviewed; an alert with nothing left open resolves. Audited.</summary>
+    Task<ProcessEvidenceReport> ReviewProcessEvidence(ReviewProcessEvidenceRequest request);
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

@@ -366,6 +366,17 @@ export const queryKeys = {
     ['deploy', 'serverChanges', serverId, kind ?? 'all-kinds', all ? 'all' : 'waiting'] as const,
   /** Prefix of every Server changes entry of a server. */
   deployServerChangesAll: (serverId: string) => ['deploy', 'serverChanges', serverId] as const,
+  /** Suspicious processes (T038): the evidence list, open only or every status. */
+  deployProcessEvidence: (serverId: string, all?: boolean) =>
+    ['deploy', 'processWatch', serverId, 'evidence', all ? 'all' : 'open'] as const,
+  /** One piece of evidence with its snapshot. */
+  deployProcessEvidenceItem: (serverId: string, id: number) =>
+    ['deploy', 'processWatch', serverId, 'evidence', 'item', id] as const,
+  /** A container's live process tree. */
+  deployContainerProcesses: (serverId: string, container: string) =>
+    ['deploy', 'processWatch', serverId, 'tree', container] as const,
+  /** Prefix of every process watch entry of a server. */
+  deployProcessWatchAll: (serverId: string) => ['deploy', 'processWatch', serverId] as const,
   /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,

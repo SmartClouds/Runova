@@ -19,6 +19,7 @@ import { CoreDomainCard } from './coreDomain/CoreDomainCard';
 import { DevicesCard } from './DevicesCard';
 import { DirectTlsCard } from './directTls/DirectTlsCard';
 import { hasRole } from './format';
+import { ProcessEvidenceCard } from './processes/ProcessEvidenceCard';
 import { SECURITY_CARD } from './SecurityCard';
 import { SessionsCard } from './SessionsCard';
 import { SshAttemptsCard } from './ssh/SshAttemptsCard';
@@ -33,6 +34,7 @@ type SecurityTab =
   | 'checklist'
   | 'ssh'
   | 'changes'
+  | 'processes'
   | 'users'
   | 'devices'
   | 'audit'
@@ -50,6 +52,7 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
   if (admin) tabs.push('checklist');
   tabs.push('ssh');
   if (admin) tabs.push('changes');
+  if (admin) tabs.push('processes');
   if (owner) tabs.push('users');
   tabs.push('devices');
   if (admin) tabs.push('audit');
@@ -62,7 +65,8 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
 /**
  * A server's Security area: the security checklist (Admins and Owners), wrong SSH passwords and
  * the addresses blocked for them (everyone reads, Admins block), what changed in the places
- * attackers use to stay (Admins and Owners), who can sign in (Owners),
+ * attackers use to stay (Admins and Owners), suspicious processes in containers and on the
+ * server (Admins and Owners), who can sign in (Owners),
  * the computers enrolled and the sessions signed in (everyone's own; Admins see every computer),
  * the audit trail (Admins and Owners), backups (Owners), error reporting to Sentry (Admins read
  * it, Owners change it) and how the app reaches the core (direct TLS, which Owners change). It
@@ -143,6 +147,11 @@ export function SecurityPanel({
             Changes
           </TabsTrigger>
         )}
+        {admin && (
+          <TabsTrigger value="processes" className={TAB}>
+            Processes
+          </TabsTrigger>
+        )}
         {owner && (
           <TabsTrigger value="users" className={TAB}>
             Users
@@ -182,6 +191,11 @@ export function SecurityPanel({
       {admin && (
         <TabsContent value="changes" className="mt-0">
           <ServerChangesCard server={server} />
+        </TabsContent>
+      )}
+      {admin && (
+        <TabsContent value="processes" className="mt-0">
+          <ProcessEvidenceCard server={server} />
         </TabsContent>
       )}
       {owner && (

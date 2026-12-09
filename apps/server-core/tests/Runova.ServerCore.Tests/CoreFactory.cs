@@ -83,6 +83,12 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             services.AddSingleton<Runova.ServerCore.ServerChanges.IServerFiles>(provider => provider.GetRequiredService<FakeServerFiles>());
             services.AddSingleton(new Runova.ServerCore.ServerChanges.ServerChangesOptions(RunInBackground: false, WalkPause: TimeSpan.Zero));
 
+            // The process watch (T038): the pretend server's process table, checked only when a test asks.
+            services.AddSingleton(provider => new FakeProcesses(provider.GetRequiredService<InMemoryDockerEngine>(), provider.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<Runova.ServerCore.ProcessWatch.IProcReader>(provider => provider.GetRequiredService<FakeProcesses>());
+            services.AddSingleton<Runova.ServerCore.ProcessWatch.IProcessSignals>(provider => provider.GetRequiredService<FakeProcesses>());
+            services.AddSingleton(new Runova.ServerCore.ProcessWatch.ProcessWatchOptions(RunInBackground: false, CorePid: FakeProcesses.CorePid));
+
             // sshd for the Security center: passwords on, connections signed in with a key unless a test says otherwise.
             services.AddSingleton<FakeSshMachine>();
             services.AddSingleton<ISshMachine>(provider => provider.GetRequiredService<FakeSshMachine>());

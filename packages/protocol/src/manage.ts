@@ -140,6 +140,9 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'deploy.sshAttempts': { scope: 'deploy', risk: 'read' },
   'deploy.sshBlock': { scope: 'deploy', risk: 'danger' },
   'deploy.sshUnblock': { scope: 'deploy', risk: 'danger' },
+  // Suspicious processes in containers (T038), read only. An Admin's, since command lines can hold
+  // secrets. Kill, Stop and Mark reviewed stay on the computer.
+  'deploy.processEvidence': { scope: 'deploy', risk: 'read' },
   // Cloudflare (E98 to E101): the desktop's own Cloudflare service and saved tokens.
   'cloudflare.status': { scope: 'cloudflare', risk: 'read' },
   'cloudflare.checkToken': { scope: 'cloudflare', risk: 'read' },
@@ -486,7 +489,14 @@ export interface ManageDeployOverview {
     total: number;
     canRedeploy: boolean;
   }[];
-  problems: { id: string; severity: 'critical' | 'warning'; title: string; detail: string }[];
+  problems: {
+    id: string;
+    severity: 'critical' | 'warning';
+    title: string;
+    detail: string;
+    /** A suspicious process (T038): the row opens `deploy.processEvidence` for the server. */
+    evidence: boolean;
+  }[];
   lastBackup: { state: string; planName: string | null; error: string | null } | null;
 }
 

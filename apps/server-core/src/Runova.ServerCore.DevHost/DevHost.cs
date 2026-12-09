@@ -77,6 +77,7 @@ internal static class DevHost
         app.MapPost("/dev/sites/files", PlantSiteFileAsync).AllowAnonymous();
         app.MapPost("/dev/sites/malware", PlantMalwareSampleAsync).AllowAnonymous();
         app.MapPost("/dev/server/changes", PlantServerChangeAsync).AllowAnonymous();
+        app.MapPost("/dev/processes/suspicious", PlantSuspiciousProcessAsync).AllowAnonymous();
         await app.StartAsync();
         await EnsureDevOwnerAsync(app.Services);
         await app.WaitForShutdownAsync();
@@ -538,6 +539,47 @@ internal static class DevHost
         var found = await changes.CheckAsync(ServerChanges.CheckScope.Full, http.RequestAborted);
         return Results.Ok(new DevServerChangeResponse(found, fingerprint));
     }
+
+    /// <summary>
+    /// The process watch (T038): php-fpm in the container starts a shell that runs nc to an outside
+    /// address, as a web shell in use would, and a check runs, so the alert and its evidence wait.
+    /// </summary>
+    private static async Task<IResult> PlantSuspiciousProcessAsync(
+        DevSuspiciousProcessRequest request,
+        HttpContext http,
+        Fakes.FakeProcesses processes,
+        ProcessWatch.ProcessWatchService watch)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var container = request.Container ?? "shop-web-1";
+        if (container is not { Length: > 0 and <= 64 } || !container.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+        {
+            return Results.BadRequest();
+        }
+
+        IReadOnlyList<ProcessWatch.ProcEntry> planted;
+        try
+        {
+            planted = await processes.PlantWebShellAsync(container, http.RequestAborted);
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.NotFound();
+        }
+
+        var found = await watch.CheckAsync(http.RequestAborted);
+        return Results.Ok(new DevSuspiciousProcessResponse(found, planted[2].Pid, planted[3].Pid));
+    }
+
+    internal sealed record DevSuspiciousProcessRequest(string? Container = null);
+
+    /// <param name="Shell">The PID of the shell php-fpm started.</param>
+    /// <param name="Netcat">The PID of the nc it runs.</param>
+    internal sealed record DevSuspiciousProcessResponse(int Found, int Shell, int Netcat);
 
     /// <param name="Kind">"key" (a new SSH key for root) or "cron" (a new file in /etc/cron.d named after the comment).</param>
     internal sealed record DevServerChangeRequest(string? Kind = null, string? Comment = null, int? Seed = null);

@@ -154,7 +154,7 @@ internal static partial class DockerMapping
             Blank(state?.Error),
             host?.Memory is > 0 ? host.Memory : null,
             host?.NanoCPUs is > 0 ? host.NanoCPUs / 1e9 : null);
-        return new EngineInspection(details, environment);
+        return new EngineInspection(details, environment, config?.Healthcheck?.Test is { Count: > 0 } test ? [.. test] : null);
     }
 
     public static StatsReading? Reading(ContainerStatsResponse stats)

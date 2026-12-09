@@ -28,6 +28,7 @@ import type {
   ContainerLogLine,
   ContainerLogsRequest,
   ContainerNetworkRequest,
+  ContainerProcessesQuery,
   ContainerRemoveRequest,
   ContainerStatsBatch,
   ContainerStatsRequest,
@@ -68,6 +69,7 @@ import type {
   JobStreamItem,
   JournalBatch,
   JournalRequest,
+  KillProcessRequest,
   ManagedService,
   MetricsHistory,
   MetricsHistoryRequest,
@@ -76,7 +78,9 @@ import type {
   NetworkInfo,
   OriginCertificateInstall,
   OriginLockRequest,
+  ProcessEvidenceQuery,
   QuarantineMalwareRequest,
+  ReviewProcessEvidenceRequest,
   SaveSshGuardSettingsRequest,
   SaveSshSignInSettingsRequest,
   ServerChangesQuery,
@@ -88,6 +92,7 @@ import type {
   SiteSnippets,
   SshSignInsQuery,
   StepUpRequest,
+  StopProcessContainerRequest,
   StreamProxySettings,
   TelegramNotificationsRequest,
   TrafficDimensionRequest,
@@ -618,6 +623,19 @@ export class FakeCoreConnection implements ICoreHub {
     this.serverChangesCall('AcceptServerChanges', (c) => c.accept(request), { stepUp: true });
   undoServerChange = async (request: UndoServerChangeRequest) =>
     this.serverChangesCall('UndoServerChange', (c) => c.undo(request), { stepUp: true });
+
+  // Suspicious processes (T038): Admins only, and no step-up for Kill or Stop.
+
+  getProcessEvidence = async (query: ProcessEvidenceQuery | null | undefined) =>
+    this.processWatchCall('GetProcessEvidence', (w) => w.report(query));
+  getContainerProcesses = async (query: ContainerProcessesQuery | null | undefined) =>
+    this.processWatchCall('GetContainerProcesses', (w) => w.tree(query));
+  killProcess = async (request: KillProcessRequest) =>
+    this.processWatchCall('KillProcess', (w) => w.kill(request));
+  stopProcessContainer = async (request: StopProcessContainerRequest) =>
+    this.processWatchCall('StopProcessContainer', (w) => w.stop(request));
+  reviewProcessEvidence = async (request: ReviewProcessEvidenceRequest) =>
+    this.processWatchCall('ReviewProcessEvidence', (w) => w.review(request));
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1417,6 +1435,21 @@ export class FakeCoreConnection implements ICoreHub {
     }
     try {
       return structuredClone(work(this.core.serverChanges));
+    } catch (error) {
+      throw invocationError(method, (error as Error).message);
+    }
+  }
+
+  private processWatchCall<T>(method: string, work: (watch: FakeCore['processWatch']) => T): T {
+    this.assertOpen();
+    if (this.core.processWatchMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, ADMINS);
+    try {
+      return structuredClone(work(this.core.processWatch));
     } catch (error) {
       throw invocationError(method, (error as Error).message);
     }

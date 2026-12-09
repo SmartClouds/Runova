@@ -66,6 +66,7 @@ internal sealed partial class InMemoryDockerEngine
             ],
             Mounts = [new("volume", "/srv/uploads", true, "/var/lib/docker/volumes/shop_uploads/_data", "shop_uploads")],
             Command = ["node", "server.js"],
+            Healthcheck = ["CMD-SHELL", "curl -fs http://localhost:3000/health || exit 1"],
             Health = ContainerHealth.Healthy,
             Load = 0.22,
             MemoryBase = 182L * 1024 * 1024,
@@ -213,6 +214,9 @@ internal sealed partial class InMemoryDockerEngine
         public IReadOnlyList<ContainerMount> Mounts { get; set; } = [];
 
         public IReadOnlyList<string> Command { get; init; } = [];
+
+        /// <summary>The image's HEALTHCHECK test as inspect gives it (T038), null without one.</summary>
+        public IReadOnlyList<string>? Healthcheck { get; set; }
 
         public List<string> Networks { get; } = [project is null ? "bridge" : $"{project}_default"];
 

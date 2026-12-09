@@ -128,6 +128,8 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<ServerChangeRecord> ServerChanges => Set<ServerChangeRecord>();
 
+    public DbSet<ProcessEvidenceRecord> ProcessEvidence => Set<ProcessEvidenceRecord>();
+
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
@@ -236,6 +238,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         TrapModel.Configure(builder);
         MalwareScanModel.Configure(builder);
         ServerChangesModel.Configure(builder);
+        ProcessWatchModel.Configure(builder);
     }
 }
 

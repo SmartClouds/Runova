@@ -88,4 +88,11 @@ describe('the method table', () => {
   it('starts with reading the project list', () => {
     expect(MANAGE_METHODS['projects.list']).toEqual({ scope: 'core', risk: 'read' });
   });
+
+  it('lets a phone read suspicious processes but never kill or stop one (T038)', () => {
+    expect(MANAGE_METHODS['deploy.processEvidence']).toEqual({ scope: 'deploy', risk: 'read' });
+    expect(Object.keys(MANAGE_METHODS).filter((name) => /^deploy\..*process/i.test(name))).toEqual([
+      'deploy.processEvidence',
+    ]);
+  });
 });

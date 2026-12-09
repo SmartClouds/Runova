@@ -10,6 +10,7 @@ struct DeployIntents {
     var redeploy: (String) -> Void = { _ in }
     var traffic = TrafficIntents()
     var ssh = SshIntents()
+    var processes = ProcessEvidenceIntents()
 }
 
 struct DeployTab: View {
@@ -78,7 +79,7 @@ struct ServerScreen: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if !server.problems.isEmpty {
                             Heading(text: "Problems")
-                            ForEach(server.problems, id: \.id) { ProblemRow(problem: $0) }
+                            ForEach(server.problems, id: \.id) { ProblemRow(problem: $0, openEvidence: intents.processes.open) }
                         }
                         TrafficEntry(onOpen: intents.traffic.open)
                         SshEntry(onOpen: intents.ssh.open)
@@ -113,8 +114,9 @@ struct ServerScreen: View {
 
 private struct ProblemRow: View {
     let problem: ProblemView
+    let openEvidence: (String) -> Void
 
-    var body: some View {
+    private var row: some View {
         HStack(spacing: 8) {
             RunovaListRow(
                 title: problem.title, detail: problem.detail, icon: RunovaIcons.warning,
@@ -124,6 +126,16 @@ private struct ProblemRow: View {
         }
         .padding(.trailing, 12)
         .rowCard()
+    }
+
+    var body: some View {
+        // A suspicious process (T038) opens the evidence the core kept for its server.
+        if let server = problem.evidence {
+            Button { openEvidence(server) } label: { row.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        } else {
+            row
+        }
     }
 }
 

@@ -248,6 +248,15 @@ internal sealed partial class InMemoryDockerEngine
         }
     }
 
+    /// <summary>Gives a container an image HEALTHCHECK, or takes it away with null (T038 tests).</summary>
+    public void SetHealthcheck(string container, IReadOnlyList<string>? test)
+    {
+        lock (_gate)
+        {
+            Find(container).Healthcheck = test;
+        }
+    }
+
     /// <summary>
     /// Mounts a volume (made when missing) or a server folder into a container, as its compose file
     /// would (T036 tests and the DevHost). A mount at the same place is replaced.

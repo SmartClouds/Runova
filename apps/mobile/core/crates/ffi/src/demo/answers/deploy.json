@@ -1072,5 +1072,13 @@
   },
   "deploy.sshUnblock": {
     "result": { "ok": true, "message": "Unblocked. That address can reach SSH again." }
+  },
+  "deploy.processEvidence": {
+    "result": {
+      "openCount": 0,
+      "problem": null,
+      "lastCheck": null,
+      "items": []
+    }
   }
 }

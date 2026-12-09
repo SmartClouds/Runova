@@ -163,6 +163,10 @@ function attackTitle(alert: AlertInfo): string | null {
       return `The malware scan found suspicious code on ${site}`;
     case 'serverChanged':
       return 'Something an attacker could use to stay changed on the server';
+    case 'suspiciousProcess':
+      return alert.resource === 'process:host'
+        ? 'A suspicious process ran on the server'
+        : `A suspicious process ran in ${alert.resource.replace(/^process:/, '')}`;
     case 'sshSignIn':
       return 'Someone signed in over SSH from a new place';
     default:

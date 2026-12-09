@@ -126,6 +126,12 @@ async function overview(deps: ManageDeployDeps, id: string): Promise<ManageDeplo
   }
   const containers = list?.groups.flatMap((group) => group.containers) ?? [];
   const last = backups?.[0];
+  // A suspicious process (T038) opens its evidence on the phone.
+  const evidence = new Set(
+    (alerts ?? [])
+      .filter((alert) => alert.kind === 'suspiciousProcess')
+      .map((alert) => `alert:${alert.id}`),
+  );
   return {
     reachable: true,
     version: health?.version ?? null,
@@ -152,7 +158,13 @@ async function overview(deps: ManageDeployDeps, id: string): Promise<ManageDeplo
       alerts: alerts ?? [],
       certificates: certificates ?? [],
       exposure,
-    }).map(({ id: pid, severity, title, detail }) => ({ id: pid, severity, title, detail })),
+    }).map(({ id: pid, severity, title, detail }) => ({
+      id: pid,
+      severity,
+      title,
+      detail,
+      evidence: evidence.has(pid),
+    })),
     lastBackup: last
       ? { state: last.state, planName: last.planName ?? null, error: last.error ?? null }
       : null,

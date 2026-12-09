@@ -14,6 +14,7 @@ using Runova.ServerCore.Jobs;
 using Runova.ServerCore.MalwareScan;
 using Runova.ServerCore.Metrics;
 using Runova.ServerCore.Platform;
+using Runova.ServerCore.ProcessWatch;
 using Runova.ServerCore.Registries;
 using Runova.ServerCore.ServerChanges;
 using Runova.ServerCore.Stacks;
@@ -136,6 +137,7 @@ internal static class CoreOperations
         services.AddCoreFileIntegrity();
         services.AddCoreMalwareScan();
         services.AddCoreServerChanges();
+        services.AddCoreProcessWatch();
 
         // Server backups (E28): plans on Hangfire's schedule, then its server.
         services.AddCoreBackups();

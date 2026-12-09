@@ -45,6 +45,7 @@ internal static class TelegramMessages
         AlertKind.WebTrap => "Someone asked a website for a trap path",
         AlertKind.MalwareFound => "Malware found on a website",
         AlertKind.ServerChanged => "Something changed on your server",
+        AlertKind.SuspiciousProcess => "Suspicious process on your server",
         _ => "Something needs a look",
     };
 

@@ -52,6 +52,7 @@ data class DeployIntents(
     val redeploy: (String) -> Unit = {},
     val traffic: TrafficIntents = TrafficIntents(),
     val ssh: SshIntents = SshIntents(),
+    val processes: ProcessEvidenceIntents = ProcessEvidenceIntents(),
 )
 
 /** A server or its logs take over the whole device screen. */
@@ -64,6 +65,7 @@ fun DeployOverlay(view: AppView, intents: DeployIntents): Boolean {
     }
     if (TrafficOverlay(view.deploy.traffic, view.error, intents.traffic)) return true
     if (SshOverlay(view.deploy.ssh, view.error, intents.ssh)) return true
+    if (ProcessEvidenceOverlay(view.deploy.processes, view.error, intents.processes)) return true
     val server = view.deploy.server ?: return false
     ServerScreen(server, view.error, intents)
     return true
@@ -113,7 +115,7 @@ private fun ServerScreen(server: ServerDetailView, error: String?, intents: Depl
             else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
                 if (server.problems.isNotEmpty()) {
                     heading("Problems")
-                    items(server.problems, key = { "p/${it.id}" }) { ProblemRow(it) }
+                    items(server.problems, key = { "p/${it.id}" }) { ProblemRow(it, intents.processes.open) }
                 }
                 item(key = "traffic") { TrafficEntry(intents.traffic.open) }
                 item(key = "ssh") { SshEntry(intents.ssh.open) }
@@ -147,11 +149,14 @@ private fun ServerScreen(server: ServerDetailView, error: String?, intents: Depl
 }
 
 @Composable
-private fun ProblemRow(problem: ProblemView) {
+private fun ProblemRow(problem: ProblemView, openEvidence: (String) -> Unit) {
+    // A suspicious process (T038) opens the evidence the core kept for its server.
+    val evidence = problem.evidence
     RunovaListRow(
         title = problem.title,
         detail = problem.detail,
         icon = RunovaIcons.Warning,
+        onClick = evidence?.let { id -> { openEvidence(id) } },
         iconTone = if (problem.severity == ProblemSeverity.CRITICAL) BadgeTone.Danger else BadgeTone.Warning,
         trailing = {
             if (problem.severity == ProblemSeverity.CRITICAL) {
