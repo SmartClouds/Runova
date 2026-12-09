@@ -87,6 +87,9 @@ internal sealed record NginxLayout
     /// <summary>Addresses nginx refuses on every site (E110), outside the releases so blocking never needs an apply.</summary>
     public string BlockListFile => ConfigRoot + "/blocked.conf";
 
+    /// <summary>Addresses from shared blocklists (T039), a second file the same geo map reads, so a list update never touches blocked.conf.</summary>
+    public string ListsFile => ConfigRoot + "/lists.conf";
+
     /// <summary>Written while an apply is under way, so a core that stopped halfway can finish or undo it.</summary>
     public string ApplyMarker => ConfigRoot + "/apply.json";
 

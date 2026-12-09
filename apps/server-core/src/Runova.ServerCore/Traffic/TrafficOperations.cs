@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Runova.ServerCore.Blocklists;
 using Runova.ServerCore.Hosting;
 using Runova.ServerCore.Hubs;
 
@@ -16,7 +17,8 @@ internal sealed record TrafficHubServices(
     AddressBlocks Blocks,
     IAppAddresses App,
     StreamLimits Streams,
-    SiteTraps Traps);
+    SiteTraps Traps,
+    Blocklists.BlocklistService Blocklists);
 
 /// <summary>
 /// Keeps DB-IP's country file current while statistics or detection run with countries on: the file
@@ -97,6 +99,7 @@ internal static class TrafficOperations
         services.AddHostedService(provider => provider.GetRequiredService<TrafficTailer>());
         services.AddHostedService<TrafficGeoRefresher>();
         services.AddHostedService<TrafficMaintenance>();
+        services.AddBlocklists();
         return services;
     }
 }

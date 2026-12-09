@@ -295,6 +295,28 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('names a blocklist that could not be updated, not the firewall (T039)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'blocklistFetchFailed',
+          resource: 'blocklist:abuseipdb',
+          severity: 'warning',
+          message: 'AbuseIPDB could not be updated: AbuseIPDB refused the API key.',
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title, p.detail])).toEqual([
+      [
+        'alert',
+        'warning',
+        'A blocklist could not be updated',
+        'AbuseIPDB could not be updated: AbuseIPDB refused the API key.',
+      ],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

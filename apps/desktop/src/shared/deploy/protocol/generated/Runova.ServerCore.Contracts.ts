@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged" | "suspiciousProcess";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged" | "suspiciousProcess" | "blocklistFetchFailed";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -859,6 +859,126 @@ export type ServerRestoreStatus = {
     manualDns: string[];
     /** Transpiled from string? */
     error?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistDrop */
+export type BlocklistDrop = "unreadable" | "tooWide" | "reserved" | "cloudflare" | "allowlisted" | "appAddress";
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistState */
+export type BlocklistState = "off" | "waiting" | "ok" | "failing";
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistDropCount */
+export type BlocklistDropCount = {
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistDrop */
+    reason: BlocklistDrop;
+    /** Transpiled from int */
+    count: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistSourceInfo */
+export type BlocklistSourceInfo = {
+    /** Transpiled from string */
+    id: string;
+    /** Transpiled from string */
+    name: string;
+    /** Transpiled from string */
+    operator: string;
+    /** Transpiled from string */
+    description: string;
+    /** Transpiled from string */
+    homepage: string;
+    /** Transpiled from string */
+    terms: string;
+    /** Transpiled from bool */
+    needsKey: boolean;
+    /** Transpiled from bool */
+    hasKey: boolean;
+    /** Transpiled from bool */
+    enabled: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistState */
+    state: BlocklistState;
+    /** Transpiled from int */
+    entries: number;
+    /** Transpiled from int */
+    inUse: number;
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistDropCount[] */
+    leftOut: BlocklistDropCount[];
+    /** Transpiled from long */
+    updatedAtUnixMs?: number;
+    /** Transpiled from long */
+    checkedAtUnixMs?: number;
+    /** Transpiled from string? */
+    error?: string;
+    /** Transpiled from long */
+    failingSinceUnixMs?: number;
+    /** Transpiled from string? */
+    enabledBy?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistsInfo */
+export type BlocklistsInfo = {
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistSourceInfo[] */
+    sources: BlocklistSourceInfo[];
+    /** Transpiled from bool */
+    nginxReadsLists: boolean;
+    /** Transpiled from int */
+    inUse: number;
+    /** Transpiled from long */
+    refreshEveryMs: number;
+    /** Transpiled from string? */
+    nginxError?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistSourceRequest */
+export type BlocklistSourceRequest = {
+    /** Transpiled from string */
+    sourceId: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SaveBlocklistKeyRequest */
+export type SaveBlocklistKeyRequest = {
+    /** Transpiled from string */
+    sourceId: string;
+    /** Transpiled from string? */
+    key?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistsResult */
+export type BlocklistsResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistsInfo */
+    blocklists: BlocklistsInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.CheckBlocklistAddressRequest */
+export type CheckBlocklistAddressRequest = {
+    /** Transpiled from string */
+    address: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistMatch */
+export type BlocklistMatch = {
+    /** Transpiled from string */
+    sourceId: string;
+    /** Transpiled from string */
+    sourceName: string;
+    /** Transpiled from string */
+    network: string;
+    /** Transpiled from bool */
+    inUse: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistDrop */
+    leftOutBecause?: BlocklistDrop;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.BlocklistAddressCheck */
+export type BlocklistAddressCheck = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from string? */
+    address?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.BlocklistMatch[] */
+    matches: BlocklistMatch[];
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.CertificateSource */

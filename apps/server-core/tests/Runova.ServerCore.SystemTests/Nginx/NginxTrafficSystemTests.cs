@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
+using Runova.ServerCore.Blocklists;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Tests.Nginx;
@@ -12,9 +13,9 @@ public sealed class DebianNginxTrafficTests(DebianNginxFixture fixture) : NginxT
 public sealed class RockyNginxTrafficTests(RockyNginxFixture fixture) : NginxTrafficSystemTests(fixture), IClassFixture<RockyNginxFixture>;
 
 /// <summary>
-/// E109 T1 and E110 T3 against real nginx.org nginx: it takes the runova_main log format and writes
-/// lines the parser reads with every field, and an address in blocked.conf gets no answer at all
-/// on the site until it is unblocked, without a new release.
+/// E109 T1, E110 T3 and T039 against real nginx.org nginx: it takes the runova_main log format and
+/// writes lines the parser reads with every field, and an address in blocked.conf or in the shared
+/// lists' lists.conf gets no answer at all on the site until it is let back, without a new release.
 /// </summary>
 public abstract class NginxTrafficSystemTests(NginxHarnessFixture fixture)
 {
@@ -101,6 +102,66 @@ public abstract class NginxTrafficSystemTests(NginxHarnessFixture fixture)
         }
 
         Assert.True((await core.Harness.TestConfigurationAsync(Cancel)).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_listed_address_gets_444_from_the_lists_file_and_the_blocked_file_is_left_alone()
+    {
+        var core = await StartAsync();
+        var release = await core.Machine.ReadLinkAsync(core.Layout.CurrentLink, Cancel);
+        var blocks = new BlockList(core.Control, core.Applier, Os(core), NullLogger<BlockList>.Instance);
+        var lists = new ListsFile(core.Control, core.Applier, Os(core), NullLogger<ListsFile>.Instance);
+        Assert.True((await blocks.ApplyAsync(["203.0.113.7"], Cancel)).Applied);
+        var blocked = await core.Machine.ReadTextAsync(core.Layout.BlockListFile, Cancel);
+
+        try
+        {
+            Assert.True(await lists.IncludedAsync(Cancel));
+
+            // curl runs inside the container, so its requests come from 127.0.0.1, which a list
+            // could never hold past the filter; the file is written here as nginx would get it.
+            var listed = await lists.ApplyAsync(["127.0.0.1", "45.148.10.0/24", "2a06:4880::/32"], Cancel);
+            Assert.True(listed.Applied, listed.Error);
+            var refused = await core.Harness.CurlRawAsync(Cancel, ["-o", "/dev/null", "-w", "%{http_code}", .. Http()]);
+
+            // 444: nginx closes the connection without a word, and curl reports an empty reply (52).
+            Assert.Equal(52, refused.ExitCode);
+            Assert.Equal(blocked, await core.Machine.ReadTextAsync(core.Layout.BlockListFile, Cancel));
+            Assert.Equal(release, await core.Machine.ReadLinkAsync(core.Layout.CurrentLink, Cancel));
+        }
+        finally
+        {
+            Assert.True((await lists.ApplyAsync([], Cancel)).Applied);
+            Assert.True((await blocks.ApplyAsync([], Cancel)).Applied);
+        }
+
+        Assert.Equal(200, (await core.Harness.CurlAsync(Cancel, Http())).Status);
+    }
+
+    [Fact]
+    public async Task When_nginx_t_fails_the_old_lists_file_goes_back_and_nginx_keeps_answering()
+    {
+        var core = await StartAsync();
+        var blocks = new BlockList(core.Control, core.Applier, Os(core), NullLogger<BlockList>.Instance);
+        var lists = new ListsFile(core.Control, core.Applier, Os(core), NullLogger<ListsFile>.Instance);
+        Assert.True((await lists.ApplyAsync(["45.148.10.0/24"], Cancel)).Applied);
+        var before = await core.Machine.ReadTextAsync(core.Layout.ListsFile, Cancel);
+
+        // Something else broke the configuration, so nginx -t refuses whatever the lists say.
+        await core.Machine.WriteAsync(core.Layout.BlockListFile, "this is not a geo entry at all;\n"u8.ToArray(), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead, Cancel);
+        try
+        {
+            var outcome = await lists.ApplyAsync(["45.148.10.0/24", "80.94.95.0/24"], Cancel);
+
+            Assert.False(outcome.Applied);
+            Assert.Equal(before, await core.Machine.ReadTextAsync(core.Layout.ListsFile, Cancel));
+            Assert.Equal(200, (await core.Harness.CurlAsync(Cancel, Http())).Status);
+        }
+        finally
+        {
+            Assert.True((await blocks.ApplyAsync([], Cancel)).Applied);
+            Assert.True((await lists.ApplyAsync([], Cancel)).Applied);
+        }
     }
 
     private static OsInfo Os(NginxApplySystemTests.Core core) =>

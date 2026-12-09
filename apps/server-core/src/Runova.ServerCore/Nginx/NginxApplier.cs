@@ -248,16 +248,30 @@ internal sealed partial class NginxApplier(
     }
 
     /// <summary>
-    /// Every release includes the blocked addresses (E110) from a file outside it, which nginx -t
-    /// refuses to find missing. It is made empty when it is not there, and never replaced: blocking
-    /// is <see cref="Traffic.BlockList"/>'s alone.
+    /// Every release includes the blocked addresses (E110) and the shared blocklists (T039) from
+    /// files outside it, which nginx -t refuses to find missing. Each is made empty when it is not
+    /// there, and never replaced: blocking is <see cref="Traffic.BlockList"/>'s alone, the lists
+    /// <see cref="Blocklists.ListsFile"/>'s.
     /// </summary>
     public async Task EnsureBlockListAsync(NginxLayout layout, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        if (!await Machine.ExistsAsync(layout.BlockListFile, cancellationToken))
+        await EnsureListFilesAsync(Machine, layout, cancellationToken);
+    }
+
+    /// <summary>Writes an empty blocked.conf and lists.conf where either is missing.</summary>
+    public static async Task EnsureListFilesAsync(INginxMachine machine, NginxLayout layout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(layout);
+        if (!await machine.ExistsAsync(layout.BlockListFile, cancellationToken))
         {
-            await Machine.WriteAsync(layout.BlockListFile, Encoding.UTF8.GetBytes(Traffic.BlockList.Render([])), Readable, cancellationToken);
+            await machine.WriteAsync(layout.BlockListFile, Encoding.UTF8.GetBytes(Traffic.BlockList.Render([])), NginxListFile.Readable, cancellationToken);
+        }
+
+        if (!await machine.ExistsAsync(layout.ListsFile, cancellationToken))
+        {
+            await machine.WriteAsync(layout.ListsFile, Encoding.UTF8.GetBytes(Blocklists.ListsFile.Render([])), NginxListFile.Readable, cancellationToken);
         }
     }
 

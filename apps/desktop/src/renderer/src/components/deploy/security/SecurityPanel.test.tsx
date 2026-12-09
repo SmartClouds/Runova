@@ -85,6 +85,7 @@ describe('SecurityPanel', () => {
       'SSH sign-ins',
       'Changes',
       'Processes',
+      'Blocklists',
       'Users',
       'Devices and sessions',
       'Audit trail',
@@ -111,6 +112,7 @@ describe('SecurityPanel', () => {
       'SSH sign-ins',
       'Changes',
       'Processes',
+      'Blocklists',
       'Devices and sessions',
       'Audit trail',
       'Error reporting',
@@ -185,12 +187,13 @@ describe('SecurityPanel', () => {
     expect(await viewer.findByText(/Your computers enrolled on this core/)).toBeTruthy();
   });
 
-  it('gives a Viewer their own devices and sessions only', async () => {
+  it('gives a Viewer the blocklists and their own devices and sessions only', async () => {
     renderPanel(async () => signedIn(['viewer']));
 
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'SSH sign-ins',
+      'Blocklists',
       'Devices and sessions',
       'Connection',
     ]);

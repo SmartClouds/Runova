@@ -13,6 +13,7 @@ import { useTabParam } from '../useTabParam';
 import { AuditCard } from './AuditCard';
 import { BackupCard } from './backup/BackupCard';
 import { RestoreDialog } from './backup/RestoreDialog';
+import { BlocklistsCard } from './blocklists/BlocklistsCard';
 import { ServerChangesCard } from './changes/ServerChangesCard';
 import { ChecklistCard } from './checklist/ChecklistCard';
 import { CoreDomainCard } from './coreDomain/CoreDomainCard';
@@ -35,6 +36,7 @@ type SecurityTab =
   | 'ssh'
   | 'changes'
   | 'processes'
+  | 'blocklists'
   | 'users'
   | 'devices'
   | 'audit'
@@ -53,6 +55,7 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
   tabs.push('ssh');
   if (admin) tabs.push('changes');
   if (admin) tabs.push('processes');
+  tabs.push('blocklists');
   if (owner) tabs.push('users');
   tabs.push('devices');
   if (admin) tabs.push('audit');
@@ -66,7 +69,8 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
  * A server's Security area: the security checklist (Admins and Owners), wrong SSH passwords and
  * the addresses blocked for them (everyone reads, Admins block), what changed in the places
  * attackers use to stay (Admins and Owners), suspicious processes in containers and on the
- * server (Admins and Owners), who can sign in (Owners),
+ * server (Admins and Owners), the shared blocklists nginx refuses (everyone reads, the Owner
+ * turns one on), who can sign in (Owners),
  * the computers enrolled and the sessions signed in (everyone's own; Admins see every computer),
  * the audit trail (Admins and Owners), backups (Owners), error reporting to Sentry (Admins read
  * it, Owners change it) and how the app reaches the core (direct TLS, which Owners change). It
@@ -152,6 +156,9 @@ export function SecurityPanel({
             Processes
           </TabsTrigger>
         )}
+        <TabsTrigger value="blocklists" className={TAB}>
+          Blocklists
+        </TabsTrigger>
         {owner && (
           <TabsTrigger value="users" className={TAB}>
             Users
@@ -198,6 +205,9 @@ export function SecurityPanel({
           <ProcessEvidenceCard server={server} />
         </TabsContent>
       )}
+      <TabsContent value="blocklists" className="mt-0">
+        <BlocklistsCard server={server} owner={owner} admin={admin} />
+      </TabsContent>
       {owner && (
         <TabsContent value="users" className="mt-0">
           <UsersCard server={server} />

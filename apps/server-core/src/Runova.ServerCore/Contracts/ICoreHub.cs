@@ -613,6 +613,27 @@ public interface ICoreHub
     /// <summary>Marks evidence reviewed; an alert with nothing left open resolves. Audited.</summary>
     Task<ProcessEvidenceReport> ReviewProcessEvidence(ReviewProcessEvidenceRequest request);
 
+    // Shared blocklists (T039). Lists of bad addresses the core downloads itself and nginx refuses
+    // on every site. The API key a source needs never leaves the core.
+
+    /// <summary>Every source, how it stands, and whether nginx reads the lists yet.</summary>
+    Task<BlocklistsInfo> ListBlocklists();
+
+    /// <summary>Which of the lists that are on hold an address, and whether nginx refuses it for them.</summary>
+    Task<BlocklistAddressCheck> CheckBlocklistAddress(CheckBlocklistAddressRequest request);
+
+    /// <summary>Turns a source on and downloads it. Owner, with a fresh step-up. Audited.</summary>
+    Task<BlocklistsResult> EnableBlocklist(BlocklistSourceRequest request);
+
+    /// <summary>Turns a source off; its entries leave nginx at once. Admin. Audited.</summary>
+    Task<BlocklistsResult> DisableBlocklist(BlocklistSourceRequest request);
+
+    /// <summary>Saves (sealed) or removes a source's API key. Owner, with a fresh step-up. Audited without the key.</summary>
+    Task<BlocklistsResult> SaveBlocklistKey(SaveBlocklistKeyRequest request);
+
+    /// <summary>Downloads every source that is on now. Admin. Audited.</summary>
+    Task<BlocklistsResult> RefreshBlocklists();
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

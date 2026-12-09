@@ -153,6 +153,11 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             // DB-IP's country file never comes from the internet.
             services.AddSingleton(new TrafficOptions(RunInBackground: false));
 
+            // Shared blocklists (T039): no tick, and every list comes from a fake list server that
+            // serves the fixtures at https://lists.test/<feed id>.
+            services.AddSingleton(Runova.ServerCore.Blocklists.BlocklistOptions.Default with { RunInBackground = false, BaseUrl = Blocklists.FixtureLists.BaseUrl });
+            services.AddSingleton(new Runova.ServerCore.Blocklists.BlocklistDownload(Blocklists.FixtureLists.Server()));
+
             // The SSH guard (T031): sshd's log in memory, read only when a test ticks the guard.
             services.AddSingleton(new SshGuardOptions(RunInBackground: false));
 

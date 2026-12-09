@@ -92,6 +92,13 @@ public enum AlertKind
     /// evidence, resolved when an Admin marks all of it reviewed.
     /// </summary>
     SuspiciousProcess,
+
+    /// <summary>
+    /// A shared blocklist (T039) could not be downloaded or read; its last good copy stays in use.
+    /// Warning. One per source (<c>blocklist:&lt;source id&gt;</c>), resolved by the next download
+    /// that works or by turning the source off.
+    /// </summary>
+    BlocklistFetchFailed,
 }
 
 [TranspilationSource]

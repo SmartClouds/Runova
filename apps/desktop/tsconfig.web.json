@@ -35,6 +35,7 @@
     "src/preload/deployMalwareScan.ts",
     "src/preload/deployServerChanges.ts",
     "src/preload/deployProcessWatch.ts",
+    "src/preload/deployBlocklists.ts",
     "src/preload/deployAssistant.ts",
     "src/preload/deployWordPress.ts",
     "src/preload/deployFiles.ts",

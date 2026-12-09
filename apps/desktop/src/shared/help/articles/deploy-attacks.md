@@ -102,6 +102,24 @@ Pressing **Unblock** on an automatic block asks how to let it in:
 - **Just let them in now** lifts the block but keeps its count, so if it attacks again it takes the next step.
 - **Forgive (reset the count)** lifts the block and forgets its earlier blocks, so its next block is the first step again.
 
+## Shared blocklists
+
+**Security**, **Blocklists** lets the server refuse addresses that well-known lists already name as attackers, on every website, before they try anything. The server downloads the lists itself once a day, straight from their providers, and nginx answers every listed address with nothing at all. Your own blocks are kept apart and never change.
+
+- **Spamhaus DROP**: networks hijacked or run by spammers and criminals. Small, and almost never wrong.
+- **FireHOL level 1**: attackers and malware hosts gathered from several lists, chosen to block nothing legitimate.
+- **AbuseIPDB**: addresses many people reported, at the highest confidence only. It needs an API key from your own AbuseIPDB account.
+
+Every list is off to begin with. Each row links the provider's terms of use, and only the Owner can turn a list on: turning it on accepts those terms, and asks for the password again. The AbuseIPDB key is saved the same way. It is kept sealed on the server and never shown again; the row only says **Key saved**. Admins can turn a list off and press **Update now**.
+
+A list never blocks your own way in. The server leaves out private and reserved ranges, Cloudflare's addresses, anything on your **Never flag or block** list, and the address this computer reaches the server from. The row says how many entries it left out and why.
+
+If a list cannot be downloaded, the server keeps using its last good copy, tries again an hour later and raises a warning alert. Turning a list off removes its addresses at once.
+
+Type an address under **Check an address** to see which list holds it and whether nginx refuses it.
+
+nginx starts reading the lists after the next apply of your websites; until then the card says so. Behind Cloudflare, nginx sees the visitor's address only while the origin lock or the tunnel is on, so without them the lists never match.
+
 ## Detection settings
 
 Admins and Owners change these in **Settings**, **Detection**:

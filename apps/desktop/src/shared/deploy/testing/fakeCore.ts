@@ -17,6 +17,7 @@ import type {
   UpdatesInfo,
 } from '../protocol/generated/Runova.ServerCore.Contracts';
 import { FakeAssistant } from './fakeAssistant';
+import { FakeBlocklists } from './fakeBlocklists';
 import { FakeCloudflareCore } from './fakeCloudflareCore';
 import { FakeCloudflareTunnelCore } from './fakeCloudflareTunnelCore';
 import { FakeCoreConnection } from './fakeCoreConnection';
@@ -265,6 +266,29 @@ export class FakeCore {
 
   /** While true the process watch calls answer as a core from before T038 does. */
   processWatchMissing = false;
+
+  /** Shared blocklists (T039): every source off until an Owner turns one on. */
+  readonly blocklists: FakeBlocklists = new FakeBlocklists({
+    now: () => this.now(),
+    userName: () => this.userName,
+    raise: (resource, message) => {
+      this.raise('blocklistFetchFailed', resource, 'warning', message);
+    },
+    resolve: (resource) => {
+      for (const alert of this.alerts.values()) {
+        if (
+          alert.kind === 'blocklistFetchFailed' &&
+          alert.resource === resource &&
+          !alert.resolvedAtUnixMs
+        ) {
+          this.resolve(alert.id);
+        }
+      }
+    },
+  });
+
+  /** While true the blocklist calls answer as a core from before T039 does. */
+  blocklistsMissing = false;
 
   constructor(readonly now: () => number = Date.now) {
     this.firewall = new FakeFirewall(now, (change) =>

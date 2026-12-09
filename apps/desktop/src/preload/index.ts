@@ -592,6 +592,7 @@ import { cloudflareServer } from './cloudflareServer';
 import { cloudflareTunnel } from './cloudflareTunnel';
 import { createDatabase } from './database';
 import { createDeployAssistant, createDeployLogs } from './deployAssistant';
+import { createDeployBlocklists } from './deployBlocklists';
 import { createDeployCoreDomain } from './deployCoreDomain';
 import { createDeployDirectTls } from './deployDirectTls';
 import { createDeployDocker } from './deployDocker';
@@ -2143,6 +2144,7 @@ const deployMalwareScan = createDeployMalwareScan();
 const deployServerChanges = createDeployServerChanges();
 /** Suspicious processes in containers and their evidence (T038). */
 const deployProcessWatch = createDeployProcessWatch();
+const deployBlocklists = createDeployBlocklists();
 
 /** The Security center (E15): the checklist, its SSH fixes, backups and restores. */
 const deployHardening = createDeployHardening(subscribe);
@@ -3408,6 +3410,7 @@ const runovaApi = {
   deployMalwareScan,
   deployServerChanges,
   deployProcessWatch,
+  deployBlocklists,
   deployAssistant,
   deployLogs,
   deploySites,

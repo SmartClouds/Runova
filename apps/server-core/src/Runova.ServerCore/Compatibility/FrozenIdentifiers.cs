@@ -21,6 +21,7 @@ internal static class FrozenIdentifiers
     public const string ReleaseTokenPurpose = "Runova.Releases.Token.v1";
     public const string TelegramTokenPurpose = "Runova.Notifications.Telegram.Token.v1";
     public const string ErrorReportingDsnPurpose = "Runova.ErrorReporting.Dsn.v1";
+    public const string BlocklistKeyPurpose = "Runova.Blocklists.Key.v1";
     public const string SecondFactorPurpose = "runova-core.identity.second-factor";
     public const string AccessTokenPurpose = "runova-core.access-token.v1";
 

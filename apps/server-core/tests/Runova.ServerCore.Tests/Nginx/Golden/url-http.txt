@@ -5,10 +5,11 @@
 log_format runova_main '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" '
     '"$host" $request_time "$sent_http_content_type" $scheme $realip_remote_addr "$http_cf_ipcountry" "$http_cf_ipcity" "$http_cf_region"';
 
-# Addresses blocked under Traffic (E110). The file is outside the releases, so blocking needs no apply.
+# Addresses blocked under Traffic (E110), then the shared blocklists (T039). Both files are outside the releases, so neither needs an apply.
 geo $runova_blocked {
     default 0;
     include /etc/nginx/runova/blocked.conf;
+    include /etc/nginx/runova/lists.conf;
 }
 
 # WebSocket requests ask the upstream to switch protocols; other requests close as usual.

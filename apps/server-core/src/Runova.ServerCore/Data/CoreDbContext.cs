@@ -130,6 +130,10 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<ProcessEvidenceRecord> ProcessEvidence => Set<ProcessEvidenceRecord>();
 
+    public DbSet<BlocklistSourceRecord> BlocklistSources => Set<BlocklistSourceRecord>();
+
+    public DbSet<BlocklistFeedRecord> BlocklistFeeds => Set<BlocklistFeedRecord>();
+
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
@@ -239,6 +243,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         MalwareScanModel.Configure(builder);
         ServerChangesModel.Configure(builder);
         ProcessWatchModel.Configure(builder);
+        BlocklistModel.Configure(builder);
     }
 }
 

@@ -221,7 +221,9 @@ function alertProblems(alerts: readonly AlertInfo[], looping: ReadonlySet<string
             ? 'A certificate did not renew'
             : alert.kind === 'backupFailed'
               ? 'A backup failed'
-              : 'The firewall needs a look';
+              : alert.kind === 'blocklistFetchFailed'
+                ? 'A blocklist could not be updated'
+                : 'The firewall needs a look';
     found.push({
       id: `alert:${alert.id}`,
       kind,

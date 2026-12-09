@@ -46,6 +46,7 @@ internal static class TelegramMessages
         AlertKind.MalwareFound => "Malware found on a website",
         AlertKind.ServerChanged => "Something changed on your server",
         AlertKind.SuspiciousProcess => "Suspicious process on your server",
+        AlertKind.BlocklistFetchFailed => "A blocklist could not be updated",
         _ => "Something needs a look",
     };
 

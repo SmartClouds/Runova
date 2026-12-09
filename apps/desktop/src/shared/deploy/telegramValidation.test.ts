@@ -99,6 +99,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       malwareFound: true,
       serverChanged: true,
       suspiciousProcess: true,
+      blocklistFetchFailed: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

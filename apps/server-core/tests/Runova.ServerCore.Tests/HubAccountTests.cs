@@ -400,7 +400,9 @@ public sealed class HubAccountTests
         string[] siteFiles = ["GetSiteFiles"];
         // The malware scan of a website (T036): its findings and quarantine, read from the database.
         string[] malware = ["GetMalwareScan"];
-        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles, .. malware];
+        // Shared blocklists (T039): the sources (never a key) and which lists hold an address, which only reads.
+        string[] blocklists = ["CheckBlocklistAddress", "ListBlocklists"];
+        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles, .. malware, .. blocklists];
         Assert.Equal(account.Concat(reads).Concat(firewallReads).Order(StringComparer.Ordinal), open.Order(StringComparer.Ordinal));
     }
 

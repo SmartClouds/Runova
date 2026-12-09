@@ -87,6 +87,15 @@ internal static class FakePlatform
         services.AddSingleton(_ => new SimulatedNginxMachine(installed: true));
         // Website traffic (E109): no download of DB-IP's country file from a developer's machine.
         services.AddSingleton(new Traffic.GeoDownload(new OfflineGeoDownloads()));
+        // Shared blocklists (T039): never the real providers from a developer's machine. The e2e
+        // tests pass --DevHost:BlocklistBaseUrl=http://127.0.0.1:<port>/ for a list server of their
+        // own; without it every download fails at once on the discard port.
+        services.AddSingleton(provider => Blocklists.BlocklistOptions.Default with
+        {
+            BaseUrl = provider.GetRequiredService<IConfiguration>()["DevHost:BlocklistBaseUrl"] is { Length: > 0 } url ? url : "http://127.0.0.1:9/",
+            FirstTickAfter = TimeSpan.FromSeconds(5),
+            Timeout = TimeSpan.FromSeconds(10),
+        });
         services.AddSingleton<INginxMachine>(provider => provider.GetRequiredService<SimulatedNginxMachine>());
         services.AddSingleton<ICertificateAuthorities, FakeCertificateAuthorities>();
         services.AddSingleton<IUpstreamResolver, FakeResolver>();

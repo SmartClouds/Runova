@@ -129,8 +129,8 @@ internal static class NginxRenderer
             "# Every site's access log: nginx's combined fields, then what traffic statistics read (E109).",
             $"log_format {Traffic.TrafficLogFormat.Name(layout)} '{Traffic.TrafficLogFormat.Combined} '",
             $"    '{Traffic.TrafficLogFormat.Extra}';");
-        writer.Open("geo " + BlockedVariable(layout), "# Addresses blocked under Traffic (E110). The file is outside the releases, so blocking needs no apply.");
-        writer.Section("default 0;", $"include {layout.BlockListFile};");
+        writer.Open("geo " + BlockedVariable(layout), "# Addresses blocked under Traffic (E110), then the shared blocklists (T039). Both files are outside the releases, so neither needs an apply.");
+        writer.Section("default 0;", $"include {layout.BlockListFile};", $"include {layout.ListsFile};");
         writer.Close();
         writer.Section(
             "# WebSocket requests ask the upstream to switch protocols; other requests close as usual.",

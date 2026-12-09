@@ -377,6 +377,8 @@ export const queryKeys = {
     ['deploy', 'processWatch', serverId, 'tree', container] as const,
   /** Prefix of every process watch entry of a server. */
   deployProcessWatchAll: (serverId: string) => ['deploy', 'processWatch', serverId] as const,
+  /** Shared blocklists (T039): the sources and how each stands. */
+  deployBlocklists: (serverId: string) => ['deploy', 'blocklists', serverId] as const,
   /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,

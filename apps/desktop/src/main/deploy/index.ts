@@ -12,6 +12,7 @@ import { broadcastHealthChanged, mutateHealth } from '../health/store';
 import { registerDeployHandlers } from '../ipc/deploy';
 import { registerDeployAppStoreHandlers } from '../ipc/deployAppStore';
 import { registerDeployAssistantHandlers } from '../ipc/deployAssistant';
+import { registerDeployBlocklistsHandlers } from '../ipc/deployBlocklists';
 import { registerDeployCoreDomainHandlers } from '../ipc/deployCoreDomain';
 import { registerDeployDirectTlsHandlers } from '../ipc/deployDirectTls';
 import { registerDeployDockerHandlers } from '../ipc/deployDocker';
@@ -54,6 +55,7 @@ import { DeployAppStore } from './appStore/service';
 import { approvalSigner } from './assistant/approvals';
 import { DeployAssistant } from './assistant/service';
 import { BACKUP_EXTENSION, DeployBackups } from './backups';
+import { DeployBlocklists } from './blocklists/service';
 import {
   githubReleaseSource,
   localArtifactSource,
@@ -416,6 +418,12 @@ export function registerDeployIpc(): void {
   registerDeployProcessWatchHandlers({
     ipc: ipcMain,
     processes: new DeployProcessWatch({ links: service.links, roles: (id) => service.roles(id) }),
+    guard,
+  });
+  // Shared blocklists the server downloads and nginx refuses (T039).
+  registerDeployBlocklistsHandlers({
+    ipc: ipcMain,
+    blocklists: new DeployBlocklists({ links: service.links, roles: (id) => service.roles(id) }),
     guard,
   });
 

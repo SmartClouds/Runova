@@ -72,6 +72,7 @@ public sealed class TelegramMessagesTests
     [InlineData(AlertKind.ServerChanged, AlertSeverity.Critical, "Something changed on your server")]
     [InlineData(AlertKind.ServerChanged, AlertSeverity.Warning, "Something changed on your server")]
     [InlineData(AlertKind.SuspiciousProcess, AlertSeverity.Critical, "Suspicious process on your server")]
+    [InlineData(AlertKind.BlocklistFetchFailed, AlertSeverity.Warning, "A blocklist could not be updated")]
     [InlineData(AlertKind.SshSignIn, AlertSeverity.Warning, "SSH sign-in from a new place")]
     [InlineData(AlertKind.SshSignIn, AlertSeverity.Info, "SSH sign-in")]
     public void Every_kind_has_a_title(AlertKind kind, AlertSeverity severity, string title)

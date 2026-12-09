@@ -9,10 +9,12 @@ import type {
   AttackSettings,
   AutoBlockSettings,
   BlockAddressRequest,
+  BlocklistSourceRequest,
   BlockSshAddressRequest,
   CertificateIssueRequest,
   CertificateRemoveRequest,
   CertificateUploadRequest,
+  CheckBlocklistAddressRequest,
   CloudflareMeshJoin,
   CloudflareTunnelFirewallRequest,
   CloudflareTunnelOffRequest,
@@ -81,6 +83,7 @@ import type {
   ProcessEvidenceQuery,
   QuarantineMalwareRequest,
   ReviewProcessEvidenceRequest,
+  SaveBlocklistKeyRequest,
   SaveSshGuardSettingsRequest,
   SaveSshSignInSettingsRequest,
   ServerChangesQuery,
@@ -636,6 +639,26 @@ export class FakeCoreConnection implements ICoreHub {
     this.processWatchCall('StopProcessContainer', (w) => w.stop(request));
   reviewProcessEvidence = async (request: ReviewProcessEvidenceRequest) =>
     this.processWatchCall('ReviewProcessEvidence', (w) => w.review(request));
+
+  // Shared blocklists (T039): Viewers read and check, Admins turn off and update, an Owner with a
+  // step-up turns a source on and saves its key.
+
+  listBlocklists = async () => this.blocklistCall('ListBlocklists', VIEWERS, (b) => b.info());
+  checkBlocklistAddress = async (request: CheckBlocklistAddressRequest) =>
+    this.blocklistCall('CheckBlocklistAddress', VIEWERS, (b) => b.check(request.address));
+  enableBlocklist = async (request: BlocklistSourceRequest) =>
+    this.blocklistCall('EnableBlocklist', OWNERS, (b) => b.enable(request.sourceId), true);
+  disableBlocklist = async (request: BlocklistSourceRequest) =>
+    this.blocklistCall('DisableBlocklist', ADMINS, (b) => b.disable(request.sourceId));
+  saveBlocklistKey = async (request: SaveBlocklistKeyRequest) =>
+    this.blocklistCall(
+      'SaveBlocklistKey',
+      OWNERS,
+      (b) => b.saveKey(request.sourceId, request.key),
+      true,
+    );
+  refreshBlocklists = async () =>
+    this.blocklistCall('RefreshBlocklists', ADMINS, (b) => b.refresh());
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1435,6 +1458,27 @@ export class FakeCoreConnection implements ICoreHub {
     }
     try {
       return structuredClone(work(this.core.serverChanges));
+    } catch (error) {
+      throw invocationError(method, (error as Error).message);
+    }
+  }
+
+  private blocklistCall<T>(
+    method: string,
+    allowed: ReadonlySet<string>,
+    work: (lists: FakeCore['blocklists']) => T,
+    stepUp = false,
+  ): T {
+    this.assertOpen();
+    if (this.core.blocklistsMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, allowed);
+    if (stepUp && this.core.stepUpUntil <= this.core.now()) throw unauthorizedError(method);
+    try {
+      return structuredClone(work(this.core.blocklists));
     } catch (error) {
       throw invocationError(method, (error as Error).message);
     }

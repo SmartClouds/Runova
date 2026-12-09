@@ -1779,6 +1779,24 @@ export const IPC = {
     review: 'deployProcessWatch:review',
   },
   /**
+   * Shared blocklists (T039): well-known lists of bad addresses the server downloads and nginx
+   * refuses. Anyone reads and checks; an Owner with a step-up turns one on or saves its key.
+   */
+  deployBlocklists: {
+    /** (serverId) -> BlocklistsInfo; Viewer. */
+    list: 'deployBlocklists:list',
+    /** (DeployBlocklistCheckInput) -> BlocklistAddressCheck; Viewer. */
+    check: 'deployBlocklists:check',
+    /** (DeployBlocklistSourceInput) -> BlocklistsResult; Owner with a step-up. */
+    enable: 'deployBlocklists:enable',
+    /** (DeployBlocklistSourceInput) -> BlocklistsResult; Admin. */
+    disable: 'deployBlocklists:disable',
+    /** (DeployBlocklistKeyInput) -> BlocklistsResult; Owner with a step-up. */
+    saveKey: 'deployBlocklists:saveKey',
+    /** (serverId) -> BlocklistsResult; Admin. */
+    refresh: 'deployBlocklists:refresh',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

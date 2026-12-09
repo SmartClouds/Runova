@@ -65,7 +65,7 @@ public sealed class TrafficNginxTests
         var http = File(Render(NginxConfiguration.Empty), NginxRenderer.HttpFile);
 
         Assert.Equal("/etc/nginx/runova/blocked.conf", _layout.BlockListFile);
-        Assert.Contains("geo $runova_blocked {\n    default 0;\n    include /etc/nginx/runova/blocked.conf;\n}\n", http, StringComparison.Ordinal);
+        Assert.Contains("geo $runova_blocked {\n    default 0;\n    include /etc/nginx/runova/blocked.conf;\n    include /etc/nginx/runova/lists.conf;\n}\n", http, StringComparison.Ordinal);
     }
 
     [Fact]

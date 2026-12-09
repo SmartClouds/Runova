@@ -139,6 +139,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     label: 'Suspicious process on the server',
     hint: 'A website started a shell, or something that looks like a crypto miner ran in a container or on the server.',
   },
+  {
+    value: 'blocklistFetchFailed',
+    label: 'A blocklist could not be updated',
+    hint: 'The server could not download a shared blocklist it uses. It keeps the last good copy until the next try works.',
+  },
 ];
 
 const KNOWN_KINDS: ReadonlySet<string> = new Set(TELEGRAM_ALERT_KINDS.map((kind) => kind.value));
