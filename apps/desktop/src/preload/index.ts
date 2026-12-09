@@ -601,6 +601,7 @@ import { createDeployHardening } from './deployHardening';
 import { createDeployMalwareScan } from './deployMalwareScan';
 import { createDeployRegistry } from './deployRegistry';
 import { createDeployServerBackups } from './deployServerBackups';
+import { createDeployServerChanges } from './deployServerChanges';
 import { createDeploySiteFiles } from './deploySiteFiles';
 import { createDeploySshGuard } from './deploySshGuard';
 import { createDeployTelegram } from './deployTelegram';
@@ -2138,6 +2139,7 @@ const deploySshGuard = createDeploySshGuard();
 const deploySiteFiles = createDeploySiteFiles();
 /** The malware scan of a website and its quarantine (T036). */
 const deployMalwareScan = createDeployMalwareScan();
+const deployServerChanges = createDeployServerChanges();
 
 /** The Security center (E15): the checklist, its SSH fixes, backups and restores. */
 const deployHardening = createDeployHardening(subscribe);
@@ -3401,6 +3403,7 @@ const runovaApi = {
   deploySshGuard,
   deploySiteFiles,
   deployMalwareScan,
+  deployServerChanges,
   deployAssistant,
   deployLogs,
   deploySites,

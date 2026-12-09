@@ -145,6 +145,16 @@ internal sealed partial class JobEngine(
     private const int BatchChars = 32 * 1024;
     private const int MaxErrorLength = 500;
 
+    /// <summary>Jobs that install or upgrade packages (T037).</summary>
+    private static readonly HashSet<JobKind> _packageKinds =
+    [
+        JobKind.PackagesUpgrade, JobKind.PackagesUpgradeSecurity, JobKind.AutomaticUpdates, JobKind.DockerInstall,
+        JobKind.NginxInstall, JobKind.CloudflareTunnelSetup, JobKind.CloudflareMeshSetup,
+    ];
+
+    /// <summary>What a package adds without asking: units, SUID files and system users.</summary>
+    private static readonly string[] _packageSources = ["units", "setid", "users"];
+
     private readonly ConcurrentDictionary<Guid, RunningJob> _running = new();
     private readonly Lock _locksGate = new();
     private readonly Dictionary<string, Guid> _locks = new(StringComparer.Ordinal);
@@ -391,6 +401,12 @@ internal sealed partial class JobEngine(
         var state = JobState.Succeeded;
         string? error = null;
         int? exitCode = null;
+
+        // Installing or upgrading packages adds units, SUID files and system users as it likes:
+        // the Server changes check (T037) takes what appears meanwhile for Runova's own.
+        var expected = _packageKinds.Contains(context.Kind)
+            ? new ServerChanges.ExpectedServerChanges(directories.Data, time).ExpectSources(_packageSources, job.Row.Title, TimeSpan.FromHours(3))
+            : null;
         try
         {
             await work(context, job.Cancellation.Token);
@@ -415,6 +431,11 @@ internal sealed partial class JobEngine(
             error = "The job stopped on an unexpected error. The core's journal has the details.";
             LogUnexpected(logger, job.Row.Id, unexpected);
             context.Log($"Failed: {error}");
+        }
+
+        if (expected is not null)
+        {
+            new ServerChanges.ExpectedServerChanges(directories.Data, time).Close(expected, TimeSpan.FromMinutes(2));
         }
 
         await FinishAsync(job, state, error, exitCode);

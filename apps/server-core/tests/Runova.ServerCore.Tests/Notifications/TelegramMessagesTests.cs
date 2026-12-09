@@ -69,6 +69,8 @@ public sealed class TelegramMessagesTests
     [InlineData(AlertKind.SshBruteForce, AlertSeverity.Warning, "Someone is guessing SSH passwords")]
     [InlineData(AlertKind.FilesChanged, AlertSeverity.Critical, "Files changed on a website")]
     [InlineData(AlertKind.MalwareFound, AlertSeverity.Critical, "Malware found on a website")]
+    [InlineData(AlertKind.ServerChanged, AlertSeverity.Critical, "Something changed on your server")]
+    [InlineData(AlertKind.ServerChanged, AlertSeverity.Warning, "Something changed on your server")]
     [InlineData(AlertKind.SshSignIn, AlertSeverity.Warning, "SSH sign-in from a new place")]
     [InlineData(AlertKind.SshSignIn, AlertSeverity.Info, "SSH sign-in")]
     public void Every_kind_has_a_title(AlertKind kind, AlertSeverity severity, string title)

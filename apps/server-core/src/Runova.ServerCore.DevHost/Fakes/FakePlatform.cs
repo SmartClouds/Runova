@@ -37,6 +37,10 @@ internal static class FakePlatform
         services.AddSingleton<IExposureSource, FakeExposure>();
 
         // sshd for the Security center (E15): passwords on, every connection a key login.
+        // The Server changes check (T037): the pretend server's files, where /dev/server/changes plants a key.
+        services.AddSingleton(provider => new FakeServerFiles(provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<Runova.ServerCore.ServerChanges.IServerFiles>(provider => provider.GetRequiredService<FakeServerFiles>());
+        services.AddSingleton(new Runova.ServerCore.ServerChanges.ServerChangesOptions(FirstAfter: TimeSpan.FromSeconds(2), Every: TimeSpan.FromSeconds(10), WalkEvery: TimeSpan.FromSeconds(10)));
         services.AddSingleton<FakeSshMachine>();
         services.AddSingleton<ISshMachine>(provider => provider.GetRequiredService<FakeSshMachine>());
         services.AddSingleton<FakeSshLoginLog>();

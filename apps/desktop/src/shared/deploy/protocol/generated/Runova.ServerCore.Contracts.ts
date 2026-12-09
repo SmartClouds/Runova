@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2989,6 +2989,133 @@ export type SecurityChecklist = {
 export type SecurityChecklistRequest = {
     /** Transpiled from string? */
     availableCoreVersion?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangeKind */
+export type ServerChangeKind = "sshKey" | "user" | "sudo" | "shadow" | "cron" | "unit" | "preload" | "setId" | "sshConfig";
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangeAction */
+export type ServerChangeAction = "added" | "removed" | "changed";
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangeStatus */
+export type ServerChangeStatus = "pending" | "accepted" | "undone" | "gone";
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerKeyInfo */
+export type ServerKeyInfo = {
+    /** Transpiled from string */
+    user: string;
+    /** Transpiled from string */
+    file: string;
+    /** Transpiled from string */
+    type: string;
+    /** Transpiled from string */
+    fingerprint: string;
+    /** Transpiled from string? */
+    comment?: string;
+    /** Transpiled from string[] */
+    options: string[];
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangeInfo */
+export type ServerChangeInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeKind */
+    kind: ServerChangeKind;
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeAction */
+    action: ServerChangeAction;
+    /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
+    severity: AlertSeverity;
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeStatus */
+    status: ServerChangeStatus;
+    /** Transpiled from string */
+    summary: string;
+    /** Transpiled from string? */
+    file?: string;
+    /** Transpiled from string[] */
+    before: string[];
+    /** Transpiled from string[] */
+    after: string[];
+    /** Transpiled from bool */
+    canUndo: boolean;
+    /** Transpiled from long */
+    detectedAtUnixMs: number;
+    /** Transpiled from long */
+    lastSeenAtUnixMs: number;
+    /** Transpiled from long */
+    resolvedAtUnixMs?: number;
+    /** Transpiled from string? */
+    resolvedBy?: string;
+    /** Transpiled from string? */
+    note?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.ServerKeyInfo? */
+    key?: ServerKeyInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.WatchedPlaceInfo */
+export type WatchedPlaceInfo = {
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeKind */
+    kind: ServerChangeKind;
+    /** Transpiled from string */
+    label: string;
+    /** Transpiled from string[] */
+    paths: string[];
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangesReport */
+export type ServerChangesReport = {
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeInfo[] */
+    changes: ServerChangeInfo[];
+    /** Transpiled from long */
+    nextBeforeId?: number;
+    /** Transpiled from int */
+    pending: number;
+    /** Transpiled from Runova.ServerCore.Contracts.WatchedPlaceInfo[] */
+    watched: WatchedPlaceInfo[];
+    /** Transpiled from long */
+    baselineAtUnixMs?: number;
+    /** Transpiled from long */
+    checkedAtUnixMs?: number;
+    /** Transpiled from string[] */
+    problems: string[];
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangesQuery */
+export type ServerChangesQuery = {
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeKind */
+    kind?: ServerChangeKind;
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangeStatus */
+    status?: ServerChangeStatus;
+    /** Transpiled from bool */
+    allStatuses: boolean;
+    /** Transpiled from long */
+    beforeId?: number;
+    /** Transpiled from int */
+    limit?: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.AcceptServerChangesRequest */
+export type AcceptServerChangesRequest = {
+    /** Transpiled from long[] */
+    ids: number[];
+    /** Transpiled from string? */
+    note?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.UndoServerChangeRequest */
+export type UndoServerChangeRequest = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string? */
+    appKeyFingerprint?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ServerChangesActionResult */
+export type ServerChangesActionResult = {
+    /** Transpiled from string[] */
+    problems: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.ServerChangesReport */
+    report: ServerChangesReport;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.SshGuardSettings */

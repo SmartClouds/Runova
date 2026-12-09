@@ -161,6 +161,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return `New scripts appeared on ${site}`;
     case 'malwareFound':
       return `The malware scan found suspicious code on ${site}`;
+    case 'serverChanged':
+      return 'Something an attacker could use to stay changed on the server';
     case 'sshSignIn':
       return 'Someone signed in over SSH from a new place';
     default:

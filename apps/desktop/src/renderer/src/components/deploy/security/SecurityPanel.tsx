@@ -13,6 +13,7 @@ import { useTabParam } from '../useTabParam';
 import { AuditCard } from './AuditCard';
 import { BackupCard } from './backup/BackupCard';
 import { RestoreDialog } from './backup/RestoreDialog';
+import { ServerChangesCard } from './changes/ServerChangesCard';
 import { ChecklistCard } from './checklist/ChecklistCard';
 import { CoreDomainCard } from './coreDomain/CoreDomainCard';
 import { DevicesCard } from './DevicesCard';
@@ -31,6 +32,7 @@ const TAB =
 type SecurityTab =
   | 'checklist'
   | 'ssh'
+  | 'changes'
   | 'users'
   | 'devices'
   | 'audit'
@@ -47,6 +49,7 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
   const tabs: SecurityTab[] = [];
   if (admin) tabs.push('checklist');
   tabs.push('ssh');
+  if (admin) tabs.push('changes');
   if (owner) tabs.push('users');
   tabs.push('devices');
   if (admin) tabs.push('audit');
@@ -58,7 +61,8 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
 
 /**
  * A server's Security area: the security checklist (Admins and Owners), wrong SSH passwords and
- * the addresses blocked for them (everyone reads, Admins block), who can sign in (Owners),
+ * the addresses blocked for them (everyone reads, Admins block), what changed in the places
+ * attackers use to stay (Admins and Owners), who can sign in (Owners),
  * the computers enrolled and the sessions signed in (everyone's own; Admins see every computer),
  * the audit trail (Admins and Owners), backups (Owners), error reporting to Sentry (Admins read
  * it, Owners change it) and how the app reaches the core (direct TLS, which Owners change). It
@@ -134,6 +138,11 @@ export function SecurityPanel({
         <TabsTrigger value="ssh" className={TAB}>
           SSH sign-ins
         </TabsTrigger>
+        {admin && (
+          <TabsTrigger value="changes" className={TAB}>
+            Changes
+          </TabsTrigger>
+        )}
         {owner && (
           <TabsTrigger value="users" className={TAB}>
             Users
@@ -170,6 +179,11 @@ export function SecurityPanel({
         <SshSignInsCard server={server} admin={admin} owner={owner} />
         <SshAttemptsCard server={server} admin={admin} owner={owner} />
       </TabsContent>
+      {admin && (
+        <TabsContent value="changes" className="mt-0">
+          <ServerChangesCard server={server} />
+        </TabsContent>
+      )}
       {owner && (
         <TabsContent value="users" className="mt-0">
           <UsersCard server={server} />

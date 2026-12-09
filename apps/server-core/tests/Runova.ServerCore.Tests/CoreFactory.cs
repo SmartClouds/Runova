@@ -78,6 +78,11 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             services.AddSingleton<ICallerConnections>(provider => provider.GetRequiredService<FakeCallerConnections>());
             services.AddSingleton<IExposureSource, FakeExposure>();
 
+            // The Server changes check (T037): a pretend server's files in memory, checked only when a test asks.
+            services.AddSingleton(provider => new FakeServerFiles(provider.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<Runova.ServerCore.ServerChanges.IServerFiles>(provider => provider.GetRequiredService<FakeServerFiles>());
+            services.AddSingleton(new Runova.ServerCore.ServerChanges.ServerChangesOptions(RunInBackground: false, WalkPause: TimeSpan.Zero));
+
             // sshd for the Security center: passwords on, connections signed in with a key unless a test says otherwise.
             services.AddSingleton<FakeSshMachine>();
             services.AddSingleton<ISshMachine>(provider => provider.GetRequiredService<FakeSshMachine>());

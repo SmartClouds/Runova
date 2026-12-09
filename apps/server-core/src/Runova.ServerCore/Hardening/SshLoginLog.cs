@@ -7,8 +7,12 @@ using Runova.ServerCore.Firewall;
 
 namespace Runova.ServerCore.Hardening;
 
-/// <summary>One sign-in as sshd logged it: "Accepted publickey for root from 203.0.113.50 port 51234 ssh2".</summary>
-internal sealed record SshLogin(string Method, string UserName, IPAddress Client, int ClientPort, long? AtUnixMs);
+/// <summary>
+/// One sign-in as sshd logged it: "Accepted publickey for root from 203.0.113.50 port 51234 ssh2:
+/// ED25519 SHA256:...". KeyFingerprint is the key's SHA256 fingerprint for a key sign-in (T037
+/// keeps the app's own key safe from an undo with it).
+/// </summary>
+internal sealed record SshLogin(string Method, string UserName, IPAddress Client, int ClientPort, long? AtUnixMs, string? KeyFingerprint = null);
 
 internal static class SshLoginLines
 {
@@ -39,7 +43,9 @@ internal static class SshLoginLines
             return null;
         }
 
-        return new SshLogin(words[0], words[2], FirewallAddresses.Normalize(client), port, atUnixMs);
+        var key = SshEventLines.Parse(line[start..], atUnixMs ?? 0)?.Key;
+        var fingerprint = key?.Split(' ') is [_, var print] && print.StartsWith("SHA256:", StringComparison.Ordinal) ? print : null;
+        return new SshLogin(words[0], words[2], FirewallAddresses.Normalize(client), port, atUnixMs, fingerprint);
     }
 
     /// <summary>The last sign-in logged for this connection (its client address and port).</summary>

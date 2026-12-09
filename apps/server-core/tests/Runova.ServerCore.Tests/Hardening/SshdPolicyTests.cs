@@ -106,6 +106,17 @@ public sealed class SshdPolicyTests
     }
 
     [Theory]
+    [InlineData(
+        "Accepted publickey for root from 172.17.0.1 port 39852 ssh2: ED25519 SHA256:EXcCnv3tgoJ+7A86ecAvusMNynsDDZfq4OLesIUu4aA",
+        "SHA256:EXcCnv3tgoJ+7A86ecAvusMNynsDDZfq4OLesIUu4aA")]
+    [InlineData("sshd[812]: Accepted publickey for root from 172.17.0.1 port 39852 ssh2: RSA SHA256:abc", "SHA256:abc")]
+    [InlineData("Accepted password for deployer from 203.0.113.50 port 51234 ssh2", null)]
+    public void A_key_sign_in_carries_the_fingerprint_of_its_key(string line, string? fingerprint)
+    {
+        Assert.Equal(fingerprint, SshLoginLines.Parse(line, null)?.KeyFingerprint);
+    }
+
+    [Theory]
     [InlineData("Failed password for root from 172.17.0.1 port 39844 ssh2")]
     [InlineData("Accepted publickey for root from not-an-address port 1 ssh2")]
     [InlineData("Accepted publickey for root from 172.17.0.1 port 0 ssh2")]

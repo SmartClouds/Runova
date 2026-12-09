@@ -97,6 +97,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       sshSignIn: true,
       webTrap: true,
       malwareFound: true,
+      serverChanged: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

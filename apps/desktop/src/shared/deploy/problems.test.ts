@@ -254,6 +254,23 @@ describe('buildProblems', () => {
     ]);
   });
 
+  it('lists a server change attackers use to stay as an attack on the server (T037)', () => {
+    const problems = buildProblems({
+      now: NOW,
+      alerts: [
+        alert(1, {
+          kind: 'serverChanged',
+          resource: 'server-changes',
+          severity: 'critical',
+          message: "New SSH key for root: ED25519 SHA256:abc comment 'laptop'",
+        }),
+      ],
+    });
+    expect(problems.map((p) => [p.kind, p.severity, p.title])).toEqual([
+      ['attack', 'critical', 'Something an attacker could use to stay changed on the server'],
+    ]);
+  });
+
   it('names failed backups and crash loops the core saw, without listing a loop twice (E30)', () => {
     const problems = buildProblems({
       now: NOW,

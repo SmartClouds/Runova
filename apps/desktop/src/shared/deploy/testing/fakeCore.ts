@@ -27,6 +27,7 @@ import { FakeFiles } from './fakeFiles';
 import { FakeFirewall } from './fakeFirewall';
 import { FakeMalwareScan } from './fakeMalwareScan';
 import { FakeNginx } from './fakeNginx';
+import { FakeServerChanges } from './fakeServerChanges';
 import { FakeSiteFiles } from './fakeSiteFiles';
 import { FakeSshGuard } from './fakeSshGuard';
 import { FakeTelegram } from './fakeTelegram';
@@ -219,6 +220,23 @@ export class FakeCore {
 
   /** While true the malware scan calls answer as a core from before T036 does. */
   malwareMissing = false;
+
+  /** The Server changes check (T037): nothing waits until a test plants a change. */
+  readonly serverChanges: FakeServerChanges = new FakeServerChanges({
+    now: () => this.now(),
+    userName: () => this.userName,
+    raise: (severity, message) => {
+      this.raise('serverChanged', 'server-changes', severity, message);
+    },
+    resolve: () => {
+      for (const alert of this.alerts.values()) {
+        if (alert.kind === 'serverChanged' && !alert.resolvedAtUnixMs) this.resolve(alert.id);
+      }
+    },
+  });
+
+  /** While true the Server changes calls answer as a core from before T037 does. */
+  serverChangesMissing = false;
 
   constructor(readonly now: () => number = Date.now) {
     this.firewall = new FakeFirewall(now, (change) =>

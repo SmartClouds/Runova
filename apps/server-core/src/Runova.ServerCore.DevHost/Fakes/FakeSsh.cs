@@ -14,11 +14,19 @@ internal sealed class FakeSshMachine : ISshMachine
 {
     private readonly Lock _gate = new();
     private readonly List<string> _actions = [];
+    private readonly FakeServerFiles? _files;
     private string? _dropIn;
 
     public FakeSshMachine()
     {
         Running = Effective();
+    }
+
+    /// <summary>A machine whose drop-in also lands in the pretend server's files, where the Server changes check reads it (T037).</summary>
+    public FakeSshMachine(FakeServerFiles files)
+        : this()
+    {
+        _files = files;
     }
 
     public string ReloadUnit => "ssh";
@@ -73,6 +81,7 @@ internal sealed class FakeSshMachine : ISshMachine
         {
             _dropIn = content;
             _actions.Add("write");
+            _files?.Write(SshdPolicy.DropInPath, content);
         }
     }
 
@@ -82,6 +91,7 @@ internal sealed class FakeSshMachine : ISshMachine
         {
             _dropIn = null;
             _actions.Add("delete");
+            _files?.Delete(SshdPolicy.DropInPath);
         }
     }
 
@@ -124,6 +134,9 @@ internal sealed class FakeSshLoginLog(TimeProvider time) : ISshLoginLog
     /// <summary>How a connection signed in when nothing else was said for its port; null for none logged.</summary>
     public string? DefaultMethod { get; set; } = SshLoginLines.KeyMethod;
 
+    /// <summary>The key a key sign-in used: the app's key in the pretend server's authorized_keys, unless a test says otherwise.</summary>
+    public string? KeyFingerprint { get; set; } = FakeServerFiles.AppKeyFingerprint;
+
     public void SignedInWith(int clientPort, string method) => _methods[clientPort] = method;
 
     public Task<SshLogin?> FindAsync(SshEndpoint connection, CancellationToken cancellationToken)
@@ -132,7 +145,13 @@ internal sealed class FakeSshLoginLog(TimeProvider time) : ISshLoginLog
         var method = _methods.TryGetValue(connection.ClientPort, out var chosen) ? chosen : DefaultMethod;
         return Task.FromResult(method is null
             ? null
-            : new SshLogin(method, "dev", connection.Client, connection.ClientPort, time.GetUtcNow().ToUnixTimeMilliseconds()));
+            : new SshLogin(
+                method,
+                "dev",
+                connection.Client,
+                connection.ClientPort,
+                time.GetUtcNow().ToUnixTimeMilliseconds(),
+                method == SshLoginLines.KeyMethod ? KeyFingerprint : null));
     }
 }
 

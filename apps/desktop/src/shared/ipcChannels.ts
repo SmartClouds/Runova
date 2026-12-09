@@ -1749,6 +1749,20 @@ export const IPC = {
     unignore: 'deployMalwareScan:unignore',
   },
   /**
+   * The Server changes card (T037): what changed in the places attackers use to stay on a server.
+   * Admins read and check now; "This was me" and Undo need a fresh step-up as well.
+   */
+  deployServerChanges: {
+    /** (DeployServerChangesInput) -> ServerChangesReport; Admin. */
+    report: 'deployServerChanges:report',
+    /** (DeployServerChangesInput) -> ServerChangesReport; Admin. */
+    check: 'deployServerChanges:check',
+    /** (DeployServerChangesAcceptInput) -> ServerChangesActionResult; Admin with a step-up. */
+    accept: 'deployServerChanges:accept',
+    /** (DeployServerChangesUndoInput) -> ServerChangesActionResult; Admin with a step-up. */
+    undo: 'deployServerChanges:undo',
+  },
+  /**
    * Docker on a server (E06): the engine and its install, containers and their lifecycle, live
    * stats, logs and engine events, a console, and images, volumes, networks and disk use.
    */

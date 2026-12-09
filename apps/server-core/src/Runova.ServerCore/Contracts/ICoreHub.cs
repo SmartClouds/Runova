@@ -578,6 +578,24 @@ public interface ICoreHub
     /// <summary>Lets a file marked as not malware show again. Admin.</summary>
     Task<MalwareScanInfo> RemoveMalwareIgnore(string siteId, long ignoreId);
 
+    // Server changes (T037), for Admins. Accepting a change ("This was me") and undoing an added
+    // SSH key both need a fresh step-up: a stolen session must not be able to bless its own key.
+
+    /// <summary>The changes found on the server (waiting ones by default), what is watched, and when the baseline was taken.</summary>
+    Task<ServerChangesReport> GetServerChanges(ServerChangesQuery? query);
+
+    /// <summary>Checks every watched place now, the SUID walk included. Admin.</summary>
+    Task<ServerChangesReport> CheckServerChanges();
+
+    /// <summary>"This was me": the changes go into the baseline, with the note, which the audit trail keeps. Admin, with a fresh step-up.</summary>
+    Task<ServerChangesActionResult> AcceptServerChanges(AcceptServerChangesRequest request);
+
+    /// <summary>
+    /// Removes the one line of an added SSH key, keeping the file's owner and mode. Refused for the
+    /// key the app signs in with. Admin, with a fresh step-up.
+    /// </summary>
+    Task<ServerChangesActionResult> UndoServerChange(UndoServerChangeRequest request);
+
     // Backups (E15), Owners only. Making one needs a step-up: it holds every secret the core keeps.
 
     /// <summary>

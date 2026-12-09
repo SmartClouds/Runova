@@ -21,6 +21,7 @@ import { registerDeployHardeningHandlers } from '../ipc/deployHardening';
 import { registerDeployMalwareScanHandlers } from '../ipc/deployMalwareScan';
 import { registerDeploySecurityHandlers } from '../ipc/deploySecurity';
 import { registerDeployServerBackupsHandlers } from '../ipc/deployServerBackups';
+import { registerDeployServerChangesHandlers } from '../ipc/deployServerChanges';
 import { registerDeploySiteFilesHandlers } from '../ipc/deploySiteFiles';
 import { registerDeploySitesHandlers } from '../ipc/deploySites';
 import { registerDeploySshGuardHandlers } from '../ipc/deploySshGuard';
@@ -82,6 +83,8 @@ import { createDeployReleases } from './releases';
 import { DeploySecurity } from './security';
 import { ServerRestores } from './serverBackups/restore';
 import { ServerBackups } from './serverBackups/service';
+import { savedServerKeyFingerprint } from './serverChanges/appKey';
+import { DeployServerChanges } from './serverChanges/service';
 import { DeployService } from './service';
 import { DeploySiteFiles } from './siteFiles/service';
 import { DeploySites } from './sites/deploySites';
@@ -395,6 +398,16 @@ export function registerDeployIpc(): void {
   registerDeployMalwareScanHandlers({
     ipc: ipcMain,
     malware: new DeployMalwareScan({ links: service.links, roles: (id) => service.roles(id) }),
+    guard,
+  });
+  // What changed in the places attackers use to stay on a server (T037).
+  registerDeployServerChangesHandlers({
+    ipc: ipcMain,
+    changes: new DeployServerChanges({
+      links: service.links,
+      roles: (id) => service.roles(id),
+      appKeyFingerprint: savedServerKeyFingerprint,
+    }),
     guard,
   });
 

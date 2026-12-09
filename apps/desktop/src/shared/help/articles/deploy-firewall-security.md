@@ -30,6 +30,8 @@ Everyone who is signed in can read the Firewall section. Changes need more.
 | Turn auto-block for SSH guessers on or off | Owner, after confirming the password |
 | See recent SSH sign-ins | Any role (Viewer and up) |
 | Change who hears about SSH sign-ins | Owner, after confirming the password |
+| See server changes and check now | Admin or Owner |
+| Say "This was me" for a server change, or undo an added SSH key | Admin or Owner, after confirming the password |
 | Change how sshd lets people in (SSH fixes), Users tab, Backups tab | Owner |
 
 The core checks the role again on every call, so the buttons you cannot use are hidden or disabled with a hint.
@@ -143,6 +145,7 @@ The Security section is split into tabs. Which tabs you see depends on your role
 | --- | --- |
 | **Checklist** | Admin, Owner |
 | **SSH sign-ins** | Everyone |
+| **Changes** | Admin, Owner |
 | **Users** | Owner |
 | **Devices and sessions** | Everyone |
 | **Audit trail** | Admin, Owner |
@@ -226,6 +229,36 @@ These never raise an alert, but are still listed and still teach known places:
 **Open an address.** Click an address to see where it is, why the sign-in counted as a new place, the key sshd logged for it (a fingerprint such as `ED25519 SHA256:...`, or a note that sshd logged none), and every sign-in from that address. An Admin can press **Block** there, which is the same block as for guessers above. If a sign-in was not you, block the address, then change that user's password or replace the SSH keys it signs in with, and check the audit trail.
 
 **Settings.** The card's **Settings** button sets who hears about sign-ins: **Only from new places** (the default), **Every sign-in** (new places as a warning, the rest as a quiet note), or **Never** (still listed, nobody told). It also holds the trusted addresses and networks (one a line, such as `203.0.113.0/24`, up to 100) and how many days sign-ins are kept (7 to 365, 90 by default; at most the newest 20,000 are kept). Since these settings can silence the warning about a break-in, only an Owner changes them, after confirming their password. The change is in the audit trail.
+
+### Server changes
+
+Someone who breaks into a server usually makes sure they can come back: they add an SSH key, a user, a sudo rule, a cron job, a systemd unit, a library that loads into every program, or a SUID file that gives them root. The **Changes** tab watches those places and tells you when one changes.
+
+**What is watched.** The card lists it when nothing waits:
+
+| Place | Files |
+| --- | --- |
+| SSH keys | `/root/.ssh/authorized_keys` and each user's in `/home` (and `authorized_keys2`) |
+| Users | `/etc/passwd` |
+| sudo | members of the sudo and wheel groups in `/etc/group`, and the rules in `/etc/sudoers` and `/etc/sudoers.d` |
+| Passwords | `/etc/shadow`, only that it changed (nothing from it is ever shown or kept) |
+| Cron | `/etc/crontab`, `/etc/cron.d`, the scripts in `/etc/cron.hourly` and `/etc/cron.daily`, and the users' crontabs in `/var/spool/cron` |
+| Units | `/etc/systemd/system` and its `.wants` and `.d` folders |
+| Preload | `/etc/ld.so.preload` |
+| SUID files | SUID and SGID files in the usual program folders and in `/tmp`, `/var/tmp` and `/dev/shm` |
+| SSH settings | `/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d` |
+
+**How it checks.** The first check after the core starts takes a baseline and raises nothing. After that the core checks every five minutes. It looks at each file's size and times first and only reads the ones that moved, and reads everything again every six hours anyway. The SUID search walks the program folders every thirty minutes, slowly so it does not load the server, and stops after 50,000 files with a note on the card.
+
+**What a change looks like.** Each change is one line you can read, newest first, such as "New SSH key for root: ED25519 SHA256:... comment 'laptop'" or "New cron line in /etc/cron.d/updater: ...". The chevron shows the lines that were added or removed. Keys are shown by their type, fingerprint and comment only, never the whole key, and nothing from `/etc/shadow` is shown, logged or sent. Filter by kind with the chips, and switch between **Waiting** and **All** to see what was settled before.
+
+**How serious.** A new SSH key, user, sudo member or rule, or preloaded library is **Critical**; so is a user whose uid becomes 0. Everything else is a **Warning**. While anything waits there is one alert, **Something changed on your server**, in the app and on Telegram if you set that up. It names the first three changes, is raised again only when a new change appears, and clears when nothing waits. The Problems list shows it too.
+
+**Runova's own changes.** When Runova itself changes a watched place (SSH hardening and its revert, the firewall, the cloudflared and core units, or packages it installs), it leaves a note first. A change it covers goes into the baseline without an alert and is written to the audit trail instead. The note only covers what Runova wrote, so someone else editing the same file at the same time is still caught. Package upgrades you run yourself are not recognised: their new units or SUID files show as warnings, and **This was me for all shown** settles them in one go.
+
+**This was me.** Press **This was me** on a change (or on all of them) when it was you. You can add a note. The change goes into the baseline, the card shows who accepted it and when, and the audit trail keeps it with the note. Since this tells the core to stop warning, it asks for your password again.
+
+**Undo an added key.** For a new SSH key there is also **Undo**. The core reads the file again and removes exactly that one line, keeping every other line and the file's owner and permissions. It refuses when the line is gone, when the same key is there more than once, and for the key this app signs in to the server with (the key of this SSH connection, and the key saved for the server on this computer), so you cannot lock yourself out. It asks for your password again, and the audit trail keeps the removal or the refusal.
 
 ### Users, devices and sessions
 

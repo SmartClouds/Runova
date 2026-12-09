@@ -33,6 +33,7 @@
     "src/preload/deploySshGuard.ts",
     "src/preload/deploySiteFiles.ts",
     "src/preload/deployMalwareScan.ts",
+    "src/preload/deployServerChanges.ts",
     "src/preload/deployAssistant.ts",
     "src/preload/deployWordPress.ts",
     "src/preload/deployFiles.ts",

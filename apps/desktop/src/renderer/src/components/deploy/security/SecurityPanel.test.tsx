@@ -1,3 +1,4 @@
+import { FakeServerChanges } from '@shared/deploy/testing/fakeServerChanges';
 import { FakeSshGuard } from '@shared/deploy/testing/fakeSshGuard';
 import { act, screen, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
@@ -25,6 +26,13 @@ function Address(): React.JSX.Element {
   return <output data-testid="address">{useLocation().search}</output>;
 }
 
+const SERVER_CHANGES = new FakeServerChanges({
+  now: () => Date.now(),
+  userName: () => 'maria',
+  raise: () => undefined,
+  resolve: () => undefined,
+});
+
 function renderPanel(access: unknown, route?: string) {
   return renderWithProviders(
     <>
@@ -43,6 +51,7 @@ function renderPanel(access: unknown, route?: string) {
         'deployErrorReporting.status': async () => notSetUp(),
         'deploySshGuard.attempts': async () => SSH_GUARD.attempts(),
         'deploySshGuard.blocks': async () => SSH_GUARD.blocks(),
+        'deployServerChanges.report': async () => SERVER_CHANGES.report({ allStatuses: false }),
       },
     },
   );
@@ -74,6 +83,7 @@ describe('SecurityPanel', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Checklist',
       'SSH sign-ins',
+      'Changes',
       'Users',
       'Devices and sessions',
       'Audit trail',
@@ -98,6 +108,7 @@ describe('SecurityPanel', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Checklist',
       'SSH sign-ins',
+      'Changes',
       'Devices and sessions',
       'Audit trail',
       'Error reporting',
@@ -183,6 +194,13 @@ describe('SecurityPanel', () => {
     ]);
     expect(await screen.findByText(/Your computers enrolled on this core/)).toBeTruthy();
     expect(screen.getByText('Your sessions')).toBeTruthy();
+  });
+
+  it('opens Changes from the address a server change alert links to, for an Admin (T037)', async () => {
+    renderPanel(async () => signedIn(['admin']), '/deploy?server=srv-1&view=security&tab=changes');
+
+    expect(await screen.findByText(/Nothing changed since the baseline was taken/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Changes' }).getAttribute('data-state')).toBe('active');
   });
 
   it('opens SSH sign-ins from the address an SSH alert links to, for every role (T031)', async () => {

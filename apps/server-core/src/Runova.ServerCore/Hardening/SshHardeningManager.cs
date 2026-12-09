@@ -292,6 +292,9 @@ internal sealed partial class SshHardeningManager(
     {
         try
         {
+            // The Server changes check (T037) watches sshd's config: the marker goes first.
+            ServerChanges.ExpectedServerChanges.Write(
+                directories.Data, time, SshdPolicy.DropInPath, ServerChanges.ExpectedServerChanges.HashOf(content), "Runova changed SSH's settings");
             machine.WriteDropIn(content);
             if (await machine.TestAsync(cancellationToken) is { } complaint)
             {

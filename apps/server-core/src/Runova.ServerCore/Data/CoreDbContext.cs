@@ -123,6 +123,11 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<QuarantinedFileRecord> QuarantinedFiles => Set<QuarantinedFileRecord>();
 
+    // Server changes (T037).
+    public DbSet<ServerBaselineRecord> ServerBaselines => Set<ServerBaselineRecord>();
+
+    public DbSet<ServerChangeRecord> ServerChanges => Set<ServerChangeRecord>();
+
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
@@ -230,6 +235,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         BlockHistoryModel.Configure(builder);
         TrapModel.Configure(builder);
         MalwareScanModel.Configure(builder);
+        ServerChangesModel.Configure(builder);
     }
 }
 

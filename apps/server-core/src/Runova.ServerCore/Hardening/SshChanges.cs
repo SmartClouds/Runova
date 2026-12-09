@@ -58,6 +58,9 @@ internal sealed class SshChangeFiles(string dataDirectory, Guid id)
 
     public static string Root(string dataDirectory) => Path.Combine(dataDirectory, "ssh-hardening");
 
+    /// <summary>The core's data folder, where expected-change markers go (T037).</summary>
+    public string DataDirectory => dataDirectory;
+
     public string Folder => Path.Combine(Root(dataDirectory), Id.ToString("N"));
 
     private string SnapshotPath => Path.Combine(Folder, "snapshot.json");
@@ -239,17 +242,21 @@ internal static class SshRevert
         var log = new List<string>();
         try
         {
+            // The Server changes check (T037) watches sshd's config: each marker goes before its write.
             if (snapshot.PreviousContent is null)
             {
+                Expect(files, time, null);
                 machine.DeleteDropIn();
                 log.Add($"Removed {SshdPolicy.DropInPath}.");
             }
             else
             {
+                Expect(files, time, snapshot.PreviousContent);
                 machine.WriteDropIn(snapshot.PreviousContent);
                 log.Add($"Put the earlier {SshdPolicy.DropInPath} back.");
                 if (await machine.TestAsync(cancellationToken) is { } complaint)
                 {
+                    Expect(files, time, null);
                     machine.DeleteDropIn();
                     log.Add($"sshd refused the earlier file ({complaint}), so it was removed instead.");
                 }
@@ -267,4 +274,12 @@ internal static class SshRevert
             return SshRevertOutcome.Failed;
         }
     }
+
+    private static void Expect(SshChangeFiles files, TimeProvider time, string? content) =>
+        ServerChanges.ExpectedServerChanges.Write(
+            files.DataDirectory,
+            time,
+            SshdPolicy.DropInPath,
+            content is null ? null : ServerChanges.ExpectedServerChanges.HashOf(content),
+            "Runova put SSH's earlier settings back");
 }

@@ -1,5 +1,6 @@
 import type { IStreamResult, Subject } from '@microsoft/signalr';
 import type {
+  AcceptServerChangesRequest,
   AccountInfo,
   AlertInfo,
   AlertQuery,
@@ -78,6 +79,7 @@ import type {
   QuarantineMalwareRequest,
   SaveSshGuardSettingsRequest,
   SaveSshSignInSettingsRequest,
+  ServerChangesQuery,
   SiteFilePreviewRequest,
   SiteLogBatch,
   SiteLogKind,
@@ -96,6 +98,7 @@ import type {
   TrapRequest,
   TunnelBreakGlassRequest,
   TunnelSshRequest,
+  UndoServerChangeRequest,
   VolumeInfo,
 } from '../protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
@@ -604,6 +607,17 @@ export class FakeCoreConnection implements ICoreHub {
     this.malware('IgnoreMalwareFinding', ADMINS, (m) => m.ignore(request));
   removeMalwareIgnore = async (siteId: string, ignoreId: number) =>
     this.malware('RemoveMalwareIgnore', ADMINS, (m) => m.removeIgnore(siteId, ignoreId));
+
+  // The Server changes card (T037): Admins read it and check now; "This was me" and Undo need a
+  // fresh step-up as well.
+
+  getServerChanges = async (query: ServerChangesQuery | null | undefined) =>
+    this.serverChangesCall('GetServerChanges', (c) => c.report(query));
+  checkServerChanges = async () => this.serverChangesCall('CheckServerChanges', (c) => c.check());
+  acceptServerChanges = async (request: AcceptServerChangesRequest) =>
+    this.serverChangesCall('AcceptServerChanges', (c) => c.accept(request), { stepUp: true });
+  undoServerChange = async (request: UndoServerChangeRequest) =>
+    this.serverChangesCall('UndoServerChange', (c) => c.undo(request), { stepUp: true });
 
   /** Pushes a live reading to every traffic stream for that site (or for every site). */
   deliverTrafficLive(live: TrafficLive): void {
@@ -1381,6 +1395,28 @@ export class FakeCoreConnection implements ICoreHub {
     }
     try {
       return structuredClone(work(this.core.malware));
+    } catch (error) {
+      throw invocationError(method, (error as Error).message);
+    }
+  }
+
+  private serverChangesCall<T>(
+    method: string,
+    work: (changes: FakeCore['serverChanges']) => T,
+    options: { stepUp?: boolean } = {},
+  ): T {
+    this.assertOpen();
+    if (this.core.serverChangesMissing) {
+      throw new Error(
+        `Failed to invoke '${method}' due to an error on the server. HubException: Method does not exist.`,
+      );
+    }
+    this.assertRole(method, ADMINS);
+    if (options.stepUp && this.core.stepUpUntil <= this.core.now()) {
+      throw unauthorizedError(method);
+    }
+    try {
+      return structuredClone(work(this.core.serverChanges));
     } catch (error) {
       throw invocationError(method, (error as Error).message);
     }

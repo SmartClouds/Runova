@@ -66,14 +66,15 @@ function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
  * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
  * web shell that answered (T030) opens that site's newest shell attack itself, a trap path hit
  * (T035) that site's newest trap attack, changed files (T032) open the site's Files tab, malware
- * found by a scan (T036) its Malware tab, and SSH
- * guessing and sign-ins (T031, T033) the SSH tab.
+ * found by a scan (T036) its Malware tab, SSH guessing and sign-ins (T031, T033) the SSH tab,
+ * and a change attackers use to stay on the server (T037) the Changes tab.
  */
 function routeOf(serverId: string, alert: AlertInfo): string {
   const server = `/deploy?server=${encodeURIComponent(serverId)}`;
   if (alert.kind === 'sshBruteForce' || alert.kind === 'sshSignIn') {
     return `${server}&view=security&tab=ssh`;
   }
+  if (alert.kind === 'serverChanged') return `${server}&view=security&tab=changes`;
   if (alert.kind === 'filesChanged') {
     return `${server}&view=websites&site=${encodeURIComponent(siteOf(alert))}&tab=files`;
   }
@@ -146,6 +147,8 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Files changed on ${siteOf(alert)} (${server})`;
     case 'malwareFound':
       return `Malware found on ${siteOf(alert)} (${server})`;
+    case 'serverChanged':
+      return `Something changed on ${server}`;
     case 'sshSignIn':
       return alert.severity === 'info'
         ? `SSH sign-in on ${server}`

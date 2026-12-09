@@ -361,6 +361,11 @@ export const queryKeys = {
     ['deploy', 'siteFiles', serverId, siteId] as const,
   deployMalwareScan: (serverId: string, siteId: string) =>
     ['deploy', 'malwareScan', serverId, siteId] as const,
+  /** The Server changes card (T037), one entry per filter. */
+  deployServerChanges: (serverId: string, kind?: string, all?: boolean) =>
+    ['deploy', 'serverChanges', serverId, kind ?? 'all-kinds', all ? 'all' : 'waiting'] as const,
+  /** Prefix of every Server changes entry of a server. */
+  deployServerChangesAll: (serverId: string) => ['deploy', 'serverChanges', serverId] as const,
   /** The SSH guard (T031); every key starts with deploySshGuard(serverId). */
   deploySshGuard: (serverId: string) => ['deploy', 'sshGuard', serverId] as const,
   deploySshAttempts: (serverId: string) => ['deploy', 'sshGuard', serverId, 'attempts'] as const,

@@ -75,6 +75,15 @@ public enum AlertKind
     /// scan that finds none. The resource is <c>site:&lt;id&gt;</c>.
     /// </summary>
     MalwareFound,
+
+    /// <summary>
+    /// A place attackers change to stay on a server changed (T037): an SSH key, a user, sudo, cron,
+    /// a systemd unit, ld.so.preload, a SUID file or sshd's config. Critical for a new key, user,
+    /// sudoer or preloaded library, Warning otherwise. Raised again only for a change it did not
+    /// name before, resolved when every change is accepted or undone. The resource is
+    /// <c>server-changes</c>.
+    /// </summary>
+    ServerChanged,
 }
 
 [TranspilationSource]

@@ -15,6 +15,7 @@ using Runova.ServerCore.MalwareScan;
 using Runova.ServerCore.Metrics;
 using Runova.ServerCore.Platform;
 using Runova.ServerCore.Registries;
+using Runova.ServerCore.ServerChanges;
 using Runova.ServerCore.Stacks;
 using Runova.ServerCore.Updates;
 
@@ -45,7 +46,8 @@ internal static class CoreOperations
 
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<SystemdRunner>();
-        services.AddSingleton<ISystemFiles>(_ => new SystemFiles());
+        // Writes to a place the Server changes check watches leave a marker first (T037).
+        services.AddSingleton<ISystemFiles>(provider => new ExpectingSystemFiles(new SystemFiles(), provider.GetRequiredService<ExpectedServerChanges>()));
         services.AddSingleton<IFileSystemStats, DriveStats>();
         services.AddSingleton(provider =>
         {
@@ -133,6 +135,7 @@ internal static class CoreOperations
         // Files changed since the deployed release (T032): the check, its jobs and its schedule.
         services.AddCoreFileIntegrity();
         services.AddCoreMalwareScan();
+        services.AddCoreServerChanges();
 
         // Server backups (E28): plans on Hangfire's schedule, then its server.
         services.AddCoreBackups();
