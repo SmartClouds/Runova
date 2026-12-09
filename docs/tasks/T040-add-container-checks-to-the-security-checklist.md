@@ -1,7 +1,7 @@
 ---
 id: T040
 title: Add container checks to the Security checklist
-status: in-progress
+status: done
 specs:
   - docs/epics/15-security-center.md
   - docs/epics/07-compose-stacks.md
@@ -9,6 +9,7 @@ specs:
 priority: p1
 size: l
 started: 2026-12-09T18:28:53Z
+finished: 2026-12-09T21:23:10Z
 ---
 
 ## Goal
