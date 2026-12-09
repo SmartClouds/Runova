@@ -1,13 +1,14 @@
 ---
 id: T037
 title: Alert on server changes attackers use to stay (keys, users, cron, SUID)
-status: in-progress
+status: done
 specs:
   - docs/epics/15-security-center.md
   - docs/epics/30-telegram-notifications.md
 priority: p1
 size: l
 started: 2026-12-08T21:34:57Z
+finished: 2026-12-09T07:09:42Z
 ---
 
 ## Goal
