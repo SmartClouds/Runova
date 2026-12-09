@@ -1,13 +1,14 @@
 ---
 id: T039
 title: Load shared blocklists into nginx and keep them current
-status: todo
+status: in-progress
 specs:
   - docs/epics/110-attack-detection.md
   - docs/epics/14-cloudflare.md
   - docs/epics/95-cloudflare-tunnel.md
 priority: p2
 size: l
+started: 2026-12-09T16:05:54Z
 ---
 
 ## Goal

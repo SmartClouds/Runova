@@ -1,13 +1,14 @@
 ---
 id: T038
 title: Watch container processes for shells in use and crypto miners
-status: in-progress
+status: done
 specs:
   - docs/epics/07-compose-stacks.md
   - docs/epics/30-telegram-notifications.md
 priority: p2
 size: l
 started: 2026-12-09T07:09:42Z
+finished: 2026-12-09T16:05:54Z
 ---
 
 ## Goal
