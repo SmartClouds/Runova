@@ -6,6 +6,7 @@ import { ExternalLink, Key, Plus, Search, UserPlus, Users } from '@/components/i
 import { Chip, Notice, SectionCard } from '@/components/pageKit';
 import { SECTION_WELL } from '@/components/pageKit/styles';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,11 @@ const ROLE_LABEL: Record<TeamRole, string> = {
   member: 'Member',
   viewer: 'Viewer',
 };
+
+/** The roles someone can invite people as: only an Owner can bring in an Admin. */
+function invitableRoles(own: TeamRole): TeamRole[] {
+  return own === 'owner' ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
+}
 
 export function TeamsPanel(): React.JSX.Element {
   const client = useQueryClient();
@@ -169,10 +175,13 @@ function TeamDetail({ team }: { team: TeamView }) {
     queryFn: () => window.runova.teams.members(team.id),
   });
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<TeamRole>('member');
+  const [pickedRole, setRole] = useState<TeamRole>('member');
   const [sharing, setSharing] = useState(false);
   const scope = overview.data?.scopes.find((s) => s.teamId === team.id);
   const manager = team.role === 'owner' || team.role === 'admin';
+  const roles = invitableRoles(team.role);
+  // The pick outlives a switch to another team, where this person may not invite Admins.
+  const role = roles.includes(pickedRole) ? pickedRole : 'member';
 
   const invite = async () => {
     try {
@@ -297,23 +306,15 @@ function TeamDetail({ team }: { team: TeamView }) {
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="invite-role">Role</Label>
-              <select
+              <Combobox
                 id="invite-role"
+                searchable={false}
+                options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
                 value={role}
-                onChange={(e) => setRole(e.target.value as TeamRole)}
-                className="field-surface h-9 rounded-lg px-2 text-sm"
-              >
-                {(team.role === 'owner'
-                  ? (['admin', 'member', 'viewer'] as TeamRole[])
-                  : (['member', 'viewer'] as TeamRole[])
-                ).map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setRole(value as TeamRole)}
+              />
             </div>
-            <Button type="submit" shape="pill" disabled={!email.trim()}>
+            <Button type="submit" shape="pill" className="h-9" disabled={!email.trim()}>
               <UserPlus /> Invite
             </Button>
           </form>
