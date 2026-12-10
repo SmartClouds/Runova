@@ -45,3 +45,18 @@ export function fixAllowed(
         : { allowed: false, why: 'Only an Admin or Owner can do this.' };
   }
 }
+
+/** The longest reason the core keeps for an ignore (T040). */
+export const MAX_IGNORE_REASON = 200;
+
+/** The reason as the core will keep it, or what is wrong with it. */
+export function checkIgnoreReason(
+  text: string,
+): { ok: true; value: string } | { ok: false; reason: string } {
+  const value = text.trim();
+  if (value.length === 0) return { ok: false, reason: 'Say why it is fine to ignore.' };
+  if (value.length > MAX_IGNORE_REASON) {
+    return { ok: false, reason: `Keep the reason to ${MAX_IGNORE_REASON} characters.` };
+  }
+  return { ok: true, value };
+}

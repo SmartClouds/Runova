@@ -110,6 +110,72 @@ public sealed class DockerMappingTests
         Assert.Equal(new ContainerEnvVariable("TOKEN", "abc"), DockerMapping.ToVariable(new KeyValuePair<string, string>("TOKEN", "abc")));
     }
 
+    [Fact]
+    public void Hardening_reads_what_lets_a_container_reach_past_itself()
+    {
+        var host = new HostConfig
+        {
+            Privileged = true,
+            NetworkMode = "host",
+            PidMode = "host",
+            CapAdd = ["SYS_ADMIN", " ", "CAP_NET_ADMIN"],
+            PortBindings = new Dictionary<string, IList<PortBinding>>
+            {
+                ["8443/tcp"] = [new PortBinding { HostIP = "", HostPort = "18443" }, new PortBinding { HostIP = "::", HostPort = "18443" }],
+                ["53/udp"] = [new PortBinding { HostIP = "10.0.0.5", HostPort = "" }],
+                ["8080/tcp"] = [new PortBinding { HostIP = "127.0.0.1", HostPort = "18080" }],
+                ["9000/tcp"] = [],
+                ["nonsense"] = [new PortBinding { HostIP = "", HostPort = "1" }],
+            },
+        };
+
+        var hardening = DockerMapping.ToHardening(host, "0:0");
+
+        Assert.True(hardening.Privileged);
+        Assert.Equal("host", hardening.NetworkMode);
+        Assert.Equal("host", hardening.PidMode);
+        Assert.Equal(["SYS_ADMIN", "CAP_NET_ADMIN"], hardening.CapAdd);
+        Assert.Equal("0:0", hardening.User);
+        Assert.Equal(
+            [
+                new HardeningBinding(53, "udp", "10.0.0.5", null),
+                new HardeningBinding(8080, "tcp", "127.0.0.1", 18080),
+                new HardeningBinding(8443, "tcp", string.Empty, 18443),
+                new HardeningBinding(8443, "tcp", "::", 18443),
+            ],
+            hardening.Bindings);
+    }
+
+    [Fact]
+    public void Hardening_takes_older_and_newer_engines_alike()
+    {
+        // Older engines send null where newer ones send [] or {}, and leave the modes out.
+        var sparse = DockerMapping.ToHardening(new HostConfig { CapAdd = null, PortBindings = null, NetworkMode = null!, PidMode = null! }, string.Empty);
+        var empty = DockerMapping.ToHardening(new HostConfig { CapAdd = [], PortBindings = new Dictionary<string, IList<PortBinding>>(), NetworkMode = "bridge", PidMode = string.Empty }, "node");
+
+        Assert.False(sparse.Privileged);
+        Assert.Empty(sparse.CapAdd);
+        Assert.Empty(sparse.Bindings);
+        Assert.Equal(string.Empty, sparse.NetworkMode);
+        Assert.Equal(string.Empty, sparse.PidMode);
+        Assert.Empty(empty.CapAdd);
+        Assert.Empty(empty.Bindings);
+        Assert.Equal("node", empty.User);
+    }
+
+    [Fact]
+    public void An_inspection_without_its_host_config_has_no_hardening_to_judge()
+    {
+        var withoutHost = new ContainerInspectResponse { ID = "abc", Name = "/x", Config = new() { User = "1000" }, HostConfig = null };
+        var withoutConfig = new ContainerInspectResponse { ID = "abc", Name = "/x", Config = null, HostConfig = new HostConfig { Privileged = true } };
+        var whole = new ContainerInspectResponse { ID = "abc", Name = "/x", Config = new() { User = "1000" }, HostConfig = new HostConfig { Privileged = true } };
+
+        Assert.Null(DockerMapping.Inspection(withoutHost, null).Hardening);
+        Assert.Null(DockerMapping.Inspection(withoutConfig, null).Hardening);
+        Assert.True(DockerMapping.Inspection(whole, null).Hardening?.Privileged);
+        Assert.Equal("1000", DockerMapping.Inspection(whole, null).Hardening?.User);
+    }
+
     private static string Flat(NetworkInfo info) =>
         string.Join('|', info.Id, info.Name, info.Driver, info.Scope, info.Internal, info.BuiltIn, string.Join(',', info.Subnets), info.Containers, info.ComposeProject);
 }

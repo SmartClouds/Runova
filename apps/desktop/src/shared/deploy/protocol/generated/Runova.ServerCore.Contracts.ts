@@ -3265,6 +3265,114 @@ export type ChecklistItem = {
     fix: ChecklistFix;
     /** Transpiled from string[] */
     targets: string[];
+    /** Transpiled from Runova.ServerCore.Contracts.ChecklistContainer[]? */
+    containers?: ChecklistContainer[];
+    /** Transpiled from bool */
+    ignored: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.ChecklistIgnoreInfo? */
+    ignore?: ChecklistIgnoreInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ChecklistContainer */
+export type ChecklistContainer = {
+    /** Transpiled from string */
+    subject: string;
+    /** Transpiled from string */
+    name: string;
+    /** Transpiled from System.Guid */
+    stackId?: string;
+    /** Transpiled from string? */
+    stack?: string;
+    /** Transpiled from string? */
+    service?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.ChecklistStatus */
+    status: ChecklistStatus;
+    /** Transpiled from string */
+    risk: string;
+    /** Transpiled from string? */
+    howToFix?: string;
+    /** Transpiled from bool */
+    canBindToLoopback: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.ChecklistIgnoreInfo? */
+    ignore?: ChecklistIgnoreInfo;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ChecklistIgnoreInfo */
+export type ChecklistIgnoreInfo = {
+    /** Transpiled from long */
+    id: number;
+    /** Transpiled from string */
+    itemId: string;
+    /** Transpiled from string */
+    subject: string;
+    /** Transpiled from string */
+    reason: string;
+    /** Transpiled from string */
+    createdBy: string;
+    /** Transpiled from long */
+    createdAtUnixMs: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.IgnoreChecklistItemRequest */
+export type IgnoreChecklistItemRequest = {
+    /** Transpiled from string */
+    itemId: string;
+    /** Transpiled from string */
+    subject: string;
+    /** Transpiled from string */
+    reason: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ContainerPortFixRequest */
+export type ContainerPortFixRequest = {
+    /** Transpiled from System.Guid */
+    stackId: string;
+    /** Transpiled from string */
+    service: string;
+    /** Transpiled from bool */
+    acceptDirectUse: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ContainerPortChange */
+export type ContainerPortChange = {
+    /** Transpiled from int */
+    target: number;
+    /** Transpiled from string */
+    protocol: string;
+    /** Transpiled from string */
+    before: string;
+    /** Transpiled from string */
+    after: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ContainerPortFixPreview */
+export type ContainerPortFixPreview = {
+    /** Transpiled from System.Guid */
+    stackId: string;
+    /** Transpiled from string */
+    stack: string;
+    /** Transpiled from string */
+    service: string;
+    /** Transpiled from int */
+    revision: number;
+    /** Transpiled from Runova.ServerCore.Contracts.ContainerPortChange[] */
+    changes: ContainerPortChange[];
+    /** Transpiled from string */
+    overrideText: string;
+    /** Transpiled from string[] */
+    sites: string[];
+    /** Transpiled from string[] */
+    warnings: string[];
+    /** Transpiled from bool */
+    directUse: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.ContainerPortFixResult */
+export type ContainerPortFixResult = {
+    /** Transpiled from Runova.ServerCore.Contracts.StackRevisionInfo */
+    revision: StackRevisionInfo;
+    /** Transpiled from System.Guid */
+    jobId?: string;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.SecurityChecklist */

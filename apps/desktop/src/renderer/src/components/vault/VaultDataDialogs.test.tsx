@@ -111,8 +111,10 @@ describe('VaultImportDialog', () => {
     renderWithVaultProviders(<VaultImportDialog open onOpenChange={onOpenChange} />);
     choose();
     const dialog = await screen.findByRole('dialog', { name: 'Import passwords' });
-    const select = await within(dialog).findByLabelText('Column "Login"');
-    fireEvent.change(select, { target: { value: 'ignore' } });
+    const target = await within(dialog).findByRole('combobox', { name: 'Column "Login"' });
+    expect(target.textContent).toBe('Username');
+    fireEvent.click(target);
+    fireEvent.click(await screen.findByRole('option', { name: "Don't import" }));
     await waitFor(() =>
       expect(mock.api.importPreview).toHaveBeenCalledWith('tok', {
         columns: ['title', 'ignore', 'password'],

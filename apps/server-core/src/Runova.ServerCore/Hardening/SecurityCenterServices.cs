@@ -7,7 +7,14 @@ using Runova.ServerCore.Hosting;
 namespace Runova.ServerCore.Hardening;
 
 /// <summary>What the hub's Security center methods use, in one place so the hub takes one parameter for them.</summary>
-internal sealed record SecurityCenterServices(SshHardeningManager Ssh, BackupService Backups, SshGuardServices Guard);
+/// <param name="Containers">The checklist's container facts (T040).</param>
+/// <param name="Upstreams">The ports nginx must leave alone, which the checklist's port fix leaves alone too.</param>
+internal sealed record SecurityCenterServices(
+    SshHardeningManager Ssh,
+    BackupService Backups,
+    SshGuardServices Guard,
+    ContainerChecks Containers,
+    Nginx.UpstreamPolicy Upstreams);
 
 /// <summary>The SSH guard (T031): its reader and alert, its blocks at the firewall, and the sign-ins it reads (T033).</summary>
 internal sealed record SshGuardServices(SshGuard Guard, SshBlocks Blocks, SshSignInRecorder SignIns);
@@ -32,6 +39,7 @@ internal static class SecurityCenterRegistration
             provider.GetRequiredService<CoreDirectories>()));
         services.AddSingleton<SshHardeningManager>();
         services.AddSingleton<BackupService>();
+        services.AddSingleton<ContainerChecks>();
         services.AddSshGuard();
         services.AddSingleton<SecurityCenterServices>();
         services.AddHostedService(provider => provider.GetRequiredService<SshHardeningManager>());

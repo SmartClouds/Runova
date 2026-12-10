@@ -1,5 +1,8 @@
 import { ipcRenderer } from 'electron';
 import type {
+  ChecklistIgnoreInfo,
+  ContainerPortFixPreview,
+  ContainerPortFixResult,
   SecurityChecklist,
   SshHardeningChangeInfo,
   SshHardeningPreview,
@@ -8,6 +11,9 @@ import type {
   DeployBackupFile,
   DeployBackupRequest,
   DeployBackupResult,
+  DeployChecklistIgnoreInput,
+  DeployChecklistUnignoreInput,
+  DeployPortFixInput,
   DeployRestoreInput,
   DeployRestoreProgressEvent,
   DeployRestoreResult,
@@ -37,6 +43,15 @@ export function createDeployHardening(subscribe: Subscribe) {
       ipcRenderer.invoke(IPC.deployHardening.confirmSsh, input),
     revertSsh: (input: DeploySshDecisionInput): Promise<SshHardeningChangeInfo> =>
       ipcRenderer.invoke(IPC.deployHardening.revertSsh, input),
+    previewPortFix: (input: DeployPortFixInput): Promise<ContainerPortFixPreview> =>
+      ipcRenderer.invoke(IPC.deployHardening.previewPortFix, input),
+    applyPortFix: (input: DeployPortFixInput): Promise<ContainerPortFixResult> =>
+      ipcRenderer.invoke(IPC.deployHardening.applyPortFix, input),
+    /** Admins; the reason is required and audited. */
+    ignoreItem: (input: DeployChecklistIgnoreInput): Promise<ChecklistIgnoreInfo> =>
+      ipcRenderer.invoke(IPC.deployHardening.ignoreItem, input),
+    unignoreItem: (input: DeployChecklistUnignoreInput): Promise<void> =>
+      ipcRenderer.invoke(IPC.deployHardening.unignoreItem, input),
     onSshProgress: (callback: (event: DeploySshProgressEvent) => void): (() => void) =>
       subscribe(IPC.deployHardening.onSshProgress, callback),
     /** Asks where to save first; `saved: false` when that was cancelled. */

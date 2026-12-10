@@ -98,9 +98,12 @@ function OutsideDialog({
 export function MakePrivateNotice({
   serverId,
   outcome,
+  onLive,
 }: {
   serverId: string;
   outcome: MakePrivateOutcome;
+  /** Runs once when the new revision is live, for a list that should look again. */
+  onLive?: () => void;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const [, setParams] = useSearchParams();
@@ -115,7 +118,8 @@ export function MakePrivateNotice({
     if (!live || refreshed.current) return;
     refreshed.current = true;
     void queryClient.invalidateQueries({ queryKey: queryKeys.deployFirewallExposure(serverId) });
-  }, [live, queryClient, serverId]);
+    onLive?.();
+  }, [live, queryClient, serverId, onLive]);
 
   const problem = outcome.problem ?? (failed ? (revision?.error ?? 'The deploy failed.') : null);
   return (

@@ -124,6 +124,25 @@ public sealed class DockerEngineTests
     }
 
     [Fact]
+    public async Task Inspect_reads_the_settings_the_security_checklist_judges()
+    {
+        await using var daemon = await FakeDockerDaemon.StartAsync();
+        using var engine = Engine(daemon);
+
+        // Recorded from Docker 29.8.1: "8443/tcp" asked for every address with an empty HostIp,
+        // CapAdd is null, and Config.User is empty (the image's own user, root here).
+        var hardening = (await engine.InspectContainerAsync("shop-api-1", Cancel)).Hardening;
+
+        Assert.NotNull(hardening);
+        Assert.False(hardening.Privileged);
+        Assert.Equal("shop_default", hardening.NetworkMode);
+        Assert.Equal(string.Empty, hardening.PidMode);
+        Assert.Empty(hardening.CapAdd);
+        Assert.Equal(string.Empty, hardening.User);
+        Assert.Equal([new HardeningBinding(8080, "tcp", "127.0.0.1", 18080), new HardeningBinding(8443, "tcp", string.Empty, 18443)], hardening.Bindings);
+    }
+
+    [Fact]
     public async Task Inspecting_a_missing_container_says_so()
     {
         await using var daemon = await FakeDockerDaemon.StartAsync();

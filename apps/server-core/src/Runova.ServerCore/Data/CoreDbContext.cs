@@ -134,6 +134,9 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
 
     public DbSet<BlocklistFeedRecord> BlocklistFeeds => Set<BlocklistFeedRecord>();
 
+    // Security checklist items and containers ignored with a reason (T040).
+    public DbSet<ChecklistIgnoreRecord> ChecklistIgnores => Set<ChecklistIgnoreRecord>();
+
     // Automatic blocks kept for the ladder (T034).
     public DbSet<BlockHistory> BlockHistory => Set<BlockHistory>();
 
@@ -244,6 +247,7 @@ internal sealed class CoreDbContext(DbContextOptions<CoreDbContext> options)
         ServerChangesModel.Configure(builder);
         ProcessWatchModel.Configure(builder);
         BlocklistModel.Configure(builder);
+        ChecklistModel.Configure(builder);
     }
 }
 

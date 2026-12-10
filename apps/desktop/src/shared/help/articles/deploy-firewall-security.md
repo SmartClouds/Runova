@@ -173,6 +173,11 @@ The items are:
 | **Certificates healthy** | no certificate expired or close to ending | **Renew now** |
 | **Server core up to date** | the core matches the release this app installs | **Update the core** |
 | **Two-factor for every Owner** | every Owner has two-factor on | **Turn on two-factor** |
+| **Container ports kept private** | no running container publishes a port past the firewall (web ports 80 and 443 are fine) | **Bind to 127.0.0.1** for a Runova app, **How to fix** otherwise |
+| **No container holds the Docker socket** | no container mounts `/var/run/docker.sock` (read-only does not help) | **How to fix** |
+| **Containers kept apart from the server** | no container runs privileged or with `pid: host`; `network_mode: host` is worth fixing | **How to fix** |
+| **No dangerous capabilities** | no container adds `SYS_ADMIN`, `SYS_MODULE` and the like | **How to fix** |
+| **Containers run as a user** | containers do not run as root | **How to fix** |
 
 Every fix shows what it will change before it runs:
 
@@ -182,6 +187,15 @@ Every fix shows what it will change before it runs:
 - **Update the core** opens the install panel to update the core (not available for the development host).
 - **Turn on two-factor** opens the two-factor dialog, see [Deploy servers and setup](deploy-servers-setup.md#two-factor-sign-in).
 - Fixes need a role: SSH fixes need Owner, the others need Admin or Owner.
+
+### Container checks
+
+Docker writes its own firewall rules, so a port a container publishes on every address is open to the internet even with ufw on. The five container items look at every container on the server, the ones Runova deployed and the ones it did not.
+
+- **Show N containers** under an item lists the containers behind it, worst first. Each row names the container, the app it belongs to (**App shop**, or **Not from Runova**) and one sentence on the risk. A stopped container still counts, one step lower, since the setting comes back when it starts.
+- **Bind to 127.0.0.1** appears on a port row of an app Runova deployed. It first shows the exact change: each binding before and after, the override file the core writes, the websites that keep working through 127.0.0.1, and what stops working. When no website in Websites serves the port, people probably open the app on it directly, and you have to tick that they may lose that before **Bind and deploy**. The app is then deployed again as a new revision, and the item follows the deploy until it is live. Ports the server needs itself (80, 443, the direct TLS port and the core's own ports) are refused in the preview.
+- **How to fix** shows the compose lines to change, removed lines in red and added lines in green, with **Copy the lines**. For a container started with `docker run`, it shows the flag to drop or change instead.
+- The eye button ignores a container (or a whole item without containers) after you say why. Ignored rows and items stay in the list, faded, with the reason and who ignored it, and they no longer count in the score. Every ignore and every **Stop ignoring** goes in the audit trail. Ignoring needs Admin or Owner.
 
 ### SSH hardening fixes
 

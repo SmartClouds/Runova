@@ -502,6 +502,18 @@ public interface ICoreHub
     /// <summary>How safe the server is, item by item, with a score. Changes nothing.</summary>
     Task<SecurityChecklist> GetSecurityChecklist(SecurityChecklistRequest request);
 
+    /// <summary>Ignores a checklist item, or one container of a container item, with a reason (T040). Admin; audited.</summary>
+    Task<ChecklistIgnoreInfo> IgnoreChecklistItem(IgnoreChecklistItemRequest request);
+
+    /// <summary>Shows an ignored item or container again. Admin; audited.</summary>
+    Task RemoveChecklistIgnore(long ignoreId);
+
+    /// <summary>The override, the bindings it moves and what stops working when a Runova app's service goes to 127.0.0.1. Operator. Changes nothing.</summary>
+    Task<ContainerPortFixPreview> PreviewContainerPortFix(ContainerPortFixRequest request);
+
+    /// <summary>Binds the service's public ports to 127.0.0.1 as a new revision and deploys it. Operator; audited as checklist.port-fix.</summary>
+    Task<ContainerPortFixResult> ApplyContainerPortFix(ContainerPortFixRequest request);
+
     /// <summary>The exact drop-in and commands, and whether this connection is proven to use a key. Changes nothing.</summary>
     Task<SshHardeningPreview> PreviewSshHardening(SshHardeningRequest request);
 

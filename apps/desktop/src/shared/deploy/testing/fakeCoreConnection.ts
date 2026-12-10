@@ -875,6 +875,11 @@ export class FakeCoreConnection implements ICoreHub {
   applySshHardening = () => this.unused('ApplySshHardening');
   confirmSshHardening = () => this.unused('ConfirmSshHardening');
   revertSshHardening = () => this.unused('RevertSshHardening');
+  // The checklist's container items (T040) are tested with plain fakes in hardening.test.ts.
+  ignoreChecklistItem = () => this.unused('IgnoreChecklistItem');
+  removeChecklistIgnore = () => this.unused('RemoveChecklistIgnore');
+  previewContainerPortFix = () => this.unused('PreviewContainerPortFix');
+  applyContainerPortFix = () => this.unused('ApplyContainerPortFix');
   createBackup = () => this.unused('CreateBackup');
   deleteBackup = () => this.unused('DeleteBackup');
   // Server backups (E28) have tests of their own with plain fakes.

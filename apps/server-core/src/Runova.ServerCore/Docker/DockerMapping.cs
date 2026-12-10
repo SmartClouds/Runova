@@ -154,8 +154,19 @@ internal static partial class DockerMapping
             Blank(state?.Error),
             host?.Memory is > 0 ? host.Memory : null,
             host?.NanoCPUs is > 0 ? host.NanoCPUs / 1e9 : null);
-        return new EngineInspection(details, environment, config?.Healthcheck?.Test is { Count: > 0 } test ? [.. test] : null);
+        return new EngineInspection(
+            details,
+            environment,
+            config?.Healthcheck?.Test is { Count: > 0 } test ? [.. test] : null,
+            host is not null && config is not null ? ToHardening(host, config.User ?? string.Empty) : null);
     }
+
+    /// <summary>What the Security checklist judges a container by (T040); the user comes from Config, the rest from HostConfig.</summary>
+    [MapProperty(nameof(HostConfig.NetworkMode), nameof(ContainerHardening.NetworkMode), Use = nameof(OrEmpty))]
+    [MapProperty(nameof(HostConfig.PidMode), nameof(ContainerHardening.PidMode), Use = nameof(OrEmpty))]
+    [MapProperty(nameof(HostConfig.CapAdd), nameof(ContainerHardening.CapAdd), Use = nameof(Capabilities))]
+    [MapProperty(nameof(HostConfig.PortBindings), nameof(ContainerHardening.Bindings), Use = nameof(Bindings))]
+    public static partial ContainerHardening ToHardening(HostConfig host, string user);
 
     public static StatsReading? Reading(ContainerStatsResponse stats)
     {
@@ -319,6 +330,26 @@ internal static partial class DockerMapping
     }
 
     private static string? Blank(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    /// <summary>Docker sends null or [] for none, depending on the engine.</summary>
+    private static string[] Capabilities(IList<string>? added) => [.. (added ?? []).Where(cap => !string.IsNullOrWhiteSpace(cap))];
+
+    /// <summary>
+    /// HostConfig.PortBindings ("8443/tcp": [{HostIp, HostPort}]), kept as asked: an empty HostIp is every
+    /// address, which the engine shows as both 0.0.0.0 and :: once the container runs. A port with no
+    /// binding is only exposed to other containers, so it binds nothing.
+    /// </summary>
+    private static HardeningBinding[] Bindings(IDictionary<string, IList<PortBinding>>? bindings) =>
+        [.. (bindings ?? new Dictionary<string, IList<PortBinding>>())
+            .SelectMany(entry => (entry.Value ?? []).Select(binding => (Key: entry.Key.Split('/'), Binding: binding)))
+            .Where(entry => int.TryParse(entry.Key[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+            .Select(entry => new HardeningBinding(
+                int.Parse(entry.Key[0], NumberStyles.Integer, CultureInfo.InvariantCulture),
+                entry.Key.Length > 1 ? entry.Key[1] : "tcp",
+                entry.Binding?.HostIP ?? string.Empty,
+                int.TryParse(entry.Binding?.HostPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) && port > 0 ? port : null))
+            .OrderBy(binding => binding.ContainerPort)
+            .ThenBy(binding => binding.HostIp, StringComparer.Ordinal)];
 
     private static string OrEmpty(string? value) => value ?? string.Empty;
 

@@ -287,4 +287,59 @@ describe('DeployHardening', () => {
 
     expect(String(failure.message)).toContain('Confirm it is you.');
   });
+
+  it('previews and applies the port fix on the lasting connection (T040)', async () => {
+    const { hardening, hub, calls } = setup({
+      hub: {
+        previewContainerPortFix: vi.fn(async () => ({ directUse: true }) as never),
+        applyContainerPortFix: vi.fn(async () => ({ jobId: 'j1' }) as never),
+      },
+    });
+    const fix = { serverId: 'srv', stackId: 's1', service: 'web', acceptDirectUse: true };
+
+    await hardening.previewPortFix(fix);
+    const result = await hardening.applyPortFix(fix);
+
+    expect(hub.previewContainerPortFix).toHaveBeenCalledWith({
+      stackId: 's1',
+      service: 'web',
+      acceptDirectUse: true,
+    });
+    expect(hub.applyContainerPortFix).toHaveBeenCalledWith({
+      stackId: 's1',
+      service: 'web',
+      acceptDirectUse: true,
+    });
+    expect(result).toEqual({ jobId: 'j1' });
+    expect(calls).toEqual(['link', 'link']);
+  });
+
+  it('ignores and shows again on the lasting connection, and says when the role is too low (T040)', async () => {
+    const { hardening, hub } = setup({
+      roles: ['operator'],
+      hub: {
+        ignoreChecklistItem: vi.fn(async () => ({ id: 3 }) as never),
+        removeChecklistIgnore: vi.fn(async () => {
+          throw new Error("Failed to invoke 'RemoveChecklistIgnore' because user is unauthorized");
+        }),
+      },
+    });
+
+    const ignored = await hardening.ignoreItem({
+      serverId: 'srv',
+      itemId: 'reboot',
+      subject: '',
+      reason: 'Next window.',
+    });
+    const failure = await hardening.unignoreItem({ serverId: 'srv', ignoreId: 3 }).catch((e) => e);
+
+    expect(ignored).toEqual({ id: 3 });
+    expect(hub.ignoreChecklistItem).toHaveBeenCalledWith({
+      itemId: 'reboot',
+      subject: '',
+      reason: 'Next window.',
+    });
+    expect(coreErrorCode(failure)).toBe('forbidden');
+    expect(String(failure.message)).toContain('(operator)');
+  });
 });

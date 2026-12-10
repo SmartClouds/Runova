@@ -79,6 +79,9 @@ internal sealed class UpstreamPolicy
         return new UpstreamPolicy(ports);
     }
 
+    /// <summary>The ports nginx must neither proxy to nor listen on, and what uses each.</summary>
+    public IReadOnlyDictionary<int, string> ReservedPorts => _reservedPorts;
+
     /// <summary>Why nginx must not connect to this address, or null when it may.</summary>
     public static string? CheckAddress(IPAddress address) => NginxAddresses.Refusal(address);
 

@@ -2002,6 +2002,11 @@ export const IPC = {
     applySsh: 'deployHardening:applySsh',
     confirmSsh: 'deployHardening:confirmSsh',
     revertSsh: 'deployHardening:revertSsh',
+    /** The checklist's container port fix and its ignores (T040). */
+    previewPortFix: 'deployHardening:previewPortFix',
+    applyPortFix: 'deployHardening:applyPortFix',
+    ignoreItem: 'deployHardening:ignoreItem',
+    unignoreItem: 'deployHardening:unignoreItem',
     /** main -> the main window: the steps of an SSH change. */
     onSshProgress: 'deployHardening:onSshProgress',
     createBackup: 'deployHardening:createBackup',

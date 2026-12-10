@@ -88,6 +88,34 @@ internal static partial class ComposeConfigLint
         ["systempaths=unconfined"] = "can see all of /proc and /sys (systempaths=unconfined)",
     };
 
+    /// <summary>
+    /// Whether a bind mount of this server path reaches a container runtime's socket: the socket, a
+    /// folder holding it, or the whole filesystem. The Security checklist judges running containers
+    /// by the same list (T040).
+    /// </summary>
+    internal static bool ReachesDockerSocket(string path) =>
+        path == "/" || _socketPaths.Any(socket => StackRules.Within(path, socket));
+
+    /// <summary>
+    /// A capability's name (upper case, without CAP_) and what it gives a container: Critical for a
+    /// way out of it, High for power over the server, Medium for one Docker does not give by
+    /// default, null for a default one. Shared with the Security checklist (T040).
+    /// </summary>
+    internal static StackRiskSeverity? CapabilitySeverity(string raw, out string capability)
+    {
+        ArgumentNullException.ThrowIfNull(raw);
+        capability = raw.Trim().ToUpperInvariant();
+        if (capability.StartsWith("CAP_", StringComparison.Ordinal))
+        {
+            capability = capability[4..];
+        }
+
+        return _escapeCapabilities.Contains(capability) ? StackRiskSeverity.Critical
+            : _serverCapabilities.Contains(capability) ? StackRiskSeverity.High
+            : _defaultCapabilities.Contains(capability) || capability.Length == 0 ? null
+            : StackRiskSeverity.Medium;
+    }
+
     /// <summary>Whether a finding of this severity needs an acknowledgment before a deploy.</summary>
     public static bool NeedsAcknowledgment(StackRiskSeverity severity) => severity != StackRiskSeverity.Low;
 
@@ -469,7 +497,7 @@ internal static partial class ComposeConfigLint
             return ("host-root", StackRiskSeverity.Critical);
         }
 
-        if (_socketPaths.Any(socket => StackRules.Within(path, socket)))
+        if (ReachesDockerSocket(path))
         {
             return ("docker-socket", StackRiskSeverity.Critical);
         }
@@ -562,24 +590,10 @@ internal static partial class ComposeConfigLint
             return;
         }
 
-        var capability = raw.ToUpperInvariant();
-        if (capability.StartsWith("CAP_", StringComparison.Ordinal))
+        if (CapabilitySeverity(raw, out var capability) is { } severity)
         {
-            capability = capability[4..];
-        }
-
-        var message = capability == "ALL" ? $"{service} adds every capability (cap_add: ALL)." : $"{service} adds the capability {capability}.";
-        if (_escapeCapabilities.Contains(capability))
-        {
-            add("cap-add", StackRiskSeverity.Critical, service, capability, message);
-        }
-        else if (_serverCapabilities.Contains(capability))
-        {
-            add("cap-add", StackRiskSeverity.High, service, capability, message);
-        }
-        else if (!_defaultCapabilities.Contains(capability))
-        {
-            add("cap-add", StackRiskSeverity.Medium, service, capability, message);
+            var message = capability == "ALL" ? $"{service} adds every capability (cap_add: ALL)." : $"{service} adds the capability {capability}.";
+            add("cap-add", severity, service, capability, message);
         }
     }
 

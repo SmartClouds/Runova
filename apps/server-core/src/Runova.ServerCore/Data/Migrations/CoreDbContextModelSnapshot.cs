@@ -737,6 +737,43 @@ namespace Runova.ServerCore.Data.Migrations
                     b.ToTable("BlocklistSources");
                 });
 
+            modelBuilder.Entity("Runova.ServerCore.Data.ChecklistIgnoreRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId", "Subject")
+                        .IsUnique();
+
+                    b.ToTable("ChecklistIgnores");
+                });
+
             modelBuilder.Entity("Runova.ServerCore.Data.CloudflareTunnelSetting", b =>
                 {
                     b.Property<int>("Id")

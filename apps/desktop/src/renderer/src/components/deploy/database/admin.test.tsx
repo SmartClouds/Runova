@@ -69,6 +69,16 @@ const settings: DbSetting[] = [
     editable: true,
     options: null,
   },
+  {
+    name: 'appendonly',
+    value: 'no',
+    unit: null,
+    description: 'Keep a log of every write',
+    category: 'persistence',
+    restartRequired: false,
+    editable: true,
+    options: ['yes', 'no'],
+  },
 ];
 
 function render() {
@@ -181,5 +191,20 @@ describe('SettingsTab', () => {
     expect(
       await screen.findByText(/Restart the database for it to take effect/),
     ).toBeInTheDocument();
+  });
+
+  it('offers the values the server lists in a dropdown', async () => {
+    const view = render();
+    await view.user.click(await screen.findByRole('button', { name: 'Server settings' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Change appendonly' }));
+    const value = screen.getByRole('combobox', { name: 'New value for appendonly' });
+    expect(value).toHaveTextContent('no');
+    await view.user.click(value);
+    await view.user.click(await screen.findByRole('option', { name: 'yes' }));
+    expect(value).toHaveTextContent('yes');
+    await view.user.click(screen.getByRole('button', { name: 'Review' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /change appendonly/i });
+    expect(within(dialog).getByLabelText('Statements to run').textContent).toContain('yes');
   });
 });

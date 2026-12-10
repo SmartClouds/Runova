@@ -1,5 +1,7 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using Runova.ServerCore.Contracts;
+using Runova.ServerCore.Docker;
 
 namespace Runova.ServerCore.Hardening;
 
@@ -32,18 +34,55 @@ internal sealed record ChecklistFacts
 
     public string? AvailableCoreVersion { get; init; }
 
+    /// <summary>Every container Docker knows, running or not (T040); null when Docker could not be asked.</summary>
+    public IReadOnlyList<ContainerFact>? Containers { get; init; } = [];
+
+    /// <summary>Docker is not installed, so no container can run.</summary>
+    public bool DockerMissing { get; init; }
+
+    /// <summary>What Admins chose to ignore, each with its reason.</summary>
+    public IReadOnlyList<ChecklistIgnoreInfo> Ignores { get; init; } = [];
+
     public required long NowUnixMs { get; init; }
 }
 
 /// <summary>
 /// The Security checklist's rules, apart from the gathering so every rule is tested on its own.
 /// Weights say how much an item matters (an open door counts three, housekeeping one); the score is
-/// the share of the weight of every item the core could judge, a warning earning half.
+/// the share of the weight of every item the core could judge, a warning earning half. An item
+/// whose problems are all ignored is left out of the score, like one the core could not judge.
 /// </summary>
-internal static class ChecklistRules
+internal static partial class ChecklistRules
 {
     /// <summary>A certificate this close to its end with no renewal in sight is worth a look.</summary>
     public static readonly TimeSpan CertificateWarning = TimeSpan.FromDays(14);
+
+    /// <summary>Every item's id, in the order the list shows them: what an ignore may name.</summary>
+    public static readonly FrozenSet<string> ItemIds = FrozenSet.Create(
+        StringComparer.Ordinal,
+        "firewall",
+        "ssh-passwords",
+        "ssh-root",
+        "auto-updates",
+        "reboot",
+        "exposure",
+        "certificates",
+        "core-version",
+        "owners-2fa",
+        "container-ports",
+        "container-docker-socket",
+        "container-host-access",
+        "container-capabilities",
+        "container-root");
+
+    /// <summary>The items ignored a container at a time.</summary>
+    public static readonly FrozenSet<string> ContainerItemIds = FrozenSet.Create(
+        StringComparer.Ordinal,
+        "container-ports",
+        "container-docker-socket",
+        "container-host-access",
+        "container-capabilities",
+        "container-root");
 
     /// <summary>Public ports nobody would call a leak: a website's.</summary>
     private static readonly HashSet<int> _webPorts = [80, 443];
@@ -58,18 +97,40 @@ internal static class ChecklistRules
             RootLogin(facts.Ssh),
             AutomaticUpdates(facts.Updates),
             Reboot(facts.RebootRequired ?? facts.Updates?.RebootRequired),
-            Exposure(facts.Exposure, facts.SshPorts),
+            Exposure(facts.Exposure, facts.SshPorts, containersJudgedElsewhere: facts.Containers is not null),
             Certificates(facts.Certificates, facts.NowUnixMs, facts.ThroughTunnel),
             CoreVersion(facts.CoreVersion, facts.AvailableCoreVersion),
             OwnersTwoFactor(facts.Owners),
+            ContainerPorts(facts.Containers, facts.DockerMissing, facts.Ignores),
+            DockerSocket(facts.Containers, facts.DockerMissing, facts.Ignores),
+            HostAccess(facts.Containers, facts.DockerMissing, facts.Ignores),
+            Capabilities(facts.Containers, facts.DockerMissing, facts.Ignores),
+            RootUser(facts.Containers, facts.DockerMissing, facts.Ignores),
         ];
+        items = [.. items.Select(item => IgnoreWhole(item, facts.Ignores))];
         return new SecurityChecklist(Score(items), items, facts.Ssh, facts.CoreVersion, facts.NowUnixMs, pendingSsh);
+    }
+
+    /// <summary>
+    /// An ignore on an item as a whole, for an item without containers that found a problem. A
+    /// container item is ignored a container at a time, so a new risky container still shows.
+    /// </summary>
+    private static ChecklistItem IgnoreWhole(ChecklistItem item, IReadOnlyList<ChecklistIgnoreInfo> ignores)
+    {
+        if (item.Status is not (ChecklistStatus.Fail or ChecklistStatus.Warn) || item.Containers is { Length: > 0 })
+        {
+            return item;
+        }
+
+        return ignores.FirstOrDefault(ignore => ignore.ItemId == item.Id && ignore.Subject.Length == 0) is { } whole
+            ? item with { Ignored = true, Ignore = whole }
+            : item;
     }
 
     public static int Score(IEnumerable<ChecklistItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var judged = items.Where(item => item.Status != ChecklistStatus.Unknown).ToList();
+        var judged = items.Where(item => item.Status != ChecklistStatus.Unknown && !item.Ignored).ToList();
         var total = judged.Sum(item => item.Weight);
         if (total == 0)
         {
@@ -156,7 +217,8 @@ internal static class ChecklistRules
         };
     }
 
-    public static ChecklistItem Exposure(ExposureInventory? exposure, IReadOnlyCollection<int> sshPorts)
+    /// <param name="containersJudgedElsewhere">The container items read Docker themselves, so Docker's ports are left to them and not counted twice.</param>
+    public static ChecklistItem Exposure(ExposureInventory? exposure, IReadOnlyCollection<int> sshPorts, bool containersJudgedElsewhere = false)
     {
         ArgumentNullException.ThrowIfNull(sshPorts);
         const string title = "No unexpected public ports";
@@ -175,7 +237,7 @@ internal static class ChecklistRules
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var containers = exposure.Containers
-            .Where(port => port.Scope == ExposureScope.Public && !_webPorts.Contains(port.HostPort))
+            .Where(port => !containersJudgedElsewhere && port.Scope == ExposureScope.Public && !_webPorts.Contains(port.HostPort))
             .Select(port => $"{port.HostPort.ToString(CultureInfo.InvariantCulture)}/{Protocol(port.Protocol)} ({port.ContainerName})")
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -358,5 +420,5 @@ internal static class ChecklistRules
     private static string Protocol(FirewallProtocol protocol) => protocol == FirewallProtocol.Udp ? "udp" : "tcp";
 
     private static ChecklistItem Item(string id, string title, ChecklistStatus status, int weight, string detail, ChecklistFix fix = ChecklistFix.None, string[]? targets = null) =>
-        new(id, title, status, weight, detail, fix, targets ?? []);
+        new(id, title, status, weight, detail, fix, targets ?? [], []);
 }

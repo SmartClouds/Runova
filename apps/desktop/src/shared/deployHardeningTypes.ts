@@ -15,6 +15,31 @@ export interface DeploySshHardeningInput {
   restrictRootLogin: boolean;
 }
 
+/**
+ * The checklist's port fix (T040): bind a Runova app's service to 127.0.0.1. The core refuses an
+ * apply that would cut off people who open the app on its port directly, unless
+ * `acceptDirectUse` says the user saw that warning.
+ */
+export interface DeployPortFixInput {
+  serverId: string;
+  stackId: string;
+  service: string;
+  acceptDirectUse: boolean;
+}
+
+/** Ignore a checklist item (`subject` empty) or one container of a container item, with a reason. */
+export interface DeployChecklistIgnoreInput {
+  serverId: string;
+  itemId: string;
+  subject: string;
+  reason: string;
+}
+
+export interface DeployChecklistUnignoreInput {
+  serverId: string;
+  ignoreId: number;
+}
+
 export interface DeploySshDecisionInput {
   serverId: string;
   changeId: string;

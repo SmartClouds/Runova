@@ -1,22 +1,16 @@
 import { coreErrorMessage } from '@shared/coreErrors';
 import type {
+  ChecklistIgnoreInfo,
   ChecklistItem,
   SshHardeningChangeInfo,
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { DeploySshHardeningInput } from '@shared/deployHardeningTypes';
 import type { DeployServer } from '@shared/deployTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  CircleCheck,
-  CircleQuestion,
-  CircleX,
-  RefreshCw,
-  Shield,
-  TriangleAlert,
-} from '@/components/icons';
+import { ChevronRight, RefreshCw, Shield } from '@/components/icons';
 import { Chip } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,13 +18,18 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
+import { MakePrivateNotice, type MakePrivateOutcome } from '../../firewall/MakePrivate';
 import { TwoFactorDialog } from '../../TwoFactorDialog';
 import { CARD_BODY, CARD_ROWS, LoadFailure, SecurityCard } from '../SecurityCard';
 import { useStepUp } from '../useStepUp';
+import { ContainerRows, IgnoreButton, IgnoredNote } from './ContainerRows';
 import { FIX_LABEL, fixAllowed, STATUS_WORD } from './fixes';
+import { IgnoreDialog, type IgnoreTarget } from './IgnoreDialog';
+import { PortFixDialog, type PortFixTarget } from './PortFixDialog';
 import { ScoreRing } from './ScoreRing';
 import { SshChangeBanner, useSshSteps } from './SshChangeBanner';
 import { SshFixDialog } from './SshFixDialog';
+import { IGNORED_FADE, STATUS_ICON, STATUS_TILE, STATUS_TONE } from './status';
 
 /**
  * The Security checklist (the plan's signature interaction 5): a score, then every item with what
@@ -38,28 +37,11 @@ import { SshFixDialog } from './SshFixDialog';
  * drop-in and commands, the firewall goes through the Firewall section's own review and safe apply,
  * the rest say what will happen in a confirmation. None of them can lock the app out: the firewall
  * keeps the SSH guard, and SSH changes need a proven key login and are kept only over a new one.
+ *
+ * Container items (T040) open to list their containers. A Runova app's public port binds to
+ * 127.0.0.1 after a preview; the rest show the compose lines to change. Anything can be ignored
+ * with a reason: it stays in the list, faded, and leaves the score.
  */
-
-const STATUS_ICON = {
-  pass: CircleCheck,
-  warn: TriangleAlert,
-  fail: CircleX,
-  unknown: CircleQuestion,
-} as const;
-const STATUS_TONE = {
-  pass: 'success',
-  warn: 'warning',
-  fail: 'destructive',
-  unknown: 'neutral',
-} as const;
-
-/** The status mark's tile, tinted like its chip. */
-const STATUS_TILE = {
-  pass: 'bg-success/12 text-success',
-  warn: 'bg-warning/12 text-warning',
-  fail: 'bg-destructive/12 text-destructive',
-  unknown: 'bg-foreground/[0.06] text-muted-foreground',
-} as const;
 
 export function ChecklistCard({
   server,
@@ -84,13 +66,23 @@ export function ChecklistCard({
   const [deciding, setDeciding] = useState<'keep' | 'revert' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [twoFactor, setTwoFactor] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [ignoring, setIgnoring] = useState<IgnoreTarget | null>(null);
+  const [portFix, setPortFix] = useState<PortFixTarget | null>(null);
+  // Port fixes applied from here, by container, followed under their item until they are live:
+  // the container's own row goes once the checklist sees it private.
+  const [outcomes, setOutcomes] = useState<
+    Record<string, { itemId: string; outcome: MakePrivateOutcome }>
+  >({});
   const checklist = useQuery({
     queryKey: queryKeys.deployChecklist(server.id),
     queryFn: () => window.runova.deployHardening.checklist(server.id),
     retry: false,
   });
-  const refresh = () =>
-    void queryClient.invalidateQueries({ queryKey: queryKeys.deployChecklist(server.id) });
+  const refresh = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: queryKeys.deployChecklist(server.id) }),
+    [queryClient, server.id],
+  );
   const pending = applied ?? checklist.data?.pendingSshChange ?? null;
 
   // A change nobody keeps goes back on the server at its deadline (the core settles it within its
@@ -184,6 +176,22 @@ export function ChecklistCard({
     }
   }
 
+  function unignore(ignore: ChecklistIgnoreInfo): Promise<void> {
+    return act(
+      () =>
+        window.runova.deployHardening.unignoreItem({ serverId: server.id, ignoreId: ignore.id }),
+      'It counts in the score again.',
+    );
+  }
+
+  function toggle(id: string): void {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
   async function decide(kind: 'keep' | 'revert', change: SshHardeningChangeInfo): Promise<void> {
     setDeciding(kind);
     setProblem(null);
@@ -241,11 +249,12 @@ export function ChecklistCard({
     );
   } else {
     const { items, score } = checklist.data;
-    const open = items.filter((item) => item.status === 'fail' || item.status === 'warn').length;
+    const scored = items.filter((item) => !item.ignored);
+    const open = scored.filter((item) => item.status === 'fail' || item.status === 'warn').length;
     body = (
       <>
         <div className={cn(CARD_BODY, 'flex flex-wrap items-center gap-6')}>
-          <ScoreRing score={score} items={items} />
+          <ScoreRing score={score} items={scored} />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-lg font-semibold tracking-tight text-foreground">
               {open === 0
@@ -283,11 +292,18 @@ export function ChecklistCard({
             const sshBusy =
               (item.fix === 'disableSshPasswordLogin' || item.fix === 'restrictRootLogin') &&
               pending !== null;
+            const containers = item.containers ?? [];
+            const isOpen = expanded.has(item.id);
+            const wholeIgnore = containers.length === 0 ? (item.ignore ?? null) : null;
+            const fixable = item.status === 'fail' || item.status === 'warn';
             return (
               <li
                 key={item.id}
-                aria-label={`${item.title}: ${STATUS_WORD[item.status]}`}
-                className="flex flex-wrap items-start gap-3 px-4 py-3"
+                aria-label={`${item.title}: ${item.ignored ? 'Ignored' : STATUS_WORD[item.status]}`}
+                className={cn(
+                  'flex flex-wrap items-start gap-3 px-4 py-3',
+                  item.ignored && IGNORED_FADE,
+                )}
               >
                 <span
                   className={cn(
@@ -301,8 +317,60 @@ export function ChecklistCard({
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-foreground">
                     {item.title}
                     <Chip tone={STATUS_TONE[item.status]}>{STATUS_WORD[item.status]}</Chip>
+                    {item.ignored && <Chip>Ignored</Chip>}
                   </p>
                   <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+                  {wholeIgnore && <IgnoredNote ignore={wholeIgnore} />}
+                  {containers.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="link"
+                      className="h-auto gap-1 p-0 text-xs"
+                      aria-expanded={isOpen}
+                      onClick={() => toggle(item.id)}
+                    >
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={cn(
+                          'h-3 w-3 motion-safe:transition-transform',
+                          isOpen && 'rotate-90',
+                        )}
+                      />
+                      {isOpen ? 'Hide' : 'Show'} {containers.length}{' '}
+                      {containers.length === 1 ? 'container' : 'containers'}
+                    </Button>
+                  )}
+                  {containers.length > 0 && isOpen && (
+                    <ContainerRows
+                      item={item}
+                      admin={admin}
+                      fixing={new Set(Object.keys(outcomes))}
+                      onBind={(row) =>
+                        row.stackId &&
+                        row.service &&
+                        setPortFix({
+                          itemId: item.id,
+                          stackId: row.stackId,
+                          service: row.service,
+                          container: row.name,
+                        })
+                      }
+                      onIgnore={(row) =>
+                        setIgnoring({ itemId: item.id, subject: row.subject, name: row.name })
+                      }
+                      onUnignore={(ignore) => void unignore(ignore)}
+                    />
+                  )}
+                  {Object.entries(outcomes)
+                    .filter(([, fixed]) => fixed.itemId === item.id)
+                    .map(([container, fixed]) => (
+                      <MakePrivateNotice
+                        key={container}
+                        serverId={server.id}
+                        outcome={fixed.outcome}
+                        onLive={refresh}
+                      />
+                    ))}
                 </div>
                 {!hidden && item.fix !== 'none' && (
                   <SimpleTooltip
@@ -324,6 +392,16 @@ export function ChecklistCard({
                       {FIX_LABEL[item.fix]}
                     </Button>
                   </SimpleTooltip>
+                )}
+                {containers.length === 0 && (
+                  <IgnoreButton
+                    name={item.title}
+                    ignore={wholeIgnore}
+                    admin={admin}
+                    hidden={!fixable && !wholeIgnore}
+                    onIgnore={() => setIgnoring({ itemId: item.id, subject: '', name: item.title })}
+                    onUnignore={(ignore) => void unignore(ignore)}
+                  />
                 )}
               </li>
             );
@@ -366,6 +444,43 @@ export function ChecklistCard({
           refresh();
         }}
       />
+      {ignoring && (
+        <IgnoreDialog
+          serverId={server.id}
+          target={ignoring}
+          onClose={() => setIgnoring(null)}
+          onDone={() => {
+            setIgnoring(null);
+            refresh();
+          }}
+        />
+      )}
+      {portFix && (
+        <PortFixDialog
+          serverId={server.id}
+          target={portFix}
+          onClose={() => setPortFix(null)}
+          onApplied={(result, preview) => {
+            setPortFix(null);
+            setOutcomes((current) => ({
+              ...current,
+              [portFix.container]: {
+                itemId: portFix.itemId,
+                outcome: {
+                  stackId: preview.stackId,
+                  stackName: preview.stack,
+                  service: preview.service,
+                  revision: result.revision.number,
+                  problem: result.jobId
+                    ? null
+                    : (result.revision.error ??
+                      `Revision ${result.revision.number} waits for findings to be acknowledged in Apps.`),
+                },
+              },
+            }));
+          }}
+        />
+      )}
       <TwoFactorDialog
         server={server}
         mode="on"

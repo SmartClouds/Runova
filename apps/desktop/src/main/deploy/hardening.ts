@@ -1,6 +1,9 @@
 import type { SshAuthMethod } from '../../shared/apiTypes';
 import { coreErrorCode, encodeCoreError } from '../../shared/coreErrors';
 import type {
+  ChecklistIgnoreInfo,
+  ContainerPortFixPreview,
+  ContainerPortFixResult,
   SecurityChecklist,
   SshHardeningChangeInfo,
   SshHardeningPreview,
@@ -8,6 +11,9 @@ import type {
 } from '../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import type {
+  DeployChecklistIgnoreInput,
+  DeployChecklistUnignoreInput,
+  DeployPortFixInput,
   DeploySshDecisionInput,
   DeploySshHardeningInput,
   DeploySshOperation,
@@ -77,6 +83,35 @@ export class DeployHardening {
       return await this.deps.links.call(serverId, (hub) =>
         hub.getSecurityChecklist(available ? { availableCoreVersion: available } : {}),
       );
+    } catch (error) {
+      throw this.explain(serverId, error);
+    }
+  }
+
+  /** What binding the service to 127.0.0.1 would change (T040). Changes nothing. */
+  async previewPortFix(input: DeployPortFixInput): Promise<ContainerPortFixPreview> {
+    return this.onLink(input.serverId, (hub) => hub.previewContainerPortFix(portFix(input)));
+  }
+
+  /** A new revision of the app with the service on 127.0.0.1, deployed by the core at once. */
+  async applyPortFix(input: DeployPortFixInput): Promise<ContainerPortFixResult> {
+    return this.onLink(input.serverId, (hub) => hub.applyContainerPortFix(portFix(input)));
+  }
+
+  async ignoreItem(input: DeployChecklistIgnoreInput): Promise<ChecklistIgnoreInfo> {
+    const { itemId, subject, reason } = input;
+    return this.onLink(input.serverId, (hub) =>
+      hub.ignoreChecklistItem({ itemId, subject, reason }),
+    );
+  }
+
+  async unignoreItem(input: DeployChecklistUnignoreInput): Promise<void> {
+    return this.onLink(input.serverId, (hub) => hub.removeChecklistIgnore(input.ignoreId));
+  }
+
+  private async onLink<T>(serverId: string, work: (hub: ICoreHub) => Promise<T>): Promise<T> {
+    try {
+      return await this.deps.links.call(serverId, work);
     } catch (error) {
       throw this.explain(serverId, error);
     }
@@ -196,6 +231,14 @@ export class DeployHardening {
       ),
     );
   }
+}
+
+function portFix(input: DeployPortFixInput) {
+  return {
+    stackId: input.stackId,
+    service: input.service,
+    acceptDirectUse: input.acceptDirectUse,
+  };
 }
 
 function request(input: DeploySshHardeningInput): SshHardeningRequest {

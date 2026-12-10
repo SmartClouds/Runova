@@ -1,5 +1,7 @@
 import type {
+  ChecklistContainer,
   ChecklistItem,
+  ContainerPortFixPreview,
   SecurityChecklist,
   SshHardeningChangeInfo,
   SshHardeningPreview,
@@ -10,7 +12,14 @@ import type {
 function item(
   fields: Partial<ChecklistItem> & Pick<ChecklistItem, 'id' | 'title' | 'status'>,
 ): ChecklistItem {
-  return { weight: 2, detail: `${fields.title} detail.`, fix: 'none', targets: [], ...fields };
+  return {
+    weight: 2,
+    detail: `${fields.title} detail.`,
+    fix: 'none',
+    targets: [],
+    ignored: false,
+    ...fields,
+  };
 }
 
 export const ITEMS: ChecklistItem[] = [
@@ -102,3 +111,90 @@ export function change(fields: Partial<SshHardeningChangeInfo> = {}): SshHardeni
     ...fields,
   };
 }
+
+export const STACK_ID = '00000000-0000-4000-9000-0000000000aa';
+
+/** The container items (T040): a Runova app's public port, grafana from outside Runova, and an ignored socket. */
+export const SHOP_WEB: ChecklistContainer = {
+  subject: 'shop/web',
+  name: 'shop-web-1',
+  stackId: STACK_ID,
+  stack: 'shop',
+  service: 'web',
+  status: 'fail',
+  risk: 'It publishes 8080/tcp on every address, and Docker opens that past the firewall.',
+  howToFix: ' services:\n   web:\n     ports:\n-      - "8080:80"\n+      - "127.0.0.1:8080:80"',
+  canBindToLoopback: true,
+};
+
+export const GRAFANA: ChecklistContainer = {
+  subject: 'monitoring/grafana',
+  name: 'monitoring-grafana-1',
+  service: 'grafana',
+  status: 'fail',
+  risk: 'It publishes 3001/tcp on every address, and Docker opens that past the firewall.',
+  howToFix:
+    ' services:\n   grafana:\n     ports:\n-      - "3001:3000"\n+      - "127.0.0.1:3001:3000"',
+  canBindToLoopback: false,
+};
+
+export const SOCKET_IGNORE = {
+  id: 9,
+  itemId: 'container-docker-socket',
+  subject: 'ops/agent',
+  reason: 'Portainer manages the other apps.',
+  createdBy: 'maria',
+  createdAtUnixMs: 1,
+};
+
+export const CONTAINER_ITEMS: ChecklistItem[] = [
+  item({
+    id: 'container-ports',
+    title: 'Container ports kept private',
+    status: 'fail',
+    weight: 3,
+    targets: ['shop-web-1', 'monitoring-grafana-1'],
+    containers: [SHOP_WEB, GRAFANA],
+  }),
+  item({
+    id: 'container-docker-socket',
+    title: 'No container holds the Docker socket',
+    status: 'fail',
+    weight: 3,
+    ignored: true,
+    containers: [
+      {
+        subject: 'ops/agent',
+        name: 'ops-agent-1',
+        service: 'agent',
+        status: 'fail',
+        risk: 'It holds the Docker socket, so whoever runs code in it controls the server.',
+        howToFix:
+          ' services:\n   agent:\n     volumes:\n-      - /var/run/docker.sock:/var/run/docker.sock',
+        canBindToLoopback: false,
+        ignore: SOCKET_IGNORE,
+      },
+    ],
+  }),
+];
+
+export const CONTAINER_CHECKLIST: SecurityChecklist = {
+  ...CHECKLIST,
+  items: [...ITEMS, ...CONTAINER_ITEMS],
+};
+
+export const PORT_FIX_PREVIEW: ContainerPortFixPreview = {
+  stackId: STACK_ID,
+  stack: 'shop',
+  service: 'web',
+  revision: 1,
+  changes: [{ target: 80, protocol: 'tcp', before: '0.0.0.0:8080', after: '127.0.0.1:8080' }],
+  overrideText:
+    'services:\n  web:\n    ports: !override\n      - target: 80\n        host_ip: 127.0.0.1\n',
+  sites: [],
+  warnings: [
+    'Anything that reaches web on port 8080 from outside this server stops working.',
+    'No website in Runova serves web directly on 8080, so people may open it on that port.',
+  ],
+  directUse: true,
+};

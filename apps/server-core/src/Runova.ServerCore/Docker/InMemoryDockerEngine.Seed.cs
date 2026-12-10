@@ -195,6 +195,15 @@ internal sealed partial class InMemoryDockerEngine
         /// <summary>The image's USER, or null for root.</summary>
         public string? User { get; init; }
 
+        /// <summary>How it reaches past itself, for the Security checklist (T040).</summary>
+        public bool Privileged { get; init; }
+
+        public string? NetworkMode { get; init; }
+
+        public string PidMode { get; init; } = string.Empty;
+
+        public IReadOnlyList<string> CapAdd { get; init; } = [];
+
         public string Name { get; } = name;
 
         public string Image { get; } = image;
@@ -328,7 +337,7 @@ internal sealed partial class InMemoryDockerEngine
             project is null ? "no" : "unless-stopped",
             RestartCount,
             Tty,
-            false,
+            Privileged,
             false,
             User,
             kind == Kind.Api || kind == Kind.Worker || kind == Kind.Migration ? "/srv/app" : null,
@@ -339,6 +348,18 @@ internal sealed partial class InMemoryDockerEngine
             null,
             MemoryLimit,
             NanoCpus is long nano ? nano / 1e9 : null);
+
+        /// <summary>What inspect's HostConfig and Config say about it, the way a real engine writes them.</summary>
+        public ContainerHardening Hardening() => new(
+            Privileged,
+            NetworkMode ?? Networks.FirstOrDefault() ?? "bridge",
+            PidMode,
+            [.. CapAdd],
+            User ?? string.Empty,
+            [.. Ports
+                .Where(port => port.HostPort is not null)
+                .Select(port => new HardeningBinding(port.PrivatePort, port.Protocol, port.HostIp is "0.0.0.0" or "::" or null ? string.Empty : port.HostIp, port.HostPort))
+                .Distinct()]);
 
         public StatsReading Read(DateTimeOffset now)
         {

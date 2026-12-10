@@ -30,6 +30,31 @@ internal sealed partial class InMemoryDockerEngine
         return this;
     }
 
+    public const string RiskyContainer = "ops-agent-1";
+
+    /// <summary>
+    /// An "ops" agent nobody deployed from Runova that holds the Docker socket, adds NET_ADMIN and
+    /// runs as root, so the Security checklist's container items (T040) have something to show
+    /// beyond grafana's public port. DevHost only, like the crash loop.
+    /// </summary>
+    public InMemoryDockerEngine WithRiskyContainer()
+    {
+        lock (_gate)
+        {
+            var agent = new Container(RiskyContainer, "debian:13", "ops", "agent", Kind.Quiet)
+            {
+                Command = ["sleep", "infinity"],
+                Mounts = [new("bind", "/var/run/docker.sock", true, "/var/run/docker.sock", null)],
+                CapAdd = ["NET_ADMIN"],
+                Load = 0.0,
+                MemoryBase = 6L * 1024 * 1024,
+            };
+            Add(agent);
+        }
+
+        return this;
+    }
+
     /// <summary>
     /// The container exits on its own and Docker's restart policy starts it again at once: the events
     /// one round of a crash loop gives (E30).

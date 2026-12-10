@@ -93,6 +93,9 @@ public enum ChecklistFix
 }
 
 /// <param name="Targets">What the fix acts on: the sites whose certificates to renew, the Owners without two-factor.</param>
+/// <param name="Containers">For the container items (T040): each container with a problem, ignored ones included.</param>
+/// <param name="Ignored">Every problem the item found is ignored, so it is shown faded and left out of the score.</param>
+/// <param name="Ignore">The ignore on the item as a whole; container items are ignored a container at a time.</param>
 [TranspilationSource]
 public sealed record ChecklistItem(
     string Id,
@@ -101,7 +104,70 @@ public sealed record ChecklistItem(
     int Weight,
     string Detail,
     ChecklistFix Fix,
-    string[] Targets);
+    string[] Targets,
+    ChecklistContainer[]? Containers = null,
+    bool Ignored = false,
+    ChecklistIgnoreInfo? Ignore = null);
+
+/// <summary>
+/// One container a container item flags (T040), with the stack it belongs to when Runova deployed
+/// it, one sentence on the risk and the compose lines that fix it.
+/// </summary>
+/// <param name="Subject">What an ignore names: project/service for a compose container, so it survives a recreate, its name otherwise.</param>
+/// <param name="HowToFix">The change to make where it is defined: removed lines start with "-", added ones with "+".</param>
+/// <param name="CanBindToLoopback">A Runova app's service, which the core can redeploy with its ports on 127.0.0.1.</param>
+[TranspilationSource]
+public sealed record ChecklistContainer(
+    string Subject,
+    string Name,
+    Guid? StackId,
+    string? Stack,
+    string? Service,
+    ChecklistStatus Status,
+    string Risk,
+    string? HowToFix,
+    bool CanBindToLoopback,
+    ChecklistIgnoreInfo? Ignore = null);
+
+/// <summary>A checklist item or one of its containers someone chose to ignore, and why.</summary>
+/// <param name="Subject">Empty for the whole item, the container's subject otherwise.</param>
+[TranspilationSource]
+public sealed record ChecklistIgnoreInfo(long Id, string ItemId, string Subject, string Reason, string CreatedBy, long CreatedAtUnixMs);
+
+/// <summary>Ignore an item (Subject empty) or one of its containers. The reason is required, at most 200 characters.</summary>
+[TranspilationSource]
+public sealed record IgnoreChecklistItemRequest(string ItemId, string Subject, string Reason);
+
+/// <summary>A Runova app's service whose public ports the checklist's fix binds to 127.0.0.1.</summary>
+/// <param name="AcceptDirectUse">The caller saw that nothing in Websites serves the port and goes ahead anyway.</param>
+[TranspilationSource]
+public sealed record ContainerPortFixRequest(Guid StackId, string Service, bool AcceptDirectUse = false);
+
+/// <summary>One published port before and after the fix, as "0.0.0.0:18080" and "127.0.0.1:18080".</summary>
+[TranspilationSource]
+public sealed record ContainerPortChange(int Target, string Protocol, string Before, string After);
+
+/// <summary>
+/// What the port fix will do, changing nothing: the new revision's override file, every binding
+/// it moves, the sites that keep working through 127.0.0.1 and what stops working.
+/// </summary>
+/// <param name="Revision">The revision the new one is copied from: the live one.</param>
+/// <param name="DirectUse">No site in Websites serves these ports, so people likely reach the app on them directly; applying needs AcceptDirectUse.</param>
+[TranspilationSource]
+public sealed record ContainerPortFixPreview(
+    Guid StackId,
+    string Stack,
+    string Service,
+    int Revision,
+    ContainerPortChange[] Changes,
+    string OverrideText,
+    string[] Sites,
+    string[] Warnings,
+    bool DirectUse);
+
+/// <summary>The new revision, and the deploy job when it started (null when the revision waits for findings to be acknowledged).</summary>
+[TranspilationSource]
+public sealed record ContainerPortFixResult(StackRevisionInfo Revision, Guid? JobId);
 
 /// <summary>Score 0 to 100 over the items the core could judge, each counted by its weight (a warning counts half).</summary>
 [TranspilationSource]

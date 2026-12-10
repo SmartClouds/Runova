@@ -164,3 +164,15 @@ users, devices, audit, core updates and backups.
   screen has no e2e run (the DevHost has no SSH); the system test covers the restore itself. After a
   restore, apps are not redeployed and nginx is not applied by themselves; the screen says so. No
   visual pass in both themes yet.
+- **T040, container checks.** Five more checklist items judge every container Docker runs, read
+  by `Hardening/ContainerChecks.cs` (list, then inspect each, tied to a Runova app when a stack of
+  the compose project's name runs a revision with that service) and judged in
+  `Hardening/ChecklistRules.Containers.cs`: ports past the firewall (weight 3), the Docker socket
+  (3), privileged, host PID or host network (2), dangerous capabilities (2) and root (1). The
+  capability and socket lists are the compose lint's own (`ComposeConfigLint`), so the two cannot
+  drift. Each item lists its containers with the app and one sentence on the risk, and
+  `ContainerHowTo` writes the compose lines to change. The port fix (`PreviewContainerPortFix`,
+  `ApplyContainerPortFix`, Operator) plans with `Hardening/ContainerPortFix.cs` from Compose's
+  own reading of the live revision and applies it as "make private" (E13), audited as
+  `checklist.port-fix`. Ignores with a reason are rows of `ChecklistIgnores`, per container or per
+  item, audited as `checklist.ignore` and `checklist.unignore`, and left out of the score (D025).

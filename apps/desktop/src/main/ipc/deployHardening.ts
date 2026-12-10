@@ -2,6 +2,9 @@ import { canonicalSecret, isValidPhrase } from '@runova/protocol';
 import type { IpcMainInvokeEvent } from 'electron';
 import type {
   DeployBackupInput,
+  DeployChecklistIgnoreInput,
+  DeployChecklistUnignoreInput,
+  DeployPortFixInput,
   DeployRestoreInput,
   DeployRestoreProgress,
   DeploySshDecisionInput,
@@ -40,6 +43,11 @@ export interface DeployHardeningHandlerDeps {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USER_NAME = /^[A-Za-z0-9._@-]{1,64}$/;
+const SERVICE_NAME = /^[a-zA-Z0-9._-]{1,128}$/;
+const ITEM_ID = /^[a-z0-9-]{1,64}$/;
+/** A compose project/service or a container name: no spaces or control characters. */
+const SUBJECT = /^[^\s\p{Cc}]{0,200}$/u;
+const MAX_REASON = 200;
 const MAX_SECRET = 1024;
 
 function flag(value: unknown, what: string): boolean {
@@ -63,6 +71,56 @@ function decisionInput(value: unknown): DeploySshDecisionInput {
     throw new Error('That is not an SSH change.');
   }
   return { serverId: serverId(input.serverId), changeId: input.changeId };
+}
+
+function portFixInput(value: unknown): DeployPortFixInput {
+  const input = object(value, 'a port fix');
+  if (typeof input.stackId !== 'string' || !GUID.test(input.stackId)) {
+    throw new Error('Name the app to change.');
+  }
+  if (typeof input.service !== 'string' || !SERVICE_NAME.test(input.service)) {
+    throw new Error('Name the service to bind to 127.0.0.1.');
+  }
+  const accept = input.acceptDirectUse ?? false;
+  if (typeof accept !== 'boolean') {
+    throw new Error('Say whether people may lose opening the app on its port directly.');
+  }
+  return {
+    serverId: serverId(input.serverId),
+    stackId: input.stackId,
+    service: input.service,
+    acceptDirectUse: accept,
+  };
+}
+
+function ignoreInput(value: unknown): DeployChecklistIgnoreInput {
+  const input = object(value, 'an ignore');
+  if (typeof input.itemId !== 'string' || !ITEM_ID.test(input.itemId)) {
+    throw new Error('That is not a checklist item.');
+  }
+  if (typeof input.subject !== 'string' || !SUBJECT.test(input.subject)) {
+    throw new Error('That is not a container on this server.');
+  }
+  const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length === 0) throw new Error('Say why it is fine to ignore.');
+  if (reason.length > MAX_REASON) {
+    throw new Error(`Keep the reason to ${MAX_REASON} characters.`);
+  }
+  if (/\p{Cc}/u.test(reason)) throw new Error('Keep the reason on one line.');
+  return {
+    serverId: serverId(input.serverId),
+    itemId: input.itemId,
+    subject: input.subject,
+    reason,
+  };
+}
+
+function unignoreInput(value: unknown): DeployChecklistUnignoreInput {
+  const input = object(value, 'an ignore');
+  if (typeof input.ignoreId !== 'number' || !Number.isSafeInteger(input.ignoreId)) {
+    throw new Error('That is not ignored.');
+  }
+  return { serverId: serverId(input.serverId), ignoreId: input.ignoreId };
 }
 
 /** A new backup passphrase: typed text, or a recovery phrase made for it by id (E107). */
@@ -141,6 +199,18 @@ export function registerDeployHardeningHandlers({
   );
   handle(IPC.deployHardening.revertSsh, (_event, input) =>
     hardening.revertSsh(decisionInput(input)),
+  );
+  handle(IPC.deployHardening.previewPortFix, (_event, input) =>
+    hardening.previewPortFix(portFixInput(input)),
+  );
+  handle(IPC.deployHardening.applyPortFix, (_event, input) =>
+    hardening.applyPortFix(portFixInput(input)),
+  );
+  handle(IPC.deployHardening.ignoreItem, (_event, input) =>
+    hardening.ignoreItem(ignoreInput(input)),
+  );
+  handle(IPC.deployHardening.unignoreItem, (_event, input) =>
+    hardening.unignoreItem(unignoreInput(input)),
   );
   handle(IPC.deployHardening.createBackup, (event, input) =>
     backups.create(backupInput(input, event.sender.id)),

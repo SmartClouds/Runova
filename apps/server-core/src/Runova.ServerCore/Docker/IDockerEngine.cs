@@ -156,11 +156,13 @@ internal sealed record EngineContainer(ContainerSummary Summary, IReadOnlyDictio
 /// environment itself. Only the core sees <see cref="Environment"/>; it seeds the redactor and
 /// leaves the process for RevealContainerEnv alone.
 /// </summary>
+/// <param name="Hardening">What the Security checklist judges (T040); null when inspect left out HostConfig or Config.</param>
 /// <param name="Healthcheck">The HEALTHCHECK test as Docker keeps it (["CMD", ...], ["CMD-SHELL", text] or ["NONE"]), null without one.</param>
 internal sealed record EngineInspection(
     ContainerDetails Details,
     IReadOnlyList<KeyValuePair<string, string>> Environment,
-    IReadOnlyList<string>? Healthcheck = null);
+    IReadOnlyList<string>? Healthcheck = null,
+    ContainerHardening? Hardening = null);
 
 internal sealed record BlockIoEntry(string Op, ulong Value);
 

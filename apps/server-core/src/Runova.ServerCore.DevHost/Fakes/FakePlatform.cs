@@ -61,8 +61,9 @@ internal static class FakePlatform
             var engine = new InMemoryDockerEngine(provider.GetRequiredService<TimeProvider>());
             // A private registry (E08) whose images only pull with this sign-in.
             engine.PrivateRegistries[DevHost.DevRegistry] = (DevHost.DevRegistryUser, DevHost.DevRegistryToken);
-            // E09 adds a crash-looping "newsletter" sender for the problems feed and the Deploy AI.
-            return engine.WithCrashLoop();
+            // E09 adds a crash-looping "newsletter" sender for the problems feed and the Deploy AI,
+            // T040 an "ops" agent holding the Docker socket for the Security checklist.
+            return engine.WithCrashLoop().WithRiskyContainer();
         });
         services.AddSingleton<IDockerEngine>(provider => provider.GetRequiredService<InMemoryDockerEngine>());
         services.AddSingleton<IDockerSetup, FakeDockerSetup>();

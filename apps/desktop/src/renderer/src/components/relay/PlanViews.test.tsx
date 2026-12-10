@@ -99,6 +99,16 @@ describe('RelayOverview', () => {
   });
 });
 
+/** Opens one of the app's dropdowns and picks a row. */
+async function pick(
+  user: { click: (element: Element) => Promise<void> },
+  field: string,
+  option: string,
+): Promise<void> {
+  await user.click(screen.getByRole('combobox', { name: field }));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
 describe('RelayTaskList', () => {
   it('sorts and filters the tasks', async () => {
     const { user } = renderWithProviders(
@@ -112,11 +122,33 @@ describe('RelayTaskList', () => {
     expect(ids()).toEqual(['T001', 'T002', 'T003']);
     await user.click(screen.getByRole('button', { name: /Priority/ }));
     expect(ids()).toEqual(['T002', 'T001', 'T003']);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by label' }), 'later');
+    await pick(user, 'Filter by label', 'later');
     expect(ids()).toEqual(['T003']);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by label' }), '');
+    await pick(user, 'Filter by label', 'Any label');
+    expect(ids()).toEqual(['T002', 'T001', 'T003']);
     await user.type(screen.getByRole('textbox', { name: 'Search tasks' }), 'ward');
     expect(ids()).toEqual(['T002']);
+  });
+
+  it('filters by status, priority and milestone, and goes back to all of them', async () => {
+    const { user } = renderWithProviders(
+      <RelayTaskList board={board({ tasks })} pack={pack()} onSelectTask={vi.fn()} />,
+    );
+    const count = () => screen.getByText(/^\d of 3$/).textContent;
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toHaveTextContent(
+      'Any status',
+    );
+    await pick(user, 'Filter by milestone', 'M001 Pilot');
+    expect(count()).toBe('2 of 3');
+    await pick(user, 'Filter by priority', 'P0 Urgent');
+    expect(count()).toBe('1 of 3');
+    await pick(user, 'Filter by status', 'Done');
+    expect(count()).toBe('0 of 3');
+    await pick(user, 'Filter by priority', 'Any priority');
+    expect(count()).toBe('1 of 3');
+    await pick(user, 'Filter by status', 'Any status');
+    await pick(user, 'Filter by milestone', 'Any milestone');
+    expect(count()).toBe('3 of 3');
   });
 });
 
@@ -205,7 +237,7 @@ describe('RelayItemDialog', () => {
       />,
       { bridge: { 'relay.saveItem': async () => 'Q001' } },
     );
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'answered');
+    await pick(user, 'Status', 'answered');
     await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'Ward A.');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -215,6 +247,29 @@ describe('RelayItemDialog', () => {
           id: 'Q001',
           status: 'answered',
           sections: expect.objectContaining({ Answer: 'Ward A.' }),
+        }),
+      ),
+    );
+  });
+});
+
+describe('RelayItemDialog for a risk', () => {
+  it('sets a level, and saves one put back to Not set as empty', async () => {
+    const { user, bridge } = renderWithProviders(
+      <RelayItemDialog open onOpenChange={vi.fn()} projectId="p1" kind="risk" item={null} />,
+      { bridge: { 'relay.saveItem': async () => 'R001' } },
+    );
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Ward has no wifi');
+    expect(screen.getByRole('combobox', { name: 'Impact' })).toHaveTextContent('Not set');
+    await pick(user, 'Impact', 'high');
+    await pick(user, 'Likelihood', 'low');
+    await pick(user, 'Likelihood', 'Not set');
+    await user.click(screen.getByRole('button', { name: 'Add risk' }));
+    await waitFor(() =>
+      expect(bridge.$fn('relay.saveItem')).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({
+          fields: expect.objectContaining({ impact: 'high', likelihood: null }),
         }),
       ),
     );

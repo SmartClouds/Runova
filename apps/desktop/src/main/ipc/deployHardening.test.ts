@@ -25,6 +25,10 @@ function harness(trusted = true) {
     applySsh: vi.fn(async () => ({})),
     confirmSsh: vi.fn(async () => ({})),
     revertSsh: vi.fn(async () => ({})),
+    previewPortFix: vi.fn(async () => ({})),
+    applyPortFix: vi.fn(async () => ({})),
+    ignoreItem: vi.fn(async () => ({})),
+    unignoreItem: vi.fn(async () => undefined),
   };
   const backups = {
     create: vi.fn(async () => ({ saved: false })),
@@ -103,6 +107,62 @@ describe('registerDeployHardeningHandlers', () => {
       call(IPC.deployHardening.confirmSsh, { serverId: 'srv-1', changeId: '../x' }),
     ).rejects.toThrow(/not an SSH change/);
     await expect(call(IPC.deployHardening.checklist, '../etc')).rejects.toThrow();
+  });
+
+  it('checks port fixes: a stack id, a service name and a yes or no on direct use (T040)', async () => {
+    const { call, hardening } = harness();
+    const fix = { serverId: 'srv-1', stackId: ID, service: 'web', acceptDirectUse: true };
+
+    await call(IPC.deployHardening.previewPortFix, { ...fix, acceptDirectUse: undefined });
+    await call(IPC.deployHardening.applyPortFix, fix);
+
+    expect(hardening.previewPortFix).toHaveBeenCalledWith({ ...fix, acceptDirectUse: false });
+    expect(hardening.applyPortFix).toHaveBeenCalledWith(fix);
+    await expect(
+      call(IPC.deployHardening.applyPortFix, { ...fix, stackId: 'site' }),
+    ).rejects.toThrow(/Name the app/);
+    await expect(
+      call(IPC.deployHardening.applyPortFix, { ...fix, service: 'web; rm -rf /' }),
+    ).rejects.toThrow(/service/);
+    await expect(
+      call(IPC.deployHardening.applyPortFix, { ...fix, acceptDirectUse: 'yes' }),
+    ).rejects.toThrow(/directly/);
+    expect(hardening.applyPortFix).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks ignores: a known item id, a subject on one line and a reason (T040)', async () => {
+    const { call, hardening } = harness();
+    const ignore = {
+      serverId: 'srv-1',
+      itemId: 'container-ports',
+      subject: 'shop/web',
+      reason: '  Behind the VPN. ',
+    };
+
+    await call(IPC.deployHardening.ignoreItem, ignore);
+    await call(IPC.deployHardening.unignoreItem, { serverId: 'srv-1', ignoreId: 7 });
+
+    expect(hardening.ignoreItem).toHaveBeenCalledWith({ ...ignore, reason: 'Behind the VPN.' });
+    expect(hardening.unignoreItem).toHaveBeenCalledWith({ serverId: 'srv-1', ignoreId: 7 });
+    await expect(
+      call(IPC.deployHardening.ignoreItem, { ...ignore, reason: '   ' }),
+    ).rejects.toThrow(/why/);
+    await expect(
+      call(IPC.deployHardening.ignoreItem, { ...ignore, reason: 'x'.repeat(201) }),
+    ).rejects.toThrow(/200/);
+    await expect(
+      call(IPC.deployHardening.ignoreItem, { ...ignore, reason: 'two\nlines' }),
+    ).rejects.toThrow(/one line/);
+    await expect(
+      call(IPC.deployHardening.ignoreItem, { ...ignore, itemId: '../x' }),
+    ).rejects.toThrow(/checklist item/);
+    await expect(
+      call(IPC.deployHardening.ignoreItem, { ...ignore, subject: 'a\nb' }),
+    ).rejects.toThrow(/container/);
+    await expect(
+      call(IPC.deployHardening.unignoreItem, { serverId: 'srv-1', ignoreId: 1.5 }),
+    ).rejects.toThrow(/ignored/);
+    expect(hardening.ignoreItem).toHaveBeenCalledTimes(1);
   });
 
   it('checks the backup passphrase before anything happens', async () => {
