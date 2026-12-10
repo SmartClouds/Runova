@@ -1,0 +1,34 @@
+# T041 spike: Coraza (libcoraza, Go) with the OWASP Core Rule Set on top of the nginx -t harness
+# image for Debian 13 (nginx.org stable). Neither libcoraza nor the coraza-nginx connector is
+# packaged by Debian, so both are built here: libcoraza with Go, the connector against the exact
+# nginx.org version in the image. Never shipped.
+ARG BASE=runova-nginx-harness:debian-13
+ARG GO_IMAGE=golang:1.27.5-trixie@sha256:ca6998586c00a2d9337f4ba25f3548ca39a5973b3f15e3d8353ed46fbb330fa2
+
+FROM ${GO_IMAGE} AS go
+
+FROM ${BASE} AS build
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends autoconf automake build-essential ca-certificates curl \
+      libpcre2-dev libssl-dev libtool zlib1g-dev
+COPY --from=go /usr/local/go /usr/local/go
+COPY sources.sh coraza-build.sh /spike/
+RUN sh /spike/coraza-build.sh
+
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive
+COPY crs.sh /spike/crs.sh
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && sh /spike/crs.sh
+COPY --from=build /out/lib/libcoraza.so /usr/local/lib/
+COPY --from=build /out/ngx_http_coraza_module.so /usr/lib/nginx/modules/
+COPY --from=build /out/versions.txt /spike/versions.txt
+COPY coraza.conf /etc/nginx/waf/engine.conf
+COPY entrypoint.sh /spike/entrypoint.sh
+RUN ldconfig \
+ && sh /spike/entrypoint.sh wire \
+ && nginx -v 2>> /spike/versions.txt
+CMD ["sh", "/spike/entrypoint.sh", "run"]

@@ -1,0 +1,48 @@
+# T041 spike: ModSecurity v3 with the OWASP Core Rule Set on top of the nginx -t harness image for
+# Rocky Linux 9 (nginx.org stable). libmodsecurity comes from EPEL 9; the nginx connector is
+# compiled against the exact nginx.org version in the image, since EPEL's nginx-mod-modsecurity is
+# built for the AppStream nginx. The build stage also tries EPEL's module in the nginx.org nginx
+# and keeps what nginx said. Never shipped.
+ARG BASE=runova-nginx-harness:rocky-9
+
+FROM ${BASE} AS build
+ARG CONNECTOR_VERSION=1.0.4
+ARG CONNECTOR_SHA256=6bdc7570911be884c1e43aaf85046137f9fde0cfa0dd4a55b853c81c45a13313
+COPY sources.sh /spike/sources.sh
+RUN dnf -y install epel-release 'dnf-command(config-manager)' \
+ && dnf config-manager --set-enabled crb \
+ && dnf -y --setopt=install_weak_deps=False install gcc make libmodsecurity-devel pcre2-devel openssl-devel zlib-devel cpio \
+ && . /spike/sources.sh \
+ && nginx_source \
+ && fetch "https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/download/v${CONNECTOR_VERSION}/ModSecurity-nginx-v${CONNECTOR_VERSION}.tar.gz" "$CONNECTOR_SHA256" /tmp/connector.tar.gz \
+ && mkdir /tmp/connector && tar -xzf /tmp/connector.tar.gz -C /tmp/connector --strip-components=1 \
+ && cd /tmp/nginx \
+ && ./configure --with-compat --add-dynamic-module=/tmp/connector \
+ && make modules \
+ && mkdir -p /out && cp objs/ngx_http_modsecurity_module.so /out/
+# EPEL's own module, unpacked by hand: dnf would pull AppStream's nginx for its nginx(abi) need.
+RUN mkdir -p /out/distro /tmp/rpm && cd /tmp/rpm \
+ && dnf -y download nginx-mod-modsecurity \
+ && (rpm -qp --requires nginx-mod-modsecurity-*.rpm > /out/distro/package.txt; rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE}\n' nginx-mod-modsecurity-*.rpm >> /out/distro/package.txt) \
+ && rpm2cpio nginx-mod-modsecurity-*.rpm | cpio -idm \
+ && so="$(find /tmp/rpm -name 'ngx_http_modsecurity_module.so' | head -1)" \
+ && echo "load_module $so;" > /tmp/distro-main.conf \
+ && sed -i '1i include /tmp/distro-main.conf;' /etc/nginx/nginx.conf \
+ && (nginx -t > /out/distro/nginx-t.txt 2>&1; echo "exit $?" >> /out/distro/nginx-t.txt) \
+ && cat /out/distro/nginx-t.txt
+
+FROM ${BASE}
+COPY crs.sh /spike/crs.sh
+RUN dnf -y install epel-release \
+ && dnf -y --setopt=install_weak_deps=False install libmodsecurity \
+ && dnf clean all \
+ && sh /spike/crs.sh \
+ && rpm -q --qf 'libmodsecurity %{VERSION}-%{RELEASE}\n' libmodsecurity > /spike/versions.txt
+COPY --from=build /out/ngx_http_modsecurity_module.so /usr/lib64/nginx/modules/
+COPY --from=build /out/distro /spike/distro-module
+COPY modsecurity.conf /etc/nginx/waf/engine.conf
+COPY entrypoint.sh /spike/entrypoint.sh
+RUN sh /spike/entrypoint.sh wire \
+ && nginx -v 2>> /spike/versions.txt \
+ && echo 'ModSecurity-nginx 1.0.4' >> /spike/versions.txt
+CMD ["sh", "/spike/entrypoint.sh", "run"]

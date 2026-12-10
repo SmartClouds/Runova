@@ -1,0 +1,798 @@
+{
+  "image": "rocky-9-coraza",
+  "engine": "coraza",
+  "versions": "libcoraza 1.8.1 (coraza v3.8.1, Go 1.27.5)\ncoraza-nginx 0.23.0\nnginx version: nginx/1.30.9\nCRS 4.31.0",
+  "scenarios": {
+    "none": {
+      "nginxTestSeconds": 0.174,
+      "firstAnswerSeconds": 0.403,
+      "memoryIdle": {
+        "nginxPssMiB": 5.5,
+        "nginxRssMiB": 8.5,
+        "containerMemory": "10.95MiB"
+      },
+      "load": {
+        "get-c1": {
+          "rps": 3270.5,
+          "p50ms": 0.267,
+          "p95ms": 0.438,
+          "p99ms": 1.022,
+          "statuses": {
+            "200": 32709
+          }
+        },
+        "get-c16": {
+          "rps": 14515.1,
+          "p50ms": 0.969,
+          "p95ms": 1.733,
+          "p99ms": 2.48,
+          "statuses": {
+            "200": 145166
+          }
+        },
+        "query-c1": {
+          "rps": 3840.6,
+          "p50ms": 0.232,
+          "p95ms": 0.372,
+          "p99ms": 0.599,
+          "statuses": {
+            "200": 38413
+          }
+        },
+        "query-c16": {
+          "rps": 13369.4,
+          "p50ms": 0.955,
+          "p95ms": 2.065,
+          "p99ms": 3.754,
+          "statuses": {
+            "200": 133736
+          }
+        },
+        "post1k-c1": {
+          "rps": 1599.1,
+          "p50ms": 0.548,
+          "p95ms": 0.94,
+          "p99ms": 1.938,
+          "statuses": {
+            "200": 15992
+          }
+        },
+        "post1k-c16": {
+          "rps": 8458.9,
+          "p50ms": 1.612,
+          "p95ms": 3.658,
+          "p99ms": 6.994,
+          "statuses": {
+            "200": 84595
+          }
+        },
+        "post16k-c1": {
+          "rps": 769.4,
+          "p50ms": 1.138,
+          "p95ms": 2.126,
+          "p99ms": 4.97,
+          "statuses": {
+            "200": 7695
+          }
+        },
+        "post16k-c16": {
+          "rps": 2737.4,
+          "p50ms": 5.159,
+          "p95ms": 10.452,
+          "p99ms": 15.354,
+          "statuses": {
+            "200": 27370
+          }
+        }
+      },
+      "memoryAfterLoad": {
+        "nginxPssMiB": 5.7,
+        "nginxRssMiB": 8.7,
+        "containerMemory": "11MiB"
+      }
+    },
+    "detect-pl1": {
+      "nginxTestSeconds": 0.201,
+      "firstAnswerSeconds": 0.458,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 200,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "942100",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 05:58:02\",\"unix_timestamp\":1796882282735888630,\"id\":\"site1-c3198493d1e687d26fd58df5b1e3283e\",\"client_ip\":\"127.0.0.1\",\"client_port\":56862,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"DetectionOnly\",\"stopwatch\":\"1796882282735888630 2997834; combined=2389756, p1=727232, p2=1316936, p3=111629, p4=174147, p5=59812\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":false},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9926\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-c3198493d1e687d26fd58df5b1e3283e\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Inbound Anomaly Score Exceeded (Total Score: 5) [file \\\"/etc/nginx/waf/crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf\\\"] [line \\\"12749\\\"] [id \\\"949110\\\"] [rev \\\"\\\"] [msg \\\"Inbound Anomaly Score Exceeded (Total Score: 5)\\\"] [data \\\"\\\"] [severity \\\"unknown\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"anomaly-evaluation\\\"] [tag \\\"OWASP_CRS\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-c3198493d1e687d26fd58df5b1e3283e\\\"]\",\"data\":null}]}",
+        "ok": true
+      },
+      "benign": {
+        "requests": 15,
+        "flagged": 1,
+        "rules": {
+          "editor post with html": [
+            "941160"
+          ]
+        }
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 59.0,
+        "nginxRssMiB": 61.9,
+        "containerMemory": "47.69MiB"
+      },
+      "load": {
+        "get-c1": {
+          "rps": 188.3,
+          "p50ms": 2.648,
+          "p95ms": 12.844,
+          "p99ms": 21.823,
+          "statuses": {
+            "200": 1882
+          }
+        },
+        "get-c16": {
+          "rps": 231.0,
+          "p50ms": 63.932,
+          "p95ms": 107.182,
+          "p99ms": 119.314,
+          "statuses": {
+            "200": 2298
+          }
+        },
+        "query-c1": {
+          "rps": 121.4,
+          "p50ms": 4.838,
+          "p95ms": 17.27,
+          "p99ms": 31.334,
+          "statuses": {
+            "200": 1213
+          }
+        },
+        "query-c16": {
+          "rps": 149.9,
+          "p50ms": 103.74,
+          "p95ms": 144.99,
+          "p99ms": 208.01,
+          "statuses": {
+            "200": 1485
+          }
+        },
+        "post1k-c1": {
+          "rps": 25.8,
+          "p50ms": 34.598,
+          "p95ms": 58.862,
+          "p99ms": 71.859,
+          "statuses": {
+            "200": 257
+          }
+        },
+        "post1k-c16": {
+          "rps": 33.4,
+          "p50ms": 478.376,
+          "p95ms": 608.597,
+          "p99ms": 1063.96,
+          "statuses": {
+            "200": 318
+          }
+        },
+        "post16k-c1": {
+          "rps": 2.1,
+          "p50ms": 473.892,
+          "p95ms": 682.816,
+          "p99ms": 682.816,
+          "statuses": {
+            "200": 20
+          }
+        },
+        "post16k-c16": {
+          "rps": 3.1,
+          "p50ms": 2938.996,
+          "p95ms": 7361.217,
+          "p99ms": 7361.217,
+          "statuses": {
+            "200": 15
+          }
+        }
+      },
+      "memoryAfterLoad": {
+        "nginxPssMiB": 76.3,
+        "nginxRssMiB": 79.1,
+        "containerMemory": "64.51MiB"
+      }
+    },
+    "detect-pl2": {
+      "nginxTestSeconds": 2.022,
+      "firstAnswerSeconds": 1.242,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 200,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "932240",
+          "942100",
+          "942130",
+          "942180",
+          "942330",
+          "942370",
+          "942390",
+          "942520",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:01:46\",\"unix_timestamp\":1796882506009418065,\"id\":\"site1-5981ef430c2d041f71fb0ae2ae98ef76\",\"client_ip\":\"127.0.0.1\",\"client_port\":45586,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"DetectionOnly\",\"stopwatch\":\"1796882506009418065 4694041; combined=4015008, p1=974505, p2=2499771, p3=187812, p4=274965, p5=77955\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":false},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Remote Command Execution: Unix Command Injection evasion attempt detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-932-APPLICATION-ATTACK-RCE.conf\\\"] [line \\\"6394\\\"] [id \\\"932240\\\"] [rev \\\"\\\"] [msg \\\"Remote Command Execution: Unix Command Injection evasion attempt detected\\\"] [data \\\"Matched Data: 1'='1 found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-shell\\\"] [tag \\\"platform-unix\\\"] [tag \\\"attack-rce\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-RCE\\\"] [tag \\\"capec/1000/152/248/88\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5981ef430c2d041f71fb0ae2ae98ef76\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9926\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5981ef430c2d041f71fb0ae2ae98ef76\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack: SQL Boolean-based attack detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10578\\\"] [id \\\"942130\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack: SQL Boolean-based attack detected\\\"] [data \\\"Matched Data:  '1'='1 found within ARGS:id: 1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5981ef430c2d041f71fb0ae2ae98ef76\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Detects basic SQL authentication bypass attempts 1/3 [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10694\\\"] [id \\\"942180\\\"] [rev \\\"\\\"] [msg \\\"Detects basic SQL authentication bypass attempts 1/3\\\"] [data \\\"Matched Data: '=' found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5981",
+        "ok": true
+      },
+      "benign": {
+        "requests": 15,
+        "flagged": 8,
+        "rules": {
+          "name with apostrophe": [
+            "932240"
+          ],
+          "select from in a search": [
+            "942260"
+          ],
+          "one or two": [
+            "942390"
+          ],
+          "comment with bold": [
+            "941320",
+            "942131"
+          ],
+          "comment with a link": [
+            "931130",
+            "941150",
+            "941320",
+            "942131",
+            "942520"
+          ],
+          "editor post with html": [
+            "931130",
+            "941150",
+            "941160",
+            "941320",
+            "941340",
+            "942131",
+            "942430",
+            "942520"
+          ],
+          "code sample in a post": [
+            "942180",
+            "942200",
+            "942260",
+            "942330",
+            "942480"
+          ],
+          "json report": [
+            "942440"
+          ]
+        }
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 62.5,
+        "nginxRssMiB": 65.6,
+        "containerMemory": "51.3MiB"
+      },
+      "load": {},
+      "memoryAfterLoad": {
+        "nginxPssMiB": 62.4,
+        "nginxRssMiB": 65.6,
+        "containerMemory": "50.37MiB"
+      }
+    },
+    "block-pl1": {
+      "nginxTestSeconds": 0.183,
+      "firstAnswerSeconds": 0.415,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 403,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "942100",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:02:15\",\"unix_timestamp\":1796882535965933099,\"id\":\"site1-ebd0328baed75b1e33894f253a6f40e2\",\"client_ip\":\"127.0.0.1\",\"client_port\":57424,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"On\",\"stopwatch\":\"1796882535965933099 1784491; combined=1613402, p1=517049, p2=1055928, p3=0, p4=0, p5=40425\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":true},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9926\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-ebd0328baed75b1e33894f253a6f40e2\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Access denied (phase 2). Inbound Anomaly Score Exceeded (Total Score: 5) [file \\\"/etc/nginx/waf/crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf\\\"] [line \\\"12749\\\"] [id \\\"949110\\\"] [rev \\\"\\\"] [msg \\\"Inbound Anomaly Score Exceeded (Total Score: 5)\\\"] [data \\\"\\\"] [severity \\\"unknown\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"anomaly-evaluation\\\"] [tag \\\"OWASP_CRS\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-ebd0328baed75b1e33894f253a6f40e2\\\"]\",\"data\":null}]}",
+        "ok": true
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 62.0,
+        "nginxRssMiB": 65.2,
+        "containerMemory": "49.55MiB"
+      },
+      "load": {
+        "get-c1": {
+          "rps": 849.6,
+          "p50ms": 0.991,
+          "p95ms": 2.198,
+          "p99ms": 3.099,
+          "statuses": {
+            "200": 8496
+          }
+        },
+        "get-c16": {
+          "rps": 1077.7,
+          "p50ms": 12.222,
+          "p95ms": 28.473,
+          "p99ms": 44.292,
+          "statuses": {
+            "200": 10763
+          }
+        },
+        "query-c1": {
+          "rps": 508.3,
+          "p50ms": 1.748,
+          "p95ms": 3.365,
+          "p99ms": 5.084,
+          "statuses": {
+            "200": 5083
+          }
+        },
+        "query-c16": {
+          "rps": 387.4,
+          "p50ms": 31.714,
+          "p95ms": 86.814,
+          "p99ms": 108.411,
+          "statuses": {
+            "200": 3859
+          }
+        },
+        "post1k-c1": {
+          "rps": 59.8,
+          "p50ms": 14.243,
+          "p95ms": 32.28,
+          "p99ms": 50.74,
+          "statuses": {
+            "200": 597
+          }
+        },
+        "post1k-c16": {
+          "rps": 84.0,
+          "p50ms": 175.85,
+          "p95ms": 277.866,
+          "p99ms": 371.398,
+          "statuses": {
+            "200": 824
+          }
+        },
+        "post16k-c1": {
+          "rps": 3.9,
+          "p50ms": 258.589,
+          "p95ms": 393.316,
+          "p99ms": 470.64,
+          "statuses": {
+            "200": 38
+          }
+        },
+        "post16k-c16": {
+          "rps": 5.1,
+          "p50ms": 2873.207,
+          "p95ms": 9928.831,
+          "p99ms": 9929.547,
+          "statuses": {
+            "200": 35
+          }
+        }
+      },
+      "memoryAfterLoad": {
+        "nginxPssMiB": 77.2,
+        "nginxRssMiB": 80.4,
+        "containerMemory": "63.97MiB"
+      }
+    },
+    "block-pl2": {
+      "nginxTestSeconds": 0.198,
+      "firstAnswerSeconds": 0.429,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 403,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "932240",
+          "942100",
+          "942130",
+          "942180",
+          "942330",
+          "942370",
+          "942390",
+          "942520",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:03:51\",\"unix_timestamp\":1796882631485026060,\"id\":\"site1-1eea79338cf916ec7d462eb9cf5779f9\",\"client_ip\":\"127.0.0.1\",\"client_port\":48388,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"On\",\"stopwatch\":\"1796882631485026060 3410227; combined=3143746, p1=937445, p2=2121793, p3=0, p4=0, p5=84508\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":true},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Remote Command Execution: Unix Command Injection evasion attempt detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-932-APPLICATION-ATTACK-RCE.conf\\\"] [line \\\"6394\\\"] [id \\\"932240\\\"] [rev \\\"\\\"] [msg \\\"Remote Command Execution: Unix Command Injection evasion attempt detected\\\"] [data \\\"Matched Data: 1'='1 found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-shell\\\"] [tag \\\"platform-unix\\\"] [tag \\\"attack-rce\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-RCE\\\"] [tag \\\"capec/1000/152/248/88\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-1eea79338cf916ec7d462eb9cf5779f9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9926\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-1eea79338cf916ec7d462eb9cf5779f9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack: SQL Boolean-based attack detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10578\\\"] [id \\\"942130\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack: SQL Boolean-based attack detected\\\"] [data \\\"Matched Data:  '1'='1 found within ARGS:id: 1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-1eea79338cf916ec7d462eb9cf5779f9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Detects basic SQL authentication bypass attempts 1/3 [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10694\\\"] [id \\\"942180\\\"] [rev \\\"\\\"] [msg \\\"Detects basic SQL authentication bypass attempts 1/3\\\"] [data \\\"Matched Data: '=' found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-1eea79338cf916ec7d462eb9cf",
+        "ok": true
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 61.1,
+        "nginxRssMiB": 64.2,
+        "containerMemory": "47.71MiB"
+      },
+      "load": {
+        "get-c1": {
+          "rps": 500.6,
+          "p50ms": 1.652,
+          "p95ms": 3.612,
+          "p99ms": 8.311,
+          "statuses": {
+            "200": 5006
+          }
+        },
+        "get-c16": {
+          "rps": 436.0,
+          "p50ms": 31.896,
+          "p95ms": 69.274,
+          "p99ms": 90.539,
+          "statuses": {
+            "200": 4346
+          }
+        },
+        "query-c1": {
+          "rps": 195.9,
+          "p50ms": 4.392,
+          "p95ms": 11.551,
+          "p99ms": 16.057,
+          "statuses": {
+            "403": 1958
+          }
+        },
+        "query-c16": {
+          "rps": 245.6,
+          "p50ms": 61.569,
+          "p95ms": 112.705,
+          "p99ms": 150.449,
+          "statuses": {
+            "403": 2440
+          }
+        },
+        "post1k-c1": {
+          "rps": 43.8,
+          "p50ms": 19.098,
+          "p95ms": 41.689,
+          "p99ms": 59.976,
+          "statuses": {
+            "200": 437
+          }
+        },
+        "post1k-c16": {
+          "rps": 33.0,
+          "p50ms": 470.556,
+          "p95ms": 801.764,
+          "p99ms": 870.45,
+          "statuses": {
+            "200": 314
+          }
+        },
+        "post16k-c1": {
+          "rps": 3.0,
+          "p50ms": 326.948,
+          "p95ms": 501.162,
+          "p99ms": 552.525,
+          "statuses": {
+            "200": 29
+          }
+        },
+        "post16k-c16": {
+          "rps": 3.4,
+          "p50ms": 3087.448,
+          "p95ms": 6703.163,
+          "p99ms": 6703.163,
+          "statuses": {
+            "200": 18
+          }
+        }
+      },
+      "memoryAfterLoad": {
+        "nginxPssMiB": 76.4,
+        "nginxRssMiB": 79.3,
+        "containerMemory": "67.58MiB"
+      }
+    },
+    "shared-detect-pl2": {
+      "nginxTestSeconds": 0.21,
+      "firstAnswerSeconds": 0.475,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 200,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "932240",
+          "942100",
+          "942130",
+          "942180",
+          "942330",
+          "942370",
+          "942390",
+          "942520",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:05:29\",\"unix_timestamp\":1796882729996777456,\"id\":\"site1-8f9edeba3802dc1618424ef46e3cfff9\",\"client_ip\":\"127.0.0.1\",\"client_port\":32924,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"DetectionOnly\",\"stopwatch\":\"1796882729996777456 2839647; combined=2382351, p1=440104, p2=1543430, p3=134011, p4=186179, p5=78627\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":false},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Remote Command Execution: Unix Command Injection evasion attempt detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-932-APPLICATION-ATTACK-RCE.conf\\\"] [line \\\"6387\\\"] [id \\\"932240\\\"] [rev \\\"\\\"] [msg \\\"Remote Command Execution: Unix Command Injection evasion attempt detected\\\"] [data \\\"Matched Data: 1'='1 found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-shell\\\"] [tag \\\"platform-unix\\\"] [tag \\\"attack-rce\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-RCE\\\"] [tag \\\"capec/1000/152/248/88\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-8f9edeba3802dc1618424ef46e3cfff9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9919\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-8f9edeba3802dc1618424ef46e3cfff9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack: SQL Boolean-based attack detected [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10571\\\"] [id \\\"942130\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack: SQL Boolean-based attack detected\\\"] [data \\\"Matched Data:  '1'='1 found within ARGS:id: 1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-8f9edeba3802dc1618424ef46e3cfff9\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. Detects basic SQL authentication bypass attempts 1/3 [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"10687\\\"] [id \\\"942180\\\"] [rev \\\"\\\"] [msg \\\"Detects basic SQL authentication bypass attempts 1/3\\\"] [data \\\"Matched Data: '=' found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/2\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-8f9e",
+        "ok": true
+      },
+      "benign": {
+        "requests": 15,
+        "flagged": 8,
+        "rules": {
+          "name with apostrophe": [
+            "932240"
+          ],
+          "select from in a search": [
+            "942260"
+          ],
+          "one or two": [
+            "942390"
+          ],
+          "comment with bold": [
+            "941320",
+            "942131"
+          ],
+          "comment with a link": [
+            "931130",
+            "941150",
+            "941320",
+            "942131",
+            "942520"
+          ],
+          "editor post with html": [
+            "931130",
+            "941150",
+            "941160",
+            "941320",
+            "941340",
+            "942131",
+            "942430",
+            "942520"
+          ],
+          "code sample in a post": [
+            "942180",
+            "942200",
+            "942260",
+            "942330",
+            "942480"
+          ],
+          "json report": [
+            "942440"
+          ]
+        }
+      },
+      "hostileAudit": {
+        "found": true,
+        "validUtf8": true,
+        "json": "parses",
+        "userAgentAsWritten": "\"},{\"ruleId\":\"1\"} \\ufffd\\ufffd \u0001\u001b[31m \\ufffd(",
+        "xEvilAsWritten": "a\\\\b\"c\u007f"
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 59.4,
+        "nginxRssMiB": 62.3,
+        "containerMemory": "63.27MiB"
+      },
+      "load": {},
+      "memoryAfterLoad": {
+        "nginxPssMiB": 59.4,
+        "nginxRssMiB": 62.3,
+        "containerMemory": "63.38MiB"
+      }
+    },
+    "shared-block-pl1": {
+      "nginxTestSeconds": 0.22,
+      "firstAnswerSeconds": 0.647,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 403,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "942100",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:06:06\",\"unix_timestamp\":1796882766613017567,\"id\":\"site1-a672e72882e715924cb4a6be2e3c47fe\",\"client_ip\":\"127.0.0.1\",\"client_port\":50190,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"On\",\"stopwatch\":\"1796882766613017567 1832783; combined=1550854, p1=402554, p2=1069152, p3=0, p4=0, p5=79148\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":true},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9919\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-a672e72882e715924cb4a6be2e3c47fe\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Access denied (phase 2). Inbound Anomaly Score Exceeded (Total Score: 5) [file \\\"/etc/nginx/waf/crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf\\\"] [line \\\"12742\\\"] [id \\\"949110\\\"] [rev \\\"\\\"] [msg \\\"Inbound Anomaly Score Exceeded (Total Score: 5)\\\"] [data \\\"\\\"] [severity \\\"unknown\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"anomaly-evaluation\\\"] [tag \\\"OWASP_CRS\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-a672e72882e715924cb4a6be2e3c47fe\\\"]\",\"data\":null}]}",
+        "ok": true
+      },
+      "memoryIdle": {
+        "nginxPssMiB": 64.4,
+        "nginxRssMiB": 67.5,
+        "containerMemory": "53.29MiB"
+      },
+      "load": {
+        "get-c1": {
+          "rps": 308.6,
+          "p50ms": 2.36,
+          "p95ms": 9.145,
+          "p99ms": 15.058,
+          "statuses": {
+            "200": 3085
+          }
+        },
+        "get-c16": {
+          "rps": 635.9,
+          "p50ms": 19.928,
+          "p95ms": 55.202,
+          "p99ms": 69.872,
+          "statuses": {
+            "200": 6345
+          }
+        },
+        "query-c1": {
+          "rps": 342.1,
+          "p50ms": 2.102,
+          "p95ms": 7.29,
+          "p99ms": 14.213,
+          "statuses": {
+            "200": 3421
+          }
+        },
+        "query-c16": {
+          "rps": 285.6,
+          "p50ms": 53.676,
+          "p95ms": 110.535,
+          "p99ms": 139.693,
+          "statuses": {
+            "200": 2845
+          }
+        },
+        "post1k-c1": {
+          "rps": 75.9,
+          "p50ms": 11.0,
+          "p95ms": 23.934,
+          "p99ms": 33.486,
+          "statuses": {
+            "200": 758
+          }
+        },
+        "post1k-c16": {
+          "rps": 74.4,
+          "p50ms": 192.132,
+          "p95ms": 360.592,
+          "p99ms": 386.542,
+          "statuses": {
+            "200": 728
+          }
+        },
+        "post16k-c1": {
+          "rps": 4.1,
+          "p50ms": 247.264,
+          "p95ms": 366.936,
+          "p99ms": 386.583,
+          "statuses": {
+            "200": 40
+          }
+        },
+        "post16k-c16": {
+          "rps": 6.3,
+          "p50ms": 2223.949,
+          "p95ms": 7621.191,
+          "p99ms": 9567.982,
+          "statuses": {
+            "200": 47
+          }
+        }
+      },
+      "memoryAfterLoad": {
+        "nginxPssMiB": 76.9,
+        "nginxRssMiB": 80.0,
+        "containerMemory": "66.34MiB"
+      }
+    },
+    "shared-plain-site-next-to-waf": {
+      "nginxTestSeconds": 0.229,
+      "firstAnswerSeconds": 0.41,
+      "behaviour": {
+        "plain": 200,
+        "sqli": 403,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "942100",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:07:44\",\"unix_timestamp\":1796882864857867874,\"id\":\"site1-5e58b9e703546de75a4d7a1a2798845e\",\"client_ip\":\"127.0.0.1\",\"client_port\":60130,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site1.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"On\",\"stopwatch\":\"1796882864857867874 1993814; combined=1765908, p1=623868, p2=1088309, p3=0, p4=0, p5=53731\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":true},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9919\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5e58b9e703546de75a4d7a1a2798845e\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Access denied (phase 2). Inbound Anomaly Score Exceeded (Total Score: 5) [file \\\"/etc/nginx/waf/crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf\\\"] [line \\\"12742\\\"] [id \\\"949110\\\"] [rev \\\"\\\"] [msg \\\"Inbound Anomaly Score Exceeded (Total Score: 5)\\\"] [data \\\"\\\"] [severity \\\"unknown\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"anomaly-evaluation\\\"] [tag \\\"OWASP_CRS\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site1-5e58b9e703546de75a4d7a1a2798845e\\\"]\",\"data\":null}]}",
+        "ok": true
+      },
+      "plainSiteSqli": 200,
+      "memoryIdle": {
+        "nginxPssMiB": 64.1,
+        "nginxRssMiB": 67.0,
+        "containerMemory": "55.86MiB"
+      },
+      "load": {
+        "get-c16": {
+          "rps": 8481.8,
+          "p50ms": 1.464,
+          "p95ms": 4.03,
+          "p99ms": 12.304,
+          "statuses": {
+            "200": 84820
+          }
+        },
+        "query-c16": {
+          "rps": 4975.0,
+          "p50ms": 1.721,
+          "p95ms": 12.253,
+          "p99ms": 26.843,
+          "statuses": {
+            "200": 49828
+          }
+        },
+        "post1k-c16": {
+          "rps": 8333.6,
+          "p50ms": 1.66,
+          "p95ms": 3.575,
+          "p99ms": 7.133,
+          "statuses": {
+            "200": 83369
+          }
+        },
+        "post16k-c16": {
+          "rps": 2824.3,
+          "p50ms": 4.957,
+          "p95ms": 10.553,
+          "p99ms": 17.795,
+          "statuses": {
+            "200": 28233
+          }
+        }
+      }
+    },
+    "block-pl1-10-sites": {
+      "nginxTestSeconds": 0.191,
+      "firstAnswerSeconds": 1.375,
+      "memoryIdle": {
+        "nginxPssMiB": 91.1,
+        "nginxRssMiB": 94.4,
+        "containerMemory": "80.99MiB"
+      }
+    },
+    "shared-block-pl1-10-sites": {
+      "nginxTestSeconds": 0.223,
+      "firstAnswerSeconds": 1.07,
+      "memoryIdle": {
+        "nginxPssMiB": 89.7,
+        "nginxRssMiB": 92.9,
+        "containerMemory": "76.58MiB"
+      },
+      "behaviour": {
+        "plain": 200,
+        "sqli": 403,
+        "sqliOnExcludedRules": 200,
+        "sqliOnExcludedPath": 200,
+        "auditEntries": 1,
+        "auditRuleIds": [
+          "942100",
+          "949110"
+        ],
+        "auditSample": "{\"transaction\":{\"timestamp\":\"2026/12/10 06:08:50\",\"unix_timestamp\":1796882930863517658,\"id\":\"site7-88b91318d7dd8d11a60e71955e9e35c0\",\"client_ip\":\"127.0.0.1\",\"client_port\":37388,\"host_ip\":\"127.0.0.1\",\"host_port\":80,\"server_id\":\"\",\"request\":{\"method\":\"GET\",\"protocol\":\"HTTP/1.1\",\"uri\":\"/?id=1%27%20OR%20%271%27=%271\",\"http_version\":\"\",\"headers\":{\"accept\":[\"*/*\"],\"host\":[\"site7.test\"],\"user-agent\":[\"curl/7.76.1\"]},\"body\":\"\",\"files\":null,\"args\":{},\"length\":0},\"producer\":{\"connector\":\"\",\"version\":\"\",\"server\":\"\",\"rule_engine\":\"On\",\"stopwatch\":\"1796882930863517658 1673114; combined=1509156, p1=516247, p2=938197, p3=0, p4=0, p5=54712\",\"rulesets\":[\"OWASP_CRS/4.31.0\"]},\"highest_severity\":\"\",\"is_interrupted\":true},\"messages\":[{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Warning. SQL Injection Attack Detected via libinjection [file \\\"/etc/nginx/waf/crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf\\\"] [line \\\"9919\\\"] [id \\\"942100\\\"] [rev \\\"\\\"] [msg \\\"SQL Injection Attack Detected via libinjection\\\"] [data \\\"Matched Data: s\\u0026sos found within ARGS:id: 1' OR '1'='1\\\"] [severity \\\"critical\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"application-multi\\\"] [tag \\\"language-multi\\\"] [tag \\\"platform-multi\\\"] [tag \\\"attack-sqli\\\"] [tag \\\"paranoia-level/1\\\"] [tag \\\"OWASP_CRS\\\"] [tag \\\"OWASP_CRS/ATTACK-SQLI\\\"] [tag \\\"capec/1000/152/248/66\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site7-88b91318d7dd8d11a60e71955e9e35c0\\\"]\",\"data\":null},{\"actionset\":\"\",\"message\":\"\",\"error_message\":\"[client \\\"127.0.0.1\\\"] Coraza: Access denied (phase 2). Inbound Anomaly Score Exceeded (Total Score: 5) [file \\\"/etc/nginx/waf/crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf\\\"] [line \\\"12742\\\"] [id \\\"949110\\\"] [rev \\\"\\\"] [msg \\\"Inbound Anomaly Score Exceeded (Total Score: 5)\\\"] [data \\\"\\\"] [severity \\\"unknown\\\"] [ver \\\"OWASP_CRS/4.31.0\\\"] [maturity \\\"0\\\"] [accuracy \\\"0\\\"] [tag \\\"anomaly-evaluation\\\"] [tag \\\"OWASP_CRS\\\"] [hostname \\\"127.0.0.1\\\"] [uri \\\"/?id=1%27%20OR%20%271%27=%271\\\"] [unique_id \\\"site7-88b91318d7dd8d11a60e71955e9e35c0\\\"]\",\"data\":null}]}",
+        "ok": true
+      }
+    },
+    "block-pl1-2-workers": {
+      "nginxTestSeconds": 0.208,
+      "firstAnswerSeconds": 0.704,
+      "memoryIdle": {
+        "nginxPssMiB": 103.3,
+        "nginxRssMiB": 121.6,
+        "containerMemory": "90.43MiB"
+      }
+    }
+  },
+  "brokenRules": {
+    "nginxTestExit": 0,
+    "nginxTestSays": [
+      "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful"
+    ],
+    "answer": "000",
+    "errorLog": [
+      "54#54: coraza: failed to create WAF: invalid WAF config from file: failed to parse string: failed to compile the directive \"secrule\": error parsing regexp: missing closing ): `(?sm)(unbalanced`",
+      "54#54: coraza: failed to build loc WAF in worker",
+      "53#53: worker process 54 exited with fatal code 2 and cannot be respawned"
+    ]
+  }
+}

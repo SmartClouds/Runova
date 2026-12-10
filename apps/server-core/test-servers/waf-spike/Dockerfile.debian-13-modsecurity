@@ -1,0 +1,51 @@
+# T041 spike: ModSecurity v3 with the OWASP Core Rule Set on top of the nginx -t harness image for
+# Debian 13 (nginx.org stable, wired the way the core installs it). libmodsecurity comes from
+# Debian; the nginx connector is compiled against the exact nginx.org version in the image, since
+# Debian's own libnginx-mod-http-modsecurity is built for Debian's nginx. The build stage also
+# tries Debian's module in the nginx.org nginx and keeps what nginx said. Never shipped.
+ARG BASE=runova-nginx-harness:debian-13
+
+FROM ${BASE} AS build
+ENV DEBIAN_FRONTEND=noninteractive
+ARG CONNECTOR_VERSION=1.0.4
+ARG CONNECTOR_SHA256=6bdc7570911be884c1e43aaf85046137f9fde0cfa0dd4a55b853c81c45a13313
+COPY sources.sh /spike/sources.sh
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential ca-certificates curl \
+      libmodsecurity-dev libpcre2-dev libssl-dev zlib1g-dev \
+ && . /spike/sources.sh \
+ && nginx_source \
+ && fetch "https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/download/v${CONNECTOR_VERSION}/ModSecurity-nginx-v${CONNECTOR_VERSION}.tar.gz" "$CONNECTOR_SHA256" /tmp/connector.tar.gz \
+ && mkdir /tmp/connector && tar -xzf /tmp/connector.tar.gz -C /tmp/connector --strip-components=1 \
+ && cd /tmp/nginx \
+ && ./configure --with-compat --add-dynamic-module=/tmp/connector \
+ && make modules \
+ && mkdir -p /out && cp objs/ngx_http_modsecurity_module.so /out/
+# Debian's own module, unpacked by hand: apt cannot install it next to nginx.org's nginx, since it
+# needs the virtual package nginx-abi-1.26.3-1 that only Debian's nginx provides.
+RUN mkdir -p /out/distro /tmp/deb && cd /tmp/deb \
+ && apt-get download libnginx-mod-http-modsecurity libnginx-mod-http-ndk \
+ && for p in *.deb; do dpkg-deb -x "$p" /tmp/deb/root; done \
+ && (apt-cache show libnginx-mod-http-modsecurity | grep -E '^(Version|Depends):' > /out/distro/package.txt) \
+ && mods=/tmp/deb/root/usr/lib/nginx/modules \
+ && printf 'load_module %s/ndk_http_module.so;\nload_module %s/ngx_http_modsecurity_module.so;\n' "$mods" "$mods" > /tmp/distro-main.conf \
+ && sed -i '1i include /tmp/distro-main.conf;' /etc/nginx/nginx.conf \
+ && (nginx -t > /out/distro/nginx-t.txt 2>&1; echo "exit $?" >> /out/distro/nginx-t.txt) \
+ && cat /out/distro/nginx-t.txt
+
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive
+COPY crs.sh /spike/crs.sh
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libmodsecurity3t64 curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && sh /spike/crs.sh \
+ && dpkg-query -W -f='libmodsecurity3t64 ${Version}\n' libmodsecurity3t64 > /spike/versions.txt
+COPY --from=build /out/ngx_http_modsecurity_module.so /usr/lib/nginx/modules/
+COPY --from=build /out/distro /spike/distro-module
+COPY modsecurity.conf /etc/nginx/waf/engine.conf
+COPY entrypoint.sh /spike/entrypoint.sh
+RUN sh /spike/entrypoint.sh wire \
+ && nginx -v 2>> /spike/versions.txt \
+ && echo 'ModSecurity-nginx 1.0.4' >> /spike/versions.txt
+CMD ["sh", "/spike/entrypoint.sh", "run"]

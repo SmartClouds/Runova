@@ -1,0 +1,29 @@
+# T041 spike: Coraza (libcoraza, Go) with the OWASP Core Rule Set on top of the nginx -t harness
+# image for Rocky Linux 9 (nginx.org stable). Neither libcoraza nor the coraza-nginx connector is
+# packaged by Rocky or EPEL, so both are built here, on Rocky itself so libcoraza links against
+# Rocky's glibc. Never shipped.
+ARG BASE=runova-nginx-harness:rocky-9
+ARG GO_IMAGE=golang:1.27.5-trixie@sha256:ca6998586c00a2d9337f4ba25f3548ca39a5973b3f15e3d8353ed46fbb330fa2
+
+FROM ${GO_IMAGE} AS go
+
+FROM ${BASE} AS build
+RUN dnf -y --setopt=install_weak_deps=False install autoconf automake gcc libtool make \
+      pcre2-devel openssl-devel zlib-devel
+COPY --from=go /usr/local/go /usr/local/go
+COPY sources.sh coraza-build.sh /spike/
+RUN sh /spike/coraza-build.sh
+
+FROM ${BASE}
+COPY crs.sh /spike/crs.sh
+RUN sh /spike/crs.sh
+COPY --from=build /out/lib/libcoraza.so /usr/local/lib/
+COPY --from=build /out/ngx_http_coraza_module.so /usr/lib64/nginx/modules/
+COPY --from=build /out/versions.txt /spike/versions.txt
+COPY coraza.conf /etc/nginx/waf/engine.conf
+COPY entrypoint.sh /spike/entrypoint.sh
+RUN echo /usr/local/lib > /etc/ld.so.conf.d/libcoraza.conf \
+ && ldconfig \
+ && sh /spike/entrypoint.sh wire \
+ && nginx -v 2>> /spike/versions.txt
+CMD ["sh", "/spike/entrypoint.sh", "run"]
