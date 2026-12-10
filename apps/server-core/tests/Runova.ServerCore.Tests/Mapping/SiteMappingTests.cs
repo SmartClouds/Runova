@@ -177,6 +177,34 @@ public sealed class SiteMappingTests
         Assert.False(SiteMapping.ToModel(old, new Dictionary<string, string>(), null, null, null).BlockUploadScripts);
     }
 
+    [Fact]
+    public void The_firewall_reaches_the_model_with_its_exclusions_and_a_site_stored_before_it_has_none()
+    {
+        var firewall = new SiteFirewall(SiteFirewallMode.Block, 2, [new SiteFirewallExclusion(942100, "/api/"), new SiteFirewallExclusion(Path: "/hook"), new SiteFirewallExclusion(941100)]);
+        var settings = new SiteSettings("shop", ["shop.example.com"], new UpstreamTarget(UpstreamKind.ServicePort, Port: 8080, Service: "shop"), Firewall: firewall);
+
+        var model = SiteMapping.ToModel(settings, new Dictionary<string, string>(), null, null, null).Firewall;
+
+        Assert.NotNull(model);
+        Assert.Equal(NginxFirewallMode.Block, model.Mode);
+        Assert.Equal(2, model.Paranoia);
+        Assert.Equal([new NginxFirewallExclusion(942100, "/api/"), new NginxFirewallExclusion(null, "/hook"), new NginxFirewallExclusion(941100, null)], model.Exclusions);
+        var old = SiteMapping.Deserialize<SiteSettings>("{\"id\":\"shop\",\"domains\":[\"shop.example.com\"],\"upstream\":{\"kind\":\"servicePort\",\"port\":8080}}");
+        Assert.Null(old.Firewall);
+        Assert.Null(SiteMapping.ToModel(old, new Dictionary<string, string>(), null, null, null).Firewall);
+    }
+
+    [Fact]
+    public void A_firewall_without_exclusions_and_a_null_one_on_the_wire_reach_the_validator()
+    {
+        var bare = SiteMapping.Deserialize<SiteSettings>("{\"id\":\"shop\",\"domains\":[\"shop.example.com\"],\"upstream\":{\"kind\":\"servicePort\",\"port\":8080},\"firewall\":{\"mode\":\"detectOnly\"}}");
+        var withNull = SiteMapping.Deserialize<SiteSettings>("{\"id\":\"shop\",\"domains\":[\"shop.example.com\"],\"upstream\":{\"kind\":\"servicePort\",\"port\":8080},\"firewall\":{\"mode\":\"detectOnly\",\"exclusions\":[null]}}");
+
+        var model = SiteMapping.ToModel(bare, new Dictionary<string, string>(), null, null, null).Firewall;
+        Assert.Equal((NginxFirewallMode.DetectOnly, 1, 0), (model!.Mode, model.Paranoia, model.Exclusions.Count));
+        Assert.Null(Assert.Single(SiteMapping.ToModel(withNull, new Dictionary<string, string>(), null, null, null).Firewall!.Exclusions));
+    }
+
     [Theory]
     [InlineData("wordpress-wordpress", 8080, null, null, true)]
     [InlineData("WordPress", 8080, null, null, true)]

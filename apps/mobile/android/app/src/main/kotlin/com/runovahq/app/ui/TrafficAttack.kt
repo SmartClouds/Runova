@@ -170,6 +170,7 @@ internal fun kindColor(kind: String): Color {
         "injection" -> c.destructive
         "shell" -> c.severityLow
         "trap" -> c.severityMedium
+        "firewall" -> c.primary
         else -> c.mutedForeground
     }
 }

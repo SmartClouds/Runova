@@ -186,7 +186,7 @@ internal sealed class TrafficSetting
     public bool AutoBlockEnabled { get; set; }
 
     /// <summary>JSON array of attack kinds that block.</summary>
-    public string AutoBlockKinds { get; set; } = "[\"scan\",\"bruteForce\",\"flood\",\"injection\",\"shell\",\"trap\"]";
+    public string AutoBlockKinds { get; set; } = "[\"scan\",\"bruteForce\",\"flood\",\"injection\",\"shell\",\"trap\",\"firewall\"]";
 
     /// <summary>The first step of <see cref="AutoBlockSteps"/>, kept for cores and clients from before the ladder.</summary>
     public int AutoBlockMinutes { get; set; } = 60;

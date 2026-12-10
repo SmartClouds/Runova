@@ -118,6 +118,10 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             // nginx on a simulated server, installed and running but not set up for Runova.
             services.AddSingleton(_ => new SimulatedNginxMachine(installed: true));
             services.AddSingleton<INginxMachine>(provider => provider.GetRequiredService<SimulatedNginxMachine>());
+            // The firewall for requests (T041): a small stand-in rule set with its own pin, never GitHub.
+            var (crsArchive, crsRelease) = Waf.WafSetupTests.CrsArchive();
+            services.AddSingleton<Runova.ServerCore.Waf.ICrsSource>(new Waf.FakeCrsSource { Archive = crsArchive });
+            services.AddSingleton(crsRelease);
 
             // Cloudflare (E14): never the real API, and no refresh unless a test asks for one.
             services.AddSingleton<FakeCloudflareApi>();

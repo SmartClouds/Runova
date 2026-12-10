@@ -54,6 +54,22 @@ function blog(overrides: Partial<SiteSettings> = {}): SiteSettings {
 }
 
 describe('DeploySites reads and changes', () => {
+  it('installs the firewall for requests once nginx is set up and reads what it found (T041)', async () => {
+    const { core, sites } = setup();
+    expect(await sites.wafStatus('srv-1')).toMatchObject({ installed: false, possible: false });
+    core.nginx.complete((await sites.install('srv-1')).id);
+    expect(await sites.wafStatus('srv-1')).toMatchObject({ installed: false, possible: true });
+
+    core.nginx.complete((await sites.installWaf('srv-1')).id);
+
+    expect(await sites.wafStatus('srv-1')).toEqual({
+      installed: true,
+      possible: true,
+      ruleSet: '4.31.0',
+    });
+    expect(await sites.wafFindings('srv-1', 'blog')).toMatchObject({ siteId: 'blog', groups: [] });
+  });
+
   it('installs nginx, saves a site, applies it and lists it live', async () => {
     const { core, sites } = setup();
     expect((await sites.status('srv-1')).managed).toBe(false);

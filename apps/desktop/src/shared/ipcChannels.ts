@@ -1548,6 +1548,10 @@ export const IPC = {
     removeStream: 'deploySites:removeStream',
     apply: 'deploySites:apply',
     setSnippets: 'deploySites:setSnippets',
+    /** The firewall for requests (T041): (serverId) -> WafStatus, (serverId) -> JobInfo, (serverId, siteId) -> WafFindings. */
+    wafStatus: 'deploySites:wafStatus',
+    installWaf: 'deploySites:installWaf',
+    wafFindings: 'deploySites:wafFindings',
     /** (DeploySiteLogWatchInput) -> subscription id; lines arrive on onLog. */
     watchLog: 'deploySites:watchLog',
     unwatchLog: 'deploySites:unwatchLog',

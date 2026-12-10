@@ -283,6 +283,64 @@ describe('SiteEditor scripts in upload folders (T030)', () => {
   });
 });
 
+describe('SiteEditor firewall for requests (T041)', () => {
+  it("saves a site in Detect only and puts the core's firewall problem on the Security tab", async () => {
+    const save = vi.fn(async () => ({
+      problems: [
+        {
+          siteId: 'shop',
+          field: 'sites[shop].firewall.mode',
+          message: 'The firewall for requests is not installed on this server yet.',
+        },
+      ],
+    }));
+    const { user } = renderEditor({
+      site: SHOP,
+      tab: 'security',
+      bridge: {
+        'deploySites.wafStatus': { installed: true, possible: true, ruleSet: '4.31.0' },
+        'deploySites.save': save,
+      },
+    });
+
+    const modes = await screen.findByRole('radiogroup', { name: 'Firewall mode' });
+    await user.click(within(modes).getByRole('radio', { name: /^Detect only/ }));
+    await user.click(screen.getByRole('button', { name: /Save changes/ }));
+
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        SERVER.id,
+        expect.objectContaining({ firewall: { mode: 'detectOnly', paranoia: 1, exclusions: [] } }),
+      ),
+    );
+    expect(
+      await screen.findByText('The firewall for requests is not installed on this server yet.'),
+    ).toBeInTheDocument();
+  });
+
+  it('has no firewall on a redirect site', async () => {
+    renderEditor({
+      site: site(
+        {},
+        {
+          id: 'old',
+          domains: ['old.example.com'],
+          upstream: {
+            kind: 'redirect',
+            address: 'https://runovahq.com',
+            verifyCertificate: true,
+            sendUpstreamHost: false,
+          },
+        },
+      ),
+      tab: 'security',
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Security headers' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Firewall for requests' })).toBeNull();
+  });
+});
+
 describe('SiteEditor for a saved site', () => {
   it("shows the site's trap paths in its Security tab, and none for a new site (T035)", async () => {
     const traps = vi.fn(async () => trafficFake().listTraps('blog'));

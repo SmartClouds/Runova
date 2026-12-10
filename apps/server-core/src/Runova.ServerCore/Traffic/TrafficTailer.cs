@@ -1,9 +1,11 @@
 using System.IO.Hashing;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Runova.ServerCore.Cloudflare;
 using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Nginx;
+using Runova.ServerCore.Waf;
 
 namespace Runova.ServerCore.Traffic;
 
@@ -57,6 +59,7 @@ internal sealed partial class TrafficTailer(
     internal const int FingerprintBytes = 64;
 
     private readonly NginxLayout _layout = NginxControl.LayoutFor(os.Family, NginxInspection.Missing(false, true));
+    private readonly FirewallAuditLog _firewall = new(machine, NginxControl.LayoutFor(os.Family, NginxInspection.Missing(false, true)));
     private readonly UserAgentClassifier _agents = new();
     private readonly Dictionary<string, Cursor> _cursors = new(StringComparer.Ordinal);
     private readonly List<AttackHit> _hits = [];
@@ -122,6 +125,11 @@ internal sealed partial class TrafficTailer(
             }
 
             _nextSite = _sites.Count == 0 ? 0 : (_nextSite + 1) % _sites.Count;
+            if (_config.Attacks.Enabled)
+            {
+                await ReadFirewallAsync(cancellationToken);
+            }
+
             if (_hits.Count > 0)
             {
                 var names = _sites.ToDictionary(s => s.Id, s => s.Name, StringComparer.Ordinal);
@@ -298,6 +306,38 @@ internal sealed partial class TrafficTailer(
             }
 
             _startAtEnd = null;
+        }
+    }
+
+    /// <summary>
+    /// What the firewall for requests found (T041) since the last read, as Firewall hits of the
+    /// sites followed, for the requests it refused or would have refused. Its audit log is one file for every site, read only with detection on.
+    /// </summary>
+    private async Task ReadFirewallAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FirewallFinding> findings;
+        try
+        {
+            findings = await _firewall.ReadAsync(cancellationToken);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            LogReadFailed(logger, "firewall", error);
+            return;
+        }
+
+        if (findings.Count == 0)
+        {
+            return;
+        }
+
+        var followed = _sites.Select(site => site.Id).ToHashSet(StringComparer.Ordinal);
+        var now = time.GetUtcNow().ToUnixTimeMilliseconds();
+        // A request under the blocking score is one Block would let through too: no attack.
+        foreach (var finding in findings.Where(finding => (finding.WouldBlock || finding.Blocked) && followed.Contains(finding.SiteId)))
+        {
+            var country = _config.Statistics.Countries ? geo.Lookup(IpKey.FromAddress(IPAddress.Parse(finding.Address))) : null;
+            _hits.Add(FirewallFindingMapper.ToHit(finding, now, country));
         }
     }
 

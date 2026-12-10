@@ -12,6 +12,8 @@ import type {
   StreamProxyInfo,
   StreamProxySaveResult,
   StreamProxySettings,
+  WafFindings,
+  WafStatus,
 } from '../../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
 import type {
@@ -62,6 +64,20 @@ export class DeploySites {
 
   install(serverId: string): Promise<JobInfo> {
     return this.run(serverId, (hub) => hub.installNginx());
+  }
+
+  /** The firewall for requests (T041): whether it is installed, and whether it can be. */
+  wafStatus(serverId: string): Promise<WafStatus> {
+    return this.run(serverId, (hub) => hub.getWafStatus());
+  }
+
+  installWaf(serverId: string): Promise<JobInfo> {
+    return this.run(serverId, (hub) => hub.installWaf());
+  }
+
+  /** What the firewall would have refused on a site lately, and how ready it is for Block. */
+  wafFindings(serverId: string, siteId: string): Promise<WafFindings> {
+    return this.run(serverId, (hub) => hub.getWafFindings(siteId));
   }
 
   saveSite(serverId: string, settings: SiteSettings): Promise<SiteSaveResult> {

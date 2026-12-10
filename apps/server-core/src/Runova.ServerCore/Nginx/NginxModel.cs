@@ -20,6 +20,12 @@ internal sealed record NginxConfiguration(IReadOnlyList<NginxSite> Sites, IReadO
 
     /// <summary>Set while the Cloudflare Tunnel is on (E95): every site also answers cloudflared on loopback.</summary>
     public NginxTunnel? Tunnel { get; init; }
+
+    /// <summary>
+    /// The server has the firewall for requests installed (T041): its module loads from nginx.conf
+    /// and its rules sit in <see cref="NginxLayout.FirewallDirectory"/>. A site may only turn it on then.
+    /// </summary>
+    public bool FirewallInstalled { get; init; }
 }
 
 /// <summary>
@@ -88,7 +94,35 @@ internal sealed record NginxSite
 
     /// <summary>Custom directives for the location that proxies to the upstream, checked by <see cref="NginxSnippet"/>.</summary>
     public string? LocationSnippet { get; init; }
+
+    /// <summary>The firewall for requests (T041); null, like <see cref="NginxFirewallMode.Off"/>, renders nothing.</summary>
+    public NginxSiteFirewall? Firewall { get; init; }
 }
+
+internal enum NginxFirewallMode
+{
+    Off,
+
+    /// <summary>Requests are checked and findings logged, but every request goes through.</summary>
+    DetectOnly,
+
+    /// <summary>Requests the rules flag get 403.</summary>
+    Block,
+}
+
+/// <summary>A site's firewall for requests: its mode, the Core Rule Set's paranoia level (1 or 2) and what it leaves alone.</summary>
+internal sealed record NginxSiteFirewall(NginxFirewallMode Mode, int Paranoia = 1, IReadOnlyList<NginxFirewallExclusion>? Exclusions = null)
+{
+    public IReadOnlyList<NginxFirewallExclusion> Exclusions { get; init; } = Exclusions ?? [];
+
+    public bool On => Mode is NginxFirewallMode.DetectOnly or NginxFirewallMode.Block;
+}
+
+/// <summary>
+/// What the firewall leaves alone: a rule on the whole site (no path), a rule under a path prefix,
+/// or everything under a path prefix (no rule).
+/// </summary>
+internal sealed record NginxFirewallExclusion(int? RuleId, string? Path);
 
 /// <summary>Where a site or stream proxy sends its traffic.</summary>
 internal abstract record NginxUpstream;

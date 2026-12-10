@@ -64,7 +64,8 @@ public abstract class NginxHarnessTests(NginxHarnessFixture fixture)
         var nginx = await fixture.GetAsync();
 
         var failures = new List<string>();
-        foreach (var variant in NginxVariants.Names)
+        // The firewall's variant needs its module, which the firewall's own system tests install.
+        foreach (var variant in NginxVariants.Names.Where(name => !NginxVariants.NeedsFirewall(name)))
         {
             var release = await nginx.InstallAsync(NginxVariants.Get(variant), cancellationToken, NginxVariants.Layout(variant, nginx.Layout));
             var result = await nginx.TestConfigurationAsync(cancellationToken);

@@ -65,12 +65,17 @@ internal static class DevHost
                 "Development",
                 .. args,
             ],
-            Fakes.FakePlatform.Add);
+            services =>
+            {
+                Fakes.FakePlatform.Add(services);
+                Fakes.FakeWaf.Add(services);
+            });
         app.MapPost("/dev/enroll", EnrollAsync).AllowAnonymous();
         app.MapPost("/dev/files/seed", SeedFile).AllowAnonymous();
         app.MapPost("/dev/containers/crash", Crash).AllowAnonymous();
         app.MapPost("/dev/sites/traffic", SeedTrafficAsync).AllowAnonymous();
         app.MapPost("/dev/sites/attack", SeedAttackAsync).AllowAnonymous();
+        app.MapPost("/dev/sites/waf", SeedWafAsync).AllowAnonymous();
         app.MapPost("/dev/ssh/failures", SeedSshFailuresAsync).AllowAnonymous();
         app.MapPost("/dev/ssh/sign-ins", SeedSshSignInAsync).AllowAnonymous();
         app.MapPost("/dev/sites/release", SeedSiteReleaseAsync).AllowAnonymous();
@@ -267,7 +272,7 @@ internal static class DevHost
         }
 
         var address = string.IsNullOrWhiteSpace(request.Address) ? DevAttackAddress : request.Address.Trim();
-        if (!Enum.TryParse<AttackKind>(request.Kind, ignoreCase: true, out var kind) || !Enum.IsDefined(kind)
+        if (!Enum.TryParse<AttackKind>(request.Kind, ignoreCase: true, out var kind) || !Enum.IsDefined(kind) || kind == AttackKind.Firewall
             || !IpKey.TryParse(address, out _) || string.IsNullOrEmpty(request.SiteId)
             || (request.Path is { } path && (!path.StartsWith('/') || path.Length > 300 || path.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c == '"'))))
         {
@@ -282,6 +287,42 @@ internal static class DevHost
         await manager.EnsureLoadedAsync(http.RequestAborted);
         var lines = Fakes.FakeTraffic.Attack(kind, address, manager.Current.Attacks.Thresholds, DateTimeOffset.UtcNow, request.Path);
         machine.AppendText(NginxLayout.Debian.AccessLog(request.SiteId), string.Concat(lines));
+        await DrainAsync(tailer, lines.Sum(line => (long)line.Length), http.RequestAborted);
+        return Results.Ok(new DevTrafficResponse(lines.Count));
+    }
+
+    /// <summary>
+    /// Writes what the firewall for requests (T041) would log for requests to a site, now, and has
+    /// the tailer read it at once: Count requests from Address to each of Paths, refused in Block
+    /// or let through in Detect only. Detection must be on, and the firewall installed. Loopback only.
+    /// </summary>
+    private static async Task<IResult> SeedWafAsync(DevWafRequest request, HttpContext http, CoreDbContext db, SimulatedNginxMachine machine, TrafficTailer tailer)
+    {
+        if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var address = string.IsNullOrWhiteSpace(request.Address) ? DevAttackAddress : request.Address.Trim();
+        var paths = request.Paths ?? ["/search?q=1%27%20OR%20%271%27=%271"];
+        if (string.IsNullOrEmpty(request.SiteId) || !IPAddress.TryParse(address, out _) || request.Count is < 1 or > 100 || paths.Length is < 1 or > 20
+            || paths.Any(path => !path.StartsWith('/') || path.Length > 300 || path.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+            || request.RuleId is < 911000 or > 956999 || request.Status is < 100 or > 599)
+        {
+            return Results.BadRequest();
+        }
+
+        if (!await db.Sites.AnyAsync(s => s.Id == request.SiteId, http.RequestAborted))
+        {
+            return Results.NotFound();
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var lines = Enumerable.Range(0, request.Count)
+            .SelectMany(_ => paths)
+            .Select(path => Fakes.FakeWaf.AuditLine(request.SiteId, address, path, request.Blocked ? 403 : request.Status, request.Blocked, request.RuleId, request.Message, request.Data, now))
+            .ToList();
+        machine.AppendText(NginxLayout.Debian.FirewallAuditLog, string.Concat(lines));
         await DrainAsync(tailer, lines.Sum(line => (long)line.Length), http.RequestAborted);
         return Results.Ok(new DevTrafficResponse(lines.Count));
     }
@@ -627,6 +668,19 @@ internal static class DevHost
     internal sealed record DevAttackRequest(string SiteId, string Kind, string? Address = null, string? Path = null);
 
     internal sealed record DevTrafficResponse(int Lines);
+
+    /// <param name="Paths">Each with its query, as the visitor asked; one SQL injection in /search unless given.</param>
+    /// <param name="Blocked">Refused (403) as in Block, or let through with Status as in Detect only.</param>
+    internal sealed record DevWafRequest(
+        string SiteId,
+        string[]? Paths = null,
+        string? Address = null,
+        int Count = 1,
+        bool Blocked = false,
+        int Status = 200,
+        int RuleId = 942100,
+        string Message = "SQL Injection Attack Detected via libinjection",
+        string Data = "Matched Data: s&sos found within ARGS:q: 1' OR '1'='1");
 
     internal sealed record DevCrashRequest(string Container, int ExitCode = 1);
 

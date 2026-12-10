@@ -392,6 +392,17 @@ internal sealed class SimulatedNginxMachine : INginxMachine
             case "apt-get" or "dnf" when arguments.Contains("nginx", StringComparer.Ordinal) && arguments.Contains("install", StringComparer.Ordinal):
                 InstallPackage();
                 return Result(0, "Setting up nginx ...\n");
+            case "truncate" when arguments is ["-s", "0", var truncated]:
+                lock (_gate)
+                {
+                    var target = Resolve(truncated);
+                    if (_files.ContainsKey(target))
+                    {
+                        _files[target] = [];
+                    }
+                }
+
+                return Result(0);
             case "getenforce":
                 return Result(0, SeLinux ? "Enforcing\n" : "Disabled\n");
             default:

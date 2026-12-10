@@ -108,7 +108,7 @@ internal static partial class TrafficMapper
     private static AttackEventInfo EventOf(AttackEvent row) => ToInfo(row);
 
     /// <summary>A row from before requests were kept, or one that does not read, has none.</summary>
-    private static AttackRequestInfo[] ReadRequests(string json) => ReadArray<AttackRequestInfo>(json);
+    internal static AttackRequestInfo[] ReadRequests(string json) => ReadArray<AttackRequestInfo>(json);
 
     private static AttackTally[] ReadTallies(string json) => ReadArray<AttackTally>(json);
 

@@ -187,7 +187,7 @@ export type AuditVerificationInfo = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertKind */
-export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged" | "suspiciousProcess" | "blocklistFetchFailed";
+export type AlertKind = "diskPressure" | "jobFailed" | "rebootRequired" | "firewallRolledBack" | "firewallRollbackFailed" | "certificateRenewalFailed" | "originLockRefreshFailed" | "backupFailed" | "containerCrashLoop" | "cloudflareTunnelDown" | "tunnelBreakGlassOpened" | "webScan" | "webBruteForce" | "webFlood" | "webInjection" | "webShell" | "webShellAnswered" | "sshBruteForce" | "filesChanged" | "sshSignIn" | "webTrap" | "malwareFound" | "serverChanged" | "suspiciousProcess" | "blocklistFetchFailed" | "webFirewall";
 
 /** Transpiled from Runova.ServerCore.Contracts.AlertSeverity */
 export type AlertSeverity = "info" | "warning" | "critical";
@@ -2581,7 +2581,7 @@ export type PingResponse = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.JobKind */
-export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup" | "fileCheck" | "malwareScan";
+export type JobKind = "packagesRefresh" | "packagesUpgrade" | "packagesUpgradeSecurity" | "automaticUpdates" | "reboot" | "serviceRestart" | "dockerInstall" | "imagePull" | "nginxInstall" | "certificateIssue" | "certificateRenew" | "stackDeploy" | "stackAction" | "stackDelete" | "cloudflareTunnelSetup" | "cloudflareMeshSetup" | "fileCheck" | "malwareScan" | "wafInstall";
 
 /** Transpiled from Runova.ServerCore.Contracts.JobState */
 export type JobState = "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
@@ -4361,7 +4361,7 @@ export type TrafficSettings = {
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackKind */
-export type AttackKind = "scan" | "bruteForce" | "flood" | "injection" | "shell" | "trap";
+export type AttackKind = "scan" | "bruteForce" | "flood" | "injection" | "shell" | "trap" | "firewall";
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackThresholds */
 export type AttackThresholds = {
@@ -4517,6 +4517,8 @@ export type AttackPoint = {
     shell: number;
     /** Transpiled from int */
     trap: number;
+    /** Transpiled from int */
+    firewall: number;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackSummary */
@@ -4545,6 +4547,20 @@ export type AttackRequestInfo = {
     host?: string;
     /** Transpiled from string? */
     userAgent?: string;
+    /** Transpiled from Runova.ServerCore.Contracts.AttackRuleInfo[]? */
+    rules?: AttackRuleInfo[];
+    /** Transpiled from bool */
+    blocked?: boolean;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.AttackRuleInfo */
+export type AttackRuleInfo = {
+    /** Transpiled from int */
+    ruleId: number;
+    /** Transpiled from string */
+    message: string;
+    /** Transpiled from string? */
+    data?: string;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.AttackTally */
@@ -4834,6 +4850,54 @@ export type ResetUserPasswordRequest = {
     password: string;
 }
 
+/** Transpiled from Runova.ServerCore.Contracts.WafStatus */
+export type WafStatus = {
+    /** Transpiled from bool */
+    installed: boolean;
+    /** Transpiled from bool */
+    possible: boolean;
+    /** Transpiled from string? */
+    ruleSet?: string;
+    /** Transpiled from string? */
+    problem?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.WafFindings */
+export type WafFindings = {
+    /** Transpiled from string */
+    siteId: string;
+    /** Transpiled from long */
+    sinceUnixMs: number;
+    /** Transpiled from Runova.ServerCore.Contracts.WafFindingGroup[] */
+    groups: WafFindingGroup[];
+    /** Transpiled from int */
+    detections: number;
+    /** Transpiled from int */
+    normalLooking: number;
+    /** Transpiled from int */
+    refused: number;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.WafFindingGroup */
+export type WafFindingGroup = {
+    /** Transpiled from int */
+    ruleId: number;
+    /** Transpiled from string */
+    message: string;
+    /** Transpiled from string */
+    path: string;
+    /** Transpiled from int */
+    requests: number;
+    /** Transpiled from int */
+    addresses: number;
+    /** Transpiled from int */
+    normalLooking: number;
+    /** Transpiled from long */
+    lastSeenAtUnixMs: number;
+    /** Transpiled from string? */
+    example?: string;
+}
+
 /** Transpiled from Runova.ServerCore.Contracts.UpstreamKind */
 export type UpstreamKind = "servicePort" | "url" | "endpoint" | "runovaCore" | "redirect";
 
@@ -4950,6 +5014,27 @@ export type SiteTimeouts = {
     sendSeconds?: number;
 }
 
+/** Transpiled from Runova.ServerCore.Contracts.SiteFirewallMode */
+export type SiteFirewallMode = "off" | "detectOnly" | "block";
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFirewallExclusion */
+export type SiteFirewallExclusion = {
+    /** Transpiled from int */
+    ruleId?: number;
+    /** Transpiled from string? */
+    path?: string;
+}
+
+/** Transpiled from Runova.ServerCore.Contracts.SiteFirewall */
+export type SiteFirewall = {
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFirewallMode */
+    mode: SiteFirewallMode;
+    /** Transpiled from int */
+    paranoia: number;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFirewallExclusion[]? */
+    exclusions?: SiteFirewallExclusion[];
+}
+
 /** Transpiled from Runova.ServerCore.Contracts.SiteSettings */
 export type SiteSettings = {
     /** Transpiled from string */
@@ -4988,6 +5073,8 @@ export type SiteSettings = {
     redirectDomains?: string[];
     /** Transpiled from bool */
     blockUploadScripts?: boolean;
+    /** Transpiled from Runova.ServerCore.Contracts.SiteFirewall? */
+    firewall?: SiteFirewall;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.SiteSnippets */

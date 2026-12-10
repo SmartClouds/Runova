@@ -10,7 +10,7 @@ namespace Runova.ServerCore.Traffic;
 /// Address is who the attack is counted under: an IPv4 address, or the first address of an IPv6
 /// /64 (<see cref="IpKey.Visitor"/>). Method, Status, Host and Agent are the request that raised
 /// it, kept for the attack's details (E126). Answered: a web shell path that answered 2xx (T030),
-/// a hit of its own that no window waits for.
+/// a hit of its own that no window waits for. Rules and Blocked are a firewall finding's (T041).
 /// </summary>
 internal readonly record struct AttackHit(
     string Site,
@@ -25,7 +25,9 @@ internal readonly record struct AttackHit(
     int Status = 0,
     string? Host = null,
     string? Agent = null,
-    bool Answered = false);
+    bool Answered = false,
+    AttackRuleInfo[]? Rules = null,
+    bool Blocked = false);
 
 /// <summary>
 /// Spots attacks in a site's requests (E110), like <see cref="Alerts.CrashLoopDetector"/> does for

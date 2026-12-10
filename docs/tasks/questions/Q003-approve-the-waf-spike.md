@@ -1,7 +1,7 @@
 ---
 id: Q003
 title: Do you approve the WAF spike's recommendation, and how should the nginx module be built?
-status: open
+status: answered
 task: T041
 ---
 
@@ -55,3 +55,6 @@ app's nginx update builds the matching module first, then upgrades both.
 Please answer: approve or not (and anything to change), and 1, 2 or 3.
 
 ## Answer
+
+Approved as written, option 3 (2026-12-10): the core builds the module in a throwaway container
+when Docker is installed, and on the server itself otherwise.

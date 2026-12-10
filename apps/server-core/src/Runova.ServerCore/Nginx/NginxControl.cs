@@ -30,6 +30,9 @@ internal sealed record NginxInspection(
 {
     public bool Managed => HttpWired && CurrentRelease is not null;
 
+    /// <summary>The firewall for requests (T041): nginx.conf loads its module and its shared rules are there.</summary>
+    public bool FirewallInstalled { get; init; }
+
     public static NginxInspection Missing(bool seLinux, bool ipv6) =>
         new(false, null, false, false, NginxStreamModule.None, false, false, null, seLinux, ipv6, NginxControl.DefaultConfPath, NginxControl.DefaultPidPath);
 }
@@ -105,6 +108,9 @@ internal sealed partial class NginxControl(INginxMachine machine, TimeProvider t
         var (http, streamWired) = NginxConfWiring.IsWired(conf, layout);
         var fromNginxOrg = await machine.ExistsAsync(NginxRepository.DebianSourcesPath, cancellationToken)
             || await machine.ExistsAsync(NginxRepository.RhelRepoPath, cancellationToken);
+        var firewall = NginxConfWiring.IsFirewallModuleWired(conf, layout)
+            && await machine.ExistsAsync(layout.FirewallModuleFile, cancellationToken)
+            && await machine.ExistsAsync(layout.FirewallRulesFile, cancellationToken);
         return new NginxInspection(
             true,
             version,
@@ -117,7 +123,10 @@ internal sealed partial class NginxControl(INginxMachine machine, TimeProvider t
             seLinux,
             ipv6,
             confPath,
-            pidPath);
+            pidPath)
+        {
+            FirewallInstalled = firewall,
+        };
     }
 
     /// <summary>The release the current link points at, or null when there is no link of ours.</summary>

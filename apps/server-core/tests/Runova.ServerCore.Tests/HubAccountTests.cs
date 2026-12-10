@@ -402,7 +402,9 @@ public sealed class HubAccountTests
         string[] malware = ["GetMalwareScan"];
         // Shared blocklists (T039): the sources (never a key) and which lists hold an address, which only reads.
         string[] blocklists = ["CheckBlocklistAddress", "ListBlocklists"];
-        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles, .. malware, .. blocklists];
+        // The firewall for requests (T041): whether it is installed, and what it found on a site.
+        string[] waf = ["GetWafFindings", "GetWafStatus"];
+        reads = [.. reads, .. docker, .. stacks, .. cloudflare, .. directTls, .. coreDomain, .. traffic, .. sshGuard, .. siteFiles, .. malware, .. blocklists, .. waf];
         Assert.Equal(account.Concat(reads).Concat(firewallReads).Order(StringComparer.Ordinal), open.Order(StringComparer.Ordinal));
     }
 

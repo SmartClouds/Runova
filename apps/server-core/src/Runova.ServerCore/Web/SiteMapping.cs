@@ -157,6 +157,16 @@ internal static partial class SiteMapping
 
     private static partial NginxTimeouts ToModel(SiteTimeouts timeouts);
 
+    [MapProperty(nameof(SiteFirewall.Exclusions), nameof(NginxSiteFirewall.Exclusions), Use = nameof(ExclusionsOf))]
+    private static partial NginxSiteFirewall ToModel(SiteFirewall firewall);
+
+    private static partial NginxFirewallExclusion ToModel(SiteFirewallExclusion exclusion);
+
+    /// <summary>A null entry the wire may hold stays null, so the validator names it.</summary>
+    [SuppressMessage("Performance", "CA1859", Justification = "Mapperly needs the target member's own type.")]
+    private static IReadOnlyList<NginxFirewallExclusion> ExclusionsOf(SiteFirewallExclusion[]? exclusions) =>
+        [.. (exclusions ?? []).Select(exclusion => exclusion is null ? null! : ToModel(exclusion))];
+
     [MapProperty(nameof(StreamProxySettings.Id), nameof(NginxStreamProxy.Id), Use = nameof(OrEmpty))]
     [MapProperty(nameof(StreamProxySettings.Upstream), nameof(NginxStreamProxy.Upstream), Use = nameof(StreamUpstream))]
     [MapProperty(nameof(StreamProxySettings.AllowFrom), nameof(NginxStreamProxy.AllowFrom), Use = nameof(OrNone))]

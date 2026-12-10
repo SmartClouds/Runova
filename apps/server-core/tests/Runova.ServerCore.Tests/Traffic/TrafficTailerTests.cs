@@ -425,6 +425,61 @@ public sealed class TrafficTailerTests : IAsyncLifetime
         Assert.DoesNotContain("192.0.2.79", alert.Message, StringComparison.Ordinal);
     }
 
+    private static string AuditLine(string site, string address) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "waf", "debian-13-detect.json")).TrimEnd('\n')
+            .Replace("\"site1-", "\"" + site + "-", StringComparison.Ordinal)
+            .Replace("\"client_ip\":\"127.0.0.1\"", "\"client_ip\":\"" + address + "\"", StringComparison.Ordinal) + "\n";
+
+    [Fact]
+    public async Task Firewall_findings_in_the_audit_log_become_firewall_attacks_of_the_sites_followed()
+    {
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.80") + AuditLine("gone", "192.0.2.81"));
+        await RunAsync(tailer);
+
+        var alert = Assert.Single(await _alerts.ListAsync(new AlertQuery(), Cancel));
+        Assert.Equal((AlertKind.WebFirewall, "site:app", AlertSeverity.Info), (alert.Kind, alert.Resource, alert.Severity));
+        Assert.StartsWith("192.0.2.80 tripped the firewall for requests on app.example.com once.", alert.Message, StringComparison.Ordinal);
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        var attack = await db.AttackEvents.SingleAsync(Cancel);
+        Assert.Equal((AttackKind.Firewall, "app"), (attack.Kind, attack.SiteId));
+        Assert.Contains("\"ruleId\":942100", attack.Requests, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_firewall_entry_under_the_blocking_score_is_no_attack()
+    {
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+        var line = System.Text.Json.Nodes.JsonNode.Parse(AuditLine("app", "192.0.2.80"))!;
+        var messages = line["transaction"]!["messages"]!.AsArray();
+        messages.RemoveAt(messages.Count - 1);
+
+        Append("/var/log/nginx/runova-waf.audit", line.ToJsonString() + "\n");
+        await RunAsync(tailer);
+
+        Assert.Empty(await _alerts.ListAsync(new AlertQuery(), Cancel));
+    }
+
+    [Fact]
+    public async Task With_detection_off_the_audit_log_is_not_read()
+    {
+        await StatisticsOnAsync();
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = false }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.80"));
+        await RunAsync(tailer);
+
+        Assert.Empty(await _alerts.ListAsync(new AlertQuery(), Cancel));
+        Assert.DoesNotContain(_machine.Paths, path => path.EndsWith(".audit", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Real_visitors_per_path_are_counted_with_detection_alone()
     {

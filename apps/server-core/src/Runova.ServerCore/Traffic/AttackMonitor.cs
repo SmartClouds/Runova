@@ -90,6 +90,7 @@ internal sealed partial class AttackMonitor(
         AttackKind.Injection => AlertKind.WebInjection,
         AttackKind.Shell => AlertKind.WebShell,
         AttackKind.Trap => AlertKind.WebTrap,
+        AttackKind.Firewall => AlertKind.WebFirewall,
         AttackKind.Scan => AlertKind.WebScan,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
@@ -129,6 +130,11 @@ internal sealed partial class AttackMonitor(
                 incident.LastActivity = now;
                 incident.Dirty = true;
                 incident.Total += hit.Count;
+                if (hit.Blocked)
+                {
+                    incident.Refused += hit.Count;
+                }
+
                 if (hit.Answered)
                 {
                     incident.Answer(hit.Path, hit.Status);
@@ -152,8 +158,9 @@ internal sealed partial class AttackMonitor(
                 }
 
                 // Offered for a block on every hit of its own while no block covers it, so one
-                // that ran out, or that the cap or nginx kept out, is offered again.
-                if (!hit.SiteWide && !(activity.BlockedUntil > nowMs) && incident.Pending.Add(activity))
+                // that ran out, or that the cap or nginx kept out, is offered again. A firewall
+                // finding only when it refused the request: Detect only never blocks anyone.
+                if (!hit.SiteWide && (hit.Kind != AttackKind.Firewall || hit.Blocked) && !(activity.BlockedUntil > nowMs) && incident.Pending.Add(activity))
                 {
                     _newlyPending = true;
                 }
@@ -167,7 +174,7 @@ internal sealed partial class AttackMonitor(
                     activity.Samples.Add(hit.Path);
                 }
 
-                activity.Keep(new AttackRequestInfo(hit.AtUnixMs, hit.Method, hit.Path, hit.Status, hit.Host, hit.Agent));
+                activity.Keep(new AttackRequestInfo(hit.AtUnixMs, hit.Method, hit.Path, hit.Status, hit.Host, hit.Agent, hit.Rules, hit.Rules is null ? null : hit.Blocked));
 
                 _dirty.Add(activity);
             }
@@ -470,13 +477,20 @@ internal sealed partial class AttackMonitor(
         kinds[(int)AttackKind.Flood],
         kinds[(int)AttackKind.Injection],
         kinds[(int)AttackKind.Shell],
-        kinds[(int)AttackKind.Trap]);
+        kinds[(int)AttackKind.Trap],
+        kinds[(int)AttackKind.Firewall]);
 
     private static AlertSeverity SeverityOf(Incident incident, AttackThresholds thresholds)
     {
         if (incident.Answered)
         {
             return AlertSeverity.Critical;
+        }
+
+        // The firewall only watching is news, not trouble; once it refuses requests it is worth a look.
+        if (incident.Kind == AttackKind.Firewall)
+        {
+            return incident.Refused > 0 ? AlertSeverity.Warning : AlertSeverity.Info;
         }
 
         // A trap has no threshold: one address asking many times is still one scanner.
@@ -525,6 +539,7 @@ internal sealed partial class AttackMonitor(
             AttackKind.Injection => $"sent injection probes to {site}",
             AttackKind.Shell => $"looked for web shells on {site}",
             AttackKind.Trap => $"asked {site} for {(addresses.Count == 1 && addresses[0].Samples.Count == 1 ? "a trap path" : "trap paths")}",
+            AttackKind.Firewall => $"tripped the firewall for requests on {site}",
             AttackKind.Scan => $"probed {site} for files and admin pages",
             _ => throw new ArgumentOutOfRangeException(nameof(incident), incident.Kind, null),
         };
@@ -532,11 +547,18 @@ internal sealed partial class AttackMonitor(
         {
             // A trap names the paths, since each one is a page the site never had.
             var paths = incident.Kind == AttackKind.Trap ? ": " + string.Join(", ", addresses[0].Samples.Select(Bare)) : string.Empty;
-            return $"{Who(addresses[0])} {what} {Times(addresses[0].Count)}{paths}.";
+            return $"{Who(addresses[0])} {what} {Times(addresses[0].Count)}{paths}.{Refused(incident)}";
         }
 
         var more = addresses.Count > TopNamed ? $" and {addresses.Count - TopNamed} more" : string.Empty;
-        return $"{Count(addresses.Count, "address", "addresses")} {what}: {string.Join(", ", addresses.Take(TopNamed).Select(Named))}{more}.";
+        return $"{Count(addresses.Count, "address", "addresses")} {what}: {string.Join(", ", addresses.Take(TopNamed).Select(Named))}{more}.{Refused(incident)}";
+
+        // What the firewall did with them (T041).
+        static string Refused(Incident incident) => incident.Kind != AttackKind.Firewall
+            ? string.Empty
+            : incident.Refused == 0
+                ? $" Detect only let {(incident.Total == 1 ? "it" : "them")} through."
+                : string.Create(CultureInfo.InvariantCulture, $" It refused {incident.Refused:N0} of the requests.");
 
         static string Who(Activity activity) => activity.Country is { } country ? $"{activity.Address.Visitor.Text} ({country})" : activity.Address.Visitor.Text;
 
@@ -607,6 +629,9 @@ internal sealed partial class AttackMonitor(
         public bool Overflowed { get; set; }
 
         public long Total { get; set; }
+
+        /// <summary>Requests the firewall for requests refused (T041).</summary>
+        public long Refused { get; set; }
 
         public DateTimeOffset LastActivity { get; set; }
 

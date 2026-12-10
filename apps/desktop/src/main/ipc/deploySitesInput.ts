@@ -1,5 +1,6 @@
 import { validatePort } from '@runova/core';
 import type {
+  SiteFirewall,
   SiteSettings,
   SiteSnippets,
   StreamProxySettings,
@@ -203,6 +204,31 @@ export function siteSettings(value: unknown): SiteSettings {
         connectSeconds: maybe(timeouts.connectSeconds, (n) => seconds(n, 'connect timeout')),
         readSeconds: maybe(timeouts.readSeconds, (n) => seconds(n, 'read timeout')),
         sendSeconds: maybe(timeouts.sendSeconds, (n) => seconds(n, 'send timeout')),
+      });
+    }),
+    blockUploadScripts: maybe(input.blockUploadScripts, (item) =>
+      flag(item, 'blocking scripts in upload folders'),
+    ),
+    firewall: maybe(input.firewall, firewall),
+  });
+}
+
+/** The firewall for requests (T041); the core checks rule ids and paths in full. */
+function firewall(value: unknown): SiteFirewall {
+  const input = object(value, 'firewall settings');
+  return defined({
+    mode: oneOf(input.mode, ['off', 'detectOnly', 'block'] as const, 'firewall mode'),
+    paranoia: maybe(input.paranoia, (n) => count(n, 'paranoia level', 1, 2)) ?? 1,
+    exclusions: maybe(input.exclusions, (list) => {
+      if (!Array.isArray(list) || list.length > 100) {
+        throw new Error('A site has at most 100 exclusions.');
+      }
+      return list.map((entry) => {
+        const exclusion = object(entry, 'an exclusion');
+        return defined({
+          ruleId: maybe(exclusion.ruleId, (n) => count(n, 'rule id', 1, 999_999)),
+          path: maybe(exclusion.path, (text) => bounded(text, 200, 'path')),
+        });
       });
     }),
   });

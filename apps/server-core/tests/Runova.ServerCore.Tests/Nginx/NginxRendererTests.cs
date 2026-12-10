@@ -378,8 +378,8 @@ public sealed class NginxRendererTests
     [Fact]
     public void The_same_model_always_renders_the_same_bytes()
     {
-        var first = NginxRenderer.Render(NginxVariants.All(), _layout, UpstreamPolicy.Default, 3);
-        var second = NginxRenderer.Render(NginxVariants.All(), _layout, UpstreamPolicy.Default, 3);
+        var first = NginxRenderer.Render(NginxVariants.All(withFirewall: true), _layout, UpstreamPolicy.Default, 3);
+        var second = NginxRenderer.Render(NginxVariants.All(withFirewall: true), _layout, UpstreamPolicy.Default, 3);
 
         Assert.Equal(first.Files, second.Files);
     }
@@ -387,9 +387,10 @@ public sealed class NginxRendererTests
     [Fact]
     public void Everything_rendered_reads_back_through_the_parser_as_balanced_nginx()
     {
-        var release = NginxRenderer.Render(NginxVariants.All(), _layout, UpstreamPolicy.Default, 3);
+        var release = NginxRenderer.Render(NginxVariants.All(withFirewall: true), _layout, UpstreamPolicy.Default, 3);
 
-        foreach (var file in release.Files.Where(f => f.Path.EndsWith(".conf", StringComparison.Ordinal)))
+        // The firewall's files under waf/ are ModSecurity's language, not nginx's.
+        foreach (var file in release.Files.Where(f => f.Path.EndsWith(".conf", StringComparison.Ordinal) && !f.Path.StartsWith("waf/", StringComparison.Ordinal)))
         {
             var directives = NginxConfigParser.Parse(file.Content);
             Assert.True(file.Content.Length == 0 || directives.Count > 0 || file.Content.TrimStart().StartsWith('#'), file.Path);

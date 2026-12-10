@@ -28,6 +28,7 @@ import { ProxyTab } from './ProxyTab';
 import { SecurityTab } from './SecurityTab';
 import { SslTab } from './SslTab';
 import { TrapsCard } from './traps/TrapsCard';
+import { WafSection } from './waf/WafSection';
 
 // The site's traffic tab is the Traffic section's report with this site fixed (E109). The Deploy
 // page already holds that section, so it is imported here as well rather than loaded on demand.
@@ -243,6 +244,17 @@ export function SiteEditor({
           </TabsContent>
           <TabsContent value="security" className="mt-0">
             <SecurityTab {...tabProps} />
+            {/* A redirect site sends everyone on, so the firewall has nothing to check (T041). */}
+            {draft.upstreamKind !== 'redirect' && (
+              <div className="mt-2">
+                <WafSection
+                  {...tabProps}
+                  serverId={server.id}
+                  siteId={site?.settings.id}
+                  savedMode={site?.settings.firewall?.mode ?? 'off'}
+                />
+              </div>
+            )}
             {site && (
               <div className="mt-3">
                 <TrapsCard serverId={server.id} siteId={site.settings.id} />

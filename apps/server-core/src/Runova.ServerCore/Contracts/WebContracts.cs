@@ -110,6 +110,27 @@ public sealed record SiteRateLimit(int Requests, SiteRatePeriod Per, int Burst =
 [TranspilationSource]
 public sealed record SiteTimeouts(int? ConnectSeconds = null, int? ReadSeconds = null, int? SendSeconds = null);
 
+/// <summary>The firewall for requests (T041): Off for a new site, Detect only when first turned on, then Block.</summary>
+[TranspilationSource]
+public enum SiteFirewallMode
+{
+    Off,
+    DetectOnly,
+    Block,
+}
+
+/// <summary>
+/// What the firewall leaves alone: RuleId alone on the whole site, RuleId under a Path prefix, or
+/// everything under a Path prefix. Rule ids are the Core Rule Set's detection rules (911000 to
+/// 944999, 950000 to 956999); a path is plain and absolute.
+/// </summary>
+[TranspilationSource]
+public sealed record SiteFirewallExclusion(int? RuleId = null, string? Path = null);
+
+/// <param name="Paranoia">The Core Rule Set's paranoia level, 1 or 2. Level 2 catches more and flags more normal requests.</param>
+[TranspilationSource]
+public sealed record SiteFirewall(SiteFirewallMode Mode = SiteFirewallMode.Off, int Paranoia = 1, SiteFirewallExclusion[]? Exclusions = null);
+
 /// <summary>
 /// What an Admin edits about a site. Custom snippets are not part of it: they are the Owner's
 /// (SetSiteSnippets). Id is the site's name in files and zones: lowercase letters, digits, hyphens.
@@ -124,6 +145,10 @@ public sealed record SiteTimeouts(int? ConnectSeconds = null, int? ReadSeconds =
 /// Answer 403 to PHP and other scripts under upload folders (/wp-content/uploads/, /uploads/,
 /// /files/, /images/, /media/ and the like), so an uploaded web shell never runs (T030). Images,
 /// PDFs and other files there are still served. Not for a redirect site. Null (a site saved before it) is off.
+/// </param>
+/// <param name="Firewall">
+/// The firewall for requests (T041). Null (a new site, or one saved before it) is Off. It needs the
+/// firewall installed on the server, and a site goes to Block only from Detect only.
 /// </param>
 [TranspilationSource]
 public sealed record SiteSettings(
@@ -144,7 +169,8 @@ public sealed record SiteSettings(
     int? ClientMaxBodySizeMegabytes = null,
     SiteTimeouts? Timeouts = null,
     string[]? RedirectDomains = null,
-    bool? BlockUploadScripts = null);
+    bool? BlockUploadScripts = null,
+    SiteFirewall? Firewall = null);
 
 /// <summary>Custom directives for a site, Owner only. Null or empty removes a snippet.</summary>
 [TranspilationSource]

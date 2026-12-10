@@ -116,7 +116,12 @@ internal sealed partial class WebSites(
 
         var normalized = SiteMapping.Normalize(settings);
         var candidate = SiteMapping.ToModel(normalized, hashes, existing?.ServerSnippet, existing?.LocationSnippet, certificate: null);
-        problems.AddRange(await ValidateSiteAsync(db, candidate, cancellationToken));
+        if (FirewallStepProblem(settings, existing) is { } step)
+        {
+            problems.Add(step);
+        }
+
+        problems.AddRange(await ValidateSiteAsync(db, candidate, await FirewallInstalledForAsync(candidate, cancellationToken), cancellationToken));
         if (problems.Count > 0)
         {
             return new SiteSaveResult([.. problems.Select(SiteMapping.ToInfo)]);
@@ -167,7 +172,7 @@ internal sealed partial class WebSites(
         var server = Blank(snippets.ServerSnippet) ? null : NginxSnippet.Normalize(snippets.ServerSnippet!);
         var location = Blank(snippets.LocationSnippet) ? null : NginxSnippet.Normalize(snippets.LocationSnippet!);
         var candidate = SiteMapping.ToModel(site, certificate: null) with { ServerSnippet = server, LocationSnippet = location };
-        var problems = await ValidateSiteAsync(db, candidate, cancellationToken);
+        var problems = await ValidateSiteAsync(db, candidate, await FirewallInstalledForAsync(candidate, cancellationToken), cancellationToken);
         if (problems.Count > 0)
         {
             return new SiteSaveResult([.. problems.Select(SiteMapping.ToInfo)]);
@@ -213,7 +218,7 @@ internal sealed partial class WebSites(
             IpRules: sources.Length > 0 ? new SiteIpRules(sources, []) : null);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var candidate = SiteMapping.ToModel(settings, new Dictionary<string, string>(), null, null, certificate: null);
-        var problems = await ValidateSiteAsync(db, candidate, cancellationToken);
+        var problems = await ValidateSiteAsync(db, candidate, firewallInstalled: false, cancellationToken);
         if (problems.Count > 0)
         {
             return [.. problems];
@@ -320,6 +325,7 @@ internal sealed partial class WebSites(
         var (inspection, layout) = await InspectAsync(token);
         await using var db = await contexts.CreateDbContextAsync(token);
         var (plan, state) = await BuildAsync(db, layout, withKeys: true, token);
+        plan = plan with { Configuration = plan.Configuration with { FirewallInstalled = inspection.FirewallInstalled } };
         var outcome = await applier.ApplyAsync(plan with { State = state }, inspection, layout, token);
         if (outcome.Applied)
         {
@@ -425,13 +431,17 @@ internal sealed partial class WebSites(
         LogRecorded(logger, release);
     }
 
+    /// <summary>Whether the server has the firewall for requests, looked at only when the site turns it on.</summary>
+    private async Task<bool> FirewallInstalledForAsync(NginxSite candidate, CancellationToken cancellationToken) =>
+        candidate.Firewall is { On: true } && (await InspectAsync(cancellationToken)).Inspection.FirewallInstalled;
+
     /// <summary>Problems with this site among all saved ones (another site may hold one of its domains).</summary>
-    private async Task<List<NginxProblem>> ValidateSiteAsync(CoreDbContext db, NginxSite candidate, CancellationToken cancellationToken)
+    private async Task<List<NginxProblem>> ValidateSiteAsync(CoreDbContext db, NginxSite candidate, bool firewallInstalled, CancellationToken cancellationToken)
     {
         var others = (await db.Sites.AsNoTracking().Where(s => s.Id != candidate.Id).OrderBy(s => s.Id).ToListAsync(cancellationToken))
             .Select(site => SiteMapping.ToModel(site, certificate: null));
         var field = $"sites[{candidate.Id}]";
-        return [.. NginxValidator.Validate(new NginxConfiguration([.. others, candidate], []), NginxControl.LayoutFor(os.Family, NginxInspection.Missing(false, true)), upstreams)
+        return [.. NginxValidator.Validate(new NginxConfiguration([.. others, candidate], []) { FirewallInstalled = firewallInstalled }, NginxControl.LayoutFor(os.Family, NginxInspection.Missing(false, true)), upstreams)
             .Where(problem => problem.Field.StartsWith(field, StringComparison.Ordinal))];
     }
 
@@ -457,11 +467,29 @@ internal sealed partial class WebSites(
         var security = settings.SecurityHeaders ?? new SiteSecurityHeaders();
         return !Enum.IsDefined(security.FrameOptions) || !Enum.IsDefined(security.ReferrerPolicy)
             || (settings.RateLimit is { } rate && !Enum.IsDefined(rate.Per))
+            || (settings.Firewall is { } firewall && !Enum.IsDefined(firewall.Mode))
             ? new NginxProblem(field, "A setting has a value the core does not know.")
             : null;
     }
 
     private static SiteSaveResult Refused(NginxProblem problem) => new([SiteMapping.ToInfo(problem)]);
+
+    /// <summary>
+    /// The firewall goes to Block only from Detect only (T041): a new site, or one with it off,
+    /// first watches what it would block.
+    /// </summary>
+    private static NginxProblem? FirewallStepProblem(SiteSettings settings, Site? existing)
+    {
+        if (settings.Firewall?.Mode != SiteFirewallMode.Block)
+        {
+            return null;
+        }
+
+        var before = existing is null ? null : SiteMapping.Deserialize<SiteSettings>(existing.Settings).Firewall?.Mode;
+        return before is SiteFirewallMode.DetectOnly or SiteFirewallMode.Block
+            ? null
+            : new NginxProblem($"sites[{settings.Id}].firewall.mode", "Turn the firewall on in Detect only first, and switch to Block once what it finds looks right.");
+    }
 
     /// <summary>The core domain's site, and the core as an upstream, are the core's to set (E44).</summary>
     private static NginxProblem? CoreSiteProblem(string? siteId, UpstreamTarget? upstream) =>

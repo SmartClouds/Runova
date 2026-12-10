@@ -170,6 +170,12 @@ public enum AttackKind
     /// the first one, with no window. An answer in 2xx is not one, since the path is a real page then.
     /// </summary>
     Trap,
+
+    /// <summary>
+    /// A request the site's firewall for requests (T041) matched: one hit per request, with the
+    /// rules it tripped and whether it was refused. Auto-block only takes refused ones.
+    /// </summary>
+    Firewall,
 }
 
 /// <summary>
@@ -263,7 +269,7 @@ public sealed record AttackQuery(string? SiteId, long? FromUnixMs = null, long? 
 
 /// <summary>Attacks per hour (or per day over more than three days), per kind.</summary>
 [TranspilationSource]
-public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection, int Shell = 0, int Trap = 0);
+public sealed record AttackPoint(long StartUnixMs, int Scan, int BruteForce, int Flood, int Injection, int Shell = 0, int Trap = 0, int Firewall = 0);
 
 [TranspilationSource]
 public sealed record AttackSummary(AttackEventInfo[] Events, AttackPoint[] Series, int Addresses, int Blocked);
@@ -271,9 +277,18 @@ public sealed record AttackSummary(AttackEventInfo[] Events, AttackPoint[] Serie
 /// <summary>
 /// One request of an attack, as the access log had it (E126). Method is GET, HEAD, POST, OTHER or
 /// "-"; Path carries the query; Host and UserAgent are clipped and absent when the log had none.
+/// Rules and Blocked are a firewall finding's (T041): the rules it tripped and whether it refused
+/// the request; null on every other kind's requests and from older cores.
 /// </summary>
 [TranspilationSource]
-public sealed record AttackRequestInfo(long AtUnixMs, string Method, string Path, int Status, string? Host = null, string? UserAgent = null);
+public sealed record AttackRequestInfo(long AtUnixMs, string Method, string Path, int Status, string? Host = null, string? UserAgent = null, AttackRuleInfo[]? Rules = null, bool? Blocked = null);
+
+/// <summary>
+/// A Core Rule Set rule a request tripped (T041), in the rule's own words. Data is what it matched,
+/// text the visitor sent, cut short.
+/// </summary>
+[TranspilationSource]
+public sealed record AttackRuleInfo(int RuleId, string Message, string? Data = null);
 
 /// <summary>How many of an attack's requests had a value (a status code or a user agent); "Other" holds the rest.</summary>
 [TranspilationSource]

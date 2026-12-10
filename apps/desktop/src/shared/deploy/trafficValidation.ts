@@ -70,6 +70,11 @@ export const ATTACK_KINDS: ReadonlyArray<{ value: AttackKind; label: string; hin
     label: 'Trap paths',
     hint: 'A request for one of the trap paths set on a site, which no real visitor asks for. One is enough.',
   },
+  {
+    value: 'firewall',
+    label: 'Firewall for requests',
+    hint: 'A request the firewall for requests refused on a site in Block. What Detect only lets through never blocks anyone.',
+  },
 ];
 
 /** The kind an address names (an alert's `attack=` parameter), or undefined for anything else. */

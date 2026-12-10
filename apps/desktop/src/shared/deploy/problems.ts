@@ -155,6 +155,8 @@ function attackTitle(alert: AlertInfo): string | null {
       return `A web shell may be installed on ${site}`;
     case 'webTrap':
       return `Someone asked ${site} for a trap path`;
+    case 'webFirewall':
+      return `The firewall for requests caught requests to ${site}`;
     case 'sshBruteForce':
       return 'Someone is guessing SSH passwords';
     case 'filesChanged':

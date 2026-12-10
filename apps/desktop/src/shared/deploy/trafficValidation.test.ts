@@ -199,11 +199,14 @@ describe('ATTACK_KINDS', () => {
       'injection',
       'shell',
       'trap',
+      'firewall',
     ]);
     expect(attackKindLabel('bruteForce')).toBe('Password guessing');
     expect(attackKindLabel('shell')).toBe('Shell upload attempts');
     expect(attackKindLabel('trap')).toBe('Trap paths');
     expect(attackKindOf('trap')).toBe('trap');
+    expect(attackKindLabel('firewall')).toBe('Firewall for requests');
+    expect(attackKindOf('firewall')).toBe('firewall');
   });
 
   it('reads an attack kind from an address, and nothing else (T030)', () => {

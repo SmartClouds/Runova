@@ -87,7 +87,11 @@ internal static class NginxVariants
         "redirect-temporary",
         "redirect-domains",
         "upload-scripts",
+        "firewall",
     ];
+
+    /// <summary>Variants that need the firewall for requests installed (T041); a plain nginx refuses them.</summary>
+    public static bool NeedsFirewall(string name) => name == "firewall";
 
     /// <summary>The layout a variant renders with, starting from the server's own.</summary>
     public static NginxLayout Layout(string name, NginxLayout layout) =>
@@ -112,6 +116,21 @@ internal static class NginxVariants
         }),
         "websocket" => Sites(Site("ws", "ws.test") with { Websocket = true }),
         "upload-scripts" => Sites(Site("wp", "wp.test") with { BlockUploadScripts = true }),
+        "firewall" => new NginxConfiguration(
+            [
+                Site("guarded-app", "waf.test") with
+                {
+                    Firewall = new NginxSiteFirewall(
+                        NginxFirewallMode.DetectOnly,
+                        2,
+                        [new NginxFirewallExclusion(941100, null), new NginxFirewallExclusion(942100, "/api/"), new NginxFirewallExclusion(null, "/webhook/")]),
+                },
+                Site("blocking", "block.waf.test") with { Firewall = new NginxSiteFirewall(NginxFirewallMode.Block) },
+            ],
+            [])
+        {
+            FirewallInstalled = true,
+        },
         "proxy-cache" => Sites(Site("cache", "cache.test") with
         {
             ProxyCache = new NginxProxyCache { TtlSeconds = 600, MaxSizeMegabytes = 256, BypassCookies = ["session"] },
@@ -222,9 +241,15 @@ internal static class NginxVariants
     };
 
     /// <summary>All variants in one configuration.</summary>
-    public static NginxConfiguration All() => new(
-        [.. Names.SelectMany(name => Get(name).Sites)],
-        [.. Names.SelectMany(name => Get(name).Streams)]);
+    /// <summary>Every variant at once; the firewall's only when asked, since a plain nginx refuses it.</summary>
+    public static NginxConfiguration All(bool withFirewall = false)
+    {
+        var names = Names.Where(name => withFirewall || !NeedsFirewall(name)).ToList();
+        return new NginxConfiguration([.. names.SelectMany(name => Get(name).Sites)], [.. names.SelectMany(name => Get(name).Streams)])
+        {
+            FirewallInstalled = withFirewall,
+        };
+    }
 
     private static NginxSite Site(string id, params string[] domains) => new()
     {

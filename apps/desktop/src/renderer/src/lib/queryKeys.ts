@@ -330,6 +330,10 @@ export const queryKeys = {
   deployNginx: (serverId: string) => ['deploy', 'web', serverId, 'nginx'] as const,
   deploySites: (serverId: string) => ['deploy', 'web', serverId, 'sites'] as const,
   deployStreams: (serverId: string) => ['deploy', 'web', serverId, 'streams'] as const,
+  /** The firewall for requests (T041): installed or not, and what it found on each site. */
+  deployWaf: (serverId: string) => ['deploy', 'web', serverId, 'waf'] as const,
+  deployWafFindings: (serverId: string, siteId: string) =>
+    ['deploy', 'web', serverId, 'waf', siteId] as const,
   /** Everything the Firewall section reads (E13), dropped at once after a change. */
   deployFirewall: (serverId: string) => ['deploy', 'firewall', serverId] as const,
   deployDirectTls: (serverId: string) => ['deploy', 'directTls', serverId] as const,

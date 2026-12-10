@@ -70,6 +70,7 @@ const KIND_NAMES: Record<AttackKind, string> = {
   injection: 'Injection',
   shell: 'Web shell',
   trap: 'Trap path',
+  firewall: 'Firewall',
 };
 
 /** Weighted values for each breakdown, most common first. */
@@ -654,6 +655,7 @@ export class FakeTraffic {
         injection: Math.round(noise(seed + 3) * (byDay ? 6 : 1)),
         shell: noise(seed + 4) > 0.9 ? 1 : 0,
         trap: noise(seed + 5) > 0.93 ? 1 : 0,
+        firewall: 0,
       });
     }
     return {
@@ -1104,6 +1106,7 @@ const AGENTS: Record<AttackKind, readonly string[]> = {
   injection: ['sqlmap/1.8.2#stable (https://sqlmap.org)'],
   shell: ['Mozilla/5.0 zgrab/0.x'],
   trap: ['Mozilla/5.0 (compatible; Nmap Scripting Engine)'],
+  firewall: ['sqlmap/1.8.2#stable (https://sqlmap.org)'],
 };
 
 /** Up to 25 requests, newest first, spread over the attack, cycling through its sample paths. */

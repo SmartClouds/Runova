@@ -1,0 +1,169 @@
+==> http.conf <==
+# Managed by Runova. Each apply writes a new release, so change this in the app instead.
+
+# Every site's access log: nginx's combined fields, then what traffic statistics read (E109).
+log_format runova_main '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" '
+    '"$host" $request_time "$sent_http_content_type" $scheme $realip_remote_addr "$http_cf_ipcountry" "$http_cf_ipcity" "$http_cf_region"';
+
+# Addresses blocked under Traffic (E110), then the shared blocklists (T039). Both files are outside the releases, so neither needs an apply.
+geo $runova_blocked {
+    default 0;
+    include /etc/nginx/runova/blocked.conf;
+    include /etc/nginx/runova/lists.conf;
+}
+
+# The firewall for requests (T041): the Core Rule Set, loaded once with the engine off; each site that uses it turns it on.
+modsecurity off;
+modsecurity_rules_file /etc/nginx/runova/waf/rules.conf;
+
+# WebSocket requests ask the upstream to switch protocols; other requests close as usual.
+map $http_upgrade $runova_connection_upgrade {
+    default upgrade;
+    "" close;
+}
+
+# Requests for names no site claims get no answer at all, and TLS handshakes for them
+# are refused before any certificate is shown.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+include /etc/nginx/runova/releases/1/sites/guarded-app.conf;
+include /etc/nginx/runova/releases/1/sites/blocking.conf;
+
+==> sites/guarded-app.conf <==
+# Site guarded-app: waf.test
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name waf.test;
+    server_tokens off;
+    root /var/www/runova/sites/guarded-app;
+    access_log /var/log/nginx/runova-guarded-app.access.log runova_main;
+    error_log /var/log/nginx/runova-guarded-app.error.log;
+
+    if ($runova_blocked) {
+        return 444;
+    }
+
+    if ($request_uri ~* "^[^?]*(?:(?:%2e|\.){2}(?:%2f|%5c)|(?:%2f|%5c)(?:%2e|\.){2}(?:[/?]|$))") {
+        return 400;
+    }
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/runova/acme;
+        default_type text/plain;
+        try_files $uri =404;
+        allow all;
+        auth_basic off;
+
+        # Let's Encrypt's checks are never the firewall's business.
+        modsecurity off;
+    }
+
+    # The firewall for requests: this site's mode, paranoia level and exclusions on top of the shared rules.
+    modsecurity on;
+    modsecurity_rules_file /etc/nginx/runova/releases/1/waf/guarded-app.conf;
+    modsecurity_transaction_id "guarded-app-$request_id";
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # The visitor's own address replaces any X-Forwarded-For they sent, so it cannot be forged.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+}
+
+==> waf/guarded-app.conf <==
+# Managed by Runova. Each apply writes a new release, so change this in the app instead.
+# Firewall for requests of site guarded-app: Detect only, paranoia level 2.
+SecRuleEngine DetectionOnly
+SecAction "id:1000,phase:1,pass,nolog,t:none,setvar:tx.blocking_paranoia_level=2,setvar:tx.detection_paranoia_level=2"
+
+# Rule 941100 does not check this site.
+SecAction "id:1001,phase:1,pass,nolog,t:none,ctl:ruleRemoveById=941100"
+
+# Rule 942100 does not check requests under /api/.
+SecRule REQUEST_FILENAME "@beginsWith /api/" "id:1002,phase:1,pass,nolog,t:none,ctl:ruleRemoveById=942100"
+
+# Nothing under /webhook/ is checked.
+SecRule REQUEST_FILENAME "@beginsWith /webhook/" "id:1003,phase:1,pass,nolog,t:none,ctl:ruleEngine=Off"
+
+==> sites/blocking.conf <==
+# Site blocking: block.waf.test
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name block.waf.test;
+    server_tokens off;
+    root /var/www/runova/sites/blocking;
+    access_log /var/log/nginx/runova-blocking.access.log runova_main;
+    error_log /var/log/nginx/runova-blocking.error.log;
+
+    if ($runova_blocked) {
+        return 444;
+    }
+
+    if ($request_uri ~* "^[^?]*(?:(?:%2e|\.){2}(?:%2f|%5c)|(?:%2f|%5c)(?:%2e|\.){2}(?:[/?]|$))") {
+        return 400;
+    }
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/runova/acme;
+        default_type text/plain;
+        try_files $uri =404;
+        allow all;
+        auth_basic off;
+
+        # Let's Encrypt's checks are never the firewall's business.
+        modsecurity off;
+    }
+
+    # The firewall for requests: this site's mode, paranoia level and exclusions on top of the shared rules.
+    modsecurity on;
+    modsecurity_rules_file /etc/nginx/runova/releases/1/waf/blocking.conf;
+    modsecurity_transaction_id "blocking-$request_id";
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # The visitor's own address replaces any X-Forwarded-For they sent, so it cannot be forged.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+}
+
+==> waf/blocking.conf <==
+# Managed by Runova. Each apply writes a new release, so change this in the app instead.
+# Firewall for requests of site blocking: Block, paranoia level 1.
+SecRuleEngine On
+SecAction "id:1000,phase:1,pass,nolog,t:none,setvar:tx.blocking_paranoia_level=1,setvar:tx.detection_paranoia_level=1"
+
+==> stream.conf <==
+# Managed by Runova. Each apply writes a new release, so change this in the app instead.
+# TCP and UDP ports passed straight through to a service; nginx.conf includes this in its stream block.

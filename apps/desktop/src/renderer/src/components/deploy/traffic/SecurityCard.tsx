@@ -33,7 +33,8 @@ import { StackedColumns } from './StackedColumns';
 const HOUR = 3_600_000;
 /**
  * Each kind keeps its slot in the chart's categorical order, whatever is shown. Web shells (T030)
- * take the red one, and trap paths (T035) the aqua one, two slots no other kind uses.
+ * take the red one, trap paths (T035) the aqua one, and the firewall for requests (T041) the
+ * second, three slots no other kind uses.
  */
 const KIND_SLOT: Record<AttackKind, number> = {
   scan: 2,
@@ -42,6 +43,7 @@ const KIND_SLOT: Record<AttackKind, number> = {
   injection: 3,
   shell: 7,
   trap: 4,
+  firewall: 1,
 };
 const SHOWN_EVENTS = 12;
 
@@ -111,7 +113,7 @@ export const SecurityCard = forwardRef<
       granularity: step <= HOUR ? ('hour' as const) : ('day' as const),
       times: series.map((point) => point.startUnixMs),
       columns: series.map((point) => ATTACK_KINDS.map((kind) => point[kind.value] ?? 0)),
-      // An older core sends no shell or trap count.
+      // An older core sends no shell, trap or firewall count.
       any: series.some(
         (point) =>
           point.scan +
@@ -119,7 +121,8 @@ export const SecurityCard = forwardRef<
             point.flood +
             point.injection +
             (point.shell ?? 0) +
-            (point.trap ?? 0) >
+            (point.trap ?? 0) +
+            (point.firewall ?? 0) >
           0,
       ),
     };

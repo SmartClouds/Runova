@@ -700,6 +700,10 @@ export class FakeCoreConnection implements ICoreHub {
       `${request.siteId}:${request.kind}`,
     );
   installNginx = async () => this.web('InstallNginx', ADMINS, (nginx) => nginx.install());
+  // The firewall for requests (T041): every role reads, Admins install.
+  getWafStatus = async () => this.answer(this.core.nginx.wafStatus());
+  installWaf = async () => this.web('InstallWaf', ADMINS, (nginx) => nginx.installWaf());
+  getWafFindings = async (siteId: string) => this.answer(this.core.nginx.findings(siteId));
   saveSite = async (settings: SiteSettings) =>
     this.web('SaveSite', ADMINS, (nginx) => nginx.saveSite(settings));
   deleteSite = async (siteId: string) =>

@@ -16,6 +16,8 @@ import type {
   StreamProxyInfo,
   StreamProxySaveResult,
   StreamProxySettings,
+  WafFindings,
+  WafStatus,
 } from '../protocol/generated/Runova.ServerCore.Contracts';
 import { siteNames } from '../siteNames';
 
@@ -23,7 +25,9 @@ import { siteNames } from '../siteNames';
  * nginx and its certificates inside a `FakeCore` (E10, E11), with the core's rules where the
  * desktop leans on them: saving checks and stores without going live, applying puts every saved
  * change live (or reports problems and keeps what ran), the first order from a CA needs its terms
- * accepted, and installing, issuing and renewing are jobs a test finishes with `complete`.
+ * accepted, and installing, issuing and renewing are jobs a test finishes with `complete`. The
+ * firewall for requests (T041) installs the same way once nginx is managed; a site turns it on
+ * only after that, and goes to Block only from Detect only.
  */
 
 const ID = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -58,6 +62,10 @@ export class FakeNginx {
   failNextApply: NginxProblemInfo[] | null = null;
   readonly logs = new Map<string, string[]>();
   private readonly pending = new Map<string, () => void>();
+  /** Whether the firewall for requests is installed, and the rule set it has. */
+  waf: { installed: boolean; ruleSet?: string } = { installed: false };
+  /** What the firewall found per site, as a test sets it. */
+  readonly wafFindings = new Map<string, WafFindings>();
 
   constructor(private readonly host: FakeNginxHost) {}
 
@@ -73,6 +81,38 @@ export class FakeNginx {
       this.status = { ...this.status, installed: true, running: true, managed: true };
     });
     return job;
+  }
+
+  wafStatus(): WafStatus {
+    return {
+      ...this.waf,
+      possible: this.status.managed,
+      ...(this.status.managed ? {} : { problem: 'Set nginx up under Websites first.' }),
+    };
+  }
+
+  installWaf(): JobInfo {
+    if (!this.status.managed) throw new Error('Set nginx up under Websites first.');
+    const job = this.host.startJob('wafInstall', 'Install the firewall for requests', {
+      resource: 'nginx',
+    });
+    this.pending.set(job.id, () => {
+      this.waf = { installed: true, ruleSet: '4.31.0' };
+    });
+    return job;
+  }
+
+  findings(siteId: string): WafFindings {
+    return (
+      this.wafFindings.get(siteId) ?? {
+        siteId,
+        sinceUnixMs: this.host.now() - 7 * DAY,
+        groups: [],
+        detections: 0,
+        normalLooking: 0,
+        refused: 0,
+      }
+    );
   }
 
   saveSite(settings: SiteSettings): SiteSaveResult {
@@ -307,6 +347,23 @@ export class FakeNginx {
         });
       }
     });
+    const mode = settings.firewall?.mode ?? 'off';
+    if (mode !== 'off' && !this.waf.installed) {
+      problems.push({
+        field: `${field}.firewall.mode`,
+        message:
+          'The firewall for requests is not installed on this server yet. Install it under Websites, then turn it on.',
+      });
+    } else if (mode === 'block') {
+      const before = this.sites.get(settings.id)?.settings.firewall?.mode ?? 'off';
+      if (before === 'off') {
+        problems.push({
+          field: `${field}.firewall.mode`,
+          message:
+            'Turn the firewall on in Detect only first, and switch to Block once what it finds looks right.',
+        });
+      }
+    }
     return problems.map((problem) => ({ ...problem, siteId: settings.id }));
   }
 }

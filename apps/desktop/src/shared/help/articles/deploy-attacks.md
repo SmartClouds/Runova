@@ -2,8 +2,8 @@
 title: Attack detection and blocking
 category: Deploy
 order: 43
-summary: Have a server notice scans, password guessing, floods, injection probes, web shells and trap paths on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
-keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, web shell, webshell, c99, uploads, php, compromised, trap, trap path, honeypot, canary, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
+summary: Have a server notice scans, password guessing, floods, injection probes, web shells, trap paths and what the firewall for requests caught on its websites, alert you in the app and on Telegram, and block an address with one click or by itself.
+keywords: attack, security, scan, brute force, password guessing, flood, ddos, sql injection, xss, log4shell, web shell, webshell, c99, uploads, php, compromised, trap, trap path, honeypot, canary, waf, modsecurity, block, unblock, ip address, allowlist, auto-block, nginx, 444, telegram, alerts, deploy
 route: /deploy
 ---
 
@@ -19,6 +19,7 @@ The server's core watches the access logs of its websites for attacks while they
 | Injection probes | One address sends 5 requests in 10 minutes carrying SQL injection, script injection, path traversal, shell commands or Log4Shell. |
 | Shell upload attempts | One address looks for a web shell 5 times in 10 minutes and misses (403 or 404): a script in an upload folder such as `/wp-content/uploads/x.php`, a known shell such as `c99.php`, or a command such as `?cmd=id`. |
 | Trap paths | One address asks for one of the [trap paths](#trap-paths) set on the site, once. A trap that answered (2xx) is not counted. |
+| Firewall for requests | The [firewall for requests](deploy-firewall-for-requests.md) on a site matched a request against its rules: noted in Detect only, refused in Block. |
 
 Addresses on the server's own network, loopback, Cloudflare's addresses and your **allowlist** are never counted.
 
@@ -83,7 +84,7 @@ The address your app connects from, loopback and networks wider than /8 cannot b
 
 **Settings**, **Auto-block** lets the server block an address the moment it attacks. It is off to begin with, and only an Owner can turn it on, after confirming their password. Choose:
 
-- the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**, and one request to a trap with **Trap paths**),
+- the kinds of attack that block (a web shell that answered blocks with **Shell upload attempts**, one request to a trap with **Trap paths**, and requests the firewall refused in Block with **Firewall for requests**),
 - how long a block lasts, as a ladder of steps (see below),
 - the most addresses blocked at once.
 

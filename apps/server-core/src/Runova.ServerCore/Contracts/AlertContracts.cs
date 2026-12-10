@@ -99,6 +99,12 @@ public enum AlertKind
     /// that works or by turning the source off.
     /// </summary>
     BlocklistFetchFailed,
+
+    /// <summary>
+    /// The firewall for requests (T041) matched requests to a site. Info while it only watches
+    /// (Detect only), Warning once it refused one. The resource is <c>site:&lt;id&gt;</c>.
+    /// </summary>
+    WebFirewall,
 }
 
 [TranspilationSource]

@@ -294,6 +294,17 @@ public interface ICoreHub
     /// <summary>Creates or updates a site. Nothing is saved when Problems is not empty.</summary>
     Task<SiteSaveResult> SaveSite(SiteSettings settings);
 
+    // The firewall for requests (T041): installed once per server, then turned on per site in SaveSite.
+
+    /// <summary>Whether the firewall for requests is installed, and whether it can be. Every role.</summary>
+    Task<WafStatus> GetWafStatus();
+
+    /// <summary>Installs ModSecurity, its nginx module and the Core Rule Set into the managed nginx. A job. Admin.</summary>
+    Task<JobInfo> InstallWaf();
+
+    /// <summary>What the firewall would have refused on a site lately, by rule and path, and how ready it is for Block. Every role.</summary>
+    Task<WafFindings> GetWafFindings(string siteId);
+
     Task DeleteSite(string siteId);
 
     Task<StreamProxySaveResult> SaveStreamProxy(StreamProxySettings settings);

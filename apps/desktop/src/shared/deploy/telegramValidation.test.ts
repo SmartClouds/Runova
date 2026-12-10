@@ -100,6 +100,7 @@ describe('TELEGRAM_ALERT_KINDS', () => {
       serverChanged: true,
       suspiciousProcess: true,
       blocklistFetchFailed: true,
+      webFirewall: true,
     };
 
     expect(TELEGRAM_ALERT_KINDS.map((kind) => kind.value).sort()).toEqual(

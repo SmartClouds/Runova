@@ -106,6 +106,7 @@ const ATTACK_KINDS = [
   'injection',
   'shell',
   'trap',
+  'firewall',
 ] as const satisfies readonly AttackKind[];
 const THRESHOLD_KEYS = [
   'scanProbes',

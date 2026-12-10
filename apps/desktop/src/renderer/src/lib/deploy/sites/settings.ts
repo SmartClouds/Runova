@@ -158,6 +158,15 @@ export function settingsFromDraft(draft: SiteDraft): {
   if (proxies && redirectDomains.length > 0) settings.redirectDomains = redirectDomains;
   // Left out while off, so a site saved before the switch existed saves the same (T030).
   if (proxies && draft.blockUploadScripts) settings.blockUploadScripts = true;
+  // Left out while it was never on, so older sites save the same; once there, turning it off
+  // keeps the exclusions for next time (T041). A redirect site has nothing for it to check.
+  if (proxies && (draft.firewallMode !== 'off' || draft.firewallExclusions.length > 0)) {
+    settings.firewall = {
+      mode: draft.firewallMode,
+      paranoia: draft.firewallParanoia,
+      exclusions: draft.firewallExclusions.map((exclusion) => ({ ...exclusion })),
+    };
+  }
 
   if (draft.hsts) {
     settings.hsts = {

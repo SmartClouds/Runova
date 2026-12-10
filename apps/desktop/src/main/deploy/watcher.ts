@@ -55,6 +55,7 @@ const WEB_ATTACKS: ReadonlySet<AlertInfo['kind']> = new Set([
   'webShell',
   'webShellAnswered',
   'webTrap',
+  'webFirewall',
 ]);
 
 /** The site an attack alert is about: its resource is `site:<id>` (E110). */
@@ -72,8 +73,9 @@ function processScope(alert: Pick<AlertInfo, 'resource'>): string {
 /**
  * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
  * web shell that answered (T030) opens that site's newest shell attack itself, a trap path hit
- * (T035) that site's newest trap attack, changed files (T032) open the site's Files tab, malware
- * found by a scan (T036) its Malware tab, SSH guessing and sign-ins (T031, T033) the SSH tab,
+ * (T035) that site's newest trap attack, the firewall for requests (T041) its newest firewall
+ * attack, changed files (T032) open the site's Files tab, malware found by a scan (T036) its
+ * Malware tab, SSH guessing and sign-ins (T031, T033) the SSH tab,
  * a change attackers use to stay on the server (T037) the Changes tab, a suspicious process
  * (T038) the Processes tab, on the newest evidence for its container or the host, and a blocklist
  * that could not be updated (T039) the Blocklists tab.
@@ -97,6 +99,7 @@ function routeOf(serverId: string, alert: AlertInfo): string {
   if (!WEB_ATTACKS.has(alert.kind)) return server;
   const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
   if (alert.kind === 'webShellAnswered') return `${security}&attack=shell`;
+  if (alert.kind === 'webFirewall') return `${security}&attack=firewall`;
   return alert.kind === 'webTrap' ? `${security}&attack=trap` : security;
 }
 
@@ -154,6 +157,8 @@ function titleOf(alert: AlertInfo, server: string): string {
       return `Web shell answered on ${siteOf(alert)} (${server})`;
     case 'webTrap':
       return `Trap path hit on ${siteOf(alert)} (${server})`;
+    case 'webFirewall':
+      return `The firewall for requests caught requests on ${siteOf(alert)} (${server})`;
     case 'sshBruteForce':
       return `Someone is guessing SSH passwords on ${server}`;
     case 'filesChanged':

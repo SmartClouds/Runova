@@ -710,6 +710,7 @@ fn kind_words(kind: &str) -> &str {
         "injection" => "injection probes",
         "shell" => "web shell attempts",
         "trap" => "trap paths",
+        "firewall" => "firewall for requests",
         other => other,
     }
 }
@@ -733,7 +734,12 @@ fn explain(kind: &str) -> &'static str {
         "shell" => {
             "Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address."
         }
-        "trap" => "Asked for one of the trap paths set on this site, which no real visitor asks for.",
+        "trap" => {
+            "Asked for one of the trap paths set on this site, which no real visitor asks for."
+        }
+        "firewall" => {
+            "Sent requests the firewall for requests matched against its rules. Each request below names the rule and what it matched."
+        }
         _ => "Looked like an attack to the server.",
     }
 }
@@ -2215,6 +2221,12 @@ mod tests {
             explain("trap"),
             "Asked for one of the trap paths set on this site, which no real visitor asks for."
         );
+    }
+
+    #[test]
+    fn a_firewall_finding_reads_as_the_firewall_for_requests_t041() {
+        assert_eq!(kind_words("firewall"), "firewall for requests");
+        assert!(explain("firewall").starts_with("Sent requests the firewall for requests matched"));
     }
 
     #[test]

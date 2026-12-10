@@ -537,6 +537,66 @@ public sealed class AttackMonitorTests : IAsyncLifetime
 
         Assert.Equal(alerts.Count, alerts.Distinct().Count());
         Assert.Equal(AlertKind.WebTrap, AttackMonitor.AlertKindOf(AttackKind.Trap));
+        Assert.Equal(AlertKind.WebFirewall, AttackMonitor.AlertKindOf(AttackKind.Firewall));
+    }
+
+    private AttackHit Firewalled(string address = "198.51.100.7", string path = "/search", bool blocked = false, string? country = "DE") =>
+        Hit(address: address, kind: AttackKind.Firewall, path: path, country: country, status: blocked ? 403 : 200) with
+        {
+            Rules = [new AttackRuleInfo(942100, "SQL Injection Attack Detected via libinjection", "Matched Data: s&sos found within ARGS:q: 1' OR '1'='1")],
+            Blocked = blocked,
+        };
+
+    [Fact]
+    public async Task A_detect_only_finding_opens_an_info_alert_that_says_it_was_let_through()
+    {
+        Record(Firewalled());
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal((AlertKind.WebFirewall, "site:app", AlertSeverity.Info), (alert.Kind, alert.Resource, alert.Severity));
+        Assert.Equal("198.51.100.7 (DE) tripped the firewall for requests on app.example.com once. Detect only let it through.", alert.Message);
+    }
+
+    [Fact]
+    public async Task A_refused_request_makes_the_firewall_alert_a_warning_that_says_so()
+    {
+        Record(Firewalled(), Firewalled(address: "192.0.2.4", blocked: true, country: null));
+
+        await _monitor.UpdateAsync(Config(), Cancel);
+
+        var alert = Assert.Single(await OpenAsync());
+        Assert.Equal(AlertSeverity.Warning, alert.Severity);
+        Assert.Equal("2 addresses tripped the firewall for requests on app.example.com: 198.51.100.7 (DE) once, 192.0.2.4 once. It refused 1 of the requests.", alert.Message);
+    }
+
+    [Fact]
+    public async Task Auto_block_with_firewall_chosen_takes_only_the_addresses_whose_requests_it_refused()
+    {
+        var autoBlock = new AutoBlockSettings(true, [AttackKind.Firewall], 60, 1000, [60, 1440], 30);
+        Record(Firewalled(), Firewalled(address: "192.0.2.4", blocked: true));
+
+        await _monitor.UpdateAsync(Config(autoBlock: autoBlock), Cancel);
+
+        var block = Assert.Single(await _blocks.ListAsync(Cancel));
+        Assert.Equal(("192.0.2.4", "Firewall on app.example.com"), (block.Network, block.Reason));
+    }
+
+    [Fact]
+    public async Task Firewall_findings_keep_their_rules_and_whether_they_were_refused()
+    {
+        Record(Firewalled(), Firewalled(path: "/login", blocked: true));
+        await _monitor.FlushAsync(Cancel);
+
+        var summary = await _monitor.ListAsync(new AttackQuery("app", Now - 3_600_000, Now + 1), Cancel);
+        var details = await _monitor.GetAsync(Assert.Single(summary.Events).Id, Cancel);
+
+        Assert.Equal(AttackKind.Firewall, details!.Event.Kind);
+        Assert.Equal(1, summary.Series.Sum(point => point.Firewall));
+        Assert.Equal([("/login", true), ("/search", false)], details.Requests.Select(r => (r.Path, r.Blocked == true)));
+        Assert.All(details.Requests, r => Assert.Equal(942100, Assert.Single(r.Rules!).RuleId));
+        Assert.Equal("Matched Data: s&sos found within ARGS:q: 1' OR '1'='1", details.Requests[0].Rules![0].Data);
     }
 
     [Fact]

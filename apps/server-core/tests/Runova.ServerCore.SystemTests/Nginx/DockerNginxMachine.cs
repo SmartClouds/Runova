@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Execution;
 using Runova.ServerCore.Jobs;
 using Runova.ServerCore.Nginx;
@@ -95,8 +96,18 @@ internal sealed class DockerNginxMachine(string container) : INginxMachine
         return new ProcessResult(result.ExitCode, result.Output, result.Error, TimedOut: false, OutputTruncated: false);
     }
 
-    public Task<ProcessResult> RunInUnitAsync(JobContext job, string step, string description, ProcessSpec spec, CancellationToken cancellationToken) =>
-        RunAsync(spec, cancellationToken);
+    /// <summary>Runs the command and puts what it printed in the job's log, as a unit's output would be.</summary>
+    public async Task<ProcessResult> RunInUnitAsync(JobContext job, string step, string description, ProcessSpec spec, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var result = await RunAsync(spec, cancellationToken);
+        foreach (var line in (result.StandardOutput + "\n" + result.StandardError).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            job.Log(line, JobLogSource.Out);
+        }
+
+        return result;
+    }
 
     private Task<DockerResult> ExecAsync(string[] command, CancellationToken cancellationToken) =>
         DockerCli.RunAsync(["exec", container, .. command], _timeout, cancellationToken);

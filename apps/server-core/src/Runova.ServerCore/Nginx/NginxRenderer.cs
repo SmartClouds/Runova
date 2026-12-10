@@ -82,6 +82,11 @@ internal static class NginxRenderer
             {
                 files.Add(new NginxReleaseFile(SnippetPath(site, NginxSnippetContext.Location), SnippetText(site.LocationSnippet), site.Id, NginxSnippetContext.Location));
             }
+
+            if (site.Firewall is { On: true } firewall)
+            {
+                files.Add(new NginxReleaseFile(FirewallPath(site), RenderFirewall(site.Id, firewall)));
+            }
         }
 
         files.Add(new NginxReleaseFile(StreamFile, RenderStreams(configuration, layout, upstreams)));
@@ -112,6 +117,62 @@ internal static class NginxRenderer
 
     private static string PasswordFilePath(NginxSite site) => $"auth/{site.Id}.htpasswd";
 
+    /// <summary>A firewall site's own ModSecurity rules in the release (T041).</summary>
+    public static string FirewallPath(NginxSite site)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        return $"waf/{site.Id}.conf";
+    }
+
+    /// <summary>The first id of a site's own firewall rules; the Core Rule Set never uses 1000 to 1999.</summary>
+    public const int FirewallFirstRuleId = 1000;
+
+    /// <summary>
+    /// The mode, the paranoia level and the exclusions, as phase 1 rules so they act before the
+    /// Core Rule Set decides (its blocking evaluation runs in phase 2). Rule ids and paths were
+    /// checked by the validator, so none of them needs quoting.
+    /// </summary>
+    private static string RenderFirewall(string siteId, NginxSiteFirewall firewall)
+    {
+        var paranoia = Number(firewall.Paranoia);
+        var lines = new List<string>
+        {
+            Header,
+            $"# Firewall for requests of site {siteId}: {(firewall.Mode == NginxFirewallMode.Block ? "Block" : "Detect only")}, paranoia level {paranoia}.",
+            firewall.Mode == NginxFirewallMode.Block ? "SecRuleEngine On" : "SecRuleEngine DetectionOnly",
+            $"SecAction \"id:{Number(FirewallFirstRuleId)},phase:1,pass,nolog,t:none,setvar:tx.blocking_paranoia_level={paranoia},setvar:tx.detection_paranoia_level={paranoia}\"",
+        };
+
+        var id = FirewallFirstRuleId;
+        foreach (var exclusion in firewall.Exclusions)
+        {
+            id++;
+            var actions = $"id:{Number(id)},phase:1,pass,nolog,t:none,";
+            lines.Add(string.Empty);
+            switch (exclusion)
+            {
+                case { RuleId: { } rule, Path: null }:
+                    lines.Add($"# Rule {Number(rule)} does not check this site.");
+                    lines.Add($"SecAction \"{actions}ctl:ruleRemoveById={Number(rule)}\"");
+                    break;
+                case { RuleId: { } rule, Path: { } path }:
+                    lines.Add($"# Rule {Number(rule)} does not check requests under {path}.");
+                    lines.Add($"SecRule REQUEST_FILENAME \"@beginsWith {path}\" \"{actions}ctl:ruleRemoveById={Number(rule)}\"");
+                    break;
+                case { RuleId: null, Path: { } path }:
+                    lines.Add($"# Nothing under {path} is checked.");
+                    lines.Add($"SecRule REQUEST_FILENAME \"@beginsWith {path}\" \"{actions}ctl:ruleEngine=Off\"");
+                    break;
+                default:
+                    throw new InvalidOperationException("An empty firewall exclusion passed validation.");
+            }
+        }
+
+        return string.Concat(lines.Select(line => line + "\n"));
+    }
+
+    private static bool FirewallOn(NginxSite site) => site.Firewall is { On: true };
+
     private static string SnippetText(string snippet)
     {
         var text = NginxSnippet.Normalize(snippet);
@@ -132,6 +193,14 @@ internal static class NginxRenderer
         writer.Open("geo " + BlockedVariable(layout), "# Addresses blocked under Traffic (E110), then the shared blocklists (T039). Both files are outside the releases, so neither needs an apply.");
         writer.Section("default 0;", $"include {layout.BlockListFile};", $"include {layout.ListsFile};");
         writer.Close();
+        if (configuration.Sites.Any(FirewallOn))
+        {
+            writer.Section(
+                "# The firewall for requests (T041): the Core Rule Set, loaded once with the engine off; each site that uses it turns it on.",
+                "modsecurity off;",
+                $"modsecurity_rules_file {layout.FirewallRulesFile};");
+        }
+
         writer.Section(
             "# WebSocket requests ask the upstream to switch protocols; other requests close as usual.",
             $"map $http_upgrade {ConnectionUpgradeVariable(layout)} {{",
@@ -210,7 +279,7 @@ internal static class NginxRenderer
         writer.Section(new[] { $"listen {TunnelListen(tunnel)};", $"server_name {domains};", "server_tokens off;", $"root {layout.SiteFolder(site.Id)};" }.Concat(Logs(site, layout)));
         writer.Section($"include {directory}/{NginxCloudflare.TunnelRealIpFile};");
         WriteBlocked(writer, layout);
-        WriteAcmeLocation(writer, layout);
+        WriteAcmeLocation(writer, layout, FirewallOn(site));
         if (site.RedirectToHttps && site.Upstream is not NginxRedirectUpstream)
         {
             writer.Open($"if ({TunnelSchemeVariable(layout)} = \"http\")");
@@ -282,7 +351,7 @@ internal static class NginxRenderer
         }
 
         WriteBlocked(writer, layout);
-        WriteAcmeLocation(writer, layout);
+        WriteAcmeLocation(writer, layout, FirewallOn(site) && !redirect);
         if (redirect)
         {
             writer.Open("location /");
@@ -309,7 +378,7 @@ internal static class NginxRenderer
             WriteBlocked(writer, layout);
             // Cloudflare in Full mode brings a challenge request (and anything else an email gate
             // lets through under the prefix) here, so it is kept to the webroot over HTTPS too.
-            WriteAcmeLocation(writer, layout);
+            WriteAcmeLocation(writer, layout, FirewallOn(site));
             WriteServerBody(writer, site, layout, upstreams, directory, overTls: true);
             writer.Close();
         }
@@ -557,7 +626,7 @@ internal static class NginxRenderer
     /// Let's Encrypt's HTTP-01 challenge files, served from the shared webroot. IP rules and basic
     /// auth are lifted here so a locked-down site can still renew its certificate.
     /// </summary>
-    private static void WriteAcmeLocation(ConfigWriter writer, NginxLayout layout)
+    private static void WriteAcmeLocation(ConfigWriter writer, NginxLayout layout, bool firewall = false)
     {
         // nginx picks a location after decoding %2F and resolving dot segments, so
         // /.well-known/acme-challenge/..%2Fsecret would leave this location for the app, while an
@@ -573,11 +642,25 @@ internal static class NginxRenderer
             "try_files $uri =404;",
             "allow all;",
             "auth_basic off;");
+        if (firewall)
+        {
+            writer.Section("# Let's Encrypt's checks are never the firewall's business.", "modsecurity off;");
+        }
+
         writer.Close();
     }
 
     private static void WriteServerBody(ConfigWriter writer, NginxSite site, NginxLayout layout, UpstreamPolicy upstreams, string directory, bool overTls, string scheme = "$scheme", string port = "$server_port")
     {
+        if (FirewallOn(site))
+        {
+            writer.Section(
+                "# The firewall for requests: this site's mode, paranoia level and exclusions on top of the shared rules.",
+                "modsecurity on;",
+                $"modsecurity_rules_file {directory}/{FirewallPath(site)};",
+                $"modsecurity_transaction_id \"{site.Id}-$request_id\";");
+        }
+
         if (site.ClientMaxBodySizeMegabytes is { } bodySize)
         {
             writer.Section($"client_max_body_size {Number(bodySize)}{(bodySize == 0 ? string.Empty : "m")};");

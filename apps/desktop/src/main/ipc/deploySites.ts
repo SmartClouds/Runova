@@ -131,6 +131,11 @@ export function registerDeploySitesHandlers(deps: DeploySitesHandlerDeps): void 
     sites.deleteStream(serverId(id), siteId(proxy, 'stream proxy')),
   );
   handle(IPC.deploySites.apply, (_owner, id) => sites.apply(serverId(id)));
+  handle(IPC.deploySites.wafStatus, (_owner, id) => sites.wafStatus(serverId(id)));
+  handle(IPC.deploySites.installWaf, (_owner, id) => sites.installWaf(serverId(id)));
+  handle(IPC.deploySites.wafFindings, (_owner, id, site) =>
+    sites.wafFindings(serverId(id), siteId(site)),
+  );
   handle(IPC.deploySites.setSnippets, (_owner, id, value) =>
     sites.setSnippets(serverId(id), snippets(value)),
   );

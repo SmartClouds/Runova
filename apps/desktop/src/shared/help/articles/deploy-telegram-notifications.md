@@ -52,6 +52,7 @@ You need to be an Owner on the server. Admins can see how it stands and send a t
 | Web shell attempts on a website | An address looked for a web shell, such as a script in an upload folder, and missed. |
 | Web shell answered on a website | A web shell path answered (critical). The website may be compromised. |
 | Trap path hit on a website | An address asked for one of the [trap paths](deploy-attacks.md#trap-paths) set on a site. No real visitor asks for those. |
+| Firewall for requests on a website | The [firewall for requests](deploy-firewall-for-requests.md) matched requests to a site: a notice in Detect only, a warning once it refuses them. |
 | SSH password guessing | An address kept guessing SSH passwords while sshd accepts them. See [SSH sign-ins](deploy-firewall-security.md#ssh-sign-ins). |
 | Files changed on a website | A new script appeared in a website since its release (critical). See [Changed files on a website](deploy-files.md#changed-files-on-a-website). |
 | Malware found on a website | The malware scan found code that looks like a web shell or a backdoor in a website (critical). See [Malware scan of a website](deploy-malware-scan.md). |

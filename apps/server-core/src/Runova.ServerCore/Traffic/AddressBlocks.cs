@@ -441,6 +441,7 @@ internal sealed partial class AddressBlocks(IDbContextFactory<CoreDbContext> con
         AttackKind.Injection => "Injection",
         AttackKind.Shell => "Web shell",
         AttackKind.Trap => "Trap path",
+        AttackKind.Firewall => "Firewall",
         AttackKind.Scan => "Scan",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };

@@ -144,6 +144,8 @@ export const ATTACK_DETAILS_TEXT = {
     shell:
       'Looked for a web shell: a script in an upload folder, a known shell file, or a command in the address.',
     trap: 'Asked for one of the trap paths set on this site, which no real visitor asks for.',
+    firewall:
+      'Sent requests the firewall for requests matched against its rules. Each request below names the rule and what it matched.',
   },
   shellAnswered: 'A web shell answered',
   shellAnsweredBody: (site: string, paths: number) =>

@@ -131,7 +131,8 @@ export function ChoiceCards<T extends string>({
 }: {
   /** Read by screen readers as the group's name. */
   label: string;
-  options: ReadonlyArray<{ value: T; label: string; description: string }>;
+  /** An option can be closed on its own, for a step that has to come first. */
+  options: ReadonlyArray<{ value: T; label: string; description: string; disabled?: boolean }>;
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
@@ -151,11 +152,12 @@ export function ChoiceCards<T extends string>({
             type="button"
             role="radio"
             aria-checked={chosen}
-            disabled={disabled}
+            disabled={disabled || option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
               // Inset rings, since a tinted border would lose to the global border colour.
               'cursor-pointer rounded-xl p-3 text-left ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
+              option.disabled && 'opacity-50',
               chosen
                 ? 'bg-primary/12 ring-primary/40'
                 : 'bg-background/40 ring-foreground/[0.08] hover:bg-foreground/[0.06]',

@@ -480,6 +480,8 @@ import type {
   SystemInfo,
   UpdatesInfo,
   UserInfo,
+  WafFindings,
+  WafStatus,
 } from '../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import type {
   DeployAppInstallInput,
@@ -2319,6 +2321,13 @@ const deploySites = {
   /** Installs nginx from nginx.org, or adopts the one there. A job. */
   install: (serverId: string): Promise<JobInfo> =>
     ipcRenderer.invoke(IPC.deploySites.install, serverId),
+  /** The firewall for requests (T041): installed or not, installing it (a job), and what it found on a site. */
+  wafStatus: (serverId: string): Promise<WafStatus> =>
+    ipcRenderer.invoke(IPC.deploySites.wafStatus, serverId),
+  installWaf: (serverId: string): Promise<JobInfo> =>
+    ipcRenderer.invoke(IPC.deploySites.installWaf, serverId),
+  wafFindings: (serverId: string, siteId: string): Promise<WafFindings> =>
+    ipcRenderer.invoke(IPC.deploySites.wafFindings, serverId, siteId),
   save: (serverId: string, settings: SiteSettings): Promise<SiteSaveResult> =>
     ipcRenderer.invoke(IPC.deploySites.save, serverId, settings),
   remove: (serverId: string, siteId: string): Promise<void> =>

@@ -48,6 +48,9 @@ function harness(trusted = true) {
       'renew',
       'upload',
       'removeCertificate',
+      'wafStatus',
+      'installWaf',
+      'wafFindings',
     ].map((name) => [name, vi.fn(async () => ({}))]),
   ) as unknown as Record<string, ReturnType<typeof vi.fn>>;
   const logs = { watch: vi.fn(() => 'sub-l'), unwatch: vi.fn(() => true) };
@@ -103,6 +106,19 @@ describe('deploySites channels', () => {
     await expect(call(IPC.deploySites.status, '../etc')).rejects.toThrow(/saved server/);
     await expect(call(IPC.deploySites.remove, 'srv-1', 'Blog!')).rejects.toThrow(/not a site/);
   });
+
+  it('passes the firewall for requests through, its findings only for a site id (T041)', async () => {
+    const { call, sites } = harness();
+    await call(IPC.deploySites.wafStatus, 'srv-1');
+    await call(IPC.deploySites.installWaf, 'srv-1');
+    await call(IPC.deploySites.wafFindings, 'srv-1', 'blog');
+    expect(sites.wafStatus).toHaveBeenCalledWith('srv-1');
+    expect(sites.installWaf).toHaveBeenCalledWith('srv-1');
+    expect(sites.wafFindings).toHaveBeenCalledWith('srv-1', 'blog');
+    await expect(call(IPC.deploySites.wafFindings, 'srv-1', "x' OR '1'='1")).rejects.toThrow(
+      /not a site/,
+    );
+  });
 });
 
 describe('site settings', () => {
@@ -133,6 +149,45 @@ describe('site settings', () => {
     expect(saved.basicAuth.users[1]).toEqual({ name: 'bo' });
     expect(saved.timeouts).toEqual({ connectSeconds: 5, readSeconds: 60 });
     expect(saved.proxyCache.bypassCookies).toEqual(['session']);
+  });
+
+  it('keeps the upload scripts switch and the firewall with its exclusions (T041)', async () => {
+    const { call, sites } = harness();
+    await call(IPC.deploySites.save, 'srv-1', {
+      ...SITE,
+      blockUploadScripts: true,
+      firewall: {
+        mode: 'detectOnly',
+        paranoia: 2,
+        exclusions: [
+          { ruleId: 942100, path: '/search', extra: 1 },
+          { path: '/hook' },
+          { ruleId: 941100 },
+        ],
+        extra: 'dropped',
+      },
+    });
+    const [, saved] = sites.saveSite.mock.calls[0];
+    expect(saved.blockUploadScripts).toBe(true);
+    expect(saved.firewall).toEqual({
+      mode: 'detectOnly',
+      paranoia: 2,
+      exclusions: [{ ruleId: 942100, path: '/search' }, { path: '/hook' }, { ruleId: 941100 }],
+    });
+  });
+
+  it.each([
+    [{ mode: 'audit' }, 'firewall mode'],
+    [{ mode: 'block', paranoia: 3 }, 'paranoia'],
+    [{ mode: 'block', exclusions: [{ ruleId: 'x' }] }, 'rule id'],
+    [{ mode: 'block', exclusions: [{ path: 'x'.repeat(201) }] }, 'path'],
+    [{ mode: 'block', exclusions: Array.from({ length: 101 }, () => ({ ruleId: 942100 })) }, '100'],
+  ])('refuses firewall settings that cannot be the core’s: %j', async (firewall, message) => {
+    const { call, sites } = harness();
+    await expect(call(IPC.deploySites.save, 'srv-1', { ...SITE, firewall })).rejects.toThrow(
+      message,
+    );
+    expect(sites.saveSite).not.toHaveBeenCalled();
   });
 
   it('keeps a redirect and the names redirected to a site', async () => {

@@ -110,6 +110,11 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
     hint: 'An address asked for one of the trap paths set on a site. No real visitor asks for those.',
   },
   {
+    value: 'webFirewall',
+    label: 'Firewall for requests on a website',
+    hint: 'The firewall for requests matched requests to a site: a notice in Detect only, a warning once it refuses them.',
+  },
+  {
     value: 'sshBruteForce',
     label: 'SSH password guessing',
     hint: 'An address kept guessing SSH passwords while the server accepts them.',

@@ -28,6 +28,11 @@ internal static class NginxValidator
     public const int MaxCacheMegabytes = 1_048_576;
     public const int MaxRequests = 100_000;
 
+    /// <summary>Exclusions per site for the firewall for requests (T041).</summary>
+    public const int MaxFirewallExclusions = 100;
+
+    public const int MaxFirewallPathLength = 200;
+
     /// <summary>Response headers the site's own settings write; custom headers may not set them again.</summary>
     private static readonly FrozenSet<string> _managedHeaders = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
@@ -49,6 +54,7 @@ internal static class NginxValidator
         foreach (var site in configuration.Sites)
         {
             ValidateSite(site, layout, upstreams, siteIds, domains, problems);
+            ValidateFirewall(site, configuration.FirewallInstalled, problems);
         }
 
         var streamIds = new HashSet<string>(StringComparer.Ordinal);
@@ -345,6 +351,112 @@ internal static class NginxValidator
         {
             Add("upstream", "The server core's domain takes no basic auth, cache, rate limit, extra headers, snippets or upload rules.");
         }
+    }
+
+    /// <summary>
+    /// The firewall for requests (T041, D026). Rule ids and paths go into ModSecurity rules, so a
+    /// rule id must be one of the Core Rule Set's detection rules (never its setup, blocking or
+    /// correlation rules, which would switch the firewall off quietly) and a path a plain absolute
+    /// path that needs no quoting or escaping.
+    /// </summary>
+    private static void ValidateFirewall(NginxSite site, bool installed, List<NginxProblem> problems)
+    {
+        if (site.Firewall is not { } firewall)
+        {
+            return;
+        }
+
+        var field = $"sites[{site.Id}].firewall";
+        void Add(string name, string message) => problems.Add(new NginxProblem(name.Length == 0 ? field : $"{field}.{name}", message));
+
+        if (!Enum.IsDefined(firewall.Mode))
+        {
+            Add("mode", "The firewall's mode is Off, Detect only or Block.");
+        }
+        else if (firewall.On && site.Upstream is NginxRedirectUpstream)
+        {
+            Add("mode", "A redirect site sends every visitor on, so there is nothing for the firewall to check.");
+        }
+        else if (firewall.On && site.Upstream is NginxCoreUpstream)
+        {
+            Add("mode", "The server core's domain takes no firewall for requests.");
+        }
+        else if (firewall.On && !installed)
+        {
+            Add("mode", "The firewall for requests is not installed on this server yet. Install it under Websites, then turn it on.");
+        }
+
+        if (firewall.Paranoia is not (1 or 2))
+        {
+            Add("paranoia", "The paranoia level is 1 or 2.");
+        }
+
+        if (firewall.Exclusions.Count > MaxFirewallExclusions)
+        {
+            Add("exclusions", $"A site has at most {MaxFirewallExclusions} exclusions.");
+            return;
+        }
+
+        var seen = new HashSet<NginxFirewallExclusion>();
+        for (var i = 0; i < firewall.Exclusions.Count; i++)
+        {
+            var exclusion = firewall.Exclusions[i];
+            var at = $"exclusions[{i}]";
+            if (exclusion is null || (exclusion.RuleId is null && exclusion.Path is null))
+            {
+                Add(at, "An exclusion names a rule, a path or both.");
+                continue;
+            }
+
+            var good = true;
+            if (exclusion.RuleId is { } ruleId && !IsFirewallRuleId(ruleId))
+            {
+                Add(at + ".ruleId", "A rule id is one of the Core Rule Set's detection rules: 911000 to 944999, or 950000 to 956999.");
+                good = false;
+            }
+
+            if (exclusion.Path is { } path && FirewallPathProblem(path) is { } pathProblem)
+            {
+                Add(at + ".path", pathProblem);
+                good = false;
+            }
+
+            if (good && !seen.Add(exclusion))
+            {
+                Add(at, "This exclusion is there twice.");
+            }
+        }
+    }
+
+    /// <summary>The Core Rule Set's request (911 to 944) and response (950 to 956) detection rules.</summary>
+    public static bool IsFirewallRuleId(int ruleId) => ruleId is (>= 911_000 and <= 944_999) or (>= 950_000 and <= 956_999);
+
+    /// <summary>Null for a plain absolute path the firewall can match by prefix; otherwise why not.</summary>
+    public static string? FirewallPathProblem(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (path.Length > MaxFirewallPathLength)
+        {
+            return $"A path is at most {MaxFirewallPathLength} characters.";
+        }
+
+        var plain = path.StartsWith('/')
+            && path.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '/' or '-' or '.' or '_' or '~' or '!' or '*' or '(' or ')' or '+' or ',' or '=' or '@' or ':');
+        var parts = path.Split('/')[1..];
+        if (plain)
+        {
+            // A trailing slash leaves one empty part at the end, which is fine.
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var part = parts[i];
+                if (part is "." or ".." || (part.Length == 0 && i < parts.Length - 1))
+                {
+                    plain = false;
+                }
+            }
+        }
+
+        return plain ? null : "A path starts with / and holds only letters, digits and / - . _ ~ ! * ( ) + , = @ :, with no empty, . or .. parts.";
     }
 
     private static void ValidateStream(

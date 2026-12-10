@@ -90,6 +90,24 @@ internal sealed record NginxLayout
     /// <summary>Addresses from shared blocklists (T039), a second file the same geo map reads, so a list update never touches blocked.conf.</summary>
     public string ListsFile => ConfigRoot + "/lists.conf";
 
+    /// <summary>The firewall for requests (T041): its module line, engine settings and Core Rule Set, outside the releases.</summary>
+    public string FirewallDirectory => ConfigRoot + "/waf";
+
+    /// <summary>The engine settings, the audit log and the Core Rule Set, loaded once at the http level.</summary>
+    public string FirewallRulesFile => FirewallDirectory + "/rules.conf";
+
+    /// <summary>The <c>load_module</c> line, included from the top of nginx.conf.</summary>
+    public string FirewallModuleFile => FirewallDirectory + "/module.conf";
+
+    /// <summary>The line at the top of nginx.conf that loads the module.</summary>
+    public string FirewallModuleInclude => $"include {FirewallModuleFile};";
+
+    /// <summary>
+    /// What the firewall found, one JSON object per line. Not named *.log: nginx's logrotate rule would
+    /// rotate it, and the engine keeps writing to the rotated file until a reload. The core trims it.
+    /// </summary>
+    public string FirewallAuditLog => LogDirectory + "/" + NamePrefix + "-waf.audit";
+
     /// <summary>Written while an apply is under way, so a core that stopped halfway can finish or undo it.</summary>
     public string ApplyMarker => ConfigRoot + "/apply.json";
 

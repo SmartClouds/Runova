@@ -206,6 +206,38 @@ describe('drafts', () => {
     expect(tabOf('blockUploadScripts')).toBe('security');
   });
 
+  it('starts new sites with the firewall off and keeps its mode, level and exclusions (T041)', () => {
+    expect(blankDraft()).toMatchObject({
+      firewallMode: 'off',
+      firewallParanoia: 1,
+      firewallExclusions: [],
+    });
+    expect(draftFromSite(SITE).firewallMode).toBe('off');
+    expect(settingsFromDraft(draftFromSite(SITE)).settings).not.toHaveProperty('firewall');
+
+    const firewall = {
+      mode: 'detectOnly' as const,
+      paranoia: 2,
+      exclusions: [{ ruleId: 942100, path: '/search' }, { path: '/hook' }],
+    };
+    const on = draftFromSite({ ...SITE, settings: { ...SITE.settings, firewall } });
+    expect(on).toMatchObject({ firewallMode: 'detectOnly', firewallParanoia: 2 });
+    expect(settingsFromDraft(on).settings.firewall).toEqual(firewall);
+
+    // Turned off again, the exclusions stay for the next time it is on.
+    const off = settingsFromDraft({ ...on, firewallMode: 'off' }).settings.firewall;
+    expect(off).toEqual({ ...firewall, mode: 'off' });
+
+    const redirect = settingsFromDraft({
+      ...on,
+      upstreamKind: 'redirect',
+      redirectTo: 'https://example.org',
+    });
+    expect(redirect.settings).not.toHaveProperty('firewall');
+    expect(tabOf('firewall.mode')).toBe('security');
+    expect(tabOf('firewall.exclusions[0].path')).toBe('security');
+  });
+
   it('reads a URL upstream and a bare site', () => {
     const draft = draftFromSite({
       ...SITE,

@@ -30,6 +30,9 @@ public enum JobKind
 
     /// <summary>A website's files scanned for malware (T036), or every website's on the nightly round.</summary>
     MalwareScan,
+
+    /// <summary>The firewall for requests (T041) installed into nginx: ModSecurity, its module and the Core Rule Set.</summary>
+    WafInstall,
 }
 
 [TranspilationSource]

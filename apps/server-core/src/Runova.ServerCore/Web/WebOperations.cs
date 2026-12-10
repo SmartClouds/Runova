@@ -8,6 +8,7 @@ using Runova.ServerCore.Hubs;
 using Runova.ServerCore.Jobs;
 using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Updates;
+using Runova.ServerCore.Waf;
 
 namespace Runova.ServerCore.Web;
 
@@ -17,10 +18,12 @@ internal sealed record WebServices(
     WebJobs Jobs,
     SiteLogs Logs,
     CertificateService Certificates,
-    StreamLimits Streams);
+    StreamLimits Streams,
+    WafSetup Waf,
+    WafFindingsReader WafFindings);
 
 /// <summary>Installing nginx is a job; it holds the nginx lock (and the packages lock while packages change).</summary>
-internal sealed class WebJobs(JobEngine jobs, NginxSetup setup, NginxApplier applier, WebSites sites)
+internal sealed class WebJobs(JobEngine jobs, NginxSetup setup, NginxApplier applier, WebSites sites, WafSetup waf)
 {
     public const string NginxLock = "nginx";
 
@@ -32,6 +35,18 @@ internal sealed class WebJobs(JobEngine jobs, NginxSetup setup, NginxApplier app
                 using var lease = await applier.LockAsync(token);
                 var (_, layout) = await sites.InspectAsync(token);
                 await setup.InstallAsync(layout, job, token);
+            },
+            cancellationToken);
+
+    /// <summary>The firewall for requests (T041): packages, maybe a build, then nginx -t and a reload, under the same locks.</summary>
+    public Task<JobInfo> InstallWafAsync(Requester who, CancellationToken cancellationToken) =>
+        jobs.StartAsync(
+            new JobRequest(JobKind.WafInstall, "Install the firewall for requests", [NginxLock, SystemJobs.PackagesLock], "nginx", who.UserId, who.UserName),
+            async (job, token) =>
+            {
+                using var lease = await applier.LockAsync(token);
+                var (_, layout) = await sites.InspectAsync(token);
+                await waf.InstallAsync(layout, job, token);
             },
             cancellationToken);
 }
@@ -78,6 +93,10 @@ internal static class WebOperations
         services.AddSingleton<NginxApplier>();
         services.TryAddSingleton<INginxSigningKeySource, HttpNginxSigningKeySource>();
         services.AddSingleton<NginxSetup>();
+        services.TryAddSingleton<ICrsSource, HttpCrsSource>();
+        services.TryAddSingleton(CrsRelease.Default);
+        services.AddSingleton<WafSetup>();
+        services.AddSingleton<WafFindingsReader>();
         services.AddSingleton<CertificateKeys>();
         services.TryAddSingleton(provider => new CoreDomain.CoreDomainStore(provider.GetRequiredService<CoreDirectories>()));
         services.AddSingleton<WebSites>();

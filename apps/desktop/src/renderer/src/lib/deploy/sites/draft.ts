@@ -1,4 +1,6 @@
 import type {
+  SiteFirewallExclusion,
+  SiteFirewallMode,
   SiteFrameOptions,
   SiteInfo,
   SiteRatePeriod,
@@ -59,6 +61,10 @@ export interface SiteDraft {
   securityHeaders: boolean;
   /** nginx answers 403 to scripts under the upload folders (T030). */
   blockUploadScripts: boolean;
+  /** The firewall for requests (T041): off on a new site, Detect only before Block. */
+  firewallMode: SiteFirewallMode;
+  firewallParanoia: 1 | 2;
+  firewallExclusions: SiteFirewallExclusion[];
   noSniff: boolean;
   frameOptions: SiteFrameOptions;
   referrerPolicy: SiteReferrerPolicy;
@@ -110,6 +116,9 @@ export function blankDraft(): SiteDraft {
     sendTimeout: '',
     securityHeaders: true,
     blockUploadScripts: false,
+    firewallMode: 'off',
+    firewallParanoia: 1,
+    firewallExclusions: [],
     noSniff: true,
     frameOptions: 'sameOrigin',
     referrerPolicy: 'strictOriginWhenCrossOrigin',
@@ -166,6 +175,9 @@ export function draftFromSite(site: SiteInfo): SiteDraft {
     sendTimeout: text(s.timeouts?.sendSeconds),
     securityHeaders: s.securityHeaders !== undefined,
     blockUploadScripts: s.blockUploadScripts === true,
+    firewallMode: s.firewall?.mode ?? 'off',
+    firewallParanoia: s.firewall?.paranoia === 2 ? 2 : 1,
+    firewallExclusions: (s.firewall?.exclusions ?? []).map((exclusion) => ({ ...exclusion })),
     noSniff: s.securityHeaders?.noSniff ?? blank.noSniff,
     frameOptions: s.securityHeaders?.frameOptions ?? blank.frameOptions,
     referrerPolicy: s.securityHeaders?.referrerPolicy ?? blank.referrerPolicy,

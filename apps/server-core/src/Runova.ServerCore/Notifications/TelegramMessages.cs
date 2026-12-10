@@ -43,6 +43,7 @@ internal static class TelegramMessages
         AlertKind.FilesChanged => "Files changed on a website",
         AlertKind.SshSignIn => severity == AlertSeverity.Info ? "SSH sign-in" : "SSH sign-in from a new place",
         AlertKind.WebTrap => "Someone asked a website for a trap path",
+        AlertKind.WebFirewall => "The firewall for requests caught something",
         AlertKind.MalwareFound => "Malware found on a website",
         AlertKind.ServerChanged => "Something changed on your server",
         AlertKind.SuspiciousProcess => "Suspicious process on your server",

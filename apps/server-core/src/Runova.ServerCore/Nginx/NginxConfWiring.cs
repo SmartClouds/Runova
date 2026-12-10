@@ -24,6 +24,23 @@ internal static class NginxConfWiring
         return (lines.Contains(layout.HttpInclude), lines.Contains(layout.StreamInclude));
     }
 
+    /// <summary>Whether nginx.conf loads the firewall's module (T041), on a line of its own and not commented out.</summary>
+    public static bool IsFirewallModuleWired(string text, NginxLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(layout);
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Any(line => line.Trim() == layout.FirewallModuleInclude);
+    }
+
+    /// <summary>
+    /// Puts the include of the firewall's module file (T041) at the very top of nginx.conf, where
+    /// load_module has to be, before any block. The rest of the file stays exactly as it was.
+    /// </summary>
+    public static string WireFirewallModule(string text, NginxLayout layout) =>
+        IsFirewallModuleWired(text, layout)
+            ? text
+            : $"# Added by Runova: the module of the firewall for requests (ModSecurity).\n{layout.FirewallModuleInclude}\n{text}";
+
     /// <exception cref="NginxSetupException">The file has no http block, or its braces do not balance.</exception>
     public static string Wire(string text, NginxLayout layout, bool stream)
     {

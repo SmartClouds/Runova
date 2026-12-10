@@ -12,7 +12,8 @@ who runs the server can let a false alarm through from the same place.
 
 ## Spike
 
-Status: written, waiting for the user's approval (Q003). No build work starts before it.
+Status: approved by the user on 2026-12-10 (Q003), with option 3 for the nginx module: built in a
+throwaway container when Docker is installed, on the server otherwise.
 
 The spike compares ModSecurity v3 (libmodsecurity with the ModSecurity-nginx connector) and
 Coraza (libcoraza with the coraza-nginx connector), both running the OWASP Core Rule Set (CRS)
@@ -191,26 +192,65 @@ only for requests that tripped a rule (`SecAuditEngine RelevantOnly`).
    user's call (Q003): built and signed in Runova's CI, built on the server, or built in a
    throwaway container.
 
-## Design (after approval)
+## Design (as built)
 
-Only a sketch until Q003 is answered.
+D026 records the decisions. In short:
 
-- **Model:** `WafMode` (Off, DetectOnly, Block) and `WafParanoia` (1, 2) per site, and a list
-  of exclusions, each a rule id (6 digits, from the CRS's known ids) and an optional path prefix
-  (absolute, no `..`, no regex, no quotes or control characters). EF migration and Mapperly
-  mapper with a test.
-- **Rendering:** the validator refuses bad rule ids and paths; the renderer writes the http-level
-  include once when any site uses the WAF and a per-site rules file. Every change goes through
-  validation, `nginx -t` and rollback, plus the probe of each WAF site after reload.
-- **Installing:** a WAF installer step per distro (libmodsecurity from the distro, the module
-  as Q003 decides, CRS from the pinned release) and the nginx hold.
-- **Audit log:** a strict, size-capped reader of the shared JSON log, mapping each entry to a WAF
-  attack event (site from `unique_id`, rule ids, message, matched data, request line) next to
-  E110's events, with E126's details dialog showing the rule in plain words.
-- **Desktop:** a "Firewall for requests" card per site with the mode control (one sentence per
-  mode), paranoia choice, the "Would have been blocked" list in Detect only with "Allow this
-  here" showing the exclusion before saving, and the warning before Block.
-- **DevHost:** fake WAF findings, so an e2e can go from the list to an exclusion to Block.
+- **Model:** `SiteSettings.Firewall` in the site's settings JSON (no table, no migration): mode
+  Off, DetectOnly or Block, paranoia 1 or 2, and up to 100 exclusions, each a CRS rule id, a path
+  prefix, or both. Mapperly maps it both ways (`SiteMapping`), with tests. A site saved before is
+  Off, and Block is refused unless the site is saved in Detect only or Block already.
+- **Validation and rendering:** `NginxValidator.ValidateFirewall` refuses an unknown mode,
+  paranoia other than 1 or 2, rule ids outside 911000 to 944999 and 950000 to 956999, paths that
+  are not plain absolute paths, duplicates, a redirect or core site, and a mode other than Off
+  while the server has no firewall installed. The renderer loads the CRS once at the http level
+  with the engine off and gives each firewall site `modsecurity on`, its own `waf/<site>.conf`
+  (engine mode, paranoia, one phase 1 `ctl:` rule per exclusion) and a transaction id starting
+  with the site id. Let's Encrypt's challenge location turns it off. Every change goes through
+  `nginx -t` and rollback as before.
+- **Installing:** the `WafInstall` job (`WafSetup`) needs nginx managed by Runova and a Debian or
+  RHEL family system. It installs libmodsecurity, gets the module (the distribution's package for
+  a distribution nginx; built for nginx.org's nginx from nginx.org's signed source package, in a
+  throwaway container when Docker is there, on the server otherwise, with the build packages
+  removed again), writes the CRS from its pinned release, wires `module.conf` into nginx.conf
+  (put back if `nginx -t` refuses it), relabels for SELinux and holds nginx.
+- **Audit log:** `FirewallAuditParser` reads ModSecurity's JSON lines strictly (size caps, the
+  site from `unique_id`, controls and bidi characters replaced); `FirewallAuditLog` follows the
+  file and truncates it past 16 MiB. The traffic tailer turns findings over the blocking score
+  into `AttackKind.Firewall` hits (alert `WebFirewall`: a notice in Detect only, a warning once it
+  refuses requests). Only refused requests count for auto-block. Each kept request carries the
+  rules it tripped and whether it was refused.
+- **Findings for the editor:** `GetWafFindings(site)` groups the site's Firewall requests of the
+  last 7 days that were let through by rule and path, and counts those that look like normal
+  visitors (no other attack kind from the address, a 2xx or 3xx answer, one rule).
+- **Hub:** `GetWafStatus` and `GetWafFindings` for every role, `InstallWaf` for Admins.
+- **Desktop:** a "Firewall for requests" section in a site's Security tab: install, the three
+  modes with one sentence each (Block closed until Detect only is saved), the paranoia level,
+  "Would have been blocked" with "Allow this here", whose dialog previews the exclusion in words
+  and as the rule the core writes before it is added, the exclusions list, and a warning before
+  Block when visitors who look normal tripped it. Mobile apps name the new kind.
+- **DevHost:** `/dev/sites/waf` writes audit lines in ModSecurity's shape for the e2e
+  (`deployWaf.e2e.ts`: install, Detect only, the list, an exclusion, Block).
+- **System tests:** `NginxFirewallSystemTests` on Debian 13 and Rocky 9 install the firewall
+  with the core's own code on nginx.org nginx (the on-server build) and check Block (403),
+  Detect only (200 and an audit entry the core parses) and an excluded path (200, while another
+  path still gets 403).
+
+### Limits found while building
+
+- A site's own rules run after the CRS's phase 1 rules, since ModSecurity-nginx appends the
+  server's rules to the http level's. So at Strict, the few paranoia 2 rules the CRS runs in
+  phase 1 (some protocol checks) are still skipped, while those in phase 2 and later, where the
+  injection rules are, do run. Likewise an exclusion by rule id has no effect on a rule that runs
+  in phase 1; the CRS's injection rules run in phase 2, and an exclusion of a whole path turns the
+  engine off before anything is decided in phase 2. Loading per-site settings before the CRS would
+  need the CRS per server block, at several MB of memory per site (see Memory above).
+- A line written to the audit log between the core's last read and the truncate past 16 MiB can
+  be lost. At that size that is a rare, single finding.
+- Findings are read with attack detection, so a site left out of traffic, or a server with
+  detection off, shows none.
+- A kept attack event holds up to 25 requests, so the counts in "Would have been blocked" are of
+  the kept requests, not every request.
 
 ## Not in this epic
 

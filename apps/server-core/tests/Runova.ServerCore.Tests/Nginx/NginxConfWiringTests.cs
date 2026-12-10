@@ -87,4 +87,25 @@ public sealed class NginxConfWiringTests
 
         Assert.Contains("http", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_firewall_module_include_goes_first_once_and_leaves_the_rest_as_it_was()
+    {
+        var wired = NginxConfWiring.WireFirewallModule(NginxOrg, _layout);
+
+        Assert.StartsWith($"# Added by Runova: the module of the firewall for requests (ModSecurity).\n{_layout.FirewallModuleInclude}\n", wired, StringComparison.Ordinal);
+        Assert.EndsWith(NginxOrg, wired, StringComparison.Ordinal);
+        Assert.True(NginxConfWiring.IsFirewallModuleWired(wired, _layout));
+        Assert.False(NginxConfWiring.IsFirewallModuleWired(NginxOrg, _layout));
+        Assert.Equal(wired, NginxConfWiring.WireFirewallModule(wired, _layout));
+    }
+
+    [Fact]
+    public void A_commented_out_firewall_module_include_does_not_count()
+    {
+        var text = "# " + _layout.FirewallModuleInclude + "\n" + NginxOrg;
+
+        Assert.False(NginxConfWiring.IsFirewallModuleWired(text, _layout));
+        Assert.True(NginxConfWiring.IsFirewallModuleWired(NginxConfWiring.WireFirewallModule(text, _layout), _layout));
+    }
 }
