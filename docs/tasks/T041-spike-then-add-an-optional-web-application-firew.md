@@ -1,7 +1,7 @@
 ---
 id: T041
 title: Spike, then add an optional web application firewall per site
-status: in-progress
+status: blocked
 specs:
   - docs/epics/10-nginx-websites.md
   - docs/epics/110-attack-detection.md
