@@ -144,4 +144,20 @@ describe('RemoveWorktreeDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('wraps a long git error with an unbroken path inside the dialog', async () => {
+    const message =
+      "fatal: validation failed, cannot remove working tree: 'C:/Users/me/AppData/Local/Temp/scratchpad/wt/.git' does not exist";
+    const { user } = renderDialog(clean, { 'worktrees.remove': { ok: false, message } });
+    await user.click(await screen.findByRole('button', { name: 'Remove worktree' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    expect(alert.className).toContain('[overflow-wrap:anywhere]');
+  });
+
+  it('wraps warnings so a long branch name cannot push past the edge', async () => {
+    renderDialog({ ...clean, changes: 4 });
+    const text = await screen.findByText('4 uncommitted changes will be lost.');
+    expect(text.className).toContain('[overflow-wrap:anywhere]');
+  });
 });

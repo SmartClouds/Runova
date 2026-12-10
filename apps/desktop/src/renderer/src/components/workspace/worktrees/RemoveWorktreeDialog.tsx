@@ -57,7 +57,7 @@ function Warning({ warning }: { warning: RemoveWarning }): React.JSX.Element {
       )}
     >
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-      <span>{warning.text}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{warning.text}</span>
     </li>
   );
 }
@@ -183,8 +183,8 @@ export function RemoveWorktreeDialog({
                 aria-label={`Also delete branch ${preflight.branch}`}
                 className="mt-0.5"
               />
-              <span>
-                <span className="block">
+              <span className="min-w-0">
+                <span className="block [overflow-wrap:anywhere]">
                   Also delete branch{' '}
                   <span className="font-mono text-[13px]">{preflight.branch}</span>
                 </span>
@@ -201,7 +201,7 @@ export function RemoveWorktreeDialog({
           {error ? (
             <p
               role="alert"
-              className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive ring-1 ring-inset ring-destructive/30"
+              className="whitespace-pre-wrap rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive ring-1 ring-inset ring-destructive/30 [overflow-wrap:anywhere]"
             >
               {error}
             </p>
