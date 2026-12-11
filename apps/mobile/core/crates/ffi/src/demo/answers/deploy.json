@@ -1048,9 +1048,33 @@
       "autoBlock": false,
       "readProblem": null,
       "addresses": [
-        { "address": "203.0.113.77", "count": 146, "lastSeen": 1795338240000, "country": "NL", "countryName": "Netherlands", "blockId": null, "blockedUntil": null },
-        { "address": "198.51.100.61", "count": 52, "lastSeen": 1795337460000, "country": "DE", "countryName": "Germany", "blockId": 12, "blockedUntil": 1795341060000 },
-        { "address": "2001:db8:4:9::/64", "count": 16, "lastSeen": 1795334760000, "country": null, "countryName": null, "blockId": null, "blockedUntil": null }
+        {
+          "address": "203.0.113.77",
+          "count": 146,
+          "lastSeen": 1795338240000,
+          "country": "NL",
+          "countryName": "Netherlands",
+          "blockId": null,
+          "blockedUntil": null
+        },
+        {
+          "address": "198.51.100.61",
+          "count": 52,
+          "lastSeen": 1795337460000,
+          "country": "DE",
+          "countryName": "Germany",
+          "blockId": 12,
+          "blockedUntil": 1795341060000
+        },
+        {
+          "address": "2001:db8:4:9::/64",
+          "count": 16,
+          "lastSeen": 1795334760000,
+          "country": null,
+          "countryName": null,
+          "blockId": null,
+          "blockedUntil": null
+        }
       ],
       "users": [
         { "userName": "root", "count": 120 },
@@ -1059,11 +1083,41 @@
         { "userName": "oracle", "count": 16 }
       ],
       "blocks": [
-        { "id": 12, "address": "198.51.100.61", "reason": "Guessed 52 SSH passwords", "automatic": false, "createdBy": "ana", "createdAt": 1795337460000, "expiresAt": 1795341060000, "ports": [22], "countryName": "Germany" }
+        {
+          "id": 12,
+          "address": "198.51.100.61",
+          "reason": "Guessed 52 SSH passwords",
+          "automatic": false,
+          "createdBy": "ana",
+          "createdAt": 1795337460000,
+          "expiresAt": 1795341060000,
+          "ports": [22],
+          "countryName": "Germany"
+        }
       ],
       "signIns": [
-        { "user": "deploy", "method": "Password", "address": "192.0.2.77", "country": "BR", "countryName": "Brazil", "newPlace": true, "fromApp": false, "trusted": false, "at": 1795339200000 },
-        { "user": "deploy", "method": "Key", "address": "198.51.100.24", "country": "NL", "countryName": "Netherlands", "newPlace": false, "fromApp": false, "trusted": false, "at": 1795330000000 }
+        {
+          "user": "deploy",
+          "method": "Password",
+          "address": "192.0.2.77",
+          "country": "BR",
+          "countryName": "Brazil",
+          "newPlace": true,
+          "fromApp": false,
+          "trusted": false,
+          "at": 1795339200000
+        },
+        {
+          "user": "deploy",
+          "method": "Key",
+          "address": "198.51.100.24",
+          "country": "NL",
+          "countryName": "Netherlands",
+          "newPlace": false,
+          "fromApp": false,
+          "trusted": false,
+          "at": 1795330000000
+        }
       ]
     }
   },
