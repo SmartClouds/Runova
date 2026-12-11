@@ -1,0 +1,37 @@
+2026-12-07T20:46:58.357957+00:00 web1 sshd[75]: Server listening on 0.0.0.0 port 22.
+2026-12-07T20:46:58.358442+00:00 web1 sshd[75]: Server listening on :: port 22.
+2026-12-07T20:47:07.940120+00:00 web1 sshd-session[77]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66  user=root
+2026-12-07T20:47:10.128299+00:00 web1 sshd-session[77]: Failed password for root from 172.29.0.66 port 36952 ssh2
+2026-12-07T20:47:13.915175+00:00 web1 sshd-session[77]: Failed password for root from 172.29.0.66 port 36952 ssh2
+2026-12-07T20:47:18.143137+00:00 web1 sshd-session[77]: Failed password for root from 172.29.0.66 port 36952 ssh2
+2026-12-07T20:47:19.872126+00:00 web1 sshd-session[77]: Connection closed by authenticating user root 172.29.0.66 port 36952 [preauth]
+2026-12-07T20:47:19.878534+00:00 web1 sshd-session[77]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66  user=root
+2026-12-07T20:47:20.773286+00:00 web1 sshd-session[82]: Invalid user nosuchuser from 172.29.0.66 port 50980
+2026-12-07T20:47:20.776802+00:00 web1 sshd-session[82]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-07T20:47:20.776939+00:00 web1 sshd-session[82]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66
+2026-12-07T20:47:22.902515+00:00 web1 sshd-session[82]: Failed password for invalid user nosuchuser from 172.29.0.66 port 50980 ssh2
+2026-12-07T20:47:24.490629+00:00 web1 sshd-session[82]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-07T20:47:26.832854+00:00 web1 sshd-session[82]: Failed password for invalid user nosuchuser from 172.29.0.66 port 50980 ssh2
+2026-12-07T20:47:28.203469+00:00 web1 sshd-session[82]: Connection closed by invalid user nosuchuser 172.29.0.66 port 50980 [preauth]
+2026-12-07T20:47:28.204347+00:00 web1 sshd-session[82]: PAM 1 more authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66
+2026-12-07T20:47:28.946715+00:00 web1 sshd-session[84]: Invalid user admin from 6.6.6.6 port 22 from 172.29.0.66 port 50988
+2026-12-07T20:47:28.950900+00:00 web1 sshd-session[84]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-07T20:47:28.951061+00:00 web1 sshd-session[84]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66
+2026-12-07T20:47:30.898697+00:00 web1 sshd-session[84]: Failed password for invalid user admin from 6.6.6.6 port 22 from 172.29.0.66 port 50988 ssh2
+2026-12-07T20:47:31.521860+00:00 web1 sshd-session[84]: Connection closed by invalid user admin from 6.6.6.6 port 22 172.29.0.66 port 50988 [preauth]
+2026-12-07T20:47:31.996536+00:00 web1 sshd-session[86]: Connection closed by authenticating user root 172.29.0.66 port 36144 [preauth]
+2026-12-07T20:47:32.625889+00:00 web1 sshd-session[88]: Invalid user oracle from 172.29.0.66 port 36146
+2026-12-07T20:47:32.631571+00:00 web1 sshd-session[88]: Connection closed by invalid user oracle 172.29.0.66 port 36146 [preauth]
+2026-12-07T20:47:33.301008+00:00 web1 sshd-session[90]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66  user=root
+2026-12-07T20:47:35.112049+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:37.403177+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:41.075034+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:43.030698+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:45.719518+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:49.527103+00:00 web1 sshd-session[90]: Failed password for root from 172.29.0.66 port 36152 ssh2
+2026-12-07T20:47:51.296450+00:00 web1 sshd-session[90]: error: maximum authentication attempts exceeded for root from 172.29.0.66 port 36152 ssh2 [preauth]
+2026-12-07T20:47:51.296777+00:00 web1 sshd-session[90]: Disconnecting authenticating user root 172.29.0.66 port 36152: Too many authentication failures [preauth]
+2026-12-07T20:47:51.297179+00:00 web1 sshd-session[90]: PAM 5 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.29.0.66  user=root
+2026-12-07T20:47:51.297252+00:00 web1 sshd-session[90]: PAM service(sshd) ignoring max retries; 6 > 3
+2026-12-07T20:47:52.582444+00:00 web1 sshd-session[98]: error: kex_exchange_identification: read: Connection reset by peer
+2026-12-07T20:47:52.583095+00:00 web1 sshd-session[98]: Connection reset by 172.29.0.66 port 34596

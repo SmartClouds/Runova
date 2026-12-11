@@ -9,6 +9,8 @@ build/
 apps/desktop/build/server-core-manifest.json
 apps/desktop/build/remote-agent/
 *.log
+# Captured logs the server core tests read; without this they pass here and fail in CI.
+!apps/server-core/tests/Runova.ServerCore.Tests/Fixtures/**/*.log
 .DS_Store
 .env
 .env.local
