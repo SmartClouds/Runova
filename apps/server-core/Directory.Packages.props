@@ -8,10 +8,10 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup Label="Data and identity">
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <!-- Design-time only (migrations), referenced by the DevHost so it never ships. -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup Label="Contracts">
     <PackageVersion Include="Tapper.Attributes" Version="1.15.1" />
