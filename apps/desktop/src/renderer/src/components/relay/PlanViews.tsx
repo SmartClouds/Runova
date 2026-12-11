@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Plus, Wand2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
@@ -331,6 +332,19 @@ const COLUMNS: { key: TaskSortKey; label: string }[] = [
   { key: 'due', label: 'Due' },
 ];
 
+/** Each filter starts with a row that turns it off. */
+const STATUS_FILTERS = [
+  { value: '', label: 'Any status' },
+  ...(['todo', 'in-progress', 'testing', 'done', 'blocked'] as const).map((status) => ({
+    value: status,
+    label: columnSpec(status).label,
+  })),
+];
+const PRIORITY_FILTERS = [
+  { value: '', label: 'Any priority' },
+  ...Object.entries(PRIORITY_WORDS).map(([value, label]) => ({ value, label })),
+];
+
 /** Every task in a table you can sort and filter. */
 export function RelayTaskList({
   board,
@@ -352,7 +366,6 @@ export function RelayTaskList({
     [board.tasks],
   );
   const rows = sortTasks(filterTasks(board.tasks, filter), sort.key, sort.descending);
-  const select = 'h-7 rounded-md border border-input bg-background px-1.5 text-xs';
 
   return (
     <div aria-label="Task list" className="flex min-h-0 flex-1 flex-col gap-2">
@@ -364,66 +377,52 @@ export function RelayTaskList({
           onChange={(event) => setFilter({ ...filter, text: event.target.value })}
           className="h-7 w-56 text-xs"
         />
-        <select
-          aria-label="Filter by status"
-          className={select}
+        <Combobox
+          ariaLabel="Filter by status"
+          searchable={false}
+          options={STATUS_FILTERS}
           value={filter.status ?? ''}
-          onChange={(event) =>
-            setFilter({ ...filter, status: (event.target.value || null) as TaskFilter['status'] })
+          onChange={(value) =>
+            setFilter({ ...filter, status: (value || null) as TaskFilter['status'] })
           }
-        >
-          <option value="">Any status</option>
-          {(['todo', 'in-progress', 'testing', 'done', 'blocked'] as const).map((status) => (
-            <option key={status} value={status}>
-              {columnSpec(status).label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by priority"
-          className={select}
+          className="h-7 w-32 text-xs"
+        />
+        <Combobox
+          ariaLabel="Filter by priority"
+          searchable={false}
+          options={PRIORITY_FILTERS}
           value={filter.priority ?? ''}
-          onChange={(event) =>
-            setFilter({
-              ...filter,
-              priority: (event.target.value || null) as TaskFilter['priority'],
-            })
+          onChange={(value) =>
+            setFilter({ ...filter, priority: (value || null) as TaskFilter['priority'] })
           }
-        >
-          <option value="">Any priority</option>
-          {Object.entries(PRIORITY_WORDS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by milestone"
-          className={select}
+          className="h-7 w-32 text-xs"
+        />
+        <Combobox
+          ariaLabel="Filter by milestone"
+          searchPlaceholder="Search milestones…"
+          options={[
+            { value: '', label: 'Any milestone' },
+            ...(pack?.items.milestone ?? []).map((milestone) => ({
+              value: milestone.id,
+              label: `${milestone.id} ${milestone.title}`,
+            })),
+          ]}
           value={filter.milestone ?? ''}
-          onChange={(event) => setFilter({ ...filter, milestone: event.target.value || null })}
-        >
-          <option value="">Any milestone</option>
-          {(pack?.items.milestone ?? []).map((milestone) => (
-            <option key={milestone.id} value={milestone.id}>
-              {milestone.id} {milestone.title}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setFilter({ ...filter, milestone: value || null })}
+          className="h-7 w-52 text-xs"
+        />
         {labels.length > 0 ? (
-          <select
-            aria-label="Filter by label"
-            className={select}
+          <Combobox
+            ariaLabel="Filter by label"
+            searchPlaceholder="Search labels…"
+            options={[
+              { value: '', label: 'Any label' },
+              ...labels.map((label) => ({ value: label, label })),
+            ]}
             value={filter.label ?? ''}
-            onChange={(event) => setFilter({ ...filter, label: event.target.value || null })}
-          >
-            <option value="">Any label</option>
-            {labels.map((label) => (
-              <option key={label} value={label}>
-                {label}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setFilter({ ...filter, label: value || null })}
+            className="h-7 w-40 text-xs"
+          />
         ) : null}
         <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
           {rows.length} of {board.tasks.length}

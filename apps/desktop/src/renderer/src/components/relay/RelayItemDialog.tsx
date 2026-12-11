@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -46,6 +47,10 @@ const KIND_FIELDS: Record<RelayItemKind, { key: FieldKey; label: string; placeho
     question: [{ key: 'task', label: 'From task', placeholder: 'T001' }],
   };
 
+const LEVEL_OPTIONS = [
+  { value: '', label: 'Not set' },
+  ...RELAY_LEVELS.map((level) => ({ value: level, label: level })),
+];
 const LEVEL_FIELDS: ReadonlySet<FieldKey> = new Set(['likelihood', 'impact']);
 const DATE_FIELDS: ReadonlySet<FieldKey> = new Set(['target', 'revisitBy']);
 
@@ -125,7 +130,6 @@ export function RelayItemDialog({
     }
   }
 
-  const select = 'h-8 w-full rounded-md border border-input bg-background px-2 text-xs';
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88vh] max-w-xl flex-col">
@@ -155,18 +159,14 @@ export function RelayItemDialog({
               <Label htmlFor="item-status" className="text-xs text-muted-foreground">
                 Status
               </Label>
-              <select
+              <Combobox
                 id="item-status"
-                className={select}
+                searchable={false}
+                options={spec.statuses.map((value) => ({ value, label: value }))}
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
-              >
-                {spec.statuses.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
+                onChange={setStatus}
+                className="h-8 text-xs"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -181,19 +181,14 @@ export function RelayItemDialog({
                     {field.label}
                   </Label>
                   {LEVEL_FIELDS.has(field.key) ? (
-                    <select
+                    <Combobox
                       id={id}
-                      className={select}
+                      searchable={false}
+                      options={LEVEL_OPTIONS}
                       value={value}
-                      onChange={(event) => change(event.target.value)}
-                    >
-                      <option value="">Not set</option>
-                      {RELAY_LEVELS.map((level) => (
-                        <option key={level} value={level}>
-                          {level}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={change}
+                      className="h-8 text-xs"
+                    />
                   ) : (
                     <Input
                       id={id}

@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { CircleCheck, FileText, Spinner, TriangleAlert, Upload } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,11 @@ const TARGET_LABELS: Record<GenericColumnTarget, string> = {
   extra: 'Add to notes',
   ignore: "Don't import",
 };
+
+const TARGET_OPTIONS = GENERIC_COLUMN_TARGETS.map((target) => ({
+  value: target,
+  label: TARGET_LABELS[target],
+}));
 
 const POLICIES: { value: DuplicatePolicy; label: string; hint: string }[] = [
   { value: 'skip', label: 'Keep the saved entry', hint: 'The version in the file is skipped.' },
@@ -204,21 +210,15 @@ export function VaultImportDialog({
                           <label htmlFor={selectId} className="truncate text-sm">
                             {header || `Column ${index + 1}`}
                           </label>
-                          <select
+                          <Combobox
                             id={selectId}
-                            aria-label={`Column "${header || index + 1}"`}
+                            ariaLabel={`Column "${header || index + 1}"`}
+                            searchable={false}
+                            options={TARGET_OPTIONS}
                             value={mapping.columns[index] ?? 'ignore'}
-                            onChange={(event) =>
-                              void remap(index, event.target.value as GenericColumnTarget)
-                            }
-                            className="field-surface h-7 cursor-pointer rounded-full pl-2.5 pr-1.5 text-xs"
-                          >
-                            {GENERIC_COLUMN_TARGETS.map((target) => (
-                              <option key={target} value={target}>
-                                {TARGET_LABELS[target]}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(target) => void remap(index, target as GenericColumnTarget)}
+                            className="h-7 w-44 shrink-0 text-xs"
+                          />
                         </div>
                       );
                     })}

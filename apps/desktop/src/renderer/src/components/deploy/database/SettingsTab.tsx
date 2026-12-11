@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pencil, Search } from '@/components/icons';
 import { Notice } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { queryKeys } from '@/lib/queryKeys';
@@ -137,20 +138,17 @@ export function SettingsTab({
                     }}
                   >
                     {setting.options ? (
-                      <select
-                        aria-label={`New value for ${setting.name}`}
+                      <Combobox
+                        ariaLabel={`New value for ${setting.name}`}
+                        searchable={false}
+                        options={setting.options.map((option) => ({
+                          value: option,
+                          label: option,
+                        }))}
                         value={editing.value}
-                        onChange={(event) =>
-                          setEditing({ name: setting.name, value: event.target.value })
-                        }
-                        className="h-7 rounded-md bg-foreground/[0.06] px-2 text-xs"
-                      >
-                        {setting.options.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => setEditing({ name: setting.name, value })}
+                        className="h-7 w-44 font-mono text-xs"
+                      />
                     ) : (
                       <Input
                         aria-label={`New value for ${setting.name}`}
