@@ -29,6 +29,12 @@ internal sealed class FirewallAuditLog(INginxMachine machine, NginxLayout layout
     /// <summary>Lines that were not entries of ours, skipped.</summary>
     public long BadLines => Interlocked.Read(ref _badLines);
 
+    /// <summary>
+    /// Reads from <paramref name="offset"/> on, where the log ended when detection was turned on, so
+    /// an entry written the moment after is read, and nothing from while detection was off is.
+    /// </summary>
+    public void StartAt(long offset) => Set(offset, align: false);
+
     public async Task<IReadOnlyList<FirewallFinding>> ReadAsync(CancellationToken cancellationToken)
     {
         if (await machine.LengthAsync(Path, cancellationToken) is not { } length)

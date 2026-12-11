@@ -41,6 +41,7 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
     private volatile TrafficConfig _current = Configure(Defaults(), version: 0);
     private (bool ReadExisting, bool Recorded)? _start;
     private readonly Dictionary<string, TrafficCursorState> _pendingCursors = new(StringComparer.Ordinal);
+    private long? _pendingFirewallStart;
     private volatile bool _loaded;
 
     public TrafficConfig Current => _current;
@@ -103,6 +104,17 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
             var cursors = _pendingCursors.Values.ToList();
             _pendingCursors.Clear();
             return cursors;
+        }
+    }
+
+    /// <summary>Where the firewall's audit log ended when a save turned detection on, for the tailer to read from. Once.</summary>
+    public long? TakeFirewallStart()
+    {
+        lock (_startGate)
+        {
+            var start = _pendingFirewallStart;
+            _pendingFirewallStart = null;
+            return start;
         }
     }
 
@@ -377,6 +389,7 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
             }
 
             var wasTailing = row.Enabled || row.AttackEnabled;
+            var wasDetecting = row.AttackEnabled;
             var excludedBefore = TrafficMapper.ReadStrings(row.ExcludedSites).ToHashSet(StringComparer.Ordinal);
             var problems = await change(db, row);
             if (problems.Count > 0)
@@ -404,6 +417,13 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
                 await SaveCursorsAsync(db, recorded, cancellationToken);
             }
 
+            // The firewall's audit log is read with detection only (T041), from where it ends now.
+            long? firewallStart = null;
+            if (_logs is { } audit && !wasDetecting && row.AttackEnabled)
+            {
+                firewallStart = await audit.Machine.LengthAsync(audit.Layout.FirewallAuditLog, cancellationToken) ?? 0;
+            }
+
             row.ChangedAt = time.GetUtcNow().ToUnixTimeMilliseconds();
             row.ChangedBy = by;
             await db.SaveChangesAsync(cancellationToken);
@@ -412,6 +432,11 @@ internal sealed class TrafficManager(IDbContextFactory<CoreDbContext> contexts, 
                 foreach (var cursor in recorded)
                 {
                     _pendingCursors[cursor.SiteId] = cursor;
+                }
+
+                if (firewallStart is not null)
+                {
+                    _pendingFirewallStart = firewallStart;
                 }
 
                 if (starting)

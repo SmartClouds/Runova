@@ -450,6 +450,55 @@ public sealed class TrafficTailerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Firewall_findings_written_right_after_turning_detection_on_count_even_before_the_first_tick()
+    {
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.79"));
+        var tailer = Tailer();
+
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.80"));
+        await RunAsync(tailer);
+
+        Assert.Equal(["192.0.2.80"], await FirewallAddressesAsync());
+    }
+
+    [Fact]
+    public async Task The_first_audit_log_entry_counts_when_it_comes_before_the_first_tick()
+    {
+        var tailer = Tailer();
+
+        // The first time statistics come on they bring detection with them.
+        await StatisticsOnAsync();
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.80"));
+        await RunAsync(tailer);
+
+        Assert.Equal(["192.0.2.80"], await FirewallAddressesAsync());
+    }
+
+    [Fact]
+    public async Task Firewall_findings_from_while_detection_was_off_are_left_out_when_it_is_back_on()
+    {
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        var tailer = Tailer();
+        await RunAsync(tailer);
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = false }, "test", Cancel);
+        await RunAsync(tailer);
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.79"));
+
+        await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);
+        Append("/var/log/nginx/runova-waf.audit", AuditLine("app", "192.0.2.80"));
+        await RunAsync(tailer);
+
+        Assert.Equal(["192.0.2.80"], await FirewallAddressesAsync());
+    }
+
+    private async Task<string[]> FirewallAddressesAsync()
+    {
+        await using var db = await _database.Contexts.CreateDbContextAsync(Cancel);
+        return await db.AttackEvents.Where(e => e.Kind == AttackKind.Firewall).OrderBy(e => e.Address).Select(e => e.Address).ToArrayAsync(Cancel);
+    }
+
+    [Fact]
     public async Task A_firewall_entry_under_the_blocking_score_is_no_attack()
     {
         await _manager.SaveAttacksAsync(_manager.Current.Attacks with { Enabled = true }, "test", Cancel);

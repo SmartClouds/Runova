@@ -255,6 +255,11 @@ internal sealed partial class TrafficTailer(
             _cursors[taken.SiteId] = new Cursor(taken.Offset, taken.Fingerprint, taken.FingerprintLength) { LastLineAt = taken.LastLineAt };
         }
 
+        if (manager.TakeFirewallStart() is { } firewallStart)
+        {
+            _firewall.StartAt(firewallStart);
+        }
+
         _wasTailing = true;
         if (_aggregator is null || _zone != _config.Zone.Id)
         {

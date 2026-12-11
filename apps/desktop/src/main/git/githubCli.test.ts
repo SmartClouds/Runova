@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,7 +63,7 @@ describe('ghGraphql', () => {
  * The tests of each GitHub feature mock `ghGraphql`, so they would pass with a document that
  * declares `$query` again. This reads every GraphQL document in the main process instead.
  */
-describe('GraphQL documents in the main process', () => {
+describe('GraphQL documents in the main process', async () => {
   const mainDir = join(__dirname, '..');
 
   function sourceFiles(dir: string): string[] {
@@ -73,24 +74,30 @@ describe('GraphQL documents in the main process', () => {
     });
   }
 
+  // Read once, side by side, as the suite is collected: some 900 files one after the other took
+  // over 20 s on the CI Mac's busy hard disk, the time limit of the one test that read them.
+  const sources = await Promise.all(
+    sourceFiles(mainDir).map(async (path) => ({
+      name: relative(mainDir, path).replaceAll('\\', '/'),
+      text: await readFile(path, 'utf8'),
+    })),
+  );
+
   it('finds the GitHub queries it is meant to check', () => {
-    const declaring = sourceFiles(mainDir).filter((path) =>
-      /\b(query|mutation)\s*\(\s*\$/.test(readFileSync(path, 'utf8')),
-    );
-    expect(declaring.map((path) => relative(mainDir, path).replaceAll('\\', '/'))).toEqual(
+    const declaring = sources.filter(({ text }) => /\b(query|mutation)\s*\(\s*\$/.test(text));
+    expect(declaring.map(({ name }) => name)).toEqual(
       expect.arrayContaining(['git/githubHub.ts', 'git/pullRequests.ts']),
     );
   });
 
   it('never declares a variable gh keeps for itself', () => {
-    const clashes = sourceFiles(mainDir).flatMap((path) => {
-      const source = readFileSync(path, 'utf8');
-      const declarations = source.matchAll(/\b(?:query|mutation)\s*\w*\s*\(([^)]*)\)/g);
+    const clashes = sources.flatMap(({ name: file, text }) => {
+      const declarations = text.matchAll(/\b(?:query|mutation)\s*\w*\s*\(([^)]*)\)/g);
       return [...declarations].flatMap(([, params]) =>
         [...params.matchAll(/\$(\w+)\s*:/g)]
           .map(([, name]) => name)
           .filter((name) => name === 'query' || name === 'operationName')
-          .map((name) => `${relative(mainDir, path)}: $${name}`),
+          .map((name) => `${file}: $${name}`),
       );
     });
     expect(clashes).toEqual([]);

@@ -82,9 +82,12 @@ try {
     networkPage.status === 200 && networkPage.text.includes('nav-tab-active'),
     'super admins get it under Network Admin > Settings',
   );
+  // WordPress refuses a page nobody registered: 403 up to 7.1, "does not exist" (404) since 7.2.
+  const perSitePage = await superAdmin.get('/wp-admin/tools.php?page=runova-connector');
   check(
-    (await superAdmin.get('/wp-admin/tools.php?page=runova-connector')).status === 403,
+    [403, 404].includes(perSitePage.status) && !perSitePage.text.includes('nav-tab-active'),
     'there is no per-site copy of the page',
+    { status: perSitePage.status },
   );
   site.wp([
     'user',
