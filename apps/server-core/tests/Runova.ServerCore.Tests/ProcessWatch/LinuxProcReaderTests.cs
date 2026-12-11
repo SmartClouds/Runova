@@ -26,9 +26,13 @@ public sealed class LinuxProcReaderTests
     public async Task A_child_is_read_with_its_exact_arguments_parent_and_user_and_killed_only_by_its_start_time()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Needs /proc.");
-        string[] hostile = ["30", "$(touch /tmp/pwned)", "`id`", "a'b\"c", "line\nbreak"];
-        var start = new ProcessStartInfo("sleep") { UseShellExecute = false };
-        foreach (var arg in hostile)
+        string[] hostile = ["$(touch /tmp/pwned)", "`id`", "a'b\"c", "line\nbreak"];
+
+        // A shell waiting on its stdin takes any argument and stays until it is killed. sleep will
+        // not do: it refuses arguments that are not times and exits before /proc is read.
+        string[] arguments = ["-c", "read line", .. hostile];
+        var start = new ProcessStartInfo("sh") { UseShellExecute = false, RedirectStandardInput = true };
+        foreach (var arg in arguments)
         {
             start.ArgumentList.Add(arg);
         }
@@ -40,9 +44,9 @@ public sealed class LinuxProcReaderTests
 
             Assert.Null(table.Problem);
             var entry = Assert.Single(table.Processes, p => p.Pid == child.Id);
-            Assert.Equal(["sleep", .. hostile], entry.Argv);
+            Assert.Equal(["sh", .. arguments], entry.Argv);
             Assert.Equal(Environment.ProcessId, entry.ParentPid);
-            Assert.EndsWith("sleep", entry.Exe, StringComparison.Ordinal);
+            Assert.EndsWith("sh", entry.Exe, StringComparison.Ordinal);
             Assert.NotNull(entry.User);
             Assert.False(File.Exists("/tmp/pwned"));
 
