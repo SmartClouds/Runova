@@ -23,10 +23,10 @@ internal static class FakeWaf
         services.AddSingleton(CrsRelease.Default with { Sha256 = Convert.ToHexStringLower(SHA256.HashData(archive)) });
 
         // The pretend server is Ubuntu (FakeSystemInfo), whatever the developer's machine runs.
-        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<WafSetup>(provider, DevOs));
+        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<WafSetup>(provider, _devOs));
     }
 
-    private static readonly OsInfo DevOs = new("ubuntu", "24.04", "Ubuntu 24.04.1 LTS", OsFamily.Debian, Supported: true);
+    private static readonly OsInfo _devOs = new("ubuntu", "24.04", "Ubuntu 24.04.1 LTS", OsFamily.Debian, Supported: true);
 
     /// <summary>
     /// One audit log line, as libmodsecurity 3 writes it for a request that tripped a rule and

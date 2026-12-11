@@ -1,20 +1,20 @@
 using System.Text;
 using Runova.ServerCore.Contracts;
-using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Jobs;
+using Runova.ServerCore.Nginx;
 using Runova.ServerCore.Security;
 using Runova.ServerCore.Waf;
 
 namespace Runova.ServerCore.SystemTests.Nginx;
 
-public sealed class DebianNginxFirewallTests(DebianNginxFixture fixture) : NginxFirewallSystemTests(fixture, Debian), IClassFixture<DebianNginxFixture>
+public sealed class DebianNginxFirewallTests(DebianNginxFixture fixture) : NginxFirewallSystemTests(fixture, _debian), IClassFixture<DebianNginxFixture>
 {
-    private static readonly OsInfo Debian = new("debian", "13", "Debian GNU/Linux 13 (trixie)", OsFamily.Debian, Supported: true);
+    private static readonly OsInfo _debian = new("debian", "13", "Debian GNU/Linux 13 (trixie)", OsFamily.Debian, Supported: true);
 }
 
-public sealed class RockyNginxFirewallTests(RockyNginxFixture fixture) : NginxFirewallSystemTests(fixture, Rocky), IClassFixture<RockyNginxFixture>
+public sealed class RockyNginxFirewallTests(RockyNginxFixture fixture) : NginxFirewallSystemTests(fixture, _rocky), IClassFixture<RockyNginxFixture>
 {
-    private static readonly OsInfo Rocky = new("rocky", "9.6", "Rocky Linux 9.6 (Blue Onyx)", OsFamily.Rhel, Supported: true);
+    private static readonly OsInfo _rocky = new("rocky", "9.6", "Rocky Linux 9.6 (Blue Onyx)", OsFamily.Rhel, Supported: true);
 }
 
 /// <summary>
