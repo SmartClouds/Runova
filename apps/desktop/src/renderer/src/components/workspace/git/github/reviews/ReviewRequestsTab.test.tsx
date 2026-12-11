@@ -108,6 +108,25 @@ describe('ReviewRequestsTab', () => {
     expect(first).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('keeps up with arrow keys pressed before the next frame is drawn', async () => {
+    list.mockResolvedValue(
+      ok([reviewItem(), SECOND, reviewItem({ number: 23, title: 'Fix the cache' })]),
+    );
+    const { user } = renderTab();
+    const first = await screen.findByRole('option', { name: /Add the login page/ });
+    first.focus();
+    // A busy machine: no frame is drawn between the two presses.
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    try {
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      const third = screen.getByRole('option', { name: /Fix the cache/ });
+      expect(third).toHaveAttribute('aria-selected', 'true');
+      expect(third).toHaveFocus();
+    } finally {
+      frames.mockRestore();
+    }
+  });
+
   it('looks in every repository, and names the repository on each row', async () => {
     const { user } = renderTab();
     await screen.findByRole('option', { name: /Add the login page/ });

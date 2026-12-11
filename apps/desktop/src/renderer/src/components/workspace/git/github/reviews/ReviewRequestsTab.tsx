@@ -182,10 +182,10 @@ export function ReviewRequestsTab({ project }: { project: Project }): React.JSX.
   function select(item: GithubReviewRequestItem, focus = false): void {
     const key = reviewKey(item.repo, item.number);
     setSelectedKey(key);
+    // Every row is already on the page, so focus moves right away. Waiting for a frame would leave
+    // it on the old row, and a quick second key press would start from there.
     if (focus) {
-      requestAnimationFrame(() =>
-        listRef.current?.querySelector<HTMLElement>(`[data-review="${CSS.escape(key)}"]`)?.focus(),
-      );
+      listRef.current?.querySelector<HTMLElement>(`[data-review="${CSS.escape(key)}"]`)?.focus();
     }
   }
 
