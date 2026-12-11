@@ -158,11 +158,6 @@
         "resolved": "9.0.0",
         "contentHash": "owmu2Cr3IQ8yQiBleBHlGk8dSQ12oaF2e7TpzwJKEl4m84kkZJjEY1n33L67Y3zM5jPOjmmbdHjbfiL0RqcMRQ=="
       },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
-      },
       "Microsoft.Bcl.TimeProvider": {
         "type": "Transitive",
         "resolved": "10.0.0",
@@ -934,9 +929,9 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.20.1, )",
           "OpenTelemetry.Instrumentation.EntityFrameworkCore": "[1.20.1-beta.1, )",
           "OpenTelemetry.Instrumentation.Http": "[1.20.1, )",
-          "Runova.Monitoring.Contracts": "[4.5.0, )",
-          "Runova.Website.Core": "[4.5.0, )",
-          "Runova.Website.Data": "[4.5.0, )",
+          "Runova.Monitoring.Contracts": "[4.9.0, )",
+          "Runova.Website.Core": "[4.9.0, )",
+          "Runova.Website.Data": "[4.9.0, )",
           "Scalar.AspNetCore": "[2.18.6, )",
           "Sentry.AspNetCore": "[6.12.1, )",
           "Sentry.OpenTelemetry.Exporter": "[6.12.1, )",
@@ -952,7 +947,7 @@
         "dependencies": {
           "HtmlSanitizer": "[9.2.1039, )",
           "Markdig": "[1.5.1, )",
-          "Runova.Monitoring.Core": "[4.5.0, )",
+          "Runova.Monitoring.Core": "[4.9.0, )",
           "SkiaSharp": "[4.154.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.154.0, )"
         }
@@ -963,7 +958,7 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.0-rc.3.26522.148, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.0-rc.3.26522.148, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0-rc.3, )",
-          "Runova.Website.Core": "[4.5.0, )"
+          "Runova.Website.Core": "[4.9.0, )"
         }
       },
       "Google.Protobuf": {
@@ -1063,6 +1058,12 @@
           "Microsoft.Extensions.Hosting": "11.0.0",
           "Microsoft.OpenApi": "[3.11.0, 4.0.0)"
         }
+      },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": {
         "type": "CentralTransitive",
