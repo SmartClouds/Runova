@@ -251,12 +251,18 @@ export function summarizeClaudeTranscript(
   };
 }
 
-/** Just the working folder and id of a Codex rollout, from its first line. */
-export function codexRolloutMeta(firstLine: string): {
+/** What the first line of a Codex rollout says about its conversation. */
+export interface CodexRolloutMeta {
   id: string;
   cwd: string | null;
   background: boolean;
-} | null {
+  /** Typed into by a person in a terminal, not a script, an editor, the app or a subagent. */
+  terminal: boolean;
+  /** When the line was written. Codex starts the file with the first prompt, not on launch. */
+  writtenAt: number | null;
+}
+
+export function codexRolloutMeta(firstLine: string): CodexRolloutMeta | null {
   const record = parse(firstLine);
   if (record?.type !== 'session_meta') return null;
   const payload = record.payload as Record<string, unknown> | undefined;
@@ -266,7 +272,60 @@ export function codexRolloutMeta(firstLine: string): {
     id,
     cwd: str(payload.cwd),
     background: payload.originator === 'codex_exec' || payload.source === 'exec',
+    terminal: payload.source === 'cli',
+    writtenAt: time(record.timestamp),
   };
+}
+
+/**
+ * What the user typed, from a rollout line. Codex used to write a `user_message` event; since it
+ * pages its history (`history_mode: "paginated"`) the prompt is a finished `UserMessage` item.
+ */
+function codexUserText(record: Record<string, unknown>): string | null {
+  const payload = record.payload as Record<string, unknown> | undefined;
+  if (record.type !== 'event_msg' || !payload) return null;
+  if (payload.type === 'user_message') {
+    return typeof payload.message === 'string' ? promptPreview(payload.message) : null;
+  }
+  if (payload.type !== 'item_completed') return null;
+  const item = payload.item as { type?: unknown; content?: unknown } | undefined;
+  if (item?.type !== 'UserMessage' || !Array.isArray(item.content)) return null;
+  const text = item.content
+    .map((block) => {
+      const part = block as { type?: unknown; text?: unknown } | null;
+      return part?.type === 'text' && typeof part.text === 'string' ? part.text : '';
+    })
+    .filter(Boolean)
+    .join('\n');
+  return promptPreview(text);
+}
+
+/** Whether a rollout line holds something the user typed. */
+export function isCodexPrompt(line: string): boolean {
+  if (!line.includes('user_message') && !line.includes('UserMessage')) return false;
+  const record = parse(line);
+  return record ? codexUserText(record) !== null : false;
+}
+
+/** When the last complete line of a rollout was written, or null when none says. */
+export function codexLastActivity(lines: readonly string[]): number | null {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const at = time(parse(lines[i])?.timestamp);
+    if (at !== null) return at;
+  }
+  return null;
+}
+
+/** When each turn in these rollout lines started. */
+export function codexTurnStarts(lines: readonly string[]): number[] {
+  return lines.flatMap((line) => {
+    if (!line.includes('task_started')) return [];
+    const record = parse(line);
+    const payload = record?.payload as { type?: unknown } | undefined;
+    if (record?.type !== 'event_msg' || payload?.type !== 'task_started') return [];
+    const at = time(record.timestamp);
+    return at === null ? [] : [at];
+  });
 }
 
 /** Summarizes a Codex rollout from its first and last lines. */
@@ -294,12 +353,10 @@ export function summarizeCodexRollout(head: string[], tail: string[]): SessionSu
       const git = payload.git as { branch?: unknown } | undefined;
       gitBranch = str(git?.branch) ?? gitBranch;
     }
-    if (record.type === 'event_msg' && payload.type === 'user_message') {
-      const text = typeof payload.message === 'string' ? promptPreview(payload.message) : null;
-      if (text) {
-        firstPrompt ??= text;
-        lastPrompt = text;
-      }
+    const text = codexUserText(record);
+    if (text) {
+      firstPrompt ??= text;
+      lastPrompt = text;
     }
   };
   for (const line of head) read(line);

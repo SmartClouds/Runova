@@ -40,11 +40,12 @@ export async function locateTranscript(
   const candidates = await deps.candidates(spec.cliId, spec.cwd);
   const { conversationId } = spec;
   if (conversationId) {
-    // Gemini names a chat file after only the first block of its session id.
-    const short = conversationId.split('-')[0];
-    const resumed = candidates.find(
-      (one) => one.path.includes(conversationId) || (short && one.path.includes(short)),
-    );
+    // Gemini names a chat file after only the first block of its session id. Codex ids start with
+    // the time, so two opened within a minute share that block and only the whole id will do.
+    const short = spec.cliId === 'codex-cli' ? '' : conversationId.split('-')[0];
+    const resumed =
+      candidates.find((one) => one.path.includes(conversationId)) ??
+      (short ? candidates.find((one) => one.path.includes(short)) : undefined);
     if (resumed) return resumed.path;
   }
   const fresh = candidates

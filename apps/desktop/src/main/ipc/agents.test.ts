@@ -13,7 +13,11 @@ import { invoke, loadIpc, useTempUserData } from '../../test/main/ipcHarness';
 
 vi.mock('../ptyHost/hostLauncher', () => ({ connectToHost: async () => null }));
 
-const history = vi.hoisted(() => ({ listAgentHistory: vi.fn(async () => []) }));
+const history = vi.hoisted(() => ({
+  listAgentHistory: vi.fn(async () => []),
+  codexConversationAt: vi.fn(async (): Promise<string | null> => null),
+  localHistoryFs: {},
+}));
 vi.mock('../agents/sessionHistory', () => history);
 
 const sessionUsage = vi.hoisted(() => ({
@@ -114,6 +118,54 @@ describe('agents:sync and auto-continue', () => {
 
     await invoke(IPC.agents.cancelAutoContinue, 'cancelled');
     expect(await invoke(IPC.agents.autoContinuePending)).toEqual({});
+  });
+});
+
+describe('Codex conversations', () => {
+  const codexTab = (sessionId: string, extra: Partial<AgentSessionEntry> = {}) => ({
+    ...tab(sessionId),
+    cliId: 'codex-cli',
+    cwd: 'C:/code/app',
+    ...extra,
+  });
+
+  it('learns which conversation a Codex tab is in once it starts a turn', async () => {
+    const { agentStatus } = await import('../agents/statusTracker');
+    history.codexConversationAt.mockResolvedValueOnce('conv-new');
+    await invoke(IPC.agents.sync, [
+      codexTab('codex-1'),
+      codexTab('codex-2', { conversationId: 'conv-other' }),
+      tab('claude-1'),
+    ]);
+    vi.useFakeTimers();
+    try {
+      agentStatus.hook('claude-1', 'prompt');
+      agentStatus.hook('codex-1', 'prompt');
+      await vi.advanceTimersByTimeAsync(2_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(history.codexConversationAt).toHaveBeenCalledTimes(1);
+    expect(history.codexConversationAt).toHaveBeenCalledWith(
+      history.localHistoryFs,
+      expect.objectContaining({ folder: 'C:/code/app', taken: new Set(['conv-other']) }),
+    );
+    expect(await invoke(IPC.agents.runInfos)).toMatchObject({
+      'codex-1': { conversationId: 'conv-new' },
+    });
+  });
+
+  it('takes the conversation a restored tab still knows', async () => {
+    await invoke(IPC.agents.sync, [codexTab('restored', { conversationId: 'conv-1' })]);
+    expect(await invoke(IPC.agents.runInfos)).toEqual({
+      restored: { conversationId: 'conv-1' },
+    });
+  });
+
+  it('turns away a tab whose folder or conversation is not text', async () => {
+    const bad = (extra: object) => ({ ...codexTab('bad'), ...extra });
+    await invoke(IPC.agents.sync, [bad({ cwd: 5 }), bad({ conversationId: {} })]);
+    expect(await invoke(IPC.agents.list)).toEqual({});
   });
 });
 

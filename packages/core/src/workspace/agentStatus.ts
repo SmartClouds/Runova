@@ -1,10 +1,10 @@
 /**
  * Works out what an agent in a terminal is doing. Most CLIs give no signal at all, so the
  * base is a heuristic on the output stream: a sustained burst means it is working, a long
- * enough silence means it stopped. CLIs that report through hooks (Claude Code) override
- * that with exact events. CLIs with no hooks but a recognizable prompt on screen (a
- * `(y/n)`-style confirmation, a permission request) get a best-effort `guess-needs-input`
- * nudge instead - see `looksLikeNeedsInput`.
+ * enough silence means it stopped. CLIs that report through hooks (Claude Code) or in their
+ * own output (Codex, see `terminalReports.ts`) override that with exact events. The others get
+ * a best-effort `guess-needs-input` nudge when a recognizable prompt is on screen (a
+ * `(y/n)`-style confirmation, a permission request) - see `looksLikeNeedsInput`.
  *
  * Pure and clock-free: every event carries its own timestamp, which keeps it testable and
  * lets the main process drive it from a single ticker.
@@ -137,10 +137,15 @@ function onGuessNeedsInput(state: AgentStatusState, at: number): AgentStatusStat
   return { ...state, status: 'needs-input', needsInputSince: at, workingSince: null };
 }
 
-/** Common shapes of "waiting on you" prompts, for CLIs with no hook integration. */
+/**
+ * Common shapes of "waiting on you" prompts, for CLIs with no hook integration. Each one is a
+ * request, not a word: a status line ("permissions: full access"), a command hint ("/approvals")
+ * or an agent writing about approvals redraws all the time and is not a question.
+ */
 const NEEDS_INPUT_PATTERNS = [
-  /permission|approv/i,
-  /needs your/i,
+  /\b(?:needs?|requires?|requesting|waiting for) (?:your |user )?(?:permission|approval)\b/i,
+  /\b(?:allow|approve|grant)\b[^\r\n?]{0,80}\?/i,
+  /needs your (?:input|attention|answer|confirmation)/i,
   /waiting for (your|user) (input|response|approval)/i,
   /\(y\/n\)/i,
   /\[y\/n\]/i,
@@ -151,8 +156,8 @@ const NEEDS_INPUT_PATTERNS = [
 /**
  * Best-effort: strips ANSI CSI sequences, then checks the text against a short list of
  * common confirmation-prompt shapes. False negatives are fine (the burst/silence heuristic
- * still reaches `done` on its own); a false positive just makes the pet speak once for a
- * line that happens to mention "permission".
+ * still reaches `done` on its own). A false positive is worse: the tab stays yellow until the
+ * user types into it.
  */
 export function looksLikeNeedsInput(text: string): boolean {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping the ANSI escape itself

@@ -6,6 +6,7 @@ import { ALWAYS_TRUE, dropTable } from '../../test/main/hostileSqlInput';
 import { clearHistorySources, historySource } from './historySources';
 import {
   clearHistoryCaches,
+  codexConversationAt,
   collectHistory,
   type HistoryDirEntry,
   type HistoryFs,
@@ -1286,5 +1287,163 @@ describe('liveTranscriptCandidates', () => {
 
   it('lists nothing for a CLI whose transcript is found another way', async () => {
     expect(await liveTranscriptCandidates(fakeFs({}), 'claude-code', '/work/app')).toEqual([]);
+  });
+});
+
+describe('Codex rollouts with paged history', () => {
+  const folder = '/work/app';
+  const iso = (ms: number): string => new Date(ms).toISOString();
+  const T0 = Date.parse('2026-12-09T17:00:00.000Z');
+  const prompt = (text: string, at: number) => ({
+    timestamp: iso(at),
+    type: 'event_msg',
+    payload: {
+      type: 'item_completed',
+      item: { type: 'UserMessage', content: [{ type: 'text', text, text_elements: [] }] },
+    },
+  });
+  const turn = (at: number) => ({
+    timestamp: iso(at),
+    type: 'event_msg',
+    payload: { type: 'task_started' },
+  });
+  const filler = (bytes: number) => ({
+    type: 'response_item',
+    payload: { type: 'message', role: 'developer', content: [{ text: 'x'.repeat(bytes) }] },
+  });
+  const meta = (id: string, at: number, extra: Record<string, unknown> = {}) => ({
+    timestamp: iso(at),
+    type: 'session_meta',
+    payload: { id, cwd: folder, source: 'cli', timestamp: iso(at - 60_000), ...extra },
+  });
+  const tree = (files: Record<string, unknown[]>, mtimeMs = 1) =>
+    fakeFs(
+      Object.fromEntries(
+        Object.entries(files).map(([id, records]) => [
+          `${codexDir}/rollout-${id}.jsonl`,
+          { content: jsonl(...records), mtimeMs },
+        ]),
+      ),
+    );
+
+  it('lists a conversation whose first prompt comes after a long preamble', async () => {
+    const fs = tree({
+      far: [meta('far', T0), filler(300_000), filler(400_000), prompt('Explain it', T0 + 1_000)],
+    });
+    const sessions = await collectHistory(fs, { folder });
+    expect(sessions.map((s) => [s.id, s.firstPrompt])).toEqual([['far', 'Explain it']]);
+  });
+
+  it('shows the first prompt, not a later one from the end of the file', async () => {
+    const fs = tree({
+      far: [
+        meta('far', T0),
+        filler(300_000),
+        prompt('First', T0 + 1_000),
+        filler(300_000),
+        prompt('Last', T0 + 2_000),
+      ],
+    });
+    expect(await collectHistory(fs, { folder })).toMatchObject([
+      { firstPrompt: 'First', lastPrompt: 'Last' },
+    ]);
+  });
+
+  it('keeps a conversation that many later background runs would push out', async () => {
+    const exec = { source: 'exec', originator: 'codex_exec' };
+    const runs = [1, 2, 3].map((n): [string, unknown[]] => [
+      `run${n}`,
+      [meta(`run${n}`, T0 + n * 60_000, exec), prompt('Pick a tag', T0 + n * 60_000)],
+    ]);
+    const fs = tree(Object.fromEntries(runs), 100);
+    fs.files.set(`${codexDir}/rollout-mine.jsonl`, {
+      content: jsonl(meta('mine', T0), prompt('My question', T0)),
+      mtimeMs: 1,
+    });
+    const sessions = await collectHistory(fs, { folder, limit: 2 });
+    expect(sessions).toHaveLength(2);
+    expect(sessions.map((s) => s.id)).toContain('mine');
+  });
+
+  it('sorts by the last line, since an open file keeps an old modified time on Windows', async () => {
+    const fs = tree({
+      used: [meta('used', T0), prompt('One', T0), turn(T0 + 7_200_000)],
+      idle: [meta('idle', T0 + 60_000), prompt('Two', T0 + 60_000)],
+    });
+    const expected = [
+      ['used', T0 + 7_200_000],
+      ['idle', T0 + 60_000],
+    ];
+    const listed = async () =>
+      (await collectHistory(fs, { folder })).map((s) => [s.id, s.updatedAt]);
+    expect(await listed()).toEqual(expected);
+    // The second time comes from the cache.
+    expect(await listed()).toEqual(expected);
+  });
+
+  describe('codexConversationAt', () => {
+    const none = new Set<string>();
+
+    it('matches a new conversation to the turn that started it', async () => {
+      const fs = tree({
+        old: [meta('old', T0 - 3_600_000), turn(T0 - 3_600_000)],
+        mine: [meta('mine', T0 + 400), turn(T0 + 400)],
+        next: [meta('next', T0 + 9_000), turn(T0 + 9_000)],
+      });
+      expect(await codexConversationAt(fs, { folder, at: T0, taken: none })).toBe('mine');
+    });
+
+    it('stays with the known conversation when the turn is in it', async () => {
+      const fs = tree({
+        known: [meta('known', T0 - 3_600_000), turn(T0 - 3_600_000), turn(T0 + 500)],
+        other: [meta('other', T0 + 100), turn(T0 + 100)],
+      });
+      const query = { folder, at: T0, taken: none };
+      expect(await codexConversationAt(fs, { ...query, known: 'known' })).toBe('known');
+    });
+
+    it('moves on after /new', async () => {
+      const fs = tree({
+        known: [meta('known', T0 - 3_600_000), turn(T0 - 3_600_000)],
+        fresh: [meta('fresh', T0 + 100), turn(T0 + 100)],
+      });
+      const query = { folder, at: T0, known: 'known', taken: none };
+      expect(await codexConversationAt(fs, query)).toBe('fresh');
+    });
+
+    it('finds an older conversation picked up with /resume when asked to look harder', async () => {
+      const fs = tree({
+        older: [meta('older', T0 - 86_400_000), turn(T0 - 86_400_000), turn(T0 + 300)],
+      });
+      const query = { folder, at: T0, taken: none };
+      expect(await codexConversationAt(fs, query)).toBeNull();
+      expect(await codexConversationAt(fs, { ...query, thorough: true })).toBe('older');
+    });
+
+    it('skips other folders, background runs, subagents and taken conversations', async () => {
+      const fs = tree({
+        elsewhere: [meta('elsewhere', T0, { cwd: '/work/other' })],
+        exec: [meta('exec', T0, { source: 'exec', originator: 'codex_exec' })],
+        sub: [meta('sub', T0, { source: { subagent: 'review' } })],
+        taken: [meta('taken', T0)],
+      });
+      const query = { folder, at: T0, taken: new Set(['taken']), thorough: true };
+      expect(await codexConversationAt(fs, query)).toBeNull();
+    });
+
+    it('reads a file again that was caught half written', async () => {
+      const fs = tree({ mine: [meta('mine', T0)] });
+      const path = `${codexDir}/rollout-mine.jsonl`;
+      const whole = fs.files.get(path) as { content: string; mtimeMs: number };
+      fs.files.set(path, { ...whole, content: whole.content.slice(0, 40) });
+      const query = { folder, at: T0, taken: none };
+      expect(await codexConversationAt(fs, query)).toBeNull();
+      fs.files.set(path, whole);
+      expect(await codexConversationAt(fs, query)).toBe('mine');
+    });
+
+    it('finds nothing when Codex never ran here', async () => {
+      expect(await codexConversationAt(fakeFs({}), { folder, at: T0, taken: none })).toBeNull();
+    });
   });
 });

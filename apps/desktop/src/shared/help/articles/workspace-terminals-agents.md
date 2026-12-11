@@ -86,6 +86,8 @@ When an agent tab is shown as a **Chat**, its header shows the model and effort 
 
 When a shell ends, the pane shows a bar at the bottom: **Process exited.** (or **Process exited with code {n}.**) with **Restart** and **Close**. **Restart** starts the tab again with the same command.
 
+A Claude Code or Codex tab remembers its conversation. If its shell did not survive Runova closing (the computer restarted, say), opening the tab again resumes that conversation. Codex starts a conversation with your first prompt, so a tab you never typed into has nothing to resume.
+
 ## Agent status
 
 Runova watches every agent tab, even ones you cannot see, and keeps a status for each.
@@ -97,7 +99,7 @@ Runova watches every agent tab, even ones you cannot see, and keeps a status for
 | Finished | A solid green dot | The agent finished, and you have not looked at it yet. |
 | Idle, Exited | Nothing | Nothing needs attention. |
 
-The status shows on the tab, on the project tile in the rail, next to **Workspace** in the sidebar, in the status bar, and in the [Running CLIs dialog](workspace.md#running-clis). Status comes from the terminal output and, for Claude Code, from hooks that Runova adds when it starts the agent.
+The status shows on the tab, on the project tile in the rail, next to **Workspace** in the sidebar, in the status bar, and in the [Running CLIs dialog](workspace.md#running-clis). Status comes from the terminal output. Claude Code and Codex say exactly what they are doing, Claude Code through hooks that Runova adds when it starts the agent and Codex in its own output. For the other agents Runova goes by what they print.
 
 ### Notifications for agents
 

@@ -12,7 +12,7 @@ import type {
   AutoContinuePendingMap,
 } from '@shared/apiTypes';
 import { create } from 'zustand';
-import { prepareStatusHooks } from '@/lib/workspace/launch';
+import { prepareStatusHooks, resumedConversationId } from '@/lib/workspace/launch';
 import { useCliStore } from './cliStore';
 import { terminalTabLabel, useWorkspaceStore } from './workspaceStore';
 
@@ -148,6 +148,8 @@ function sessionEntries(): AgentSessionEntry[] {
         projectId,
         cliId: tab.cliId,
         title: terminalTabLabel(tab),
+        cwd: tab.cwd,
+        conversationId: tab.conversationId ?? resumedConversationId(tab.launchInput) ?? undefined,
         autoContinue: tab.autoContinue,
       });
     }

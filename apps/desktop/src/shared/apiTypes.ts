@@ -292,6 +292,10 @@ export interface AgentSessionEntry {
   cliId?: string;
   /** The tab's name, used in notifications. */
   title: string;
+  /** The folder the tab's shell was opened in. */
+  cwd?: string;
+  /** The conversation the tab was last known to be in, kept across app restarts. */
+  conversationId?: string;
   /** Whether to type "continue" for this tab after a usage limit or a network error. */
   autoContinue?: AutoContinueOptions;
 }

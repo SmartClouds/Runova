@@ -12,9 +12,10 @@ import type {
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
 import { claudeHookSettingsPath, supportsStatusHooks } from '../agents/claudeHooks';
+import { createCodexConversations } from '../agents/codexConversations';
 import { readSessionContextUsage } from '../agents/contextUsage';
 import { readProjectUsage } from '../agents/projectUsage';
-import { listAgentHistory } from '../agents/sessionHistory';
+import { codexConversationAt, listAgentHistory, localHistoryFs } from '../agents/sessionHistory';
 import { readSessionUsage } from '../agents/sessionUsage';
 import { agentStatus } from '../agents/statusTracker';
 import { statusFeed } from '../remote/manage/statusFeed';
@@ -31,6 +32,8 @@ function isEntry(value: unknown): value is AgentSessionEntry {
     typeof entry.projectId === 'string' &&
     typeof entry.title === 'string' &&
     (entry.cliId === undefined || typeof entry.cliId === 'string') &&
+    (entry.cwd === undefined || typeof entry.cwd === 'string') &&
+    (entry.conversationId === undefined || typeof entry.conversationId === 'string') &&
     (entry.autoContinue === undefined || isAutoContinueOptions(entry.autoContinue))
   );
 }
@@ -52,7 +55,29 @@ function isPeriod(value: unknown): value is number | null {
   );
 }
 
+/** Keeps each Codex tab's conversation known, so it can be resumed after a restart. */
+function followCodexConversations(): void {
+  const conversations = createCodexConversations({
+    tab: (id) => {
+      const tab = agentStatus.conversationTab(id);
+      return tab?.cliId === 'codex-cli' && tab.cwd
+        ? { cwd: tab.cwd, conversationId: tab.conversationId }
+        : null;
+    },
+    taken: (id) =>
+      new Set(
+        Object.entries(agentStatus.runInfos()).flatMap(([other, info]) =>
+          other !== id && info.conversationId ? [info.conversationId] : [],
+        ),
+      ),
+    find: (query) => codexConversationAt(localHistoryFs, query),
+    found: (id, conversationId) => agentStatus.setConversation(id, conversationId),
+  });
+  agentStatus.subscribe((id, status) => conversations.onStatus(id, status));
+}
+
 export function registerAgentHandlers(): void {
+  followCodexConversations();
   ipcMain.handle(IPC.agents.statusBarFeed, (event, feed: unknown): void => {
     statusFeed.publish(event.sender, feed);
   });

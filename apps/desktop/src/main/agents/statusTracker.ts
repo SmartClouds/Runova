@@ -29,7 +29,7 @@ import { scopeDisplayName } from '../worktrees/resolve';
 
 /**
  * Follows what the agent in each workspace tab is doing, from the output stream and (for
- * Claude Code) its hooks. Lives in main because main sees every session's output, including
+ * Claude Code) its hooks or (for Codex) the reports in that output. Lives in main because main sees every session's output, including
  * tabs that are not on screen, and because notifications have to fire with the window hidden.
  */
 
@@ -38,6 +38,7 @@ interface Tracked {
   projectId: string;
   cliId?: string;
   title: string;
+  cwd?: string;
 }
 
 /** How much of a transcript's end to scan for the model the latest reply came from. */
@@ -342,13 +343,22 @@ export const agentStatus = {
         existing.title = entry.title;
         existing.projectId = entry.projectId;
         existing.cliId = entry.cliId;
+        existing.cwd = entry.cwd;
         continue;
+      }
+      // Main forgets conversations when it quits; the tab kept its own.
+      if (entry.conversationId && !runInfos.get(entry.sessionId)?.conversationId) {
+        runInfos.set(entry.sessionId, {
+          ...runInfos.get(entry.sessionId),
+          conversationId: entry.conversationId,
+        });
       }
       tracked.set(entry.sessionId, {
         state: initialAgentStatus(Boolean(entry.cliId)),
         projectId: entry.projectId,
         cliId: entry.cliId,
         title: entry.title,
+        cwd: entry.cwd,
       });
       added.push(entry.sessionId);
     }
@@ -392,6 +402,27 @@ export const agentStatus = {
   guessNeedsInput(id: string): void {
     apply(id, { type: 'guess-needs-input', at: Date.now() });
   },
+  /** Records which conversation a tab is in, for a CLI that does not report it itself. */
+  setConversation(id: string, conversationId: string): void {
+    if (!tracked.has(id)) return;
+    const current = runInfos.get(id);
+    if (current?.conversationId === conversationId) return;
+    const next: AgentRunInfo = { ...current, conversationId };
+    runInfos.set(id, next);
+    broadcastToWindows(IPC.agents.onRunInfo, { [id]: next } satisfies AgentRunInfoMap);
+  },
+
+  /** The CLI, folder and conversation of a tracked tab. */
+  conversationTab(id: string): { cliId?: string; cwd?: string; conversationId?: string } | null {
+    const entry = tracked.get(id);
+    if (!entry) return null;
+    return {
+      cliId: entry.cliId,
+      cwd: entry.cwd,
+      conversationId: runInfos.get(id)?.conversationId,
+    };
+  },
+
   acknowledge(id: string): void {
     apply(id, { type: 'ack' });
   },
@@ -451,6 +482,7 @@ export const agentStatus = {
         projectId: entry.projectId,
         cliId: entry.cliId,
         title: entry.title,
+        cwd: entry.cwd,
       });
       syncTicker();
     }

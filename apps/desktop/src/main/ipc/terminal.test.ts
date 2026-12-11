@@ -405,6 +405,75 @@ describe('terminal output and exit', () => {
   });
 });
 
+describe('agent status from terminal output', () => {
+  const report = (body: string) => `\x1b]7501;${body}\x1b\\`;
+
+  async function open(sessionId: string, cliId: string) {
+    const { agentStatus } = await import('../agents/statusTracker');
+    await invoke(IPC.terminal.create, { sessionId, projectId: 'p1', cliId });
+    agentStatus.sync([{ sessionId, projectId: 'p1', cliId, title: 'Agent' }]);
+    const print = (data: string) => host.state.events?.onData(sessionId, data);
+    return { print, status: () => agentStatus.status(sessionId) };
+  }
+
+  it('does not turn Codex yellow for the words it prints', async () => {
+    const { print, status } = await open('codex-words', 'codex-cli');
+    print('permissions: full access   /approvals to change');
+    print('I need your approval process documented. Do you want to proceed? (y/n)');
+    expect(status()).not.toBe('needs-input');
+  });
+
+  it('follows what Codex reports, from a prompt through a question to the end', async () => {
+    const { print, status } = await open('codex-turn', 'codex-cli');
+    print(report('state=idle:app=codex'));
+    expect(status()).toBe('idle');
+    print(report('state=working:app=codex'));
+    expect(status()).toBe('working');
+    print('Checking the permissions of the folder');
+    expect(status()).toBe('working');
+    print(report('state=blocked:app=codex:kind=permission'));
+    expect(status()).toBe('needs-input');
+    print(report('state=working:app=codex'));
+    expect(status()).toBe('working');
+    print(report('state=done:app=codex'));
+    expect(status()).toBe('done');
+    print(report('state=clear'));
+    expect(status()).toBe('idle');
+  });
+
+  it('reads a report split between two chunks', async () => {
+    const { print, status } = await open('codex-split', 'codex-cli');
+    print('text\x1b]7501;state=blo');
+    print('cked:app=codex:kind=question\x1b\\more');
+    expect(status()).toBe('needs-input');
+  });
+
+  it('drops the question when Codex takes it back, but never stops a running turn', async () => {
+    const { print, status } = await open('codex-clear', 'codex-cli');
+    print(report('state=blocked:app=codex:kind=question:id=startup/update'));
+    expect(status()).toBe('needs-input');
+    print(report('state=clear:id=startup/update'));
+    expect(status()).toBe('idle');
+    print(report('state=working:app=codex'));
+    print(report('state=clear:id=startup/update'));
+    expect(status()).toBe('working');
+  });
+
+  it('sees a question an older Codex only shows in its title', async () => {
+    const { print, status } = await open('codex-old', 'codex-cli');
+    print('\x1b]0;[ ! ] Action Required | Fix the tests | app\x07');
+    expect(status()).toBe('needs-input');
+  });
+
+  it('still recognizes a question from a CLI that reports nothing', async () => {
+    const { print, status } = await open('gemini', 'gemini-cli');
+    print('permissions: ask first');
+    expect(status()).not.toBe('needs-input');
+    print("Allow execution of: 'npm test'?");
+    expect(status()).toBe('needs-input');
+  });
+});
+
 describe('terminal:write, resize and kill', () => {
   it('forwards keystrokes to the host', async () => {
     await invoke(IPC.terminal.create, { sessionId: 'typing' });

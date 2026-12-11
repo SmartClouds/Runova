@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { delimiter, join } from 'node:path';
-import { looksLikeNeedsInput, type RunPauseReason } from '@runova/core';
+import {
+  looksLikeNeedsInput,
+  type RunPauseReason,
+  readTerminalReports,
+  reportsStatusInTerminal,
+} from '@runova/core';
 import { app, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import type {
   AgentSessionEntry,
@@ -202,12 +207,35 @@ function sendToOwner(sessionId: string, data: string): void {
   sendToContents(owners.get(sessionId), IPC.terminal.onData, { sessionId, data });
 }
 
+/** The start of a status report cut in half by the end of a chunk, by session. */
+const reportCarry = new Map<string, string>();
+
+/**
+ * Works out from a chunk of output whether the agent asked something. A CLI that says what it is
+ * doing is taken at its word. The rest are judged by whether the text reads like a question.
+ */
+function readStatus(sessionId: string, cliId: string, data: string): void {
+  // Claude Code reports through its hooks.
+  if (supportsStatusHooks(cliId)) return;
+  if (!reportsStatusInTerminal(cliId)) {
+    if (looksLikeNeedsInput(data)) agentStatus.guessNeedsInput(sessionId);
+    return;
+  }
+  const reports = readTerminalReports(data, reportCarry.get(sessionId));
+  if (reports.carry) reportCarry.set(sessionId, reports.carry);
+  else reportCarry.delete(sessionId);
+  if (reports.actionRequired) agentStatus.guessNeedsInput(sessionId);
+  for (const { event, scoped } of reports.events) {
+    // Taking one question back says nothing about an agent that already moved on.
+    if (scoped && agentStatus.status(sessionId) !== 'needs-input') continue;
+    agentStatus.hook(sessionId, event);
+  }
+}
+
 function forwardData(sessionId: string, data: string): void {
   agentStatus.output(sessionId, data.length);
   const cliId = sessions.get(sessionId)?.cliId;
-  if (cliId && !supportsStatusHooks(cliId) && looksLikeNeedsInput(data)) {
-    agentStatus.guessNeedsInput(sessionId);
-  }
+  if (cliId) readStatus(sessionId, cliId, data);
   autoContinue.output(sessionId, data);
   noteTerminalOutput();
   if (!capturedDisplays.has(sessionId)) sendToOwner(sessionId, data);
@@ -222,6 +250,7 @@ function forwardExit(sessionId: string, exitCode: number, hostLost = false): voi
   owners.delete(sessionId);
   sessions.delete(sessionId);
   attached.delete(sessionId);
+  reportCarry.delete(sessionId);
   capturedDisplays.delete(sessionId);
   syncPowerSaveBlocker();
   notifyExitSubscribers(sessionId, { exitCode, hostLost });
@@ -450,6 +479,7 @@ export function registerTerminalHandlers(): void {
     owners.delete(sessionId);
     sessions.delete(sessionId);
     attached.delete(sessionId);
+    reportCarry.delete(sessionId);
     syncPowerSaveBlocker();
     notifyExitSubscribers(sessionId);
   });

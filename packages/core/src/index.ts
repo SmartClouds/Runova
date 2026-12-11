@@ -148,3 +148,4 @@ export * from './workspace/oscTitle.js';
 export * from './workspace/scope.js';
 export * from './workspace/sessionHistory.js';
 export * from './workspace/shellQuote.js';
+export * from './workspace/terminalReports.js';

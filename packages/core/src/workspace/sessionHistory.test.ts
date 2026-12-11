@@ -4,10 +4,13 @@ import {
   AGENT_HISTORY_PROVIDERS,
   type AgentHistoryProvider,
   claudeProjectDirName,
+  codexLastActivity,
   codexRolloutMeta,
+  codexTurnStarts,
   type FreebuffChatMeta,
   freebuffProjectDirName,
   HISTORY_UNSUPPORTED_CLIS,
+  isCodexPrompt,
   type OpencodeSessionRow,
   parseFreebuffMeta,
   promptPreview,
@@ -153,7 +156,13 @@ describe('codex rollouts', () => {
   });
 
   it('reads the meta line', () => {
-    expect(codexRolloutMeta(meta)).toEqual({ id: 'abc', cwd: 'E:\\App', background: false });
+    expect(codexRolloutMeta(meta)).toEqual({
+      id: 'abc',
+      cwd: 'E:\\App',
+      background: false,
+      terminal: false,
+      writtenAt: Date.parse('2026-08-17T22:14:26.647Z'),
+    });
     expect(codexRolloutMeta(line({ type: 'event_msg' }))).toBeNull();
   });
 
@@ -175,6 +184,78 @@ describe('codex rollouts', () => {
       gitBranch: 'main',
       startedAt: Date.parse('2026-08-17T22:14:26.483Z'),
     });
+  });
+
+  // What Codex 0.174 writes: no `user_message` events, each prompt is a finished item instead.
+  const item = (type: string, content: unknown) =>
+    line({ type: 'event_msg', payload: { type: 'item_completed', item: { type, content } } });
+
+  it('summarizes prompts from a paginated rollout', () => {
+    const summary = summarizeCodexRollout(
+      [
+        meta,
+        line({
+          type: 'response_item',
+          payload: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: '# AGENTS.md instructions for E:\\App' }],
+          },
+        }),
+        item('UserMessage', [{ type: 'text', text: 'Explain issue 360', text_elements: [] }]),
+        item('AgentMessage', [{ type: 'Text', text: 'On it' }]),
+      ],
+      [
+        item('UserMessage', [
+          { type: 'image', url: 'x' },
+          { type: 'text', text: 'Now fix it' },
+        ]),
+      ],
+    );
+    expect(summary).toMatchObject({
+      id: 'abc',
+      firstPrompt: 'Explain issue 360',
+      lastPrompt: 'Now fix it',
+    });
+  });
+
+  it('tells a prompt line from everything else', () => {
+    expect(isCodexPrompt(item('UserMessage', [{ type: 'text', text: 'Hi' }]))).toBe(true);
+    expect(
+      isCodexPrompt(line({ type: 'event_msg', payload: { type: 'user_message', message: 'Hi' } })),
+    ).toBe(true);
+    expect(isCodexPrompt(item('AgentMessage', [{ type: 'Text', text: 'UserMessage' }]))).toBe(
+      false,
+    );
+    expect(isCodexPrompt(item('UserMessage', null))).toBe(false);
+    expect(isCodexPrompt('{"payload":{"item":{"type":"UserMessage"')).toBe(false);
+  });
+
+  it('reads when turns started and when the conversation was last active', () => {
+    const at = (timestamp: string, type: string) =>
+      line({ timestamp, type: 'event_msg', payload: { type } });
+    const lines = [
+      at('2026-12-09T17:00:20.000Z', 'task_started'),
+      at('2026-12-09T17:00:44.000Z', 'task_complete'),
+      at('2026-12-09T20:17:43.000Z', 'task_started'),
+      at('2026-12-09T20:39:31.000Z', 'task_complete'),
+      '{"timestamp":"2026-12-09T21:0',
+    ];
+    expect(codexTurnStarts(lines)).toEqual([
+      Date.parse('2026-12-09T17:00:20.000Z'),
+      Date.parse('2026-12-09T20:17:43.000Z'),
+    ]);
+    expect(codexLastActivity(lines)).toBe(Date.parse('2026-12-09T20:39:31.000Z'));
+    expect(codexLastActivity([])).toBeNull();
+  });
+
+  it('knows a conversation typed in a terminal from a subagent or an app', () => {
+    const from = (source: unknown) =>
+      codexRolloutMeta(line({ type: 'session_meta', payload: { id: 'x', source } }))?.terminal;
+    expect(from('cli')).toBe(true);
+    expect(from('vscode')).toBe(false);
+    expect(from('exec')).toBe(false);
+    expect(from({ subagent: { thread_spawn: {} } })).toBe(false);
   });
 
   it('flags exec runs', () => {

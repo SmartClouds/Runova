@@ -95,6 +95,33 @@ describe('auto-continue in the agent status store', () => {
   });
 });
 
+describe('conversations in the agent status store', () => {
+  it('tells main the folder and conversation of a tab, so both survive a restart', async () => {
+    const { bridge, lastSync, useWorkspaceStore } = await start();
+    const codex = useWorkspaceStore.getState().addTerminal('p1', {
+      title: 'Codex',
+      cliId: 'codex-cli',
+      cwd: 'E:\\proj',
+      launchInput: 'codex\r',
+    });
+    const resumed = useWorkspaceStore.getState().addTerminal('p1', {
+      title: 'Codex',
+      cliId: 'codex-cli',
+      cwd: 'E:\\proj',
+      launchInput: 'codex resume 0199aabb-cc\r',
+    });
+    act(() => bridge.$emit('agents.onRunInfo', { [codex]: { conversationId: 'conv-1' } }));
+
+    const tab = useWorkspaceStore.getState().workspaces.p1?.tabs[codex];
+    expect(tab?.kind === 'terminal' && tab.conversationId).toBe('conv-1');
+    await waitFor(() => {
+      const synced = new Map(lastSync().map((entry) => [entry.sessionId, entry]));
+      expect(synced.get(codex)).toMatchObject({ cwd: 'E:\\proj', conversationId: 'conv-1' });
+      expect(synced.get(resumed)).toMatchObject({ conversationId: '0199aabb-cc' });
+    });
+  });
+});
+
 describe('tab tooltip model line', () => {
   it('prefers the live report, then the launch label, then the CLI fallback', async () => {
     const { tabRunLine } = await import('./agentStatusStore');

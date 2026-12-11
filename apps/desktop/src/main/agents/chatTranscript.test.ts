@@ -72,6 +72,16 @@ describe('locateTranscript', () => {
     expect(path).toBe('/rollout-2026-01-01T00-00-00-0199aaaa-bbbb.jsonl');
   });
 
+  it('tells apart two Codex conversations opened within the same minute', async () => {
+    const d = deps([
+      candidate('/rollout-01a260ae-e46f-7d63-ba1e-d658e1d30f43.jsonl', T0 - 2_000),
+      candidate('/rollout-01a260ae-ee53-7bd2-8af1-c3ae6fc012f5.jsonl', T0 - 1_000),
+    ]);
+    const conversationId = '01a260ae-ee53-7bd2-8af1-c3ae6fc012f5';
+    const path = await locateTranscript(d, spec({ conversationId }), new Set());
+    expect(path).toBe(`/rollout-${conversationId}.jsonl`);
+  });
+
   it('finds a resumed Gemini chat, whose file name has only the start of the id', async () => {
     const d = deps([candidate('/chats/session-2026-10-12T02-00-c3dd4fe7.jsonl', T0 - 999_999)]);
     const path = await locateTranscript(

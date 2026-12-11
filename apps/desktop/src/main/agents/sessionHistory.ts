@@ -5,10 +5,14 @@ import { join } from 'node:path';
 import {
   type AgentHistoryProvider,
   type AgentHistorySession,
+  type CodexRolloutMeta,
   claudeProjectDirName,
+  codexLastActivity,
   codexRolloutMeta,
+  codexTurnStarts,
   type FreebuffChatMeta,
   freebuffProjectDirName,
+  isCodexPrompt,
   type OpencodeSessionRow,
   parseFreebuffMeta,
   promptPreview,
@@ -48,6 +52,9 @@ import {
 
 const HEAD_BYTES = 256 * 1024;
 const TAIL_BYTES = 128 * 1024;
+/** How far into a Codex rollout to look for the first prompt, and how much to read at a time. */
+const CODEX_PROMPT_LIMIT = 4 * 1024 * 1024;
+const CODEX_PROMPT_STEP = 512 * 1024;
 const FIRST_LINE_STEP = 64 * 1024;
 const FIRST_LINE_LIMIT = 2 * 1024 * 1024;
 const THREAD_INDEX_LIMIT = 8 * 1024 * 1024;
@@ -114,16 +121,17 @@ interface FileInfo {
   size: number;
 }
 
-type CodexMeta = { id: string; cwd: string | null; background: boolean } | null;
-
 const summaryCache = new Map<string, { key: string; summary: SessionSummary | null }>();
+/** When each rollout was last written to, going by its last line. */
+const codexActivityCache = new Map<string, number>();
 /** A rollout's folder never changes, so its first line is read once per app run. */
-const codexMetaCache = new Map<string, CodexMeta>();
+const codexMetaCache = new Map<string, CodexRolloutMeta>();
 
 /** Forgets every cached summary and rollout folder. For tests. */
 export function clearHistoryCaches(): void {
   summaryCache.clear();
   codexMetaCache.clear();
+  codexActivityCache.clear();
 }
 
 const cacheKey = (fs: HistoryFs, path: string): string => `${fs.scope}\u0000${path}`;
@@ -294,28 +302,53 @@ async function codexRollouts(fs: HistoryFs, home: string, settings: Settings): P
   return out;
 }
 
+/** What a rollout's first line says, or null while it is unreadable or not fully written yet. */
+async function codexMeta(fs: HistoryFs, file: FileInfo): Promise<CodexRolloutMeta | null> {
+  const key = cacheKey(fs, file.path);
+  const cached = codexMetaCache.get(key);
+  if (cached) return cached;
+  try {
+    const meta = codexRolloutMeta(await readFirstLine(fs, file));
+    if (meta) codexMetaCache.set(key, meta);
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
 /** Rollouts worth reading: those started in the folder, or every one without a folder. */
 async function codexFiles(fs: HistoryFs, home: string, settings: Settings): Promise<FileInfo[]> {
   const rollouts = await codexRollouts(fs, home, settings);
   const { folder } = settings;
   if (folder === undefined) return rollouts;
-  const metas = await mapLimit(rollouts, settings.concurrency, async (file) => {
-    const key = cacheKey(fs, file.path);
-    let meta = codexMetaCache.get(key);
-    if (meta === undefined) {
-      try {
-        meta = codexRolloutMeta(await readFirstLine(fs, file));
-      } catch {
-        meta = null;
-      }
-      codexMetaCache.set(key, meta);
-    }
-    return meta;
-  });
+  const metas = await mapLimit(rollouts, settings.concurrency, (file) => codexMeta(fs, file));
   return rollouts.filter((_, i) => {
     const cwd = metas[i]?.cwd;
     return cwd ? sameFolder(cwd, folder, fs.caseInsensitive) : false;
   });
+}
+
+/**
+ * The lines after the head up to the first prompt, for a rollout that has none in its head.
+ * Codex writes its instructions, skills and the project's AGENTS.md before the first prompt,
+ * which with a few plugins installed is a quarter of a megabyte or more.
+ */
+async function codexLinesToPrompt(
+  fs: HistoryFs,
+  file: FileInfo,
+  start: number,
+  cut: string,
+): Promise<string[]> {
+  const limit = Math.min(file.size, CODEX_PROMPT_LIMIT);
+  let rest = cut;
+  for (let offset = start; offset < limit; offset += CODEX_PROMPT_STEP) {
+    const length = Math.min(CODEX_PROMPT_STEP, limit - offset);
+    const lines = (rest + (await fs.readRange(file.path, offset, length))).split('\n');
+    const found = lines.findIndex(isCodexPrompt);
+    if (found >= 0) return [lines[found]];
+    rest = lines[lines.length - 1];
+  }
+  return [];
 }
 
 async function codexSession(
@@ -323,14 +356,25 @@ async function codexSession(
   file: FileInfo,
   settings: Settings,
 ): Promise<AgentHistorySession | null> {
+  // The running Codex keeps its rollouts open, and Windows leaves the modified time of an open
+  // file where it was, so the last line says better when the conversation was last used.
+  let lastActivity = codexActivityCache.get(cacheKey(fs, file.path)) ?? null;
   const summary = await summarize(fs, file, async (f) => {
     const { head, tail } = await readHeadAndTail(fs, f, settings);
     // The meta line can be longer than the head chunk; finish it and hand it over whole.
     const cut = head.length === 1 && f.size > settings.headBytes;
     const first = cut ? await readFirstLine(fs, f, settings.headBytes, head[0]) : head[0];
-    return summarizeCodexRollout([first, ...head.slice(1)], tail);
+    lastActivity = codexLastActivity(tail) ?? codexLastActivity(head);
+    if (lastActivity !== null) codexActivityCache.set(cacheKey(fs, f.path), lastActivity);
+    const more =
+      f.size > settings.headBytes && !head.some(isCodexPrompt)
+        ? await codexLinesToPrompt(fs, f, settings.headBytes, cut ? '' : head[head.length - 1])
+        : [];
+    return summarizeCodexRollout([first, ...head.slice(1), ...more], tail);
   });
-  return summary ? toSession('codex', file, summary) : null;
+  if (!summary) return null;
+  const session = toSession('codex', file, summary);
+  return { ...session, updatedAt: Math.max(session.updatedAt, lastActivity ?? 0) };
 }
 
 /** Thread names Codex shows in its own resume picker, by session id. */
@@ -1065,6 +1109,14 @@ export async function collectHistory(
       }
     | ({ provider: 'opencode' } & OpencodeCandidate)
     | { provider: 'freebuff-cli'; file: FreebuffCandidate };
+  // A script that calls `codex exec` can leave hundreds of runs behind. In a folder's list, where
+  // each rollout's first line is known by now, they only get the room the conversations leave.
+  const last = (item: Picked): number =>
+    settings.folder !== undefined &&
+    item.provider === 'codex' &&
+    codexMetaCache.get(cacheKey(fs, item.file.path))?.background
+      ? 1
+      : 0;
   const picked: Picked[] = [
     ...claudeCandidates.map((file) => ({ provider: 'claude-code' as const, file })),
     ...openclaudeCandidates.map((file) => ({ provider: 'openclaude' as const, file })),
@@ -1078,7 +1130,7 @@ export async function collectHistory(
     ...opencodeSessions.map((candidate) => ({ provider: 'opencode' as const, ...candidate })),
     ...freebuffCandidates.map((file) => ({ provider: 'freebuff-cli' as const, file })),
   ]
-    .sort((a, b) => b.file.mtimeMs - a.file.mtimeMs)
+    .sort((a, b) => last(a) - last(b) || b.file.mtimeMs - a.file.mtimeMs)
     .slice(0, settings.limit);
 
   const read = await mapLimit(picked, settings.concurrency, (item) => {
@@ -1258,6 +1310,83 @@ export async function liveTranscriptCandidates(
     path: file.path,
     startedAt: startOf(await readFirstLine(fs, file).catch(() => '')),
   }));
+}
+
+/** How far from a turn's start its tab may have reported it, either way. */
+const TURN_EARLY_MS = 2_000;
+const TURN_LATE_MS = 15_000;
+/** The end of a rollout searched for the start of its latest turn. */
+const TURN_TAIL_BYTES = 256 * 1024;
+/** The most conversations searched for a turn someone picked up with `/resume`. */
+const TURN_SEARCH_LIMIT = 40;
+
+export interface CodexTurnQuery {
+  folder: string;
+  /** When the tab saw its Codex start working. */
+  at: number;
+  /** The conversation the tab was last known to be in, checked first. */
+  known?: string;
+  /** Conversations other tabs are in. */
+  taken: ReadonlySet<string>;
+  /** Also look in older conversations, which means reading the end of each. */
+  thorough?: boolean;
+}
+
+/**
+ * The Codex conversation in which a turn started at a given moment. Codex never says in the
+ * terminal which conversation it is in, but it records when each turn starts, and a tab knows
+ * when its own did. That also follows `/new` and `/resume`, which change the conversation
+ * without a new launch.
+ */
+export async function codexConversationAt(
+  fs: HistoryFs,
+  { folder, at, known, taken, thorough }: CodexTurnQuery,
+): Promise<string | null> {
+  const distance = (time: number): number =>
+    time >= at - TURN_EARLY_MS && time <= at + TURN_LATE_MS
+      ? Math.abs(time - at)
+      : Number.POSITIVE_INFINITY;
+  const latestTurn = async (file: FileInfo): Promise<number> => {
+    const start = Math.max(0, file.size - TURN_TAIL_BYTES);
+    const text = await fs.readRange(file.path, start, file.size - start).catch(() => '');
+    return Math.min(Number.POSITIVE_INFINITY, ...codexTurnStarts(text.split('\n')).map(distance));
+  };
+
+  const settings: Settings = {
+    folder,
+    limit: MAX_SESSIONS,
+    headBytes: HEAD_BYTES,
+    tailBytes: TAIL_BYTES,
+    concurrency: CONCURRENCY,
+    providers: undefined,
+  };
+  const files = await codexFiles(fs, await codexHome(fs, await fs.home()), settings);
+  const open: { id: string; file: FileInfo; startedAt: number | null }[] = [];
+  for (const file of files) {
+    const meta = await codexMeta(fs, file);
+    if (!meta?.terminal) continue;
+    if (meta.id === known && (await latestTurn(file)) < Number.POSITIVE_INFINITY) return known;
+    if (!taken.has(meta.id)) open.push({ id: meta.id, file, startedAt: meta.writtenAt });
+  }
+
+  const nearest = (found: { id: string; away: number }[]): string | null =>
+    found.filter((one) => one.away < Number.POSITIVE_INFINITY).sort((a, b) => a.away - b.away)[0]
+      ?.id ?? null;
+  // A new conversation's file is started by its first prompt.
+  const fresh = nearest(
+    open.map(({ id, startedAt }) => ({
+      id,
+      away: startedAt === null ? Number.POSITIVE_INFINITY : distance(startedAt),
+    })),
+  );
+  if (fresh || !thorough) return fresh;
+  const recent = open.sort((a, b) => b.file.mtimeMs - a.file.mtimeMs).slice(0, TURN_SEARCH_LIMIT);
+  return nearest(
+    await mapLimit(recent, settings.concurrency, async ({ id, file }) => ({
+      id,
+      away: await latestTurn(file),
+    })),
+  );
 }
 
 /** When a session started, from a Codex `session_meta` line or a Gemini chat header. */

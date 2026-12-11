@@ -174,4 +174,18 @@ describe('looksLikeNeedsInput', () => {
     expect(looksLikeNeedsInput('\x1b[1mDo you want to proceed?\x1b[0m')).toBe(true);
     expect(looksLikeNeedsInput('installing dependencies...')).toBe(false);
   });
+
+  it('recognizes a request to allow something', () => {
+    expect(looksLikeNeedsInput("Allow execution of: 'npm test'?")).toBe(true);
+    expect(looksLikeNeedsInput('Waiting for approval')).toBe(true);
+    expect(looksLikeNeedsInput('This command requires approval')).toBe(true);
+  });
+
+  it('ignores text that only mentions permissions or approvals', () => {
+    expect(looksLikeNeedsInput('permissions: full access')).toBe(false);
+    expect(looksLikeNeedsInput('/approvals to change what runs without asking')).toBe(false);
+    expect(looksLikeNeedsInput('I fixed the file permissions and the PR was approved.')).toBe(
+      false,
+    );
+  });
 });
