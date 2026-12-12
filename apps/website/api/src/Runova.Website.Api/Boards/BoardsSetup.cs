@@ -13,6 +13,11 @@ internal static class BoardsSetup
     /// <summary>Changes a minute per account. Reads are not counted.</summary>
     public const int ChangesPerMinute = 600;
 
+    public const string SharedRateLimitPolicy = "shared-boards";
+
+    /// <summary>Reads a minute per address through share links: enough for a board full of pictures, and for an office behind one address.</summary>
+    public const int SharedReadsPerMinute = 600;
+
     public static IServiceCollection AddWebsiteBoards(this IServiceCollection services)
     {
         services.AddScoped<BoardGrants>();
@@ -23,6 +28,14 @@ internal static class BoardsSetup
         services.AddScoped<CardTransfer>();
         services.AddScoped<CardEdits>();
         services.AddScoped<BoardNotices>();
+        services.AddScoped<BoardWriteServices>();
+        services.AddScoped<BoardAutomation>();
+        services.AddScoped<CardActs>();
+        services.AddScoped<BoardBuilder>();
+        services.AddScoped<BoardExporter>();
+        services.AddSingleton<BoardShareTokens>();
+        services.AddScoped<BoardRulesJob>();
+        services.AddScoped<BoardRuleRunsPurgeJob>();
         services.AddSingleton<BoardFileStorage>();
         services.AddScoped<BoardFilesPurgeJob>();
         services.AddScoped<CardReminderJob>();
@@ -36,6 +49,17 @@ internal static class BoardsSetup
                         TokenLimit = ChangesPerMinute,
                         TokensPerPeriod = ChangesPerMinute,
                         ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    })));
+        services.Configure<RateLimiterOptions>(options =>
+            options.AddPolicy(SharedRateLimitPolicy, http =>
+                http.Connection.RemoteIpAddress?.ToString() is not { } address
+                    ? RateLimitPartition.GetNoLimiter("")
+                    : RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = SharedReadsPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true,
                     })));
@@ -56,6 +80,10 @@ internal static class BoardsSetup
         boards.MapBoardFields();
         boards.MapCardSearch();
         boards.MapBoardActivities();
+        boards.MapBoardRules();
+        boards.MapBoardFiles();
+        boards.MapBoardShares();
+        api.MapGroup("").AllowAnonymous().RequireRateLimiting(SharedRateLimitPolicy).MapSharedBoards();
         return api;
     }
 }

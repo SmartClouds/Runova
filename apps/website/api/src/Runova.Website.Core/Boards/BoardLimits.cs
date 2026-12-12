@@ -43,4 +43,13 @@ public static class BoardLimits
 
     /// <summary>The longest time before a card is due that a reminder can go out: four weeks, in minutes.</summary>
     public const int MaxReminder = 4 * 7 * 24 * 60;
+
+    public const int RulesPerBoard = 100;
+
+    /// <summary>Conditions, and actions, of one rule.</summary>
+    public const int PartsPerRule = 10;
+
+    public const int RuleName = 120;
+    public const int RuleText = 2000;
+    public const int ItemsPerRule = 50;
 }

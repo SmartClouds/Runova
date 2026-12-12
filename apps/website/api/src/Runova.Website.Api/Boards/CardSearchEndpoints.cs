@@ -67,8 +67,10 @@ internal static class CardSearchEndpoints
         http.Response.Headers.CacheControl = HttpCaching.Private;
         var me = http.Me();
         var boards = await ReadableAsync(grants, me, http.RequestAborted);
-        var readable = boards.Keys.ToList();
-        var open = reader.OpenCards().Where(c => readable.Contains(c.BoardId) && c.CompletedAt == null);
+
+        // A template is nobody's work, whether it is one card or the whole board.
+        var readable = boards.Values.Where(b => !b.Board.IsTemplate).Select(b => b.Board.Id).ToList();
+        var open = reader.OpenCards().Where(c => readable.Contains(c.BoardId) && c.CompletedAt == null && !c.IsTemplate);
         var cards = await reader.CardsAsync(
             open.Where(c => db.CardMembers.Any(m => m.CardId == c.Id && m.UserId == me)).OrderBy(c => c.DueAt == null).ThenBy(c => c.DueAt).ThenBy(c => c.Id).Take(MaxAssigned),
             http.RequestAborted);
@@ -139,6 +141,7 @@ internal static class CardSearchEndpoints
             (CardTermKind.Due, _) => c => c.DueAt != null,
             (CardTermKind.Is, "open") => c => c.CompletedAt == null,
             (CardTermKind.Is, "done") => c => c.CompletedAt != null,
+            (CardTermKind.Is, "template") => c => c.IsTemplate,
             (CardTermKind.Is, "starred") => c => db.BoardUserStates.Any(s => s.BoardId == c.BoardId && s.UserId == me && s.StarredAt != null),
             (CardTermKind.Is, _) => c => db.CardWatchers.Any(w => w.CardId == c.Id && w.UserId == me),
             (CardTermKind.Has, "description") => c => c.Description != null,

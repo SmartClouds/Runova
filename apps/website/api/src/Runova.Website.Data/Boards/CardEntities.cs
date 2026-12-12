@@ -43,6 +43,12 @@ public class CardComment
     /// <summary>Who wrote it, or null once their account is deleted.</summary>
     public long? AuthorId { get; set; }
 
+    /// <summary>Where a comment that no account here wrote is from: one of <see cref="CommentSources"/>, or null.</summary>
+    public string? Via { get; set; }
+
+    /// <summary>The name of the rule, or of the person in the file it was imported from.</summary>
+    public string? ByName { get; set; }
+
     /// <summary>Markdown, with mentions as <see cref="BoardMentions"/> reads them.</summary>
     public string Text { get; set; } = "";
 

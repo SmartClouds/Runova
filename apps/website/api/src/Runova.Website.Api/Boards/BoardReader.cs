@@ -28,8 +28,16 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
         var open = await OpenCards().Where(c => ids.Contains(c.BoardId))
             .GroupBy(c => c.BoardId).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
-        return [.. mine.Select(g => ToSummary(g, states.GetValueOrDefault(g.Board.Id), open.GetValueOrDefault(g.Board.Id)))];
+        var shared = (await db.BoardShares.Where(s => ids.Contains(s.BoardId)).Select(s => s.BoardId).ToListAsync(cancellationToken)).ToHashSet();
+        return [.. mine.Select(g => ToSummary(g, states.GetValueOrDefault(g.Board.Id), open.GetValueOrDefault(g.Board.Id), shared.Contains(g.Board.Id)))];
     }
+
+    private async Task<IReadOnlyList<BoardButtonDto>> ButtonsAsync(long boardId, CancellationToken cancellationToken) =>
+    [
+        .. (await db.BoardRules.AsNoTracking()
+            .Where(r => r.BoardId == boardId && r.Enabled && (r.Trigger == RuleTriggers.CardButton || r.Trigger == RuleTriggers.BoardButton))
+            .OrderBy(r => r.Id).ToListAsync(cancellationToken)).Select(BoardMapper.ToButton),
+    ];
 
     public async Task<BoardDto> BoardAsync(long userId, BoardGrant grant, CancellationToken cancellationToken = default)
     {
@@ -44,6 +52,7 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
             [.. labels.Select(BoardMapper.ToDto)],
             [.. fields.Select(BoardMapper.ToDto)],
             await grants.PeopleAsync(grant.Board, cancellationToken),
+            await ButtonsAsync(id, cancellationToken),
             cards);
     }
 
@@ -57,7 +66,7 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
         // A revision the board never had means the client holds another database's board.
         if (since > grant.Board.Revision || await changed.Take(MaxChanges + 1).CountAsync(cancellationToken) > MaxChanges)
         {
-            return new BoardChangesDto(grant.Board.Revision, Reload: true, summary, people, [], [], [], [], []);
+            return new BoardChangesDto(grant.Board.Revision, Reload: true, summary, people, [], [], [], null, [], []);
         }
 
         var lists = await db.BoardLists.AsNoTracking().Where(l => l.BoardId == id && l.Revision > since).ToListAsync(cancellationToken);
@@ -72,6 +81,7 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
             [.. lists.Select(BoardMapper.ToDto)],
             [.. labels.Select(BoardMapper.ToDto)],
             [.. fields.Select(BoardMapper.ToDto)],
+            grant.Board.RulesRevision > since ? await ButtonsAsync(id, cancellationToken) : null,
             await CardsAsync(changed, cancellationToken),
             [.. deleted.Select(BoardMapper.ToDto)]);
     }
@@ -183,11 +193,11 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
     public IQueryable<Card> OpenCards() =>
         db.Cards.AsNoTracking().Where(c => c.ArchivedAt == null && db.BoardLists.Any(l => l.Id == c.ListId && l.ArchivedAt == null));
 
-    private static BoardSummaryDto ToSummary(BoardGrant grant, BoardUserState? state, int openCards)
+    private static BoardSummaryDto ToSummary(BoardGrant grant, BoardUserState? state, int openCards, bool shared)
     {
         var known = grant.Level > BoardLevel.NameOnly;
         var summary = BoardMapper.ToSummary(
-            grant.Board, grant.TeamName, grant.Level, state?.StarredAt is not null, state?.Watching ?? false, state?.LastOpenedAt, known ? openCards : null);
+            grant.Board, grant.TeamName, grant.Level, state?.StarredAt is not null, state?.Watching ?? false, state?.LastOpenedAt, known ? openCards : null, known && shared);
 
         // Someone who may only know that the board is there gets its name and nothing it says.
         return known ? summary : summary with { Description = null, BackgroundFileId = null };

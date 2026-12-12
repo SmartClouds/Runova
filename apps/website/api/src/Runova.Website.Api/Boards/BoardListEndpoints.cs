@@ -15,7 +15,6 @@ public sealed record BoardListListDto(IReadOnlyList<BoardListDto> Items);
 /// <summary>The lists of a board (E138), and what is done to all the cards in one at once.</summary>
 internal static class BoardListEndpoints
 {
-    private static readonly string[] _sorts = ["title", "due", "created", "newest"];
 
     public static RouteGroupBuilder MapBoardLists(this RouteGroupBuilder api)
     {
@@ -276,22 +275,12 @@ internal static class BoardListEndpoints
         }
 
         await using var _ = write;
-        if (request.By is null || !_sorts.Contains(request.By))
+        if (request.By is null || !BoardSorts.All.Contains(request.By))
         {
-            return ApiProblems.Invalid("by", $"by is one of {string.Join(", ", _sorts)}.");
+            return ApiProblems.Invalid("by", $"by is one of {string.Join(", ", BoardSorts.All)}.");
         }
 
-        var cards = await transfer.OpenCardsAsync(id);
-        List<Card> sorted = request.By switch
-        {
-            "title" => [.. cards.OrderBy(c => c.Title, StringComparer.OrdinalIgnoreCase)],
-            "due" => [.. cards.OrderBy(c => c.DueAt is null).ThenBy(c => c.DueAt)],
-            "created" => [.. cards.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)],
-            _ => [.. cards.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)],
-        };
-        Positions.Spread(sorted);
-        write.Stamp(sorted);
-        write.Log(BoardActions.ListSorted, details: new { list = list.Name, by = request.By });
+        await transfer.SortAsync(write, list, request.By);
         await write.CommitAsync();
         return TypedResults.NoContent();
     }
@@ -324,6 +313,7 @@ internal static class BoardListEndpoints
             card.Position = last += Positions.Step;
             card.UpdatedAt = write.Now;
             write.Stamp(card);
+            write.Happened(card, RuleTriggers.CardMoved, to.Id, id);
         }
 
         write.Log(BoardActions.CardsMoved, details: new { from = list.Name, to = to.Name, cards = cards.Count });
@@ -345,7 +335,9 @@ internal static class BoardListEndpoints
         foreach (var card in cards)
         {
             card.ArchivedAt = card.UpdatedAt = write.Now;
+            card.RemindAt = null;
             write.Stamp(card);
+            write.Happened(card, RuleTriggers.CardArchived);
         }
 
         write.Log(BoardActions.CardsArchived, details: new { list = list.Name, cards = cards.Count });

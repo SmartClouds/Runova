@@ -56,6 +56,14 @@ public static class BoardActions
     public const string FieldCreated = "field-created";
     public const string FieldDeleted = "field-deleted";
     public const string FieldSet = "field-set";
+    public const string BoardTemplated = "board-templated";
+    public const string BoardCopied = "board-copied";
+    public const string BoardImported = "board-imported";
+    public const string BoardShared = "board-shared";
+    public const string BoardUnshared = "board-unshared";
+    public const string RuleCreated = "rule-created";
+    public const string RuleUpdated = "rule-updated";
+    public const string RuleDeleted = "rule-deleted";
     public const string CardRelated = "card-related";
     public const string CardUnrelated = "card-unrelated";
 }

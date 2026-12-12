@@ -816,9 +816,9 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|
 | GET | `/api/v1/boards` | Account | query `state`: `open` (the default) or `closed` | 200 `{ "items": BoardSummaryDto[] }`, by name; 400; 401 |
-| POST | `/api/v1/boards` | Account (not a Viewer of the team) | `{ "teamId": number, "name": string (1 to 120), "description"?: string (up to 5000), "background"?: string, "visibility"?: "team" or "private", "lists"?: string[] }` | 201 `BoardSummaryDto` (the caller is its admin); 400; 401; 403; 404 not in that team; 409 the team has 500 boards; 422; 429 |
+| POST | `/api/v1/boards` | Account (not a Viewer of the team) | `{ "teamId": number, "name": string (1 to 120), "description"?: string (up to 5000), "background"?: string, "visibility"?: "team" or "private", "lists"?: string[] or "template"?: string (a key of `board-templates`, whose name the board has unless given) }` | 201 `BoardSummaryDto` (the caller is its admin); 400; 401; 403; 404 not in that team; 409 the team has 500 boards; 422; 429 |
 | GET | `/api/v1/boards/{id}` | Account (`read`) | none | 200 `BoardDto`; 401; 404 |
-| PATCH | `/api/v1/boards/{id}` | Account (`manage`) | merge patch of `name`, `description`, `background`, `visibility`, `closed` | 200 `BoardSummaryDto`; 400; 401; 403; 404; 409; 429 |
+| PATCH | `/api/v1/boards/{id}` | Account (`manage`) | merge patch of `name`, `description`, `background`, `visibility`, `closed`, `isTemplate` | 200 `BoardSummaryDto`; 400; 401; 403; 404; 409; 429 |
 | DELETE | `/api/v1/boards/{id}` | Account (`manage`) | none | 204; 401; 403; 404; 409 not closed; 429 |
 | GET | `/api/v1/boards/{id}/changes` | Account (`read`) | query `since` (a revision) | 200 `BoardChangesDto`; 400; 401; 404 |
 | GET | `/api/v1/boards/{id}/activities` | Account (`read`) | query `page`, `pageSize` | 200 `Page<BoardActivityDto>`, newest first; 400; 401; 404 |
@@ -845,7 +845,7 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 | POST | `/api/v1/board-lists/{id}/cards` | Account (`write`) | `{ "title": string (1 to 500), "description"?: string (Markdown, up to 50000), "coverColor"?: string, "startAt"?: time, "dueAt"?: time, "labelIds"?: number[], "memberIds"?: number[], "place"?: string, "afterId"?: number }` | 201 `CardDto`; 400; 401; 403; 404; 409 the board is full; 422; 429 |
 | GET | `/api/v1/boards/{id}/archived-cards` | Account (`read`) | query `q` (in the title), `page`, `pageSize` | 200 `Page<CardDto>`, the last archived first; 400; 401; 404 |
 | GET | `/api/v1/cards/{id}` | Account (`read`) | none | 200 `CardDetailDto` with an ETag; 401; 404 |
-| PATCH | `/api/v1/cards/{id}` | Account (`write`) | merge patch of `title`, `description`, `coverColor`, `coverFileId` (one of its own pictures), `location` (up to 300), `startAt`, `dueAt`, `remindMinutes` (before it is due, 0 to 40320), `repeat`, `completed`, `archived`; `If-Match` when it has `title` or `description` | 200 `CardDetailDto` with an ETag; 400; 401; 403; 404; 409; 412 someone else changed the title or the description; 428; 429 |
+| PATCH | `/api/v1/cards/{id}` | Account (`write`) | merge patch of `title`, `description`, `coverColor`, `coverFileId` (one of its own pictures), `location` (up to 300), `startAt`, `dueAt`, `remindMinutes` (before it is due, 0 to 40320), `repeat`, `completed`, `archived`, `isTemplate`; `If-Match` when it has `title` or `description` | 200 `CardDetailDto` with an ETag; 400; 401; 403; 404; 409; 412 someone else changed the title or the description; 428; 429 |
 | DELETE | `/api/v1/cards/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409 not archived; 429 |
 | POST | `/api/v1/cards/{id}/moves` | Account (`write`, on both boards) | `{ "listId": number, "place"?: string, "afterId"?: number }` | 200 `CardDto`; 400; 401; 403; 404; 409; 429 |
 | POST | `/api/v1/cards/{id}/copies` | Account (`write`, on both boards) | `{ "listId"?: number, "title"?: string, "place"?: string, "afterId"?: number }` | 201 `CardDto`, right after the original when no list or place is given; 400; 401; 403; 404; 409; 422; 429 |
@@ -893,11 +893,85 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 | GET | `/api/v1/accounts/me/assignments` | Account | none | 200 `{ "cards": CardHitDto[], "items": AssignedItemDto[] }`: what is open and theirs, what is due first at the top, up to 500 of each; 401 |
 | GET | `/api/v1/accounts/me/board-preferences` | Account | none | 200 `{ "emails": "off", "hourly" (the default) or "instant" }`; 401 |
 | PUT | `/api/v1/accounts/me/board-preferences` | Account | `{ "emails": string }` | 200 the same; 400; 401; 429 |
+| GET | `/api/v1/board-templates` | Account | none | 200 `{ "items": [{ "key", "name", "about", "background", "lists": string[], "cards": int }] }`; 401 |
+| POST | `/api/v1/boards/{id}/copies` | Account (`read`, and not a Viewer of the team it goes to) | `{ "name"?: string, "teamId"?: number, "visibility"?: string, "cards"?: bool (true unless given) }` | 201 `BoardSummaryDto`; 400; 401; 403; 404; 409 the team has 500 boards; 422; 429 |
+| POST | `/api/v1/board-imports` | Account (not a Viewer of the team) | query `teamId`, `name`, `visibility`; multipart: `file`, the JSON export of a Trello or Runova board (up to 25 MB) | 201 `{ "board": BoardSummaryDto, "lists", "cards", "comments": int, "notes": string[] }`, where `notes` says what was left out; 400; 401; 403; 404; 409; 413; 415; 429 |
+| GET | `/api/v1/boards/{id}/exports/{format}` | Account (`read`) | none | 200 the board as a download, `json` (which can be imported) or `csv` (a row per card); 401; 404 |
+| GET | `/api/v1/boards/{id}/rules` | Account (`read`) | none | 200 `{ "items": BoardRuleDto[] }`; 401; 404 |
+| POST | `/api/v1/boards/{id}/rules` | Account (`manage`) | `{ "name": string (1 to 120), "enabled"?: bool, "trigger": RulePart, "conditions"?: RulePart[] (up to 10), "actions": RulePart[] (1 to 10) }` | 201 `BoardRuleDto`; 400; 401; 403; 404; 409 the board has 100 rules; 422; 429 |
+| PATCH | `/api/v1/board-rules/{id}` | Account (`manage`) | merge patch of `name`, `enabled`, `trigger`, `conditions`, `actions` | 200 `BoardRuleDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/board-rules/{id}` | Account (`manage`) | none | 204; 401; 403; 404; 409; 429 |
+| GET | `/api/v1/board-rules/{id}/runs` | Account (`read`) | query `page`, `pageSize` | 200 `Page<BoardRuleRunDto>`, newest first, of the last 30 days; 400; 401; 404 |
+| POST | `/api/v1/board-rules/{id}/runs` | Account (`write`) | `{ "cardId"?: number (for a button on a card) }` | 201 `BoardRuleRunDto`: the button was pressed; 400; 401; 403; 404; 409 it is no button, it is off, or the card does not meet its conditions; 429 |
+| GET | `/api/v1/boards/{id}/shares/current` | Account (`manage`) | none | 200 `BoardShareDto`; 401; 403; 404 no such board, or no link |
+| PUT | `/api/v1/boards/{id}/shares/current` | Account (`manage`) | none | 200 `BoardShareDto`, the same link if it was on; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/boards/{id}/shares/current` | Account (`manage`) | none | 204 (the link stops working at once); 401; 403; 404; 409; 429 |
+| GET | `/api/v1/shared-boards/{token}` | Anonymous | `If-None-Match` | 200 `SharedBoardDto`; 304; 404; 429 |
+| GET | `/api/v1/shared-boards/{token}/cards/{id}` | Anonymous | none | 200 `SharedCardDetailDto`; 404; 429 |
+| GET | `/api/v1/shared-boards/{token}/previews/{id}` | Anonymous | none | 200 `image/webp`, a picture on a card; 404; 429 |
+| GET | `/api/v1/shared-boards/{token}/backgrounds/current` | Anonymous | none | 200 `image/webp`; 404; 429 |
 
 A card or list that moves to another board keeps its description, checklists, files, links and
 comments, its labels by name and color, and its field values by the field's name and type (what the
 other board lacks is made there). People who can not read the other board come off it, and it gets
-that board's next `number`. A copy takes the same along, without the comments and votes.
+that board's next `number`. A copy takes the same along, without the comments and votes. A card that
+is a template is on nobody's list of work, no rule touches it and its copies are plain cards. On a
+board that is one, nothing happens by itself: no reminders, no schedules. A copy of a board has its
+open lists, labels, fields, picture and rules, and its open cards if they are wanted.
+
+A rule (E140) is a trigger, conditions and actions. Each is a `RulePart`: `{ "type": string }` and the
+fields that type uses, with a `?` where one may be left out. Other fields are dropped.
+
+| Triggers | Fields |
+|---|---|
+| `card-created`, `card-added` (made in the list or moved to it) | `listId?` |
+| `card-moved` | `listId?`, `fromListId?` |
+| `card-completed`, `card-reopened`, `card-archived`, `dates-changed` | |
+| `label-added`, `label-removed` | `labelId?` |
+| `member-added`, `member-removed` | `userId?` |
+| `checklist-completed`, `comment-added` | `text?` (that its name or the comment contains) |
+| `field-changed` | `fieldId`, `value?` |
+| `due` | `minutes` after the due date, before it when negative |
+| `schedule` | `unit` (`day`, `weekday`, `week` or `month`), `every?`, `day?` (0 for Sunday, or the day of the month), `minutes` (after midnight), `timeZone` (an IANA name) |
+| `card-button`, `board-button` | `color?` |
+
+| Conditions, each with `not?` | Fields |
+|---|---|
+| `list`, `label` | `listId`, or `labelId` |
+| `member` | `userId?` (anyone at all without it) |
+| `due` | `value`, as `due:` in a search |
+| `completed`, `checklists` (it has items and all are ticked) | |
+| `text` (in the title or the description) | `text` |
+| `field` | `fieldId`, `value?` (filled in at all without it) |
+| `idle` | `days` without a change |
+
+| Actions | Fields |
+|---|---|
+| `move` | `listId`, `place?` |
+| `complete`, `reopen`, `archive`, `clear-due` | |
+| `add-label`, `remove-label` | `labelId` (all of them without it, when removing) |
+| `add-member`, `remove-member` | `userId?` (whoever set off the rule, or everyone when removing) |
+| `set-due` | `days` from today, `minutes` (after midnight), `timeZone` |
+| `set-cover` | `color?` |
+| `set-field` | `fieldId`, `value?` |
+| `add-checklist` | `text` (its name), `items` (string[], up to 50) |
+| `comment`, `notify` | `text` (up to 2000), and `userId?` for who is told |
+| `create-card` | `listId`, `text?` (the title), `cardId?` (a template to copy), `place?` |
+| `sort-list` | `listId`, `value` (`title`, `due`, `created` or `newest`) |
+
+Texts can hold `{card}`, `{number}`, `{list}`, `{board}`, `{person}` and `{date}`. Rules run in the change
+that set them off, so a client gets both as one revision. A rule can set off another, but runs once
+per card in one change, and one change sets off 200 runs at most (or, when it changes many cards at
+once, as many as those need). A `schedule` and a `board-button`
+have no card: the actions go to the open cards that meet the conditions, up to 500 a run, and there
+has to be a condition unless the actions are only `create-card` and `sort-list`. After a pause a
+schedule runs once. A rule that names a list, label, person, field or card that is gone does nothing,
+and its `problem` says what is missing.
+
+A share link opens `/b/{token}` on the website, for anyone who has it and without an account. It is
+off until a board's admin turns it on. What it shows has no people, comments, activity or files, only
+the pictures on cards. Every answer says `X-Robots-Tag: noindex, nofollow`, and everything that can
+not be read that way is the same 404. One address gets 600 reads a minute.
 
 A mention in a comment is `@[Name](user:12)`, or `@[Everyone](user:all)`. Only the id counts.
 Reactions: `thumbs-up`, `thumbs-down`, `heart`, `party`, `laugh`, `confused`, `eyes`, `rocket`.
@@ -908,7 +982,7 @@ card makes the next one in the list it was set to repeat in, and the completed o
 
 `q` takes words and `"a phrase"` (in the title, description, checklists and comments), `#12`, `@me`,
 `@name`, `label:`, `list:`, `board:`, `due:` (`overdue`, `day`, `week`, `month`, `none`, `any`), `is:`
-(`open`, `done`, `archived`, `starred`, `watching`) and `has:` (`description`, `checklist`,
+(`open`, `done`, `archived`, `starred`, `watching`, `template`) and `has:` (`description`, `checklist`,
 `comments`, `files`, `members`, `labels`, `cover`), and `-` before any of them. A card has to match
 them all. Archived cards are only found with `is:archived`.
 
@@ -920,19 +994,21 @@ archived or gets other dates (`board-changed`), and when it is nearly due (`boar
 
 `BoardSummaryDto`: `{ "id", "teamId", "teamName", "name", "description": string | null,
 "background": string, "backgroundFileId": number | null, "visibility": "team" | "private", "access": string, "starred": bool,
-"watching": bool, "lastOpenedAt": time | null, "openCards": int | null, "createdAt": time,
+"watching": bool, "lastOpenedAt": time | null, "openCards": int | null, "isTemplate": bool,
+"shared": bool (its link is on), "createdAt": time,
 "closedAt": time | null, "revision": int }`; with `access` `name`, the description and the number of
 cards are null. `BoardDto`: `{ "board": BoardSummaryDto, "lists": BoardListDto[], "labels":
-BoardLabelDto[], "fields": BoardFieldDto[], "people": BoardPersonDto[], "cards": CardDto[] }`.
-`BoardChangesDto`: the same six with `"revision"`, `"reload": bool` and `"deleted": [{ "kind":
+BoardLabelDto[], "fields": BoardFieldDto[], "people": BoardPersonDto[], "buttons": BoardButtonDto[],
+"cards": CardDto[] }`. `BoardButtonDto`: `{ "id" (of the rule), "name", "trigger": "card-button" |
+"board-button", "color": string | null }`. `BoardChangesDto`: the same seven with `"revision"`, `"reload": bool` and `"deleted": [{ "kind":
 "list" | "card" | "label" | "field", "id" }]`;
-`board` and `people` are always whole. `BoardPersonDto`: `{ "userId", "displayName", "teamRole",
+`board` and `people` are always whole, and `buttons` is whole or, when no rule changed, null. `BoardPersonDto`: `{ "userId", "displayName", "teamRole",
 "boardRole": string | null, "access" }`, with no email address. `BoardListDto`: `{ "id", "boardId",
 "name", "color": string | null, "position", "wipLimit": int | null, "archivedAt": time | null,
 "revision" }`. `BoardLabelDto`: `{ "id", "boardId", "name", "color", "position", "revision" }`.
 
 `CardDto`: `{ "id", "boardId", "listId", "number": int, "title", "hasDescription": bool,
-"coverColor": string | null, "coverFileId": number | null, "location": string | null, "startAt",
+"isTemplate": bool, "coverColor": string | null, "coverFileId": number | null, "location": string | null, "startAt",
 "dueAt", "completedAt": time | null, "repeats": bool, "labelIds": number[], "memberIds": number[],
 "fields": [{ "fieldId", "value": string }], "checklistItems", "checklistDone", "comments",
 "attachments", "votes": int, "position", "createdAt", "updatedAt", "archivedAt": time | null,
@@ -947,7 +1023,8 @@ changes only with the title and the description.
 `ChecklistDto`: `{ "id", "cardId", "name", "position", "items": ChecklistItemDto[] }`.
 `ChecklistItemDto`: `{ "id", "checklistId", "text", "position", "completedAt": time | null,
 "assigneeId": number | null, "dueAt": time | null }`. `CardCommentDto`: `{ "id", "cardId", "authorId",
-"authorName": string | null (their account is gone), "text", "createdAt", "editedAt": time | null,
+"authorName": string | null (their account is gone), "via": "rule" | "import" | null (then nobody here
+wrote it, and the name is the rule's or the one in the file), "text", "createdAt", "editedAt": time | null,
 "reactions": [{ "name", "userIds": number[] }] }`. `BoardAttachmentDto`: `{ "id", "cardId", "name",
 "url": string | null (a file), "size": int, "previewWidth", "previewHeight": int | null (not a
 picture), "createdBy", "createdByName", "createdAt" }`. `BoardFieldDto`: `{ "id", "boardId", "name",
@@ -957,11 +1034,27 @@ picture), "createdBy", "createdByName", "createdAt" }`. `BoardFieldDto`: `{ "id"
 not read is left out. `CardHitDto`: `{ "card": CardDto, "boardName", "background", "listName",
 "teamId", "teamName" }`. `AssignedItemDto`: `{ "id", "text", "dueAt", "cardId", "cardTitle",
 "cardNumber", "boardId", "boardName", "background" }`. `BoardActivityDto`: `{ "id", "cardId": number | null, "actorId":
-number | null, "actorName": string | null (their account is gone), "action": string, "at": time,
-"details": object | null }`; names in it are as they were then.
+number | null (a clock), "actorName": string | null (their account is gone), "rule": string | null
+(the name of the rule that did it), "action": string, "at": time, "details": object | null }`; names
+in it are as they were then.
+
+`BoardRuleDto`: `{ "id", "boardId", "name", "enabled": bool, "trigger": RulePart, "conditions",
+"actions": RulePart[], "createdBy", "createdByName", "createdAt", "nextRunAt": time | null (a
+schedule), "lastRunAt": time | null, "runCount": int, "problem": string | null }`. `BoardRuleRunDto`:
+`{ "id", "ruleId", "cardId": number | null, "cardTitle", "cards": int (it acted on), "problem": string |
+null, "actorId", "actorName", "at" }`. `BoardShareDto`: `{ "url": string | null (the key to show it is
+gone: turn it off and on), "createdAt", "createdByName" }`.
+
+`SharedBoardDto`: `{ "name", "description", "background", "hasPicture": bool, "revision", "lists": [{
+"id", "name", "color", "position" }], "labels": [{ "id", "name", "color", "position" }], "fields": [{ "id",
+"name", "type", "options", "onCard", "position" }], "cards": SharedCardDto[] }`. `SharedCardDto` is a
+`CardDto` without `boardId`, `isTemplate`, `repeats`, `memberIds`, `comments`, `attachments`, `votes` and
+the times it was made, changed and archived. `SharedCardDetailDto`: `{ "card": SharedCardDto, "description",
+"checklists": [{ "name", "items": [{ "text", "completed": bool, "dueAt" }] }], "pictures": [{ "id", "name",
+"previewWidth", "previewHeight" }], "links": [{ "name", "url" }] }`.
 
 Colors of labels, covers and lists: `green`, `yellow`, `orange`, `red`, `purple`, `blue`, `sky`,
-`lime`, `pink`, `gray`. Backgrounds: `ocean`, `forest`, `plum`, `ember`, `sand`, `dawn`, `aurora`,
+`lime`, `pink`, `gray`. Backgrounds: `slate` (the default), `ocean`, `forest`, `plum`, `ember`, `sand`, `dawn`, `aurora`,
 `dusk`, `lagoon`, `meadow`, `nebula`.
 
 ### Dependency alerts

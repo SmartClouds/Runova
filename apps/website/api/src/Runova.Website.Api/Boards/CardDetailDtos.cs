@@ -54,6 +54,7 @@ public sealed record CardCommentDto(
     long CardId,
     long? AuthorId,
     string? AuthorName,
+    string? Via,
     string Text,
     DateTimeOffset CreatedAt,
     DateTimeOffset? EditedAt,

@@ -37,7 +37,7 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
             ListId = listId,
             Number = ++write.Board.LastCardNumber,
             Title = title,
-            CreatedBy = write.ActorId,
+            CreatedBy = write.Actor,
             CreatedAt = write.Now,
             UpdatedAt = write.Now,
             ContentRevision = write.Board.Revision,
@@ -46,9 +46,25 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
         return card;
     }
 
+    /// <param name="by">One of <see cref="BoardSorts"/>.</param>
+    public async Task SortAsync(BoardWrite write, BoardList list, string by)
+    {
+        var cards = await OpenCardsAsync(list.Id);
+        List<Card> sorted = by switch
+        {
+            BoardSorts.Title => [.. cards.OrderBy(c => c.Title, StringComparer.OrdinalIgnoreCase)],
+            BoardSorts.Due => [.. cards.OrderBy(c => c.DueAt is null).ThenBy(c => c.DueAt)],
+            BoardSorts.Created => [.. cards.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)],
+            _ => [.. cards.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)],
+        };
+        Positions.Spread(sorted);
+        write.Stamp(sorted);
+        write.Log(BoardActions.ListSorted, details: new { list = list.Name, by });
+    }
+
     /// <summary>When a card's reminder goes out, or null when it has none or that time is past.</summary>
     public static DateTimeOffset? RemindAt(Card card, DateTimeOffset now) =>
-        card is { DueAt: { } due, RemindMinutes: { } minutes } && due.AddMinutes(-minutes) is var at && at > now ? at : null;
+        card is { DueAt: { } due, RemindMinutes: { } minutes, CompletedAt: null, ArchivedAt: null, IsTemplate: false } && due.AddMinutes(-minutes) is var at && at > now ? at : null;
 
     /// <summary>
     /// Makes the next card of one that repeats and was just completed: in the list it was set to
@@ -85,8 +101,9 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
     /// Copies cards to the end of a list, or to a place in it when there is one card. The copies
     /// are saved when this returns, so they have ids.
     /// </summary>
+    /// <param name="within">When the whole board is copied: what its rows became. The cards stay what they are then, templates too.</param>
     /// <param name="repeats">Whether a copy repeats as its card does. Two cards that each make the next one are rarely what people want.</param>
-    public async Task<IReadOnlyList<Card>> CopyAsync(BoardWrite to, IReadOnlyList<Card> cards, long toListId, string? title = null, Place? place = null, bool repeats = false)
+    public async Task<IReadOnlyList<Card>> CopyAsync(BoardWrite to, IReadOnlyList<Card> cards, long toListId, string? title = null, Place? place = null, bool repeats = false, BoardCopy? within = null)
     {
         var siblings = await OpenCardsAsync(toListId);
         var copies = new List<Card>();
@@ -95,8 +112,13 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
             var copy = NewCard(to, toListId, card.Title);
             BoardMapper.CopyTo(card, copy);
             copy.Title = title ?? card.Title;
+            copy.IsTemplate = within is not null && card.IsTemplate;
             copy.RemindAt = RemindAt(copy, to.Now);
-            if (!repeats)
+            if (within is not null)
+            {
+                copy.RepeatListId = card.RepeatListId is { } again && within.Lists.TryGetValue(again, out var there) ? there : null;
+            }
+            else if (!repeats)
             {
                 copy.RepeatUnit = null;
                 copy.RepeatListId = null;
@@ -112,7 +134,7 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
         var ids = cards.Select(c => c.Id).ToList();
         var labels = (await db.CardLabels.AsNoTracking().Where(l => ids.Contains(l.CardId)).ToListAsync()).ToLookup(l => l.CardId, l => l.LabelId);
         var members = (await db.CardMembers.AsNoTracking().Where(m => ids.Contains(m.CardId)).ToListAsync()).ToLookup(m => m.CardId, m => m.UserId);
-        var carried = await CarryLabelsAsync(to, cards, labels.SelectMany(l => l).ToHashSet());
+        var carried = within?.Labels ?? await CarryLabelsAsync(to, cards, labels.SelectMany(l => l).ToHashSet());
         var readers = await grants.ReadersAsync(to.Board);
         for (var i = 0; i < cards.Count; i++)
         {
@@ -128,7 +150,7 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
         }
 
         var copyOf = cards.Zip(copies).ToDictionary(c => c.First.Id, c => c.Second);
-        await CopyContentsAsync(to, ids, copyOf, readers);
+        await CopyContentsAsync(to, ids, copyOf, readers, within);
         foreach (var card in cards.Where(c => c.CoverFileId is not null))
         {
             copyOf[card.Id].CoverFileId = card.CoverFileId;
@@ -140,7 +162,7 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
     }
 
     /// <summary>Copies checklists and field values. People who can not open the board are not given an item.</summary>
-    private async Task CopyContentsAsync(BoardWrite to, List<long> ids, Dictionary<long, Card> copyOf, IReadOnlySet<long> readers)
+    private async Task CopyContentsAsync(BoardWrite to, List<long> ids, Dictionary<long, Card> copyOf, IReadOnlySet<long> readers, BoardCopy? within)
     {
         var checklists = await db.Checklists.AsNoTracking().Where(c => ids.Contains(c.CardId)).ToListAsync();
         var copies = checklists.ConvertAll(c => new Checklist { CardId = copyOf[c.CardId].Id, Name = c.Name, Position = c.Position });
@@ -156,7 +178,10 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
         }
 
         var values = await db.CardFieldValues.AsNoTracking().Where(v => ids.Contains(v.CardId)).ToListAsync();
-        foreach (var (cardId, fieldId, value) in await CarryValuesAsync(to, values))
+        var carried = within is null
+            ? await CarryValuesAsync(to, values)
+            : [.. values.Where(v => within.Fields.ContainsKey(v.FieldId)).Select(v => (v.CardId, within.Fields[v.FieldId], v.Value))];
+        foreach (var (cardId, fieldId, value) in carried)
         {
             db.CardFieldValues.Add(new CardFieldValue { CardId = copyOf[cardId].Id, FieldId = fieldId, Value = value });
         }
@@ -262,9 +287,11 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
 
         var theirs = await db.BoardFields.Where(f => f.BoardId == to.Board.Id).ToListAsync();
         var carried = new Dictionary<(long FieldId, string Value), (long FieldId, string Value)>();
+        var taken = new HashSet<BoardField>();
         foreach (var field in old)
         {
-            var match = theirs.Find(f => f.Type == field.Type && string.Equals(f.Name, field.Name, StringComparison.OrdinalIgnoreCase));
+            // Two fields can have the same name, and then each needs one of its own to go to.
+            var match = theirs.Find(f => !taken.Contains(f) && f.Type == field.Type && string.Equals(f.Name, field.Name, StringComparison.OrdinalIgnoreCase));
             if (match is null)
             {
                 if (theirs.Count >= BoardLimits.FieldsPerBoard)
@@ -279,6 +306,7 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
                 theirs.Add(match);
             }
 
+            taken.Add(match);
             foreach (var value in values.Where(v => v.FieldId == field.Id).Select(v => v.Value).Distinct())
             {
                 if (OnBoard(to, match, field, value) is { } same)

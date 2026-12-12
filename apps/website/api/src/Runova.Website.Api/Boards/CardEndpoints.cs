@@ -116,9 +116,10 @@ internal static class CardEndpoints
         db.CardLabels.AddRange(labels.Select(l => new CardLabel { CardId = card.Id, LabelId = l }));
         db.CardMembers.AddRange(members.Select(m => new CardMember { CardId = card.Id, UserId = m, AssignedAt = write.Now }));
         write.Log(BoardActions.CardCreated, card.Id, new { card = title, list = list.Name });
+        write.Happened(card, RuleTriggers.CardCreated, id);
         if (members.Count > 0)
         {
-            TellAssigned(write, card, members);
+            CardActs.TellAssigned(write, card, members);
         }
 
         await write.CommitAsync();
@@ -169,7 +170,7 @@ internal static class CardEndpoints
     }
 
     private static async Task<Results<Ok<CardDetailDto>, ValidationProblem, ProblemHttpResult>> PatchAsync(
-        long id, HttpContext http, AppDbContext db, BoardWrites writes, BoardReader reader, CardTransfer transfer)
+        long id, HttpContext http, AppDbContext db, BoardWrites writes, BoardReader reader, CardActs acts)
     {
         var (write, card, problem) = await BeginAsync(id, http, db, writes);
         if (write is null || card is null)
@@ -178,7 +179,7 @@ internal static class CardEndpoints
         }
 
         await using var _ = write;
-        var patch = await PatchFields.ReadAsync(http, "title", "description", "coverColor", "coverFileId", "location", "startAt", "dueAt", "remindMinutes", "repeat", "completed", "archived");
+        var patch = await PatchFields.ReadAsync(http, "title", "description", "coverColor", "coverFileId", "location", "startAt", "dueAt", "remindMinutes", "repeat", "completed", "archived", "isTemplate");
         var title = patch.Name("title", BoardLimits.CardTitle);
         var description = patch.Block("description", BoardLimits.CardDescription);
         var cover = patch.OneOf("coverColor", BoardColors.IsLabel, BoardChecks.LabelColorMessage);
@@ -195,6 +196,7 @@ internal static class CardEndpoints
         var repeat = RepeatOf(patch, dueAt);
         var completed = patch.Flag("completed");
         var archived = patch.Flag("archived");
+        var isTemplate = patch.Flag("isTemplate");
         if (patch.Has("startAt") || patch.Has("dueAt"))
         {
             CheckDates(patch.Errors, startAt, dueAt);
@@ -223,49 +225,28 @@ internal static class CardEndpoints
         card.CoverFileId = patch.Has("coverFileId") ? coverFile : cover is not null ? null : card.CoverFileId;
         card.CoverColor = patch.Has("coverColor") ? cover : coverFile is not null ? null : card.CoverColor;
         card.Location = patch.Has("location") ? (location.Length > 0 ? location : null) : card.Location;
-        var datesChanged = dueAt != card.DueAt || remind != card.RemindMinutes;
-        if (startAt != card.StartAt || dueAt != card.DueAt)
-        {
-            (card.StartAt, card.DueAt) = (startAt, dueAt);
-            write.Log(BoardActions.CardDatesChanged, id, new { card = card.Title, startAt, dueAt });
-            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} changed the dates of {card.Title}");
-        }
-
+        var remindChanged = remind != card.RemindMinutes;
         card.RemindMinutes = remind;
-        SetRepeat(card, patch.Has("repeat"), repeat);
-
-        if (patch.Has("completed") && completed != card.CompletedAt is not null)
+        if (patch.Has("isTemplate"))
         {
-            card.CompletedAt = completed ? write.Now : null;
-            write.Log(completed ? BoardActions.CardCompleted : BoardActions.CardReopened, id, new { card = card.Title });
-            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} {(completed ? "completed" : "reopened")} {card.Title}");
-            datesChanged = true;
-            if (completed && await transfer.RepeatAsync(write, card) is { } next)
-            {
-                write.Log(BoardActions.CardRepeated, next.Id, new { card = next.Title, next.DueAt });
-            }
+            remindChanged |= isTemplate != card.IsTemplate;
+            card.IsTemplate = isTemplate;
         }
 
-        if (patch.Has("archived") && archived != card.ArchivedAt is not null)
+        CardActs.SetDates(write, card, startAt, dueAt);
+        SetRepeat(card, patch.Has("repeat"), repeat);
+        if (patch.Has("completed"))
         {
-            if (!archived)
-            {
-                if (await transfer.NoRoomAsync(card.BoardId, 0) is { } full)
-                {
-                    return ApiProblems.Of(ProblemTypes.Conflict, full);
-                }
+            await acts.CompleteAsync(write, card, completed);
+        }
 
-                write.Stamp(Positions.Place(card, await transfer.OpenCardsAsync(card.ListId), Place.Bottom));
-            }
-
-            card.ArchivedAt = archived ? write.Now : null;
-            write.Log(archived ? BoardActions.CardArchived : BoardActions.CardRestored, id, new { card = card.Title });
-            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} {(archived ? "archived" : "restored")} {card.Title}");
-            datesChanged = true;
+        if (patch.Has("archived") && await acts.ArchiveAsync(write, card, archived) is { } full)
+        {
+            return ApiProblems.Of(ProblemTypes.Conflict, full);
         }
 
         // Only then: one that went out already must not go out again because the title changed.
-        card.RemindAt = datesChanged ? CardTransfer.RemindAt(card, write.Now) : card.RemindAt;
+        card.RemindAt = remindChanged ? CardTransfer.RemindAt(card, write.Now) : card.RemindAt;
         card.UpdatedAt = write.Now;
         write.Stamp(card);
         await write.CommitAsync();
@@ -298,7 +279,6 @@ internal static class CardEndpoints
         return new CardRepeat(asked.Unit!, every, due.ToOffset(TimeSpan.FromMinutes(offset)).Day, offset);
     }
 
-    /// <summary>Sets how a card repeats. One that loses its due date stops, and one that gets another keeps to the new day.</summary>
     private static void SetRepeat(Card card, bool asked, CardRepeat? repeat)
     {
         if (asked)
@@ -309,19 +289,8 @@ internal static class CardEndpoints
             card.RepeatListId = repeat is null ? null : card.ListId;
         }
 
-        if (card.DueAt is not { } due)
-        {
-            card.RepeatUnit = null;
-            card.RepeatListId = null;
-        }
-        else if (card.RepeatUnit is not null)
-        {
-            card.RepeatDay = due.ToOffset(TimeSpan.FromMinutes(card.RepeatOffset)).Day;
-        }
+        CardActs.KeepRepeat(card);
     }
-
-    private static void TellAssigned(BoardWrite write, Card card, IEnumerable<long> people) =>
-        write.Tell(BoardNotices.Assigned, card, $"{BoardNotices.Actor} put you on {card.Title}", people.ToHashSet());
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(long id, HttpContext http, AppDbContext db, BoardWrites writes)
     {
@@ -345,7 +314,7 @@ internal static class CardEndpoints
     }
 
     private static async Task<Results<Ok<CardDto>, ValidationProblem, ProblemHttpResult>> MoveAsync(
-        long id, CardMoveRequest request, HttpContext http, AppDbContext db, BoardWrites writes, BoardReader reader, CardTransfer transfer)
+        long id, CardMoveRequest request, HttpContext http, AppDbContext db, BoardWrites writes, BoardReader reader, CardTransfer transfer, CardActs acts)
     {
         if (await BoardOfListAsync(db, request.ListId) is not { } toBoard)
         {
@@ -372,9 +341,9 @@ internal static class CardEndpoints
             return BoardProblems.NoList();
         }
 
-        var from = await db.BoardLists.Where(l => l.Id == card.ListId).Select(l => l.Name).SingleAsync();
         if (write.Other is { } other)
         {
+            var from = await db.BoardLists.Where(l => l.Id == card.ListId).Select(l => l.Name).SingleAsync();
             if (await transfer.NoRoomAsync(other.Board.Id, 1) is { } full)
             {
                 return ApiProblems.Of(ProblemTypes.Conflict, full);
@@ -384,19 +353,15 @@ internal static class CardEndpoints
             write.Log(BoardActions.CardMoved, id, new { card = card.Title, from, toAnotherBoard = true });
             other.Log(BoardActions.CardMoved, id, new { card = card.Title, to = to.Name, fromAnotherBoard = true });
             other.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} moved {card.Title} to {to.Name}");
+
+            // New to the rules of the board it is on now, so it was made there and did not come from a list they know.
+            other.Happened(card, RuleTriggers.CardCreated, to.Id);
         }
         else
         {
-            var changedList = card.ListId != to.Id;
-            write.Stamp(Positions.Place(card, await transfer.OpenCardsAsync(to.Id), place));
-            card.ListId = to.Id;
+            await acts.MoveAsync(write, card, to, place);
             card.UpdatedAt = write.Now;
             write.Stamp(card);
-            if (changedList)
-            {
-                write.Log(BoardActions.CardMoved, id, new { card = card.Title, from, to = to.Name });
-                write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} moved {card.Title} to {to.Name}");
-            }
         }
 
         await write.CommitAsync();
@@ -441,76 +406,30 @@ internal static class CardEndpoints
 
         var copy = (await transfer.CopyAsync(target, [card], toListId, title, place))[0];
         target.Log(BoardActions.CardCopied, copy.Id, new { card = title, from = write.Other is null ? card.Title : null });
+        target.Happened(copy, RuleTriggers.CardCreated, toListId);
         await write.CommitAsync();
         return TypedResults.Created($"{ApiV1.Prefix}/cards/{copy.Id}", await reader.CardAsync(copy.Id));
     }
 
-    private static Task<Results<NoContent, ProblemHttpResult>> AddLabelAsync(long id, long labelId, HttpContext http, AppDbContext db, BoardWrites writes) =>
+    private static Task<Results<NoContent, ProblemHttpResult>> AddLabelAsync(long id, long labelId, HttpContext http, AppDbContext db, BoardWrites writes, CardActs acts) =>
         ToggleAsync(id, http, db, writes, async (write, card) =>
-        {
-            if (await db.BoardLabels.SingleOrDefaultAsync(l => l.Id == labelId && l.BoardId == card.BoardId) is not { } label)
-            {
-                return (false, BoardProblems.NoLabel());
-            }
+            await db.BoardLabels.SingleOrDefaultAsync(l => l.Id == labelId && l.BoardId == card.BoardId) is { } label
+                ? (await acts.AddLabelAsync(write, card, label), null)
+                : (false, BoardProblems.NoLabel()));
 
-            if (await db.CardLabels.AnyAsync(l => l.CardId == id && l.LabelId == labelId))
-            {
-                return (false, null);
-            }
-
-            db.CardLabels.Add(new CardLabel { CardId = id, LabelId = labelId });
-            write.Log(BoardActions.CardLabelled, id, new { card = card.Title, label = label.Name, color = label.Color });
-            return (true, null);
-        });
-
-    private static Task<Results<NoContent, ProblemHttpResult>> RemoveLabelAsync(long id, long labelId, HttpContext http, AppDbContext db, BoardWrites writes) =>
-        ToggleAsync(id, http, db, writes, async (write, card) =>
-        {
-            if (await db.CardLabels.SingleOrDefaultAsync(l => l.CardId == id && l.LabelId == labelId) is not { } link)
-            {
-                return (false, null);
-            }
-
-            var label = await db.BoardLabels.SingleAsync(l => l.Id == labelId);
-            db.CardLabels.Remove(link);
-            write.Log(BoardActions.CardUnlabelled, id, new { card = card.Title, label = label.Name, color = label.Color });
-            return (true, null);
-        });
+    private static Task<Results<NoContent, ProblemHttpResult>> RemoveLabelAsync(long id, long labelId, HttpContext http, AppDbContext db, BoardWrites writes, CardActs acts) =>
+        ToggleAsync(id, http, db, writes, async (write, card) => (await acts.RemoveLabelAsync(write, card, labelId), null));
 
     private static Task<Results<NoContent, ProblemHttpResult>> AddMemberAsync(
-        long id, long userId, HttpContext http, AppDbContext db, BoardWrites writes, BoardGrants grants) =>
+        long id, long userId, HttpContext http, AppDbContext db, BoardWrites writes, BoardGrants grants, CardActs acts) =>
         ToggleAsync(id, http, db, writes, async (write, card) =>
-        {
-            if ((await grants.PeopleAsync(write.Board)).SingleOrDefault(p => p.UserId == userId) is not { } person)
-            {
-                return (false, ApiProblems.Of(ProblemTypes.NotFound, "That person can not open this board."));
-            }
-
-            if (await db.CardMembers.AnyAsync(m => m.CardId == id && m.UserId == userId))
-            {
-                return (false, null);
-            }
-
-            db.CardMembers.Add(new CardMember { CardId = id, UserId = userId, AssignedAt = write.Now });
-            write.Log(BoardActions.CardAssigned, id, new { card = card.Title, userId, name = person.DisplayName });
-            TellAssigned(write, card, [userId]);
-            return (true, null);
-        });
+            (await grants.PeopleAsync(write.Board)).SingleOrDefault(p => p.UserId == userId) is { } person
+                ? (await acts.AssignAsync(write, card, userId, person.DisplayName), null)
+                : (false, ApiProblems.Of(ProblemTypes.NotFound, "That person can not open this board.")));
 
     private static Task<Results<NoContent, ProblemHttpResult>> RemoveMemberAsync(
-        long id, long userId, HttpContext http, AppDbContext db, BoardWrites writes) =>
-        ToggleAsync(id, http, db, writes, async (write, card) =>
-        {
-            if (await db.CardMembers.SingleOrDefaultAsync(m => m.CardId == id && m.UserId == userId) is not { } member)
-            {
-                return (false, null);
-            }
-
-            var name = await db.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).SingleAsync();
-            db.CardMembers.Remove(member);
-            write.Log(BoardActions.CardUnassigned, id, new { card = card.Title, userId, name });
-            return (true, null);
-        });
+        long id, long userId, HttpContext http, AppDbContext db, BoardWrites writes, CardActs acts) =>
+        ToggleAsync(id, http, db, writes, async (write, card) => (await acts.UnassignAsync(write, card, userId), null));
 
     /// <summary>Puts something on a card or takes it off. Doing it twice is the same as once, and changes nothing the second time.</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> ToggleAsync(

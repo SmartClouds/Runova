@@ -168,7 +168,7 @@ internal static class BoardFieldEndpoints
 
     /// <summary>Sets a card's value for a field. Null, or an empty one, clears it.</summary>
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> SetValueAsync(
-        long id, long fieldId, CardFieldRequest request, HttpContext http, AppDbContext db, CardEdits edits) =>
+        long id, long fieldId, CardFieldRequest request, HttpContext http, AppDbContext db, CardEdits edits, CardActs acts) =>
         (await edits.RunAsync<bool>(http, id, "card", async (write, card) =>
         {
             if (await db.BoardFields.AsNoTracking().SingleOrDefaultAsync(f => f.Id == fieldId && f.BoardId == card.BoardId) is not { } field)
@@ -181,27 +181,7 @@ internal static class BoardFieldEndpoints
                 return new Dictionary<string, string[]> { ["value"] = [error] };
             }
 
-            var row = await db.CardFieldValues.SingleOrDefaultAsync(v => v.CardId == id && v.FieldId == fieldId);
-            if (row?.Value == value)
-            {
-                return false;
-            }
-
-            if (value is null)
-            {
-                db.CardFieldValues.Remove(row!);
-            }
-            else if (row is null)
-            {
-                db.CardFieldValues.Add(new CardFieldValue { CardId = id, FieldId = fieldId, Value = value });
-            }
-            else
-            {
-                row.Value = value;
-            }
-
-            write.Log(BoardActions.FieldSet, id, new { card = card.Title, field = field.Name, value = field.Options.Find(o => o.Id == value)?.Name ?? value });
-            return true;
+            return await acts.SetFieldAsync(write, card, field, value);
         })).NoContent();
 
     /// <summary>Relates two cards. The other one only has to be readable, and gets stamped too, so both show it.</summary>

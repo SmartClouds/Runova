@@ -15,6 +15,8 @@ public sealed record BoardSummaryDto(
     bool Watching,
     DateTimeOffset? LastOpenedAt,
     int? OpenCards,
+    bool IsTemplate,
+    bool Shared,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ClosedAt,
     long Revision);
@@ -44,6 +46,7 @@ public sealed record CardDto(
     int Number,
     string Title,
     bool HasDescription,
+    bool IsTemplate,
     string? CoverColor,
     long? CoverFileId,
     string? Location,
@@ -87,6 +90,7 @@ public sealed record BoardDto(
     IReadOnlyList<BoardLabelDto> Labels,
     IReadOnlyList<BoardFieldDto> Fields,
     IReadOnlyList<BoardPersonDto> People,
+    IReadOnlyList<BoardButtonDto> Buttons,
     IReadOnlyList<CardDto> Cards);
 
 public sealed record BoardDeletedDto(string Kind, long Id);
@@ -94,6 +98,7 @@ public sealed record BoardDeletedDto(string Kind, long Id);
 /// <summary>
 /// What changed on a board after a revision. An archived list or card comes with its
 /// <c>archivedAt</c>. <c>Reload</c> means too much changed to list: read the board again.
+/// <c>Buttons</c> is all of them when a rule changed, and null when none did.
 /// </summary>
 public sealed record BoardChangesDto(
     long Revision,
@@ -103,6 +108,7 @@ public sealed record BoardChangesDto(
     IReadOnlyList<BoardListDto> Lists,
     IReadOnlyList<BoardLabelDto> Labels,
     IReadOnlyList<BoardFieldDto> Fields,
+    IReadOnlyList<BoardButtonDto>? Buttons,
     IReadOnlyList<CardDto> Cards,
     IReadOnlyList<BoardDeletedDto> Deleted);
 
@@ -111,6 +117,7 @@ public sealed record BoardActivityDto(
     long? CardId,
     long? ActorId,
     string? ActorName,
+    string? Rule,
     string Action,
     DateTimeOffset At,
     Dictionary<string, object?>? Details);
@@ -122,10 +129,10 @@ public sealed record BoardActivityDto(
 public sealed record BoardChangedDto(long TeamId, long BoardId, long Revision, bool Home);
 
 public sealed record BoardRequest(
-    long TeamId, string? Name, string? Description, string? Background, string? Visibility, IReadOnlyList<string>? Lists);
+    long TeamId, string? Name, string? Description, string? Background, string? Visibility, IReadOnlyList<string>? Lists, string? Template);
 
 /// <summary>The fields a board's merge patch may hold.</summary>
-public sealed record BoardPatch(string? Name, string? Description, string? Background, string? Visibility, bool? Closed);
+public sealed record BoardPatch(string? Name, string? Description, string? Background, string? Visibility, bool? Closed, bool? IsTemplate);
 
 public sealed record BoardMemberRequest(string? Role);
 
@@ -166,7 +173,8 @@ public sealed record CardPatch(
     int? RemindMinutes,
     CardRepeatRequest? Repeat,
     bool? Completed,
-    bool? Archived);
+    bool? Archived,
+    bool? IsTemplate);
 
 public sealed record CardMoveRequest(long ListId, string? Place, long? AfterId);
 

@@ -19,8 +19,6 @@ namespace Runova.Website.Api.Boards;
 /// </summary>
 internal static class BoardEndpoints
 {
-    private const string VisibilityMessage = "The visibility is team or private.";
-
     /// <summary>The colors a new board's labels start with. They have no names until someone gives them one.</summary>
     private static readonly string[] _firstLabels = ["green", "yellow", "orange", "red", "purple", "blue"];
 
@@ -44,7 +42,7 @@ internal static class BoardEndpoints
     }
 
     /// <summary>The name for the team's activity, or null: its Admins read that, and do not know of every private board.</summary>
-    private static string? PublicName(Board board) => board.Visibility == BoardVisibilities.Private ? null : board.Name;
+    internal static string? PublicName(Board board) => board.Visibility == BoardVisibilities.Private ? null : board.Name;
 
     private static async Task<Results<Ok<BoardSummaryListDto>, ValidationProblem>> ListAsync(
         string? state, HttpContext http, BoardGrants grants, BoardReader reader)
@@ -61,39 +59,39 @@ internal static class BoardEndpoints
     }
 
     private static async Task<Results<Created<BoardSummaryDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        BoardRequest request, HttpContext http, AppDbContext db, BoardGrants grants, BoardReader reader, BoardFeed feed, ActivityLog activity, TimeProvider time)
+        BoardRequest request, HttpContext http, BoardGrants grants, BoardReader reader, BoardWrites writes, BoardBuilder builder, ActivityLog activity)
     {
         var me = http.Me();
-        var role = await db.TeamMembers.Where(m => m.TeamId == request.TeamId && m.UserId == me).Select(m => m.Role).SingleOrDefaultAsync();
-        if (role is null)
+        if (await builder.RefusalAsync(me, request.TeamId) is { } refusal)
         {
-            return ApiProblems.Of(ProblemTypes.NotFound, "There is no such team for this account.");
-        }
-
-        if (!TeamRoles.CanWrite(role))
-        {
-            return ApiProblems.Of(ProblemTypes.Forbidden, "A Viewer can read the team's boards but not make one.");
+            return refusal;
         }
 
         var errors = new Dictionary<string, string[]>();
-        var name = BoardChecks.Name(errors, "name", request.Name, BoardLimits.BoardName);
+        var template = BoardTemplates.Find(request.Template);
+        if (request.Template is not null && template is null)
+        {
+            errors["template"] = [$"The template is one of {string.Join(", ", BoardTemplates.All.Select(t => t.Key))}."];
+        }
+
+        var name = BoardChecks.Name(errors, "name", request.Name ?? template?.Board.Name, BoardLimits.BoardName);
         var description = BoardChecks.Block(errors, "description", request.Description, BoardLimits.BoardDescription);
-        var background = request.Background ?? BoardColors.DefaultBackground;
+        var background = request.Background ?? template?.Board.Background ?? BoardColors.DefaultBackground;
         if (!BoardColors.IsBackground(background))
         {
             errors["background"] = [BackgroundMessage];
         }
 
-        var visibility = request.Visibility ?? BoardVisibilities.Team;
-        if (!BoardVisibilities.All.Contains(visibility))
-        {
-            errors["visibility"] = [VisibilityMessage];
-        }
+        var visibility = BoardChecks.Visibility(errors, request.Visibility ?? BoardVisibilities.Team);
 
         var lists = (request.Lists ?? []).Select(l => BoardText.OneLine(l ?? "")).ToList();
         if (lists.Count > BoardLimits.ListsPerBoard || lists.Any(l => l.Length is 0 or > BoardLimits.ListName))
         {
             errors["lists"] = [$"Each list needs a name of up to {BoardLimits.ListName} characters, and a board has up to {BoardLimits.ListsPerBoard} lists."];
+        }
+        else if (lists.Count > 0 && request.Template is not null)
+        {
+            errors["lists"] = ["A template brings its own lists."];
         }
 
         if (errors.Count > 0)
@@ -101,39 +99,23 @@ internal static class BoardEndpoints
             return ApiProblems.Invalid(errors);
         }
 
-        if (await db.Boards.CountAsync(b => b.TeamId == request.TeamId) >= BoardLimits.BoardsPerTeam)
-        {
-            return ApiProblems.Of(ProblemTypes.Conflict, $"A team has up to {BoardLimits.BoardsPerTeam} boards. Delete some closed ones first.");
-        }
-
-        var now = time.GetUtcNow();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        var board = new Board
+        await using var write = await writes.BeginNewAsync(me, new Board
         {
             TeamId = request.TeamId,
             Name = name,
             Description = description,
             Background = background,
             Visibility = visibility,
-            Revision = 1,
-            CreatedBy = me,
-            CreatedAt = now,
-        };
-        db.Boards.Add(board);
-        await db.SaveChangesAsync();
-        db.BoardMembers.Add(new BoardMember { BoardId = board.Id, UserId = me, Role = BoardRoles.Admin, AddedAt = now });
-        var rows = lists.ConvertAll(l => new BoardList { BoardId = board.Id, Name = l, CreatedAt = now, Revision = 1 });
-        Positions.Spread(rows);
-        db.BoardLists.AddRange(rows);
-        var labels = _firstLabels.Select(c => new BoardLabel { BoardId = board.Id, Color = c, Revision = 1 }).ToList();
-        Positions.Spread(labels);
-        db.BoardLabels.AddRange(labels);
-        db.BoardActivities.Add(new BoardActivity { BoardId = board.Id, ActorId = me, Action = BoardActions.BoardCreated, At = now });
-        activity.Add(me, ActivityActions.BoardCreated, new { boardId = board.Id, name = PublicName(board) }, board.TeamId);
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
-        await feed.ChangedAsync(board, home: true, []);
-        return TypedResults.Created($"{ApiV1.Prefix}/boards/{board.Id}", await reader.SummaryAsync(me, (await grants.FindAsync(me, board.Id))!));
+        });
+        await builder.FillAsync(write, template?.Board ?? new BoardBlueprint
+        {
+            Labels = [.. _firstLabels.Select(c => new BlueprintLabel("", c))],
+            Lists = [.. lists.Select(l => new BlueprintList { Name = l })],
+        });
+        write.Log(BoardActions.BoardCreated);
+        activity.Add(me, ActivityActions.BoardCreated, new { boardId = write.Board.Id, name = PublicName(write.Board) }, request.TeamId);
+        await write.CommitAsync();
+        return TypedResults.Created($"{ApiV1.Prefix}/boards/{write.Board.Id}", await reader.SummaryAsync(me, (await grants.FindAsync(me, write.Board.Id))!));
     }
 
     private static async Task<Results<Ok<BoardDto>, ProblemHttpResult>> GetAsync(long id, HttpContext http, BoardGrants grants, BoardReader reader)
@@ -172,7 +154,7 @@ internal static class BoardEndpoints
         long id, HttpContext http, AppDbContext db, BoardWrites writes, BoardGrants grants, BoardReader reader, ActivityLog activity)
     {
         var me = http.Me();
-        var patch = await PatchFields.ReadAsync(http, "name", "description", "background", "visibility", "closed");
+        var patch = await PatchFields.ReadAsync(http, "name", "description", "background", "visibility", "closed", "isTemplate");
         var begun = await writes.BeginAsync(me, id, BoardLevel.Manage, evenClosed: patch.Only("closed"));
         if (begun.Write is not { } write)
         {
@@ -183,8 +165,9 @@ internal static class BoardEndpoints
         var name = patch.Name("name", BoardLimits.BoardName);
         var description = patch.Block("description", BoardLimits.BoardDescription);
         var background = patch.Required("background", BoardColors.IsBackground, BackgroundMessage);
-        var visibility = patch.Required("visibility", v => BoardVisibilities.All.Contains(v), VisibilityMessage);
+        var visibility = patch.Required("visibility", v => BoardVisibilities.All.Contains(v), BoardChecks.VisibilityMessage);
         var closed = patch.Flag("closed");
+        var isTemplate = patch.Flag("isTemplate");
         if (patch.Errors.Count > 0)
         {
             return ApiProblems.Invalid(patch.Errors);
@@ -213,6 +196,12 @@ internal static class BoardEndpoints
         if (changed.Count > 0)
         {
             write.Log(BoardActions.BoardUpdated, details: new { fields = changed, name = board.Name, visibility = board.Visibility });
+        }
+
+        if (patch.Has("isTemplate") && isTemplate != board.IsTemplate)
+        {
+            board.IsTemplate = isTemplate;
+            write.Log(BoardActions.BoardTemplated, details: new { isTemplate });
         }
 
         if (patch.Has("closed") && closed != board.ClosedAt is not null)

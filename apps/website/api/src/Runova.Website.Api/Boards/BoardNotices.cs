@@ -15,7 +15,8 @@ namespace Runova.Website.Api.Boards;
 /// <summary>Something to tell people about a card.</summary>
 /// <param name="Title">What happened, with <see cref="BoardNotices.Actor"/> where the name of who did it goes.</param>
 /// <param name="People">Those it is about. Null means everyone on the card and everyone who watches it or its board.</param>
-internal sealed record BoardNotice(string Kind, long CardId, string Title, string Body, IReadOnlySet<long>? People = null);
+/// <param name="By">The rule that did it, to name in place of the person who set it off.</param>
+internal sealed record BoardNotice(string Kind, long CardId, string Title, string Body, IReadOnlySet<long>? People = null, string? By = null);
 
 /// <summary>
 /// Tells people what concerns them on a board (E139), through the notifications they already have.
@@ -75,7 +76,7 @@ internal sealed class BoardNotices(AppDbContext db, BoardGrants grants, Notifica
         {
             UserId = h.Person,
             Kind = h.Notice.Kind,
-            Title = Clip(BoardText.OneLine(h.Notice.Title.Replace(Actor, actor ?? "Someone", StringComparison.Ordinal))),
+            Title = Clip(BoardText.OneLine(h.Notice.Title.Replace(Actor, h.Notice.By ?? actor ?? "Someone", StringComparison.Ordinal))),
             Body = h.Notice.Body,
             ItemId = ItemId(h.Notice.CardId),
             CreatedAt = now,
@@ -128,7 +129,7 @@ internal sealed class CardReminderJob(AppDbContext db, BoardNotices notices, Tim
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             var mine = await db.Cards.Where(c => c.Id == card.Id && c.RemindAt == card.RemindAt)
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.RemindAt, (DateTimeOffset?)null), cancellationToken);
-            var board = await db.Boards.AsNoTracking().SingleOrDefaultAsync(b => b.Id == card.BoardId && b.ClosedAt == null, cancellationToken);
+            var board = await db.Boards.AsNoTracking().SingleOrDefaultAsync(b => b.Id == card.BoardId && b.ClosedAt == null && !b.IsTemplate, cancellationToken);
             var send = mine == 1 && board is not null && card is { CompletedAt: null, ArchivedAt: null, ListArchivedAt: null };
             var created = send
                 ? await notices.AddAsync(board!, actorId: null, [new BoardNotice(BoardNotices.Due, card.Id, $"{card.Title} is due {When(card.RemindMinutes ?? 0)}", $"On {board!.Name}")], cancellationToken)

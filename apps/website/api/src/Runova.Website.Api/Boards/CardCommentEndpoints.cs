@@ -16,7 +16,6 @@ namespace Runova.Website.Api.Boards;
 internal static class CardCommentEndpoints
 {
     private const string Missing = "comment";
-    private const int Excerpt = 200;
 
     public static RouteGroupBuilder MapCardComments(this RouteGroupBuilder api)
     {
@@ -60,7 +59,7 @@ internal static class CardCommentEndpoints
     }
 
     private static async Task<Results<Created<CardCommentDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        long id, CardCommentRequest request, HttpContext http, AppDbContext db, CardEdits edits) =>
+        long id, CardCommentRequest request, HttpContext http, AppDbContext db, CardEdits edits, CardActs acts) =>
         (await edits.RunAsync<CardCommentDto>(http, id, "card", async (write, card) =>
         {
             var errors = new Dictionary<string, string[]>();
@@ -69,23 +68,13 @@ internal static class CardCommentEndpoints
                 return errors;
             }
 
-            if (await db.CardComments.CountAsync(c => c.CardId == id) >= BoardLimits.CommentsPerCard)
-            {
-                return BoardProblems.CardFull("comments", BoardLimits.CommentsPerCard);
-            }
-
-            var comment = new CardComment { CardId = id, AuthorId = write.ActorId, Text = text, CreatedAt = write.Now };
-            db.CardComments.Add(comment);
-            await db.SaveChangesAsync();
-            var excerpt = BoardMentions.Plain(text, Excerpt);
-            write.Log(BoardActions.CommentAdded, id, new { card = card.Title, commentId = comment.Id, text = excerpt });
-            await TellMentionedAsync(db, write, card, text, excerpt, new HashSet<long>());
-            write.Tell(BoardNotices.Commented, card, $"{BoardNotices.Actor} commented on {card.Title}", body: excerpt);
-            return (await ToDtosAsync(db, [comment]))[0];
+            return await acts.CommentAsync(write, card, text) is { } comment
+                ? (await ToDtosAsync(db, [comment]))[0]
+                : BoardProblems.CardFull("comments", BoardLimits.CommentsPerCard);
         })).Created();
 
     private static async Task<Results<Ok<CardCommentDto>, ValidationProblem, ProblemHttpResult>> EditAsync(
-        long id, HttpContext http, AppDbContext db, CardEdits edits) =>
+        long id, HttpContext http, AppDbContext db, CardEdits edits, CardActs acts) =>
         (await edits.RunAsync<CardCommentDto>(http, await CardOfAsync(db, id), Missing, async (write, card) =>
         {
             var patch = await PatchFields.ReadAsync(http, "text");
@@ -108,7 +97,7 @@ internal static class CardCommentEndpoints
             var before = BoardMentions.In(comment.Text);
             comment.Text = text!;
             comment.EditedAt = write.Now;
-            await TellMentionedAsync(db, write, card, text!, BoardMentions.Plain(text!, Excerpt), before.UserIds, before.Everyone);
+            await acts.TellMentionedAsync(write, card, text!, before.UserIds, before.Everyone);
             return (await ToDtosAsync(db, [comment]))[0];
         })).Ok();
 
@@ -199,23 +188,6 @@ internal static class CardCommentEndpoints
         return errors.Count > 0 ? null : text;
     }
 
-    /// <summary>Tells the people a comment names, except those it already named before it was edited.</summary>
-    private static async Task TellMentionedAsync(
-        AppDbContext db, BoardWrite write, Card card, string text, string excerpt, IReadOnlySet<long> before, bool everyoneBefore = false)
-    {
-        var mentioned = BoardMentions.In(text);
-        var people = mentioned.UserIds.Except(before).ToHashSet();
-        if (mentioned.Everyone && !everyoneBefore)
-        {
-            people.UnionWith(await db.TeamMembers.Where(m => m.TeamId == write.Board.TeamId).Select(m => m.UserId).ToListAsync());
-        }
-
-        if (people.Count > 0)
-        {
-            write.Tell(BoardNotices.Mentioned, card, $"{BoardNotices.Actor} mentioned you on {card.Title}", people, excerpt);
-        }
-    }
-
     private static async Task<List<CardCommentDto>> ToDtosAsync(AppDbContext db, List<CardComment> comments)
     {
         var ids = comments.ConvertAll(c => c.Id);
@@ -224,7 +196,7 @@ internal static class CardCommentEndpoints
         var reactions = (await db.CommentReactions.AsNoTracking().Where(r => ids.Contains(r.CommentId)).OrderBy(r => r.UserId).ToListAsync()).ToLookup(r => r.CommentId);
         return comments.ConvertAll(c => BoardMapper.ToDto(
             c,
-            c.AuthorId is { } author ? names.GetValueOrDefault(author) : null,
+            c.AuthorId is { } author ? names.GetValueOrDefault(author) : c.ByName,
             [.. CommentReactions.All
                 .Select(name => new CommentReactionDto(name, [.. reactions[c.Id].Where(r => r.Name == name).Select(r => r.UserId)]))
                 .Where(r => r.UserIds.Count > 0)]));

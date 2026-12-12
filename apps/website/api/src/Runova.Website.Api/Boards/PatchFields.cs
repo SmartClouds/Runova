@@ -182,6 +182,18 @@ internal static class BoardChecks
         }
     }
 
+    public const string VisibilityMessage = "The visibility is team or private.";
+
+    public static string Visibility(Dictionary<string, string[]> errors, string visibility)
+    {
+        if (!BoardVisibilities.All.Contains(visibility))
+        {
+            errors["visibility"] = [VisibilityMessage];
+        }
+
+        return visibility;
+    }
+
     public static string LabelColorMessage => $"The color is one of {string.Join(", ", BoardColors.Labels)}.";
 
     /// <summary>Where a row should go: <c>afterId</c>, or <c>place</c>, or the bottom.</summary>

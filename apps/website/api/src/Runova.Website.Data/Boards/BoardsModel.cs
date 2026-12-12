@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Runova.Website.Core.Boards;
 using Runova.Website.Data.Accounts;
@@ -102,6 +103,7 @@ internal static class BoardsModel
         builder.Entity<BoardActivity>(activity =>
         {
             activity.Property(a => a.Action).HasMaxLength(48);
+            activity.Property(a => a.Rule).HasMaxLength(BoardLimits.RuleName);
             activity.Property(a => a.Details).HasColumnType("jsonb");
             activity.HasIndex(a => new { a.BoardId, a.Id });
             activity.HasIndex(a => new { a.CardId, a.Id });
@@ -110,6 +112,49 @@ internal static class BoardsModel
         });
 
         builder.ConfigureCards();
+        builder.ConfigureRules();
+    }
+
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault,
+    };
+
+    /// <summary>Rules and the share link (E140). They go with the board.</summary>
+    private static void ConfigureRules(this ModelBuilder builder)
+    {
+        builder.Entity<BoardRule>(rule =>
+        {
+            rule.Property(r => r.Name).HasMaxLength(BoardLimits.RuleName);
+            rule.Property(r => r.Trigger).HasMaxLength(32);
+            rule.Property(r => r.Definition).HasColumnType("jsonb")
+                .HasConversion(d => JsonSerializer.Serialize(d, _json), json => JsonSerializer.Deserialize<RuleDefinition>(json, _json)!);
+            rule.HasIndex(r => r.BoardId);
+            rule.HasIndex(r => r.NextRunAt).HasFilter("\"NextRunAt\" IS NOT NULL");
+            rule.HasIndex(r => r.CheckedAt).HasFilter("\"CheckedAt\" IS NOT NULL");
+            rule.HasOne<Board>().WithMany().HasForeignKey(r => r.BoardId).OnDelete(DeleteBehavior.Cascade);
+            rule.HasOne<AppUser>().WithMany().HasForeignKey(r => r.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<BoardRuleRun>(run =>
+        {
+            run.Property(r => r.CardTitle).HasMaxLength(BoardLimits.CardTitle);
+            run.Property(r => r.Problem).HasMaxLength(500);
+            run.HasIndex(r => new { r.RuleId, r.Id });
+            run.HasIndex(r => r.At);
+            run.HasOne<BoardRule>().WithMany().HasForeignKey(r => r.RuleId).OnDelete(DeleteBehavior.Cascade);
+            run.HasOne<AppUser>().WithMany().HasForeignKey(r => r.ActorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<BoardShare>(share =>
+        {
+            share.HasKey(s => s.BoardId);
+            share.Property(s => s.BoardId).ValueGeneratedNever();
+            share.Property(s => s.TokenHash).HasMaxLength(32);
+            share.HasIndex(s => s.TokenHash).IsUnique();
+            share.HasOne<Board>().WithMany().HasForeignKey(s => s.BoardId).OnDelete(DeleteBehavior.Cascade);
+            share.HasOne<AppUser>().WithMany().HasForeignKey(s => s.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     /// <summary>What a card holds (E139). All of it goes with the card.</summary>
@@ -132,6 +177,8 @@ internal static class BoardsModel
         builder.Entity<CardComment>(comment =>
         {
             comment.Property(c => c.Text).HasMaxLength(BoardLimits.Comment);
+            comment.Property(c => c.Via).HasMaxLength(16);
+            comment.Property(c => c.ByName).HasMaxLength(BoardLimits.RuleName);
             comment.HasIndex(c => new { c.CardId, c.Id });
             comment.HasOne<Card>().WithMany().HasForeignKey(c => c.CardId).OnDelete(DeleteBehavior.Cascade);
             comment.HasOne<AppUser>().WithMany().HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.SetNull);

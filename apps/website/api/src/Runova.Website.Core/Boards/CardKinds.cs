@@ -6,6 +6,13 @@ public static class CommentReactions
     public static IReadOnlyList<string> All { get; } = ["thumbs-up", "thumbs-down", "heart", "party", "laugh", "confused", "eyes", "rocket"];
 }
 
+/// <summary>What wrote a comment that no account here did.</summary>
+public static class CommentSources
+{
+    public const string Rule = "rule";
+    public const string Import = "import";
+}
+
 /// <summary>How one card relates to another.</summary>
 public static class CardRelationKinds
 {

@@ -37,6 +37,8 @@ public static class ActivityActions
     public const string BoardDeleted = "board-deleted";
     public const string BoardClaimed = "board-claimed";
     public const string BoardVisibilityChanged = "board-visibility-changed";
+    public const string BoardShared = "board-shared";
+    public const string BoardUnshared = "board-unshared";
 }
 
 public sealed record SessionDto(

@@ -36,7 +36,7 @@ internal static class ChecklistEndpoints
         db.ChecklistItems.Where(i => i.Id == id).Select(i => (long?)i.CardId).SingleOrDefaultAsync();
 
     private static async Task<Results<Created<ChecklistDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        long id, ChecklistRequest request, HttpContext http, AppDbContext db, CardEdits edits, BoardGrants grants) =>
+        long id, ChecklistRequest request, HttpContext http, AppDbContext db, CardEdits edits, BoardGrants grants, CardActs acts) =>
         (await edits.RunAsync<ChecklistDto>(http, id, "card", async (write, card) =>
         {
             var source = request.CopyOfId is { } copyOf ? await db.Checklists.AsNoTracking().SingleOrDefaultAsync(c => c.Id == copyOf) : null;
@@ -57,25 +57,12 @@ internal static class ChecklistEndpoints
                 return errors;
             }
 
-            var siblings = await db.Checklists.Where(c => c.CardId == id).ToListAsync();
-            if (siblings.Count >= BoardLimits.ChecklistsPerCard)
-            {
-                return BoardProblems.CardFull("checklists", BoardLimits.ChecklistsPerCard);
-            }
-
-            var checklist = new Checklist { CardId = id, Name = name };
-            Positions.Place(checklist, siblings, place);
-            db.Checklists.Add(checklist);
-            await db.SaveChangesAsync();
             var items = source is null
                 ? []
-                : (await db.ChecklistItems.AsNoTracking().Where(i => i.ChecklistId == source.Id).OrderBy(i => i.Position).ToListAsync())
-                    .ConvertAll(i => new ChecklistItem { ChecklistId = checklist.Id, CardId = id, Text = i.Text });
-            Positions.Spread(items);
-            db.ChecklistItems.AddRange(items);
-            write.Log(BoardActions.ChecklistAdded, id, new { card = card.Title, checklist = name });
-            await db.SaveChangesAsync();
-            return BoardMapper.ToDto(checklist, [.. items.Select(BoardMapper.ToDto)]);
+                : await db.ChecklistItems.Where(i => i.ChecklistId == source.Id).OrderBy(i => i.Position).Select(i => i.Text).ToListAsync();
+            return await acts.AddChecklistAsync(write, card, name, place, items) is { } added
+                ? BoardMapper.ToDto(added.Checklist, [.. added.Items.Select(BoardMapper.ToDto)])
+                : BoardProblems.CardFull("checklists", BoardLimits.ChecklistsPerCard);
         })).Created();
 
     private static async Task<Results<Ok<ChecklistDto>, ValidationProblem, ProblemHttpResult>> RenameAsync(
@@ -190,6 +177,11 @@ internal static class ChecklistEndpoints
             {
                 item.DoneAt = completed ? write.Now : null;
                 write.Log(completed ? BoardActions.ItemCompleted : BoardActions.ItemReopened, card.Id, new { card = card.Title, item = item.Text });
+                if (completed && !await db.ChecklistItems.AnyAsync(i => i.ChecklistId == item.ChecklistId && i.Id != id && i.DoneAt == null))
+                {
+                    var name = await db.Checklists.Where(c => c.Id == item.ChecklistId).Select(c => c.Name).SingleAsync();
+                    write.Happened(card, RuleTriggers.ChecklistCompleted, text: name);
+                }
             }
 
             if (patch.Has("assigneeId") && assignee != item.AssigneeId)
@@ -268,6 +260,7 @@ internal static class ChecklistEndpoints
             }
 
             write.Log(BoardActions.CardCreated, next.Id, new { card = title, from = card.Title });
+            write.Happened(next, RuleTriggers.CardCreated, next.ListId);
             return next;
         });
         return made.Value is { } row

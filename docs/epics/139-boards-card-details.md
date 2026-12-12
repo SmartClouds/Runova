@@ -32,9 +32,9 @@ and see all their own work in one place. Server only, as E138.
   one when it is completed, with its dates moved on and its checklists unticked.
 - **Notices.** Category `boards`. You hear when you are put on a card or an item, when you are
   mentioned, and when a card you are on or watch gets a comment, moves, is completed or archived,
-  changes its dates, or is due. Watching a board is watching all its cards. Never about your own change, and never about a
-  board you can not read. Email is hourly (the default), at once, or off, and leaves out what you
-  already read.
+  changes its dates, or is due. Watching a board is watching all its cards. Never about your own
+  change, and never about a board you can not read. Email is hourly (the default), at once, or off,
+  and leaves out what you already read.
 - **Finding.** `GET /cards?q=` looks through every board the person can read: words, `"a phrase"`,
   `#12`, `@me`, `@name`, `label:`, `list:`, `board:`, `due:`, `is:`, `has:`, and `-` before any of
   them.

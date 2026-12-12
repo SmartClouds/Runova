@@ -18,6 +18,7 @@ public class BoardMapperTests
         Number = 12,
         Title = "Write the post",
         Description = "With pictures",
+        IsTemplate = true,
         CoverColor = "sky",
         CoverFileId = 6,
         Location = "Berlin",
@@ -52,14 +53,15 @@ public class BoardMapperTests
             Background = "ocean",
             BackgroundFileId = 8,
             Visibility = BoardVisibilities.Private,
+            IsTemplate = true,
             CreatedAt = _at,
             ClosedAt = _at.AddDays(9),
             Revision = 41,
         };
 
         Assert.Equal(
-            new BoardSummaryDto(2, 5, "Design", "Launch", "Everything for the launch", "ocean", 8, "private", "write", true, false, _at.AddDays(1), 14, _at, _at.AddDays(9), 41),
-            BoardMapper.ToSummary(board, "Design", BoardLevel.Write, starred: true, watching: false, _at.AddDays(1), 14));
+            new BoardSummaryDto(2, 5, "Design", "Launch", "Everything for the launch", "ocean", 8, "private", "write", true, false, _at.AddDays(1), 14, true, true, _at, _at.AddDays(9), 41),
+            BoardMapper.ToSummary(board, "Design", BoardLevel.Write, starred: true, watching: false, _at.AddDays(1), 14, shared: true));
     }
 
     [Fact]
@@ -107,7 +109,7 @@ public class BoardMapperTests
 
         Assert.Equal(
             new CardDto(
-                7, 2, 3, 12, "Write the post", true, "sky", 6, "Berlin", _at, _at.AddDays(2), _at.AddDays(1), true,
+                7, 2, 3, 12, "Write the post", true, true, "sky", 6, "Berlin", _at, _at.AddDays(2), _at.AddDays(1), true,
                 dto.LabelIds, dto.MemberIds, dto.Fields, 5, 2, 3, 4, 1, 1.5, _at, _at.AddHours(1), _at.AddDays(3), 40),
             dto);
         Assert.Equal(fields, dto.Fields);
@@ -123,6 +125,11 @@ public class BoardMapperTests
     [InlineData(typeof(BoardAttachmentDto))]
     [InlineData(typeof(CardCommentDto))]
     [InlineData(typeof(AssignmentsDto))]
+    [InlineData(typeof(BoardRuleDto))]
+    [InlineData(typeof(BoardRuleRunDto))]
+    [InlineData(typeof(BoardShareDto))]
+    [InlineData(typeof(SharedBoardDto))]
+    [InlineData(typeof(SharedCardDetailDto))]
     public void Nothing_secret_can_go_out(Type type) => Assert.Empty(SecretProperties.In(type));
 
     [Fact]
@@ -157,6 +164,7 @@ public class BoardMapperTests
         Assert.Null(copy.ArchivedAt);
         Assert.Null(copy.CreatedBy);
         Assert.Equal((0, 0), (copy.Revision, copy.ContentRevision));
+        Assert.False(copy.IsTemplate);
         Assert.Equal(7, card.Id);
     }
 
@@ -212,7 +220,7 @@ public class BoardMapperTests
     {
         CommentReactionDto[] reactions = [new("heart", [9])];
         var comment = BoardMapper.ToDto(new CardComment { Id = 1, CardId = 7, AuthorId = 9, Text = "Hi", CreatedAt = _at, EditedAt = _at.AddHours(1) }, "Mia", reactions);
-        Assert.Equal(new CardCommentDto(1, 7, 9, "Mia", "Hi", _at, _at.AddHours(1), comment.Reactions), comment);
+        Assert.Equal(new CardCommentDto(1, 7, 9, "Mia", null, "Hi", _at, _at.AddHours(1), comment.Reactions), comment);
         Assert.Equal(("heart", 9), (Assert.Single(comment.Reactions).Name, Assert.Single(comment.Reactions[0].UserIds)));
 
         var field = BoardMapper.ToDto(new BoardField
@@ -266,5 +274,62 @@ public class BoardMapperTests
         Assert.Equal((1, 7, 9, "Mia", "card-moved", _at), (dto.Id, dto.CardId, dto.ActorId, dto.ActorName, dto.Action, dto.At));
         Assert.Equal("Doing", ((JsonElement)dto.Details!["to"]!).GetString());
         Assert.Null(BoardMapper.ToDto(new BoardActivityRow { Activity = new BoardActivity { Action = "x" }, ActorName = null }).Details);
+    }
+
+    private static BoardRule ARule() => new()
+    {
+        Id = 1,
+        BoardId = 2,
+        Name = "Finish",
+        Enabled = true,
+        Trigger = RuleTriggers.CardButton,
+        Definition = new RuleDefinition(
+            new RulePart { Type = RuleTriggers.CardButton, Color = "lime" }, [new RulePart { Type = RuleConditions.Completed }], [new RulePart { Type = RuleActions.Archive }]),
+        CreatedBy = 9,
+        CreatedAt = _at,
+        NextRunAt = _at.AddDays(1),
+        LastRunAt = _at.AddHours(1),
+        RunCount = 4,
+    };
+
+    [Fact]
+    public void A_rule_shows_its_parts_side_by_side_and_a_button_only_what_is_pressed()
+    {
+        var rule = ARule();
+
+        var dto = BoardMapper.ToDto(rule, "Mia", "Gone");
+
+        Assert.Equal(
+            new BoardRuleDto(1, 2, "Finish", true, rule.Definition.Trigger, dto.Conditions, dto.Actions, 9, "Mia", _at, _at.AddDays(1), _at.AddHours(1), 4, "Gone"), dto);
+        Assert.Equal(rule.Definition.Conditions, dto.Conditions);
+        Assert.Equal(rule.Definition.Actions, dto.Actions);
+        Assert.Equal(new BoardButtonDto(1, "Finish", "card-button", "lime"), BoardMapper.ToButton(rule));
+        Assert.Equal(
+            new BoardRuleRunDto(3, 1, 7, "Write the post", 1, "Full", 9, "Mia", _at),
+            BoardMapper.ToDto(new BoardRuleRun { Id = 3, RuleId = 1, CardId = 7, CardTitle = "Write the post", Cards = 1, Problem = "Full", ActorId = 9, At = _at }, "Mia"));
+    }
+
+    [Fact]
+    public void A_rule_sees_a_card_with_what_is_on_it()
+    {
+        var facts = BoardMapper.ToFacts(ACard(), new HashSet<long> { 4 }, new HashSet<long> { 9 }, new Dictionary<long, string> { [5] = "8" }, 5, 2);
+
+        Assert.Equal((3, "Write the post", "With pictures"), (facts.ListId, facts.Title, facts.Description));
+        Assert.Equal((_at.AddDays(2), _at.AddDays(1), _at.AddHours(1)), (facts.DueAt, facts.CompletedAt, facts.UpdatedAt));
+        Assert.Equal((4, 9, "8"), (facts.LabelIds.Single(), facts.MemberIds.Single(), facts.Fields[5]));
+        Assert.Equal((5, 2), (facts.ChecklistItems, facts.ChecklistDone));
+    }
+
+    [Fact]
+    public void A_copied_board_has_rows_of_its_own()
+    {
+        var label = BoardMapper.ToCopy(new BoardLabel { Id = 4, BoardId = 2, Name = "Bug", Color = "pink", Position = 1, Revision = 39 }, boardId: 3, revision: 1);
+        Assert.Equal((0, 3, "Bug", "pink", 1, 1), (label.Id, label.BoardId, label.Name, label.Color, label.Position, label.Revision));
+        var field = BoardMapper.ToCopy(
+            new BoardField { Id = 5, BoardId = 2, Name = "Stage", Type = BoardFieldTypes.Select, Options = [new BoardFieldOption { Id = "a1", Name = "Draft" }], OnCard = true, Position = 2, Revision = 40 }, 3, 1);
+        Assert.Equal((0, 3, "Stage", "select", true, 2, 1), (field.Id, field.BoardId, field.Name, field.Type, field.OnCard, field.Position, field.Revision));
+        Assert.Equal(("a1", "Draft"), (field.Options[0].Id, field.Options[0].Name));
+        var list = BoardMapper.ToCopy(new BoardList { Id = 3, BoardId = 2, Name = "Doing", Color = "red", Position = 2.5, WipLimit = 4, CreatedAt = _at, Revision = 40 }, 3, 1, _at.AddDays(1));
+        Assert.Equal((0, 3, "Doing", "red", 2.5, 4, _at.AddDays(1), 1), (list.Id, list.BoardId, list.Name, list.Color, list.Position, list.WipLimit, list.CreatedAt, list.Revision));
     }
 }

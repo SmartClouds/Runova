@@ -192,6 +192,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<BoardEmailPreference> BoardEmailPreferences => Set<BoardEmailPreference>();
 
+    public DbSet<BoardRule> BoardRules => Set<BoardRule>();
+
+    public DbSet<BoardRuleRun> BoardRuleRuns => Set<BoardRuleRun>();
+
+    public DbSet<BoardShare> BoardShares => Set<BoardShare>();
+
     /// <summary>The Data Protection key ring, shared by every API instance.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

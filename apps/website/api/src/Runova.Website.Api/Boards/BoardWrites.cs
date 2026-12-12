@@ -28,6 +28,9 @@ internal static class BoardProblems
 
     public static ProblemHttpResult NoLabel() => ApiProblems.Of(ProblemTypes.NotFound, "There is no such label for this account.");
 
+    /// <summary>For anything asked of a share link: what is missing is never said.</summary>
+    public static ProblemHttpResult NoSharedBoard() => ApiProblems.Of(ProblemTypes.NotFound, "There is nothing at this link. It may have been turned off.");
+
     public static ProblemHttpResult No(string what) => ApiProblems.Of(ProblemTypes.NotFound, $"There is no such {what} for this account.");
 
     public static ProblemHttpResult CardFull(string what, int limit) =>
@@ -50,21 +53,33 @@ internal static class BoardProblems
 /// One change to a board: the board's row is locked and the change has the next revision. Nothing
 /// is saved until <see cref="CommitAsync"/>, which also tells everyone who has the board open.
 /// </summary>
-internal sealed class BoardWrite(
-    AppDbContext db, BoardFeed feed, BoardNotices notices, IDbContextTransaction transaction, BoardGrant grant, long actorId, DateTimeOffset now)
+internal sealed class BoardWrite(BoardWriteServices services, IDbContextTransaction transaction, Board board, BoardGrant? grant, long? actor, DateTimeOffset now)
     : IAsyncDisposable
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
     private readonly HashSet<long> _alsoTell = [];
     private readonly List<BoardNotice> _notices = [];
+    private readonly List<(Card Card, CardEvent Event)> _events = [];
+    private readonly AppDbContext _db = services.Db;
 
-    public BoardGrant Grant => grant;
+    /// <summary>What the person who makes the change may do. A change by a clock has none.</summary>
+    public BoardGrant Grant => grant ?? throw new InvalidOperationException("Nobody asked for this change, so there is no grant.");
 
     /// <summary>The locked row, tracked.</summary>
-    public Board Board => grant.Board;
+    public Board Board => board;
 
-    public long ActorId => actorId;
+    /// <summary>Who makes the change, for an endpoint, where there always is someone.</summary>
+    public long ActorId => actor ?? throw new InvalidOperationException("Nobody asked for this change, so there is no actor.");
+
+    /// <summary>Who makes the change, or null when a clock does.</summary>
+    public long? Actor => actor;
+
+    /// <summary>The rule that is at work now, which the activity and notices then name.</summary>
+    public string? Rule { get; set; }
+
+    /// <summary>What happened to cards so far, for the board's rules to hear.</summary>
+    public IReadOnlyList<(Card Card, CardEvent Event)> Events => _events;
 
     public DateTimeOffset Now => now;
 
@@ -89,23 +104,28 @@ internal sealed class BoardWrite(
     public async Task BuryAsync(string kind, long id)
     {
         await UnburyAsync(kind, id);
-        db.BoardTombstones.Add(new BoardTombstone { BoardId = Board.Id, Kind = kind, ItemId = id, Revision = Board.Revision });
+        _db.BoardTombstones.Add(new BoardTombstone { BoardId = Board.Id, Kind = kind, ItemId = id, Revision = Board.Revision });
     }
 
     /// <summary>Forgets that a row was gone, when it comes back from another board.</summary>
     public Task UnburyAsync(string kind, long id) =>
-        db.BoardTombstones.Where(t => t.BoardId == Board.Id && t.Kind == kind && t.ItemId == id).ExecuteDeleteAsync();
+        _db.BoardTombstones.Where(t => t.BoardId == Board.Id && t.Kind == kind && t.ItemId == id).ExecuteDeleteAsync();
 
     public void Log(string action, long? cardId = null, object? details = null) =>
-        db.BoardActivities.Add(new BoardActivity
+        _db.BoardActivities.Add(new BoardActivity
         {
             BoardId = Board.Id,
             CardId = cardId,
-            ActorId = actorId,
+            ActorId = actor,
+            Rule = Rule,
             Action = action,
             Details = details is null ? null : JsonSerializer.Serialize(details, _json),
             At = now,
         });
+
+    /// <summary>Lets the board's rules know, which run when this is committed.</summary>
+    public void Happened(Card card, string type, long? id = null, long? fromId = null, string? text = null) =>
+        _events.Add((card, new CardEvent(type, id, fromId, text)));
 
     /// <summary>Someone who loses the board with this change, and has to hear it all the same.</summary>
     public void AlsoTell(long userId) => _alsoTell.Add(userId);
@@ -115,38 +135,46 @@ internal sealed class BoardWrite(
     /// everyone on the card and everyone who watches it or its board.
     /// </summary>
     /// <param name="title">What happened, with <see cref="BoardNotices.Actor"/> for who did it.</param>
-    public void Tell(string kind, Card card, string title, IReadOnlySet<long>? people = null, string? body = null) =>
-        _notices.Add(new BoardNotice(kind, card.Id, title, body ?? $"On {Board.Name}", people));
+    /// <param name="first">Ahead of the others: people get one notice per card and change, and this is the one to get.</param>
+    public void Tell(string kind, Card card, string title, IReadOnlySet<long>? people = null, string? body = null, bool first = false) =>
+        _notices.Insert(first ? 0 : _notices.Count, new BoardNotice(kind, card.Id, title, body ?? $"On {Board.Name}", people, Rule is null ? null : $"The rule \"{Rule}\""));
 
     public async Task CommitAsync()
     {
-        await db.SaveChangesAsync();
-        var told = (await notices.AddAsync(Board, actorId, _notices)).ToList();
+        await _db.SaveChangesAsync();
+        await services.Rules.RunAsync(this);
+        var told = (await services.Notices.AddAsync(Board, actor, _notices)).ToList();
         if (Other is not null)
         {
-            told.AddRange(await notices.AddAsync(Other.Board, actorId, Other._notices));
+            await services.Rules.RunAsync(Other);
+            told.AddRange(await services.Notices.AddAsync(Other.Board, actor, Other._notices));
         }
 
         await transaction.CommitAsync();
-        await feed.ChangedAsync(Board, Home, _alsoTell);
+        await services.Feed.ChangedAsync(Board, Home, _alsoTell);
         if (Other is { } other)
         {
-            await feed.ChangedAsync(other.Board, other.Home, other._alsoTell);
+            await services.Feed.ChangedAsync(other.Board, other.Home, other._alsoTell);
         }
 
-        await notices.DeliverAsync(told);
+        await services.Notices.DeliverAsync(told);
     }
 
     // Disposing a transaction that was committed does nothing; one that was not is rolled back.
     public ValueTask DisposeAsync() => transaction.DisposeAsync();
 }
 
+/// <summary>What a change to a board works with.</summary>
+internal sealed record BoardWriteServices(AppDbContext Db, BoardFeed Feed, BoardNotices Notices, BoardAutomation Rules);
+
 /// <summary>A change that may begin, or the answer that says why not.</summary>
 internal readonly record struct BoardBegin(BoardWrite? Write, ProblemHttpResult? Problem);
 
 /// <summary>Opens a <see cref="BoardWrite"/> for someone who may make the change.</summary>
-internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed feed, BoardNotices notices, TimeProvider time)
+internal sealed class BoardWrites(BoardWriteServices services, BoardGrants grants, TimeProvider time)
 {
+    private readonly AppDbContext _db = services.Db;
+
     /// <param name="evenClosed">Opening a closed board again, or deleting it. Everything else is refused on one.</param>
     /// <param name="otherBoardId">A second board the change needs to write to as well.</param>
     public async Task<BoardBegin> BeginAsync(long userId, long boardId, BoardLevel needed, bool evenClosed = false, long? otherBoardId = null)
@@ -167,12 +195,12 @@ internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed
             }
         }
 
-        var transaction = await db.Database.BeginTransactionAsync();
+        var transaction = await _db.Database.BeginTransactionAsync();
         try
         {
             // In id order, so two changes that need the same two boards never wait for each other.
             var ids = other is null ? [boardId] : new[] { boardId, other.Board.Id };
-            var locked = await db.Boards
+            var locked = await _db.Boards
                 .FromSql($"SELECT * FROM \"Boards\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE")
                 .AsTracking()
                 .ToListAsync();
@@ -193,8 +221,57 @@ internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed
                 board.Revision++;
             }
 
-            var second = theirs is null ? null : new BoardWrite(db, feed, notices, transaction, theirs, userId, now);
-            return new BoardBegin(new BoardWrite(db, feed, notices, transaction, mine!, userId, now) { Other = second }, null);
+            var second = theirs is null ? null : new BoardWrite(services, transaction, theirs.Board, theirs, userId, now);
+            return new BoardBegin(new BoardWrite(services, transaction, mine!.Board, mine, userId, now) { Other = second }, null);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>A change a clock makes, for a rule on a schedule. Null when the board is closed or gone, or a template, where nothing happens by itself.</summary>
+    public async Task<BoardWrite?> BeginForClockAsync(long boardId, CancellationToken cancellationToken)
+    {
+        var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var board = await _db.Boards.FromSql($"SELECT * FROM \"Boards\" WHERE \"Id\" = {boardId} FOR UPDATE").AsTracking().SingleOrDefaultAsync(cancellationToken);
+            if (board is not { ClosedAt: null, IsTemplate: false })
+            {
+                await transaction.DisposeAsync();
+                return null;
+            }
+
+            board.Revision++;
+            return new BoardWrite(services, transaction, board, grant: null, actor: null, time.GetUtcNow());
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Makes a board and the change that fills it. Whoever makes it is its admin, whatever their
+    /// role in the team. The caller has checked that they may, and that the team has room.
+    /// </summary>
+    public async Task<BoardWrite> BeginNewAsync(long userId, Board board)
+    {
+        var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            var now = time.GetUtcNow();
+            board.Revision = board.RulesRevision = 1;
+            board.CreatedBy = userId;
+            board.CreatedAt = now;
+            _db.Boards.Add(board);
+            await _db.SaveChangesAsync();
+            _db.BoardMembers.Add(new BoardMember { BoardId = board.Id, UserId = userId, Role = BoardRoles.Admin, AddedAt = now });
+            await _db.SaveChangesAsync();
+            return new BoardWrite(services, transaction, board, await grants.FindAsync(userId, board.Id), userId, now) { Home = true };
         }
         catch
         {

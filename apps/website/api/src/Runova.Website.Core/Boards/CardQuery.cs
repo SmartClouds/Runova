@@ -31,7 +31,7 @@ public static class CardQuery
 
     public static IReadOnlyList<string> Dues { get; } = ["overdue", "day", "week", "month", "none", "any"];
 
-    public static IReadOnlyList<string> States { get; } = ["open", "done", "archived", "starred", "watching"];
+    public static IReadOnlyList<string> States { get; } = ["open", "done", "archived", "starred", "watching", "template"];
 
     public static IReadOnlyList<string> Contents { get; } = ["description", "checklist", "comments", "files", "members", "labels", "cover"];
 

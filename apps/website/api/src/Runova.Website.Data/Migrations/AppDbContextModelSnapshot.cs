@@ -2386,6 +2386,9 @@ namespace Runova.Website.Data.Migrations
                     .HasMaxLength(5000)
                     .HasColumnType("character varying(5000)");
 
+                b.Property<bool>("IsTemplate")
+                    .HasColumnType("boolean");
+
                 b.Property<int>("LastCardNumber")
                     .HasColumnType("integer");
 
@@ -2395,6 +2398,9 @@ namespace Runova.Website.Data.Migrations
                     .HasColumnType("character varying(120)");
 
                 b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("RulesRevision")
                     .HasColumnType("bigint");
 
                 b.Property<long>("TeamId")
@@ -2443,6 +2449,10 @@ namespace Runova.Website.Data.Migrations
 
                 b.Property<string>("Details")
                     .HasColumnType("jsonb");
+
+                b.Property<string>("Rule")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
 
                 b.HasKey("Id");
 
@@ -2688,6 +2698,142 @@ namespace Runova.Website.Data.Migrations
                 b.ToTable("BoardNoticeEmails");
             });
 
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardRule", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("AroundDue")
+                    .HasColumnType("integer");
+
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("CheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("CreatedBy")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Definition")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("LastRunAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<DateTimeOffset?>("NextRunAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("RunCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Trigger")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BoardId");
+
+                b.HasIndex("CheckedAt")
+                    .HasFilter("\"CheckedAt\" IS NOT NULL");
+
+                b.HasIndex("CreatedBy");
+
+                b.HasIndex("NextRunAt")
+                    .HasFilter("\"NextRunAt\" IS NOT NULL");
+
+                b.ToTable("BoardRules");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardRuleRun", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("ActorId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("CardId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CardTitle")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("Cards")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Problem")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId");
+
+                b.HasIndex("At");
+
+                b.HasIndex("RuleId", "Id");
+
+                b.ToTable("BoardRuleRuns");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardShare", b =>
+            {
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("CreatedBy")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ProtectedToken")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("bytea");
+
+                b.HasKey("BoardId");
+
+                b.HasIndex("CreatedBy");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("BoardShares");
+            });
+
         modelBuilder.Entity("Runova.Website.Data.Boards.BoardTombstone", b =>
             {
                 b.Property<long>("BoardId")
@@ -2774,6 +2920,9 @@ namespace Runova.Website.Data.Migrations
                 b.Property<DateTimeOffset?>("DueAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<bool>("IsTemplate")
+                    .HasColumnType("boolean");
+
                 b.Property<long>("ListId")
                     .HasColumnType("bigint");
 
@@ -2858,6 +3007,10 @@ namespace Runova.Website.Data.Migrations
                 b.Property<long?>("AuthorId")
                     .HasColumnType("bigint");
 
+                b.Property<string>("ByName")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
                 b.Property<long>("CardId")
                     .HasColumnType("bigint");
 
@@ -2871,6 +3024,10 @@ namespace Runova.Website.Data.Migrations
                     .IsRequired()
                     .HasMaxLength(10000)
                     .HasColumnType("character varying(10000)");
+
+                b.Property<string>("Via")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
 
                 b.HasKey("Id");
 
@@ -4893,6 +5050,48 @@ namespace Runova.Website.Data.Migrations
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardRule", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardRuleRun", b =>
+            {
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Runova.Website.Data.Boards.BoardRule", null)
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardShare", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
         modelBuilder.Entity("Runova.Website.Data.Boards.BoardTombstone", b =>

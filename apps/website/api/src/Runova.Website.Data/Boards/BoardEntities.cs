@@ -37,6 +37,12 @@ public class Board
 
     public long Revision { get; set; }
 
+    /// <summary>The revision that last changed a rule, so a client knows when to read the board's buttons again.</summary>
+    public long RulesRevision { get; set; }
+
+    /// <summary>A board people copy to start from. It works as any other.</summary>
+    public bool IsTemplate { get; set; }
+
     /// <summary>The number the last card made on the board got, as people say it: "#12".</summary>
     public int LastCardNumber { get; set; }
 
@@ -133,6 +139,9 @@ public class Card : IPlaced, IRevised
     /// <summary>One of <see cref="BoardColors.Labels"/>, or null for no cover.</summary>
     public string? CoverColor { get; set; }
 
+    /// <summary>A card people copy to start from. Rules, reminders and lists of work leave it alone.</summary>
+    public bool IsTemplate { get; set; }
+
     /// <summary>One of the card's own pictures to draw as its cover, or null.</summary>
     public long? CoverFileId { get; set; }
 
@@ -220,6 +229,9 @@ public class BoardActivity
 
     /// <summary>Who did it, or null once their account is deleted.</summary>
     public long? ActorId { get; set; }
+
+    /// <summary>The name of the rule that did it, or null when a person did. The actor is then whoever set it off, if anyone.</summary>
+    public string? Rule { get; set; }
 
     /// <summary>One of <see cref="BoardActions"/>.</summary>
     public string Action { get; set; } = "";

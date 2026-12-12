@@ -54,7 +54,7 @@ internal static partial class BoardMapper
 
     /// <summary>The team, the caller's access and what the caller keeps about the board come from other tables.</summary>
     public static partial BoardSummaryDto ToSummary(
-        Board board, string teamName, BoardLevel access, bool starred, bool watching, DateTimeOffset? lastOpenedAt, int? openCards);
+        Board board, string teamName, BoardLevel access, bool starred, bool watching, DateTimeOffset? lastOpenedAt, int? openCards, bool shared);
 
     [MapProperty(nameof(AppUser.Id), nameof(BoardPersonDto.UserId))]
     public static partial BoardPersonDto ToPerson(AppUser user, string teamRole, string? boardRole, BoardLevel access);
@@ -75,6 +75,7 @@ internal static partial class BoardMapper
     [MapperIgnoreTarget(nameof(Card.Position))]
     [MapperIgnoreTarget(nameof(Card.CoverFileId))]
     [MapperIgnoreTarget(nameof(Card.CompletedAt))]
+    [MapperIgnoreTarget(nameof(Card.IsTemplate))]
     [MapperIgnoreTarget(nameof(Card.RemindAt))]
     [MapperIgnoreTarget(nameof(Card.ArchivedAt))]
     [MapperIgnoreTarget(nameof(Card.CreatedBy))]
@@ -112,6 +113,17 @@ internal static partial class BoardMapper
     /// <summary>Where the file is stored stays out of it.</summary>
     public static partial BoardAttachmentDto ToDto(BoardAttachment attachment, string? createdByName);
 
+    /// <summary>The same label on a copy of its board, in the same place.</summary>
+    [MapperIgnoreTarget(nameof(BoardLabel.Id))]
+    public static partial BoardLabel ToCopy(BoardLabel label, long boardId, long revision);
+
+    /// <summary>A choice keeps its id, so the values of copied cards still name it.</summary>
+    [MapperIgnoreTarget(nameof(BoardField.Id))]
+    public static partial BoardField ToCopy(BoardField field, long boardId, long revision);
+
+    [MapperIgnoreTarget(nameof(BoardList.Id))]
+    public static partial BoardList ToCopy(BoardList list, long boardId, long revision, DateTimeOffset createdAt);
+
     /// <summary>A copy's own row for the same stored file.</summary>
     [UserMapping(Default = false)]
     [MapperIgnoreTarget(nameof(BoardAttachment.Id))]
@@ -126,6 +138,21 @@ internal static partial class BoardMapper
     public static partial void CopyTo(ChecklistItem item, ChecklistItem copy);
 
     public static partial BoardFieldDto ToDto(BoardField field);
+
+    /// <summary>The card as the conditions of a rule see it.</summary>
+    public static partial CardFacts ToFacts(
+        Card card, IReadOnlySet<long> labelIds, IReadOnlySet<long> memberIds, IReadOnlyDictionary<long, string> fields, int checklistItems, int checklistDone);
+
+    /// <param name="problem">What is wrong with the rule now, or null.</param>
+    [MapProperty([nameof(BoardRule.Definition), nameof(RuleDefinition.Trigger)], [nameof(BoardRuleDto.Trigger)])]
+    [MapProperty([nameof(BoardRule.Definition), nameof(RuleDefinition.Conditions)], [nameof(BoardRuleDto.Conditions)])]
+    [MapProperty([nameof(BoardRule.Definition), nameof(RuleDefinition.Actions)], [nameof(BoardRuleDto.Actions)])]
+    public static partial BoardRuleDto ToDto(BoardRule rule, string? createdByName, string? problem);
+
+    [MapProperty([nameof(BoardRule.Definition), nameof(RuleDefinition.Trigger), nameof(RulePart.Color)], [nameof(BoardButtonDto.Color)])]
+    public static partial BoardButtonDto ToButton(BoardRule rule);
+
+    public static partial BoardRuleRunDto ToDto(BoardRuleRun run, string? actorName);
 
     [MapProperty(nameof(Card.Id), nameof(CardRelationDto.CardId))]
     public static partial CardRelationDto ToRelation(Card card, string kind, string boardName, string listName);

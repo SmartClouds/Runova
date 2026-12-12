@@ -39,6 +39,8 @@ internal static class RecurringJobRegistry
     public const string CardReminders = "card-reminders";
     public const string BoardEmails = "board-emails";
     public const string BoardFilesPurge = "board-files-purge";
+    public const string BoardRules = "board-rules";
+    public const string BoardRuleRunsPurge = "board-rule-runs-purge";
 
     public static readonly IReadOnlyDictionary<string, string> Schedules = new Dictionary<string, string>
     {
@@ -60,6 +62,8 @@ internal static class RecurringJobRegistry
         [CardReminders] = Cron.Minutely(),
         [BoardEmails] = Cron.Minutely(),
         [BoardFilesPurge] = Cron.Daily(2),
+        [BoardRules] = Cron.Minutely(),
+        [BoardRuleRunsPurge] = Cron.Daily(6),
     };
 
     /// <summary>Adds each job, or updates it when its schedule or method changed.</summary>
@@ -83,6 +87,8 @@ internal static class RecurringJobRegistry
         Add<CardReminderJob>(jobs, CardReminders, job => job.RunAsync(CancellationToken.None));
         Add<BoardEmailJob>(jobs, BoardEmails, job => job.RunAsync(CancellationToken.None));
         Add<BoardFilesPurgeJob>(jobs, BoardFilesPurge, job => job.RunAsync(CancellationToken.None));
+        Add<BoardRulesJob>(jobs, BoardRules, job => job.RunAsync(CancellationToken.None));
+        Add<BoardRuleRunsPurgeJob>(jobs, BoardRuleRunsPurge, job => job.RunAsync(CancellationToken.None));
     }
 
     // Hangfire passes its own shutdown token in place of CancellationToken.None.
