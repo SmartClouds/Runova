@@ -75,6 +75,7 @@ export * from './mcp/bundledDirectory.js';
 export * from './mcp/types.js';
 export * from './models/catalog.js';
 export * from './network/proxy.js';
+export * from './orchestrator/index.js';
 export * from './projectBootstrap/templates.js';
 export * from './promptBuilder/agentInstruction.js';
 export * from './promptBuilder/promptTypeProfiles.js';

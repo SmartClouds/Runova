@@ -32,6 +32,8 @@ export default defineConfig({
         'src/deploy/wordpress/**': { lines: 95, branches: 90 },
         // Project health checks (E22): what a report is read as, and what it is scrubbed of.
         'src/health/**': { lines: 95, branches: 85 },
+        // The rules a team of agents is held to (E147).
+        'src/orchestrator/**': { lines: 90, branches: 80 },
         // Error tracking (E24): what a provider's JSON is read as, and what it is scrubbed of.
         'src/errorTracking/**': { lines: 95, branches: 85 },
         // The Database section: what may run without asking, and what a container's env is read
