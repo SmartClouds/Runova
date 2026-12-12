@@ -303,6 +303,7 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E138](epics/138-boards-server.md) | Boards: the server side | Standalone (Boards) | E48, E51 |
 | [E139](epics/139-boards-card-details.md) | Boards: what a card holds | Standalone (Boards) | E138, E82 |
 | [E140](epics/140-boards-automation.md) | Boards: automation, templates, import, export and the share link | Standalone (Boards) | E139 |
+| [E141](epics/141-boards-website.md) | Boards: the website, with the home, the board and its cards | Standalone (Boards) | E139, E140, E48 |
 | [E147](epics/147-orchestrator-core.md) | Orchestrator: the rules of a team | Standalone (Agents) | E26, E121, E125 |
 | [E148](epics/148-orchestrator-activity-log.md) | Orchestrator: the activity log | Standalone (Agents) | E147 |
 | [E149](epics/149-orchestrator-engine.md) | Orchestrator: running a team | Standalone (Agents) | E147, E148 |

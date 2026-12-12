@@ -13,6 +13,7 @@ import {
   MonitorSmartphone,
   ShieldAlert,
   ShieldCheck,
+  SquareKanban,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -52,6 +53,9 @@ import {
 } from './ui';
 
 /** What each activity entry reads as, in the person's words. */
+const boardIn = (details: Record<string, unknown>): string =>
+  details.name ? `the board ${String(details.name)}` : 'a private board';
+
 export function describeActivity(entry: Activity): string {
   const d = entry.details ?? {};
   switch (entry.action) {
@@ -115,6 +119,21 @@ export function describeActivity(entry: Activity): string {
       return `Changed a role to ${String(d.to ?? '')}`;
     case 'team-left':
       return 'Left a team';
+    // The team hears that a private board is there, never what it is called, so it has no name.
+    case 'board-created':
+      return `Made ${boardIn(d)}`;
+    case 'board-deleted':
+      return `Deleted ${boardIn(d)}`;
+    case 'board-claimed':
+      return `Took over ${boardIn(d)}`;
+    case 'board-visibility-changed':
+      return d.visibility === 'private'
+        ? 'Made a board private'
+        : `Opened ${boardIn(d)} to the whole team`;
+    case 'board-shared':
+      return `Made a public link to ${boardIn(d)}`;
+    case 'board-unshared':
+      return `Turned off the public link to ${boardIn(d)}`;
     default:
       return entry.action;
   }
@@ -141,6 +160,7 @@ function ActivityKindIcon({ action }: { action: string }) {
     return <KeyRound />;
   if (action.startsWith('key') || action.startsWith('sync')) return <Lock />;
   if (action.startsWith('team') || action.startsWith('member')) return <Users />;
+  if (action.startsWith('board')) return <SquareKanban />;
   if (action === 'account-updated' || action === 'email-verified') return <UserRound />;
   return <ActivityIcon />;
 }

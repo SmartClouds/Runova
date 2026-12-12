@@ -566,6 +566,21 @@ describe('describeActivity', () => {
       'something-new',
     );
   });
+
+  it('tells what happened to boards, without the name of a private one', () => {
+    const entry = { id: 1, teamId: 7, ip: null, device: null, at: '2026-12-05T10:00:00.000Z' };
+    const said = (action: string, details: Record<string, unknown>) =>
+      describeActivity({ ...entry, action, details });
+    expect(said('board-created', { name: 'Launch' })).toBe('Made the board Launch');
+    expect(said('board-claimed', { name: null })).toBe('Took over a private board');
+    expect(said('board-visibility-changed', { name: null, visibility: 'private' })).toBe(
+      'Made a board private',
+    );
+    expect(said('board-visibility-changed', { name: 'Launch', visibility: 'team' })).toBe(
+      'Opened the board Launch to the whole team',
+    );
+    expect(said('board-shared', { name: 'Launch' })).toBe('Made a public link to the board Launch');
+  });
 });
 
 describe('ActivityList', () => {

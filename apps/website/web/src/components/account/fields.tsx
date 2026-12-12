@@ -1,5 +1,5 @@
-import { ChevronsUpDown, Eye, EyeOff } from 'lucide-react';
-import { type ComponentProps, useState } from 'react';
+import { ChevronsUpDown, Eye, EyeOff, Upload } from 'lucide-react';
+import { type ComponentProps, type Ref, useState } from 'react';
 import { cn } from '@/lib/utils';
 import '@/components/ui/open-list';
 
@@ -15,6 +15,94 @@ const FIELD = 'app-field flex h-9 w-full min-w-0 rounded-full px-3.5 py-1 text-f
 /** A one-line text field: the app's soft pill. */
 export function AppInput({ className, ...props }: ComponentProps<'input'>) {
   return <input data-slot="input" className={cn(FIELD, className)} {...props} />;
+}
+
+/** A button that opens the browser's file chooser. The same file can be picked twice in a row. */
+export function FilePicker({
+  label,
+  accept,
+  multiple = true,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  accept?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+  onPick: (files: File[]) => void;
+}) {
+  return (
+    <label
+      className={cn(
+        'flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-4 font-medium text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.12] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+        disabled && 'pointer-events-none opacity-50',
+      )}
+    >
+      <Upload className="size-4" aria-hidden="true" />
+      {label}
+      <input
+        type="file"
+        className="sr-only"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = '';
+          if (files.length > 0) onPick(files);
+        }}
+      />
+    </label>
+  );
+}
+
+/**
+ * A board's own search field: white on the board's color instead of the panel's wash, narrow on a
+ * phone until it is used.
+ */
+export function BoardSearchField({
+  value,
+  onChange,
+  field,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  field?: Ref<HTMLInputElement>;
+}) {
+  return (
+    <input
+      ref={field}
+      type="search"
+      aria-label="Find cards on this board"
+      aria-keyshortcuts="/"
+      placeholder="Find cards"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        onChange('');
+        event.currentTarget.blur();
+      }}
+      className={cn(
+        'h-8 rounded-full border-0 bg-white/10 pr-2.5 pl-8 text-sm text-white outline-none transition-[width,background-color] duration-150 placeholder:text-white/60 hover:bg-white/16 focus:bg-white/20 focus-visible:ring-2 focus-visible:ring-ring',
+        value ? 'w-36 sm:w-52' : 'w-8 focus:w-36 sm:w-40 sm:focus:w-52 max-sm:not-focus:pr-0',
+      )}
+    />
+  );
+}
+
+/** A field of several lines, with the box's corners: a pill can not hold more than one. */
+export function AppTextarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(
+        'app-field block min-h-20 w-full min-w-0 resize-y rounded-inner px-3.5 py-2.5 text-foreground text-sm leading-relaxed',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 /** A password field with the app's eye toggle sitting inside the pill's round end. */

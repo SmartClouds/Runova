@@ -17,7 +17,7 @@ public sealed class BoardTemplatesTests
             Assert.Equivalent(template.Board, clean, strict: true);
             Assert.True(template.Board.Lists.Count >= 3, template.Key);
             Assert.Contains(template.Board.Lists, l => l.Cards.Count > 0);
-            Assert.DoesNotContain('—', string.Concat(template.Board.Lists.SelectMany(l => l.Cards).Select(c => c.Title + c.Description)));
+            Assert.DoesNotContain('\u2014', string.Concat(template.Board.Lists.SelectMany(l => l.Cards).Select(c => c.Title + c.Description)));
         }
     }
 

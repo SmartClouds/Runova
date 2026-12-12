@@ -753,6 +753,154 @@
   transition: none;
 }
 
+/* Beside its box, for a rail along the left edge, where the chip under it would leave the window. */
+[data-tooltip][data-tooltip-side="right"]::after {
+  top: 50%;
+  right: auto;
+  left: calc(100% + 0.5rem);
+  translate: 0 -50%;
+}
+
+[data-tooltip][data-tooltip-side="right"]::before {
+  top: calc(50% - 0.3125rem);
+  left: calc(100% + 0.1875rem);
+  width: 0.3125rem;
+  height: 0.625rem;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+/* Dialogs, popovers and toasts arrive with a short fade and a small move (design.md, Motion). */
+@keyframes app-overlay-in {
+  from {
+    opacity: 0;
+    translate: var(--from-x, 0) var(--from-y, 0.5rem);
+  }
+}
+
+.app-dialog[data-state="open"],
+.app-toast {
+  animation: app-overlay-in 200ms var(--ease-enter);
+}
+
+.app-dialog[data-side="right"] {
+  --from-x: 1.5rem;
+  --from-y: 0;
+}
+
+.app-popover[data-state="open"] {
+  --from-y: -0.25rem;
+  animation: app-overlay-in 120ms var(--ease-enter);
+}
+
+/* A board (E141) scrolls sideways, its lists up and down, with thin bars that stay out of the way. */
+.board-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(0 0% 100% / 0.22) transparent;
+}
+
+/* A thousand cards: one that is off the screen is not laid out or drawn until it comes near. */
+.board-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5rem;
+}
+
+/* What people write on cards and in comments, as Markdown. */
+.card-text {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.card-text > * + * {
+  margin-top: 0.625rem;
+}
+
+.card-text :is(h1, h2, h3, h4) {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.card-text h1 {
+  font-size: 1.2rem;
+}
+
+.card-text h2 {
+  font-size: 1.1rem;
+}
+
+.card-text a {
+  color: hsl(var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.card-text a:hover {
+  color: hsl(var(--foreground));
+}
+
+.card-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.card-text ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+
+.card-text li:has(> input) {
+  margin-left: -1.25rem;
+  list-style: none;
+}
+
+.card-text li > input {
+  margin-right: 0.4rem;
+  vertical-align: -0.1em;
+}
+
+.card-text :not(pre) > code {
+  border-radius: calc(var(--radius) - 5px);
+  background-color: hsl(var(--foreground) / 0.08);
+  padding: 0.1em 0.35em;
+  font-size: 0.85em;
+}
+
+.card-text pre {
+  overflow-x: auto;
+  border-radius: var(--radius-inner);
+  background-color: hsl(0 0% 0% / 0.35);
+  padding: 0.75rem 0.875rem;
+  font-size: 0.8rem;
+}
+
+.card-text blockquote {
+  border-left: 3px solid hsl(var(--foreground) / 0.18);
+  padding-left: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.card-text table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.card-text :is(th, td) {
+  border: 1px solid hsl(var(--foreground) / 0.12);
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+}
+
+.card-text img {
+  max-width: 100%;
+  border-radius: var(--radius-inner);
+}
+
+.card-text hr {
+  border-color: hsl(var(--foreground) / 0.12);
+}
+
 /* The quiet light behind the panel, the same green the app's active pill glows with. */
 .app-backdrop {
   background:

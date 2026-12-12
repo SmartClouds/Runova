@@ -371,6 +371,24 @@ desktop app rather than the marketing site:
 Sign-in, sign-up, the email links and the computer approval use `AuthLayout`: one glass card in the
 middle of the same backdrop, with the logo above it.
 
+### Boards
+
+A board (E141) is the one place in the panel with color of its own, and all of it comes from the team:
+
+- **Background.** A board is drawn on its own color, gradient or picture, up to the edge of its box. A
+  picture gets a dark shade over it. Lists are dark glass on top, cards are plain `--card`, so text has
+  the same contrast on every background.
+- **Room.** `AccountLayout` with `wide` folds the sidebar to its icons (their names are tooltips) and
+  gives the page the whole height. The board scrolls sideways, each list on its own, the page never.
+- **Labels.** Ten colors in `shared/boards/palette.ts`, each with an ink that keeps 7:1 on it. A label
+  always shows its name, or has its color's name for a screen reader. Due dates use the severity colors.
+- **Dialogs.** `ui/dialog.tsx` has three places: `center` for a question or a short form, `page` for a
+  card, and `right` for the board's menu, which leaves the board in sight while its look is changed.
+- **Controls on a card** (done, its menu) come out on hover or focus, and always show where nothing
+  hovers. Dragging is never the only way: the menu and Alt with the arrows do the same.
+- **Many cards.** `.board-card` uses `content-visibility`, and a card's menu is made when it is first
+  opened. A board with a thousand cards is the measure.
+
 ## Admin
 
 The staff admin at `/admin` is a tool: Dark, flat surfaces with a 1px border, no shadows except on

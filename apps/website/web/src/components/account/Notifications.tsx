@@ -1,4 +1,4 @@
-import { Bell, ExternalLink, Package, Send, ShieldAlert } from 'lucide-react';
+import { Bell, ExternalLink, Package, Send, ShieldAlert, SquareKanban } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiRequest, type Problem } from '@/lib/account/api';
@@ -43,6 +43,8 @@ interface UserNotification {
   title: string;
   body: string;
   severity: string | null;
+  /** `card-12` for a message about a card on a board. */
+  itemId: string | null;
   createdAt: string;
   readAt: string | null;
 }
@@ -54,6 +56,7 @@ interface NotificationPage {
 
 const SETTINGS = '/accounts/me/dependency-alert-settings';
 const TELEGRAM = '/accounts/me/telegram-links/current';
+const BOARDS = '/accounts/me/board-preferences';
 const MESSAGES = '/notifications?pageSize=20';
 
 const THRESHOLDS: { value: AlertSettings['securityMinSeverity']; label: string }[] = [
@@ -81,10 +84,11 @@ export default function Notifications() {
     <>
       <PageHeader
         title="Notifications"
-        description="Runova checks the packages of your projects once a day and tells you about security issues, deprecations and new releases."
+        description="Runova checks the packages of your projects once a day, and tells you what your team does on its boards."
       />
       <div className="space-y-5">
         <SettingsCard />
+        <BoardEmailsCard />
         <TelegramCard />
         <MessagesCard />
       </div>
@@ -219,6 +223,63 @@ function SettingsCard() {
   );
 }
 
+type BoardEmails = 'off' | 'hourly' | 'instant';
+
+/** How soon an email follows a message about a card (E139). */
+function BoardEmailsCard() {
+  const { value, problem, reload, setValue } = useLoad<{ emails: BoardEmails }>(BOARDS);
+  const [saveProblem, setSaveProblem] = useState<Problem | null>(null);
+  const id = useId();
+  async function save(emails: BoardEmails) {
+    setSaveProblem(null);
+    setValue({ emails });
+    const response = await apiRequest<{ emails: BoardEmails }>(BOARDS, {
+      method: 'PUT',
+      body: { emails },
+    });
+    if (response.ok) return;
+    setSaveProblem(response.problem);
+    await reload();
+  }
+  return (
+    <Card>
+      <CardHeader
+        icon={<SquareKanban />}
+        title="Boards"
+        description="You get a message when someone mentions you, puts you on a card or comments on one you watch, and when a card of yours is due."
+      />
+      {problem ? (
+        <LoadFailure problem={problem} retry={reload} />
+      ) : !value ? (
+        <Shimmer />
+      ) : (
+        <div className="space-y-3 border-foreground/[0.07] border-t p-4 sm:p-5">
+          {saveProblem && (
+            <Notice tone="danger" title="That was not saved">
+              <p>{saveProblem.detail || saveProblem.title}</p>
+            </Notice>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor={id} className="text-sm">
+              Email me what I have not read
+            </label>
+            <AppSelect
+              id={id}
+              size="sm"
+              value={value.emails}
+              onChange={(event) => void save(event.target.value as BoardEmails)}
+            >
+              <option value="hourly">Once an hour, together</option>
+              <option value="instant">Right away</option>
+              <option value="off">Never</option>
+            </AppSelect>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function TelegramCard() {
   const { value, problem, reload } = useLoad<TelegramLink>(TELEGRAM);
   const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -306,6 +367,10 @@ function TelegramCard() {
   );
 }
 
+/** The card a message is about, if it is about one. */
+const cardOf = (item: UserNotification): string | undefined =>
+  /^card-(\d+)$/.exec(item.itemId ?? '')?.[1];
+
 function MessagesCard() {
   const { value, problem, reload } = useLoad<NotificationPage>(MESSAGES);
 
@@ -319,7 +384,7 @@ function MessagesCard() {
       <CardHeader
         icon={<Bell />}
         title="Messages"
-        description="What the daily checks found, newest first. The desktop app shows the same ones."
+        description="What the daily checks found and what happened on your boards, newest first. The desktop app shows the same ones."
         actions={
           value && value.unread > 0 ? (
             <Button size="sm" variant="outline" onClick={() => void markAll()}>
@@ -334,7 +399,7 @@ function MessagesCard() {
         <Shimmer lines={3} />
       ) : value.items.length === 0 ? (
         <EmptyState icon={<Bell />} title="No messages yet">
-          Sign in to the desktop app and open your projects. The first check runs within the hour.
+          Sign in to the desktop app and open your projects, or start a board with your team.
         </EmptyState>
       ) : (
         <Rows>
@@ -349,7 +414,18 @@ function MessagesCard() {
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium text-sm">{item.title}</p>
+                  <p className="font-medium text-sm">
+                    {cardOf(item) ? (
+                      <a
+                        href={`/account/boards?card=${cardOf(item)}`}
+                        className="transition-colors hover:text-primary"
+                      >
+                        {item.title}
+                      </a>
+                    ) : (
+                      item.title
+                    )}
+                  </p>
                   {item.severity && (
                     <Pill
                       tone={

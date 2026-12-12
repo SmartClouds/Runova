@@ -48,6 +48,7 @@ function routes(overrides: Parameters<typeof fakeFetch>[0] = {}) {
     }),
     'GET /api/v1/accounts/me/telegram-links/current': json(NOT_LINKED),
     'GET /api/v1/notifications?pageSize=20': page([NOTIFICATION]),
+    'GET /api/v1/accounts/me/board-preferences': json({ emails: 'hourly' }),
     ...overrides,
   });
 }
@@ -241,5 +242,42 @@ describe('Notifications', () => {
 
     expect(await screen.findByText(/changed since you read it/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Patch updates' })).not.toBeChecked();
+  });
+
+  it('says how soon board messages are mailed, and goes back when that is refused', async () => {
+    const api = routes({
+      'PUT /api/v1/accounts/me/board-preferences': [
+        json({ emails: 'instant' }),
+        problem(500, 'server-error', { detail: 'Not now.' }),
+      ],
+      'GET /api/v1/accounts/me/board-preferences': [
+        json({ emails: 'hourly' }),
+        json({ emails: 'instant' }),
+      ],
+    });
+    render(<Notifications />);
+    const emails = await screen.findByLabelText('Email me what I have not read');
+    expect(emails).toHaveValue('hourly');
+    await userEvent.selectOptions(emails, 'instant');
+    const put = 'PUT /api/v1/accounts/me/board-preferences';
+    await waitFor(() => expect(api.calls(put)[0]?.json()).toEqual({ emails: 'instant' }));
+    await userEvent.selectOptions(emails, 'off');
+    expect(await screen.findByText('Not now.')).toBeVisible();
+    await waitFor(() => expect(emails).toHaveValue('instant'));
+  });
+
+  it('links a message about a card to that card', async () => {
+    routes({
+      'GET /api/v1/notifications?pageSize=20': page([
+        { ...NOTIFICATION, id: 12, title: 'Kai mentioned you in "Brief"', itemId: 'card-44' },
+        NOTIFICATION,
+      ]),
+    });
+    render(<Notifications />);
+    expect(await screen.findByRole('link', { name: /Kai mentioned you/ })).toHaveAttribute(
+      'href',
+      '/account/boards?card=44',
+    );
+    expect(screen.queryByRole('link', { name: NOTIFICATION.title })).toBeNull();
   });
 });

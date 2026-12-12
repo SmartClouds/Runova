@@ -6,6 +6,7 @@ import {
   Mail,
   Plus,
   ShieldCheck,
+  SquareKanban,
   Trash2,
   UserPlus,
   Users,
@@ -470,15 +471,22 @@ export function TeamDetail({ teamId, meId }: { teamId: number; meId: number }) {
         title={t.name}
         description={`You are ${ROLE_LABELS[t.role]}. ${ROLE_HINTS[t.role]}.`}
         actions={
-          t.role === 'owner' ? (
-            <Button variant="ghost" onClick={() => setPending({ kind: 'delete' })}>
-              <Trash2 /> Delete team
+          <>
+            <Button asChild variant="outline">
+              <a href="/account/boards">
+                <SquareKanban aria-hidden /> Boards
+              </a>
             </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => setPending({ kind: 'leave' })}>
-              Leave team
-            </Button>
-          )
+            {t.role === 'owner' ? (
+              <Button variant="ghost" onClick={() => setPending({ kind: 'delete' })}>
+                <Trash2 /> Delete team
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={() => setPending({ kind: 'leave' })}>
+                Leave team
+              </Button>
+            )}
+          </>
         }
       />
       {notice && (

@@ -1,0 +1,16 @@
+---
+import BoardPage from '../../../components/account/boards/BoardPage';
+import IslandLoading from '../../../components/IslandLoading.astro';
+import AccountLayout from '../../../layouts/AccountLayout.astro';
+
+export const prerender = false;
+const boardId = Number(Astro.params.id);
+if (!Number.isSafeInteger(boardId) || boardId < 1) return Astro.redirect('/account/boards');
+const meId = Astro.locals.account?.id ?? 0;
+---
+
+<AccountLayout title="Board" wide>
+  <BoardPage client:only="react" boardId={boardId} meId={meId}>
+    <IslandLoading slot="fallback" class="h-full" />
+  </BoardPage>
+</AccountLayout>
