@@ -5,7 +5,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="Hosting">
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup Label="Data and identity">
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
@@ -14,8 +14,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup Label="Contracts">
-    <PackageVersion Include="Tapper.Attributes" Version="1.15.1" />
-    <PackageVersion Include="TypedSignalR.Client.TypeScript.Attributes" Version="1.18.0" />
+    <PackageVersion Include="Tapper.Attributes" Version="1.15.2" />
+    <PackageVersion Include="TypedSignalR.Client.TypeScript.Attributes" Version="1.18.1" />
   </ItemGroup>
   <ItemGroup Label="Mapping">
     <!-- A source generator: mappers are plain code at build time, no reflection at run time. -->
@@ -43,7 +43,7 @@
     <PackageVersion Include="FluentFTP" Version="55.1.0" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <!-- A Telegram user account over MTProto (Wiz0u, MIT), for backups sent in parts. -->
-    <PackageVersion Include="WTelegramClient" Version="4.4.12" />
+    <PackageVersion Include="WTelegramClient" Version="4.4.13" />
   </ItemGroup>
   <ItemGroup Label="Error reporting">
     <!-- Error reporting (E29): the core sends its warnings and errors to a Sentry project as OpenTelemetry
@@ -55,18 +55,18 @@
     <!-- Website traffic (E109): DB-IP Lite's country file (an .mmdb) is read with MaxMind's reader
          (Apache 2.0), and visitors are counted by XxHash64 of a salted address and user agent. -->
     <PackageVersion Include="MaxMind.Db" Version="5.3.0" />
-    <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
+    <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup Label="DevHost">
     <!-- Reads compose files for the DevHost's simulated docker compose. Never in the release. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
   <ItemGroup Label="Tests">
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <!-- Writes the TRX results file dotnet test asks for, at the platform version xunit.v3 brings. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

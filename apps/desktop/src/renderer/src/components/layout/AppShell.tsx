@@ -258,10 +258,14 @@ export function AppShell(): React.JSX.Element {
     return () => clearTimeout(timer);
   }, [booted, showLoading]);
 
+  // Every route change starts the page at the top. The Workspace hides the page scroller, and
+  // asking a hidden element to scroll does nothing except lay out the whole window on the spot,
+  // which every project switch then paid for. Leaving the Workspace is a route change too, so
+  // the page shown next still starts at the top.
   // biome-ignore lint/correctness/useExhaustiveDependencies: every route change starts the page at the top
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [location.pathname]);
+    if (!onWorkspace) scrollRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname, onWorkspace]);
 
   // Deep links from outside the window: clicking the desktop pet after it
   // announced a failed pipeline lands on that run in Pipelines. A click that

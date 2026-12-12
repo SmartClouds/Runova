@@ -86,9 +86,9 @@
       },
       "Microsoft.Extensions.Hosting.Systemd": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "M2ATbzdK7XXvuBgujATiddoMtk3INTAQGV+q8UpNuBerwJ/Uz0INIWOnCrSkyHJZRtrh7QfPxqUu7P9q0G7x9Q=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "8zbsMIXmXPjXoVNx0BcFt1nq12wR+RyZepvQa5V8iYAl49ZbPSgQMZ4MR5koyXEXTPg0LQpI23ZueI//afrNrw=="
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
@@ -131,31 +131,31 @@
       },
       "System.IO.Hashing": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "ES2UAKbqf2VlwjGDGDj3kosrDEJ9BtEQ45MBmNKZ72wXgGsyyuv+FDORkunOYfWgf14PVbSFzLwaOeBgyXZwTg=="
       },
       "Tapper.Attributes": {
         "type": "Direct",
-        "requested": "[1.15.1, )",
-        "resolved": "1.15.1",
-        "contentHash": "pOSEmeyxbmMGkb0q8h3In4rQKtiarjiFiSXLD3CxXtWq521tFEaNm6gMbWZLgZCp12PlzPogHcmX1PNdf/Ypgg=="
+        "requested": "[1.15.2, )",
+        "resolved": "1.15.2",
+        "contentHash": "lurCrF0Of1uHhFzb9KLTaMxhElzS1VBh4BX1sZCahP2+RFJo1rQAVoIVbePDH+7Byru3UOKNtWxGGpKljADaEw=="
       },
       "TypedSignalR.Client.TypeScript.Attributes": {
         "type": "Direct",
-        "requested": "[1.18.0, )",
-        "resolved": "1.18.0",
-        "contentHash": "DrwXJkLoQ3cdudKgnlaassnPswG4fJZjHHLilq1ZV0bDIlTRW5cxxkB8760dtGWMs7Iev0k9yEXXhvMOkc0qPg==",
+        "requested": "[1.18.1, )",
+        "resolved": "1.18.1",
+        "contentHash": "UmrSIUqeMRrsgv8cnsuZJ34dZjg9WKH2nu3Da3Fg+VRZBqi4gBjwus0hnqbEE5CsIGZo4Aeik9wZoqOu1mqvjQ==",
         "dependencies": {
-          "Tapper.Attributes": "1.15.1",
+          "Tapper.Attributes": "1.15.2",
           "TypedSignalR.Client.Attributes": "1.1.0"
         }
       },
       "WTelegramClient": {
         "type": "Direct",
-        "requested": "[4.4.12, )",
-        "resolved": "4.4.12",
-        "contentHash": "oyix/JCi7YQb0i2SHjpOhPdR/viPjzpAWi0jcTxdzXrWPY2yRPOvYUaXUvh1miLb5wEfhFMUr64zENJEuIbFnw=="
+        "requested": "[4.4.13, )",
+        "resolved": "4.4.13",
+        "contentHash": "oWBceV/YQdXjT52kbFk1I71kcD47dsXxyGJMMEzuAl5UgfT3DSYwBLv4MLoQWAAqLC7Ed4YsVJXp2Pw2tNL+MA=="
       },
       "BouncyCastle.Cryptography": {
         "type": "Transitive",

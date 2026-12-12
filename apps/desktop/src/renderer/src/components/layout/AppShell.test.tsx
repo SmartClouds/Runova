@@ -194,6 +194,36 @@ describe('AppShell SFTP conflicts', () => {
   });
 });
 
+/**
+ * Asking a hidden element to scroll does nothing, but the browser still has to lay out the whole
+ * window to find that out. In the Workspace the page scroller is hidden, and that layout landed on
+ * every project switch.
+ */
+describe('AppShell page scroll', () => {
+  it('starts every page at the top and leaves the hidden page alone in the Workspace', async () => {
+    const scrollTo = vi.spyOn(Element.prototype, 'scrollTo').mockReturnValue(undefined);
+    try {
+      const { bridge } = await renderShell('left');
+      scrollTo.mockClear();
+
+      act(() => bridge.$emit('app.onNavigate', '/workspace/a'));
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Terminal' })).toHaveAttribute(
+          'data-placement',
+          'workspace',
+        ),
+      );
+      act(() => bridge.$emit('app.onNavigate', '/workspace/b'));
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      act(() => bridge.$emit('app.onNavigate', '/pipelines'));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 }));
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+});
+
 describe('AppShell terminal drawer', () => {
   const drawer = (): HTMLElement => screen.getByRole('region', { name: 'Terminal' });
 

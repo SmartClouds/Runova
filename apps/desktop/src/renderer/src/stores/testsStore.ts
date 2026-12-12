@@ -209,18 +209,42 @@ let subscribed = false;
 
 /** How long events are held before they reach the store; a large run sends them by the hundred. */
 const EVENT_FLUSH_MS = 150;
+/** How long a window that never goes idle can keep a batch waiting after that. */
+const EVENT_IDLE_WAIT_MS = 1_000;
 let queued: TestRunEvent[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushIdle: number | null = null;
 
 function flushEvents(): void {
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  if (flushIdle !== null) {
+    cancelIdleCallback(flushIdle);
+    flushIdle = null;
+  }
   if (queued.length === 0) return;
   const batch = queued;
   queued = [];
   useTestsStore.getState().applyEvents(batch);
+}
+
+/**
+ * A batch redraws the Tests panel at once, and React drops the transition it is drawing in the
+ * background to do it: the next rows of the list, or the page just navigated to. On a slow machine
+ * a batch every 150 ms meant that work never got finished. It started over for five seconds, and
+ * then React did all of it in one go and held the window up. So a batch waits for the window to
+ * run out of things to draw first.
+ */
+function flushWhenIdle(): void {
+  flushTimer = null;
+  // jsdom has no idle callbacks.
+  if (typeof requestIdleCallback !== 'function') {
+    flushEvents();
+    return;
+  }
+  flushIdle = requestIdleCallback(flushEvents, { timeout: EVENT_IDLE_WAIT_MS });
 }
 
 function queueEvent(event: TestRunEvent): void {
@@ -230,7 +254,7 @@ function queueEvent(event: TestRunEvent): void {
     flushEvents();
     return;
   }
-  if (!flushTimer) flushTimer = setTimeout(flushEvents, EVENT_FLUSH_MS);
+  if (!flushTimer && flushIdle === null) flushTimer = setTimeout(flushWhenIdle, EVENT_FLUSH_MS);
 }
 
 /** Starts listening for run events once for the whole window. */

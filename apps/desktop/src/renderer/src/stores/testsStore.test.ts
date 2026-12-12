@@ -1,5 +1,5 @@
 import type { TestResult, TestRunEvent, TestRunSummary } from '@runova/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyRunEvent,
   coalesceEvents,
@@ -400,5 +400,100 @@ describe('coalesceEvents', () => {
     expect(Object.values(useTestsStore.getState().runs.p1.results)).toHaveLength(3_000);
     // Copying every result and trimming the output once per event took about 6 seconds here.
     expect(elapsed, 'time spent applying the events (ms)').toBeLessThan(750);
+  });
+});
+
+/**
+ * Every batch the store takes redraws the Tests panel at once, and React drops whatever it was
+ * drawing in the background to do it: the next rows of the list, or the page just navigated to. A
+ * batch every 150 ms meant that work started over each time on a slow machine, until React gave up
+ * on slices after five seconds and did all of it in one go, with the window stuck for half a second.
+ */
+describe('the live event feed', () => {
+  let emit: (event: TestRunEvent) => void;
+  let idle: { run: () => void; timeout: number | undefined }[];
+  const output = (): string => feed.useTestsStore.getState().runs.p1?.output ?? '(nothing applied)';
+  let feed: typeof import('./testsStore');
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    idle = [];
+    vi.stubGlobal('requestIdleCallback', (run: () => void, options?: { timeout?: number }) => {
+      idle.push({ run, timeout: options?.timeout });
+      return idle.length;
+    });
+    vi.stubGlobal('cancelIdleCallback', (id: number) => {
+      idle[id - 1].run = () => undefined;
+    });
+    vi.stubGlobal('runova', {
+      tests: {
+        onRunEvent: (callback: typeof emit) => {
+          emit = callback;
+        },
+      },
+    });
+    // The store subscribes once per window, so each test gets a window's worth of its own.
+    vi.resetModules();
+    feed = await import('./testsStore');
+    feed.ensureTestRunSubscription();
+    emit({ type: 'started', runId: 'r1', projectId: 'p1', summary: summary(), queued: [] });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('waits for the window to finish what it is drawing before it takes a batch', () => {
+    emit({ type: 'output', runId: 'r1', projectId: 'p1', text: 'one ' });
+    vi.advanceTimersByTime(150);
+    expect(output()).toBe('');
+
+    // More can come in while it waits, and goes along with the same batch.
+    emit({ type: 'output', runId: 'r1', projectId: 'p1', text: 'two' });
+    vi.advanceTimersByTime(150);
+    expect(idle).toHaveLength(1);
+    // A window that never goes idle still gets its results.
+    expect(idle[0].timeout).toBe(1_000);
+
+    idle[0].run();
+    expect(output()).toBe('one two');
+
+    emit({ type: 'output', runId: 'r1', projectId: 'p1', text: ' three' });
+    vi.advanceTimersByTime(150);
+    expect(idle).toHaveLength(2);
+    idle[1].run();
+    expect(output()).toBe('one two three');
+  });
+
+  it('takes the end of a run at once, with everything still waiting', () => {
+    emit({ type: 'output', runId: 'r1', projectId: 'p1', text: 'one' });
+    vi.advanceTimersByTime(150);
+    expect(idle).toHaveLength(1);
+
+    emit({
+      type: 'done',
+      runId: 'r1',
+      projectId: 'p1',
+      summary: summary({ running: false, finishedAt: 2 }),
+    });
+    expect(output()).toBe('one');
+    expect(feed.useTestsStore.getState().runs.p1.summary?.running).toBe(false);
+
+    // The wait that was left over is called off, and the next run's batches start afresh.
+    emit({
+      type: 'started',
+      runId: 'r2',
+      projectId: 'p1',
+      summary: summary({ runId: 'r2' }),
+      queued: [],
+    });
+    emit({ type: 'output', runId: 'r2', projectId: 'p1', text: 'next' });
+    idle[0].run();
+    expect(output()).toBe('');
+    vi.advanceTimersByTime(150);
+    expect(idle).toHaveLength(2);
+    idle[1].run();
+    expect(output()).toBe('next');
   });
 });

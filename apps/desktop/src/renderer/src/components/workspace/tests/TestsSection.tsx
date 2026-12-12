@@ -6,6 +6,7 @@ import {
   formatTestIssue,
   type Project,
   TEST_FRAMEWORKS,
+  type TestDiscovery,
   type TestNode,
   type TestResult,
   type TestRunError,
@@ -70,6 +71,19 @@ const EMPTY_RUN: ProjectTestRun = { summary: null, results: {}, output: '' };
 
 /** Past this many tests, files start folded so the list stays scannable. */
 const FOLD_FILES_OVER = 300;
+
+/** What starts folded: every file of a big suite, and nothing in a small one. */
+function foldedAtFirst(discovery: TestDiscovery | undefined): Set<string> {
+  let tests = 0;
+  const files: string[] = [];
+  const count = (node: TestNode): void => {
+    if (node.kind === 'test') tests += 1;
+    if (node.kind === 'file') files.push(node.id);
+    node.children.forEach(count);
+  };
+  discovery?.tree.forEach(count);
+  return new Set(tests > FOLD_FILES_OVER ? files : []);
+}
 
 /** Rows drawn the moment the panel shows. The rest follow in batches React can interrupt. */
 const FIRST_ROWS = 80;
@@ -434,6 +448,13 @@ interface RowActions {
 }
 
 /**
+ * Rows out of sight are in the list but cost the browser no styles, layout or paint until they are
+ * scrolled to. Without it, the frame after a big suite opened worked all of that out for every
+ * row at once. The size is a plain row's height, then whatever the row last measured.
+ */
+const ROW_BOX = '[contain-intrinsic-block-size:auto_24px] [content-visibility:auto]';
+
+/**
  * One line of the tree. Results arrive in batches several times a second during a run, and a big
  * suite has thousands of rows, so a row only redraws when its own node, status or result changed.
  */
@@ -462,7 +483,7 @@ const TestRow = memo(function TestRow({
   const duration = node.kind === 'test' ? formatDuration(own?.durationMs) : null;
   const indent = 8 + depth * 12;
   return (
-    <div>
+    <div className={ROW_BOX}>
       <div
         role="treeitem"
         aria-level={depth + 1}
@@ -563,7 +584,15 @@ export function TestsSection({ project }: { project: Project }): React.JSX.Eleme
   const hydrate = useTestsStore((s) => s.hydrate);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const [treeCollapsed, setTreeCollapsed] = useState<Set<string>>(new Set());
+  // Big suites start with files folded; the choice is made once per discovery. It is made while
+  // rendering, not in an effect: an effect drew a screenful of unfolded rows first and then the
+  // whole panel again, on every switch back to the project.
+  const [treeCollapsed, setTreeCollapsed] = useState(() => foldedAtFirst(discovery.data));
+  const [foldedFor, setFoldedFor] = useState(discovery.data);
+  if (discovery.data && foldedFor !== discovery.data) {
+    setFoldedFor(discovery.data);
+    setTreeCollapsed(foldedAtFirst(discovery.data));
+  }
   // A filter or a search opens everything so its matches show, even in a big suite whose files
   // start folded. Folding there is its own choice and starts over when the filter or search changes.
   const [narrowedCollapsed, setNarrowedCollapsed] = useState<Set<string>>(new Set());
@@ -625,20 +654,6 @@ export function TestsSection({ project }: { project: Project }): React.JSX.Eleme
     }),
     [],
   );
-
-  // Big suites start with files folded; the choice is made once per discovery.
-  useEffect(() => {
-    if (!discovery.data) return;
-    let tests = 0;
-    const files: string[] = [];
-    const count = (node: TestNode): void => {
-      if (node.kind === 'test') tests += 1;
-      if (node.kind === 'file') files.push(node.id);
-      node.children.forEach(count);
-    };
-    discovery.data.tree.forEach(count);
-    setTreeCollapsed(tests > FOLD_FILES_OVER ? new Set(files) : new Set());
-  }, [discovery.data]);
 
   if (discovery.isPending) {
     return (

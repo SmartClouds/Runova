@@ -11,6 +11,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { queryKeys } from '@/lib/queryKeys';
 import { useTestsStore } from '@/stores/testsStore';
 
 /**
@@ -175,5 +176,40 @@ describe('TestsSection while a run reports in', () => {
 
     expect(screen.getByLabelText('Elapsed time')).toBeInTheDocument();
     expect(drawn.rows).toBe(0);
+  });
+});
+
+describe('TestsSection opening on a big suite', () => {
+  // Over the folding limit, and few enough files for one screenful of rows.
+  const BIG_FILES = 60;
+  const bigSources: Record<string, string> = {};
+  for (let f = 0; f < BIG_FILES; f += 1) {
+    const tests = Array.from({ length: 6 }, (_, t) => `  it('t${t}', () => {});`);
+    bigSources[`src/f${f}.test.ts`] = `describe('suite', () => {\n${tests.join('\n')}\n});\n`;
+  }
+
+  it('draws the files folded from the start, not unfolded first', async () => {
+    // Switching back to a project: its tests are already in the cache when the panel mounts.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData<TestDiscovery>(queryKeys.testsDiscovery('p1'), {
+      projects: [vitest],
+      tree: buildTestTree([vitest], bigSources),
+      truncated: false,
+    });
+    await act(async () => {
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <TooltipProvider>
+              <TestsSection project={project} />
+            </TooltipProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+
+    expect(screen.getAllByRole('treeitem')).toHaveLength(1 + BIG_FILES);
+    // One draw per file. Unfolding first drew a screenful of suites and tests and threw it away.
+    expect(drawn.rows).toBe(BIG_FILES);
   });
 });
