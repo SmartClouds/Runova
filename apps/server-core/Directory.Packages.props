@@ -23,7 +23,7 @@
   </ItemGroup>
   <ItemGroup Label="Docker">
     <!-- The Testcontainers fork of Docker.DotNet (Engine API 29), over the Unix socket. -->
-    <PackageVersion Include="Docker.DotNet.Enhanced" Version="4.4.1" />
+    <PackageVersion Include="Docker.DotNet.Enhanced" Version="4.6.0" />
   </ItemGroup>
   <ItemGroup Label="Backups">
     <!-- Server backups (E28): Hangfire runs the schedules and uploads, stored in its own SQLite file. -->

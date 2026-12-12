@@ -10,15 +10,15 @@
       },
       "Docker.DotNet.Enhanced": {
         "type": "Direct",
-        "requested": "[4.4.1, )",
-        "resolved": "4.4.1",
-        "contentHash": "r3wWp5JQguMX+AaOdsnDIlKuOrk/DPFU9SZafbpCtpbTN3QFjZXnJqf6nFLMA9Q28JISEjluFEn9917FS3+47g==",
+        "requested": "[4.6.0, )",
+        "resolved": "4.6.0",
+        "contentHash": "p5mvvg3jZQmCqgp4XSvPzn4oQLWgClNQx33Mbqlw6pyXdi7+CffuuklvYgWYF1LM65xY7W0alCj7SfXExWY8PQ==",
         "dependencies": {
-          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.4.1",
-          "Docker.DotNet.Enhanced.LegacyHttp": "4.4.1",
-          "Docker.DotNet.Enhanced.NPipe": "4.4.1",
-          "Docker.DotNet.Enhanced.NativeHttp": "4.4.1",
-          "Docker.DotNet.Enhanced.Unix": "4.4.1"
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.6.0",
+          "Docker.DotNet.Enhanced.LegacyHttp": "4.6.0",
+          "Docker.DotNet.Enhanced.NPipe": "4.6.0",
+          "Docker.DotNet.Enhanced.NativeHttp": "4.6.0",
+          "Docker.DotNet.Enhanced.Unix": "4.6.0"
         }
       },
       "FluentFTP": {
@@ -164,39 +164,39 @@
       },
       "Docker.DotNet.Enhanced.Handler.Abstractions": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "wVhX+ccGT+vOF72v9VXy30BQaYC49Fq1y14Fu0K5uJQWyBbn7Nck1FyrN8DMIvCPaXcD32aYwPpfymZ+w573Ww=="
+        "resolved": "4.6.0",
+        "contentHash": "YP0IHGAG5YSxhXIenKhBY+I7kXTbKRJ2EWj3egQ137JBMprsUnwDxVt+S9FcLY+5SD4P1bkI8LlqD4kwPg2kRQ=="
       },
       "Docker.DotNet.Enhanced.LegacyHttp": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "ZvMFtyIVTrasPdG+s2ebx4S74nQsEIVTnZChD7KVSOVjMYAFwQIhdHyf8ircewVTjMZeTPNdpoXiVnyYd/mMwA==",
+        "resolved": "4.6.0",
+        "contentHash": "RTEeRDtaOzEOTLAcRXenmQPO4ozszhXnC/xWZ+ya5zvxXKOxrMZi2H8rUJVXKekBze+NZtAyqdDZN+CF69YFng==",
         "dependencies": {
-          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.4.1"
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.6.0"
         }
       },
       "Docker.DotNet.Enhanced.NativeHttp": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "iBTy4BWQ/FnNEe12DZxGxfR7DUqekIrHrYaCRj5ywraHAxfr8N3pnhdCCbgaMaGhFFnXlB8rkOxll9urpIMF7w==",
+        "resolved": "4.6.0",
+        "contentHash": "WULELw34VnxTPDif2e96hLpm3hc3cpSAfqgeH/AqRv66rWOSxeGAkQub4y0WHZJrPU8xgm+aoqygJ4PQvi4mUA==",
         "dependencies": {
-          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.4.1"
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.6.0"
         }
       },
       "Docker.DotNet.Enhanced.NPipe": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "zdYSZg8LurOHlfHmunSpVI3mHAbFIQbi3vI5jYXa1CfOg/USY7rRPWK4C6bsocL3mkM3lQykgid7dXVaFUUttA==",
+        "resolved": "4.6.0",
+        "contentHash": "6Skdic59P3o9r3Sa9Kpx7oy/VRLRSkCJ11a+293kKHbM2aFlSRHZnezpYN7n/cG9vXk8rxZwZP1ogHBu7IOlrw==",
         "dependencies": {
-          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.4.1"
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.6.0"
         }
       },
       "Docker.DotNet.Enhanced.Unix": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "W8R/EdVoomE7NHWnLK6cXo3WoqFwtuJclBleHZaHu6sOzyV6kVMmdd4xQWwNtBV+BEsHUQ0MMYOZ96bj2fa9Ew==",
+        "resolved": "4.6.0",
+        "contentHash": "CRHdgj1oVhqbOAQAAqxOJQt0rNg7PNcBs1q19vPDLaeobCuaFujP6TP5J7lhTWK1hzJQpcqxqd/AAex4TUavcw==",
         "dependencies": {
-          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.4.1"
+          "Docker.DotNet.Enhanced.Handler.Abstractions": "4.6.0"
         }
       },
       "Hangfire.NetCore": {
