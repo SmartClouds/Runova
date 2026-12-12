@@ -238,8 +238,8 @@ internal sealed class NginxHarness : IAsyncDisposable
             ],
             cancellationToken);
 
-        // Every release reads the blocked addresses (E110) from here, as the core's setup leaves it.
-        await CopyAsync("/etc/nginx", [("runova/blocked.conf", Traffic.BlockList.Render([]))], cancellationToken);
+        // Every release includes the list files outside it (E110, T039), so the core's own setup code makes them.
+        await NginxApplier.EnsureListFilesAsync(new DockerNginxMachine(Nginx), Layout, cancellationToken);
 
         var ipv6 = await ShellAsync("grep -q '^00000000000000000000000000000001 ' /proc/net/if_inet6", cancellationToken);
         Layout = Layout with { ListenIPv6 = ipv6.Succeeded };
