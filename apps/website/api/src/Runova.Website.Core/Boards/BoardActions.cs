@@ -6,6 +6,7 @@ public static class BoardItemKinds
     public const string List = "list";
     public const string Card = "card";
     public const string Label = "label";
+    public const string Field = "field";
 }
 
 /// <summary>What a board activity entry records. The contract lists them.</summary>
@@ -42,4 +43,19 @@ public static class BoardActions
     public const string CardUnassigned = "card-unassigned";
     public const string CardLabelled = "card-labelled";
     public const string CardUnlabelled = "card-unlabelled";
+    public const string CardRepeated = "card-repeated";
+    public const string ChecklistAdded = "checklist-added";
+    public const string ChecklistRemoved = "checklist-removed";
+    public const string ItemCompleted = "item-completed";
+    public const string ItemReopened = "item-reopened";
+    public const string CommentAdded = "comment-added";
+    public const string CommentDeleted = "comment-deleted";
+    public const string FileAdded = "file-added";
+    public const string LinkAdded = "link-added";
+    public const string AttachmentRemoved = "attachment-removed";
+    public const string FieldCreated = "field-created";
+    public const string FieldDeleted = "field-deleted";
+    public const string FieldSet = "field-set";
+    public const string CardRelated = "card-related";
+    public const string CardUnrelated = "card-unrelated";
 }

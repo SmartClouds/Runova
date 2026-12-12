@@ -131,7 +131,7 @@ internal static class BoardMembers
     }
 
     /// <summary>
-    /// Takes people off every card of a board and marks those cards changed. The board's row must be
+    /// Takes people off every card and checklist item of a board and marks those cards changed. The board's row must be
     /// locked and have its new revision.
     /// </summary>
     private static async Task UnassignAsync(AppDbContext db, Board board, List<long> userIds)
@@ -142,11 +142,19 @@ internal static class BoardMembers
         }
 
         await db.Cards
-            .Where(c => c.BoardId == board.Id && db.CardMembers.Any(m => m.CardId == c.Id && userIds.Contains(m.UserId)))
+            .Where(c => c.BoardId == board.Id
+                && (db.CardMembers.Any(m => m.CardId == c.Id && userIds.Contains(m.UserId))
+                    || db.ChecklistItems.Any(i => i.CardId == c.Id && i.AssigneeId != null && userIds.Contains(i.AssigneeId.Value))))
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.Revision, board.Revision));
         await db.CardMembers
             .Where(m => userIds.Contains(m.UserId) && db.Cards.Any(c => c.Id == m.CardId && c.BoardId == board.Id))
             .ExecuteDeleteAsync();
+        await db.CardWatchers
+            .Where(w => userIds.Contains(w.UserId) && db.Cards.Any(c => c.Id == w.CardId && c.BoardId == board.Id))
+            .ExecuteDeleteAsync();
+        await db.ChecklistItems
+            .Where(i => i.AssigneeId != null && userIds.Contains(i.AssigneeId.Value) && db.Cards.Any(c => c.Id == i.CardId && c.BoardId == board.Id))
+            .ExecuteUpdateAsync(i => i.SetProperty(x => x.AssigneeId, (long?)null));
     }
 
     /// <summary>

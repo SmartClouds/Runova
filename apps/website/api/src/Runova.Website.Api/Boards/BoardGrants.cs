@@ -23,6 +23,11 @@ internal sealed class BoardGrants(AppDbContext db)
             ? grant
             : null;
 
+    /// <summary>Whether the card is there and the person can read its board.</summary>
+    public async Task<bool> ReadsCardAsync(long userId, long cardId, CancellationToken cancellationToken = default) =>
+        await db.Cards.Where(c => c.Id == cardId).Select(c => (long?)c.BoardId).SingleOrDefaultAsync(cancellationToken) is { } boardId
+        && await FindAsync(userId, boardId, cancellationToken) is { Level: >= BoardLevel.Read };
+
     /// <summary>Every board the person can see, the private ones a team Owner only knows by name too.</summary>
     public async Task<IReadOnlyList<BoardGrant>> ListAsync(long userId, bool closed, CancellationToken cancellationToken = default) =>
         [.. (await Grants(userId).Where(g => g.Board.ClosedAt != null == closed).ToListAsync(cancellationToken))

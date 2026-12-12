@@ -1,1 +1,3 @@
 test-reports/
+# Files put on boards while running the API here without Website__BoardFilesPath.
+src/Runova.Website.Api/board-files/

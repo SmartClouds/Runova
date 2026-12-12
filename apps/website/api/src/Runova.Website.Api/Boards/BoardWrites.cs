@@ -28,6 +28,11 @@ internal static class BoardProblems
 
     public static ProblemHttpResult NoLabel() => ApiProblems.Of(ProblemTypes.NotFound, "There is no such label for this account.");
 
+    public static ProblemHttpResult No(string what) => ApiProblems.Of(ProblemTypes.NotFound, $"There is no such {what} for this account.");
+
+    public static ProblemHttpResult CardFull(string what, int limit) =>
+        ApiProblems.Of(ProblemTypes.Conflict, string.Create(CultureInfo.InvariantCulture, $"A card holds up to {limit} {what}."));
+
     public static ProblemHttpResult Full(string what, int limit) =>
         ApiProblems.Of(ProblemTypes.Conflict, string.Create(CultureInfo.InvariantCulture, $"A board holds up to {limit} {what}."));
 
@@ -45,12 +50,14 @@ internal static class BoardProblems
 /// One change to a board: the board's row is locked and the change has the next revision. Nothing
 /// is saved until <see cref="CommitAsync"/>, which also tells everyone who has the board open.
 /// </summary>
-internal sealed class BoardWrite(AppDbContext db, BoardFeed feed, IDbContextTransaction transaction, BoardGrant grant, long actorId, DateTimeOffset now)
+internal sealed class BoardWrite(
+    AppDbContext db, BoardFeed feed, BoardNotices notices, IDbContextTransaction transaction, BoardGrant grant, long actorId, DateTimeOffset now)
     : IAsyncDisposable
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
     private readonly HashSet<long> _alsoTell = [];
+    private readonly List<BoardNotice> _notices = [];
 
     public BoardGrant Grant => grant;
 
@@ -103,15 +110,31 @@ internal sealed class BoardWrite(AppDbContext db, BoardFeed feed, IDbContextTran
     /// <summary>Someone who loses the board with this change, and has to hear it all the same.</summary>
     public void AlsoTell(long userId) => _alsoTell.Add(userId);
 
+    /// <summary>
+    /// Has people hear about a card once this is committed. With no <paramref name="people"/> it is
+    /// everyone on the card and everyone who watches it or its board.
+    /// </summary>
+    /// <param name="title">What happened, with <see cref="BoardNotices.Actor"/> for who did it.</param>
+    public void Tell(string kind, Card card, string title, IReadOnlySet<long>? people = null, string? body = null) =>
+        _notices.Add(new BoardNotice(kind, card.Id, title, body ?? $"On {Board.Name}", people));
+
     public async Task CommitAsync()
     {
         await db.SaveChangesAsync();
+        var told = (await notices.AddAsync(Board, actorId, _notices)).ToList();
+        if (Other is not null)
+        {
+            told.AddRange(await notices.AddAsync(Other.Board, actorId, Other._notices));
+        }
+
         await transaction.CommitAsync();
         await feed.ChangedAsync(Board, Home, _alsoTell);
         if (Other is { } other)
         {
             await feed.ChangedAsync(other.Board, other.Home, other._alsoTell);
         }
+
+        await notices.DeliverAsync(told);
     }
 
     // Disposing a transaction that was committed does nothing; one that was not is rolled back.
@@ -122,7 +145,7 @@ internal sealed class BoardWrite(AppDbContext db, BoardFeed feed, IDbContextTran
 internal readonly record struct BoardBegin(BoardWrite? Write, ProblemHttpResult? Problem);
 
 /// <summary>Opens a <see cref="BoardWrite"/> for someone who may make the change.</summary>
-internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed feed, TimeProvider time)
+internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed feed, BoardNotices notices, TimeProvider time)
 {
     /// <param name="evenClosed">Opening a closed board again, or deleting it. Everything else is refused on one.</param>
     /// <param name="otherBoardId">A second board the change needs to write to as well.</param>
@@ -170,8 +193,8 @@ internal sealed class BoardWrites(AppDbContext db, BoardGrants grants, BoardFeed
                 board.Revision++;
             }
 
-            var second = theirs is null ? null : new BoardWrite(db, feed, transaction, theirs, userId, now);
-            return new BoardBegin(new BoardWrite(db, feed, transaction, mine!, userId, now) { Other = second }, null);
+            var second = theirs is null ? null : new BoardWrite(db, feed, notices, transaction, theirs, userId, now);
+            return new BoardBegin(new BoardWrite(db, feed, notices, transaction, mine!, userId, now) { Other = second }, null);
         }
         catch
         {

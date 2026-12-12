@@ -8,6 +8,7 @@ public sealed record BoardSummaryDto(
     string Name,
     string? Description,
     string Background,
+    long? BackgroundFileId,
     string Visibility,
     string Access,
     bool Starred,
@@ -44,11 +45,20 @@ public sealed record CardDto(
     string Title,
     bool HasDescription,
     string? CoverColor,
+    long? CoverFileId,
+    string? Location,
     DateTimeOffset? StartAt,
     DateTimeOffset? DueAt,
     DateTimeOffset? CompletedAt,
+    bool Repeats,
     IReadOnlyList<long> LabelIds,
     IReadOnlyList<long> MemberIds,
+    IReadOnlyList<CardFieldDto> Fields,
+    int ChecklistItems,
+    int ChecklistDone,
+    int Comments,
+    int Attachments,
+    int Votes,
     double Position,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -56,13 +66,26 @@ public sealed record CardDto(
     long Revision);
 
 /// <summary>An open card. <c>Version</c> is its ETag without the quotes, for clients that can not read headers.</summary>
-public sealed record CardDetailDto(CardDto Card, string? Description, long? CreatedBy, string? CreatedByName, string Version);
+public sealed record CardDetailDto(
+    CardDto Card,
+    string? Description,
+    long? CreatedBy,
+    string? CreatedByName,
+    string Version,
+    IReadOnlyList<ChecklistDto> Checklists,
+    IReadOnlyList<BoardAttachmentDto> Attachments,
+    IReadOnlyList<CardRelationDto> Relations,
+    IReadOnlyList<long> VoterIds,
+    bool Watching,
+    int? RemindMinutes,
+    CardRepeatDto? Repeat);
 
 /// <summary>A whole board: its open lists and their open cards.</summary>
 public sealed record BoardDto(
     BoardSummaryDto Board,
     IReadOnlyList<BoardListDto> Lists,
     IReadOnlyList<BoardLabelDto> Labels,
+    IReadOnlyList<BoardFieldDto> Fields,
     IReadOnlyList<BoardPersonDto> People,
     IReadOnlyList<CardDto> Cards);
 
@@ -79,6 +102,7 @@ public sealed record BoardChangesDto(
     IReadOnlyList<BoardPersonDto> People,
     IReadOnlyList<BoardListDto> Lists,
     IReadOnlyList<BoardLabelDto> Labels,
+    IReadOnlyList<BoardFieldDto> Fields,
     IReadOnlyList<CardDto> Cards,
     IReadOnlyList<BoardDeletedDto> Deleted);
 
@@ -132,7 +156,17 @@ public sealed record CardRequest(
     long? AfterId);
 
 public sealed record CardPatch(
-    string? Title, string? Description, string? CoverColor, DateTimeOffset? StartAt, DateTimeOffset? DueAt, bool? Completed, bool? Archived);
+    string? Title,
+    string? Description,
+    string? CoverColor,
+    long? CoverFileId,
+    string? Location,
+    DateTimeOffset? StartAt,
+    DateTimeOffset? DueAt,
+    int? RemindMinutes,
+    CardRepeatRequest? Repeat,
+    bool? Completed,
+    bool? Archived);
 
 public sealed record CardMoveRequest(long ListId, string? Place, long? AfterId);
 

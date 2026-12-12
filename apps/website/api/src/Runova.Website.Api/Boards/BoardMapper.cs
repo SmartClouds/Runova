@@ -16,6 +16,18 @@ internal sealed record CardRow
     public required IReadOnlyList<long> LabelIds { get; init; }
 
     public required IReadOnlyList<long> MemberIds { get; init; }
+
+    public required IReadOnlyList<CardFieldDto> Fields { get; init; }
+
+    public required int ChecklistItems { get; init; }
+
+    public required int ChecklistDone { get; init; }
+
+    public required int Comments { get; init; }
+
+    public required int Attachments { get; init; }
+
+    public required int Votes { get; init; }
 }
 
 /// <summary>A card read without its description, and whether it has one.</summary>
@@ -51,14 +63,19 @@ internal static partial class BoardMapper
 
     public static partial BoardLabelDto ToDto(BoardLabel label);
 
-    /// <summary>What a copy of a card keeps. Its place, number, author and times are its own.</summary>
+    /// <summary>
+    /// What a copy of a card keeps. Its place, number, author and times are its own. Its cover
+    /// picture is a row of its own too, and the caller sets when its reminder goes out.
+    /// </summary>
     [UserMapping(Default = false)]
     [MapperIgnoreTarget(nameof(Card.Id))]
     [MapperIgnoreTarget(nameof(Card.BoardId))]
     [MapperIgnoreTarget(nameof(Card.ListId))]
     [MapperIgnoreTarget(nameof(Card.Number))]
     [MapperIgnoreTarget(nameof(Card.Position))]
+    [MapperIgnoreTarget(nameof(Card.CoverFileId))]
     [MapperIgnoreTarget(nameof(Card.CompletedAt))]
+    [MapperIgnoreTarget(nameof(Card.RemindAt))]
     [MapperIgnoreTarget(nameof(Card.ArchivedAt))]
     [MapperIgnoreTarget(nameof(Card.CreatedBy))]
     [MapperIgnoreTarget(nameof(Card.CreatedAt))]
@@ -68,7 +85,53 @@ internal static partial class BoardMapper
     public static partial void CopyTo(Card card, Card copy);
 
     [MapNestedProperties(nameof(CardRow.Card))]
+    [MapProperty([nameof(CardRow.Card), nameof(Card.RepeatUnit)], [nameof(CardDto.Repeats)], Use = nameof(IsSet))]
     public static partial CardDto ToDto(CardRow row);
+
+    [UserMapping(Default = false)]
+    private static bool IsSet(string? value) => value is not null;
+
+    [MapProperty(nameof(Card.RepeatUnit), nameof(CardRepeatDto.Unit))]
+    [MapProperty(nameof(Card.RepeatEvery), nameof(CardRepeatDto.Every))]
+    private static partial CardRepeatDto ToRepeatOf(Card card);
+
+    /// <summary>How the card comes back, or null for one that does not.</summary>
+    public static CardRepeatDto? ToRepeat(Card card) => card.RepeatUnit is null ? null : ToRepeatOf(card);
+
+    public static partial ChecklistDto ToDto(Checklist checklist, IReadOnlyList<ChecklistItemDto> items);
+
+    [MapProperty(nameof(ChecklistItem.DoneAt), nameof(ChecklistItemDto.CompletedAt))]
+    public static partial ChecklistItemDto ToDto(ChecklistItem item);
+
+    public static partial AssignedItemDto ToAssigned(
+        ChecklistItem item, string cardTitle, int cardNumber, long boardId, string boardName, string background);
+
+    /// <summary>The name of who wrote it is null when their account is gone.</summary>
+    public static partial CardCommentDto ToDto(CardComment comment, string? authorName, IReadOnlyList<CommentReactionDto> reactions);
+
+    /// <summary>Where the file is stored stays out of it.</summary>
+    public static partial BoardAttachmentDto ToDto(BoardAttachment attachment, string? createdByName);
+
+    /// <summary>A copy's own row for the same stored file.</summary>
+    [UserMapping(Default = false)]
+    [MapperIgnoreTarget(nameof(BoardAttachment.Id))]
+    [MapperIgnoreTarget(nameof(BoardAttachment.BoardId))]
+    [MapperIgnoreTarget(nameof(BoardAttachment.CardId))]
+    public static partial void CopyTo(BoardAttachment attachment, BoardAttachment copy);
+
+    [UserMapping(Default = false)]
+    [MapperIgnoreTarget(nameof(ChecklistItem.Id))]
+    [MapperIgnoreTarget(nameof(ChecklistItem.ChecklistId))]
+    [MapperIgnoreTarget(nameof(ChecklistItem.CardId))]
+    public static partial void CopyTo(ChecklistItem item, ChecklistItem copy);
+
+    public static partial BoardFieldDto ToDto(BoardField field);
+
+    [MapProperty(nameof(Card.Id), nameof(CardRelationDto.CardId))]
+    public static partial CardRelationDto ToRelation(Card card, string kind, string boardName, string listName);
+
+    [MapProperty(nameof(Board.Name), nameof(CardHitDto.BoardName))]
+    public static partial CardHitDto ToHit(Board board, CardDto card, string listName, string teamName);
 
     /// <summary>Leaves the description in the database, which a board of thousands of cards never needs.</summary>
     public static partial IQueryable<LightCard> ProjectToLight(this IQueryable<Card> cards);

@@ -29,6 +29,9 @@ public class Board
     /// <summary>One of <see cref="BoardColors.Backgrounds"/>.</summary>
     public string Background { get; set; } = BoardColors.DefaultBackground;
 
+    /// <summary>A picture to draw behind the board in place of <see cref="Background"/>, or null.</summary>
+    public long? BackgroundFileId { get; set; }
+
     /// <summary>One of <see cref="BoardVisibilities"/>.</summary>
     public string Visibility { get; set; } = BoardVisibilities.Team;
 
@@ -130,11 +133,35 @@ public class Card : IPlaced, IRevised
     /// <summary>One of <see cref="BoardColors.Labels"/>, or null for no cover.</summary>
     public string? CoverColor { get; set; }
 
+    /// <summary>One of the card's own pictures to draw as its cover, or null.</summary>
+    public long? CoverFileId { get; set; }
+
+    /// <summary>Where it is about: an address or a place, as people typed it.</summary>
+    public string? Location { get; set; }
+
     public DateTimeOffset? StartAt { get; set; }
 
     public DateTimeOffset? DueAt { get; set; }
 
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>How long before <see cref="DueAt"/> a reminder goes out, or null for none.</summary>
+    public int? RemindMinutes { get; set; }
+
+    /// <summary>When the reminder goes out, or null when there is none or it went out already.</summary>
+    public DateTimeOffset? RemindAt { get; set; }
+
+    /// <summary>One of <see cref="CardRepeat.Units"/>, or null for a card that does not repeat. The rest is as <see cref="CardRepeat"/> says.</summary>
+    public string? RepeatUnit { get; set; }
+
+    public int RepeatEvery { get; set; }
+
+    public int RepeatDay { get; set; }
+
+    public int RepeatOffset { get; set; }
+
+    /// <summary>The list the next card goes to: the one this card was in when it was set to repeat.</summary>
+    public long? RepeatListId { get; set; }
 
     public double Position { get; set; }
 

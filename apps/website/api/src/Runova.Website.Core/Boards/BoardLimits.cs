@@ -23,4 +23,24 @@ public static class BoardLimits
     public const int CardTitle = 500;
     public const int CardDescription = 50_000;
     public const int MaxWipLimit = 999;
+
+    public const int ChecklistsPerCard = 50;
+    public const int ItemsPerChecklist = 200;
+    public const int CommentsPerCard = 5000;
+    public const int FilesPerCard = 100;
+    public const int RelationsPerCard = 100;
+    public const int FieldsPerBoard = 50;
+    public const int OptionsPerField = 50;
+
+    public const int ChecklistName = 120;
+    public const int ItemText = 1000;
+    public const int Comment = 10_000;
+    public const int FieldName = 50;
+    public const int FieldText = 1000;
+    public const int FileName = 200;
+    public const int LinkUrl = 2000;
+    public const int Location = 300;
+
+    /// <summary>The longest time before a card is due that a reminder can go out: four weeks, in minutes.</summary>
+    public const int MaxReminder = 4 * 7 * 24 * 60;
 }

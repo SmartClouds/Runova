@@ -19,6 +19,15 @@ public class BoardMapperTests
         Title = "Write the post",
         Description = "With pictures",
         CoverColor = "sky",
+        CoverFileId = 6,
+        Location = "Berlin",
+        RemindMinutes = 60,
+        RemindAt = _at.AddDays(2).AddHours(-1),
+        RepeatUnit = CardRepeat.Weekly,
+        RepeatEvery = 2,
+        RepeatDay = 14,
+        RepeatOffset = 60,
+        RepeatListId = 3,
         StartAt = _at,
         DueAt = _at.AddDays(2),
         CompletedAt = _at.AddDays(1),
@@ -41,6 +50,7 @@ public class BoardMapperTests
             Name = "Launch",
             Description = "Everything for the launch",
             Background = "ocean",
+            BackgroundFileId = 8,
             Visibility = BoardVisibilities.Private,
             CreatedAt = _at,
             ClosedAt = _at.AddDays(9),
@@ -48,7 +58,7 @@ public class BoardMapperTests
         };
 
         Assert.Equal(
-            new BoardSummaryDto(2, 5, "Design", "Launch", "Everything for the launch", "ocean", "private", "write", true, false, _at.AddDays(1), 14, _at, _at.AddDays(9), 41),
+            new BoardSummaryDto(2, 5, "Design", "Launch", "Everything for the launch", "ocean", 8, "private", "write", true, false, _at.AddDays(1), 14, _at, _at.AddDays(9), 41),
             BoardMapper.ToSummary(board, "Design", BoardLevel.Write, starred: true, watching: false, _at.AddDays(1), 14));
     }
 
@@ -79,11 +89,28 @@ public class BoardMapperTests
         long[] labels = [4];
         long[] members = [9];
 
-        var dto = BoardMapper.ToDto(new CardRow { Card = ACard(), HasDescription = true, LabelIds = labels, MemberIds = members });
+        CardFieldDto[] fields = [new(5, "8")];
+
+        var dto = BoardMapper.ToDto(new CardRow
+        {
+            Card = ACard(),
+            HasDescription = true,
+            LabelIds = labels,
+            MemberIds = members,
+            Fields = fields,
+            ChecklistItems = 5,
+            ChecklistDone = 2,
+            Comments = 3,
+            Attachments = 4,
+            Votes = 1,
+        });
 
         Assert.Equal(
-            new CardDto(7, 2, 3, 12, "Write the post", true, "sky", _at, _at.AddDays(2), _at.AddDays(1), dto.LabelIds, dto.MemberIds, 1.5, _at, _at.AddHours(1), _at.AddDays(3), 40),
+            new CardDto(
+                7, 2, 3, 12, "Write the post", true, "sky", 6, "Berlin", _at, _at.AddDays(2), _at.AddDays(1), true,
+                dto.LabelIds, dto.MemberIds, dto.Fields, 5, 2, 3, 4, 1, 1.5, _at, _at.AddHours(1), _at.AddDays(3), 40),
             dto);
+        Assert.Equal(fields, dto.Fields);
         Assert.Equal(labels, dto.LabelIds);
         Assert.Equal(members, dto.MemberIds);
     }
@@ -93,6 +120,9 @@ public class BoardMapperTests
     [InlineData(typeof(BoardChangesDto))]
     [InlineData(typeof(CardDetailDto))]
     [InlineData(typeof(BoardActivityDto))]
+    [InlineData(typeof(BoardAttachmentDto))]
+    [InlineData(typeof(CardCommentDto))]
+    [InlineData(typeof(AssignmentsDto))]
     public void Nothing_secret_can_go_out(Type type) => Assert.Empty(SecretProperties.In(type));
 
     [Fact]
@@ -118,12 +148,108 @@ public class BoardMapperTests
         Assert.Equal("With pictures", copy.Description);
         Assert.Equal("sky", copy.CoverColor);
         Assert.Equal((_at, _at.AddDays(2)), (copy.StartAt, copy.DueAt));
+        Assert.Equal(("Berlin", 60), (copy.Location, copy.RemindMinutes));
+        Assert.Equal((CardRepeat.Weekly, 2, 14, 60, 3), (copy.RepeatUnit, copy.RepeatEvery, copy.RepeatDay, copy.RepeatOffset, copy.RepeatListId));
+        Assert.Null(copy.CoverFileId);
+        Assert.Null(copy.RemindAt);
         Assert.Equal((0, 0, 0, 0), (copy.Id, copy.BoardId, copy.ListId, copy.Number));
         Assert.Null(copy.CompletedAt);
         Assert.Null(copy.ArchivedAt);
         Assert.Null(copy.CreatedBy);
         Assert.Equal((0, 0), (copy.Revision, copy.ContentRevision));
         Assert.Equal(7, card.Id);
+    }
+
+    [Fact]
+    public void A_checklist_says_when_an_item_was_completed_and_a_copy_is_no_longer_the_same_row()
+    {
+        var item = new ChecklistItem { Id = 1, ChecklistId = 2, CardId = 7, Text = "Logos", Position = 3, DoneAt = _at, AssigneeId = 9, DueAt = _at.AddDays(1) };
+        var dto = new ChecklistItemDto(1, 2, "Logos", 3, _at, 9, _at.AddDays(1));
+        ChecklistItemDto[] items = [dto];
+        var copy = new ChecklistItem { ChecklistId = 4, CardId = 8 };
+
+        BoardMapper.CopyTo(item, copy);
+
+        Assert.Equal(dto, BoardMapper.ToDto(item));
+        var checklist = BoardMapper.ToDto(new Checklist { Id = 2, CardId = 7, Name = "Steps", Position = 1 }, items);
+        Assert.Equal(new ChecklistDto(2, 7, "Steps", 1, checklist.Items), checklist);
+        Assert.Equal(items, checklist.Items);
+        Assert.Equal(new ChecklistItemDto(0, 4, "Logos", 3, _at, 9, _at.AddDays(1)), BoardMapper.ToDto(copy));
+        Assert.Equal(8, copy.CardId);
+        Assert.Equal(
+            new AssignedItemDto(1, "Logos", _at.AddDays(1), 7, "Press kit", 12, 5, "Launch", "ocean"),
+            BoardMapper.ToAssigned(item, "Press kit", 12, 5, "Launch", "ocean"));
+    }
+
+    [Fact]
+    public void An_attachment_never_says_where_the_file_is()
+    {
+        var file = new BoardAttachment
+        {
+            Id = 1,
+            BoardId = 2,
+            CardId = 7,
+            Name = "a.png",
+            Path = "2026/12/secret",
+            Size = 10,
+            PreviewPath = "2026/12/small",
+            PreviewWidth = 30,
+            PreviewHeight = 20,
+            CreatedBy = 9,
+            CreatedAt = _at,
+        };
+        var copy = new BoardAttachment { BoardId = 3, CardId = 8 };
+
+        BoardMapper.CopyTo(file, copy);
+
+        Assert.Equal(new BoardAttachmentDto(1, 7, "a.png", null, 10, 30, 20, 9, "Mia", _at), BoardMapper.ToDto(file, "Mia"));
+        Assert.DoesNotContain(typeof(BoardAttachmentDto).GetProperties(), p => p.Name.Contains("Path", StringComparison.Ordinal));
+        Assert.Equal((0, 3, 8, "2026/12/secret", "2026/12/small", 10), (copy.Id, copy.BoardId, copy.CardId, copy.Path, copy.PreviewPath, copy.Size));
+    }
+
+    [Fact]
+    public void Comments_fields_relations_repeats_and_hits_map_field_by_field()
+    {
+        CommentReactionDto[] reactions = [new("heart", [9])];
+        var comment = BoardMapper.ToDto(new CardComment { Id = 1, CardId = 7, AuthorId = 9, Text = "Hi", CreatedAt = _at, EditedAt = _at.AddHours(1) }, "Mia", reactions);
+        Assert.Equal(new CardCommentDto(1, 7, 9, "Mia", "Hi", _at, _at.AddHours(1), comment.Reactions), comment);
+        Assert.Equal(("heart", 9), (Assert.Single(comment.Reactions).Name, Assert.Single(comment.Reactions[0].UserIds)));
+
+        var field = BoardMapper.ToDto(new BoardField
+        {
+            Id = 5,
+            BoardId = 2,
+            Name = "Stage",
+            Type = BoardFieldTypes.Select,
+            Options = [new BoardFieldOption { Id = "a1", Name = "Draft", Color = "gray" }],
+            OnCard = true,
+            Position = 2,
+            Revision = 40,
+        });
+        Assert.Equal(new BoardFieldDto(5, 2, "Stage", "select", field.Options, true, 2, 40), field);
+        Assert.Equal(new BoardFieldOptionDto("a1", "Draft", "gray"), Assert.Single(field.Options));
+
+        Assert.Equal(
+            new CardRelationDto(7, "blocked-by", "Write the post", 12, 2, "Launch", "Doing", _at.AddDays(1), _at.AddDays(3)),
+            BoardMapper.ToRelation(ACard(), "blocked-by", "Launch", "Doing"));
+        Assert.Equal(new CardRepeatDto("week", 2), BoardMapper.ToRepeat(ACard()));
+        Assert.Null(BoardMapper.ToRepeat(new Card()));
+
+        var card = BoardMapper.ToDto(new CardRow
+        {
+            Card = ACard(),
+            HasDescription = false,
+            LabelIds = [],
+            MemberIds = [],
+            Fields = [],
+            ChecklistItems = 0,
+            ChecklistDone = 0,
+            Comments = 0,
+            Attachments = 0,
+            Votes = 0,
+        });
+        var hit = BoardMapper.ToHit(new Board { Id = 2, TeamId = 5, Name = "Launch", Background = "ocean" }, card, "Doing", "Design");
+        Assert.Equal(("Launch", "ocean", "Doing", 5, "Design", "Write the post"), (hit.BoardName, hit.Background, hit.ListName, hit.TeamId, hit.TeamName, hit.Card.Title));
     }
 
     [Fact]

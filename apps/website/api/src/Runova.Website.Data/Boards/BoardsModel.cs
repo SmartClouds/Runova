@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Runova.Website.Core.Boards;
 using Runova.Website.Data.Accounts;
+using Runova.Website.Data.Dependencies;
 using Runova.Website.Data.Identity;
 
 namespace Runova.Website.Data.Boards;
@@ -19,6 +20,7 @@ internal static class BoardsModel
             board.HasIndex(b => b.TeamId);
             board.HasOne<Team>().WithMany().HasForeignKey(b => b.TeamId).OnDelete(DeleteBehavior.Cascade);
             board.HasOne<AppUser>().WithMany().HasForeignKey(b => b.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+            board.HasOne<BoardAttachment>().WithMany().HasForeignKey(b => b.BackgroundFileId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<BoardMember>(member =>
@@ -59,6 +61,11 @@ internal static class BoardsModel
             card.Property(c => c.Title).HasMaxLength(BoardLimits.CardTitle);
             card.Property(c => c.Description).HasMaxLength(BoardLimits.CardDescription);
             card.Property(c => c.CoverColor).HasMaxLength(16);
+            card.Property(c => c.Location).HasMaxLength(BoardLimits.Location);
+            card.Property(c => c.RepeatUnit).HasMaxLength(16);
+            card.HasIndex(c => c.RemindAt).HasFilter("\"RemindAt\" IS NOT NULL");
+            card.HasOne<BoardAttachment>().WithMany().HasForeignKey(c => c.CoverFileId).OnDelete(DeleteBehavior.SetNull);
+            card.HasOne<BoardList>().WithMany().HasForeignKey(c => c.RepeatListId).OnDelete(DeleteBehavior.SetNull);
             card.HasIndex(c => new { c.BoardId, c.Revision });
             card.HasIndex(c => new { c.BoardId, c.Number }).IsUnique();
             card.HasIndex(c => c.ListId);
@@ -100,6 +107,111 @@ internal static class BoardsModel
             activity.HasIndex(a => new { a.CardId, a.Id });
             activity.HasOne<Board>().WithMany().HasForeignKey(a => a.BoardId).OnDelete(DeleteBehavior.Cascade);
             activity.HasOne<AppUser>().WithMany().HasForeignKey(a => a.ActorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.ConfigureCards();
+    }
+
+    /// <summary>What a card holds (E139). All of it goes with the card.</summary>
+    private static void ConfigureCards(this ModelBuilder builder)
+    {
+        builder.Entity<Checklist>(checklist =>
+        {
+            checklist.Property(c => c.Name).HasMaxLength(BoardLimits.ChecklistName);
+            checklist.HasOne<Card>().WithMany().HasForeignKey(c => c.CardId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ChecklistItem>(item =>
+        {
+            item.Property(i => i.Text).HasMaxLength(BoardLimits.ItemText);
+            item.HasOne<Checklist>().WithMany().HasForeignKey(i => i.ChecklistId).OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<Card>().WithMany().HasForeignKey(i => i.CardId).OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<AppUser>().WithMany().HasForeignKey(i => i.AssigneeId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<CardComment>(comment =>
+        {
+            comment.Property(c => c.Text).HasMaxLength(BoardLimits.Comment);
+            comment.HasIndex(c => new { c.CardId, c.Id });
+            comment.HasOne<Card>().WithMany().HasForeignKey(c => c.CardId).OnDelete(DeleteBehavior.Cascade);
+            comment.HasOne<AppUser>().WithMany().HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<CommentReaction>(reaction =>
+        {
+            reaction.HasKey(r => new { r.CommentId, r.UserId, r.Name });
+            reaction.Property(r => r.Name).HasMaxLength(16);
+            reaction.HasOne<CardComment>().WithMany().HasForeignKey(r => r.CommentId).OnDelete(DeleteBehavior.Cascade);
+            reaction.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<BoardAttachment>(attachment =>
+        {
+            attachment.Property(a => a.Name).HasMaxLength(BoardLimits.FileName);
+            attachment.Property(a => a.Url).HasMaxLength(BoardLimits.LinkUrl);
+            attachment.Property(a => a.Path).HasMaxLength(100);
+            attachment.Property(a => a.PreviewPath).HasMaxLength(100);
+            attachment.HasIndex(a => a.Path);
+            attachment.HasOne<Board>().WithMany().HasForeignKey(a => a.BoardId).OnDelete(DeleteBehavior.Cascade);
+            attachment.HasOne<Card>().WithMany().HasForeignKey(a => a.CardId).OnDelete(DeleteBehavior.Cascade);
+            attachment.HasOne<AppUser>().WithMany().HasForeignKey(a => a.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<CardVote>(vote =>
+        {
+            vote.HasKey(v => new { v.CardId, v.UserId });
+            vote.HasOne<Card>().WithMany().HasForeignKey(v => v.CardId).OnDelete(DeleteBehavior.Cascade);
+            vote.HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CardWatcher>(watcher =>
+        {
+            watcher.HasKey(w => new { w.CardId, w.UserId });
+            watcher.HasOne<Card>().WithMany().HasForeignKey(w => w.CardId).OnDelete(DeleteBehavior.Cascade);
+            watcher.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CardRelation>(relation =>
+        {
+            relation.HasKey(r => new { r.CardId, r.OtherId });
+            relation.Property(r => r.Kind).HasMaxLength(16);
+            relation.HasOne<Card>().WithMany().HasForeignKey(r => r.CardId).OnDelete(DeleteBehavior.Cascade);
+            relation.HasOne<Card>().WithMany().HasForeignKey(r => r.OtherId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<BoardField>(field =>
+        {
+            field.Property(f => f.Name).HasMaxLength(BoardLimits.FieldName);
+            field.Property(f => f.Type).HasMaxLength(16);
+            field.OwnsMany(f => f.Options, options => options.ToJson());
+            field.HasIndex(f => new { f.BoardId, f.Revision });
+            field.HasOne<Board>().WithMany().HasForeignKey(f => f.BoardId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CardFieldValue>(value =>
+        {
+            value.HasKey(v => new { v.CardId, v.FieldId });
+            value.Property(v => v.Value).HasMaxLength(BoardLimits.FieldText);
+            value.HasOne<Card>().WithMany().HasForeignKey(v => v.CardId).OnDelete(DeleteBehavior.Cascade);
+            value.HasOne<BoardField>().WithMany().HasForeignKey(v => v.FieldId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<BoardNoticeEmail>(email =>
+        {
+            email.HasKey(e => e.NotificationId);
+            email.Property(e => e.NotificationId).ValueGeneratedNever();
+            email.HasIndex(e => new { e.UserId, e.CreatedAt });
+            email.HasOne<UserNotification>().WithMany().HasForeignKey(e => e.NotificationId).OnDelete(DeleteBehavior.Cascade);
+            email.HasOne<Card>().WithMany().HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            email.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<BoardEmailPreference>(preference =>
+        {
+            preference.HasKey(p => p.UserId);
+            preference.Property(p => p.UserId).ValueGeneratedNever();
+            preference.Property(p => p.Frequency).HasMaxLength(16);
+            preference.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

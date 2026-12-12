@@ -18,6 +18,7 @@ public static class EmailTemplates
     public const string TeamInvitationKind = "team-invitation";
     public const string PlanEndingKind = "plan-ending";
     public const string PlanEndedKind = "plan-ended";
+    public const string BoardUpdatesKind = "board-updates";
 
     public static EmailContent VerifyEmail(string name, string link) => Build(
         VerifyEmailKind,
@@ -102,6 +103,17 @@ public static class EmailTemplates
         "See plans",
         link,
         "You get this email once, when a plan ends.");
+
+    /// <param name="lines">What happened, the oldest first. There may be more of it than lines.</param>
+    /// <param name="first">The first of it, which is the subject when there is nothing else.</param>
+    public static EmailContent BoardUpdates(string name, IReadOnlyList<string> lines, int count, string first, string link) => Build(
+        BoardUpdatesKind,
+        count == 1 ? first : $"{count} updates on your Runova boards",
+        name,
+        count > lines.Count ? [.. lines, $"And {count - lines.Count} more."] : [.. lines],
+        count == 1 ? "Open the card" : "Open your boards",
+        link,
+        "You can get these emails at once, hourly or not at all. Choose it on the Boards page, under Emails.");
 
     private static EmailContent Build(string kind, string subject, string? name, string[] paragraphs, string button, string link, string footer)
     {

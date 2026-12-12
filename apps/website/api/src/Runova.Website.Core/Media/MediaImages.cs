@@ -21,6 +21,9 @@ public static class MediaImages
     /// <summary>The longest side an upload may have, so a small file can not decode into gigabytes.</summary>
     public const int MaxSide = 8000;
 
+    /// <summary>The most pixels <see cref="Smaller"/> decodes at once, which take four bytes each.</summary>
+    private const long MaxPixels = 64_000_000;
+
     private const string Unsupported = "Upload a PNG, JPEG, WebP or AVIF image.";
     private const string Unreadable = "The file is not a readable image.";
 
@@ -48,6 +51,49 @@ public static class MediaImages
             case { } kind:
                 return ReEncode(data, kind, out error);
         }
+    }
+
+    /// <summary>
+    /// A WebP of the picture that fits in a square of <paramref name="side"/> pixels, drawn from
+    /// its pixels alone, so no metadata and nothing that is not a picture survives. Null when the
+    /// file is not a PNG, JPEG or WebP, can not be read, or is too large to decode.
+    /// </summary>
+    public static ProcessedImage? Smaller(byte[] data, int side)
+    {
+        if (Sniff(data) is null or Kind.Avif)
+        {
+            return null;
+        }
+
+        using var codec = SKCodec.Create(SKData.CreateCopy(data));
+        if (codec is null)
+        {
+            return null;
+        }
+
+        // A JPEG can be decoded at eighths of its size, which keeps a large photo out of memory.
+        // Rounded up, so it is never smaller than the preview.
+        var longest = Math.Max(codec.Info.Width, codec.Info.Height);
+        var eighths = Math.Clamp((int)Math.Ceiling(8.0 * side / longest), 1, 8);
+        var at = eighths == 8 ? codec.Info.Size : codec.GetScaledDimensions(eighths / 8f);
+        if ((long)at.Width * at.Height is 0 or > MaxPixels)
+        {
+            return null;
+        }
+
+        using var decoded = new SKBitmap(new SKImageInfo(at.Width, at.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success)
+        {
+            return null;
+        }
+
+        using var upright = Orient(decoded, codec.EncodedOrigin);
+        var scale = Math.Min(1, (double)side / Math.Max(upright.Width, upright.Height));
+        var size = new SKImageInfo(
+            Math.Max(1, (int)Math.Round(upright.Width * scale)), Math.Max(1, (int)Math.Round(upright.Height * scale)), SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        using var smaller = upright.Resize(size, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var encoded = smaller?.Encode(SKEncodedImageFormat.Webp, 82);
+        return encoded is null ? null : new ProcessedImage(encoded.ToArray(), "image/webp", "webp", size.Width, size.Height);
     }
 
     private static Kind? Sniff(byte[] data)

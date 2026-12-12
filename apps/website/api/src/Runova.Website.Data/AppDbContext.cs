@@ -168,6 +168,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<BoardActivity> BoardActivities => Set<BoardActivity>();
 
+    public DbSet<Checklist> Checklists => Set<Checklist>();
+
+    public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();
+
+    public DbSet<CardComment> CardComments => Set<CardComment>();
+
+    public DbSet<CommentReaction> CommentReactions => Set<CommentReaction>();
+
+    public DbSet<BoardAttachment> BoardAttachments => Set<BoardAttachment>();
+
+    public DbSet<CardVote> CardVotes => Set<CardVote>();
+
+    public DbSet<CardWatcher> CardWatchers => Set<CardWatcher>();
+
+    public DbSet<CardRelation> CardRelations => Set<CardRelation>();
+
+    public DbSet<BoardField> BoardFields => Set<BoardField>();
+
+    public DbSet<CardFieldValue> CardFieldValues => Set<CardFieldValue>();
+
+    public DbSet<BoardNoticeEmail> BoardNoticeEmails => Set<BoardNoticeEmail>();
+
+    public DbSet<BoardEmailPreference> BoardEmailPreferences => Set<BoardEmailPreference>();
+
     /// <summary>The Data Protection key ring, shared by every API instance.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

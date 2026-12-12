@@ -68,6 +68,8 @@ services:
       Monitoring__GatewayAddress: ${MONITORING_GATEWAY_ADDRESS:-}
     volumes:
       - media:/var/lib/runova/media
+      # Files on boards (E139). Private: only the API reads them, so no other service mounts this.
+      - board-files:/var/lib/runova/board-files
     depends_on:
       db:
         condition: service_healthy
@@ -169,6 +171,7 @@ services:
 volumes:
   db:
   media:
+  board-files:
   rabbitmq:
   caddy-data:
   caddy-config:

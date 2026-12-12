@@ -91,6 +91,47 @@ public class MediaImagesTests
         Assert.Null(MediaImages.Process(withXmp, out _));
     }
 
+    [Theory]
+    [InlineData(3000, 1500, 1200, 600)]
+    [InlineData(10, 4000, 3, 1200)]
+    [InlineData(40, 30, 40, 30)]
+    [InlineData(9000, 1, 1200, 1)]
+    public void A_smaller_picture_fits_the_side_and_never_grows(int width, int height, int toWidth, int toHeight)
+    {
+        var image = MediaImages.Smaller(Png(width, height), 1200);
+
+        Assert.Equal(("image/webp", toWidth, toHeight), (image!.ContentType, image.Width, image.Height));
+        using var stored = SKBitmap.Decode(image.Bytes);
+        Assert.Equal((toWidth, toHeight), (stored.Width, stored.Height));
+    }
+
+    [Fact]
+    public void A_smaller_jpeg_is_turned_the_way_it_said_and_loses_its_exif_data()
+    {
+        var image = MediaImages.Smaller(WithExif(Encode(Halves(1600, 800), SKEncodedImageFormat.Jpeg), orientation: 6), 100)!;
+
+        Assert.Equal((50, 100), (image.Width, image.Height));
+        Assert.DoesNotContain("Runova Test Camera", Encoding.Latin1.GetString(image.Bytes), StringComparison.Ordinal);
+        using var stored = SKBitmap.Decode(image.Bytes);
+        Assert.True(stored.GetPixel(25, 10).Red > 200);
+        Assert.True(stored.GetPixel(25, 90).Blue > 200);
+    }
+
+    [Fact]
+    public void What_is_not_a_picture_or_is_far_too_large_has_no_smaller_one()
+    {
+        Assert.Null(MediaImages.Smaller("<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray(), 100));
+        Assert.Null(MediaImages.Smaller([], 100));
+        Assert.Null(MediaImages.Smaller(Png(400, 200)[..60], 100));
+        Assert.Null(MediaImages.Smaller(Avif(itemTypes: ["av01"]), 100));
+
+        // A header that claims 60,000 by 60,000 pixels, which would decode into 14 GB.
+        var bomb = Png(4, 4);
+        byte[] size = [.. U32(60_000), .. U32(60_000)];
+        size.CopyTo(bomb, 16);
+        Assert.Null(MediaImages.Smaller(bomb, 100));
+    }
+
     private static byte[] Png(int width, int height)
     {
         using var bitmap = new SKBitmap(width, height);

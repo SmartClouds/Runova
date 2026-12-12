@@ -32,9 +32,9 @@ RUN if [ -n "$SYSTEM_PROTOC" ]; then export PROTOBUF_PROTOC=/usr/bin/protoc; fi 
     && dotnet publish src/Runova.Website.Api/Runova.Website.Api.csproj --no-restore --configuration Release \
     --output /app -p:UseAppHost=false -p:Version=${VERSION} -p:SourceRevisionId=${SOURCE_REVISION}
 
-# The media folder, owned by the runtime image's app user (APP_UID, 1654), so a new volume mounted
+# The media folder and the one with the files people put on boards, owned by the runtime image's app user (APP_UID, 1654), so a new volume mounted
 # there starts with that owner. The chiseled image has no shell to make it in.
-RUN mkdir -p /data/media
+RUN mkdir -p /data/media /data/board-files
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled AS runtime
 ARG VERSION=4.9.0
@@ -43,6 +43,7 @@ COPY --from=build --chown=1654:1654 /data /var/lib/runova
 COPY --from=build /app ./
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     Website__MediaPath=/var/lib/runova/media \
+    Website__BoardFilesPath=/var/lib/runova/board-files \
     Sentry__Release=${VERSION}
 USER 1654
 EXPOSE 8080

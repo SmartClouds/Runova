@@ -300,3 +300,4 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E83](epics/83-mobile-remote.md) | Remote desktop on the phone | Standalone (Mobile) | E73 |
 | [E84](epics/84-mobile-release.md) | Hardening and release | Standalone (Mobile) | E74 to E83 |
 | [E138](epics/138-boards-server.md) | Boards: the server side | Standalone (Boards) | E48, E51 |
+| [E139](epics/139-boards-card-details.md) | Boards: what a card holds | Standalone (Boards) | E138, E82 |

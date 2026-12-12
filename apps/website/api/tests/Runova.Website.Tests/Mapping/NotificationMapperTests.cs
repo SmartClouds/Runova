@@ -14,6 +14,8 @@ public class NotificationMapperTests
     [InlineData("monitor-recovered", NotificationCategories.Monitors)]
     [InlineData("monitor-plan", NotificationCategories.Monitors)]
     [InlineData("plan", NotificationCategories.Account)]
+    [InlineData("board-assigned", NotificationCategories.Boards)]
+    [InlineData("board-due", NotificationCategories.Boards)]
     [InlineData("agent-needs-input", NotificationCategories.AgentNeedsInput)]
     public void A_notification_carries_its_category(string kind, string category)
     {

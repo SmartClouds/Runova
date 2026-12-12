@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Runova.Website.Api.Http;
 using Runova.Website.Core.Boards;
@@ -11,6 +12,8 @@ namespace Runova.Website.Api.Boards;
 /// </summary>
 internal sealed class PatchFields
 {
+    private const string NotValid = "This is not a valid value for the field.";
+
     private readonly JsonObject _body;
 
     private PatchFields(JsonObject body, Dictionary<string, string[]> errors)
@@ -93,6 +96,27 @@ internal sealed class PatchFields
         return value;
     }
 
+    /// <summary>A row's id, or null when it is cleared.</summary>
+    public long? Id(string name) => Value<long?>(name);
+
+    /// <summary>Text as it was sent, for a caller with checks of its own.</summary>
+    public string? Raw(string name) => Value<string>(name);
+
+    /// <summary>An object or a list, or null when it is cleared or does not have the right shape, which is an error.</summary>
+    public T? Read<T>(string name)
+        where T : class
+    {
+        try
+        {
+            return _body[name]?.Deserialize<T>(JsonSerializerOptions.Web);
+        }
+        catch (JsonException)
+        {
+            Errors[name] = [NotValid];
+            return null;
+        }
+    }
+
     /// <summary>A time in UTC, or null when it is cleared.</summary>
     public DateTimeOffset? Time(string name) => Value<DateTimeOffset?>(name)?.ToUniversalTime();
 
@@ -108,7 +132,7 @@ internal sealed class PatchFields
             return read;
         }
 
-        Errors[name] = ["This is not a valid value for the field."];
+        Errors[name] = [NotValid];
         return default;
     }
 }

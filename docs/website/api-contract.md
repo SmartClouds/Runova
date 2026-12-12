@@ -98,7 +98,7 @@ never carries a stack trace or exception text.
 | `not-found` | 404 | No such route or resource, or the resource is not published |
 | `conflict` | 409 | Duplicate slug or email, removing or demoting the last Admin |
 | `precondition-failed` | 412 | Stale `If-Match` |
-| `payload-too-large` | 413 | Upload over 5 MB, JSON body over 1 MB |
+| `payload-too-large` | 413 | Image upload over 5 MB, file on a card over 25 MB, JSON body over 1 MB |
 | `idempotency-key-reused` | 422 | The same `Idempotency-Key` with a different body |
 | `account-locked` | 423 | Five failed sign-ins in a row; `retryAfter` (seconds) extension |
 | `precondition-required` | 428 | `If-Match` missing on a write that needs it |
@@ -845,7 +845,7 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 | POST | `/api/v1/board-lists/{id}/cards` | Account (`write`) | `{ "title": string (1 to 500), "description"?: string (Markdown, up to 50000), "coverColor"?: string, "startAt"?: time, "dueAt"?: time, "labelIds"?: number[], "memberIds"?: number[], "place"?: string, "afterId"?: number }` | 201 `CardDto`; 400; 401; 403; 404; 409 the board is full; 422; 429 |
 | GET | `/api/v1/boards/{id}/archived-cards` | Account (`read`) | query `q` (in the title), `page`, `pageSize` | 200 `Page<CardDto>`, the last archived first; 400; 401; 404 |
 | GET | `/api/v1/cards/{id}` | Account (`read`) | none | 200 `CardDetailDto` with an ETag; 401; 404 |
-| PATCH | `/api/v1/cards/{id}` | Account (`write`) | merge patch of `title`, `description`, `coverColor`, `startAt`, `dueAt`, `completed`, `archived`; `If-Match` when it has `title` or `description` | 200 `CardDetailDto` with an ETag; 400; 401; 403; 404; 409; 412 someone else changed the title or the description; 428; 429 |
+| PATCH | `/api/v1/cards/{id}` | Account (`write`) | merge patch of `title`, `description`, `coverColor`, `coverFileId` (one of its own pictures), `location` (up to 300), `startAt`, `dueAt`, `remindMinutes` (before it is due, 0 to 40320), `repeat`, `completed`, `archived`; `If-Match` when it has `title` or `description` | 200 `CardDetailDto` with an ETag; 400; 401; 403; 404; 409; 412 someone else changed the title or the description; 428; 429 |
 | DELETE | `/api/v1/cards/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409 not archived; 429 |
 | POST | `/api/v1/cards/{id}/moves` | Account (`write`, on both boards) | `{ "listId": number, "place"?: string, "afterId"?: number }` | 200 `CardDto`; 400; 401; 403; 404; 409; 429 |
 | POST | `/api/v1/cards/{id}/copies` | Account (`write`, on both boards) | `{ "listId"?: number, "title"?: string, "place"?: string, "afterId"?: number }` | 201 `CardDto`, right after the original when no list or place is given; 400; 401; 403; 404; 409; 422; 429 |
@@ -854,29 +854,109 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 | PUT | `/api/v1/cards/{id}/members/{userId}` | Account (`write`) | none | 204; 401; 403; 404 they can not read the board; 409; 429 |
 | DELETE | `/api/v1/cards/{id}/members/{userId}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
 | GET | `/api/v1/cards/{id}/activities` | Account (`read`) | query `page`, `pageSize` | 200 `Page<BoardActivityDto>`, newest first; 400; 401; 404 |
+| POST | `/api/v1/cards/{id}/checklists` | Account (`write`) | `{ "name"?: string (1 to 120), "copyOfId"?: number (a checklist to copy, unticked), "place"?: string, "afterId"?: number }` | 201 `ChecklistDto`; 400; 401; 403; 404; 409 the card has 50; 422; 429 |
+| PATCH | `/api/v1/checklists/{id}` | Account (`write`) | merge patch of `name` | 200 `ChecklistDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/checklists/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/checklists/{id}/moves` | Account (`write`) | `{ "place"?: string, "afterId"?: number }` | 200 `ChecklistDto`; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/checklists/{id}/items` | Account (`write`) | `{ "text": string (1 to 1000), "assigneeId"?: number, "dueAt"?: time, "place"?: string, "afterId"?: number }` | 201 `ChecklistItemDto`; 400; 401; 403; 404; 409 the checklist has 200; 422; 429 |
+| PATCH | `/api/v1/checklist-items/{id}` | Account (`write`) | merge patch of `text`, `completed`, `assigneeId`, `dueAt` | 200 `ChecklistItemDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/checklist-items/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/checklist-items/{id}/moves` | Account (`write`) | `{ "checklistId"?: number (on the same card), "place"?: string, "afterId"?: number }` | 200 `ChecklistItemDto`; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/checklist-items/{id}/cards` | Account (`write`) | none | 201 `CardDto`: the item is now a card of its own, right below its old one, with its person and due date; 401; 403; 404; 409; 422; 429 |
+| GET | `/api/v1/cards/{id}/comments` | Account (`read`) | query `page`, `pageSize` | 200 `Page<CardCommentDto>`, newest first; 400; 401; 404 |
+| POST | `/api/v1/cards/{id}/comments` | Account (`write`) | `{ "text": string (Markdown, 1 to 10000) }` | 201 `CardCommentDto`; 400; 401; 403; 404; 409; 422; 429 |
+| PATCH | `/api/v1/card-comments/{id}` | Account (who wrote it, with `write`) | merge patch of `text` | 200 `CardCommentDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/card-comments/{id}` | Account (who wrote it, or `manage`) | none | 204; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/card-comments/{id}/reactions/{name}` | Account (`write`) | none | 204; 401; 403; 404 no such comment or reaction; 409; 429 |
+| DELETE | `/api/v1/card-comments/{id}/reactions/{name}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/cards/{id}/votes/current` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/cards/{id}/votes/current` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/cards/{id}/watches/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| DELETE | `/api/v1/cards/{id}/watches/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| POST | `/api/v1/cards/{id}/files` | Account (`write`) | multipart: `file` (up to 25 MB) | 201 `BoardAttachmentDto`; 400; 401; 403; 404; 409 the card has 100, or the team 2 GB; 413; 415; 429 |
+| POST | `/api/v1/cards/{id}/links` | Account (`write`) | `{ "url": string (http or https), "name"?: string (up to 200) }` | 201 `BoardAttachmentDto`; 400; 401; 403; 404; 409; 422; 429 |
+| PATCH | `/api/v1/card-attachments/{id}` | Account (`write`) | merge patch of `name` | 200 `BoardAttachmentDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/card-attachments/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| GET | `/api/v1/card-attachments/{id}/downloads` | Account (`read`) | none | 200 the file, always as a download of type `application/octet-stream`; 206 for a range; 401; 404 |
+| GET | `/api/v1/card-attachments/{id}/previews` | Account (`read`) | none | 200 `image/webp`, at most 1200 pixels on a side; 401; 404 it is not a picture |
+| PUT | `/api/v1/boards/{id}/backgrounds/current` | Account (`manage`) | multipart: `file`, a PNG, JPEG or WebP | 200 `BoardSummaryDto`; 400; 401; 403; 404; 409; 413; 415; 429 |
+| DELETE | `/api/v1/boards/{id}/backgrounds/current` | Account (`manage`) | none | 204; 401; 403; 404; 409; 429 |
+| GET | `/api/v1/boards/{id}/backgrounds/current` | Account (`read`) | none | 200 `image/webp`; 401; 404 it has none |
+| POST | `/api/v1/boards/{id}/fields` | Account (`write`) | `{ "name": string (1 to 50), "type": "text", "number", "checkbox", "date" or "select", "options"?: [{ "name": string, "color"?: string }] (1 to 50, for a select), "onCard"?: bool }` | 201 `BoardFieldDto`; 400; 401; 403; 404; 409 the board has 50; 429 |
+| PATCH | `/api/v1/board-fields/{id}` | Account (`write`) | merge patch of `name`, `onCard`, `options` (all of them; one that names the `id` it had is kept, and cards lose a choice that is gone) | 200 `BoardFieldDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/board-fields/{id}` | Account (`write`) | none | 204 (its values too); 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-fields/{id}/moves` | Account (`write`) | `{ "place"?: string, "afterId"?: number }` | 200 `BoardFieldDto`; 400; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/cards/{id}/fields/{fieldId}` | Account (`write`) | `{ "value": string or null }` | 204; 400; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/cards/{id}/relations/{otherId}` | Account (`write`, and `read` on the other card) | `{ "kind": "relates" or "blocks" }` | 204 (in place of the relation the two had); 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/cards/{id}/relations/{otherId}` | Account (`write`) | none | 204 (whichever way round it was); 401; 403; 404; 409; 429 |
+| GET | `/api/v1/cards` | Account | query `q`, `page`, `pageSize` | 200 `Page<CardHitDto>`, the last changed first, from every open board the person can read; 400; 401 |
+| GET | `/api/v1/accounts/me/assignments` | Account | none | 200 `{ "cards": CardHitDto[], "items": AssignedItemDto[] }`: what is open and theirs, what is due first at the top, up to 500 of each; 401 |
+| GET | `/api/v1/accounts/me/board-preferences` | Account | none | 200 `{ "emails": "off", "hourly" (the default) or "instant" }`; 401 |
+| PUT | `/api/v1/accounts/me/board-preferences` | Account | `{ "emails": string }` | 200 the same; 400; 401; 429 |
 
-A card or list that moves to another board keeps its description, and its labels by name and color
-(one the other board lacks is made there). People who can not read the other board come off it, and
-it gets that board's next `number`.
+A card or list that moves to another board keeps its description, checklists, files, links and
+comments, its labels by name and color, and its field values by the field's name and type (what the
+other board lacks is made there). People who can not read the other board come off it, and it gets
+that board's next `number`. A copy takes the same along, without the comments and votes.
+
+A mention in a comment is `@[Name](user:12)`, or `@[Everyone](user:all)`. Only the id counts.
+Reactions: `thumbs-up`, `thumbs-down`, `heart`, `party`, `laugh`, `confused`, `eyes`, `rocket`.
+
+`repeat` is `{ "unit": "day", "weekday", "week", "month" or "year", "every"?: 1 to 99,
+"offsetMinutes"?: the person's distance from UTC }`, or null, and needs a due date. Completing the
+card makes the next one in the list it was set to repeat in, and the completed one stops repeating.
+
+`q` takes words and `"a phrase"` (in the title, description, checklists and comments), `#12`, `@me`,
+`@name`, `label:`, `list:`, `board:`, `due:` (`overdue`, `day`, `week`, `month`, `none`, `any`), `is:`
+(`open`, `done`, `archived`, `starred`, `watching`) and `has:` (`description`, `checklist`,
+`comments`, `files`, `members`, `labels`, `cover`), and `-` before any of them. A card has to match
+them all. Archived cards are only found with `is:archived`.
+
+People are told about a card through [Notifications](#notifications), category `boards`: when they
+are put on it or on an item (`board-assigned`), when a comment names them (`board-mentioned`), when
+someone comments on a card they are on or watch (`board-commented`), when it is moved, completed,
+archived or gets other dates (`board-changed`), and when it is nearly due (`board-due`). The
+`itemId` is `card-{id}`. Nobody is told about their own change, or about a board they can not read.
 
 `BoardSummaryDto`: `{ "id", "teamId", "teamName", "name", "description": string | null,
-"background": string, "visibility": "team" | "private", "access": string, "starred": bool,
+"background": string, "backgroundFileId": number | null, "visibility": "team" | "private", "access": string, "starred": bool,
 "watching": bool, "lastOpenedAt": time | null, "openCards": int | null, "createdAt": time,
 "closedAt": time | null, "revision": int }`; with `access` `name`, the description and the number of
 cards are null. `BoardDto`: `{ "board": BoardSummaryDto, "lists": BoardListDto[], "labels":
-BoardLabelDto[], "people": BoardPersonDto[], "cards": CardDto[] }`. `BoardChangesDto`: the same five
-with `"revision"`, `"reload": bool` and `"deleted": [{ "kind": "list" | "card" | "label", "id" }]`;
+BoardLabelDto[], "fields": BoardFieldDto[], "people": BoardPersonDto[], "cards": CardDto[] }`.
+`BoardChangesDto`: the same six with `"revision"`, `"reload": bool` and `"deleted": [{ "kind":
+"list" | "card" | "label" | "field", "id" }]`;
 `board` and `people` are always whole. `BoardPersonDto`: `{ "userId", "displayName", "teamRole",
 "boardRole": string | null, "access" }`, with no email address. `BoardListDto`: `{ "id", "boardId",
 "name", "color": string | null, "position", "wipLimit": int | null, "archivedAt": time | null,
 "revision" }`. `BoardLabelDto`: `{ "id", "boardId", "name", "color", "position", "revision" }`.
 
 `CardDto`: `{ "id", "boardId", "listId", "number": int, "title", "hasDescription": bool,
-"coverColor": string | null, "startAt", "dueAt", "completedAt": time | null, "labelIds": number[],
-"memberIds": number[], "position", "createdAt", "updatedAt", "archivedAt": time | null, "revision" }`.
+"coverColor": string | null, "coverFileId": number | null, "location": string | null, "startAt",
+"dueAt", "completedAt": time | null, "repeats": bool, "labelIds": number[], "memberIds": number[],
+"fields": [{ "fieldId", "value": string }], "checklistItems", "checklistDone", "comments",
+"attachments", "votes": int, "position", "createdAt", "updatedAt", "archivedAt": time | null,
+"revision" }`. A field value is text in one form per type: `12.5`, `true`, `2026-12-24`, or the id of
+an option.
 `CardDetailDto`: `{ "card": CardDto, "description": string | null, "createdBy": number | null,
-"createdByName": string | null, "version": string }`, where `version` is the ETag and changes only
-with the title and the description. `BoardActivityDto`: `{ "id", "cardId": number | null, "actorId":
+"createdByName": string | null, "version": string, "checklists": ChecklistDto[], "attachments":
+BoardAttachmentDto[], "relations": CardRelationDto[], "voterIds": number[], "watching": bool,
+"remindMinutes": int | null, "repeat": { "unit", "every" } | null }`, where `version` is the ETag and
+changes only with the title and the description.
+
+`ChecklistDto`: `{ "id", "cardId", "name", "position", "items": ChecklistItemDto[] }`.
+`ChecklistItemDto`: `{ "id", "checklistId", "text", "position", "completedAt": time | null,
+"assigneeId": number | null, "dueAt": time | null }`. `CardCommentDto`: `{ "id", "cardId", "authorId",
+"authorName": string | null (their account is gone), "text", "createdAt", "editedAt": time | null,
+"reactions": [{ "name", "userIds": number[] }] }`. `BoardAttachmentDto`: `{ "id", "cardId", "name",
+"url": string | null (a file), "size": int, "previewWidth", "previewHeight": int | null (not a
+picture), "createdBy", "createdByName", "createdAt" }`. `BoardFieldDto`: `{ "id", "boardId", "name",
+"type", "options": [{ "id": string, "name", "color": string | null }], "onCard": bool, "position",
+"revision" }`. `CardRelationDto`: `{ "cardId", "kind": "relates" | "blocks" | "blocked-by", "title",
+"number", "boardId", "boardName", "listName", "completedAt", "archivedAt" }`; a card the caller can
+not read is left out. `CardHitDto`: `{ "card": CardDto, "boardName", "background", "listName",
+"teamId", "teamName" }`. `AssignedItemDto`: `{ "id", "text", "dueAt", "cardId", "cardTitle",
+"cardNumber", "boardId", "boardName", "background" }`. `BoardActivityDto`: `{ "id", "cardId": number | null, "actorId":
 number | null, "actorName": string | null (their account is gone), "action": string, "at": time,
 "details": object | null }`; names in it are as they were then.
 
@@ -946,10 +1026,10 @@ per package), "severity": string | null (the worst advisory in it), "scopeId": n
 
 Each account switches notification **categories** on or off; they all start on, and a category
 applies to the push services and to a phone's live hub connection. Category ids: `agent-needs-input`,
-`agent-finished`, `tasks`, `pipelines`, `deploys`, `monitors`, `dependencies`, `relay`, `ai-limits`,
+`agent-finished`, `tasks`, `boards`, `pipelines`, `deploys`, `monitors`, `dependencies`, `relay`, `ai-limits`,
 `security-news`, `tool-updates`, `remote`, `account`. Messages made on the server carry their own
 `kind` and map onto a category (`dependency-updates` to `dependencies`, the `monitor-*` kinds to
-`monitors`, `plan` to `account`); a forwarded message's `kind` is its category.
+`monitors`, the `board-*` kinds to `boards`, `plan` to `account`); a forwarded message's `kind` is its category.
 
 A computer forwards an event as a category and short named fields, never a message: the server
 composes the one line a phone shows from a fixed template. Field values must be plain names (no

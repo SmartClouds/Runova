@@ -25,6 +25,7 @@ const dll = join(api, 'src/Runova.Website.Api/bin/Release/net11.0/Runova.Website
 const scratch = mkdtempSync(join(tmpdir(), 'runova-admin-e2e-'));
 const certificate = join(scratch, 'localhost.pfx');
 const media = join(scratch, 'media');
+const boardFiles = join(scratch, 'board-files');
 const mediaTypes: Record<string, string> = {
   '.avif': 'image/avif',
   '.jpg': 'image/jpeg',
@@ -265,6 +266,7 @@ try {
     ConnectionStrings__Default: `Host=${container.getHost()};Port=${container.getMappedPort(5432)};Database=runova;Username=postgres;Password=e2e`,
     Website__SiteUrl: `https://localhost:${STACK.proxyPort}`,
     Website__MediaPath: media,
+    Website__BoardFilesPath: boardFiles,
     ASPNETCORE_URLS: `https://127.0.0.1:${STACK.apiHttpsPort};http://127.0.0.1:${STACK.apiHttpPort}`,
     Kestrel__Certificates__Default__Path: certificate,
     Kestrel__Certificates__Default__Password: certificatePassword,

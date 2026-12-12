@@ -1,4 +1,5 @@
 using Runova.Website.Api.Billing;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Dependencies;
 
@@ -17,6 +18,7 @@ internal static class NotificationCategories
     public const string AgentNeedsInput = "agent-needs-input";
     public const string AgentFinished = "agent-finished";
     public const string Tasks = "tasks";
+    public const string Boards = "boards";
     public const string Pipelines = "pipelines";
     public const string Deploys = "deploys";
     public const string Monitors = "monitors";
@@ -34,6 +36,7 @@ internal static class NotificationCategories
         new(AgentNeedsInput, "Agent needs input", FromDesktop: true),
         new(AgentFinished, "Agent finished", FromDesktop: true),
         new(Tasks, "Tasks", FromDesktop: true),
+        new(Boards, "Boards", FromDesktop: false),
         new(Pipelines, "Pipelines", FromDesktop: true),
         new(Deploys, "Deploys and servers", FromDesktop: true),
         new(Monitors, "Monitors", FromDesktop: true),
@@ -64,6 +67,7 @@ internal static class NotificationCategories
         AlertNotifier.Kind => Dependencies,
         CloudMonitorNotifier.DownKind or CloudMonitorNotifier.RecoveredKind or CloudMonitorNotifier.PlanKind => Monitors,
         BillingNotices.Kind => Account,
+        _ when BoardNotices.Kinds.Contains(kind) => Boards,
         _ when _forwarded.Contains(kind) => kind,
         _ => Account,
     };
@@ -79,5 +83,6 @@ internal static class NotificationCategories
         CloudMonitorNotifier.RecoveredKind,
         CloudMonitorNotifier.PlanKind,
         BillingNotices.Kind,
+        .. BoardNotices.Kinds,
     ];
 }

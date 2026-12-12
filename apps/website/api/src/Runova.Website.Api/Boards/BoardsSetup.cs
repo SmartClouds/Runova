@@ -21,6 +21,12 @@ internal static class BoardsSetup
         services.AddScoped<BoardFeed>();
         services.AddScoped<BoardMarks>();
         services.AddScoped<CardTransfer>();
+        services.AddScoped<CardEdits>();
+        services.AddScoped<BoardNotices>();
+        services.AddSingleton<BoardFileStorage>();
+        services.AddScoped<BoardFilesPurgeJob>();
+        services.AddScoped<CardReminderJob>();
+        services.AddScoped<BoardEmailJob>();
         services.Configure<RateLimiterOptions>(options =>
             options.AddPolicy(RateLimitPolicy, http =>
                 HttpMethods.IsGet(http.Request.Method) || http.User.FindFirstValue(ClaimTypes.NameIdentifier) is not { } user
@@ -44,6 +50,11 @@ internal static class BoardsSetup
         boards.MapBoardLists();
         boards.MapBoardLabels();
         boards.MapCards();
+        boards.MapChecklists();
+        boards.MapCardComments();
+        boards.MapBoardAttachments();
+        boards.MapBoardFields();
+        boards.MapCardSearch();
         boards.MapBoardActivities();
         return api;
     }

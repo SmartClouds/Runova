@@ -9,7 +9,20 @@ public sealed class EmailTemplatesTests
         { "verify", EmailTemplates.VerifyEmail("Sam", "https://runovahq.com/account/verify-email#token=abc") },
         { "reset", EmailTemplates.ResetPassword("Sam", "https://runovahq.com/account/reset-password#token=abc") },
         { "taken", EmailTemplates.AlreadyRegistered("Sam", "https://runovahq.com/account/sign-in", "https://runovahq.com/account/reset-password") },
+        { "boards", EmailTemplates.BoardUpdates("Sam", ["Mia moved Press kit to Doing. On Launch"], 1, "Mia moved Press kit to Doing", "https://runovahq.com/account/boards/1?card=2") },
     };
+
+    [Fact]
+    public void One_board_update_is_the_subject_and_many_are_counted()
+    {
+        var one = EmailTemplates.BoardUpdates("Sam", ["A. On Launch"], 1, "A", "https://runovahq.com/x");
+        var many = EmailTemplates.BoardUpdates("Sam", ["A. On Launch", "B <i>. On Launch"], 25, "A", "https://runovahq.com/x");
+
+        Assert.Equal("A", one.Subject);
+        Assert.Equal("25 updates on your Runova boards", many.Subject);
+        Assert.Contains("And 23 more.", many.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("<i>", many.HtmlBody, StringComparison.Ordinal);
+    }
 
     [Theory]
     [MemberData(nameof(Every))]

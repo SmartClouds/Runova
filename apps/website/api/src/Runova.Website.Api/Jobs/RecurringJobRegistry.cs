@@ -3,6 +3,7 @@ using Hangfire;
 using Runova.Website.Api.Accounts;
 using Runova.Website.Api.ApiClients;
 using Runova.Website.Api.Billing;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Dependencies;
 using Runova.Website.Api.Email;
@@ -35,6 +36,9 @@ internal static class RecurringJobRegistry
     public const string NodeLiveness = "node-liveness";
     public const string SampleRetention = "monitor-sample-retention";
     public const string RemoteSessionRetention = "remote-session-retention";
+    public const string CardReminders = "card-reminders";
+    public const string BoardEmails = "board-emails";
+    public const string BoardFilesPurge = "board-files-purge";
 
     public static readonly IReadOnlyDictionary<string, string> Schedules = new Dictionary<string, string>
     {
@@ -53,6 +57,9 @@ internal static class RecurringJobRegistry
         [NodeLiveness] = Cron.Minutely(),
         [SampleRetention] = Cron.Daily(4),
         [RemoteSessionRetention] = Cron.Daily(5),
+        [CardReminders] = Cron.Minutely(),
+        [BoardEmails] = Cron.Minutely(),
+        [BoardFilesPurge] = Cron.Daily(2),
     };
 
     /// <summary>Adds each job, or updates it when its schedule or method changed.</summary>
@@ -73,6 +80,9 @@ internal static class RecurringJobRegistry
         Add<NodeLivenessJob>(jobs, NodeLiveness, job => job.RunAsync(CancellationToken.None));
         Add<SampleRetentionJob>(jobs, SampleRetention, job => job.RunAsync(CancellationToken.None));
         Add<RemoteSessionRetentionJob>(jobs, RemoteSessionRetention, job => job.RunAsync(CancellationToken.None));
+        Add<CardReminderJob>(jobs, CardReminders, job => job.RunAsync(CancellationToken.None));
+        Add<BoardEmailJob>(jobs, BoardEmails, job => job.RunAsync(CancellationToken.None));
+        Add<BoardFilesPurgeJob>(jobs, BoardFilesPurge, job => job.RunAsync(CancellationToken.None));
     }
 
     // Hangfire passes its own shutdown token in place of CancellationToken.None.

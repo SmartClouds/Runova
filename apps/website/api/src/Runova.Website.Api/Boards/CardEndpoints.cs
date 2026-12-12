@@ -105,28 +105,22 @@ internal static class CardEndpoints
             return ApiProblems.Of(ProblemTypes.Conflict, full);
         }
 
-        var card = new Card
-        {
-            BoardId = boardId,
-            ListId = id,
-            Number = ++write.Board.LastCardNumber,
-            Title = title,
-            Description = description,
-            CoverColor = request.CoverColor,
-            StartAt = request.StartAt?.ToUniversalTime(),
-            DueAt = request.DueAt?.ToUniversalTime(),
-            CreatedBy = write.ActorId,
-            CreatedAt = write.Now,
-            UpdatedAt = write.Now,
-            ContentRevision = write.Board.Revision,
-        };
-        write.Stamp(card);
+        var card = CardTransfer.NewCard(write, id, title);
+        card.Description = description;
+        card.CoverColor = request.CoverColor;
+        card.StartAt = request.StartAt?.ToUniversalTime();
+        card.DueAt = request.DueAt?.ToUniversalTime();
         write.Stamp(Positions.Place(card, await transfer.OpenCardsAsync(id), place));
         db.Cards.Add(card);
         await db.SaveChangesAsync();
         db.CardLabels.AddRange(labels.Select(l => new CardLabel { CardId = card.Id, LabelId = l }));
         db.CardMembers.AddRange(members.Select(m => new CardMember { CardId = card.Id, UserId = m, AssignedAt = write.Now }));
         write.Log(BoardActions.CardCreated, card.Id, new { card = title, list = list.Name });
+        if (members.Count > 0)
+        {
+            TellAssigned(write, card, members);
+        }
+
         await write.CommitAsync();
         return TypedResults.Created($"{ApiV1.Prefix}/cards/{card.Id}", await reader.CardAsync(card.Id));
     }
@@ -171,7 +165,7 @@ internal static class CardEndpoints
 
         SetETag(http, card);
         http.Response.Headers.CacheControl = HttpCaching.Private;
-        return TypedResults.Ok(await reader.CardDetailAsync(card));
+        return TypedResults.Ok(await reader.CardDetailAsync(http.Me(), card));
     }
 
     private static async Task<Results<Ok<CardDetailDto>, ValidationProblem, ProblemHttpResult>> PatchAsync(
@@ -184,12 +178,21 @@ internal static class CardEndpoints
         }
 
         await using var _ = write;
-        var patch = await PatchFields.ReadAsync(http, "title", "description", "coverColor", "startAt", "dueAt", "completed", "archived");
+        var patch = await PatchFields.ReadAsync(http, "title", "description", "coverColor", "coverFileId", "location", "startAt", "dueAt", "remindMinutes", "repeat", "completed", "archived");
         var title = patch.Name("title", BoardLimits.CardTitle);
         var description = patch.Block("description", BoardLimits.CardDescription);
         var cover = patch.OneOf("coverColor", BoardColors.IsLabel, BoardChecks.LabelColorMessage);
         var startAt = patch.Has("startAt") ? patch.Time("startAt") : card.StartAt;
         var dueAt = patch.Has("dueAt") ? patch.Time("dueAt") : card.DueAt;
+        var coverFile = patch.Id("coverFileId");
+        if (coverFile is not null && !await db.BoardAttachments.AnyAsync(a => a.Id == coverFile && a.CardId == id && a.PreviewPath != null))
+        {
+            patch.Errors.TryAdd("coverFileId", ["The cover is one of the card's own pictures."]);
+        }
+
+        var location = patch.Caption("location", BoardLimits.Location);
+        var remind = patch.Has("remindMinutes") ? patch.Number("remindMinutes", 0, BoardLimits.MaxReminder) : card.RemindMinutes;
+        var repeat = RepeatOf(patch, dueAt);
         var completed = patch.Flag("completed");
         var archived = patch.Flag("archived");
         if (patch.Has("startAt") || patch.Has("dueAt"))
@@ -216,17 +219,31 @@ internal static class CardEndpoints
             write.Log(BoardActions.CardUpdated, id, new { card = card.Title, was = was == card.Title ? null : was, description = patch.Has("description") });
         }
 
-        card.CoverColor = patch.Has("coverColor") ? cover : card.CoverColor;
+        // A card has one cover: a picture takes the place of a color, and the other way round.
+        card.CoverFileId = patch.Has("coverFileId") ? coverFile : cover is not null ? null : card.CoverFileId;
+        card.CoverColor = patch.Has("coverColor") ? cover : coverFile is not null ? null : card.CoverColor;
+        card.Location = patch.Has("location") ? (location.Length > 0 ? location : null) : card.Location;
+        var datesChanged = dueAt != card.DueAt || remind != card.RemindMinutes;
         if (startAt != card.StartAt || dueAt != card.DueAt)
         {
             (card.StartAt, card.DueAt) = (startAt, dueAt);
             write.Log(BoardActions.CardDatesChanged, id, new { card = card.Title, startAt, dueAt });
+            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} changed the dates of {card.Title}");
         }
+
+        card.RemindMinutes = remind;
+        SetRepeat(card, patch.Has("repeat"), repeat);
 
         if (patch.Has("completed") && completed != card.CompletedAt is not null)
         {
             card.CompletedAt = completed ? write.Now : null;
             write.Log(completed ? BoardActions.CardCompleted : BoardActions.CardReopened, id, new { card = card.Title });
+            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} {(completed ? "completed" : "reopened")} {card.Title}");
+            datesChanged = true;
+            if (completed && await transfer.RepeatAsync(write, card) is { } next)
+            {
+                write.Log(BoardActions.CardRepeated, next.Id, new { card = next.Title, next.DueAt });
+            }
         }
 
         if (patch.Has("archived") && archived != card.ArchivedAt is not null)
@@ -243,14 +260,68 @@ internal static class CardEndpoints
 
             card.ArchivedAt = archived ? write.Now : null;
             write.Log(archived ? BoardActions.CardArchived : BoardActions.CardRestored, id, new { card = card.Title });
+            write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} {(archived ? "archived" : "restored")} {card.Title}");
+            datesChanged = true;
         }
 
+        // Only then: one that went out already must not go out again because the title changed.
+        card.RemindAt = datesChanged ? CardTransfer.RemindAt(card, write.Now) : card.RemindAt;
         card.UpdatedAt = write.Now;
         write.Stamp(card);
         await write.CommitAsync();
         SetETag(http, card);
-        return TypedResults.Ok(await reader.CardDetailAsync(card));
+        return TypedResults.Ok(await reader.CardDetailAsync(write.ActorId, card));
     }
+
+    /// <summary>The repeat a patch asks for, or null when it has none, clears it, or it is not valid.</summary>
+    private static CardRepeat? RepeatOf(PatchFields patch, DateTimeOffset? dueAt)
+    {
+        if (patch.Read<CardRepeatRequest>("repeat") is not { } asked)
+        {
+            return null;
+        }
+
+        var every = asked.Every ?? 1;
+        var offset = asked.OffsetMinutes ?? 0;
+        if (!CardRepeat.IsValid(asked.Unit, every) || Math.Abs(offset) > CardRepeat.MaxOffset)
+        {
+            patch.Errors["repeat"] = [$"unit is one of {string.Join(", ", CardRepeat.Units)}, and every is from 1 to {CardRepeat.MaxEvery}."];
+            return null;
+        }
+
+        if (dueAt is not { } due)
+        {
+            patch.Errors["repeat"] = ["A card needs a due date to repeat."];
+            return null;
+        }
+
+        return new CardRepeat(asked.Unit!, every, due.ToOffset(TimeSpan.FromMinutes(offset)).Day, offset);
+    }
+
+    /// <summary>Sets how a card repeats. One that loses its due date stops, and one that gets another keeps to the new day.</summary>
+    private static void SetRepeat(Card card, bool asked, CardRepeat? repeat)
+    {
+        if (asked)
+        {
+            card.RepeatUnit = repeat?.Unit;
+            card.RepeatEvery = repeat?.Every ?? 0;
+            card.RepeatOffset = repeat?.OffsetMinutes ?? 0;
+            card.RepeatListId = repeat is null ? null : card.ListId;
+        }
+
+        if (card.DueAt is not { } due)
+        {
+            card.RepeatUnit = null;
+            card.RepeatListId = null;
+        }
+        else if (card.RepeatUnit is not null)
+        {
+            card.RepeatDay = due.ToOffset(TimeSpan.FromMinutes(card.RepeatOffset)).Day;
+        }
+    }
+
+    private static void TellAssigned(BoardWrite write, Card card, IEnumerable<long> people) =>
+        write.Tell(BoardNotices.Assigned, card, $"{BoardNotices.Actor} put you on {card.Title}", people.ToHashSet());
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(long id, HttpContext http, AppDbContext db, BoardWrites writes)
     {
@@ -312,6 +383,7 @@ internal static class CardEndpoints
             await transfer.MoveToBoardAsync(write, other, [card], to.Id, place);
             write.Log(BoardActions.CardMoved, id, new { card = card.Title, from, toAnotherBoard = true });
             other.Log(BoardActions.CardMoved, id, new { card = card.Title, to = to.Name, fromAnotherBoard = true });
+            other.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} moved {card.Title} to {to.Name}");
         }
         else
         {
@@ -323,6 +395,7 @@ internal static class CardEndpoints
             if (changedList)
             {
                 write.Log(BoardActions.CardMoved, id, new { card = card.Title, from, to = to.Name });
+                write.Tell(BoardNotices.Changed, card, $"{BoardNotices.Actor} moved {card.Title} to {to.Name}");
             }
         }
 
@@ -420,6 +493,7 @@ internal static class CardEndpoints
 
             db.CardMembers.Add(new CardMember { CardId = id, UserId = userId, AssignedAt = write.Now });
             write.Log(BoardActions.CardAssigned, id, new { card = card.Title, userId, name = person.DisplayName });
+            TellAssigned(write, card, [userId]);
             return (true, null);
         });
 
