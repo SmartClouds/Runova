@@ -86,14 +86,14 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.biometric:biometric:1.1.0")
-    // biometric 1.1.0 brings Fragment 1.2.5, which predates registerForActivityResult in a
-    // FragmentActivity. The release lint (only run by CD) stops the build on that.
+    implementation("androidx.biometric:biometric:1.4.0")
+    // MainActivity is a FragmentActivity, so Fragment is declared here and not left to whichever
+    // version biometric brings. One older than 1.3.0 fails the release lint (only run by CD).
     implementation("androidx.fragment:fragment:1.9.1")
     // Passkey sign-in (E115); play-services-auth brings Google Password Manager's passkeys on Android 13 and older.
     implementation("androidx.credentials:credentials:1.6.0")
@@ -104,7 +104,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.5.4")
-    implementation("com.google.firebase:firebase-messaging:26.0.2")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
 
     testImplementation(composeBom)
