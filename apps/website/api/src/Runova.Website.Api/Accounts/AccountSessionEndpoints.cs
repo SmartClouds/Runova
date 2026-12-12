@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
 using Runova.Website.Api.Paging;
@@ -12,6 +13,7 @@ using Runova.Website.Core.Identity;
 using Runova.Website.Core.Paging;
 using Runova.Website.Core.Problems;
 using Runova.Website.Data;
+using Runova.Website.Data.Boards;
 using Runova.Website.Data.Identity;
 
 namespace Runova.Website.Api.Accounts;
@@ -180,7 +182,7 @@ internal static class AccountSessionEndpoints
 /// scope and records (all by cascade), its memberships, and each team it was the only member of. A
 /// team it owns alone while others are in it must be handed over or deleted first.
 /// </summary>
-internal sealed class AccountDeletion(UserManager<AppUser> users, AppDbContext db, AppleTokens appleTokens)
+internal sealed class AccountDeletion(UserManager<AppUser> users, AppDbContext db, AppleTokens appleTokens, BoardFeed boards)
 {
     /// <summary>Why the account can not be deleted yet, or null.</summary>
     public async Task<string?> BlockerAsync(AppUser user)
@@ -213,6 +215,12 @@ internal sealed class AccountDeletion(UserManager<AppUser> users, AppDbContext d
             await TeamRemoval.DeleteTeamAsync(db, teamId);
         }
 
+        var left = new List<Board>();
+        foreach (var teamId in await db.TeamMembers.Where(m => m.UserId == user.Id).OrderBy(m => m.TeamId).Select(m => m.TeamId).ToListAsync())
+        {
+            left.AddRange(await BoardMembers.LeaveTeamAsync(db, teamId, user.Id));
+        }
+
         var result = await users.DeleteAsync(user);
         if (!result.Succeeded)
         {
@@ -220,5 +228,9 @@ internal sealed class AccountDeletion(UserManager<AppUser> users, AppDbContext d
         }
 
         await transaction.CommitAsync();
+        foreach (var board in left)
+        {
+            await boards.ChangedAsync(board, home: true, []);
+        }
     }
 }

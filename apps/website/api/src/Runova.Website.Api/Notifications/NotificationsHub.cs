@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Runova.Website.Api.Accounts;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Identity;
 using Runova.Website.Api.Remote;
@@ -24,6 +25,9 @@ public interface INotificationsClient
 
     /// <summary>A scope's online monitors were added, changed or removed; read them again.</summary>
     Task CloudMonitorsChanged(CloudMonitorsChangedDto change);
+
+    /// <summary>A board this account can open changed (E138); read its changes since the revision you have.</summary>
+    Task BoardChanged(BoardChangedDto change);
 }
 
 public sealed record DependencySummaryDto(int Total, int Projects);

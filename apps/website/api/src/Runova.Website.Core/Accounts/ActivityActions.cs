@@ -33,6 +33,10 @@ public static class ActivityActions
     public const string MemberRemoved = "member-removed";
     public const string MemberRoleChanged = "member-role-changed";
     public const string TeamLeft = "team-left";
+    public const string BoardCreated = "board-created";
+    public const string BoardDeleted = "board-deleted";
+    public const string BoardClaimed = "board-claimed";
+    public const string BoardVisibilityChanged = "board-visibility-changed";
 }
 
 public sealed record SessionDto(

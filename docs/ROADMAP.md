@@ -299,3 +299,4 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E82](epics/82-mobile-notifications.md) | Notifications and push | Standalone (Mobile, Website) | E73, E81 |
 | [E83](epics/83-mobile-remote.md) | Remote desktop on the phone | Standalone (Mobile) | E73 |
 | [E84](epics/84-mobile-release.md) | Hardening and release | Standalone (Mobile) | E74 to E83 |
+| [E138](epics/138-boards-server.md) | Boards: the server side | Standalone (Boards) | E48, E51 |

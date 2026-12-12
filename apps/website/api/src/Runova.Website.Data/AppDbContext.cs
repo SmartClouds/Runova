@@ -12,6 +12,7 @@ using Runova.Website.Data.Analytics;
 using Runova.Website.Data.ApiClients;
 using Runova.Website.Data.Audit;
 using Runova.Website.Data.Billing;
+using Runova.Website.Data.Boards;
 using Runova.Website.Data.Dependencies;
 using Runova.Website.Data.Email;
 using Runova.Website.Data.Identity;
@@ -147,6 +148,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RemoteSessionRecord> RemoteSessionRecords => Set<RemoteSessionRecord>();
 
+    public DbSet<Board> Boards => Set<Board>();
+
+    public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
+
+    public DbSet<BoardUserState> BoardUserStates => Set<BoardUserState>();
+
+    public DbSet<BoardList> BoardLists => Set<BoardList>();
+
+    public DbSet<BoardLabel> BoardLabels => Set<BoardLabel>();
+
+    public DbSet<Card> Cards => Set<Card>();
+
+    public DbSet<CardLabel> CardLabels => Set<CardLabel>();
+
+    public DbSet<CardMember> CardMembers => Set<CardMember>();
+
+    public DbSet<BoardTombstone> BoardTombstones => Set<BoardTombstone>();
+
+    public DbSet<BoardActivity> BoardActivities => Set<BoardActivity>();
+
     /// <summary>The Data Protection key ring, shared by every API instance.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -195,6 +216,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ConfigureCloudMonitors();
         builder.ConfigureAnalytics();
         builder.ConfigureRemote();
+        builder.ConfigureBoards();
 
         // Identity gives claims an int key, and Data Protection its keys; widen them so every key in the database is bigint.
         builder.Entity<IdentityUserClaim<long>>().Property(c => c.Id).HasConversion<long>();

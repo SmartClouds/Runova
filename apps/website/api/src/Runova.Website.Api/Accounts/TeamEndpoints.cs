@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.Email;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
@@ -310,6 +311,7 @@ internal static class TeamEndpoints
         AccountSessions sessions,
         ActivityLog activity,
         Billing.IPlanEnforcement enforcement,
+        BoardFeed boards,
         TimeProvider time)
     {
         var me = Me(http);
@@ -340,9 +342,17 @@ internal static class TeamEndpoints
             return ApiProblems.Invalid(problems);
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var left = await BoardMembers.LeaveTeamAsync(db, id, userId);
         db.TeamMembers.Remove(target);
         activity.Add(me, leaving ? ActivityActions.TeamLeft : ActivityActions.MemberRemoved, new { userId }, id);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        foreach (var board in left)
+        {
+            await boards.ChangedAsync(board, home: true, [userId]);
+        }
+
         if (target.Role == TeamRoles.Owner)
         {
             await enforcement.TeamChangedAsync(id);
@@ -563,6 +573,7 @@ internal static class TeamRemoval
         var scopes = db.SyncScopes.Where(s => s.TeamId == teamId).Select(s => s.Id);
         await db.SyncRecords.Where(r => scopes.Contains(r.ScopeId)).ExecuteDeleteAsync();
         await db.SyncScopes.Where(s => s.TeamId == teamId).ExecuteDeleteAsync();
+        await db.Boards.Where(b => b.TeamId == teamId).ExecuteDeleteAsync();
         await db.TeamInvitations.Where(i => i.TeamId == teamId).ExecuteDeleteAsync();
         await db.TeamMembers.Where(m => m.TeamId == teamId).ExecuteDeleteAsync();
         await db.Teams.Where(t => t.Id == teamId).ExecuteDeleteAsync();

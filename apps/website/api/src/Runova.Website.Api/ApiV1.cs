@@ -3,6 +3,7 @@ using Runova.Website.Api.Analytics;
 using Runova.Website.Api.ApiClients;
 using Runova.Website.Api.Audit;
 using Runova.Website.Api.Billing;
+using Runova.Website.Api.Boards;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Dependencies;
 using Runova.Website.Api.Media;
@@ -56,6 +57,7 @@ internal static class ApiV1
         api.MapCloudMonitors();
         api.MapRemote();
         api.MapRemoteAgents();
+        api.MapBoards();
         return api;
     }
 }

@@ -785,6 +785,105 @@ team's scope at once; the app then suggests rotating the team key. Deleting an a
 only Owner of a team with other members is a 409 until the team has another Owner or is deleted;
 a team of one goes with its account.
 
+### Boards
+
+A team plans its work on boards (E138): lists of cards, with labels and people on them. Boards are
+on every account type and are stored readable by the server: they are not part of sync. A board
+belongs to one team. What a person may do on it, its `access`, is `read`, `write` or `manage`:
+
+- A `team` board: the team's Owners and Admins manage it, Members change it, Viewers read it. The
+  board role `admin` raises a Member to `manage`, and `viewer` lowers one to `read`.
+- A `private` board: only the people added to it, by their board role (`admin`, `member`,
+  `viewer`). A team Viewer only ever reads.
+- An Owner of the team who was not added to a private board has `access` `name`: the board is in
+  their list with its name, and they can claim it. To anyone else it is not there.
+
+A board the caller can not read answers 404, and one they can read but not change 403. A closed
+board answers 409 to every change but opening it again and deleting it. Over 600 changes a minute
+by one account is a 429.
+
+Every change to a board raises its `revision`. A client reads the board once, then
+`GET /boards/{id}/changes?since=` with the revision it has. Rows come whole, an archived one with
+its `archivedAt`, and `deleted` names the ones that are gone. The archived lists and cards of a
+board are not in the board itself, and the cards of an archived list go with it. `reload: true`
+means read the board again. The hub at `/hubs/notifications` sends `BoardChanged`
+(`{ "teamId", "boardId", "revision", "home": bool }`) to everyone who can read the board and to the
+team's Owners. `home` says the list of boards changed too.
+
+A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or right after
+`"afterId"`. The server keeps a `position` per row; sort by it, then by `id`.
+
+| Method | Path | Auth | Request | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/boards` | Account | query `state`: `open` (the default) or `closed` | 200 `{ "items": BoardSummaryDto[] }`, by name; 400; 401 |
+| POST | `/api/v1/boards` | Account (not a Viewer of the team) | `{ "teamId": number, "name": string (1 to 120), "description"?: string (up to 5000), "background"?: string, "visibility"?: "team" or "private", "lists"?: string[] }` | 201 `BoardSummaryDto` (the caller is its admin); 400; 401; 403; 404 not in that team; 409 the team has 500 boards; 422; 429 |
+| GET | `/api/v1/boards/{id}` | Account (`read`) | none | 200 `BoardDto`; 401; 404 |
+| PATCH | `/api/v1/boards/{id}` | Account (`manage`) | merge patch of `name`, `description`, `background`, `visibility`, `closed` | 200 `BoardSummaryDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/boards/{id}` | Account (`manage`) | none | 204; 401; 403; 404; 409 not closed; 429 |
+| GET | `/api/v1/boards/{id}/changes` | Account (`read`) | query `since` (a revision) | 200 `BoardChangesDto`; 400; 401; 404 |
+| GET | `/api/v1/boards/{id}/activities` | Account (`read`) | query `page`, `pageSize` | 200 `Page<BoardActivityDto>`, newest first; 400; 401; 404 |
+| POST | `/api/v1/boards/{id}/claims` | Account (Owner of the team) | none | 201 `BoardSummaryDto` (the caller is now its admin); 401; 403; 404; 429 |
+| PUT | `/api/v1/boards/{id}/stars/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| DELETE | `/api/v1/boards/{id}/stars/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| PUT | `/api/v1/boards/{id}/watches/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| DELETE | `/api/v1/boards/{id}/watches/current` | Account (`read`) | none | 204; 401; 404; 429 |
+| POST | `/api/v1/boards/{id}/visits` | Account (`read`) | none | 204 (`lastOpenedAt` is now); 401; 404; 429 |
+| PUT | `/api/v1/boards/{id}/members/{userId}` | Account (`manage`) | `{ "role": "admin", "member" or "viewer" }` | 200 `BoardPersonDto`; 400; 401; 403; 404 not in the team; 409 the last admin of a private board; 429 |
+| DELETE | `/api/v1/boards/{id}/members/{userId}` | Account (the person, or `manage`) | none | 204; 401; 403; 404; 409 the last admin of a private board; 429 |
+| POST | `/api/v1/boards/{id}/lists` | Account (`write`) | `{ "name": string (1 to 120), "color"?: string, "place"?: string, "afterId"?: number }` | 201 `BoardListDto`; 400; 401; 403; 404; 409 the board has 100 lists; 422; 429 |
+| GET | `/api/v1/boards/{id}/archived-lists` | Account (`read`) | none | 200 `{ "items": BoardListDto[] }`, the last archived first; 401; 404 |
+| PATCH | `/api/v1/board-lists/{id}` | Account (`write`) | merge patch of `name`, `color`, `wipLimit` (1 to 999), `archived` | 200 `BoardListDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/board-lists/{id}` | Account (`write`) | none | 204 (its cards too); 401; 403; 404; 409 not archived; 429 |
+| POST | `/api/v1/board-lists/{id}/moves` | Account (`write`, on both boards) | `{ "place"?: string, "afterId"?: number, "boardId"?: number }` | 200 `BoardListDto`; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-lists/{id}/copies` | Account (`write`) | `{ "name"?: string }` | 201 `BoardListDto`, right after the original and with its open cards; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-lists/{id}/sorts` | Account (`write`) | `{ "by": "title", "due", "created" or "newest" }` | 204; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-lists/{id}/card-moves` | Account (`write`) | `{ "toListId": number }`, on the same board | 204 (every open card moved to the end of that list); 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-lists/{id}/card-archives` | Account (`write`) | none | 204 (every open card archived); 401; 403; 404; 409; 429 |
+| POST | `/api/v1/boards/{id}/labels` | Account (`write`) | `{ "name"?: string (up to 50), "color": string }` | 201 `BoardLabelDto`; 400; 401; 403; 404; 409 the board has 100 labels; 429 |
+| PATCH | `/api/v1/board-labels/{id}` | Account (`write`) | merge patch of `name`, `color` | 200 `BoardLabelDto`; 400; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/board-labels/{id}` | Account (`write`) | none | 204 (off every card too); 401; 403; 404; 409; 429 |
+| POST | `/api/v1/board-lists/{id}/cards` | Account (`write`) | `{ "title": string (1 to 500), "description"?: string (Markdown, up to 50000), "coverColor"?: string, "startAt"?: time, "dueAt"?: time, "labelIds"?: number[], "memberIds"?: number[], "place"?: string, "afterId"?: number }` | 201 `CardDto`; 400; 401; 403; 404; 409 the board is full; 422; 429 |
+| GET | `/api/v1/boards/{id}/archived-cards` | Account (`read`) | query `q` (in the title), `page`, `pageSize` | 200 `Page<CardDto>`, the last archived first; 400; 401; 404 |
+| GET | `/api/v1/cards/{id}` | Account (`read`) | none | 200 `CardDetailDto` with an ETag; 401; 404 |
+| PATCH | `/api/v1/cards/{id}` | Account (`write`) | merge patch of `title`, `description`, `coverColor`, `startAt`, `dueAt`, `completed`, `archived`; `If-Match` when it has `title` or `description` | 200 `CardDetailDto` with an ETag; 400; 401; 403; 404; 409; 412 someone else changed the title or the description; 428; 429 |
+| DELETE | `/api/v1/cards/{id}` | Account (`write`) | none | 204; 401; 403; 404; 409 not archived; 429 |
+| POST | `/api/v1/cards/{id}/moves` | Account (`write`, on both boards) | `{ "listId": number, "place"?: string, "afterId"?: number }` | 200 `CardDto`; 400; 401; 403; 404; 409; 429 |
+| POST | `/api/v1/cards/{id}/copies` | Account (`write`, on both boards) | `{ "listId"?: number, "title"?: string, "place"?: string, "afterId"?: number }` | 201 `CardDto`, right after the original when no list or place is given; 400; 401; 403; 404; 409; 422; 429 |
+| PUT | `/api/v1/cards/{id}/labels/{labelId}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| DELETE | `/api/v1/cards/{id}/labels/{labelId}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| PUT | `/api/v1/cards/{id}/members/{userId}` | Account (`write`) | none | 204; 401; 403; 404 they can not read the board; 409; 429 |
+| DELETE | `/api/v1/cards/{id}/members/{userId}` | Account (`write`) | none | 204; 401; 403; 404; 409; 429 |
+| GET | `/api/v1/cards/{id}/activities` | Account (`read`) | query `page`, `pageSize` | 200 `Page<BoardActivityDto>`, newest first; 400; 401; 404 |
+
+A card or list that moves to another board keeps its description, and its labels by name and color
+(one the other board lacks is made there). People who can not read the other board come off it, and
+it gets that board's next `number`.
+
+`BoardSummaryDto`: `{ "id", "teamId", "teamName", "name", "description": string | null,
+"background": string, "visibility": "team" | "private", "access": string, "starred": bool,
+"watching": bool, "lastOpenedAt": time | null, "openCards": int | null, "createdAt": time,
+"closedAt": time | null, "revision": int }`; with `access` `name`, the description and the number of
+cards are null. `BoardDto`: `{ "board": BoardSummaryDto, "lists": BoardListDto[], "labels":
+BoardLabelDto[], "people": BoardPersonDto[], "cards": CardDto[] }`. `BoardChangesDto`: the same five
+with `"revision"`, `"reload": bool` and `"deleted": [{ "kind": "list" | "card" | "label", "id" }]`;
+`board` and `people` are always whole. `BoardPersonDto`: `{ "userId", "displayName", "teamRole",
+"boardRole": string | null, "access" }`, with no email address. `BoardListDto`: `{ "id", "boardId",
+"name", "color": string | null, "position", "wipLimit": int | null, "archivedAt": time | null,
+"revision" }`. `BoardLabelDto`: `{ "id", "boardId", "name", "color", "position", "revision" }`.
+
+`CardDto`: `{ "id", "boardId", "listId", "number": int, "title", "hasDescription": bool,
+"coverColor": string | null, "startAt", "dueAt", "completedAt": time | null, "labelIds": number[],
+"memberIds": number[], "position", "createdAt", "updatedAt", "archivedAt": time | null, "revision" }`.
+`CardDetailDto`: `{ "card": CardDto, "description": string | null, "createdBy": number | null,
+"createdByName": string | null, "version": string }`, where `version` is the ETag and changes only
+with the title and the description. `BoardActivityDto`: `{ "id", "cardId": number | null, "actorId":
+number | null, "actorName": string | null (their account is gone), "action": string, "at": time,
+"details": object | null }`; names in it are as they were then.
+
+Colors of labels, covers and lists: `green`, `yellow`, `orange`, `red`, `purple`, `blue`, `sky`,
+`lime`, `pink`, `gray`. Backgrounds: `ocean`, `forest`, `plum`, `ember`, `sand`, `dawn`, `aurora`,
+`dusk`, `lagoon`, `meadow`, `nebula`.
+
 ### Dependency alerts
 
 The desktop app uploads the direct dependencies of each project (E51) into the sync scope the
@@ -1257,7 +1356,8 @@ the owner a "new sign-in" email (not for the very first session).
 `refresh-token-reused`, `email-verified`, `password-changed`, `password-reset`, `two-factor-on`,
 `two-factor-off`, `login-linked`, `login-unlinked`, `passkey-added`, `passkey-removed`, `account-updated`, `key-set`, `key-changed`,
 `key-reset`, `sync-reset`, `sync-policy-changed`, `team-created`, `team-updated`, `team-deleted`, `member-invited`,
-`member-joined`, `member-removed`, `member-role-changed`, `team-left`. No entry holds a password,
+`member-joined`, `member-removed`, `member-role-changed`, `team-left`, `board-created`, `board-deleted`,
+`board-claimed`, `board-visibility-changed` (a private board without its name). No entry holds a password,
 code, token or key.
 
 `StepUpRequest`: `{ "password": string | null, "code": string | null, "passkeyChallengeId": string
@@ -1570,8 +1670,8 @@ asked `arch`, else `arm64`, else `universal`, else `x64`; linux gives `appimage`
 
 ## Idempotency and rate limits
 
-- `Idempotency-Key` (1 to 255 visible ASCII characters) on POST to `/news`, `/posts` and
-  `/media`. The API keeps the key, a SHA-256 of the body and the response for 24 hours per caller
+- `Idempotency-Key` (1 to 255 visible ASCII characters) on POST to `/news`, `/posts`, `/media`,
+  `/boards`, `/boards/{id}/lists`, `/board-lists/{id}/cards` and `/cards/{id}/copies`. The API keeps the key, a SHA-256 of the body and the response for 24 hours per caller
   (per API client, or per user). The same key with the same body replays the first response with
   `Idempotent-Replayed: true` and creates nothing; the same key with another body is a 422.
 - API clients: 60 requests a minute each (token bucket, burst 20). Over it: 429 with `Retry-After`.

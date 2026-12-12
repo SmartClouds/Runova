@@ -2357,6 +2357,354 @@ namespace Runova.Website.Data.Migrations
                     b.ToTable("Subscriptions");
                 });
 
+        modelBuilder.Entity("Runova.Website.Data.Boards.Board", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Background")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("CreatedBy")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)");
+
+                b.Property<int>("LastCardNumber")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Visibility")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedBy");
+
+                b.HasIndex("TeamId");
+
+                b.ToTable("Boards");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardActivity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(48)
+                    .HasColumnType("character varying(48)");
+
+                b.Property<long?>("ActorId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CardId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Details")
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId");
+
+                b.HasIndex("BoardId", "Id");
+
+                b.HasIndex("CardId", "Id");
+
+                b.ToTable("BoardActivities");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardLabel", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Color")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<double>("Position")
+                    .HasColumnType("double precision");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BoardId", "Revision");
+
+                b.ToTable("BoardLabels");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardList", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Color")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<double>("Position")
+                    .HasColumnType("double precision");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.Property<int?>("WipLimit")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BoardId", "Revision");
+
+                b.ToTable("BoardLists");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardMember", b =>
+            {
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.HasKey("BoardId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("BoardMembers");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardTombstone", b =>
+            {
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Kind")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<long>("ItemId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.HasKey("BoardId", "Kind", "ItemId");
+
+                b.HasIndex("BoardId", "Revision");
+
+                b.ToTable("BoardTombstones");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardUserState", b =>
+            {
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("LastOpenedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("StarredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Watching")
+                    .HasColumnType("boolean");
+
+                b.HasKey("BoardId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("BoardUserStates");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.Card", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("BoardId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("ContentRevision")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CoverColor")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long?>("CreatedBy")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(50000)
+                    .HasColumnType("character varying(50000)");
+
+                b.Property<DateTimeOffset?>("DueAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("ListId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<double>("Position")
+                    .HasColumnType("double precision");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("StartAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedBy");
+
+                b.HasIndex("DueAt")
+                    .HasFilter("\"DueAt\" IS NOT NULL AND \"ArchivedAt\" IS NULL AND \"CompletedAt\" IS NULL");
+
+                b.HasIndex("ListId");
+
+                b.HasIndex("BoardId", "Number")
+                    .IsUnique();
+
+                b.HasIndex("BoardId", "Revision");
+
+                b.ToTable("Cards");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.CardLabel", b =>
+            {
+                b.Property<long>("CardId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("LabelId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("CardId", "LabelId");
+
+                b.HasIndex("LabelId");
+
+                b.ToTable("CardLabels");
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.CardMember", b =>
+            {
+                b.Property<long>("CardId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("CardId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("CardMembers");
+            });
+
             modelBuilder.Entity("Runova.Website.Data.Dependencies.AdvisoryLookup", b =>
                 {
                     b.Property<long>("Id")
@@ -4028,6 +4376,141 @@ namespace Runova.Website.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.Board", b =>
+            {
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Runova.Website.Data.Accounts.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardActivity", b =>
+            {
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardLabel", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardList", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardMember", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardTombstone", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.BoardUserState", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.Card", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Runova.Website.Data.Boards.BoardList", null)
+                    .WithMany()
+                    .HasForeignKey("ListId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.CardLabel", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Card", null)
+                    .WithMany()
+                    .HasForeignKey("CardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Boards.BoardLabel", null)
+                    .WithMany()
+                    .HasForeignKey("LabelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Website.Data.Boards.CardMember", b =>
+            {
+                b.HasOne("Runova.Website.Data.Boards.Card", null)
+                    .WithMany()
+                    .HasForeignKey("CardId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Website.Data.Identity.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
 
             modelBuilder.Entity("Runova.Website.Data.Dependencies.DependencyAlertDelivery", b =>
                 {
