@@ -99,6 +99,7 @@ export async function git(
   cwd: string,
   args: string[],
   timeoutMs = GIT_TIMEOUT_MS,
+  extraEnv: NodeJS.ProcessEnv = {},
 ): Promise<string> {
   const signed = await withCredentials(cwd, args);
   for (let attempt = 0; ; attempt += 1) {
@@ -107,7 +108,7 @@ export async function git(
         timeout: timeoutMs,
         windowsHide: true,
         maxBuffer: 10 * 1024 * 1024,
-        env: { ...gitEnv(), ...signed.env },
+        env: { ...gitEnv(), ...signed.env, ...extraEnv },
       });
       return stdout;
     } catch (error) {

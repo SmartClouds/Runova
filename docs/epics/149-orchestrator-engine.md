@@ -14,7 +14,8 @@ questions along, merge the work and survive a restart.
   (a lane) from that. A finished task merges into the integration worktree, one at a time. The
   user's checkout is not touched until they land the run.
 - The branches are local, named `runova/team/<run>/...`, never pushed, and removed after landing.
-- Landing checks first, with `git merge-tree`, and refuses when there are staged changes or
+- Landing takes the newer commits of the user into the integration worktree first, so a conflict
+  never shows up in their checkout. It refuses when there are staged changes or
   uncommitted edits in files the run changed.
 - Without git, or one at a time, the team works in the project folder.
 - Workers are terminal tabs, started the way Relay starts a leg. The head and the reviewers are
@@ -25,12 +26,12 @@ questions along, merge the work and survive a restart.
 
 ## Tasks
 
-- [ ] T1 Lanes: create, commit, merge, conflict, land, clean up, against real git.
-- [ ] T2 Test runs and the command they use.
-- [ ] T3 Head and reviewer turns.
-- [ ] T4 Worker sessions, the gate and the MCP tools.
-- [ ] T5 The driver, the run store, restart recovery.
-- [ ] T6 Notifications and the plan's own records.
+- [x] T1 Lanes: create, commit, merge, conflict, land, clean up, against real git.
+- [x] T2 Test runs and the command they use.
+- [x] T3 Head and reviewer turns.
+- [x] T4 Worker sessions, the gate and the MCP tools.
+- [x] T5 The driver, the run store, restart recovery.
+- [x] T6 Notifications and the plan's own records.
 
 ## Acceptance criteria
 

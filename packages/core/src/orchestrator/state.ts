@@ -13,6 +13,8 @@ export interface OrchestratorOptions {
   testFirst: boolean;
   /** Runova runs this itself to see the tests fail and pass. Null: nothing is checked. */
   testCommand: string | null;
+  /** Runs once in every new worktree, such as an install. */
+  setupCommand: string | null;
   maxReviewRounds: number;
   maxSessionsPerTask: number;
   /** The run pauses once its agents used this many tokens. */
@@ -30,6 +32,7 @@ export const DEFAULT_ORCHESTRATOR_OPTIONS: OrchestratorOptions = {
   approvePlan: true,
   testFirst: true,
   testCommand: null,
+  setupCommand: null,
   maxReviewRounds: 3,
   maxSessionsPerTask: 6,
   tokenLimit: null,
@@ -77,10 +80,11 @@ export interface WorkSession {
   /** The task's session number, from 1. */
   no: number;
   /**
+   * `preparing`: its folder is being made ready, which may take as long as an install does.
    * `idle`: its turn is over and it waits to be told something. `needs-you`: the CLI itself is
    * asking, such as for a permission.
    */
-  phase: 'starting' | 'working' | 'idle' | 'needs-you';
+  phase: 'preparing' | 'starting' | 'working' | 'idle' | 'needs-you';
   startedAt: number;
   /** The CLI says itself when its turn ends. */
   exact: boolean;

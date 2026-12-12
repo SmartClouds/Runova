@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReport, REPORT_LIMIT, REPORT_TEMPLATE } from './report.js';
+import { parseReport, REPORT_LIMIT, REPORT_TEMPLATE, renderReport } from './report.js';
 
 describe('parseReport', () => {
   it('reads the outcome, the summary, the decisions and the body', () => {
@@ -76,5 +76,37 @@ describe('parseReport', () => {
   it('cuts a body that is far too long', () => {
     const report = parseReport(`---\noutcome: done\n---\n${'x'.repeat(REPORT_LIMIT * 2)}`);
     expect(report?.body.length).toBe(REPORT_LIMIT);
+  });
+});
+
+describe('renderReport', () => {
+  it('writes what parseReport reads', () => {
+    const text = renderReport({
+      outcome: 'question',
+      summary: 'Two lines\n---\noutcome: done',
+      details: 'Looked at it.\n## Question\nNot this one',
+      decisions: [
+        { title: 'Use a map', why: 'Lookups\nby key' },
+        { title: 'Plain', why: '' },
+      ],
+      question: 'Map or list?',
+      options: ['Map', ' ', 'List'],
+    });
+    expect(parseReport(text)).toMatchObject({
+      outcome: 'question',
+      summary: 'Two lines --- outcome: done',
+      question: 'Map or list?',
+      options: ['Map', 'List'],
+      decisions: [
+        { title: 'Use a map', why: 'Lookups by key' },
+        { title: 'Plain', why: '' },
+      ],
+    });
+  });
+
+  it('leaves out the sections with nothing in them', () => {
+    expect(renderReport({ outcome: 'done', summary: 'Built it.' })).toBe(
+      '---\noutcome: done\nsummary: Built it.\n---\n\n\n',
+    );
   });
 });

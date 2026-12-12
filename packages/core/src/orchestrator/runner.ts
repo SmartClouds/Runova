@@ -25,6 +25,7 @@ import { type AgentTeam, HEAD_SEAT } from './types.js';
 import {
   finishTask,
   handleConflict,
+  handleLandConflict,
   handleNoReport,
   handlePrompt,
   handleReport,
@@ -96,6 +97,7 @@ function cleanOptions(options: OrchestratorOptions): OrchestratorOptions {
     maxReviewRounds: whole(options.maxReviewRounds, 10),
     maxSessionsPerTask: whole(options.maxSessionsPerTask, 20),
     testCommand: options.testCommand?.trim() || null,
+    setupCommand: options.setupCommand?.trim() || null,
     tokenLimit: options.tokenLimit && options.tokenLimit > 0 ? options.tokenLimit : null,
   };
 }
@@ -286,7 +288,12 @@ function applyRun(step: Step, event: OrchestratorEvent): void {
       rejectHead(step, [event.error]);
       return;
     case 'setupFailed':
+      // Whatever was waiting for the folder is asked for again once the user resumes.
+      if (s.head.turnId) step.emit({ type: 'cancelJob', jobId: s.head.turnId });
+      s.head.turnId = null;
+      s.head.agenda = null;
       if (s.baseline === 'running') s.baseline = 'pending';
+      if (s.finalCheck.status === 'running') s.finalCheck.status = 'pending';
       s.jobId = null;
       step.pause('setup-failed', event.error);
       return;
@@ -312,6 +319,9 @@ function applyRun(step: Step, event: OrchestratorEvent): void {
         detail: event.error,
       });
       step.notify('ready', `${s.title} could not be landed`, firstLine(event.error));
+      return;
+    case 'landConflicted':
+      if (s.phase === 'landing') handleLandConflict(step, event.files);
       return;
     case 'tokensUsed': {
       s.tokens += event.tokens;
@@ -418,10 +428,15 @@ function applySession(step: Step, event: OrchestratorEvent): void {
     return;
   }
   switch (event.type) {
+    case 'launching':
+      if (session.phase !== 'preparing') return;
+      session.phase = 'starting';
+      session.startedAt = step.now;
+      return;
     case 'launched':
       session.tabId = event.tabId;
       session.exact = event.exact;
-      if (session.phase === 'starting') session.phase = 'working';
+      if (session.phase === 'preparing' || session.phase === 'starting') session.phase = 'working';
       return;
     case 'launchFailed':
     case 'sessionEnded':

@@ -1202,6 +1202,50 @@ export const IPC = {
     // ({ jobId }) -> void, opens the finished file in the default player
     openFile: 'studioRender:openFile',
   },
+  /** The orchestrator (E149): a head agent and its team working on a project's tasks. */
+  orchestrator: {
+    // (projectId | null) -> OrchestratorRunView[]: the loaded runs, newest first
+    runs: 'orchestrator:runs',
+    // (runId) -> OrchestratorRunView | null
+    run: 'orchestrator:run',
+    // (projectId) -> OrchestratorPreparation
+    prepare: 'orchestrator:prepare',
+    // (OrchestratorStartInput) -> OrchestratorStartResult
+    start: 'orchestrator:start',
+    // (runId, OrchestratorAction) -> void
+    act: 'orchestrator:act',
+    // (runId) -> void: throws away worktrees with work that was not landed
+    discard: 'orchestrator:discard',
+    // (runId) -> OrchestratorFeedEvent[]: the last lines of what is going on
+    feed: 'orchestrator:feed',
+    // () -> AgentTeam[], and (AgentTeam) / (teamId) -> AgentTeam[]
+    teams: 'orchestrator:teams',
+    saveTeam: 'orchestrator:saveTeam',
+    removeTeam: 'orchestrator:removeTeam',
+    // (projectId) -> OrchestratorProjectSettings, and with a patch to change them
+    settings: 'orchestrator:settings',
+    saveSettings: 'orchestrator:saveSettings',
+    // (ActivityQuery) -> ActivityPage
+    activity: 'orchestrator:activity',
+    // ({ projectId, runId }) -> ActivityPerson[]
+    people: 'orchestrator:people',
+    // (projectId | null) -> RunRecord[]: every run there ever was, newest first
+    history: 'orchestrator:history',
+    // (projectId, taskId) -> TaskHistory
+    taskHistory: 'orchestrator:taskHistory',
+    // (runId, OrchestratorExportFormat) -> the path it was saved to, or null when cancelled
+    exportRun: 'orchestrator:exportRun',
+    // (runId) -> void: the run and its history, for good
+    removeRun: 'orchestrator:removeRun',
+    // () -> OrchestratorTabEvent[]: the terminals of agents at work
+    tabs: 'orchestrator:tabs',
+    onRun: 'orchestrator:onRun',
+    onRunRemoved: 'orchestrator:onRunRemoved',
+    onActivity: 'orchestrator:onActivity',
+    onFeed: 'orchestrator:onFeed',
+    onTab: 'orchestrator:onTab',
+    onCloseTab: 'orchestrator:onCloseTab',
+  },
   /** Relay (E26): context-sized tasks in the project, run one session each, with handoffs. */
   relay: {
     // (projectId) -> RelayBoard

@@ -1,5 +1,3 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   type AppNotification,
   type EffortLevel,
@@ -13,7 +11,7 @@ import {
 } from '@runova/core';
 import { IPC } from '../../shared/ipcChannels';
 import type { RelayLegTabEvent } from '../../shared/relayTypes';
-import { relayArmedDir } from '../agents/claudeHooks';
+import { setContextGuard } from '../agents/claudeHooks';
 import { agentStatus } from '../agents/statusTracker';
 import { appNotificationInbox } from '../deploy/watcher';
 import { git } from '../git/plumbing';
@@ -29,6 +27,7 @@ import {
 import { forwardNotification } from '../notifications/forward';
 import { setRelayHttpHandlers } from '../notifications/hookServer';
 import { showOsNotification } from '../notifications/osNotification';
+import { getOrchestratorRuntime } from '../orchestrator/runtime';
 import { store } from '../store';
 import { findProjectScope } from '../worktrees/resolve';
 import { projectFor } from './board';
@@ -136,6 +135,10 @@ export async function startRelayService(): Promise<void> {
       return plan ? planRunOptions(plan) : {};
     },
     settings: relaySettings,
+    blocked: (projectId) =>
+      getOrchestratorRuntime()?.driver.active(projectId)
+        ? 'A team is working on this project. Stop its run or let it finish first.'
+        : null,
     boardFiles: async (projectId, docsFolder) =>
       (await readBoardFiles(await folderOf(projectId, docsFolder))).files,
     setTaskStatus: async (projectId, docsFolder, taskId, status) => {
@@ -159,15 +162,7 @@ export async function startRelayService(): Promise<void> {
         autoSize: false,
       };
     },
-    armGuard: async (tabId, armed) => {
-      const path = join(relayArmedDir(), tabId);
-      if (armed) {
-        await mkdir(relayArmedDir(), { recursive: true });
-        await writeFile(path, '');
-      } else {
-        await rm(path, { force: true });
-      }
-    },
+    armGuard: setContextGuard,
     screenText: (tabId) => screens.get(tabId)?.text ?? '',
     typeIntoSession: (tabId, data) => writeToShell(tabId, data),
     forwardStop: (tabId) => {
@@ -273,9 +268,14 @@ export async function startRelayService(): Promise<void> {
   });
 
   setRelayRuntime(created);
+  // A session is a team's (E149) or a relay's, and the hooks and tools of both come in here.
   setRelayHttpHandlers({
-    gate: (body) => created.gate(body),
+    gate: async (body) => {
+      const team = getOrchestratorRuntime()?.gate(body);
+      return team ? team.output : created.gate(body);
+    },
     mcp: (body) =>
+      getOrchestratorRuntime()?.mcp(body) ??
       handleRelayMcp(
         {
           driver: created,
@@ -286,8 +286,10 @@ export async function startRelayService(): Promise<void> {
         },
         body,
       ),
-    agentEvent: (tabId, event, permissionMode) =>
-      created.onAgentEvent(tabId, event, permissionMode),
+    agentEvent: (tabId, event, permissionMode) => {
+      if (getOrchestratorRuntime()?.driver.onAgentEvent(tabId, event)) return;
+      created.onAgentEvent(tabId, event, permissionMode);
+    },
   });
   agentStatus.subscribe((tabId, status) => created.onAgentStatus(tabId, status));
 

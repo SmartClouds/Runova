@@ -40,6 +40,7 @@ import {
   worktreeStatus,
 } from '../git/worktrees';
 import { broadcastToWindows } from '../ipc/send';
+import { TEAM_BRANCH_PREFIX } from '../orchestrator/lanes';
 import { store } from '../store';
 
 /**
@@ -102,10 +103,17 @@ async function baseFor(project: Project, record: WorktreeRecord): Promise<string
   return record.baseBranch ?? (await detectDefaultBranch(project.folderPath));
 }
 
-/** The linked worktrees git lists for a checkout: everything but the checkout itself. */
+/**
+ * The linked worktrees git lists for a checkout: everything but the checkout itself, and the ones a
+ * team of agents is working in, which come and go with its run (E149).
+ */
 function linkedEntries(project: Project, entries: GitWorktreeEntry[]): GitWorktreeEntry[] {
   return entries.filter(
-    (entry, index) => index > 0 && !entry.bare && !samePath(entry.path, project.folderPath),
+    (entry, index) =>
+      index > 0 &&
+      !entry.bare &&
+      !entry.branch?.startsWith(TEAM_BRANCH_PREFIX) &&
+      !samePath(entry.path, project.folderPath),
   );
 }
 

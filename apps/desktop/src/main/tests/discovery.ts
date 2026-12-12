@@ -3,6 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   buildTestTree,
+  type DetectionSnapshot,
   detectTestProjects,
   IGNORED_TEST_DIRS,
   manifestPathsToRead,
@@ -124,12 +125,10 @@ export interface DiscoverOptions {
   maxFileBytes?: number;
 }
 
-export async function discoverWorkspaceTests(
+/** The folder's files and the manifests among them, which is what detection looks at. */
+export async function workspaceSnapshot(
   folderPath: string,
-  options: DiscoverOptions = {},
-): Promise<TestDiscovery> {
-  const maxTestFiles = options.maxTestFiles ?? 4_000;
-  const maxFileBytes = options.maxFileBytes ?? 512_000;
+): Promise<DetectionSnapshot & { truncated: boolean }> {
   const listed = await listWorkspaceFiles(folderPath);
   const manifests = manifestPathsToRead(listed.files).filter(
     (file) =>
@@ -138,10 +137,20 @@ export async function discoverWorkspaceTests(
         .slice(0, -1)
         .some((part) => IGNORED.has(part)),
   );
-  const projects = detectTestProjects({
-    files: listed.files,
+  return {
+    ...listed,
     contents: await readSmallFiles(folderPath, manifests, MAX_MANIFEST_BYTES),
-  });
+  };
+}
+
+export async function discoverWorkspaceTests(
+  folderPath: string,
+  options: DiscoverOptions = {},
+): Promise<TestDiscovery> {
+  const maxTestFiles = options.maxTestFiles ?? 4_000;
+  const maxFileBytes = options.maxFileBytes ?? 512_000;
+  const listed = await workspaceSnapshot(folderPath);
+  const projects = detectTestProjects(listed);
   if (projects.length === 0) return { projects: [], tree: [], truncated: false };
 
   const candidates = [

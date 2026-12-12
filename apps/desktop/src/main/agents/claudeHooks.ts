@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app } from 'electron';
 import { portFilePath } from '../notifications/hookServer';
@@ -138,6 +138,17 @@ export function claudeHookSettingsPath(): Promise<string | null> {
 /** Where the context guard's armed files live: one per Relay leg the guard is due for. */
 export function relayArmedDir(): string {
   return join(hooksDir(), 'relay-armed');
+}
+
+/** Arms or disarms the context guard of one session, see relay/gateScript.ts. */
+export async function setContextGuard(tabId: string, armed: boolean): Promise<void> {
+  const path = join(relayArmedDir(), tabId);
+  if (!armed) {
+    await rm(path, { force: true });
+    return;
+  }
+  await mkdir(relayArmedDir(), { recursive: true });
+  await writeFile(path, '');
 }
 
 let relayPrepared: Promise<string | null> | null = null;

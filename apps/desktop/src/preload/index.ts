@@ -624,6 +624,7 @@ import { createErrorTracking } from './errorTracking';
 import { createFileSend } from './fileSend';
 import { createHealth } from './health';
 import { createNews } from './news';
+import { createOrchestrator } from './orchestrator';
 import { createPhrase } from './phrase';
 import { createProjectCleanup } from './projectCleanup';
 import { createRelay } from './relay';
@@ -2269,6 +2270,7 @@ const studioMedia = createStudioMedia();
 const studioAudio = createStudioAudio();
 const studioGen = createStudioGen();
 const studioPictures = createStudioPictures();
+const orchestrator = createOrchestrator();
 const relay = createRelay();
 const ciAutoFix = createCiAutoFix();
 const errorTracking = createErrorTracking();
@@ -3481,6 +3483,7 @@ const runovaApi = {
   studioAudio,
   studioGen,
   studioPictures,
+  orchestrator,
   relay,
   errorTracking,
   deployRecaptcha,

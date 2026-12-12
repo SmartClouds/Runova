@@ -55,6 +55,9 @@ function valid(reply, event, tool) {
     const mode = modes[0];
     return mode && mode.type === 'setMode' && (mode.mode === 'auto' || mode.mode === 'acceptEdits') && mode.destination === 'session' && decision.updatedInput && typeof decision.updatedInput === 'object';
   }
+  if (event === 'PreToolUse') {
+    return tool === 'AskUserQuestion' && out.permissionDecision === 'deny' && typeof out.permissionDecisionReason === 'string' && out.permissionDecisionReason.length <= 2048;
+  }
   if (event === 'PostToolUse') {
     return typeof out.additionalContext === 'string' && out.additionalContext.length <= 2048;
   }

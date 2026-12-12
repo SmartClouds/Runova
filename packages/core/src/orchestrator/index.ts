@@ -1,4 +1,5 @@
 export * from './activity.js';
+export * from './commands.js';
 export * from './decision.js';
 export * from './events.js';
 export * from './prompts.js';
@@ -6,6 +7,7 @@ export { headAgenda } from './pump.js';
 export * from './report.js';
 export { areasOverlap, parallelLimit, startBlocker, waitsOnUser } from './rules.js';
 export * from './runner.js';
+export * from './score.js';
 export * from './state.js';
 export * from './team.js';
 export * from './types.js';

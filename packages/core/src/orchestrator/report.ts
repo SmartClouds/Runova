@@ -41,6 +41,48 @@ summary: One line on what this turn did.
 ## Next step
 `;
 
+/** One line, so a heading or a fence in it can not change what the report says. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** A report written from the fields an agent filled in, in the form `parseReport` reads. */
+export function renderReport(input: {
+  outcome: ReportOutcome;
+  summary: string;
+  details?: string;
+  decisions?: { title: string; why: string }[];
+  question?: string;
+  options?: string[];
+  next?: string;
+}): string {
+  const options = (input.options ?? []).map(oneLine).filter(Boolean);
+  const parts: [string, string][] = [
+    ['What I did', input.details ?? ''],
+    [
+      'Decisions',
+      (input.decisions ?? [])
+        .map(({ title, why }) => `- ${oneLine(title)}${why.trim() ? `: ${oneLine(why)}` : ''}`)
+        .join('\n'),
+    ],
+    [
+      'Question',
+      [
+        (input.question ?? '').trim(),
+        options.length > 0 ? ['Options:', ...options.map((item) => `- ${item}`)].join('\n') : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+    ],
+    ['Next step', input.next ?? ''],
+  ];
+  // A heading inside a text would end its section, so it is written one level further down.
+  const body = parts
+    .filter(([, text]) => text.trim())
+    .map(([heading, text]) => `## ${heading}\n\n${text.trim().replace(/^#{1,4}\s/gm, '##### ')}`);
+  return `---\noutcome: ${input.outcome}\nsummary: ${oneLine(input.summary)}\n---\n\n${body.join('\n\n')}\n`;
+}
+
 function listItems(text: string): string[] {
   return text
     .split('\n')

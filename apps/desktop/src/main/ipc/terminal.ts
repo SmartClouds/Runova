@@ -471,18 +471,9 @@ export function registerTerminalHandlers(): void {
     },
   );
 
-  ipcMain.handle(IPC.terminal.kill, (_event, sessionId: string): void => {
-    if (host) host.notify({ type: 'kill', payload: { sessionId } });
-    else local?.kill(sessionId);
-    thawForKill(sessionId);
-    autoContinue.exit(sessionId);
-    owners.delete(sessionId);
-    sessions.delete(sessionId);
-    attached.delete(sessionId);
-    reportCarry.delete(sessionId);
-    syncPowerSaveBlocker();
-    notifyExitSubscribers(sessionId);
-  });
+  ipcMain.handle(IPC.terminal.kill, (_event, sessionId: string): void =>
+    endTerminalSession(sessionId),
+  );
 
   ipcMain.handle(IPC.terminal.usage, (): Promise<TerminalUsageResult> => terminalUsage());
 
@@ -737,6 +728,20 @@ export function writeToSession(sessionId: string, data: string): void {
 /** Ids of the sessions the backend is running, for picking up after a restart. */
 export async function runningSessionIds(): Promise<string[]> {
   return (await listRunningSessions()).map((info) => info.sessionId);
+}
+
+/** Ends a session and its shell, as closing its tab does. */
+export function endTerminalSession(sessionId: string): void {
+  if (host) host.notify({ type: 'kill', payload: { sessionId } });
+  else local?.kill(sessionId);
+  thawForKill(sessionId);
+  autoContinue.exit(sessionId);
+  owners.delete(sessionId);
+  sessions.delete(sessionId);
+  attached.delete(sessionId);
+  reportCarry.delete(sessionId);
+  syncPowerSaveBlocker();
+  notifyExitSubscribers(sessionId);
 }
 
 /** Sends input to a session's shell. Unlike `writeToSession`, it is not the user typing. */

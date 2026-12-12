@@ -356,6 +356,9 @@ export type AppNotificationKind =
   /** A Relay task needs the user (blocked, failing tests, a stalled session), and a relay ended (E26). */
   | 'relay-attention'
   | 'relay-finished'
+  /** A team's run needs the user (a plan, a question, a pause), and one is done (E149). */
+  | 'orchestrator-attention'
+  | 'orchestrator-finished'
   /** CI auto-fix made a run pass, needs the user, or ran out of attempts. */
   | 'pipeline-autofix-fixed'
   | 'pipeline-autofix-attention'

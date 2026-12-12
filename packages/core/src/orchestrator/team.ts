@@ -155,10 +155,10 @@ export const TEAM_PRESETS: readonly AgentTeam[] = [
   {
     id: 'preset-full-team',
     name: 'Full team',
-    description: 'Someone else writes the tests, two agents build side by side, and one reviews.',
+    description: 'Two agents write the tests, two others build, and one reviews.',
     head: { name: 'Head', instructions: '', ...claude('opus', 'high') },
     members: [
-      member('tester', 'Tester', 'Test engineer', ['tests'], claude('sonnet', 'high')),
+      member('tester', 'Tester', 'Test engineer', ['tests'], claude('sonnet', 'high'), 2),
       member('builder', 'Builder', 'Software engineer', ['build'], claude('sonnet', 'medium'), 2),
       member('reviewer', 'Reviewer', 'Code reviewer', ['review'], claude('opus', 'medium')),
     ],

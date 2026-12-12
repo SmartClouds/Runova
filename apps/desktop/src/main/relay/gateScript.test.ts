@@ -184,6 +184,26 @@ describe('relay gate hook', () => {
     expect(received[0]).toMatchObject({ event: 'Stop', stopHookActive: false });
   });
 
+  it('turns a question away with the reason, and no other tool', async () => {
+    const body = {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: 'Write it in the report.',
+      },
+    };
+    reply = { status: 200, body };
+    const asked = await runHook({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion' });
+    expect(JSON.parse(asked.stdout)).toEqual(body);
+    const plan = await runHook({ hook_event_name: 'PreToolUse', tool_name: 'ExitPlanMode' });
+    expect(plan.stdout).toBe('');
+    reply.body = {
+      hookSpecificOutput: { ...body.hookSpecificOutput, permissionDecision: 'allow' },
+    };
+    const allowed = await runHook({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion' });
+    expect(allowed.stdout).toBe('');
+  });
+
   it('exits quietly when Runova answers nothing, garbage or is gone', async () => {
     expect(await runHook({ hook_event_name: 'Stop' })).toEqual({ stdout: '', code: 0 });
     reply = { status: 200, body: '{not json' };

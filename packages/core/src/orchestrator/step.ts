@@ -135,10 +135,10 @@ export class Step {
     if (this.s.paused && (reason === 'user' || this.s.paused.reason !== 'user')) return;
     this.s.paused = { reason, detail, at: this.now };
     if (reason === 'user') {
-      this.log('run', USER_ACTOR, 'Paused the run.');
+      this.log('run', USER_ACTOR, 'Paused the run.', { result: 'paused' });
       return;
     }
-    this.log('problem', RUNOVA_ACTOR, 'The run is paused.', { detail });
+    this.log('problem', RUNOVA_ACTOR, 'The run is paused.', { detail, result: reason });
     this.notify('paused', `${this.s.title} is paused`, detail);
   }
 

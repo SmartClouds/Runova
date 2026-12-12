@@ -146,6 +146,13 @@ describe.runIf(hasGit())('worktree handlers', () => {
       expect(listed.map((w) => w.id)).toEqual([worktree.id]);
     });
 
+    it('leaves out the worktrees a team of agents is working in', async () => {
+      repo.git('worktree', 'add', '-b', 'runova/team/r1/t001', join(tempDir('runova-wt-'), 'a'));
+      repo.git('worktree', 'add', '-b', 'mine', join(tempDir('runova-wt-'), 'b'));
+      const listed = await invoke<WorktreeInfo[]>(IPC.worktrees.list, PROJECT_ID);
+      expect(listed.map((item) => item.branch)).toEqual(['mine']);
+    });
+
     it('puts it at the suggested spot when no path is given', async () => {
       const result = await invoke<CreateWorktreeResult>(IPC.worktrees.create, {
         projectId: PROJECT_ID,

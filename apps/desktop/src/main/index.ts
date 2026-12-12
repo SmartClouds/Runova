@@ -60,6 +60,7 @@ import { registerIpGeoHandlers } from './ipc/ipGeo';
 import { registerMcpHandlers } from './ipc/mcp';
 import { registerNewsHandlers } from './ipc/news';
 import { registerNotificationHandlers } from './ipc/notifications';
+import { registerOrchestratorHandlers } from './ipc/orchestrator';
 import { registerPackageManagerHandlers } from './ipc/packageManagers';
 import { registerPetHandlers } from './ipc/pet';
 import { registerPhraseHandlers } from './ipc/phrase';
@@ -124,6 +125,7 @@ import {
 import { startNews, stopNews } from './news/runtime';
 import { startHookServer, stopHookServer } from './notifications/hookServer';
 import { registerNotificationActivation } from './notifications/osNotification';
+import { startOrchestratorService } from './orchestrator/wiring';
 import { petManager } from './pet/petWindow';
 import { startCiAutoFix, stopCiAutoFix } from './pipelines/autoFix/wiring';
 import { startPipelineWatcher, stopPipelineWatcher } from './pipelines/watcher';
@@ -435,6 +437,7 @@ function registerAllIpcHandlers(): void {
   registerSpellcheckHandlers();
   registerGrammarHandlers();
   registerRelayHandlers();
+  registerOrchestratorHandlers();
   // Health targets carry sealed keys, so only the main window's own page may reach them.
   registerNewsHandlers();
   registerAccountHandlers(getAccountRuntime);
@@ -592,7 +595,13 @@ app.whenReady().then(async () => {
   // Relay legs report through the hook server, so it starts first; neither blocks the window.
   void startHookServer().then(() => {
     startAiAccess();
-    return startRelayService().catch(() => undefined);
+    return (
+      startRelayService()
+        .catch(() => undefined)
+        // After Relay, whose hook and tool routes the sessions of a team share.
+        .then(startOrchestratorService)
+        .catch(() => undefined)
+    );
   });
   setMainWindowFactory(createMainWindow);
   // Nothing answers a confirmation dialog in a test, so closing must not ask.

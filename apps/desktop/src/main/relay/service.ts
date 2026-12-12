@@ -65,7 +65,11 @@ export interface RelayDriverDeps {
   loadRelays(): Promise<RelayState[]>;
   saveRelay(state: RelayState): Promise<void>;
   addLegRecord(projectId: string, record: RelayLegRecord): Promise<void>;
+  /** Why a relay can not start on this project now, such as a team at work on it. */
+  blocked?(projectId: string): string | null;
   settings(projectId: string): Promise<RelayProjectSettings>;
+  /** Why a relay can not start on this project now, such as a team at work on it. */
+  blocked?(projectId: string): string | null;
   /** The board files of a project, in its relay docs folder. */
   boardFiles(projectId: string, docsFolder: string): Promise<BoardFile[]>;
   setTaskStatus(
@@ -584,6 +588,8 @@ export function createRelayDriver(deps: RelayDriverDeps): RelayDriver {
     const live = [...relays.values()].find(
       (relay) => relay.projectId === input.projectId && LIVE.has(relay.status),
     );
+    const refusal = deps.blocked?.(input.projectId);
+    if (refusal) return { ok: false, error: refusal };
     let settings: RelayProjectSettings;
     let files: BoardFile[];
     try {

@@ -91,6 +91,19 @@ export function logBuildStart(step: Step, task: OrchestratorTask, seatId: string
   });
 }
 
+/** An agent goes on with a task it had put down, or starts the next part of it. */
+export function logResume(step: Step, task: OrchestratorTask, seatId: string): void {
+  if (task.stage === 'build' && !task.builtBy.includes(seatId)) {
+    logBuildStart(step, task, seatId);
+    return;
+  }
+  step.log('work', step.actor(seatId), `Went on with ${task.id}.`, {
+    taskId: task.id,
+    stage: task.stage,
+    result: 'resumed',
+  });
+}
+
 function pumpSession(step: Step, task: OrchestratorTask, stage: 'tests' | 'build'): void {
   const { s, now } = step;
   if (task.session) {
@@ -106,6 +119,7 @@ function pumpSession(step: Step, task: OrchestratorTask, stage: 'tests' | 'build
     task.session.sawWork = false;
     task.session.quietSince = null;
     task.session.reminded = false;
+    logResume(step, task, task.session.seatId);
     return;
   }
   if (hasOpenQuestion(s, task)) return;
@@ -124,7 +138,7 @@ function pumpSession(step: Step, task: OrchestratorTask, stage: 'tests' | 'build
     tabId: null,
     seatId: seat.id,
     no: task.sessions,
-    phase: 'starting',
+    phase: 'preparing',
     startedAt: now,
     exact: false,
     sawWork: false,

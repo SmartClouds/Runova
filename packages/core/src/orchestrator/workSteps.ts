@@ -2,6 +2,7 @@ import type { AgentStatus } from '../workspace/agentStatus.js';
 import { RUNOVA_ACTOR, USER_ACTOR } from './activity.js';
 import type { ReviewVerdict } from './decision.js';
 import type { TestOutcome } from './events.js';
+import { reopenTask } from './headSteps.js';
 import {
   conflictMessage,
   REMINDER_MESSAGE,
@@ -10,8 +11,9 @@ import {
   testsNotRedMessage,
   testsSeenFailingMessage,
 } from './messages.js';
-import { logBuildStart } from './pump.js';
+import { logResume } from './pump.js';
 import type { WorkerReport } from './report.js';
+import { areasOverlap } from './rules.js';
 import { ORCHESTRATOR_TIMING, type OrchestratorTask } from './state.js';
 import { firstLine, type Step } from './step.js';
 import { HEAD_SEAT } from './types.js';
@@ -154,6 +156,7 @@ export function handlePrompt(step: Step, task: OrchestratorTask): void {
   session.sawWork = true;
   session.quietSince = null;
   session.reminded = false;
+  logResume(step, task, session.seatId);
 }
 
 export function tickSession(step: Step, task: OrchestratorTask): void {
@@ -290,7 +293,6 @@ function handleRed(
   step.setStage(task, 'build');
   step.tell(task, testsSeenFailingMessage(checked ? detail : null));
   if (task.assignment?.build !== task.assignment?.tests) step.closeSession(task);
-  else if (task.session) logBuildStart(step, task, task.session.seatId);
 }
 
 function handleGreen(
@@ -385,6 +387,31 @@ export function handleConflict(step: Step, task: OrchestratorTask, files: string
   });
   step.setStage(task, 'build');
   step.tell(task, conflictMessage(files));
+}
+
+/** The task that knows the files best brings the run up to date with the user's branch. */
+export function handleLandConflict(step: Step, files: string[]): void {
+  const { s } = step;
+  const done = s.tasks
+    .filter((task) => task.stage === 'done')
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  const task =
+    done.find((item) => {
+      const areas = item.assignment?.areas ?? [];
+      return areas.length > 0 && areasOverlap(areas, files);
+    }) ?? done[0];
+  s.phase = 'ready';
+  step.log('landing', RUNOVA_ACTOR, 'Your branch changed the same lines in the meantime.', {
+    taskId: task?.id ?? null,
+    result: 'conflict',
+    detail: files.join('\n'),
+  });
+  if (!task) {
+    s.landError = `Your branch changed the same lines: ${files.join(', ')}.`;
+    return;
+  }
+  reopenTask(step, task, conflictMessage(files));
+  task.conflict = true;
 }
 
 export function finishTask(step: Step, task: OrchestratorTask, commit: string | null): void {

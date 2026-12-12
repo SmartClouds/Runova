@@ -28,6 +28,8 @@ export type OrchestratorEvent =
   | { type: 'headAnswered'; turnId: string; decision: HeadDecision }
   | { type: 'headFailed'; turnId: string; error: string }
   // Sessions
+  /** The folder is ready and the CLI is being started now. */
+  | { type: 'launching'; sessionId: string }
   | { type: 'launched'; sessionId: string; tabId: string; exact: boolean }
   | { type: 'launchFailed'; sessionId: string; error: string }
   | { type: 'agentStatus'; sessionId: string; status: AgentStatus }
@@ -49,6 +51,8 @@ export type OrchestratorEvent =
   | { type: 'setupFailed'; error: string }
   | { type: 'landed'; commit: string | null; branch: string | null }
   | { type: 'landFailed'; error: string }
+  /** The user's branch moved on and the two touch the same lines. */
+  | { type: 'landConflicted'; files: string[] }
   | { type: 'tokensUsed'; taskId: string | null; tokens: number }
   // The user
   | { type: 'planApproved' }

@@ -156,6 +156,7 @@ class Run {
   launch(id = 'T001', exact = true): this {
     const { session } = this.task(id);
     if (!session) throw new Error(`${id} has no session`);
+    this.send({ type: 'launching', sessionId: session.id });
     this.send({ type: 'launched', sessionId: session.id, tabId: `tab-${session.id}`, exact });
     this.send({ type: 'agentStatus', sessionId: session.id, status: 'working' });
     return this;
@@ -484,7 +485,10 @@ describe('questions', () => {
     // It was being checked, so that check is dropped and the agent changes its work.
     expect(run.of('cancelJob')).toHaveLength(1);
     expect(run.of('sendMessage')[0].text).toContain('The answer is now: Blue');
-    expect(run.entries.at(-1)?.kind).toBe('correction');
+    expect(run.entries.slice(-2).map((entry) => [entry.kind, entry.result])).toEqual([
+      ['correction', null],
+      ['work', 'started'],
+    ]);
   });
 
   it('keeps the word of the user when both answer', () => {
@@ -594,7 +598,7 @@ describe('sessions', () => {
     const first = run.task().session?.id;
     run.report('T001', 'continue', '## Next step\nWrite the second test.');
     expect(run.of('closeSession')).toMatchObject([{ sessionId: first }]);
-    expect(run.task().session).toMatchObject({ no: 2, phase: 'starting', seatId: 'builder#1' });
+    expect(run.task().session).toMatchObject({ no: 2, phase: 'preparing', seatId: 'builder#1' });
     expect(run.task().handoff).toContain('Write the second test.');
   });
 
@@ -648,6 +652,10 @@ describe('sessions', () => {
   it('that come up after being given up on are closed', () => {
     const run = new Run().start().baseline().plan();
     const late = run.task().session?.id ?? '';
+    // Making the folder ready has no limit here. Starting the CLI has.
+    run.later(ORCHESTRATOR_TIMING.launchTimeoutMs * 10).send({ type: 'tick' });
+    expect(run.task().session?.id).toBe(late);
+    run.send({ type: 'launching', sessionId: late });
     run.later(ORCHESTRATOR_TIMING.launchTimeoutMs).send({ type: 'tick' });
     expect(run.task().session?.id).not.toBe(late);
     run.send({ type: 'launched', sessionId: late, tabId: 'tab-late', exact: true });
@@ -696,6 +704,20 @@ describe('merging', () => {
         .baseline(final, 'bad');
     expect(end('passed').state.phase).toBe('landing');
     expect(end('failed').state).toMatchObject({ phase: 'ready', finalCheck: { detail: 'bad' } });
+  });
+
+  it('gives a conflict with the branch of the user to the task that knows the files', () => {
+    const run = new Run({ tasks: tasks('T001', 'T002') }).start().baseline().plan();
+    run.built('T001').review('T001', true).merge('T001');
+    run.built('T002').review('T002', true).merge('T002').baseline();
+    run.send({ type: 'land' });
+    run.send({ type: 'landConflicted', files: ['src/T001/a.ts'] });
+    expect(run.stages()).toEqual({ T001: 'build', T002: 'done' });
+    expect(run.task('T001')).toMatchObject({ conflict: true });
+    expect(run.task('T001').handoff).toContain('- src/T001/a.ts');
+    run.launch('T001').report('T001', 'done').tests('T001', 'passed');
+    run.review('T001', true).merge('T001').baseline();
+    expect(run.state.phase).toBe('ready');
   });
 
   it('can be landed again after it failed', () => {

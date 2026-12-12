@@ -181,7 +181,7 @@ export function cmdLine(command: string, args: string[]): string {
   return `"${[command, ...args.map(quoteCmdArg)].join(' ')}"`;
 }
 
-function supportsHeadlessPrompt(cli: CliDefinition): boolean {
+export function supportsHeadlessPrompt(cli: CliDefinition): boolean {
   return !!cli.promptCommand && cli.supportedOS.includes(process.platform as SupportedOS);
 }
 
@@ -216,7 +216,7 @@ async function resolveHeadlessCli(
   return null;
 }
 
-async function isOnPath(cli: CliDefinition): Promise<boolean> {
+export async function isOnPath(cli: CliDefinition): Promise<boolean> {
   // A native installer's folder (~/.local/bin and friends) is often on no PATH the app can see,
   // but the run itself gets those folders through withToolPath, so finding the file is enough.
   if (await resolveExecutable([cli.versionCommand.command, ...cli.executableNames])) return true;

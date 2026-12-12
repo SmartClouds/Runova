@@ -18,6 +18,8 @@ const KIND: Record<AppNotification['kind'], { kind: ToastHistoryKind; tag?: stri
   'health-recovered': { kind: 'success', tag: 'Recovered' },
   'relay-attention': { kind: 'warning', tag: 'Relay' },
   'relay-finished': { kind: 'success', tag: 'Relay' },
+  'orchestrator-attention': { kind: 'warning', tag: 'Team' },
+  'orchestrator-finished': { kind: 'success', tag: 'Team' },
   'pipeline-autofix-fixed': { kind: 'success', tag: 'Auto-fix' },
   'pipeline-autofix-attention': { kind: 'warning', tag: 'Auto-fix' },
   'pipeline-autofix-gave-up': { kind: 'error', tag: 'Auto-fix' },

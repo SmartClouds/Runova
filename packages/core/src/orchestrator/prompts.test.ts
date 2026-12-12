@@ -167,7 +167,7 @@ describe('the worker', () => {
         contextTokens: null,
       };
     });
-    expect(text).toContain('You are Tester, Test engineer');
+    expect(text).toContain('You are Tester 1, Test engineer');
     expect(text).toContain('Prefer table tests.');
     expect(text).toContain('Change only what belongs to this task: src/parser.');
     expect(text).toContain('T002 (Second) is being worked on at the same time.');

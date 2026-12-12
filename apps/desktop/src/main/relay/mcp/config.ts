@@ -28,43 +28,68 @@ export interface RelayMcpFiles {
   copilotConfig: string;
 }
 
-let prepared: Promise<RelayMcpFiles | null> | null = null;
+/** One MCP server for the sessions Runova starts: its script and the configs, by these names. */
+export interface SessionMcpServer {
+  name: string;
+  scriptFile: string;
+  claudeFile: string;
+  copilotFile: string;
+  source(portFile: string): string;
+}
 
-export function relayMcpFiles(): Promise<RelayMcpFiles | null> {
-  prepared ??= (async () => {
+const RELAY: SessionMcpServer = {
+  name: RELAY_MCP_SERVER,
+  scriptFile: RELAY_MCP_SCRIPT,
+  claudeFile: 'mcp.json',
+  copilotFile: 'copilot-mcp.json',
+  source: (portFile) => relayBridgeScriptSource({ portFile }),
+};
+
+const prepared = new Map<string, Promise<RelayMcpFiles | null>>();
+
+function mcpFiles(server: SessionMcpServer): Promise<RelayMcpFiles | null> {
+  const known = prepared.get(server.name);
+  if (known) return known;
+  const files = (async () => {
     const dir = relayDir();
     await mkdir(dir, { recursive: true });
-    const script = join(dir, RELAY_MCP_SCRIPT);
-    const claudeConfig = join(dir, 'mcp.json');
-    const copilotConfig = join(dir, 'copilot-mcp.json');
-    await writeIfChanged(script, relayBridgeScriptSource({ portFile: portFilePath() }));
-    const server = { command: 'node', args: [script] };
+    const script = join(dir, server.scriptFile);
+    const claudeConfig = join(dir, server.claudeFile);
+    const copilotConfig = join(dir, server.copilotFile);
+    await writeIfChanged(script, server.source(portFilePath()));
+    const entry = { command: 'node', args: [script] };
     await writeIfChanged(
       claudeConfig,
-      `${JSON.stringify({ mcpServers: { [RELAY_MCP_SERVER]: server } }, null, 2)}\n`,
+      `${JSON.stringify({ mcpServers: { [server.name]: entry } }, null, 2)}\n`,
     );
     await writeIfChanged(
       copilotConfig,
-      `${JSON.stringify({ mcpServers: { [RELAY_MCP_SERVER]: { type: 'local', ...server, tools: ['*'] } } }, null, 2)}\n`,
+      `${JSON.stringify({ mcpServers: { [server.name]: { type: 'local', ...entry, tools: ['*'] } } }, null, 2)}\n`,
     );
     return { script, claudeConfig, copilotConfig };
   })().catch(() => {
-    prepared = null;
+    prepared.delete(server.name);
     return null;
   });
-  return prepared;
+  prepared.set(server.name, files);
+  return files;
+}
+
+/** The flags that give a CLI the Relay MCP server for one session. */
+export function relayMcpLaunchArgs(cliId: string): Promise<string[]> {
+  return mcpLaunchArgs(cliId, RELAY);
 }
 
 /**
- * The flags that give a CLI the Relay MCP server for one session, or none for a CLI that cannot
+ * The flags that give a CLI one of these servers for one session, or none for a CLI that cannot
  * take one on its command line. Paths use forward slashes, which every one of these accepts. Codex
  * values are TOML literal strings (single quotes): Windows PowerShell 5.1 mangles double quotes
  * inside an argument it hands a native program.
  */
-export async function relayMcpLaunchArgs(cliId: string): Promise<string[]> {
+export async function mcpLaunchArgs(cliId: string, server: SessionMcpServer): Promise<string[]> {
   const kind = relayCapabilities(cliId).mcp;
   if (!kind) return [];
-  const files = await relayMcpFiles();
+  const files = await mcpFiles(server);
   if (!files) return [];
   const slash = (path: string) => path.replaceAll('\\', '/');
   switch (kind) {
@@ -73,14 +98,14 @@ export async function relayMcpLaunchArgs(cliId: string): Promise<string[]> {
         '--mcp-config',
         slash(files.claudeConfig),
         '--allowedTools',
-        `mcp__${RELAY_MCP_SERVER}__*`,
+        `mcp__${server.name}__*`,
       ];
     case 'codex':
       return [
         '-c',
-        `mcp_servers.${RELAY_MCP_SERVER}.command='node'`,
+        `mcp_servers.${server.name}.command='node'`,
         '-c',
-        `mcp_servers.${RELAY_MCP_SERVER}.args=['${slash(files.script)}']`,
+        `mcp_servers.${server.name}.args=['${slash(files.script)}']`,
       ];
     case 'copilot':
       return ['--additional-mcp-config', `@${slash(files.copilotConfig)}`];
