@@ -6,6 +6,7 @@ import { AssistantTopBarButton } from '@/components/deploy/assistant/AssistantLa
 import { useDeployAssistantEvents } from '@/components/deploy/assistant/hooks';
 import { useFilesRunEvents } from '@/components/deploy/files/hooks';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { GitlabDialogs } from '@/components/forge/GitlabDialogs';
 import { AnglesLeft, AnglesRight, Bell, MessageSquare, TerminalSquare } from '@/components/icons';
 import { CommandPalette } from '@/components/search/CommandPalette';
 import { SftpConflictHost } from '@/components/sftp/SftpConflictHost';
@@ -299,6 +300,7 @@ export function AppShell(): React.JSX.Element {
       <ToastHistoryPanel />
       <RunningClisDialog />
       <AboutDialog />
+      <GitlabDialogs />
       {/* The SSH file manager's conflict question, asked wherever the user is (E25). */}
       <SftpConflictHost />
       {menuOnTop && <TopMenu />}

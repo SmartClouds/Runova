@@ -105,7 +105,7 @@ function FindingCard({
               label={
                 finding.onDiff
                   ? 'Posted as a comment on this line of the diff'
-                  : 'GitHub only takes comments on lines the diff shows, so this one goes in the review text'
+                  : 'Only lines the diff shows can have a comment, so this one goes in the review text'
               }
             >
               <span

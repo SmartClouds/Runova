@@ -1,3 +1,4 @@
+import { isGitlabKey } from '@runova/core';
 import type { GithubActionsRunErrorInput } from './apiTypes';
 
 /** Set when auto-fix sends the prompt, so the agent knows nobody is there to commit or retry. */
@@ -22,7 +23,9 @@ export function buildFixRunPrompt(
     .filter(Boolean)
     .join(' ');
   return [
-    `The GitHub Actions workflow "${run.workflowName ?? 'CI'}" failed${where ? ` ${where}` : ''}.`,
+    isGitlabKey(run.repo)
+      ? `The GitLab CI/CD pipeline failed${where ? ` ${where}` : ''}. Its jobs are defined in .gitlab-ci.yml.`
+      : `The GitHub Actions workflow "${run.workflowName ?? 'CI'}" failed${where ? ` ${where}` : ''}.`,
     run.displayTitle ? `It ran for the commit "${run.displayTitle}".` : null,
     autoFix && autoFix.attempt > 1
       ? `This is attempt ${autoFix.attempt} of ${autoFix.maxAttempts}: the previous fix was pushed, but the run still failed.`

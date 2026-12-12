@@ -1,8 +1,9 @@
-import { type Project, parseScopeId, type WorktreeInfo } from '@runova/core';
+import { forgeLinks, type Project, parseScopeId, type WorktreeInfo } from '@runova/core';
 import type { GitBranchInfo, WorkspaceGitState } from '@shared/apiTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { Check, CloudDownload, FolderPlus, GitBranch, Spinner, Trash2 } from '@/components/icons';
 import { Chip, SECTION_HEADING, SearchPill } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export function useBranchActions(
   project: Project,
   state: WorkspaceGitState | undefined,
 ): BranchActions {
+  const { words, links } = useForge();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const { projectId: parentId } = parseScopeId(project.id);
@@ -125,7 +127,7 @@ export function useBranchActions(
   async function openOnRemote(branch: GitBranchInfo): Promise<void> {
     if (!branch.remote) {
       toast.info(`${branch.name} is not on the remote yet`, {
-        description: 'Push it first to see it on GitHub.',
+        description: `Push it first to see it on ${words.name}.`,
       });
       return;
     }
@@ -134,9 +136,8 @@ export function useBranchActions(
       toast.info('This repository has no origin remote to open');
       return;
     }
-    // GitHub's /tree/<branch> takes slashes in the name as they are.
-    const ref = branch.name.split('/').map(encodeURIComponent).join('/');
-    void window.runova.shell.openExternal(`${repoUrl}/tree/${ref}`);
+    const url = links ?? forgeLinks({ kind: 'github', url: repoUrl });
+    void window.runova.shell.openExternal(url.branch(branch.name));
   }
 
   async function remove(branch: GitBranchInfo): Promise<void> {
@@ -214,7 +215,7 @@ export function useBranchActions(
  * git refuses (and the reason is shown) when uncommitted changes would be overwritten. A branch
  * that another worktree (or the main checkout) has checked out opens that workspace instead,
  * since git checks a branch out in one place at a time.
- * Double-clicking a branch opens it on GitHub instead.
+ * Double-clicking a branch opens it on GitHub or GitLab instead.
  * Local branches delete locally; a branch that only exists on the remote is deleted there.
  * A local branch git won't delete because it is not merged asks again, then is forced.
  * The default branch and master can't be deleted from here.

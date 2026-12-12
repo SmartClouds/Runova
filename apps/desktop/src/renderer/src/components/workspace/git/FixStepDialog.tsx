@@ -1,4 +1,5 @@
 import type { Project } from '@runova/core';
+import { isGitlabKey } from '@runova/core';
 import type { GithubStepLog } from '@shared/apiTypes';
 import { stepFixExcerpt } from '@/components/pipelines/stepLog';
 import { FixWithAiDialog } from '../FixWithAiDialog';
@@ -30,7 +31,7 @@ export function buildFixStepPrompt(
     .join(' ');
   const what = kind === 'failure' ? 'failed' : 'printed warnings';
   return [
-    `The step "${target.stepName}" of the job "${target.jobName}" ${what} in the GitHub Actions workflow "${target.workflowName ?? 'CI'}"${where ? ` ${where}` : ''}.`,
+    `The step "${target.stepName}" of the job "${target.jobName}" ${what} in the ${isGitlabKey(target.repo) ? 'GitLab CI/CD pipeline' : `GitHub Actions workflow "${target.workflowName ?? 'CI'}"`}${where ? ` ${where}` : ''}.`,
     target.displayTitle ? `It ran for the commit "${target.displayTitle}".` : null,
     '',
     kind === 'failure'

@@ -1,3 +1,4 @@
+import { isGitlabKey, wordsForRepo } from '@runova/core';
 import type { GithubRunJob, GithubWorkflowRunInfo } from '@shared/apiTypes';
 import { useId, useRef, useState } from 'react';
 import { ChevronRight, RotateCw, TriangleAlert } from '@/components/icons';
@@ -17,11 +18,15 @@ import { type PlannedJob, planRerun, type RerunScope } from './rerunPlan';
 import { RunStatusIcon, runTone, StepGlyph, spanDuration } from './runStatus';
 import { useRunDetails } from './useRunDetails';
 
+interface ScopeCopy {
+  label: string;
+  hint: string;
+  sent: string;
+  explain: (runNumber: number) => string;
+}
+
 /** The words for each way of re-running, shared by the button that offers them and this dialog. */
-export const RERUN_SCOPES: Record<
-  RerunScope,
-  { label: string; hint: string; sent: string; explain: (runNumber: number) => string }
-> = {
+const GITHUB_SCOPES: Record<RerunScope, ScopeCopy> = {
   all: {
     label: 'Re-run all jobs',
     hint: 'Every job, including the ones that passed',
@@ -37,6 +42,28 @@ export const RERUN_SCOPES: Record<
       `The jobs in run #${runNumber} that failed or were cancelled start again on the same commit, along with any jobs that depend on them.`,
   },
 };
+
+/** GitLab can retry what failed, but not run a whole pipeline again: it starts a new one. */
+const GITLAB_SCOPES: Record<RerunScope, ScopeCopy> = {
+  all: {
+    label: 'Run a new pipeline',
+    hint: 'Every job, on the newest commit of the branch',
+    sent: 'Asked GitLab to start a new pipeline.',
+    explain: (runNumber) =>
+      `GitLab can not run pipeline #${runNumber} again as a whole, so a new one starts on the newest commit of the same branch.`,
+  },
+  failed: {
+    label: 'Retry failed jobs',
+    hint: 'Only failed jobs and the ones after them',
+    sent: 'Asked GitLab to retry the failed jobs.',
+    explain: (runNumber) =>
+      `The jobs in pipeline #${runNumber} that failed or were cancelled start again on the same commit, and the ones that waited for them follow.`,
+  },
+};
+
+export function rerunScopes(repo: string): Record<RerunScope, ScopeCopy> {
+  return isGitlabKey(repo) ? GITLAB_SCOPES : GITHUB_SCOPES;
+}
 
 const DEPLOY_WARNING = 'Anything this pipeline deploys or publishes happens again.';
 
@@ -134,7 +161,7 @@ function JobRow({
         <div id={stepsId} className="space-y-1 px-2 pb-2">
           {count === 0 ? (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              GitHub lists no steps for this job.
+              There are no steps listed for this job.
             </p>
           ) : (
             <>
@@ -225,7 +252,9 @@ export function RerunConfirmDialog({
   run: RerunRun;
   onConfirm: () => void;
 }): React.JSX.Element {
-  const copy = RERUN_SCOPES[scope];
+  const copy = rerunScopes(repo)[scope];
+  const words = wordsForRepo(repo);
+  const startsNew = isGitlabKey(repo) && scope === 'all';
   const details = useRunDetails(repo, run, open);
   const plan = details.data ? planRerun(details.data, scope) : null;
   const listed = plan !== null && plan.rerun.length > 0;
@@ -234,7 +263,7 @@ export function RerunConfirmDialog({
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   const facts = [
-    `Run #${run.runNumber}`,
+    `${words.runTitle} #${run.runNumber}`,
     run.headBranch,
     run.headSha ? run.headSha.slice(0, 7) : null,
   ]
@@ -256,15 +285,17 @@ export function RerunConfirmDialog({
           </div>
           <DialogHeader className="min-w-0 pr-6 pt-1">
             <DialogTitle className="break-words leading-snug">
-              {copy.label} of {workflowName}?
+              {isGitlabKey(repo) ? `${copy.label}?` : `${copy.label} of ${workflowName}?`}
             </DialogTitle>
             <p className="text-xs tabular-nums text-muted-foreground/80">{facts}</p>
             <DialogDescription>
-              {listed
-                ? 'These start again on the same commit. GitHub re-runs whole jobs, so every step in them runs again.'
-                : details.isPending
-                  ? 'GitHub re-runs whole jobs on the same commit, so every step in them runs again.'
-                  : copy.explain(run.runNumber)}
+              {startsNew
+                ? copy.explain(run.runNumber)
+                : listed
+                  ? `These start again on the same commit. ${words.name} re-runs whole jobs, so every step in them runs again.`
+                  : details.isPending
+                    ? `${words.name} re-runs whole jobs on the same commit, so every step in them runs again.`
+                    : copy.explain(run.runNumber)}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -298,7 +329,7 @@ export function RerunConfirmDialog({
               <SectionHeading
                 title="May run again"
                 count={plan.maybe.length}
-                hint="Skipped last time. GitHub runs these again if they need a job above."
+                hint={`Skipped last time. ${words.name} runs these again if they need a job above.`}
               />
               <ul
                 aria-label="Jobs that may run again"
@@ -351,7 +382,7 @@ export function RerunConfirmDialog({
           </Button>
           <Button ref={confirmRef} onClick={onConfirm}>
             <RotateCw />
-            {listed ? `Re-run ${jobs(plan.rerun.length)}` : copy.label}
+            {listed && !startsNew ? `Re-run ${jobs(plan.rerun.length)}` : copy.label}
           </Button>
         </DialogFooter>
       </DialogContent>

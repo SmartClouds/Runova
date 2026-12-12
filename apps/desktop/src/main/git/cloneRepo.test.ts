@@ -8,6 +8,7 @@ import {
   cloneIntoFolder,
   cloneOrAttach,
   describeCloneError,
+  gitAddress,
   githubCredentialArgs,
   inspectCloneFolder,
 } from './cloneRepo';
@@ -29,6 +30,23 @@ function bareRemote(files: Record<string, string> = { 'README.md': '# remote\n' 
   source.git('clone', '--bare', source.dir, bare);
   return bare;
 }
+
+describe('gitAddress', () => {
+  it('asks GitLab for the .git address, which it would otherwise redirect to', () => {
+    expect(gitAddress('https://gitlab.com/team/app')).toBe('https://gitlab.com/team/app.git');
+    expect(gitAddress('https://gitlab.com/team/app.git')).toBe('https://gitlab.com/team/app.git');
+  });
+
+  it('leaves GitHub, ssh and local addresses as they are', () => {
+    for (const url of [
+      'https://github.com/me/app',
+      'git@gitlab.com:team/app.git',
+      '/srv/app.git',
+    ]) {
+      expect(gitAddress(url)).toBe(url);
+    }
+  });
+});
 
 describe('describeCloneError', () => {
   it('maps the common failures to something actionable', () => {
@@ -83,6 +101,26 @@ describe('describeCloneError', () => {
     expect(
       describeCloneError({ stderr: 'fatal: Remote branch release not found in upstream origin\n' }),
     ).toBe('fatal: Remote branch release not found in upstream origin');
+  });
+
+  it('names GitLab and its own way to sign in for an address there', () => {
+    const url = 'https://git.corp.example/team/app';
+    for (const stderr of [
+      'remote: HTTP Basic: Access denied. The provided password or token is incorrect.',
+      "fatal: could not read Username for 'https://git.corp.example': terminal prompts disabled",
+      "remote: The project you were looking for could not be found or you don't have permission to view it.\nfatal: repository 'https://git.corp.example/team/app.git/' not found",
+    ]) {
+      const message = describeCloneError({ stderr }, url);
+      expect(message, stderr).toMatch(/git\.corp\.example/);
+      expect(message, stderr).not.toMatch(/GitHub|gh auth/);
+      expect(message, stderr).toMatch(/connect/i);
+    }
+    expect(
+      describeCloneError(
+        { stderr: 'git@gitlab.com: Permission denied (publickey).' },
+        'git@gitlab.com:a/b.git',
+      ),
+    ).toMatch(/SSH key/);
   });
 
   it('points an ssh key failure at the sign-in fix too', () => {

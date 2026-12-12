@@ -6,12 +6,13 @@ import {
   CLI_REGISTRY,
   configuredRunCommands,
   insertRunInput,
-  isClonableGithubUrl,
   parseRunInputs,
 } from '@runova/core';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cliOptionIcon } from '@/components/cliLogos';
+import { CloneAddressHint } from '@/components/forge/CloneAddressHint';
+import { useCloneAddress } from '@/components/forge/useGitlabConnections';
 import { GrammarTextarea } from '@/components/grammar/GrammarTextarea';
 import {
   Ban,
@@ -96,7 +97,7 @@ export interface ProjectFormValues {
   iconColor: string | null;
   websiteUrl: string;
   /**
-   * Git repository the code lives in. New projects auto-clone a GitHub address into
+   * Git repository the code lives in. New projects auto-clone a GitHub or GitLab address into
    * the folder on Create, and the Git tab can clone it later; otherwise it is a link to open.
    */
   repoUrl: string;
@@ -381,9 +382,10 @@ export function ProjectFormDialog({
 
   const canSubmit = name.trim().length > 0 && folderPath.length > 0;
 
-  // New projects auto-clone a GitHub address into the folder on Create
+  // New projects auto-clone a GitHub or GitLab address into the folder on Create
   // ("Clone into Folder"). Editing never clones: the field stays a plain link.
-  const willClone = !initial && repoUrl.trim().length > 0 && isClonableGithubUrl(repoUrl);
+  const address = useCloneAddress(repoUrl);
+  const willClone = !initial && address.clonable;
 
   /**
    * Order is priority here: the Run button offers these top down, and a project
@@ -556,8 +558,8 @@ export function ProjectFormDialog({
                   repoDetected
                     ? "Read from the folder's origin remote. Change it if the code lives somewhere else."
                     : willClone
-                      ? 'Public GitHub link: will be cloned into the folder above on Create. Nothing is pushed.'
-                      : 'Where the code is hosted. Paste a public GitHub link to clone it into the folder on Create, or leave it as a plain link.'
+                      ? 'Will be cloned into the folder above on Create. Nothing is pushed.'
+                      : 'Where the code is hosted. Paste a GitHub or GitLab link to clone it into the folder on Create, or leave it as a plain link.'
                 }
               >
                 <div className="flex gap-2">
@@ -584,10 +586,13 @@ export function ProjectFormDialog({
                     </Button>
                   )}
                 </div>
+                {!initial && address.home.kind !== 'none' ? (
+                  <CloneAddressHint address={repoUrl} />
+                ) : null}
                 {willClone && (
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {folderPath.trim()
-                      ? `Will clone into ${folderPath.trim()} after Create, in the background, so you can keep working while it downloads. If the folder already has files, you'll be asked before they are connected. A private repo needs the GitHub CLI signed in (gh auth login).`
+                      ? `Will clone into ${folderPath.trim()} after Create, in the background, so you can keep working while it downloads. If the folder already has files, you'll be asked before they are connected.${address.home.kind === 'github' ? ' A private repo needs the GitHub CLI signed in (gh auth login).' : ''}`
                       : 'Choose a folder above: the repo will be cloned into it after Create.'}
                   </p>
                 )}

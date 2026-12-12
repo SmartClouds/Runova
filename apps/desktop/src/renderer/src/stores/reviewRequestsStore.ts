@@ -26,6 +26,8 @@ export interface ReviewDraft {
   event: PullRequestReviewEvent;
   postedUrl?: string;
   inlineComments?: number;
+  /** Something about the posted review that did not take. */
+  note?: string;
   folded?: boolean;
 }
 
@@ -41,7 +43,10 @@ interface ReviewRequestsState {
   ) => void;
   setSummary: (key: string, summary: string) => void;
   setEvent: (key: string, event: PullRequestReviewEvent) => void;
-  posted: (key: string, result: { url: string; inlineComments: number; folded: boolean }) => void;
+  posted: (
+    key: string,
+    result: { url: string; inlineComments: number; folded: boolean; note?: string },
+  ) => void;
   discard: (key: string) => void;
 }
 
@@ -96,6 +101,7 @@ export const useReviewRequestsStore = create<ReviewRequestsState>()((set, get) =
         postedUrl: result.url,
         inlineComments: result.inlineComments,
         folded: result.folded,
+        note: result.note,
       })),
     discard: (key) => set((state) => ({ drafts: without(state.drafts, key) })),
   };

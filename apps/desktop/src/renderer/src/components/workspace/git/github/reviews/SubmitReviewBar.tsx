@@ -4,7 +4,9 @@ import type { PullRequestReviewEvent, RequestedReviewFinding } from '@shared/api
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { MarkdownMessage } from '@/components/askAi/MarkdownMessage';
-import { Eye, Github, Send, Spinner } from '@/components/icons';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { useForge } from '@/components/forge/ForgeProvider';
+import { Eye, Send, Spinner } from '@/components/icons';
 import { Notice, PillTabs } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,7 +29,7 @@ const EVENTS: { value: PullRequestReviewEvent; label: string }[] = [
 const EVENT_HINT: Record<PullRequestReviewEvent, string> = {
   COMMENT: 'Feedback without a verdict.',
   REQUEST_CHANGES: 'The author has to address it before merging.',
-  APPROVE: 'Approves the pull request, with any notes you keep.',
+  APPROVE: 'Approves it, with any notes you keep.',
 };
 
 /** The finding without the pane's own flag, as the main process takes it. */
@@ -46,6 +48,7 @@ function ReviewPreview({
   summary: string;
   findings: RequestedReviewFinding[];
 }): React.JSX.Element {
+  const { words } = useForge();
   const byId = new Map(findings.map((finding) => [finding.id, finding]));
   const plan = planPullRequestReview({
     summary,
@@ -58,7 +61,8 @@ function ReviewPreview({
         <DialogHeader>
           <DialogTitle>Review preview</DialogTitle>
           <DialogDescription>
-            What the author will see on GitHub. Line comments are pinned to the commit the AI read.
+            What the author will see on {words.name}. Line comments are pinned to the commit the AI
+            read.
           </DialogDescription>
         </DialogHeader>
         <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
@@ -111,6 +115,7 @@ export function SubmitReviewBar({
   number: number;
   reviewId: string;
 }): React.JSX.Element | null {
+  const { words, kind } = useForge();
   const draft = useReviewRequestsStore((state) => state.drafts[reviewId]);
   const submit = useSubmitReview(project.id);
   const [error, setError] = useState<string | null>(null);
@@ -138,18 +143,19 @@ export function SubmitReviewBar({
       findings: valid.map(plain),
     });
     if (!result.ok) {
-      setError(result.error ?? 'GitHub did not take the review.');
+      setError(result.error ?? `${words.name} did not take the review.`);
       return;
     }
     useReviewRequestsStore.getState().posted(reviewId, {
-      url: result.url ?? `https://github.com/${repo}/pull/${number}`,
+      url: result.url ?? (kind === 'github' ? `https://github.com/${repo}/pull/${number}` : ''),
       inlineComments: result.inlineComments ?? 0,
       folded: result.folded ?? false,
+      note: result.note,
     });
-    toast.success(`Review posted on #${number}`, {
+    toast.success(`Review posted on ${words.sigil}${number}`, {
       description: result.folded
-        ? 'GitHub could not place the line comments, so every finding is in the review text.'
-        : undefined,
+        ? `${words.name} could not place the line comments, so every finding is in the review text.`
+        : result.note,
     });
   }
 
@@ -210,7 +216,7 @@ export function SubmitReviewBar({
               <Send className="h-3.5 w-3.5" />
             )}
             {posting ? 'Posting…' : 'Post review'}
-            <Github className="h-3.5 w-3.5 opacity-70" />
+            <ForgeIcon kind={kind} plain className="h-3.5 w-3.5 opacity-70" />
           </Button>
         </div>
       </div>

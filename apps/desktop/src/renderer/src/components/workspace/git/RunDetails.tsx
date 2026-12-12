@@ -1,4 +1,5 @@
 import type { Project } from '@runova/core';
+import { isGitlabKey } from '@runova/core';
 import type {
   DurationEstimate,
   GithubActionsRunErrorInput,
@@ -9,6 +10,7 @@ import type {
 } from '@shared/apiTypes';
 import { type LiveEta, spanMs, workStartedAt } from '@shared/pipelineEstimates';
 import { useState } from 'react';
+import { ForgeProvider, useForge } from '@/components/forge/ForgeProvider';
 import { ChevronRight, Copy, ExternalLink, GitBranch, GitCommit } from '@/components/icons';
 import { SECTION_HEADING } from '@/components/pageKit';
 import { AutoFixControl } from '@/components/pipelines/autoFix/AutoFixControl';
@@ -74,6 +76,7 @@ function JobsSection({
   details: ReturnType<typeof useRunDetails>;
   estimates: RunEstimates | undefined;
 }): React.JSX.Element {
+  const { words } = useForge();
   const jobs = details.data;
 
   return (
@@ -86,7 +89,7 @@ function JobsSection({
       </div>
       {details.isError ? (
         <InlineProblem
-          message="Could not load the jobs from GitHub."
+          message={`Could not load the jobs from ${words.name}.`}
           reason={details.error.message}
           onRetry={() => void details.refetch()}
         />
@@ -98,7 +101,9 @@ function JobsSection({
         </div>
       ) : jobs.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {isLiveRun(run) ? 'GitHub has not started any jobs yet.' : 'No jobs ran for this run.'}
+          {isLiveRun(run)
+            ? `${words.name} has not started any jobs yet.`
+            : `No jobs ran for this ${words.run}.`}
         </p>
       ) : (
         <RunJobs
@@ -303,7 +308,23 @@ function RunFacts({
  * Everything about one pipeline's latest run: what it ran for and how it ended, each job with its
  * steps, what the jobs flagged, and (for a failure) the output that explains it.
  */
-export function RunDetails({
+export function RunDetails(props: {
+  project: Project;
+  repo: string;
+  workflow: RunWorkflow;
+  run: GithubWorkflowRunInfo | null;
+}): React.JSX.Element {
+  const around = useForge();
+  // The run says which host it is from, so the details speak for it wherever they are shown.
+  const kind = isGitlabKey(props.repo) ? 'gitlab' : 'github';
+  return (
+    <ForgeProvider forge={around.forge?.key === props.repo ? around.forge : null} kind={kind}>
+      <RunDetailsBody {...props} />
+    </ForgeProvider>
+  );
+}
+
+function RunDetailsBody({
   project,
   repo,
   workflow,
@@ -314,6 +335,7 @@ export function RunDetails({
   workflow: RunWorkflow;
   run: GithubWorkflowRunInfo | null;
 }): React.JSX.Element {
+  const { words } = useForge();
   const live = run ? isLiveRun(run) : false;
   const now = useNow(live);
   // Read here rather than in the jobs section, so the header's estimate can follow the jobs too.
@@ -334,7 +356,8 @@ export function RunDetails({
             title="Never run"
             body="This pipeline has not run yet."
             action={{
-              label: 'Open workflow on GitHub',
+              label:
+                words.name === 'GitLab' ? 'Open pipelines on GitLab' : 'Open workflow on GitHub',
               run: () => void window.runova.shell.openExternal(workflow.htmlUrl),
             }}
           />
@@ -425,7 +448,7 @@ export function RunDetails({
               onClick={() => void window.runova.shell.openExternal(run.htmlUrl)}
             >
               <ExternalLink />
-              Open run on GitHub
+              Open {words.run} on {words.name}
             </Button>
           </div>
         </header>

@@ -61,6 +61,7 @@ import { AccountSyncSegment } from './AccountSyncSegment';
 import { CloneJobsSegment } from './CloneJobsSegment';
 import { FileSendSegment } from './FileSendSegment';
 import { GithubAccountSegment } from './GithubAccountSegment';
+import { GitlabAccountSegment } from './GitlabAccountSegment';
 import { NetworkSegment } from './NetworkSegment';
 import { SftpTransfersSegment } from './SftpTransfersSegment';
 import { focusPanel, PANEL_SURFACE, PanelTitle, PopSegment, segmentClass } from './statusBarKit';
@@ -1321,6 +1322,7 @@ export function StatusBar(): React.JSX.Element {
         <UsageLimitSegments />
         <AccountSyncSegment />
         <GithubAccountSegment />
+        <GitlabAccountSegment />
         <DockerSegment />
         <AndroidSegment />
         <SystemSegments />

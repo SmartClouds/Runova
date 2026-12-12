@@ -1,9 +1,12 @@
+import { isGitlabKey, repoKeyKind, repoKeyLabel } from '@runova/core';
 import type { GithubActionsHistoryItem } from '@shared/apiTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SparklineChart } from '@/components/dashboard/SparklineChart';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
 import { ExternalLink, Github, History, RefreshCw, X } from '@/components/icons';
 import { Chip, TileHeader } from '@/components/pageKit';
 import { CopyRunErrorButton } from '@/components/pipelines/CopyRunErrorButton';
@@ -79,7 +82,7 @@ function GhSetupHint({
   if (repoCount === 0) {
     return (
       <p className="text-center text-sm text-muted-foreground">
-        Add a GitHub remote on a project to start charting Actions.
+        Add a GitHub or GitLab remote on a project to start charting its pipelines.
       </p>
     );
   }
@@ -111,8 +114,9 @@ function HistoryRow({ item }: { item: GithubActionsHistoryItem }): React.JSX.Ele
             </span>
           </span>
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="truncate font-mono text-[11px] text-muted-foreground">
-              {item.repo}
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+              <ForgeIcon kind={repoKeyKind(item.repo)} label className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate font-mono">{repoKeyLabel(item.repo)}</span>
             </span>
             <Chip tone={tone.variant === 'outline' ? 'neutral' : tone.variant}>{tone.label}</Chip>
             {item.headBranch ? (
@@ -154,6 +158,7 @@ export function GithubActionsCard({
   onRemove?: () => void;
   chartHeight: number;
 }): React.JSX.Element {
+  const onGitlab = (useGitlabConnections().data ?? []).length > 0;
   const colors = useChartColors();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -207,8 +212,9 @@ export function GithubActionsCard({
 
   const setupHint = (
     <GhSetupHint
-      cliAvailable={activity?.cliAvailable !== false}
-      authenticated={activity?.authenticated === true}
+      // With only GitLab connected, gh is not what is missing.
+      cliAvailable={onGitlab || activity?.cliAvailable !== false}
+      authenticated={onGitlab || activity?.authenticated === true}
       repoCount={activity?.repoCount ?? 0}
       onInstall={handleInstallGh}
       onSignIn={handleSignIn}
@@ -222,7 +228,7 @@ export function GithubActionsCard({
           <TileHeader
             className="mb-2"
             icon={<Github />}
-            title="GitHub Actions"
+            title={runs.some((run) => isGitlabKey(run.repo)) ? 'Pipelines' : 'GitHub Actions'}
             actions={
               <>
                 <SimpleTooltip label="Actions history">

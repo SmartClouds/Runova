@@ -22,6 +22,7 @@ import type {
   GithubSpendPeriod,
   GithubWorkflowDispatchRequest,
   GithubWorkflowRefsResult,
+  GitlabPlayJobRequest,
   ProjectPipelineStatus,
   RunnerInstallDefaults,
   RunnerMachineLink,
@@ -37,9 +38,10 @@ import {
   fetchRunDetails,
   fetchRunFailureText,
   fetchWorkflowRefs,
+  playPipelineJob,
   rerunWorkflowRun,
-  setProjectMutedActions,
-} from '../pipelines/githubActions';
+} from '../pipelines/forgePipelines';
+import { setProjectMutedActions } from '../pipelines/githubActions';
 import { fetchRunnerStatus } from '../pipelines/githubRunners';
 import { readGithubSpend } from '../pipelines/githubSpend';
 import { fetchRunEstimates } from '../pipelines/runEstimates';
@@ -147,6 +149,15 @@ export function registerPipelineHandlers(): void {
     IPC.pipelines.rerunRun,
     async (_event, input: GithubRunRerunRequest): Promise<GithubPipelineActionResult> => {
       const result = await rerunWorkflowRun(input);
+      if (result.ok) schedulePipelineCheck();
+      return result;
+    },
+  );
+
+  ipcMain.handle(
+    IPC.pipelines.playJob,
+    async (_event, input: GitlabPlayJobRequest): Promise<GithubPipelineActionResult> => {
+      const result = await playPipelineJob(input);
       if (result.ok) schedulePipelineCheck();
       return result;
     },

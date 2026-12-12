@@ -19,7 +19,7 @@ const markOne = vi.fn();
 const markAll = vi.fn();
 
 function renderTab() {
-  return renderWithProviders(<NotificationsTab repo="acme/app" />, {
+  return renderWithProviders(<NotificationsTab projectId="p1" repo="acme/app" />, {
     bridge: {
       'git.githubNotifications': read,
       'git.githubMarkNotificationRead': markOne,

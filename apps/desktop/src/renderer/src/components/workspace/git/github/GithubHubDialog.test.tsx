@@ -359,7 +359,7 @@ describe('GithubHubDialog', () => {
       error: 'not on GitHub',
     });
     renderDialog();
-    expect(await screen.findByText('Not on GitHub')).toBeInTheDocument();
+    expect(await screen.findByText('Not on GitHub or GitLab')).toBeInTheDocument();
   });
 
   it('offers a retry when GitHub fails', async () => {

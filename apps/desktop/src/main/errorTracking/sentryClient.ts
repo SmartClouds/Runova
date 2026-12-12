@@ -1,4 +1,5 @@
 import { redactHealthText } from '@runova/core';
+import { BodyTooLargeError, networkFailure, readCapped } from '../network/requestFailure';
 
 /**
  * The Sentry Web API over HTTP (E24), nothing more: it sends the token, reads the JSON back and
@@ -111,98 +112,6 @@ const SCOPE = {
 
 const REDIRECTED =
   'Sentry answered with a redirect. Runova does not follow redirects, so the token is never sent to another address. Check the host.';
-
-const NODE_TLS_CODES = new Set([
-  'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'SELF_SIGNED_CERT_IN_CHAIN',
-  'CERT_HAS_EXPIRED',
-  'CERT_NOT_YET_VALID',
-  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-  'ERR_TLS_CERT_ALTNAME_INVALID',
-]);
-
-class TooLargeError extends Error {}
-
-async function readCapped(response: Response): Promise<string> {
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > SENTRY_MAX_BODY_BYTES) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new TooLargeError();
-  }
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > SENTRY_MAX_BODY_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new TooLargeError();
-    }
-    parts.push(value);
-  }
-  return Buffer.concat(parts).toString('utf-8');
-}
-
-/** Every `code` and message along an error's `cause` chain, since fetch nests the useful one. */
-function describeError(error: unknown): { codes: string[]; text: string; name: string } {
-  const codes: string[] = [];
-  const messages: string[] = [];
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && current; depth++) {
-    if (typeof current === 'object') {
-      const { code, message } = current as { code?: unknown; message?: unknown };
-      if (typeof code === 'string') codes.push(code);
-      if (typeof message === 'string') messages.push(message);
-      current = (current as { cause?: unknown }).cause;
-    } else {
-      messages.push(String(current));
-      current = null;
-    }
-  }
-  const name = (error as { name?: unknown } | null)?.name;
-  return { codes, text: messages.join(' '), name: typeof name === 'string' ? name : '' };
-}
-
-function networkError(error: unknown, host: string, timeoutMs: number): SentryApiError {
-  const { codes, text, name } = describeError(error);
-  const has = (...wanted: string[]) =>
-    wanted.some((code) => codes.includes(code) || text.includes(code));
-  const fail = (kind: SentryErrorKind, message: string) =>
-    new SentryApiError(kind, message, null, null);
-
-  if (name === 'TimeoutError' || name === 'AbortError') {
-    return fail('timeout', `Sentry did not answer within ${timeoutMs / 1000} s.`);
-  }
-  if (/redirect/i.test(text)) return fail('redirect', REDIRECTED);
-  if (/ERR_CERT_|ERR_SSL_/.test(text) || codes.some((code) => NODE_TLS_CODES.has(code))) {
-    const code = text.match(/net::(ERR_[A-Z_]+)/)?.[1] ?? codes.find((c) => NODE_TLS_CODES.has(c));
-    return fail(
-      'network',
-      `This computer does not trust the TLS certificate of ${host}${code ? ` (${code})` : ''}.`,
-    );
-  }
-  if (has('ECONNREFUSED', 'ERR_CONNECTION_REFUSED')) {
-    return fail('network', `The connection to ${host} was refused. Check the host.`);
-  }
-  if (has('ENOTFOUND', 'EAI_AGAIN', 'ERR_NAME_NOT_RESOLVED')) {
-    return fail(
-      'network',
-      `The host name of ${host} could not be resolved. Check the address and this computer's DNS.`,
-    );
-  }
-  if (has('ECONNRESET', 'ERR_CONNECTION_RESET', 'ERR_CONNECTION_CLOSED', 'UND_ERR_SOCKET')) {
-    return fail('network', `The connection to ${host} was reset before it answered.`);
-  }
-  if (has('ETIMEDOUT', 'ERR_CONNECTION_TIMED_OUT', 'ERR_TIMED_OUT', 'UND_ERR_CONNECT_TIMEOUT')) {
-    return fail('network', `The connection to ${host} timed out.`);
-  }
-  const detail = text.match(/net::(ERR_[A-Z_]+)/)?.[1] ?? codes[0] ?? text;
-  return fail('network', `Could not reach ${host}${detail ? ` (${detail})` : ''}.`);
-}
 
 /** Seconds until Sentry takes requests again, from its own header or the standard one. */
 function retryAfterSeconds(headers: Headers, now: number): number | null {
@@ -337,10 +246,10 @@ export function createSentryClient(options: SentryClientOptions) {
         await response.body?.cancel().catch(() => undefined);
         throw new SentryApiError('redirect', REDIRECTED, response.status || null, null);
       }
-      text = await readCapped(response);
+      text = await readCapped(response, SENTRY_MAX_BODY_BYTES);
     } catch (error) {
       if (error instanceof SentryApiError) throw masked(error);
-      if (error instanceof TooLargeError) {
+      if (error instanceof BodyTooLargeError) {
         throw new SentryApiError(
           'tooLarge',
           'Sentry sent more than 2 MB, so Runova stopped reading it.',
@@ -348,7 +257,12 @@ export function createSentryClient(options: SentryClientOptions) {
           null,
         );
       }
-      throw masked(networkError(error, host, timeoutMs));
+      const failure = networkFailure(error, { service: 'Sentry', host, timeoutMs });
+      throw masked(
+        failure.kind === 'redirect'
+          ? new SentryApiError('redirect', REDIRECTED, null, null)
+          : new SentryApiError(failure.kind, failure.message, null, null),
+      );
     }
     if (!response.ok)
       throw masked(statusError(response.status, response.headers, text, scope, now()));

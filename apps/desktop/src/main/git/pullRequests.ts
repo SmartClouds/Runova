@@ -290,9 +290,21 @@ export interface MergePullRequestInput {
   cleanup: boolean;
 }
 
+export async function ghMerge(cwd: string, number: number, method: MergeMethod): Promise<void> {
+  await runGh(['pr', 'merge', String(number), `--${method}`], {
+    cwd,
+    timeout: PR_WRITE_TIMEOUT_MS,
+  });
+}
+
+/** Merges through `merge`, which is gh unless the project is on another host, then cleans up. */
 export async function mergePullRequest(
   cwd: string,
   input: MergePullRequestInput,
+  merge: { run: () => Promise<void>; sigil: string } = {
+    run: () => ghMerge(cwd, input.number, input.method),
+    sigil: '#',
+  },
 ): Promise<{ ok: boolean; merged: boolean; steps: MergeStepResult[] }> {
   // Checked first: merging and then failing to switch branches would leave the user on a
   // branch that no longer exists on GitHub, with their changes in the way.
@@ -315,17 +327,14 @@ export async function mergePullRequest(
   }
 
   try {
-    await runGh(['pr', 'merge', String(input.number), `--${input.method}`], {
-      cwd,
-      timeout: PR_WRITE_TIMEOUT_MS,
-    });
+    await merge.run();
   } catch (error) {
     return { ok: false, merged: false, steps: [failure('merge', error)] };
   }
   const merged: MergeStepResult = {
     step: 'merge',
     ok: true,
-    message: `Merged #${input.number} into ${input.base}.`,
+    message: `Merged ${merge.sigil}${input.number} into ${input.base}.`,
   };
   if (!input.cleanup) return { ok: true, merged: true, steps: [merged] };
 

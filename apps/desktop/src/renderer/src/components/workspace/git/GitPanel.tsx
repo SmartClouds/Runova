@@ -1,11 +1,12 @@
 import type { Project } from '@runova/core';
-import { baseName, parseScopeId } from '@runova/core';
+import { baseName, forgeWords, parseScopeId } from '@runova/core';
 import type { WorkspaceGitState } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { vscodeMark } from '@/components/brandMarks';
+import { ForgeProvider, forgeOf } from '@/components/forge/ForgeProvider';
 import {
   AnglesLeft,
   AnglesRight,
@@ -103,6 +104,8 @@ function SourceControlBody({
   onCreatingBranchChange: (creating: boolean) => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
+  const forge = forgeOf(pullRequest.data);
+  const words = forgeWords(forge?.kind ?? 'github');
   const actions = useGitActions(project.id);
   const openSections = useWorkspaceStore((s) => s.gitPanel.openSourceSections);
   const setSectionOpen = useWorkspaceStore((s) => s.setSourceSectionOpen);
@@ -218,7 +221,7 @@ function SourceControlBody({
     ) : null;
 
   return (
-    <>
+    <ForgeProvider forge={forge}>
       <BranchBar
         projectId={project.id}
         state={state}
@@ -303,7 +306,7 @@ function SourceControlBody({
         </SourceSection>
         <SourceSection
           {...fold('pullRequest')}
-          title="Pull request"
+          title={words.changeTitle}
           count={prAttention.count}
           countLabel={prAttention.failing ? 'Checks failing' : 'Needs attention'}
           countTone={prAttention.failing ? 'destructive' : 'default'}
@@ -311,7 +314,7 @@ function SourceControlBody({
             state.hasRemote ? (
               <>
                 <PanelIconButton
-                  label="Refresh pull request"
+                  label={`Refresh ${words.change}`}
                   onClick={() => void pullRequest.refetch()}
                 >
                   <RefreshCw
@@ -346,7 +349,7 @@ function SourceControlBody({
             // The pull request is never read without a remote, so it would load forever.
             <PanelNotice
               title="No remote"
-              body="Add a GitHub remote and publish the branch to open a pull request."
+              body="Add a GitHub or GitLab remote and publish the branch to open a pull or merge request."
             />
           )}
         </SourceSection>
@@ -409,7 +412,7 @@ function SourceControlBody({
           pipelines={pipelines}
         />
       ) : null}
-    </>
+    </ForgeProvider>
   );
 }
 

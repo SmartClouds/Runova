@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { create } from 'zustand';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { GitPullRequest, Sparkles, Spinner } from '@/components/icons';
 import { GLASS_CARD, Notice } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,7 @@ export function CreatePrForm({
   /** Larger fields for the large PR view, where there's space to write a real description. */
   roomy?: boolean;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const queryClient = useQueryClient();
   const revealPanelSection = useRevealInPanel();
   const textDraft = useCreatePrDraft((s) => s.byProject[project.id]) ?? EMPTY_DRAFT;
@@ -108,7 +110,7 @@ export function CreatePrForm({
         if (result.body) setDraftBody(project.id, result.body);
         titleRef.current?.focus();
       } else {
-        toast.error('Could not write the pull request', { description: result.error });
+        toast.error(`Could not write the ${words.change}`, { description: result.error });
       }
     } finally {
       setWriting((current) => (current === requestId ? null : current));
@@ -126,20 +128,23 @@ export function CreatePrForm({
         draft,
       });
       if (!result.ok) {
-        toast.error('Could not create the pull request', { description: result.error });
+        toast.error(`Could not create the ${words.change}`, { description: result.error });
         return;
       }
       if (result.usedFallback && result.url) {
         void window.runova.shell.openExternal(result.url);
-        toast.success('Opened the pull request page on GitHub', {
-          description: 'Install the GitHub CLI to create pull requests from here.',
+        toast.success(`Opened the ${words.change} page on ${words.name}`, {
+          description:
+            kind === 'gitlab'
+              ? 'Connect the GitLab server to create merge requests from here.'
+              : 'Install the GitHub CLI to create pull requests from here.',
         });
       } else {
         const url = result.url;
-        toast.success(draft ? 'Draft pull request created' : 'Pull request created', {
+        toast.success(draft ? `Draft ${words.change} created` : `${words.changeTitle} created`, {
           action: url
             ? {
-                label: 'Open on GitHub',
+                label: `Open on ${words.name}`,
                 onClick: () => void window.runova.shell.openExternal(url),
               }
             : undefined,
@@ -154,14 +159,14 @@ export function CreatePrForm({
   }
 
   const pushNote = !status.hasUpstream
-    ? 'The branch will be published to GitHub first.'
+    ? `The branch will be published to ${words.name} first.`
     : status.ahead > 0
       ? `${status.ahead} ${status.ahead === 1 ? 'commit' : 'commits'} will be pushed first.`
       : null;
 
   return (
     <section
-      aria-label="New pull request"
+      aria-label={`New ${words.change}`}
       className={cn(GLASS_CARD, 'space-y-2.5', roomy ? 'p-4' : 'mx-2 p-3')}
     >
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -202,7 +207,8 @@ export function CreatePrForm({
             </Button>
           }
         >
-          You have uncommitted changes. They are not part of the pull request until you commit them.
+          You have uncommitted changes. They are not part of the {words.change} until you commit
+          them.
         </Notice>
       ) : null}
 
@@ -210,7 +216,7 @@ export function CreatePrForm({
         <input
           ref={titleRef}
           value={title}
-          aria-label="Pull request title"
+          aria-label={`${words.changeTitle} title`}
           placeholder="Title"
           disabled={creating}
           onChange={(event) => setDraftTitle(project.id, event.target.value)}
@@ -246,7 +252,7 @@ export function CreatePrForm({
       <textarea
         value={body}
         rows={roomy ? 14 : 5}
-        aria-label="Pull request description"
+        aria-label={`${words.changeTitle} description`}
         placeholder="What changed and why (optional)"
         disabled={creating}
         onChange={(event) => setDraftBody(project.id, event.target.value)}
@@ -280,7 +286,7 @@ export function CreatePrForm({
         ) : (
           <GitPullRequest className="h-3 w-3" />
         )}
-        {creating ? 'Pushing and creating…' : 'Create pull request'}
+        {creating ? 'Pushing and creating…' : `Create ${words.change}`}
       </Button>
     </section>
   );

@@ -4,7 +4,7 @@ import {
   AGENT_TYPE_LABELS,
   configuredRunCommands,
   DIFFRAY_TOOL_ID,
-  isClonableGithubUrl,
+  isClonableUrl,
   projectRunCommandHint,
 } from '@runova/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { CliLogo } from '@/components/cliLogos';
 import { CloneProgressCard } from '@/components/clone/CloneProgressCard';
 import { runClone } from '@/components/clone/runClone';
+import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
 import {
   Archive,
   ArchiveRestore,
@@ -167,6 +168,8 @@ export default function ProjectsPage(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dialogOpen, promptBuildOpen, reviewOpen]);
 
+  // Read ahead, so a pasted address of a connected server is known by the time Create is pressed.
+  const gitlabServers = useGitlabConnections().data ?? [];
   const createMutation = useMutation({
     mutationFn: async (values: ProjectFormValues): Promise<{ project: Project; repo: string }> => {
       const project = await window.runova.projects.create(values);
@@ -178,11 +181,11 @@ export default function ProjectsPage(): React.JSX.Element {
       setDialogOpen(false);
       if (project) setHighlightId(project.id);
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects });
-      // A GitHub address is cloned into the folder in the background ("Clone into Folder"):
+      // A GitHub or GitLab address is cloned into the folder in the background ("Clone into Folder"):
       // the new card shows the progress, the status bar follows it on every page, and a toast
       // says how it ended. A clone that fails or can't start leaves the project in place, and
-      // the Git tab offers Clone from GitHub to retry.
-      if (project && repo && isClonableGithubUrl(repo)) {
+      // the Git tab offers to clone again.
+      if (project && repo && isClonableUrl(repo, gitlabServers)) {
         void runClone({ projectId: project.id, repoUrl: repo });
         return;
       }

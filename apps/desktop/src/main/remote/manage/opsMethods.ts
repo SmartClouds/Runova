@@ -201,8 +201,11 @@ function runOf(run: GithubWorkflowRunInfo): ManagePipelineRun {
 
 function statusProblem(status: ProjectPipelineStatus): string | null {
   if (!status.cliAvailable) return "GitHub CLI isn't installed on this computer.";
+  if (!status.authenticated && status.forge) {
+    return status.error ?? "This project's GitLab server isn't connected on this computer.";
+  }
   if (!status.authenticated) return "GitHub CLI isn't signed in on this computer.";
-  if (!status.github) return "This project isn't on GitHub.";
+  if (!status.github && !status.forge) return "This project isn't on GitHub or GitLab.";
   return status.error ?? null;
 }
 
@@ -214,7 +217,7 @@ function overviewProblem(latest: ProjectsLatestRuns): string | null {
 
 async function repository(deps: ManagePipelineDeps, projectId: string): Promise<string> {
   const repo = await deps.repoOf(projectId);
-  if (!repo) throw new ManageError('failed', "This project isn't on GitHub.");
+  if (!repo) throw new ManageError('failed', "This project isn't on GitHub or GitLab.");
   return repo;
 }
 

@@ -258,7 +258,7 @@ export function commit(n: number, overrides: Partial<GitCommitInfo> = {}): GitCo
   };
 }
 
-function pipelineRow(
+export function pipelineRow(
   id: number,
   name: string,
   state: Pick<GithubWorkflowRunInfo, 'status' | 'conclusion'>,

@@ -1,7 +1,9 @@
 import type { Project } from '@runova/core';
+import { repoKeyLabel } from '@runova/core';
 import type { GithubReviewPullRequest, GithubReviewRequestItem } from '@shared/apiTypes';
 import { useEffect, useState } from 'react';
 import { MarkdownMessage } from '@/components/askAi/MarkdownMessage';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   ChevronDown,
   CircleCheck,
@@ -90,6 +92,7 @@ function Description({ body }: { body: string }): React.JSX.Element {
 }
 
 function FilesList({ pr }: { pr: GithubReviewPullRequest }): React.JSX.Element {
+  const { words } = useForge();
   const [open, setOpen] = useState(false);
   return (
     <div>
@@ -127,7 +130,7 @@ function FilesList({ pr }: { pr: GithubReviewPullRequest }): React.JSX.Element {
           ))}
           {pr.changedFiles > pr.files.length ? (
             <li className="px-2 py-1 text-[11px] text-muted-foreground">
-              And {pr.changedFiles - pr.files.length} more on GitHub.
+              And {pr.changedFiles - pr.files.length} more on {words.name}.
             </li>
           ) : null}
         </ul>
@@ -144,6 +147,7 @@ function ReviewCallToAction({
   onStart: () => void;
   disabled: boolean;
 }): React.JSX.Element {
+  const { words } = useForge();
   return (
     <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/[0.12] via-primary/[0.04] to-transparent p-5 ring-1 ring-inset ring-primary/20">
       <div className="flex items-start gap-4">
@@ -160,19 +164,21 @@ function ReviewCallToAction({
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pl-14">
         <ol className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted-foreground">
-          {['AI finds issues', 'You keep the valid ones', 'Post to GitHub'].map((label, index) => (
-            <li key={label} className="flex items-center gap-1.5 whitespace-nowrap">
-              {index > 0 ? (
-                <span aria-hidden className="text-muted-foreground/40">
-                  ›
+          {['AI finds issues', 'You keep the valid ones', `Post to ${words.name}`].map(
+            (label, index) => (
+              <li key={label} className="flex items-center gap-1.5 whitespace-nowrap">
+                {index > 0 ? (
+                  <span aria-hidden className="text-muted-foreground/40">
+                    ›
+                  </span>
+                ) : null}
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+                  {index + 1}
                 </span>
-              ) : null}
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
-                {index + 1}
-              </span>
-              {label}
-            </li>
-          ))}
+                {label}
+              </li>
+            ),
+          )}
         </ol>
         <Button onClick={onStart} disabled={disabled} className="shrink-0">
           <Sparkles className="h-4 w-4" /> Review with AI
@@ -189,6 +195,7 @@ function RunningCard({
   draft: ReviewDraft;
   onStop: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -203,7 +210,7 @@ function RunningCard({
             {draft.cliName ?? 'The CLI'} is reading the diff
           </p>
           <p className="text-[11.5px] text-muted-foreground">
-            Nothing is changed. You can pick another pull request meanwhile; this one keeps going.
+            Nothing is changed. You can pick another {words.change} meanwhile; this one keeps going.
           </p>
         </div>
         <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
@@ -234,6 +241,7 @@ function PostedCard({
   draft: ReviewDraft;
   onAgain: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const inline = draft.inlineComments ?? 0;
   return (
     <div className="rounded-2xl bg-success/[0.07] p-5 ring-1 ring-inset ring-success/25">
@@ -245,11 +253,12 @@ function PostedCard({
           <h3 className="text-[14px] font-semibold">Review posted</h3>
           <p className="mt-1 text-[12.5px] text-muted-foreground">
             {inline > 0
-              ? `${plural(inline, 'line comment')} and the summary are on the pull request.`
-              : 'The review is on the pull request.'}
+              ? `${plural(inline, 'line comment')} and the summary are on the ${words.change}.`
+              : `The review is on the ${words.change}.`}
             {draft.folded
-              ? ' GitHub could not place the line comments on this commit, so every finding is in the review text.'
+              ? ` ${words.name} could not place the line comments on this commit, so every finding is in the review text.`
               : ''}
+            {draft.note ? ` ${draft.note}` : ''}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
@@ -258,7 +267,7 @@ function PostedCard({
                 draft.postedUrl && void window.runova.shell.openExternal(draft.postedUrl)
               }
             >
-              <ExternalLink className="h-3.5 w-3.5" /> View on GitHub
+              <ExternalLink className="h-3.5 w-3.5" /> View on {words.name}
             </Button>
             <Button size="sm" variant="ghost" onClick={onAgain}>
               <RotateCw className="h-3.5 w-3.5" /> Review again
@@ -281,6 +290,7 @@ export function ReviewRequestDetail({
   project: Project;
   item: GithubReviewRequestItem;
 }): React.JSX.Element {
+  const { words } = useForge();
   const query = useReviewPullRequest(project.id, item.repo, item.number);
   const pr = query.data?.ok ? (query.data.data ?? null) : null;
   const key = reviewKey(item.repo, item.number);
@@ -307,7 +317,9 @@ export function ReviewRequestDetail({
                   </span>
                 ) : null}
                 <span className="font-mono">
-                  {item.repo}#{item.number}
+                  {repoKeyLabel(item.repo)}
+                  {words.sigil}
+                  {item.number}
                 </span>
                 <span aria-hidden>·</span>
                 <span className="flex min-w-0 items-center gap-1 font-mono text-[11.5px]">
@@ -321,11 +333,11 @@ export function ReviewRequestDetail({
                 </span>
               </div>
             </div>
-            <SimpleTooltip label="Open on GitHub">
+            <SimpleTooltip label={`Open on ${words.name}`}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Open #${item.number} on GitHub`}
+                aria-label={`Open ${words.sigil}${item.number} on ${words.name}`}
                 onClick={() => void window.runova.shell.openExternal(item.url)}
               >
                 <ExternalLink />
@@ -382,7 +394,7 @@ export function ReviewRequestDetail({
           </div>
         ) : (
           <Notice tone="warning" className="text-[12px]">
-            {query.data?.error ?? 'Could not read the pull request from GitHub.'}
+            {query.data?.error ?? `Could not read the ${words.change} from ${words.name}.`}
           </Notice>
         )}
 

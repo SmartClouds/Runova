@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { NotificationRow, useNotificationActions } from '@/components/github/notifications';
 import { Bell, CircleCheck } from '@/components/icons';
 import { EmptyState, PillTabs } from '@/components/pageKit';
@@ -12,10 +13,19 @@ type Scope = 'repo' | 'all';
  * Notifications: this repository's by default, every repository's on request. They come from the
  * same cache as the dashboard card, so marking one read here clears it there too.
  */
-export function NotificationsTab({ repo }: { repo: string | null }): React.JSX.Element {
+export function NotificationsTab({
+  projectId,
+  repo,
+}: {
+  projectId: string;
+  repo: string | null;
+}): React.JSX.Element {
+  const { words, forge } = useForge();
   const [scope, setScope] = useState<Scope>(repo ? 'repo' : 'all');
-  const query = useNotifications();
-  const { markOne, markAll } = useNotificationActions();
+  const query = useNotifications(projectId, forge);
+  const { markOne, markAll } = useNotificationActions(
+    forge?.kind === 'gitlab' ? { projectId, baseUrl: forge.baseUrl } : undefined,
+  );
   const result = query.data;
   const all = result?.ok ? result.notifications : [];
   const shown = scope === 'repo' && repo ? all.filter((item) => sameRepo(item.repo, repo)) : all;
@@ -28,8 +38,11 @@ export function NotificationsTab({ repo }: { repo: string | null }): React.JSX.E
           label="Whose notifications"
           kind="toggle"
           items={[
-            ...(repo ? [{ value: 'repo' as const, label: 'This repository' }] : []),
-            { value: 'all' as const, label: 'All repositories' },
+            ...(repo ? [{ value: 'repo' as const, label: `This ${words.repository}` }] : []),
+            {
+              value: 'all' as const,
+              label: forge?.kind === 'gitlab' ? 'All projects' : 'All repositories',
+            },
           ]}
           value={scope}
           onChange={setScope}
@@ -44,7 +57,7 @@ export function NotificationsTab({ repo }: { repo: string | null }): React.JSX.E
             onClick={() => markAll.mutate()}
           >
             <CircleCheck />
-            Mark all as read
+            {forge?.kind === 'gitlab' ? 'Mark all as done' : 'Mark all as read'}
           </Button>
         ) : null}
       </ListToolbar>
@@ -58,7 +71,7 @@ export function NotificationsTab({ repo }: { repo: string | null }): React.JSX.E
             authenticated: result?.authenticated !== false,
             error: result?.error,
           }}
-          what="notifications"
+          what={forge?.kind === 'gitlab' ? 'your To-Do list' : 'notifications'}
           onRetry={() => void query.refetch()}
         />
       ) : shown.length === 0 ? (
@@ -67,13 +80,15 @@ export function NotificationsTab({ repo }: { repo: string | null }): React.JSX.E
           title="All caught up"
           description={
             scope === 'repo'
-              ? 'Nothing new about this repository.'
-              : 'No unread notifications on GitHub.'
+              ? `Nothing new about this ${words.repository}.`
+              : forge?.kind === 'gitlab'
+                ? 'Nothing left on your To-Do list.'
+                : 'No unread notifications on GitHub.'
           }
           className="flex-1"
         />
       ) : (
-        <ul aria-label="Notifications" className="min-h-0 flex-1 overflow-y-auto p-2">
+        <ul aria-label={words.notifications} className="min-h-0 flex-1 overflow-y-auto p-2">
           {shown.map((item) => (
             <li key={item.id}>
               <NotificationRow

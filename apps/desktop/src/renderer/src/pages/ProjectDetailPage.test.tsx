@@ -1080,7 +1080,7 @@ describe('ProjectDetailPage Git tab without a repository', () => {
       },
     );
 
-    await user.click(await screen.findByRole('button', { name: /Clone from GitHub/ }));
+    await user.click(await screen.findByRole('button', { name: /Clone a repository/ }));
     const dialog = await screen.findByRole('dialog');
     const clone = within(dialog).getByRole('button', { name: /^Clone$/ }) as HTMLButtonElement;
     expect(clone.disabled).toBe(true);
@@ -1104,7 +1104,7 @@ describe('ProjectDetailPage Git tab without a repository', () => {
       { 'git.startClone': async () => ({ ok: false, message: 'Repository not found.' }) },
     );
 
-    await user.click(await screen.findByRole('button', { name: /Clone from GitHub/ }));
+    await user.click(await screen.findByRole('button', { name: /Clone a repository/ }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Repository address'), 'github.com/me/other');
     await user.click(within(dialog).getByRole('button', { name: /^Clone$/ }));

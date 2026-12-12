@@ -1,8 +1,10 @@
 import type { Project, PullRequestInfo } from '@runova/core';
 import type { PullRequestStatus } from '@shared/apiTypes';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { ForgeProvider, forgeOf, useForge } from '@/components/forge/ForgeProvider';
+import { GitlabSetupNotice, gitlabSetup } from '@/components/forge/GitlabSetupNotice';
 import { CircleCheck, GitBranch, GitMerge, Spinner, X } from '@/components/icons';
 import { EmptyState, Notice } from '@/components/pageKit';
 import { DEV_SETUP_ROUTE } from '@/components/tools/routes';
@@ -15,7 +17,7 @@ import { PanelNotice } from '../PanelNotice';
 import { CreatePrForm } from './CreatePrForm';
 import { MergeCard } from './MergeCard';
 import { MergeSteps } from './MergeSteps';
-import { PR_CARD } from './PrCard';
+import { PR_CARD, PrSurfaceLeaveContext } from './PrCard';
 import { PrChecks } from './PrChecks';
 import { PrHeader, PrOverview } from './PrHeader';
 import { PrReview } from './PrReview';
@@ -46,13 +48,14 @@ function PrReadError({
   error: string;
   onRetry: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   return (
     <PanelNotice
-      title="Could not read the pull request"
+      title={`Could not read the ${words.change}`}
       body={
         <SimpleTooltip label={error} className="max-w-sm break-words" wrapTrigger>
           <span className="cursor-help underline decoration-dotted underline-offset-4">
-            GitHub did not return this pull request. Hover for details.
+            {words.name} did not return this {words.change}. Hover for details.
           </span>
         </SimpleTooltip>
       }
@@ -69,6 +72,7 @@ function RecentMergeCard({
   project: Project;
   merge: RecentMerge;
 }): React.JSX.Element {
+  const { words } = useForge();
   const dismiss = useRecentMerges((s) => s.dismiss);
   const ok = merge.steps.every((step) => step.ok);
   return (
@@ -90,7 +94,8 @@ function RecentMergeCard({
           <GitMerge />
         </span>
         <p className="min-w-0 flex-1 text-[12px] font-semibold">
-          Merged #{merge.number} into {merge.base}
+          Merged {words.sigil}
+          {merge.number} into {merge.base}
         </p>
         <SimpleTooltip label="Dismiss">
           <Button
@@ -119,6 +124,7 @@ function FinishedPr({
   pr: PullRequestInfo;
   status: PullRequestStatus;
 }): React.JSX.Element {
+  const { words } = useForge();
   const actions = usePullRequestActions(project.id);
   const record = useRecentMerges((s) => s.record);
   const [cleaning, setCleaning] = useState(false);
@@ -133,7 +139,11 @@ function FinishedPr({
         base: pr.base,
         head: pr.head,
         steps: [
-          { step: 'merge', ok: true, message: `Merged #${pr.number} into ${pr.base}.` },
+          {
+            step: 'merge',
+            ok: true,
+            message: `Merged ${words.sigil}${pr.number} into ${pr.base}.`,
+          },
           ...result.steps,
         ],
       });
@@ -159,12 +169,12 @@ function FinishedPr({
           >
             {merged ? <CircleCheck /> : <X />}
           </span>
-          {merged ? `Merged into ${pr.base}` : 'This pull request was closed'}
+          {merged ? `Merged into ${pr.base}` : `This ${words.change} was closed`}
         </p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           {merged
-            ? `You are still on ${pr.head}. Switch to ${pr.base}, pull the merge and delete the branch here and on GitHub.`
-            : 'Open a new pull request below, or reopen this one on GitHub.'}
+            ? `You are still on ${pr.head}. Switch to ${pr.base}, pull the merge and delete the branch here and on ${words.name}.`
+            : `Open a new ${words.change} below, or reopen this one on ${words.name}.`}
         </p>
         {merged ? (
           <Button
@@ -212,6 +222,7 @@ function WidePullRequest({
   onRetry: () => void;
   before: React.ReactNode;
 }): React.JSX.Element {
+  const { words } = useForge();
   const pr = status.pr;
 
   if (status.error && !pr) return <PrReadError error={status.error} onRetry={onRetry} />;
@@ -222,7 +233,7 @@ function WidePullRequest({
         <div className="mx-auto w-full max-w-3xl space-y-4">
           {before}
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">Open a pull request</h2>
+            <h2 className="text-lg font-semibold">Open a {words.change}</h2>
             <p className="text-[13px] leading-relaxed text-muted-foreground">
               Say what changed and why, so reviewers know where to look. Checks and reviews show up
               here as soon as it's open.
@@ -255,11 +266,7 @@ function WidePullRequest({
           <PrReview project={project} pr={pr} />
         </div>
         <div className={WIDE_COLUMN}>
-          <PrChecks
-            project={project}
-            pr={pr}
-            repo={`${status.github?.owner}/${status.github?.repo}`}
-          />
+          <PrChecks project={project} pr={pr} repo={forgeOf(status)?.key ?? ''} />
           <MergeCard project={project} pr={pr} status={status} />
         </div>
       </div>
@@ -271,7 +278,17 @@ function WidePullRequest({
  * The workspace Pull request tab. Walks the current branch from "no PR" through checks and
  * review to a merge, and says plainly what's missing when it can't (no gh, signed out...).
  */
-export function PullRequestSection({
+export function PullRequestSection(
+  props: React.ComponentProps<typeof PullRequestBody>,
+): React.JSX.Element {
+  return (
+    <ForgeProvider forge={forgeOf(props.status)}>
+      <PullRequestBody {...props} />
+    </ForgeProvider>
+  );
+}
+
+function PullRequestBody({
   project,
   status,
   loading,
@@ -287,6 +304,8 @@ export function PullRequestSection({
   /** The large view: review beside checks and merge, with a status strip on top. */
   wide?: boolean;
 }): React.JSX.Element {
+  const { words } = useForge();
+  const leave = useContext(PrSurfaceLeaveContext) ?? undefined;
   const navigate = useNavigate();
   const openSession = useTerminalStore((s) => s.openSession);
   const recent = useRecentMerges((s) => s.byProject[project.id]);
@@ -295,12 +314,13 @@ export function PullRequestSection({
     if (loading) return <LoadingCards />;
     return (
       <PanelNotice
-        title="Could not read the pull request"
+        title={`Could not read the ${words.change}`}
         body="Try again in a moment."
         action={{ label: 'Retry', run: onRetry }}
       />
     );
   }
+  if (gitlabSetup(status)) return <GitlabSetupNotice status={status} size="sm" onAction={leave} />;
   if (!status.cliAvailable) {
     return (
       <PanelNotice
@@ -310,8 +330,14 @@ export function PullRequestSection({
       />
     );
   }
-  if (!status.github) {
-    return <PanelNotice title="No GitHub remote" body="This repository is not hosted on GitHub." />;
+  const forge = forgeOf(status);
+  if (!forge) {
+    return (
+      <PanelNotice
+        title="No GitHub or GitLab remote"
+        body="This repository is not hosted on either of them."
+      />
+    );
   }
   if (!status.authenticated) {
     return (
@@ -336,7 +362,7 @@ export function PullRequestSection({
       <PanelNotice
         icon={GitBranch}
         title="No branch checked out"
-        body="Check out a branch to open a pull request for it."
+        body={`Check out a branch to open a ${words.change} for it.`}
       />
     );
   }
@@ -347,11 +373,11 @@ export function PullRequestSection({
         <EmptyState
           size="sm"
           icon={GitBranch}
-          title="Pull requests start from a branch"
+          title={`${words.changesTitle} start from a branch`}
           description={
             <span className="block text-xs">
               You are on {status.branch}. Create a branch for your change, commit to it, and open
-              the pull request here.
+              the {words.change} here.
             </span>
           }
           action={
@@ -387,11 +413,7 @@ export function PullRequestSection({
       ) : (
         <>
           <PrHeader pr={status.pr} />
-          <PrChecks
-            project={project}
-            pr={status.pr}
-            repo={`${status.github.owner}/${status.github.repo}`}
-          />
+          <PrChecks project={project} pr={status.pr} repo={forge.key} />
           <PrReview project={project} pr={status.pr} />
           <MergeCard project={project} pr={status.pr} status={status} />
         </>

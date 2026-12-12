@@ -43,6 +43,10 @@ export function runTone(item: RunLike): RunTone {
   if (item.conclusion === 'cancelled') {
     return { outcome: 'cancelled', label: 'Cancelled', variant: 'outline' };
   }
+  if (item.conclusion === 'action_required') {
+    // A GitLab job that waits for somebody to start it, or a GitHub run that wants an approval.
+    return { outcome: 'other', label: 'Manual', variant: 'outline' };
+  }
   if (item.conclusion === 'skipped') {
     return { outcome: 'other', label: 'Skipped', variant: 'outline' };
   }

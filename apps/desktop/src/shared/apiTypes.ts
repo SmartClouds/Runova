@@ -11,6 +11,7 @@ import type {
   BlueprintStepId,
   EffortLevel,
   EnvironmentKind,
+  ForgeRef,
   GenericMapping,
   GitChangeEntry,
   ImportSkip,
@@ -1934,8 +1935,23 @@ export interface CreatePullRequestResult {
   usedFallback?: boolean;
 }
 
+/**
+ * Why a GitLab project can't be read: its server is not connected, the Servers passkey has to be
+ * entered first, or the saved token stopped working. GitHub has `cliAvailable` for its reasons.
+ */
+export type ForgeAccessProblem = 'connect' | 'locked' | 'token';
+
+/** Where a project's remote points when that is not GitHub. A GitHub project has none of these. */
+export interface ForgeFields {
+  /** The GitLab project behind the remote, connected or not. */
+  forge?: ForgeRef | null;
+  access?: ForgeAccessProblem;
+  /** The address of a host the app knows nothing about, which may be a GitLab server to connect. */
+  unknownServer?: string;
+}
+
 /** Everything the workspace Pull request tab needs for the current branch, in one read. */
-export interface PullRequestStatus {
+export interface PullRequestStatus extends ForgeFields {
   cliAvailable: boolean;
   authenticated: boolean;
   /** The GitHub repository behind the primary remote, or null when it isn't on GitHub. */
@@ -2103,11 +2119,11 @@ export interface GithubRepoLookup {
  * What every read of the GitHub view hands back: the data, or the reason there is none. The
  * reasons are kept apart because each one asks the user for something different.
  */
-export interface GithubHubResult<T> {
+export interface GithubHubResult<T> extends ForgeFields {
   ok: boolean;
   cliAvailable: boolean;
   authenticated: boolean;
-  /** False when the project has no GitHub remote, so there is nothing to read. */
+  /** False when the remote is not on GitHub or GitLab, so there is nothing to read. */
   onGithub: boolean;
   data?: T;
   error?: string;
@@ -2144,7 +2160,8 @@ export interface GithubRepoOverview {
   defaultBranch: string | null;
   stars: number;
   forks: number;
-  watchers: number;
+  /** Null on GitLab, which does not count them. */
+  watchers: number | null;
   openIssues: number;
   openPullRequests: number;
   /** The SPDX id when GitHub knows one, otherwise the licence's name. */
@@ -2183,8 +2200,9 @@ export interface GithubPrListItem {
   headRefName: string;
   baseRefName: string;
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null;
-  additions: number;
-  deletions: number;
+  /** Null when the list does not say, as GitLab's does not. */
+  additions: number | null;
+  deletions: number | null;
   comments: number;
   labels: GithubLabel[];
   updatedAt: string;
@@ -2295,6 +2313,8 @@ export interface SubmitReviewResult {
   inlineComments?: number;
   /** True when GitHub refused the line comments and every finding went into the review text. */
   folded?: boolean;
+  /** The review is up, but something about it did not take, said as a sentence. */
+  note?: string;
   error?: string;
 }
 
@@ -2323,8 +2343,9 @@ export interface GithubReleaseItem {
 
 export interface GithubReleaseAsset {
   name: string;
-  size: number;
-  downloadCount: number;
+  /** Both null on GitLab, which does not say. */
+  size: number | null;
+  downloadCount: number | null;
   url: string;
 }
 
@@ -3756,6 +3777,12 @@ export interface GithubRunRerunRequest {
   scope: 'all' | 'failed';
 }
 
+/** Starting one manual GitLab job. */
+export interface GitlabPlayJobRequest {
+  repo: string;
+  jobId: number;
+}
+
 export type GithubPipelineActionResult = { ok: true } | { ok: false; error: string };
 
 export interface GithubWorkflowRunInfo {
@@ -3779,7 +3806,7 @@ export interface GithubWorkflowRunInfo {
   runAttempt?: number;
 }
 
-export interface ProjectPipelineStatus {
+export interface ProjectPipelineStatus extends ForgeFields {
   projectId: string;
   cliAvailable: boolean;
   authenticated: boolean;
@@ -3874,6 +3901,12 @@ export interface GithubRunJob {
   htmlUrl: string | null;
   runnerName: string | null;
   steps: GithubRunStep[];
+  /** The GitLab stage the job belongs to. */
+  stage?: string;
+  /** True for a GitLab job that waits for somebody to start it. */
+  playable?: boolean;
+  /** True when GitLab lets the pipeline pass even if this job fails. */
+  allowFailure?: boolean;
 }
 
 export type GithubRunDetailsResult =
@@ -3968,6 +4001,8 @@ export interface GithubActionsActivity {
   runningCount: number;
   repoCount: number;
   error?: string;
+  /** Hosts that could not be read while others could, so their runs are missing from the list. */
+  problems?: { host: string; message: string }[];
 }
 
 /** One project's newest run of each workflow, newest first. */

@@ -29,6 +29,7 @@
   --color-ring: hsl(var(--ring));
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
+  --color-gitlab: hsl(var(--gitlab));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --color-severity-info: hsl(var(--severity-info));
@@ -66,6 +67,7 @@
   --destructive-foreground: 0 0% 100%;
   --success: 150 100% 22%;
   --success-foreground: 0 0% 100%;
+  --gitlab: 17 88% 44%;
   --warning: 38 92% 27%;
   --warning-foreground: 0 0% 100%;
   /* News severity (docs/website/design.md), the same values as the website. */
@@ -102,6 +104,7 @@
   --destructive-foreground: 0 0% 4%;
   --success: 150 100% 42%;
   --success-foreground: 0 0% 4%;
+  --gitlab: 20 97% 57%;
   --warning: 38 92% 50%;
   --warning-foreground: 30 40% 10%;
   --severity-info: 210 90% 66%;
@@ -136,6 +139,7 @@
   --destructive-foreground: 0 0% 100%;
   --success: 157 87% 39%;
   --success-foreground: 0 0% 4%;
+  --gitlab: 20 97% 57%;
   --warning: 49 100% 40%;
   --warning-foreground: 30 40% 10%;
   --border: 0 0% 22%;
@@ -166,6 +170,7 @@
   --destructive-foreground: 0 0% 100%;
   --success: 150 70% 45%;
   --success-foreground: 0 0% 4%;
+  --gitlab: 20 97% 57%;
   --warning: 40 90% 55%;
   --warning-foreground: 30 40% 10%;
   --border: 228 13% 24%;

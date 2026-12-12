@@ -2,6 +2,7 @@ import type { Project } from '@runova/core';
 import type { GithubReleaseItem } from '@shared/apiTypes';
 import { useState } from 'react';
 import { MarkdownMessage } from '@/components/askAi/MarkdownMessage';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { Download, ExternalLink, FileText, Tag } from '@/components/icons';
 import { Chip, EmptyState } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ function ReleaseDetails({
   project: Project;
   release: GithubReleaseItem;
 }): React.JSX.Element {
+  const { words } = useForge();
   const query = useRelease(project.id, release.tagName);
   const result = query.data;
   const details = result?.ok ? result.data : undefined;
@@ -107,11 +109,11 @@ function ReleaseDetails({
           size="sm"
           variant="soft"
           shape="pill"
-          aria-label={`Open ${release.name} on GitHub`}
+          aria-label={`Open ${release.name} on ${words.name}`}
           onClick={() => void window.runova.shell.openExternal(release.url)}
         >
           <ExternalLink />
-          On GitHub
+          On {words.name}
         </Button>
       </div>
 
@@ -154,11 +156,13 @@ function ReleaseDetails({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium">{asset.name}</span>
-                      <span className="block text-[11px] text-muted-foreground">
-                        <span>{formatBytes(asset.size)}</span> ·{' '}
-                        {formatCompact(asset.downloadCount)}{' '}
-                        {asset.downloadCount === 1 ? 'download' : 'downloads'}
-                      </span>
+                      {asset.size !== null && asset.downloadCount !== null ? (
+                        <span className="block text-[11px] text-muted-foreground">
+                          <span>{formatBytes(asset.size)}</span> ·{' '}
+                          {formatCompact(asset.downloadCount)}{' '}
+                          {asset.downloadCount === 1 ? 'download' : 'downloads'}
+                        </span>
+                      ) : null}
                     </span>
                     <SimpleTooltip label="Download">
                       <Button
@@ -183,6 +187,7 @@ function ReleaseDetails({
 
 /** Releases: every release on the left, and the picked one's notes and downloads on the right. */
 export function ReleasesTab({ project }: { project: Project }): React.JSX.Element {
+  const { words } = useForge();
   const query = useReleases(project.id);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const result = query.data;
@@ -218,7 +223,7 @@ export function ReleasesTab({ project }: { project: Project }): React.JSX.Elemen
       <EmptyState
         icon={Tag}
         title="No releases yet"
-        description="Releases published on GitHub show up here with their notes and downloads."
+        description={`Releases published on ${words.name} show up here with their notes and downloads.`}
         className="flex-1"
       />
     );

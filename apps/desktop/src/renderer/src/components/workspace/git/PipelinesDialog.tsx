@@ -1,7 +1,10 @@
 import type { Project } from '@runova/core';
+import { forgeLinks, forgeWords, isGitlabKey, repoKeyLabel } from '@runova/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ExternalLink, Github, RefreshCw } from '@/components/icons';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { useForge } from '@/components/forge/ForgeProvider';
+import { ExternalLink, RefreshCw } from '@/components/icons';
 import { RunStatusIcon } from '@/components/pipelines/runStatus';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -84,7 +87,7 @@ function PipelineButton({
 
 /**
  * What is inside the dialog once it is open. Mounted only while open, so the selection resets.
- * The GitHub view shows it as its Actions section.
+ * The hub shows it as its Actions (or Pipelines) section.
  */
 export function PipelinesBody({
   project,
@@ -171,6 +174,16 @@ export function PipelinesDialog({
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const repo = state.view.kind === 'ready' ? state.view.repo : null;
+  const around = useForge();
+  const kind = repo && isGitlabKey(repo) ? 'gitlab' : around.kind;
+  const words = forgeWords(kind);
+  // A GitHub repository's name says where it is, so its link needs nothing from around it.
+  const links =
+    repo && !isGitlabKey(repo)
+      ? forgeLinks({ kind: 'github', url: `https://github.com/${repo}` })
+      : repo
+        ? around.links
+        : null;
 
   function refresh(): void {
     state.refresh();
@@ -190,21 +203,23 @@ export function PipelinesDialog({
       >
         <div className="flex h-14 shrink-0 items-center gap-2 pl-5 pr-14 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)]">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <Github className="h-3.5 w-3.5" />
+            <ForgeIcon kind={kind} className="h-3.5 w-3.5" />
           </span>
           <DialogTitle className="text-sm font-semibold">Pipelines</DialogTitle>
           {repo ? (
-            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{repo}</span>
+            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+              {repoKeyLabel(repo)}
+            </span>
           ) : null}
           <DialogDescription className="sr-only">
             The pipelines of this project, with the jobs and steps of each one's latest run.
           </DialogDescription>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
-            <SimpleTooltip label="Refresh from GitHub">
+            <SimpleTooltip label={`Refresh from ${words.name}`}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Refresh from GitHub"
+                aria-label={`Refresh from ${words.name}`}
                 onClick={refresh}
                 disabled={state.fetching}
               >
@@ -216,15 +231,13 @@ export function PipelinesDialog({
                 />
               </Button>
             </SimpleTooltip>
-            {repo ? (
-              <SimpleTooltip label="Open Actions on GitHub">
+            {links ? (
+              <SimpleTooltip label={`Open ${words.ciTab} on ${words.name}`}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Open Actions on GitHub"
-                  onClick={() =>
-                    void window.runova.shell.openExternal(`https://github.com/${repo}/actions`)
-                  }
+                  aria-label={`Open ${words.ciTab} on ${words.name}`}
+                  onClick={() => void window.runova.shell.openExternal(links.pipelines)}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Button>

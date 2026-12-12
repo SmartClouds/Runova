@@ -169,7 +169,7 @@ export function agentMethods(
   const session = (params: unknown) => text(params, 'id', 'Say which auto-fix.');
   async function repository(projectId: string): Promise<string> {
     const repo = await deps.repoOf(projectId);
-    if (!repo) throw new ManageError('failed', "This project isn't on GitHub.");
+    if (!repo) throw new ManageError('failed', "This project isn't on GitHub or GitLab.");
     return repo;
   }
   /** Turns a refusal from the computer, like a model it doesn't offer, into words for the phone. */

@@ -1,9 +1,11 @@
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import { type Project, parseScopeId } from '@runova/core';
+import { type ForgeWords, type Project, parseScopeId } from '@runova/core';
 import type { PullRequestStatus, WorkspaceGitState } from '@shared/apiTypes';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { ForgeProvider, forgeOf, useForge } from '@/components/forge/ForgeProvider';
 import {
   Archive,
   Bell,
@@ -14,7 +16,6 @@ import {
   FolderTree,
   GitBranch,
   GitCommit,
-  Github,
   GitPullRequest,
   LayoutDashboard,
   Play,
@@ -66,31 +67,33 @@ interface Section {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-/** The rail, in two groups: the local repository first, then what GitHub holds. */
-const GROUPS: { label: string; sections: Section[] }[] = [
-  {
-    label: 'Local',
-    sections: [
-      { value: 'changes', label: 'Changes', icon: CodeCompare },
-      { value: 'branches', label: 'Branches', icon: GitBranch },
-      { value: 'worktrees', label: 'Worktrees', icon: FolderTree },
-      { value: 'stashes', label: 'Stashes', icon: Archive },
-      { value: 'commits', label: 'Commits', icon: GitCommit },
-    ],
-  },
-  {
-    label: 'GitHub',
-    sections: [
-      { value: 'overview', label: 'Overview', icon: LayoutDashboard },
-      { value: 'pullRequests', label: 'Pull requests', icon: GitPullRequest },
-      { value: 'reviews', label: 'Reviews', icon: Eye },
-      { value: 'issues', label: 'Issues', icon: CircleDot },
-      { value: 'actions', label: 'Actions', icon: Play },
-      { value: 'releases', label: 'Releases', icon: Tag },
-      { value: 'notifications', label: 'Notifications', icon: Bell },
-    ],
-  },
-];
+/** The rail, in two groups: the local repository first, then what its host holds. */
+function railGroups(words: ForgeWords): { label: string; sections: Section[] }[] {
+  return [
+    {
+      label: 'Local',
+      sections: [
+        { value: 'changes', label: 'Changes', icon: CodeCompare },
+        { value: 'branches', label: 'Branches', icon: GitBranch },
+        { value: 'worktrees', label: 'Worktrees', icon: FolderTree },
+        { value: 'stashes', label: 'Stashes', icon: Archive },
+        { value: 'commits', label: 'Commits', icon: GitCommit },
+      ],
+    },
+    {
+      label: words.name,
+      sections: [
+        { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { value: 'pullRequests', label: words.changesTitle, icon: GitPullRequest },
+        { value: 'reviews', label: 'Reviews', icon: Eye },
+        { value: 'issues', label: 'Issues', icon: CircleDot },
+        { value: 'actions', label: words.ciTab, icon: Play },
+        { value: 'releases', label: 'Releases', icon: Tag },
+        { value: 'notifications', label: words.notifications, icon: Bell },
+      ],
+    },
+  ];
+}
 
 /** What a rail entry shows on its right: a count, or a word like `↑3`, with a reading for screen readers. */
 interface RailBadge {
@@ -282,6 +285,7 @@ function HubBody({
   pipelines,
   onClose,
 }: HubProps): React.JSX.Element {
+  const { words, kind, forge } = useForge();
   // A worktree is the same repository on GitHub, so it shares its project's section.
   const { projectId } = parseScopeId(project.id);
   const [tab, setTab] = useState<GithubHubTab>(
@@ -296,7 +300,7 @@ function HubBody({
   const stashCount = useStashes(project.id, gitState.isRepo).data?.length;
   const queryClient = useQueryClient();
   const overview = useRepoOverview(project.id).data;
-  const notifications = useNotifications().data;
+  const notifications = useNotifications(project.id, forge).data;
   const reviewRequests = useReviewRequests(project.id, 'repo', 'waiting', '').data;
   const hubFetching = useIsFetching({ queryKey: queryKeys.githubHub(project.id) }) > 0;
   const busy = hubFetching || fetching || pipelines.fetching || fetchingRemote;
@@ -304,9 +308,8 @@ function HubBody({
   const setMaximized = useGithubHubStore((state) => state.setMaximized);
 
   const repoData = overview?.ok ? overview.data : undefined;
-  const repo =
-    repoData?.fullName ?? (status?.github ? `${status.github.owner}/${status.github.repo}` : null);
-  const repoUrl = repoData?.url ?? (repo ? `https://github.com/${repo}` : null);
+  const repo = repoData?.fullName ?? forge?.label ?? null;
+  const repoUrl = repoData?.url ?? forge?.url ?? null;
   const unread =
     notifications?.ok && repo
       ? notifications.notifications.filter((item) => item.unread && sameRepo(item.repo, repo))
@@ -373,17 +376,29 @@ function HubBody({
         .finally(() => setFetchingRemote(false));
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.githubHub(project.id) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.githubNotifications });
+    void queryClient.invalidateQueries({
+      queryKey:
+        forge?.kind === 'gitlab'
+          ? queryKeys.gitlabTodos(forge.baseUrl)
+          : queryKeys.githubNotifications,
+    });
     void queryClient.invalidateQueries({ queryKey: queryKeys.runDetailsAll });
   }
 
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-2.5 pl-5 pr-14 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)]">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/25 to-primary/5 text-primary shadow-[0_0_24px_-8px_hsl(var(--primary)/0.8)] ring-1 ring-inset ring-primary/20">
-          <Github className="h-4 w-4" />
+        <span
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ring-inset',
+            kind === 'gitlab'
+              ? 'from-gitlab/25 to-gitlab/5 shadow-[0_0_24px_-8px_hsl(var(--gitlab)/0.8)] ring-gitlab/20'
+              : 'from-primary/25 to-primary/5 text-primary shadow-[0_0_24px_-8px_hsl(var(--primary)/0.8)] ring-primary/20',
+          )}
+        >
+          <ForgeIcon kind={kind} className="h-4 w-4" />
         </span>
-        <DialogTitle className="text-sm font-semibold">GitHub</DialogTitle>
+        <DialogTitle className="text-sm font-semibold">{words.name}</DialogTitle>
         {repo ? (
           <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{repo}</span>
         ) : null}
@@ -391,9 +406,9 @@ function HubBody({
           <BranchChip state={gitState} onOpenBranches={() => setTab('branches')} />
         ) : null}
         <DialogDescription className="sr-only">
-          The project's repository: its changes, branches, worktrees, stashes and commits, and on
-          GitHub its pull requests, the reviews asked of you, issues, pipelines, releases and
-          notifications.
+          The project's repository: its changes, branches, worktrees, stashes and commits, and on{' '}
+          {words.name} its {words.changes}, the reviews asked of you, issues, pipelines, releases
+          and {words.notifications.toLowerCase()}.
         </DialogDescription>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <SyncControls projectId={project.id} state={gitState} showFetch={false} />
@@ -410,11 +425,11 @@ function HubBody({
             </Button>
           </SimpleTooltip>
           {repo && repoUrl ? (
-            <SimpleTooltip label="Open on GitHub">
+            <SimpleTooltip label={`Open on ${words.name}`}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Open ${repo} on GitHub`}
+                aria-label={`Open ${repo} on ${words.name}`}
                 onClick={() => void window.runova.shell.openExternal(repoUrl)}
               >
                 <ExternalLink />
@@ -450,7 +465,7 @@ function HubBody({
           aria-label="Sections"
           className="flex shrink-0 gap-1 overflow-x-auto p-2 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)] [scrollbar-width:none] md:w-56 md:flex-col md:gap-0 md:overflow-x-visible md:overflow-y-auto md:p-3 md:shadow-[inset_-1px_0_0_hsl(var(--border)/0.6)] [&::-webkit-scrollbar]:hidden"
         >
-          {GROUPS.map((group, index) => (
+          {railGroups(words).map((group, index) => (
             <RailGroup key={group.label} label={group.label} first={index === 0}>
               {group.sections.map((section) => (
                 <RailTab
@@ -521,7 +536,7 @@ function HubBody({
           <ReleasesTab project={project} />
         </TabsPrimitive.Content>
         <TabsPrimitive.Content value="notifications" className={PANEL}>
-          <NotificationsTab repo={repo} />
+          <NotificationsTab projectId={project.id} repo={repo} />
         </TabsPrimitive.Content>
       </TabsPrimitive.Root>
     </>
@@ -529,7 +544,7 @@ function HubBody({
 }
 
 /**
- * Everything GitHub knows about the project in one place: the repository at a glance, its pull
+ * Everything the project's host (GitHub or GitLab) knows about it in one place: the repository at a glance, its pull
  * requests and issues, the Actions pipelines, releases and notifications. It reads the panel's own
  * pull request and pipeline state, so the panel and this view never disagree.
  */
@@ -560,7 +575,9 @@ export function GithubHubDialog({
             : 'h-[min(56rem,90vh)] max-h-[90vh] w-[calc(100vw-2rem)] max-w-6xl',
         )}
       >
-        <HubBody {...props} onClose={() => onOpenChange(false)} />
+        <ForgeProvider forge={forgeOf(props.status)}>
+          <HubBody {...props} onClose={() => onOpenChange(false)} />
+        </ForgeProvider>
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 import { type PullRequestInfo, summarizeChecks } from '@runova/core';
 import type { PullRequestStatus } from '@shared/apiTypes';
 import { useQuery } from '@tanstack/react-query';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { GitPullRequest } from '@/components/icons';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
@@ -24,6 +25,7 @@ export function pullRequestAttention(pr: PullRequestInfo | null | undefined): {
  * starts a gh call of its own.
  */
 export function BranchPrPill({ projectId }: { projectId: string }): React.JSX.Element | null {
+  const { words } = useForge();
   const revealPanelSection = useWorkspaceStore((s) => s.revealPanelSection);
   const { data } = useQuery<PullRequestStatus>({
     queryKey: queryKeys.pullRequest(projectId),
@@ -34,7 +36,7 @@ export function BranchPrPill({ projectId }: { projectId: string }): React.JSX.El
   if (!pr) {
     // A published branch with no PR yet: the next step is opening one.
     const ready =
-      data?.github &&
+      (data?.github || data?.forge) &&
       data.authenticated &&
       data.branch &&
       !data.onDefaultBranch &&
@@ -42,14 +44,14 @@ export function BranchPrPill({ projectId }: { projectId: string }): React.JSX.El
       !data.error;
     if (!ready) return null;
     return (
-      <SimpleTooltip label={`${data.branch} is published. Click to open a pull request for it`}>
+      <SimpleTooltip label={`${data.branch} is published. Click to open a ${words.change} for it`}>
         <button
           type="button"
           onClick={() => revealPanelSection('pullRequest')}
           className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary/12 px-2 text-[10.5px] font-semibold text-primary ring-1 ring-inset ring-primary/25 transition-colors hover:bg-primary/20"
         >
           <GitPullRequest className="h-2.5 w-2.5" />
-          Create PR
+          Create {words.changeShort}
         </button>
       </SimpleTooltip>
     );
@@ -77,7 +79,9 @@ export function BranchPrPill({ projectId }: { projectId: string }): React.JSX.El
                     : 'open';
 
   return (
-    <SimpleTooltip label={`Pull request #${pr.number}, ${label}. Click to open the pull request`}>
+    <SimpleTooltip
+      label={`${words.changeTitle} ${words.sigil}${pr.number}, ${label}. Click to open the ${words.change}`}
+    >
       <button
         type="button"
         onClick={() => revealPanelSection('pullRequest')}
@@ -98,7 +102,9 @@ export function BranchPrPill({ projectId }: { projectId: string }): React.JSX.El
                     : 'bg-success',
           )}
         />
-        <GitPullRequest className="h-2.5 w-2.5 text-muted-foreground" />#{pr.number}
+        <GitPullRequest className="h-2.5 w-2.5 text-muted-foreground" />
+        {words.sigil}
+        {pr.number}
       </button>
     </SimpleTooltip>
   );

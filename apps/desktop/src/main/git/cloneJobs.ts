@@ -1,4 +1,4 @@
-import { normalizeCloneUrl } from '@runova/core';
+import { cloneAddressHome, type ForgeServer, normalizeCloneUrl } from '@runova/core';
 import type { CloneJob, StartCloneInput, StartCloneResult } from '../../shared/apiTypes';
 import type { CloneOutcome, CloneRunOptions } from './cloneRepo';
 
@@ -14,9 +14,17 @@ export const PROGRESS_EMIT_MS = 125;
 /** A finished clone stays long enough for the check mark to be seen, then makes way. */
 export const SUCCESS_LINGER_MS = 8000;
 
-const NOT_CLONABLE_MESSAGE = 'That address cannot be cloned. Use a github.com/owner/repo link.';
+const NOT_CLONABLE_MESSAGE =
+  'That address cannot be cloned. Use a GitHub or GitLab link, and connect your own GitLab server first.';
 const ATTACH_CONFIRM_MESSAGE =
   'This folder already has files. Confirm to connect it to the repository.';
+
+/** `owner/repo` or `group/project`, which is what a progress card has room for. */
+function repoLabelOf(url: string, servers: readonly ForgeServer[]): string {
+  const home = cloneAddressHome(url, servers);
+  if (home.kind === 'github') return `${home.repo.owner}/${home.repo.repo}`;
+  return home.kind === 'gitlab' ? home.repo.path : url;
+}
 
 export interface CloneJobProject {
   id: string;
@@ -26,6 +34,8 @@ export interface CloneJobProject {
 }
 
 export interface CloneJobsDeps {
+  /** The GitLab servers the user connected, whose addresses can be cloned too. */
+  servers?(): Promise<ForgeServer[]>;
   getProject(projectId: string): Promise<CloneJobProject>;
   inspectFolder(folder: string): Promise<'repo' | 'empty' | 'files'>;
   clone(
@@ -141,7 +151,8 @@ export function createCloneJobs(deps: CloneJobsDeps): CloneJobs {
   async function start(input: StartCloneInput): Promise<StartCloneResult> {
     const project = await deps.getProject(input.projectId);
     const typed = input.repoUrl?.trim();
-    const url = normalizeCloneUrl(typed || project.repoUrl || '');
+    const servers = (await deps.servers?.()) ?? [];
+    const url = normalizeCloneUrl(typed || project.repoUrl || '', servers);
     if (!url) return { ok: false, message: NOT_CLONABLE_MESSAGE };
 
     const running = runningFor(project.folderPath);
@@ -164,7 +175,7 @@ export function createCloneJobs(deps: CloneJobsDeps): CloneJobs {
         projectId: project.id,
         projectName: project.name,
         repoUrl: url,
-        repoLabel: url.replace(/^https:\/\/github\.com\//i, ''),
+        repoLabel: repoLabelOf(url, servers),
         folderPath: project.folderPath,
         attach,
         status: 'running',

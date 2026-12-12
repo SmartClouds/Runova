@@ -105,6 +105,11 @@ export async function githubRepoForFolder(
   return github;
 }
 
+/** Reads the folder's remote again next time, for when the app itself just changed it. */
+export function forgetGithubRepo(folderPath: string): void {
+  repoLookupCache.delete(folderPath);
+}
+
 function toRunStatus(value: string): PipelineRunStatus {
   switch (value) {
     case 'queued':

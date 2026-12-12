@@ -58,7 +58,7 @@ describe('PipelinesNotice', () => {
 
   it('says the repo is not on GitHub, with nothing to click', () => {
     renderNotice({ kind: 'no-remote' });
-    expect(screen.getByText('No GitHub remote')).toBeInTheDocument();
+    expect(screen.getByText('No pipelines here')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 

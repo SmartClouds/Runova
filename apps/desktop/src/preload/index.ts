@@ -246,6 +246,7 @@ import type {
   GithubWorkflowRefsResult,
   GitImageDiff,
   GitInitInput,
+  GitlabPlayJobRequest,
   GitOpResult,
   GitStashEntry,
   GitStashPushInput,
@@ -580,6 +581,14 @@ import type {
   DeployTotpSetup,
   DeployUninstallInput,
 } from '../shared/deployTypes';
+import type {
+  GitlabConnectionSummary,
+  GitlabCreateProjectInput,
+  GitlabNamespace,
+  GitlabProjectLookupInput,
+  GitlabTokenCheck,
+  GitlabTokenCheckInput,
+} from '../shared/gitlabTypes';
 import type { GrammarCheckInput, GrammarCheckResult, GrammarLocalStatus } from '../shared/grammar';
 import { IPC } from '../shared/ipcChannels';
 import type { PetPipelineMessage, PetSnoozeState, PetWorkArea } from '../shared/pet';
@@ -1998,6 +2007,9 @@ const pipelines = {
   cancelRun: (input: GithubRunCancelRequest): Promise<GithubPipelineActionResult> =>
     ipcRenderer.invoke(IPC.pipelines.cancelRun, input),
   /** Starts a finished run again, all of it or only the jobs that did not pass. */
+  /** Starts a GitLab job that waits for somebody to. */
+  playJob: (input: GitlabPlayJobRequest): Promise<GithubPipelineActionResult> =>
+    ipcRenderer.invoke(IPC.pipelines.playJob, input),
   rerunRun: (input: GithubRunRerunRequest): Promise<GithubPipelineActionResult> =>
     ipcRenderer.invoke(IPC.pipelines.rerunRun, input),
   /** Self-hosted runners behind the projects' repos, and jobs stuck waiting for one. */
@@ -2567,6 +2579,27 @@ const cloudflare = {
     ipcRenderer.invoke(IPC.cloudflare.rotateTurnstileSecret, zoneId, sitekey, invalidateNow),
 };
 
+/** GitLab servers the user connected, and publishing to them. A saved token never comes back. */
+const gitlab = {
+  checkToken: (input: GitlabTokenCheckInput): Promise<GitlabTokenCheck> =>
+    ipcRenderer.invoke(IPC.gitlab.checkToken, input),
+  connect: (input: GitlabTokenCheckInput): Promise<GitlabConnectionSummary> =>
+    ipcRenderer.invoke(IPC.gitlab.connect, input),
+  list: (): Promise<GitlabConnectionSummary[]> => ipcRenderer.invoke(IPC.gitlab.list),
+  remove: (id: string): Promise<void> => ipcRenderer.invoke(IPC.gitlab.remove, id),
+  namespaces: (connectionId: string): Promise<GitlabNamespace[]> =>
+    ipcRenderer.invoke(IPC.gitlab.namespaces, connectionId),
+  lookupProject: (input: GitlabProjectLookupInput): Promise<GithubRepoLookup> =>
+    ipcRenderer.invoke(IPC.gitlab.lookupProject, input),
+  createProject: (input: GitlabCreateProjectInput): Promise<CreateGithubRepoResult> =>
+    ipcRenderer.invoke(IPC.gitlab.createProject, input),
+  onChanged: (callback: () => void): (() => void) => {
+    const listener = (): void => callback();
+    ipcRenderer.on(IPC.gitlab.onChanged, listener);
+    return () => ipcRenderer.removeListener(IPC.gitlab.onChanged, listener);
+  },
+};
+
 const github = {
   /** The repo card of the GitHub view: counts, languages, topics, the latest release. */
   overview: (projectId: string): Promise<GithubHubResult<GithubRepoOverview>> =>
@@ -2601,6 +2634,13 @@ const github = {
   /** Posts the findings the user kept as one review, with line comments where GitHub allows. */
   submitReview: (input: SubmitReviewInput): Promise<SubmitReviewResult> =>
     ipcRenderer.invoke(IPC.github.submitReview, input),
+  /** The notifications of the project's host: GitHub's, or the To-Do list on GitLab. */
+  notifications: (projectId: string): Promise<GithubNotifications> =>
+    ipcRenderer.invoke(IPC.github.notifications, projectId),
+  markNotificationRead: (projectId: string, id: string): Promise<GitOpResult> =>
+    ipcRenderer.invoke(IPC.github.markNotificationRead, projectId, id),
+  markNotificationsRead: (projectId: string): Promise<GitOpResult> =>
+    ipcRenderer.invoke(IPC.github.markNotificationsRead, projectId),
 };
 
 const pullRequests = {
@@ -3450,6 +3490,7 @@ const runovaApi = {
   cloudflareEmailGate,
   pullRequests,
   github,
+  gitlab,
   tests,
   appNotifications,
   apiClient,

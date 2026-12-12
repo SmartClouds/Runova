@@ -1,6 +1,7 @@
 import type { GithubNotificationItem, GithubNotifications } from '@shared/apiTypes';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   Bell,
   CircleCheck,
@@ -41,6 +42,14 @@ const REASON_LABELS: Record<string, string> = {
   team_mention: 'Team mention',
   ci_activity: 'CI',
   approval_requested: 'Approval requested',
+  // GitLab's own reasons for something being on the To-Do list.
+  assigned: 'Assigned',
+  mentioned: 'Mentioned',
+  directly_addressed: 'Mentioned',
+  build_failed: 'Pipeline failed',
+  approval_required: 'Approval requested',
+  unmergeable: 'Can not be merged',
+  marked: 'Added by you',
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -123,7 +132,10 @@ export function NotificationRow({
   showRepo?: boolean;
 }): React.JSX.Element {
   const reason = REASON_LABELS[item.reason] ?? item.reason.replaceAll('_', ' ');
-  const typeLabel = TYPE_LABELS[item.type] ?? item.type;
+  const { kind, words } = useForge();
+  const typeLabel =
+    item.type === 'PullRequest' ? words.changeTitle : (TYPE_LABELS[item.type] ?? item.type);
+  const done = kind === 'gitlab' ? 'Mark as done' : 'Mark as read';
 
   return (
     <div className="flex items-start gap-1 px-1 py-1">
@@ -159,13 +171,13 @@ export function NotificationRow({
           <ExternalLink className="mt-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
         )}
       </button>
-      <SimpleTooltip label="Mark as read">
+      <SimpleTooltip label={done}>
         <Button
           variant="ghost"
           size="icon"
           className="mt-1.5 shrink-0"
           disabled={marking}
-          aria-label="Mark as read"
+          aria-label={done}
           onClick={onMarkRead}
         >
           {marking ? (
@@ -179,19 +191,26 @@ export function NotificationRow({
   );
 }
 
-/** Mark one thread, or all of them, as read, dropping them from the cached list right away. */
-export function useNotificationActions() {
+/**
+ * Mark one thread, or all of them, as read, dropping them from the cached list right away. Given
+ * a GitLab server, they are the entries of the To-Do list there, which are done rather than read.
+ */
+export function useNotificationActions(gitlab?: { projectId: string; baseUrl: string }) {
   const queryClient = useQueryClient();
+  const queryKey = gitlab ? queryKeys.gitlabTodos(gitlab.baseUrl) : queryKeys.githubNotifications;
 
   const markOne = useMutation({
-    mutationFn: (threadId: string) => window.runova.git.githubMarkNotificationRead(threadId),
+    mutationFn: (threadId: string) =>
+      gitlab
+        ? window.runova.github.markNotificationRead(gitlab.projectId, threadId)
+        : window.runova.git.githubMarkNotificationRead(threadId),
     meta: QUERY_META,
     onSuccess: (result, threadId) => {
       if (!result.ok) {
         toast.error(result.message);
         return;
       }
-      queryClient.setQueryData<GithubNotifications>(queryKeys.githubNotifications, (current) => {
+      queryClient.setQueryData<GithubNotifications>(queryKey, (current) => {
         if (!current?.ok) return current;
         return {
           ...current,
@@ -207,18 +226,23 @@ export function useNotificationActions() {
   });
 
   const markAll = useMutation({
-    mutationFn: () => window.runova.git.githubMarkNotificationsRead(),
+    mutationFn: () =>
+      gitlab
+        ? window.runova.github.markNotificationsRead(gitlab.projectId)
+        : window.runova.git.githubMarkNotificationsRead(),
     meta: QUERY_META,
     onSuccess: (result) => {
       if (!result.ok) {
         toast.error(result.message);
         return;
       }
-      queryClient.setQueryData<GithubNotifications>(queryKeys.githubNotifications, (current) => {
+      queryClient.setQueryData<GithubNotifications>(queryKey, (current) => {
         if (!current?.ok) return current;
         return { ...current, notifications: [] };
       });
-      toast.success('All GitHub notifications marked as read.');
+      toast.success(
+        gitlab ? 'Your To-Do list is empty.' : 'All GitHub notifications marked as read.',
+      );
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : 'Could not mark notifications as read.');

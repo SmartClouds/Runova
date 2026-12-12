@@ -21,8 +21,8 @@ function job(overrides: Partial<CloneJob> = {}): CloneJob {
 
 describe('clonePhaseLabel', () => {
   it('names each step the way someone waiting on it thinks of it', () => {
-    expect(clonePhaseLabel(job())).toBe('Contacting GitHub');
-    expect(clonePhaseLabel(job({ phase: 'remote' }))).toBe('Preparing on GitHub');
+    expect(clonePhaseLabel(job())).toBe('Contacting the server');
+    expect(clonePhaseLabel(job({ phase: 'remote' }))).toBe('Preparing the repository');
     expect(clonePhaseLabel(job({ phase: 'receiving' }))).toBe('Downloading');
     expect(clonePhaseLabel(job({ phase: 'resolving' }))).toBe('Unpacking');
     expect(clonePhaseLabel(job({ phase: 'checkout' }))).toBe('Writing files');

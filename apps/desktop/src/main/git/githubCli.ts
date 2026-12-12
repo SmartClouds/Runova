@@ -132,7 +132,13 @@ export async function runGh(
 }
 
 export function parseGithubRemote(url: string): { owner: string; repo: string } | null {
-  const match = url.trim().match(/github\.com[/:]([^/]+)\/([^/]+?)(\.git)?\/?$/);
+  // Anchored at the host, so a GitLab group or a look-alike host that ends in "github.com" is not
+  // taken for GitHub itself.
+  const match = url
+    .trim()
+    .match(
+      /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^/@\s]*@)?(?:www\.|ssh\.)?github\.com(?::\d+)?[/:]([^/]+)\/([^/]+?)(\.git)?\/?$/i,
+    );
   if (!match) return null;
   return { owner: match[1], repo: match[2] };
 }

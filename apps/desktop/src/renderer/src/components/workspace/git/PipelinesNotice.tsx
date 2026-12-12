@@ -1,4 +1,7 @@
+import { isGitlabKey, repoKeyLabel } from '@runova/core';
 import { useNavigate } from 'react-router-dom';
+import { useForge } from '@/components/forge/ForgeProvider';
+import { GitlabSetupNotice } from '@/components/forge/GitlabSetupNotice';
 import { DEV_SETUP_ROUTE } from '@/components/tools/routes';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -22,6 +25,7 @@ export function PipelinesNotice({
   onLeave?: () => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
+  const { words } = useForge();
   const openSession = useTerminalStore((s) => s.openSession);
 
   switch (notice.kind) {
@@ -53,13 +57,25 @@ export function PipelinesNotice({
           }}
         />
       );
+    case 'gitlab-setup':
+      return <GitlabSetupNotice status={notice.status} size="sm" onAction={onLeave} />;
     case 'no-remote':
       return (
-        <PanelNotice title="No GitHub remote" body="This repository is not hosted on GitHub." />
+        <PanelNotice
+          title="No pipelines here"
+          body="This repository is not hosted on GitHub or GitLab."
+        />
       );
     case 'no-workflows':
       return (
-        <PanelNotice title="No workflows yet" body={`${notice.repo} has no GitHub Actions.`} />
+        <PanelNotice
+          title={isGitlabKey(notice.repo) ? 'No pipelines yet' : 'No workflows yet'}
+          body={
+            isGitlabKey(notice.repo)
+              ? `${repoKeyLabel(notice.repo)} has no CI/CD configuration.`
+              : `${notice.repo} has no GitHub Actions.`
+          }
+        />
       );
     case 'error':
       return (
@@ -69,7 +85,7 @@ export function PipelinesNotice({
             notice.error ? (
               <SimpleTooltip label={notice.error} className="max-w-sm" wrapTrigger>
                 <span className="cursor-help underline decoration-dotted underline-offset-4">
-                  Could not connect to GitHub.
+                  Could not connect to {words.name}.
                 </span>
               </SimpleTooltip>
             ) : (

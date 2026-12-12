@@ -137,7 +137,7 @@ describe('PipelinesPage when there is nothing to show', () => {
 
     expect(
       await screen.findByText(
-        'Add a GitHub remote on a project and its Actions runs show up here.',
+        'Add a GitHub or GitLab remote on a project and its runs show up here.',
       ),
     ).toBeTruthy();
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
@@ -150,6 +150,21 @@ describe('PipelinesPage when there is nothing to show', () => {
     });
 
     expect(await screen.findByRole('button', { name: 'GitHub CLI' })).toBeTruthy();
+    // It is not the only way to fill this page.
+    expect(screen.getByRole('button', { name: 'Connect GitLab' })).toBeTruthy();
+  });
+
+  it('asks for a remote, not for the GitHub CLI, when only GitLab is connected', async () => {
+    renderPage({
+      'pipelines.dashboardActivity': async () =>
+        activity({ ok: false, cliAvailable: false, authenticated: false, runs: [], repoCount: 0 }),
+      'gitlab.list': [{ id: 'g1', baseUrl: 'https://gitlab.com', username: 'lin' }],
+    });
+
+    expect(
+      await screen.findByText('Add a GitLab remote on a project and its runs show up here.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'GitHub CLI' })).toBeNull();
   });
 
   it('offers to sign in when gh is installed but logged out', async () => {
@@ -187,7 +202,7 @@ describe('PipelinesPage when there is nothing to show', () => {
 
     expect(
       await screen.findByText(
-        'Add a GitHub remote on a project and its Actions runs show up here.',
+        'Add a GitHub or GitLab remote on a project and its runs show up here.',
       ),
     ).toBeTruthy();
   });
@@ -200,7 +215,7 @@ describe('PipelinesPage when there is nothing to show', () => {
     // No saved list to fall back on, so the page shows its own empty state rather than breaking.
     expect(
       await screen.findByText(
-        'Add a GitHub remote on a project and its Actions runs show up here.',
+        'Add a GitHub or GitLab remote on a project and its runs show up here.',
       ),
     ).toBeTruthy();
   });
@@ -236,6 +251,34 @@ describe('PipelinesPage when there is nothing to show', () => {
 
 describe('PipelinesPage run list', () => {
   const withRuns = { 'pipelines.dashboardActivity': async () => activity() };
+
+  it('marks the runs of each host and keeps GitHub-only tools to GitHub', async () => {
+    const onGitlab = run({
+      id: 900,
+      repo: 'gitlab:git.corp.example/team/app',
+      displayTitle: 'Bump the runtime',
+      workflowName: 'Pipeline',
+    });
+    const first = renderPage({
+      'pipelines.dashboardActivity': async () => activity({ runs: [onGitlab, passed] }),
+    });
+    const row = (await screen.findByText('Bump the runtime')).closest('li') as HTMLElement;
+    expect(within(row).getByText('team/app')).toBeTruthy();
+    expect(within(row).getByLabelText('GitLab')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add runner/ })).toBeTruthy();
+    first.unmount();
+
+    renderPage({
+      'pipelines.dashboardActivity': async () =>
+        activity({
+          runs: [onGitlab],
+          problems: [{ host: 'old.example', message: 'The token expired.' }],
+        }),
+    });
+    expect(await screen.findByText('The token expired.')).toBeTruthy();
+    expect(screen.getByText('Bump the runtime')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add runner/ })).toBeNull();
+  });
 
   it('opens the Add runner dialog on the repo of the newest run, even with no runners yet', async () => {
     const { user } = renderPage({

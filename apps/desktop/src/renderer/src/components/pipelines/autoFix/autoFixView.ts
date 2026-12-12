@@ -1,4 +1,4 @@
-import { getCliDefinition } from '@runova/core';
+import { getCliDefinition, wordsForRepo } from '@runova/core';
 import {
   AUTO_FIX_FINISHED,
   type AutoFixAttempt,
@@ -58,8 +58,8 @@ export function phaseView(session: AutoFixSession): AutoFixPhaseView {
         tone: 'primary',
         pulse: true,
         description: last?.commitSha
-          ? `Pushed ${shortSha(last.commitSha)}. Waiting for GitHub to start its run.`
-          : 'Waiting for GitHub to start the run you dispatched.',
+          ? `Pushed ${shortSha(last.commitSha)}. Waiting for ${wordsForRepo(session.repo).name} to start its run.`
+          : `Waiting for ${wordsForRepo(session.repo).name} to start the run you asked for.`,
       };
     case 'fixing':
       return {

@@ -1,3 +1,4 @@
+import type { ForgeRef } from '@runova/core';
 import type {
   GithubHubResult,
   GithubIssueListState,
@@ -133,11 +134,18 @@ export function useRelease(projectId: string, tagName: string | null) {
   });
 }
 
-/** The account's GitHub notifications, shared with the dashboard card's cache. */
-export function useNotifications() {
+/**
+ * The account's notifications on the project's host: GitHub's, shared with the dashboard card's
+ * cache, or the To-Do list of the project's GitLab server.
+ */
+export function useNotifications(projectId: string, forge: ForgeRef | null) {
+  const gitlab = forge?.kind === 'gitlab' ? forge.baseUrl : null;
   return useQuery<GithubNotifications>({
-    queryKey: queryKeys.githubNotifications,
-    queryFn: () => window.runova.git.githubNotifications(),
+    queryKey: gitlab ? queryKeys.gitlabTodos(gitlab) : queryKeys.githubNotifications,
+    queryFn: () =>
+      gitlab
+        ? window.runova.github.notifications(projectId)
+        : window.runova.git.githubNotifications(),
     refetchInterval: 2 * 60_000,
     meta: META,
   });

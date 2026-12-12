@@ -8,13 +8,14 @@ import {
 import { IPC } from '../../../shared/ipcChannels';
 import { agentPickArgs, launchPromptAgent } from '../../agents/promptLaunch';
 import { cancelHeadlessPrompt } from '../../cli/headlessPrompt';
+import { repoKeyOfFolder } from '../../forge/resolve';
 import { askCli, runAiPrompt } from '../../ipc/ai';
 import { parseStartInput } from '../../ipc/ciAutoFix';
 import { createScheduledTasks, updateScheduledTask } from '../../ipc/scheduledTasks';
 import { broadcastToWindows } from '../../ipc/send';
 import { deleteTemplate, saveTemplate } from '../../ipc/templates';
 import { ciAutoFixService } from '../../pipelines/autoFix/wiring';
-import { fetchRunFailureText, githubRepoForFolder } from '../../pipelines/githubActions';
+import { fetchRunFailureText } from '../../pipelines/forgePipelines';
 import { promptHistoryDb } from '../../promptHistoryDb';
 import { store } from '../../store';
 import type { ManageAgentDeps } from './agentMethods';
@@ -90,8 +91,7 @@ export const liveAgents: ManageAgentDeps = {
   },
   repoOf: async (projectId) => {
     const project = (await store.getProjects()).find((one) => one.id === projectId);
-    const repo = project ? await githubRepoForFolder(project.folderPath) : null;
-    return repo ? `${repo.owner}/${repo.repo}` : null;
+    return project ? repoKeyOfFolder(project.folderPath) : null;
   },
   failureText: fetchRunFailureText,
   pickArgs: agentPickArgs,

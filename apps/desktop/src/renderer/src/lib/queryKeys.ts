@@ -160,6 +160,12 @@ export const queryKeys = {
   githubAccount: ['github-account'] as const,
   githubActivity: ['github-activity'] as const,
   githubNotifications: ['github-notifications'] as const,
+  /** The connected GitLab servers (E137). */
+  gitlabConnections: ['gitlab-connections'] as const,
+  gitlabNamespaces: (connectionId: string) =>
+    ['gitlab-connections', connectionId, 'namespaces'] as const,
+  /** The To-Do list of one GitLab server, which every project on it shares. */
+  gitlabTodos: (baseUrl: string) => ['forge-notifications', baseUrl] as const,
   githubActionsActivity: ['github-actions-activity'] as const,
   /** Prefix of everything the source control panel's GitHub view reads for one project. */
   githubHub: (projectId: string) => ['github-hub', projectId] as const,

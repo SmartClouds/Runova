@@ -1,6 +1,6 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { stripRemoteCredentials } from '@runova/core';
+import { parseRemoteAddress, stripRemoteCredentials } from '@runova/core';
 import { type CloneProgress, createCloneProgressParser } from './cloneProgress';
 import { runGh } from './githubCli';
 import { git, gitOrNull, gitStream, isGitRepo } from './plumbing';
@@ -64,6 +64,21 @@ async function meaningfulEntries(folder: string): Promise<string[]> {
   }
 }
 
+/** The host of an address that is not GitHub's, or null for GitHub and for local paths. */
+function otherHost(url: string): string | null {
+  const host = parseRemoteAddress(url)?.host;
+  return host && !/(^|\.)github\.com$/.test(host) ? host : null;
+}
+
+/**
+ * The address to hand git. GitLab serves a repository under `.git` and redirects anything else
+ * there, and the saved sign-in is only for the address that was asked for.
+ */
+export function gitAddress(url: string): string {
+  const web = /^https?:\/\//i.test(url) && otherHost(url) !== null;
+  return web && !/\.git$/i.test(url) ? `${url}.git` : url;
+}
+
 /**
  * `-c` options that let git borrow the GitHub CLI's sign-in for github.com, or none when gh
  * isn't installed or isn't signed in. Every git the app runs has prompts turned off, so
@@ -84,6 +99,11 @@ export async function githubCredentialArgs(): Promise<string[]> {
   return ['-c', `${GITHUB_HELPER_KEY}=`, '-c', `${GITHUB_HELPER_KEY}=${GH_HELPER}`];
 }
 
+/** The gh sign-in for a GitHub address. Other hosts get theirs from networkCredentials.ts. */
+async function credentialArgsFor(url: string): Promise<string[]> {
+  return otherHost(url) === null ? githubCredentialArgs() : [];
+}
+
 /** Keeps the gh helper in the repo's own config, so Fetch, Pull and Push work later too. */
 async function rememberGithubHelper(folder: string): Promise<void> {
   await git(folder, ['config', '--local', '--replace-all', GITHUB_HELPER_KEY, '']);
@@ -96,8 +116,11 @@ async function rememberGithubHelper(folder: string): Promise<void> {
  */
 const GH_HELPER_MISSING = /(?:^|[\s:])gh: (?:command )?not found/im;
 
+const SIGN_IN_WANTED =
+  /authentication|permission denied|access denied|401|403|askpass|could not read (username|password)|terminal prompts disabled/i;
+
 /** Turns what git printed on a failed clone or fetch into something a person can act on. */
-export function describeCloneError(error: unknown): string {
+export function describeCloneError(error: unknown, url = ''): string {
   const err = error as { stderr?: string; message?: string } | null;
   const stderr = String(err?.stderr || err?.message || '');
   // Ahead of the "not found" check below, which a missing gh would otherwise trip, and then
@@ -107,14 +130,19 @@ export function describeCloneError(error: unknown): string {
   }
   // "remote: Repository not found." and "fatal: repository '...' not found", but not any other
   // line that merely says something was not found.
-  if (/repository\b[^\n]*\bnot found|\b404\b/i.test(stderr)) {
+  const missing = /repository\b[^\n]*\bnot found|\b404\b/i.test(stderr);
+  const host = otherHost(url);
+  if (host && (missing || SIGN_IN_WANTED.test(stderr))) {
+    // GitLab says "not found" for a private project too, so both lead to the same two fixes.
+    if (/publickey/i.test(stderr)) {
+      return `${host} did not accept this computer's SSH key. Add the key to your account there, or connect the server in Runova and clone over HTTPS.`;
+    }
+    return `${host} could not find the project or wants a sign-in. Check the address, and connect the server with a token that can see the project.`;
+  }
+  if (missing) {
     return 'Repository not found. Check the address. For a private repo, sign in with "gh auth login" and try again.';
   }
-  if (
-    /authentication|permission denied|401|403|askpass|could not read username|terminal prompts disabled/i.test(
-      stderr,
-    )
-  ) {
+  if (SIGN_IN_WANTED.test(stderr)) {
     return 'GitHub asked for sign-in. This looks like a private repo. Run "gh auth login" (or set up SSH), then use Clone from GitHub on the Git tab.';
   }
   if (/already exists and is not an empty directory/i.test(stderr)) {
@@ -159,14 +187,20 @@ export async function cloneIntoFolder(
     await rm(join(folder, junk), { force: true }).catch(() => undefined);
   }
 
-  const credentials = await githubCredentialArgs();
+  const credentials = await credentialArgsFor(url);
   try {
-    await gitWithProgress(folder, [...credentials, 'clone', '--progress', url, '.'], options);
+    await gitWithProgress(
+      folder,
+      [...credentials, 'clone', '--progress', gitAddress(url), '.'],
+      options,
+    );
   } catch (error) {
     // A clone that was killed or failed halfway leaves a partial checkout, and a retry
     // would then be refused as "not empty". The folder was empty, so empty it again.
     await emptyFolder(folder);
-    return options.signal?.aborted ? STOPPED : { ok: false, message: describeCloneError(error) };
+    return options.signal?.aborted
+      ? STOPPED
+      : { ok: false, message: describeCloneError(error, url) };
   }
   if (credentials.length > 0) await rememberGithubHelper(folder);
   // Git only draws the checkout bar when it is slow, so a quick one ends short of 100.
@@ -198,7 +232,7 @@ async function remoteDefaultBranch(folder: string, credentials: string[]): Promi
 /**
  * Connects a folder that already has the project's files (but no `.git`) to its repository.
  * The working tree is never touched: HEAD and the index move to the remote branch, so files
- * that match GitHub look clean and anything that differs shows up as a change. If any step
+ * that match the remote look clean and anything that differs shows up as a change. If any step
  * fails, the `.git` this created is removed and the folder is exactly as it was.
  */
 export async function attachFolderToRemote(
@@ -210,10 +244,10 @@ export async function attachFolderToRemote(
     return { ok: true, message: 'Folder is already a git repository.', mode: 'skipped' };
   }
 
-  const credentials = await githubCredentialArgs();
+  const credentials = await credentialArgsFor(url);
   try {
     await git(folder, ['init']);
-    await git(folder, ['remote', 'add', 'origin', url]);
+    await git(folder, ['remote', 'add', 'origin', gitAddress(url)]);
     await gitWithProgress(folder, [...credentials, 'fetch', '--progress', 'origin'], options);
 
     const branch = await remoteDefaultBranch(folder, credentials);
@@ -238,7 +272,9 @@ export async function attachFolderToRemote(
     };
   } catch (error) {
     await rm(join(folder, '.git'), { recursive: true, force: true }).catch(() => undefined);
-    return options.signal?.aborted ? STOPPED : { ok: false, message: describeCloneError(error) };
+    return options.signal?.aborted
+      ? STOPPED
+      : { ok: false, message: describeCloneError(error, url) };
   }
 }
 
@@ -252,7 +288,7 @@ export async function inspectCloneFolder(folder: string): Promise<'repo' | 'empt
 }
 
 /**
- * The Git tab's "Clone from GitHub": clones into an empty or missing folder, and for a folder
+ * The Git tab's "Clone a repository": clones into an empty or missing folder, and for a folder
  * that already has files, asks first (`attach` unset) and then attaches it in place.
  */
 export async function cloneOrAttach(

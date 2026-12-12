@@ -6,6 +6,7 @@ import { getAndroidSdk } from '../../android/sdk';
 import { isDockerAvailable, listContainers } from '../../docker/dockerCli';
 import { getErrorTrackingService } from '../../errorTracking/service';
 import { readErrorTracking } from '../../errorTracking/store';
+import { repoKeyOfFolder } from '../../forge/resolve';
 import { readGithubAccount } from '../../git/githubAccount';
 import { checkHealthNow, listHealthSummaries, setHealthPaused } from '../../ipc/health';
 import { sampleSystemStats } from '../../ipc/systemStats';
@@ -25,8 +26,7 @@ import {
   fetchProjectsLatestRuns,
   fetchRunDetails,
   fetchWorkflowRefs,
-  githubRepoForFolder,
-} from '../../pipelines/githubActions';
+} from '../../pipelines/forgePipelines';
 import { refreshProjectPipelineStatus, schedulePipelineCheck } from '../../pipelines/watcher';
 import { keepAwake } from '../../power/keepAwake';
 import { getRelayRuntime } from '../../relay/runtime';
@@ -150,8 +150,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
     overview: reuseFor(OVERVIEW_REUSE_MS, fetchProjectsLatestRuns),
     repoOf: async (projectId) => {
       const project = (await store.getProjects()).find((one) => one.id === projectId);
-      const repo = project ? await githubRepoForFolder(project.folderPath) : null;
-      return repo ? `${repo.owner}/${repo.repo}` : null;
+      return project ? repoKeyOfFolder(project.folderPath) : null;
     },
     details: fetchRunDetails,
     jobLog: fetchJobLog,

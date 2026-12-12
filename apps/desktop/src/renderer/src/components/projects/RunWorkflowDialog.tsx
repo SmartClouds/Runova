@@ -1,3 +1,4 @@
+import { isGitlabKey, repoKeyLabel, wordsForRepo } from '@runova/core';
 import type { GithubWorkflowDispatchInput, GithubWorkflowInfo } from '@shared/apiTypes';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -122,6 +123,9 @@ export function RunWorkflowDialog({
   projectId?: string;
   onStarted: () => void;
 }): React.JSX.Element {
+  const words = wordsForRepo(repo);
+  const onGitlab = isGitlabKey(repo);
+  const thing = onGitlab ? 'pipeline' : 'workflow';
   const [ref, setRef] = useState('');
   const [autoFix, setAutoFix] = useState(false);
   const autoFixActions = useAutoFixActions();
@@ -207,15 +211,15 @@ export function RunWorkflowDialog({
       onStarted();
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : 'Could not start that workflow.');
+      toast.error(error instanceof Error ? error.message : `Could not start that ${thing}.`);
     },
   });
 
   async function handleRun(): Promise<void> {
     const confirmed = await confirmDialog({
       title: `Run ${workflow.name} on ${ref}?`,
-      description: `This starts a real run on ${repo} and it will do whatever the workflow does, including anything it publishes.${inputSummary(workflow.dispatchInputs, values)}`,
-      confirmLabel: 'Run workflow',
+      description: `This starts a real ${words.run} on ${repoKeyLabel(repo)} and it will do whatever the ${thing} does, including anything it publishes.${inputSummary(workflow.dispatchInputs, values)}`,
+      confirmLabel: `Run ${thing}`,
     });
     if (confirmed) runMutation.mutate();
   }
@@ -226,7 +230,8 @@ export function RunWorkflowDialog({
         <DialogHeader>
           <DialogTitle>Run {workflow.name}</DialogTitle>
           <DialogDescription>
-            Starts this workflow by hand on {repo}, the same as the Run workflow button on GitHub.
+            Starts this {thing} by hand on {repoKeyLabel(repo)}, the same as the{' '}
+            {onGitlab ? 'New pipeline' : 'Run workflow'} button on {words.name}.
           </DialogDescription>
         </DialogHeader>
 
@@ -293,7 +298,7 @@ export function RunWorkflowDialog({
             onClick={() => void handleRun()}
           >
             {runMutation.isPending ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : null}
-            {missing.length > 0 ? `Fill in ${missing[0].name}` : 'Run workflow'}
+            {missing.length > 0 ? `Fill in ${missing[0].name}` : `Run ${thing}`}
           </Button>
         </DialogFooter>
       </DialogContent>

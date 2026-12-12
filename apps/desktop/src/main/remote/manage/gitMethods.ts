@@ -324,7 +324,9 @@ export function gitMethods(git: ManageGitDeps): Calls {
       return {
         cliAvailable: status.cliAvailable,
         authenticated: status.authenticated,
-        repo: status.github ? `${status.github.owner}/${status.github.repo}` : null,
+        repo:
+          status.forge?.label ??
+          (status.github ? `${status.github.owner}/${status.github.repo}` : null),
         branch: status.branch,
         defaultBranch: status.defaultBranch,
         onDefaultBranch: status.onDefaultBranch,

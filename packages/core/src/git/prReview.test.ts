@@ -277,3 +277,21 @@ describe('planPullRequestReview', () => {
     expect(plan.body).toContain('`src/app.ts:2`');
   });
 });
+
+describe('a review asked for on GitLab', () => {
+  it('names the merge request and the project without its server', () => {
+    const text = buildRequestedReviewInstructions(
+      {
+        number: 7,
+        title: 'Login',
+        author: 'lin',
+        repo: 'gitlab:git.corp.example/team/sub/app',
+        head: 'feat/login',
+        base: 'main',
+      },
+      'gitlab',
+    );
+    expect(text).toContain('Review merge request !7 "Login" by @lin in team/sub/app');
+    expect(text).not.toMatch(/pull request/i);
+  });
+});

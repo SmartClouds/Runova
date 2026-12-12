@@ -1,4 +1,6 @@
 import type { GithubHubResult, GithubLabel } from '@shared/apiTypes';
+import { useForge } from '@/components/forge/ForgeProvider';
+import { GitlabSetupNotice, gitlabSetup } from '@/components/forge/GitlabSetupNotice';
 import { GhSetupHint, useGhSetupActions } from '@/components/github/notifications';
 import { Github } from '@/components/icons';
 import { EmptyState, LoadFailure } from '@/components/pageKit';
@@ -10,31 +12,38 @@ import { initials, loginHue, parseHexColor, rgb } from './format';
 /** The pieces every section of the GitHub view shares. */
 
 /**
- * Why a section has nothing to show: gh missing, gh signed out, a project that is not on GitHub
- * or GitHub itself failing. Each asks the user for something different.
+ * Why a section has nothing to show: gh missing, gh signed out, a GitLab server that is not
+ * connected, a project that is on neither host, or the host itself failing. Each asks the user for something different.
  */
 export function HubNotice({
   result,
   what,
   onRetry,
 }: {
-  result: Pick<GithubHubResult<unknown>, 'onGithub' | 'cliAvailable' | 'authenticated' | 'error'>;
+  result: Pick<
+    GithubHubResult<unknown>,
+    'onGithub' | 'cliAvailable' | 'authenticated' | 'error' | 'access' | 'forge' | 'unknownServer'
+  >;
   /** What the section would show, finishing "to see ...". */
   what: string;
   onRetry: () => void;
 }): React.JSX.Element {
   const setup = useGhSetupActions();
+  const { words, kind, forge } = useForge();
+  // The hook's project stands in where a result was never made, such as a failed call.
+  const status = { forge, ...result };
+  if (gitlabSetup(status)) return <GitlabSetupNotice status={status} className="flex-1" />;
   if (!result.onGithub) {
     return (
       <EmptyState
         icon={Github}
-        title="Not on GitHub"
-        description="This project's origin remote does not point at a GitHub repository."
+        title="Not on GitHub or GitLab"
+        description="This project's origin remote does not point at a repository on either."
         className="flex-1"
       />
     );
   }
-  if (!result.cliAvailable || !result.authenticated) {
+  if (kind === 'github' && (!result.cliAvailable || !result.authenticated)) {
     return (
       <EmptyState
         icon={Github}
@@ -53,7 +62,7 @@ export function HubNotice({
   }
   return (
     <div className="p-4">
-      <LoadFailure message={result.error ?? 'GitHub did not answer.'} retry={onRetry} />
+      <LoadFailure message={result.error ?? `${words.name} did not answer.`} retry={onRetry} />
     </div>
   );
 }

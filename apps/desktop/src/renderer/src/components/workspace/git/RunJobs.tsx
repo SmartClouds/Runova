@@ -8,15 +8,28 @@ import type {
   RunEstimates,
 } from '@shared/apiTypes';
 import { spanMs, stepKeys } from '@shared/pipelineEstimates';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { ChevronRight, CircleX, ExternalLink, TriangleAlert } from '@/components/icons';
+import { toast } from 'sonner';
+import { useForge } from '@/components/forge/ForgeProvider';
+import {
+  ChevronRight,
+  CircleX,
+  ExternalLink,
+  Play,
+  Spinner,
+  TriangleAlert,
+} from '@/components/icons';
+import { Chip } from '@/components/pageKit';
 import { DeltaChip, EtaBar, EtaText, UsualHint } from '@/components/pipelines/EstimateBits';
 import { etaText, jobLiveEta, stepLiveEta } from '@/components/pipelines/estimateView';
 import { RunStatusIcon, runTone, StepGlyph, spanDuration } from '@/components/pipelines/runStatus';
 import { useJobLog } from '@/components/pipelines/useJobLog';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
+import { confirmDialog } from '@/stores/confirmStore';
 import { FixStepDialog, type StepFixTarget } from './FixStepDialog';
 import { StepLog, type StepLogState } from './StepLog';
 
@@ -263,6 +276,7 @@ function JobCard({
   isStepOpen: (step: GithubRunStep) => boolean;
   onToggleStep: (step: GithubRunStep, open: boolean) => void;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const stepsId = useId();
   const tone = runTone(job);
   const duration = elapsed(job, now);
@@ -292,7 +306,12 @@ function JobCard({
               };
     return {
       state,
-      githubUrl: job.htmlUrl ? `${job.htmlUrl}#step:${step.number}:1` : null,
+      // GitLab's log is the job's own page, so there is no step to point at.
+      githubUrl: job.htmlUrl
+        ? kind === 'gitlab'
+          ? job.htmlUrl
+          : `${job.htmlUrl}#step:${step.number}:1`
+        : null,
       fix: project
         ? {
             project,
@@ -349,13 +368,17 @@ function JobCard({
             {duration}
           </span>
         </button>
+        {job.allowFailure && tone.outcome === 'failed' ? (
+          <Chip tone="warning">Allowed to fail</Chip>
+        ) : null}
+        {job.playable && repo ? <PlayJobButton repo={repo} job={job} /> : null}
         {job.htmlUrl ? (
-          <SimpleTooltip label="Open job on GitHub">
+          <SimpleTooltip label={`Open job on ${words.name}`}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={`Open ${job.name} on GitHub`}
+              aria-label={`Open ${job.name} on ${words.name}`}
               onClick={() => void window.runova.shell.openExternal(job.htmlUrl as string)}
             >
               <ExternalLink />
@@ -372,7 +395,13 @@ function JobCard({
       {open ? (
         <div id={stepsId} className="px-2 pb-2">
           {job.steps.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-muted-foreground">No steps yet.</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              {job.playable
+                ? 'This job waits until somebody starts it.'
+                : kind === 'gitlab'
+                  ? 'No log yet.'
+                  : 'No steps yet.'}
+            </p>
           ) : (
             <ol aria-label={`${job.name} steps`} className="space-y-px">
               {job.steps.map((step, index) => {
@@ -394,6 +423,47 @@ function JobCard({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** Starts a job GitLab holds back until somebody says go, a deployment most of the time. */
+function PlayJobButton({ repo, job }: { repo: string; job: GithubRunJob }): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const [starting, setStarting] = useState(false);
+
+  async function start(): Promise<void> {
+    const sure = await confirmDialog({
+      title: `Start ${job.name}?`,
+      description: `It runs now, in the stage ${job.stage ?? 'it belongs to'}.`,
+      confirmLabel: 'Start job',
+    });
+    if (!sure) return;
+    setStarting(true);
+    try {
+      const result = await window.runova.pipelines.playJob({ repo, jobId: job.id });
+      if (!result.ok) {
+        toast.error(`Could not start ${job.name}`, { description: result.error });
+        return;
+      }
+      toast.success(`${job.name} started`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.runDetailsAll });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="tint"
+      size="xs"
+      aria-label={`Start ${job.name}`}
+      disabled={starting}
+      onClick={() => void start()}
+    >
+      {starting ? <Spinner className="animate-spin" /> : <Play />}
+      Start
+    </Button>
   );
 }
 
@@ -435,9 +505,9 @@ export function RunJobs({
     (a, b) => (JOB_ORDER[runTone(a).outcome] ?? 3) - (JOB_ORDER[runTone(b).outcome] ?? 3),
   );
 
-  return (
+  const list = (items: GithubRunJob[]): React.JSX.Element => (
     <ul className="space-y-1.5">
-      {ordered.map((job) => {
+      {items.map((job) => {
         const outcome = runTone(job).outcome;
         const open =
           chosen[job.id] ?? (jobs.length === 1 || outcome === 'failed' || outcome === 'running');
@@ -465,5 +535,26 @@ export function RunJobs({
         );
       })}
     </ul>
+  );
+
+  // Stages run one after the other, so on GitLab their order says more than failures first does.
+  const stages = [...new Set(jobs.flatMap((job) => (job.stage ? [job.stage] : [])))];
+  if (stages.length === 0) return list(ordered);
+  return (
+    <div className="space-y-4">
+      {stages.map((stage) => {
+        const inStage = ordered.filter((job) => job.stage === stage);
+        return (
+          <section key={stage} aria-label={`Stage ${stage}`} className="space-y-1.5">
+            <div className="flex items-center gap-2 px-0.5">
+              <h4 className="font-mono text-[11px] font-medium text-foreground/80">{stage}</h4>
+              <span className="text-[10px] text-muted-foreground">{summarizeJobs(inStage)}</span>
+              <span aria-hidden className="h-px flex-1 bg-foreground/[0.07]" />
+            </div>
+            {list(inStage)}
+          </section>
+        );
+      })}
+    </div>
   );
 }

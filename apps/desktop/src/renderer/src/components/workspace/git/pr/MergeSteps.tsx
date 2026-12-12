@@ -3,7 +3,7 @@ import { Check, CircleX, Spinner } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
 const PENDING_LABEL: Record<MergeStep, string> = {
-  merge: 'Merging on GitHub…',
+  merge: 'Merging…',
   checkout: 'Switching branch…',
   pull: 'Pulling…',
   delete: 'Deleting the branch…',

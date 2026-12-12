@@ -6,11 +6,13 @@ import {
 } from '@runova/core';
 import { ipcMain } from 'electron';
 import type {
+  ForgeFields,
   GithubCreateIssueInput,
   GithubHubResult,
   GithubIssueActionResult,
   GithubIssueListState,
   GithubListInput,
+  GithubNotifications,
   GithubPrListState,
   GithubReleaseInput,
   GithubReviewFilter,
@@ -18,27 +20,13 @@ import type {
   GithubReviewPullRequestInput,
   GithubReviewScope,
   GithubSetIssueStateInput,
+  GitOpResult,
   PullRequestReviewEvent,
   SubmitReviewInput,
   SubmitReviewResult,
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
-import { classifyGhError } from '../git/githubAccount';
-import { assertRepoName, isGhCliAvailable } from '../git/githubCli';
-import {
-  createIssue,
-  type GithubRepoRef,
-  listIssues,
-  listPullRequests,
-  listReleases,
-  listReviewRequests,
-  readRelease,
-  readRepoOverview,
-  readReviewPullRequest,
-  setIssueState,
-} from '../git/githubHub';
-import { readPullRequestDiff, submitPullRequestReview } from '../git/pullRequests';
-import { githubRepoForFolder } from '../pipelines/githubActions';
+import { createGithubForge, type Forge, forgeForFolder, LineRefusedError } from '../forge';
 import { findProjectScope } from '../worktrees/resolve';
 
 const PR_STATES: readonly GithubPrListState[] = ['open', 'closed', 'merged'];
@@ -47,6 +35,7 @@ const REVIEW_SCOPES: readonly GithubReviewScope[] = ['repo', 'all'];
 const REVIEW_FILTERS: readonly GithubReviewFilter[] = ['waiting', 'reviewed'];
 const REVIEW_EVENTS: readonly PullRequestReviewEvent[] = ['COMMENT', 'REQUEST_CHANGES', 'APPROVE'];
 const PATH_LIMIT = 1024;
+const REPO_LIMIT = 1024;
 const FINDING_TITLE_LIMIT = 300;
 const FINDING_BODY_LIMIT = 10_000;
 /** A commit id: hex, as GitHub gives it. */
@@ -87,84 +76,96 @@ function readProjectId(value: unknown): string {
   return value;
 }
 
-interface RepoContext {
-  github: GithubRepoRef | null;
-  cliAvailable: boolean;
+interface ForgeContext {
+  forge: Forge;
+  /** False when the project's remote is on no host the app works with. */
+  hosted: boolean;
+  /** Goes with every answer: the GitLab project, or the unknown host that may be one. */
+  fields: ForgeFields;
 }
 
-async function repoContext(projectId: string): Promise<RepoContext> {
+async function forgeContext(projectId: string): Promise<ForgeContext> {
   const project = await findProjectScope(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const [github, cliAvailable] = await Promise.all([
-    githubRepoForFolder(project.folderPath),
-    isGhCliAvailable(),
-  ]);
-  return { github, cliAvailable };
+  const { home, forge } = await forgeForFolder(project.folderPath);
+  if (forge) return { forge, hosted: true, fields: forge.fields };
+  return {
+    // Without a host of its own, a project can still show what GitHub asks of the user.
+    forge: createGithubForge(project.folderPath, null),
+    hosted: false,
+    fields: home.kind === 'unknown' ? { unknownServer: home.baseUrl } : {},
+  };
 }
 
-/** Runs one read for a project's GitHub repo and says plainly why it could not, when it can't. */
-async function hubRead<T>(
+const NOT_HOSTED = "This project's origin remote is not on GitHub or a connected GitLab server.";
+
+/** Runs one read on a project's host and says plainly why it could not, when it can't. */
+function hubRead<T>(
   projectId: string,
-  read: (ref: GithubRepoRef) => Promise<T>,
+  read: (forge: Forge) => Promise<T>,
 ): Promise<GithubHubResult<T>> {
-  return hubReadAny(projectId, (ref) => read(ref as GithubRepoRef), true);
+  return hubReadAny(projectId, read, true);
 }
 
 /**
  * Same as hubRead, but for reads that work without the project's own repository (review
- * requests across GitHub, a pull request in another repository). With `needsRepo` false the
- * read gets null when the project is not on GitHub, and only a missing or signed-out gh stops it.
+ * requests across a host, a pull request in another repository). With `needsRepo` false a project
+ * that is on no host asks GitHub, and only a missing or signed-out gh stops it.
  */
 async function hubReadAny<T>(
   projectId: string,
-  read: (ref: GithubRepoRef | null) => Promise<T>,
+  read: (forge: Forge) => Promise<T>,
   needsRepo: boolean,
 ): Promise<GithubHubResult<T>> {
-  const { github, cliAvailable } = await repoContext(projectId);
-  if (!github && needsRepo) {
+  const { forge, hosted, fields } = await forgeContext(projectId);
+  if (!hosted && needsRepo) {
     return {
       ok: false,
-      cliAvailable,
+      cliAvailable: true,
       authenticated: true,
       onGithub: false,
-      error: "This project's origin remote is not on GitHub.",
+      ...fields,
+      error: NOT_HOSTED,
     };
   }
-  if (!cliAvailable) {
-    return {
-      ok: false,
-      cliAvailable: false,
-      authenticated: false,
-      onGithub: true,
-      error: 'GitHub CLI (gh) is not installed.',
-    };
-  }
+  const unavailable = await forge.unavailable();
+  if (unavailable) return { ok: false, onGithub: true, ...fields, ...unavailable };
   try {
     return {
       ok: true,
-      cliAvailable,
+      cliAvailable: true,
       authenticated: true,
       onGithub: true,
-      data: await read(github),
+      ...fields,
+      data: await read(forge),
     };
   } catch (error) {
-    const { authenticated, message } = classifyGhError(error);
-    return { ok: false, cliAvailable, authenticated, onGithub: true, error: message };
+    const { authenticated, access, message } = forge.explain(error);
+    return {
+      ok: false,
+      cliAvailable: true,
+      authenticated,
+      onGithub: true,
+      ...fields,
+      ...(access ? { access } : {}),
+      error: message,
+    };
   }
 }
 
-/** Runs one change on a project's GitHub issue, with any failure handed back as a value. */
+/** Runs one change on a project's issue, with any failure handed back as a value. */
 async function issueAction(
   projectId: string,
-  action: (ref: GithubRepoRef) => Promise<{ number: number; url: string }>,
+  action: (forge: Forge) => Promise<{ number: number; url: string }>,
 ): Promise<GithubIssueActionResult> {
-  const { github, cliAvailable } = await repoContext(projectId);
-  if (!github) return { ok: false, error: "This project's origin remote is not on GitHub." };
-  if (!cliAvailable) return { ok: false, error: 'GitHub CLI (gh) is not installed.' };
+  const { forge, hosted } = await forgeContext(projectId);
+  if (!hosted) return { ok: false, error: NOT_HOSTED };
+  const unavailable = await forge.unavailable();
+  if (unavailable) return { ok: false, error: unavailable.error };
   try {
-    return { ok: true, ...(await action(github)) };
+    return { ok: true, ...(await action(forge)) };
   } catch (error) {
-    return { ok: false, error: classifyGhError(error).message };
+    return { ok: false, error: forge.explain(error).message };
   }
 }
 
@@ -180,15 +181,14 @@ function readListInput<State extends string>(
   };
 }
 
-function readRepo(value: unknown): GithubRepoRef & { fullName: string } {
-  if (typeof value !== 'string') throw invalid('repository');
-  try {
-    assertRepoName(value);
-  } catch {
+/** A repository name from the renderer, checked by the host it would be sent to. */
+async function readRepo(projectId: string, value: unknown): Promise<string> {
+  if (typeof value !== 'string' || value.length > REPO_LIMIT) throw invalid('repository');
+  const { forge } = await forgeContext(projectId);
+  await forge.checkRepo(value).catch(() => {
     throw invalid('repository');
-  }
-  const [owner, repo] = value.split('/');
-  return { owner, repo, fullName: value };
+  });
+  return value;
 }
 
 function readNumber(value: unknown, what: string): number {
@@ -218,9 +218,7 @@ function readFinding(value: unknown): ReviewFinding {
   };
 }
 
-function readSubmitReview(raw: unknown): Omit<SubmitReviewInput, 'repo'> & {
-  repo: ReturnType<typeof readRepo>;
-} {
+function readSubmitReview(raw: unknown): Omit<SubmitReviewInput, 'repo'> & { repo: unknown } {
   const input = readObject(raw) as Partial<Record<keyof SubmitReviewInput, unknown>>;
   const commitId = input.commitId;
   if (typeof commitId !== 'string' || !COMMIT_ID.test(commitId)) throw invalid('commit');
@@ -229,7 +227,7 @@ function readSubmitReview(raw: unknown): Omit<SubmitReviewInput, 'repo'> & {
   }
   return {
     projectId: readProjectId(input.projectId),
-    repo: readRepo(input.repo),
+    repo: input.repo,
     number: readNumber(input.number, 'pull request number'),
     commitId,
     event: readState(input.event, REVIEW_EVENTS),
@@ -248,11 +246,10 @@ async function submitReview(raw: unknown): Promise<SubmitReviewResult> {
   if (input.event !== 'APPROVE' && !input.summary.trim() && input.findings.length === 0) {
     return { ok: false, error: 'Write a summary or keep at least one finding.' };
   }
-  const project = await findProjectScope(input.projectId);
-  if (!project) throw new Error(`Project ${input.projectId} not found`);
-  const repo = input.repo.fullName;
+  const repo = await readRepo(input.projectId, input.repo);
+  const { forge } = await forgeContext(input.projectId);
   try {
-    const diff = await readPullRequestDiff(project.folderPath, input.number, repo);
+    const diff = await forge.diff(input.number, repo);
     const post = (inline: boolean) => {
       const plan = planPullRequestReview({
         summary: input.summary,
@@ -260,12 +257,18 @@ async function submitReview(raw: unknown): Promise<SubmitReviewResult> {
         diff,
         inline,
       });
-      return submitPullRequestReview(repo, input.number, {
-        commitId: input.commitId,
-        event: input.event,
-        body: plan.body,
-        comments: plan.comments,
-      }).then(({ url }) => ({ url, inlineComments: plan.comments.length }));
+      return forge
+        .submitReview(repo, input.number, {
+          commitId: input.commitId,
+          event: input.event,
+          body: plan.body,
+          comments: plan.comments,
+        })
+        .then(({ url, note }) => ({
+          url,
+          inlineComments: plan.comments.length,
+          ...(note ? { note } : {}),
+        }));
     };
     const inline = planPullRequestReview({
       summary: input.summary,
@@ -275,32 +278,33 @@ async function submitReview(raw: unknown): Promise<SubmitReviewResult> {
     try {
       return { ok: true, ...(await post(true)), folded: false };
     } catch (error) {
-      const message = classifyGhError(error).message;
-      if (inline === 0 || !LINE_REFUSED.test(message)) throw error;
+      const refused =
+        error instanceof LineRefusedError || LINE_REFUSED.test(forge.explain(error).message);
+      if (inline === 0 || !refused) throw error;
       return { ok: true, ...(await post(false)), folded: true };
     }
   } catch (error) {
-    return { ok: false, error: classifyGhError(error).message };
+    return { ok: false, error: forge.explain(error).message };
   }
 }
 
 export function registerGithubHandlers(): void {
   ipcMain.handle(IPC.github.overview, (_event, projectId: unknown) =>
-    hubRead(readProjectId(projectId), readRepoOverview),
+    hubRead(readProjectId(projectId), (forge) => forge.overview()),
   );
 
   ipcMain.handle(IPC.github.pullRequests, (_event, raw: unknown) => {
     const { projectId, state, search } = readListInput(raw, PR_STATES);
-    return hubRead(projectId, (ref) => listPullRequests(ref, state, search));
+    return hubRead(projectId, (forge) => forge.changes(state, search));
   });
 
   ipcMain.handle(IPC.github.issues, (_event, raw: unknown) => {
     const { projectId, state, search } = readListInput(raw, ISSUE_STATES);
-    return hubRead(projectId, (ref) => listIssues(ref, state, search));
+    return hubRead(projectId, (forge) => forge.issues(state, search));
   });
 
   ipcMain.handle(IPC.github.releases, (_event, projectId: unknown) =>
-    hubRead(readProjectId(projectId), listReleases),
+    hubRead(readProjectId(projectId), (forge) => forge.releases()),
   );
 
   ipcMain.handle(IPC.github.release, (_event, raw: unknown) => {
@@ -310,7 +314,7 @@ export function registerGithubHandlers(): void {
     if (typeof tag !== 'string' || !tag || tag.length > TAG_LIMIT || CONTROL_CHARACTER.test(tag)) {
       throw invalid('tag');
     }
-    return hubRead(projectId, (ref) => readRelease(ref, tag));
+    return hubRead(projectId, (forge) => forge.release(tag));
   });
 
   ipcMain.handle(IPC.github.createIssue, (_event, raw: unknown) => {
@@ -320,7 +324,7 @@ export function registerGithubHandlers(): void {
     if (!title || title.length > TITLE_LIMIT) throw invalid('title');
     if (typeof input.body !== 'string' || input.body.length > BODY_LIMIT) throw invalid('body');
     const body = input.body;
-    return issueAction(projectId, (ref) => createIssue(ref, title, body));
+    return issueAction(projectId, (forge) => forge.createIssue(title, body));
   });
 
   ipcMain.handle(IPC.github.setIssueState, (_event, raw: unknown) => {
@@ -331,7 +335,7 @@ export function registerGithubHandlers(): void {
       throw invalid('issue number');
     }
     const state = readState(input.state, ISSUE_STATES);
-    return issueAction(projectId, (ref) => setIssueState(ref, number, state));
+    return issueAction(projectId, (forge) => forge.setIssueState(number, state));
   });
 
   ipcMain.handle(IPC.github.reviewRequests, (_event, raw: unknown) => {
@@ -342,18 +346,42 @@ export function registerGithubHandlers(): void {
     const search = readSearch(input.search);
     return hubReadAny(
       projectId,
-      (ref) => listReviewRequests(scope === 'repo' ? ref : null, filter, search),
+      (forge) => forge.reviewRequests(scope, filter, search),
       scope === 'repo',
     );
   });
 
-  ipcMain.handle(IPC.github.reviewPullRequest, (_event, raw: unknown) => {
+  ipcMain.handle(IPC.github.reviewPullRequest, async (_event, raw: unknown) => {
     const input = readObject(raw) as Partial<Record<keyof GithubReviewPullRequestInput, unknown>>;
     const projectId = readProjectId(input.projectId);
-    const { owner, repo } = readRepo(input.repo);
     const number = readNumber(input.number, 'pull request number');
-    return hubReadAny(projectId, () => readReviewPullRequest({ owner, repo }, number), false);
+    const repo = await readRepo(projectId, input.repo);
+    return hubReadAny(projectId, (forge) => forge.reviewChange(repo, number), false);
   });
 
   ipcMain.handle(IPC.github.submitReview, (_event, raw: unknown) => submitReview(raw));
+
+  ipcMain.handle(
+    IPC.github.notifications,
+    async (_event, projectId: unknown): Promise<GithubNotifications> => {
+      const { forge } = await forgeContext(readProjectId(projectId));
+      return forge.notifications();
+    },
+  );
+
+  ipcMain.handle(
+    IPC.github.markNotificationRead,
+    async (_event, projectId: unknown, id: unknown): Promise<GitOpResult> => {
+      const { forge } = await forgeContext(readProjectId(projectId));
+      return forge.markNotificationRead(readText(id, 64, 'notification id', true));
+    },
+  );
+
+  ipcMain.handle(
+    IPC.github.markNotificationsRead,
+    async (_event, projectId: unknown): Promise<GitOpResult> => {
+      const { forge } = await forgeContext(readProjectId(projectId));
+      return forge.markNotificationsRead();
+    },
+  );
 }

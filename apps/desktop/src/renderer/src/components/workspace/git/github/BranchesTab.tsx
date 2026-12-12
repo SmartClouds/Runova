@@ -2,6 +2,7 @@ import type { Project } from '@runova/core';
 import type { GitBranchInfo, WorkspaceGitState } from '@shared/apiTypes';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   ArrowDown,
   ArrowRight,
@@ -117,6 +118,7 @@ function BranchDetails({
   actions: BranchActions;
   onLeave: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const current = branch.name === state.branch;
   const holder = current ? null : actions.holderOf(branch);
   const deletable =
@@ -200,11 +202,11 @@ function BranchDetails({
               size="sm"
               shape="pill"
               variant="soft"
-              aria-label={`Open ${branch.name} on GitHub`}
+              aria-label={`Open ${branch.name} on ${words.name}`}
               onClick={() => void actions.openOnRemote(branch)}
             >
               <ExternalLink />
-              On GitHub
+              On {words.name}
             </Button>
           ) : null}
           {deletable ? (

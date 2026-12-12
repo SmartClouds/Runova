@@ -1,3 +1,4 @@
+import { repoKeyLabel, wordsForRepo } from '@runova/core';
 import type { GithubActionsHistoryItem } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,13 +19,14 @@ export function StopRunButton({
   className?: string;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
+  const words = wordsForRepo(item.repo);
   const [busy, setBusy] = useState(false);
 
   async function stopRun(): Promise<void> {
     const confirmed = await confirmDialog({
       title: `Stop ${item.workflowName}?`,
-      description: `Run #${item.runNumber} on ${item.repo} will be cancelled. Jobs already finished stay as they are.`,
-      confirmLabel: 'Stop run',
+      description: `${words.runTitle} #${item.runNumber} on ${repoKeyLabel(item.repo)} will be cancelled. Jobs already finished stay as they are.`,
+      confirmLabel: `Stop ${words.run}`,
       variant: 'destructive',
     });
     if (!confirmed) return;
@@ -36,26 +38,26 @@ export function StopRunButton({
         toast.error(result.error);
         return;
       }
-      toast.success('Asked GitHub to stop that run.');
-      // GitHub takes a moment to flip the run to cancelled, so give it one beat first.
+      toast.success(`Asked ${words.name} to stop that ${words.run}.`);
+      // It takes a moment there to flip the run to cancelled, so give it one beat first.
       setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.githubActionsActivity });
       }, 3000);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not stop that run.');
+      toast.error(error instanceof Error ? error.message : `Could not stop that ${words.run}.`);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <SimpleTooltip label="Stop this run">
+    <SimpleTooltip label={`Stop this ${words.run}`}>
       <Button
         variant="ghost"
         size="sm"
         className={cn('h-8 shrink-0 gap-1 px-2 hover:text-destructive', className)}
         disabled={busy}
-        aria-label="Stop run"
+        aria-label={`Stop ${words.run}`}
         onClick={() => void stopRun()}
       >
         {busy ? (

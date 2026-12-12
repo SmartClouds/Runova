@@ -1,3 +1,5 @@
+import { classifyRemote, type ForgeServer, parseRemoteAddress, type RemoteHome } from './forge.js';
+
 /**
  * The same address with any embedded userinfo removed.
  *
@@ -59,34 +61,50 @@ function githubRepoPath(path: string): string | null {
   return `${owner}/${repo}`;
 }
 
+/** `host/team/app` copied without its scheme. The dot keeps a relative folder out. */
+const BARE_ADDRESS = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?\/.+/i;
+
+/** What a typed address points at, so a form can say so and offer to connect an unknown server. */
+export function cloneAddressHome(
+  address: string,
+  servers: readonly ForgeServer[] = [],
+): RemoteHome {
+  const raw = stripRemoteCredentials(address.trim());
+  if (!raw || /\s/.test(raw)) return { kind: 'none' };
+  const full = BARE_ADDRESS.test(raw) ? `https://${raw}` : raw;
+  // GitLab puts its own pages after `/-/`, so everything from there on is not the project.
+  const home = classifyRemote(full.replace(/\/-\/.*$/, ''), servers);
+  if (home.kind !== 'none') return home;
+  // A GitHub link may go deeper into the repository than owner/repo.
+  const url = /^https?:\/\/([^/]+)\/(.+)$/i.exec(full);
+  const repoPath = url && isGithubHost(url[1]) ? githubRepoPath(url[2]) : null;
+  if (!repoPath) return home;
+  const [owner, repo] = repoPath.split('/');
+  return { kind: 'github', repo: { kind: 'github', owner, repo } };
+}
+
 /**
- * Clone scope: GitHub repos only. Accepts the forms users paste (https URL with or without
- * .git, bare host/owner/repo, scp-style git@github.com:owner/repo,
- * ssh://git@github.com/owner/repo, or a browser link deeper into the repo), and rejects local
- * paths, file:// URLs and non-GitHub hosts so a project never clones from an unexpected place.
- * Returns the https address to clone, or null when the address is not clonable.
+ * The address to clone, for GitHub and for GitLab servers the app knows (gitlab.com, hosts that
+ * are called gitlab, and every connected one). Accepts the forms users paste: an https URL with or
+ * without .git, a bare host/owner/repo, scp-style and ssh:// addresses, and a browser link deeper
+ * into the repository. Local paths, file:// URLs and unknown hosts give null, so a project never
+ * clones from an unexpected place.
+ *
+ * What comes back is an https address, since that is where the saved sign-in works. The one
+ * exception is an SSH address on a server that is not connected, where only the user's key helps.
  */
-export function normalizeCloneUrl(address: string): string | null {
-  const raw = stripRemoteCredentials(address.trim().replace(/\.git$/i, ''));
-  if (!raw || /\s/.test(raw)) return null;
-  if (/^([a-z]:[\\/]|\\\\|\/|\.{1,2}[\\/]|file:)/i.test(raw)) return null;
-
-  // scp-style: git@github.com:owner/repo (optionally user@host)
-  const scp = /^[^@\s/]+@([^:\s/]+):(.+)$/.exec(raw);
-  const ssh = /^ssh:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.+)$/i.exec(raw);
-  const https = /^https?:\/\/([^/]+)\/(.+)$/i.exec(raw);
-  // bare host/owner/repo copied from the address bar
-  const bare = /^((?:www\.)?github\.com)\/(.+)$/i.exec(raw);
-  const match = scp ?? ssh ?? https ?? bare;
-  if (!match) return null;
-  const [, host, path] = match;
-  if (!isGithubHost(host)) return null;
-
-  const repoPath = githubRepoPath(path);
-  return repoPath ? `https://github.com/${repoPath}` : null;
+export function normalizeCloneUrl(
+  address: string,
+  servers: readonly ForgeServer[] = [],
+): string | null {
+  const home = cloneAddressHome(address, servers);
+  if (home.kind === 'github') return `https://github.com/${home.repo.owner}/${home.repo.repo}`;
+  if (home.kind !== 'gitlab') return null;
+  if (!home.connected && parseRemoteAddress(address)?.scheme === 'ssh') return address.trim();
+  return `${home.repo.baseUrl}/${home.repo.path}`;
 }
 
 /** True when the address is one a project can clone. */
-export function isClonableGithubUrl(address: string): boolean {
-  return normalizeCloneUrl(address) !== null;
+export function isClonableUrl(address: string, servers: readonly ForgeServer[] = []): boolean {
+  return normalizeCloneUrl(address, servers) !== null;
 }

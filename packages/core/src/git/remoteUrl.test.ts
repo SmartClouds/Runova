@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   browsableRepoUrl,
-  isClonableGithubUrl,
+  cloneAddressHome,
+  isClonableUrl,
   normalizeCloneUrl,
   stripRemoteCredentials,
 } from './remoteUrl.js';
@@ -134,7 +135,7 @@ describe('browsableRepoUrl', () => {
   });
 });
 
-describe('normalizeCloneUrl / isClonableGithubUrl', () => {
+describe('normalizeCloneUrl / isClonableUrl', () => {
   it('accepts https, bare, scp-style and ssh GitHub addresses', () => {
     expect(normalizeCloneUrl('https://github.com/me/my-app')).toBe('https://github.com/me/my-app');
     expect(normalizeCloneUrl('https://github.com/me/my-app.git')).toBe(
@@ -145,7 +146,7 @@ describe('normalizeCloneUrl / isClonableGithubUrl', () => {
     expect(normalizeCloneUrl('ssh://git@github.com/me/my-app.git')).toBe(
       'https://github.com/me/my-app',
     );
-    expect(isClonableGithubUrl('github.com/me/my-app')).toBe(true);
+    expect(isClonableUrl('github.com/me/my-app')).toBe(true);
   });
 
   it('keeps only owner/repo from a link deeper into the repo', () => {
@@ -172,7 +173,7 @@ describe('normalizeCloneUrl / isClonableGithubUrl', () => {
     );
   });
 
-  it('rejects local paths, file URLs and non-GitHub hosts (v1 scope)', () => {
+  it('rejects local paths, file URLs and hosts the app knows nothing about', () => {
     for (const input of [
       '',
       '   ',
@@ -181,15 +182,84 @@ describe('normalizeCloneUrl / isClonableGithubUrl', () => {
       '/home/me/repo',
       '../repo',
       'file:///home/me/repo',
-      'https://gitlab.com/me/app',
-      'git@gitlab.com:me/app.git',
+      'https://code.example/me/app',
+      'git@code.example:me/app.git',
+      'https://gitlab.com/only-group',
+      'git@bitbucket.org:me/app.git',
       'https://github.com/only-owner',
       'github.com/only-owner/',
       'https://notgithub.com/me/app',
       'not a url at all',
     ]) {
       expect(normalizeCloneUrl(input), input).toBeNull();
-      expect(isClonableGithubUrl(input), input).toBe(false);
+      expect(isClonableUrl(input), input).toBe(false);
     }
+  });
+});
+
+describe('cloning from GitLab', () => {
+  const servers = [{ baseUrl: 'https://code.example:8443', sshHost: 'ssh.code.example' }];
+
+  it('takes gitlab.com addresses without a connection, since a public project needs none', () => {
+    expect(normalizeCloneUrl('https://gitlab.com/team/sub/app.git')).toBe(
+      'https://gitlab.com/team/sub/app',
+    );
+    expect(normalizeCloneUrl('gitlab.com/team/app')).toBe('https://gitlab.com/team/app');
+    expect(isClonableUrl('https://gitlab.com/team/app')).toBe(true);
+  });
+
+  it('drops what follows the project in a link copied from the browser', () => {
+    expect(normalizeCloneUrl('https://gitlab.com/team/sub/app/-/tree/main/src')).toBe(
+      'https://gitlab.com/team/sub/app',
+    );
+    expect(normalizeCloneUrl('https://gitlab.com/team/app/-/merge_requests/12#note_1')).toBe(
+      'https://gitlab.com/team/app',
+    );
+    expect(normalizeCloneUrl('https://gitlab.com/team/app?ref_type=heads')).toBe(
+      'https://gitlab.com/team/app',
+    );
+  });
+
+  it('goes over https with the saved token for a connected server, however it was typed', () => {
+    expect(normalizeCloneUrl('git@ssh.code.example:team/app.git', servers)).toBe(
+      'https://code.example:8443/team/app',
+    );
+    expect(normalizeCloneUrl('code.example:8443/team/app', servers)).toBe(
+      'https://code.example:8443/team/app',
+    );
+    expect(isClonableUrl('https://code.example:8443/team/app', servers)).toBe(true);
+    expect(isClonableUrl('https://code.example:8443/team/app')).toBe(false);
+  });
+
+  it('keeps an ssh address for a server that is not connected, where only a key can help', () => {
+    expect(normalizeCloneUrl('git@gitlab.com:team/app.git')).toBe('git@gitlab.com:team/app.git');
+    expect(normalizeCloneUrl('ssh://git@gitlab.corp.example:2222/team/app.git')).toBe(
+      'ssh://git@gitlab.corp.example:2222/team/app.git',
+    );
+  });
+
+  it('strips embedded credentials', () => {
+    expect(normalizeCloneUrl('https://oauth2:glpat-secret@gitlab.com/team/app.git')).toBe(
+      'https://gitlab.com/team/app',
+    );
+  });
+
+  it('says which host an address belongs to while it is being typed', () => {
+    expect(cloneAddressHome('github.com/me/app').kind).toBe('github');
+    expect(cloneAddressHome('gitlab.com/team/app')).toMatchObject({
+      kind: 'gitlab',
+      connected: false,
+    });
+    expect(cloneAddressHome('code.example:8443/team/app', servers)).toMatchObject({
+      kind: 'gitlab',
+      connected: true,
+    });
+    expect(cloneAddressHome('https://forge.acme.dev/team/app')).toEqual({
+      kind: 'unknown',
+      baseUrl: 'https://forge.acme.dev',
+      path: 'team/app',
+    });
+    expect(cloneAddressHome('C:\\code\\app').kind).toBe('none');
+    expect(cloneAddressHome('').kind).toBe('none');
   });
 });

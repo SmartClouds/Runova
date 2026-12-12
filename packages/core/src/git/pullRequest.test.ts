@@ -331,3 +331,57 @@ describe('review commands', () => {
     expect(normalizeReviewCommands([])).toEqual([]);
   });
 });
+
+describe('on GitLab', () => {
+  const mr: PullRequestInfo = {
+    number: 12,
+    title: 'Faster start',
+    url: 'https://gitlab.com/team/app/-/merge_requests/12',
+    state: 'OPEN',
+    isDraft: false,
+    base: 'main',
+    head: 'perf/start',
+    mergeable: 'MERGEABLE',
+    mergeStateStatus: 'CLEAN',
+    reviewDecision: null,
+    additions: 1,
+    deletions: 1,
+    checks: [],
+    threads: [],
+  };
+
+  it('calls it a merge request with its own number sign in every prompt', () => {
+    const thread = {
+      id: '1',
+      isResolved: false,
+      isOutdated: false,
+      path: 'a.ts',
+      line: 3,
+      comments: [{ author: 'lin', body: 'why?', createdAt: '', url: '' }],
+    };
+    const prompts = [
+      buildReviewFixPrompt(mr, [thread], 'gitlab'),
+      buildLocalReviewInstructions(mr, 'gitlab'),
+      buildWorkspaceReviewPrompt('Review it.', mr, 'gitlab'),
+      buildPrTextPrompt('main', ['One'], '', 'gitlab'),
+    ];
+    for (const prompt of prompts) {
+      expect(prompt).not.toMatch(/pull request|github|\bgh\b|#12/i);
+    }
+    expect(prompts[0]).toContain('Merge request !12');
+    expect(prompts[1]).toContain('merge request !12');
+    expect(prompts[3]).toContain('GitLab merge request');
+  });
+
+  it('tells an agent to read the diff with git, since no GitLab CLI is assumed', () => {
+    expect(buildWorkspaceReviewPrompt('Review it.', mr, 'gitlab')).toContain(
+      '`git diff origin/main...HEAD`',
+    );
+  });
+
+  it('names the merge request when it can no longer be merged', () => {
+    expect(mergeBlockers({ ...mr, state: 'MERGED' }, 'gitlab')[0].message).toBe(
+      'This merge request is merged.',
+    );
+  });
+});

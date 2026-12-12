@@ -2,6 +2,7 @@ import { buildRequestedReviewInstructions, type Project } from '@runova/core';
 import type { GithubReviewPullRequest } from '@shared/apiTypes';
 import { useMemo } from 'react';
 import { CliLogo } from '@/components/cliLogos';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { ArrowLeft, ArrowRight, Play, Robot } from '@/components/icons';
 import { Notice } from '@/components/pageKit';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +19,7 @@ import { startRequestedReview } from '@/stores/reviewRequestsStore';
 import { ReviewSetupStep, ReviewStepper, useReviewSetup } from '../../pr/ReviewSetupSteps';
 
 const DESCRIPTION = {
-  cli: 'Pick the CLI that reviews the pull request.',
+  cli: 'Pick the CLI that does the review.',
   model: 'Pick the model it reviews with.',
   effort: 'Pick how hard the model thinks before it answers.',
   prompt: 'Read what the CLI will be asked, and change or add anything you like.',
@@ -40,17 +41,21 @@ export function RequestedReviewSetupDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const defaultInstructions = useMemo(
     () =>
-      buildRequestedReviewInstructions({
-        number: pr.number,
-        title: pr.title,
-        author: pr.author,
-        repo: pr.repo,
-        head: pr.headRefName,
-        base: pr.baseRefName,
-      }),
-    [pr.number, pr.title, pr.author, pr.repo, pr.headRefName, pr.baseRefName],
+      buildRequestedReviewInstructions(
+        {
+          number: pr.number,
+          title: pr.title,
+          author: pr.author,
+          repo: pr.repo,
+          head: pr.headRefName,
+          base: pr.baseRefName,
+        },
+        kind,
+      ),
+    [kind, pr.number, pr.title, pr.author, pr.repo, pr.headRefName, pr.baseRefName],
   );
   const setup = useReviewSetup(project, defaultInstructions);
   const { cli, step } = setup;
@@ -81,7 +86,8 @@ export function RequestedReviewSetupDialog({
       <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Robot className="h-4 w-4" /> Review #{pr.number} with AI
+            <Robot className="h-4 w-4" /> Review {words.sigil}
+            {pr.number} with AI
           </DialogTitle>
           <DialogDescription>{DESCRIPTION[step]}</DialogDescription>
         </DialogHeader>
@@ -98,8 +104,8 @@ export function RequestedReviewSetupDialog({
             }
             promptHint={
               <>
-                The diff comes from GitHub when the review runs, so nothing is checked out. The CLI
-                is also asked to list its findings in a fixed shape, one per file and line.
+                The diff comes from {words.name} when the review runs, so nothing is checked out.
+                The CLI is also asked to list its findings in a fixed shape, one per file and line.
               </>
             }
           />

@@ -11,6 +11,8 @@ import {
   CLI_REGISTRY,
   configuredRunCommands,
   DIFFRAY_TOOL_ID,
+  type ForgeWords,
+  forgeWords,
   notificationHookChannel,
   runCommandSummary,
   versionOnChannel,
@@ -30,6 +32,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { toast } from 'sonner';
 import { CliLogo, cliOptionIcon } from '@/components/cliLogos';
 import { MonacoEditor } from '@/components/editor/MonacoEditor';
+import { forgeOf } from '@/components/forge/ForgeProvider';
 import { GrammarTextarea } from '@/components/grammar/GrammarTextarea';
 import { MonitoringView } from '@/components/health/MonitoringView';
 import { useProjectHealthBadge } from '@/components/health/useProjectHealthBadge';
@@ -2249,6 +2252,16 @@ function GitTab({
     }
   }
 
+  // The same read the pipelines card below makes, so asking which host this is costs nothing.
+  const pipelineQuery = useQuery({
+    queryKey: queryKeys.pipelineStatus(projectId),
+    queryFn: () => window.runova.pipelines.status(projectId),
+    enabled: statusQuery.data?.hasRemote === true,
+    meta: { silentLoading: true },
+  });
+  const forge = forgeOf(pipelineQuery.data);
+  const forgeNames = forgeWords(forge?.kind ?? 'github');
+
   if (statusQuery.isLoading) {
     return <GitTabSkeleton />;
   }
@@ -2439,7 +2452,7 @@ function GitTab({
             />
           ) : (
             <Button onClick={() => setSetupOpen(true)}>
-              <CloudUpload className="h-3.5 w-3.5" /> Connect to GitHub
+              <CloudUpload className="h-3.5 w-3.5" /> Publish
             </Button>
           )}
         </div>
@@ -2496,7 +2509,8 @@ function GitTab({
             <div className="min-w-0">
               <p className="text-sm font-medium">Branches</p>
               <p className="text-xs text-muted-foreground">
-                Create one from the current HEAD, or change the default used for pull requests.
+                Create one from the current HEAD, or change the default used for{' '}
+                {forgeNames.changes}.
               </p>
             </div>
           </div>
@@ -2550,7 +2564,7 @@ function GitTab({
             <Label>Default branch</Label>
             <p className="text-xs text-muted-foreground">
               {status.hasRemote
-                ? 'Must already exist on the remote. GitHub is updated when the GitHub CLI is signed in.'
+                ? 'Must already exist on the remote. GitHub or GitLab is updated too when you are signed in there.'
                 : 'Connect a remote before changing the default branch.'}
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -2802,15 +2816,19 @@ function GitTab({
               <GitPullRequest className="h-4 w-4" />
             </GitIconWell>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Pull request</p>
+              <p className="text-sm font-medium">{forgeNames.changeTitle}</p>
               <p className="text-xs text-muted-foreground">
-                Pushes this branch and opens a pull request with the GitHub CLI, or the compare page
-                in your browser if it isn't installed.
+                Pushes this branch and opens a {forgeNames.change}
+                {forge?.kind === 'gitlab'
+                  ? ', or the page for one in your browser if the server is not connected.'
+                  : " with the GitHub CLI, or the compare page in your browser if it isn't installed."}
               </p>
             </div>
           </div>
           <SimpleTooltip
-            label={!status.hasRemote ? 'Connect a remote before opening a pull request.' : null}
+            label={
+              !status.hasRemote ? `Connect a remote before opening a ${forgeNames.change}.` : null
+            }
             wrapTrigger
           >
             <Button
@@ -2819,7 +2837,7 @@ function GitTab({
               onClick={() => setPrOpen(true)}
               disabled={!status.hasRemote}
             >
-              <GitPullRequest className="h-3.5 w-3.5" /> Create pull request
+              <GitPullRequest className="h-3.5 w-3.5" /> Create {forgeNames.change}
             </Button>
           </SimpleTooltip>
         </div>
@@ -2867,6 +2885,7 @@ function GitTab({
         branch={status.branch}
         defaultBranch={status.defaultBranch}
         branches={status.branches ?? []}
+        words={forgeNames}
         open={prOpen}
         onOpenChange={setPrOpen}
         suggestedTitle={commitMessage.split('\n')[0]}
@@ -4259,6 +4278,7 @@ function CreatePrDialog({
   open,
   onOpenChange,
   suggestedTitle,
+  words,
 }: {
   projectId: string;
   branch: string | null;
@@ -4267,6 +4287,7 @@ function CreatePrDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   suggestedTitle: string;
+  words: ForgeWords;
 }): React.JSX.Element {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -4285,14 +4306,16 @@ function CreatePrDialog({
     onSuccess: (result) => {
       if (result.ok) {
         toast.success(
-          result.usedFallback ? 'Opened compare page in your browser.' : 'Pull request created.',
+          result.usedFallback
+            ? `Opened the ${words.change} page in your browser.`
+            : `${words.changeTitle} created.`,
         );
         if (result.url) void window.runova.shell.openExternal(result.url);
         onOpenChange(false);
         setTitle('');
         setBody('');
       } else {
-        toast.error(result.error ?? 'Failed to create pull request.');
+        toast.error(result.error ?? `Failed to create the ${words.change}.`);
       }
     },
     meta: GIT_OP_META,
@@ -4304,7 +4327,7 @@ function CreatePrDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create pull request</DialogTitle>
+          <DialogTitle>Create {words.change}</DialogTitle>
           <DialogDescription>
             From <span className="font-mono">{branch ?? 'current branch'}</span> into base branch
             below.
@@ -4316,7 +4339,7 @@ function CreatePrDialog({
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="PR title"
+              placeholder={`${words.changeShort} title`}
             />
           </div>
           <div className="space-y-1.5">
@@ -4353,8 +4376,8 @@ function CreatePrDialog({
         <DialogFooter>
           <GitOpButton
             icon={GitPullRequest}
-            label="Create Pull Request"
-            pendingLabel="Pushing & opening PR…"
+            label={`Create ${words.change}`}
+            pendingLabel={`Pushing & opening ${words.changeShort}…`}
             pending={createPrMutation.isPending}
             disabled={!title.trim()}
             onClick={() => createPrMutation.mutate()}

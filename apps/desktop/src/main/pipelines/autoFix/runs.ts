@@ -14,7 +14,12 @@ export function pickWaitedRun(
   branch: string,
   wait: AutoFixRunWait,
 ): { id: number; runNumber: number } | null {
-  const onBranch = runs.filter((run) => run.headBranch === branch);
+  // A GitLab pipeline of a merge request names that (`!12`) instead of the branch, and the commit
+  // it ran for tells it apart well enough.
+  const onBranch = runs.filter(
+    (run) =>
+      run.headBranch === branch || (wait.kind === 'commit' && run.headBranch.startsWith('!')),
+  );
   const match =
     wait.kind === 'commit'
       ? onBranch.find((run) => run.headSha === wait.sha)

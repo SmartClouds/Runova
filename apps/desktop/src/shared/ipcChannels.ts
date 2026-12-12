@@ -1438,6 +1438,8 @@ export const IPC = {
     cancelRun: 'pipelines:cancelRun',
     /** (GithubRunRerunRequest) -> GithubPipelineActionResult: all of a finished run, or its failed jobs. */
     rerunRun: 'pipelines:rerunRun',
+    /** (GitlabPlayJobRequest) -> GithubPipelineActionResult: starts one manual GitLab job. */
+    playJob: 'pipelines:playJob',
     runners: 'pipelines:runners',
     /** (RunnerMachineLink) -> RunnerMachineStatsResult: CPU, memory and disk of a runner's machine. */
     runnerMachineStats: 'pipelines:runnerMachineStats',
@@ -2252,6 +2254,20 @@ export const IPC = {
     /** Stops a suggestText, localReview or requestedReview run by its request id. */
     cancelAi: 'pullRequests:cancelAi',
   },
+  /** GitLab servers the user connected (E137), and the projects on them. Tokens never come back. */
+  gitlab: {
+    /** (GitlabTokenCheckInput) -> GitlabTokenCheck. Nothing is saved. */
+    checkToken: 'gitlab:checkToken',
+    connect: 'gitlab:connect',
+    list: 'gitlab:list',
+    remove: 'gitlab:remove',
+    /** (connectionId) -> GitlabNamespace[]: the user, then the groups they can create projects in. */
+    namespaces: 'gitlab:namespaces',
+    lookupProject: 'gitlab:lookupProject',
+    createProject: 'gitlab:createProject',
+    /** main -> windows, after a connection was added, replaced, removed or unlocked. */
+    onChanged: 'gitlab:onChanged',
+  },
   /** The GitHub view of the source control panel: the repo, its PRs, issues and releases. */
   github: {
     overview: 'github:overview',
@@ -2266,6 +2282,10 @@ export const IPC = {
     reviewPullRequest: 'github:reviewPullRequest',
     /** Posts one review (line comments and a summary) on any repository's pull request. */
     submitReview: 'github:submitReview',
+    /** (projectId) -> GithubNotifications of the project's host: GitHub's, or GitLab's To-Do list. */
+    notifications: 'github:notifications',
+    markNotificationRead: 'github:markNotificationRead',
+    markNotificationsRead: 'github:markNotificationsRead',
   },
   /**
    * The in-app notification inbox. Distinct from the `notifications` group above,

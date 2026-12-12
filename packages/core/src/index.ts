@@ -60,6 +60,8 @@ export * from './devSetup/index.js';
 export * from './env/dotenv.js';
 export * from './errorTracking/index.js';
 export * from './git/commitMessage.js';
+export * from './git/forge.js';
+export * from './git/gitlabCi.js';
 export * from './git/lineHunks.js';
 export * from './git/prReview.js';
 export * from './git/pullRequest.js';

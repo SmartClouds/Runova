@@ -1,4 +1,4 @@
-import type { Project } from '@runova/core';
+import { isGitlabKey, type Project } from '@runova/core';
 import type { GithubActionsRunErrorInput } from '@shared/apiTypes';
 import { buildFixRunPrompt } from '@shared/pipelineFixPrompt';
 import { useRunFailure } from '@/components/pipelines/useRunFailure';
@@ -34,7 +34,7 @@ export function FixRunDialog({
       jobKey={`pipeline-fix:${run.repo}:${run.runId}`}
       source={{
         prompt: failure.data ? buildFixRunPrompt(run, failure.data) : null,
-        loadingLabel: 'Reading the failure from GitHub…',
+        loadingLabel: `Reading the failure from ${isGitlabKey(run.repo) ? 'GitLab' : 'GitHub'}…`,
         error: failure.isError
           ? `Could not read this run's failure: ${failure.error.message}`
           : null,

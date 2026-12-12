@@ -8,6 +8,7 @@ import {
 import type { MergePullRequestResult, PullRequestStatus } from '@shared/apiTypes';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { Check, ChevronDown, GitMerge, Spinner, TriangleAlert } from '@/components/icons';
 import { Notice, SECTION_WELL } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -53,12 +54,12 @@ const METHODS: { id: MergeMethod; label: string; description: string }[] = [
 /** Blockers that GitHub will refuse no matter what; the rest it decides by the repo's rules. */
 const HARD: ReadonlySet<MergeBlocker['kind']> = new Set(['not-open', 'draft', 'conflicts']);
 
-function methodSteps(method: MergeMethod, pr: PullRequestInfo): string {
+function methodSteps(method: MergeMethod, pr: PullRequestInfo, host: string): string {
   if (method === 'squash') {
-    return `Squash the commits of ${pr.head} into one commit on ${pr.base}, on GitHub.`;
+    return `Squash the commits of ${pr.head} into one commit on ${pr.base}, on ${host}.`;
   }
-  if (method === 'rebase') return `Rebase the commits of ${pr.head} onto ${pr.base}, on GitHub.`;
-  return `Merge ${pr.head} into ${pr.base} with a merge commit, on GitHub.`;
+  if (method === 'rebase') return `Rebase the commits of ${pr.head} onto ${pr.base}, on ${host}.`;
+  return `Merge ${pr.head} into ${pr.base} with a merge commit, on ${host}.`;
 }
 
 /** The last card of the flow: pick a method, see what's in the way, merge, and clean up. */
@@ -71,8 +72,13 @@ export function MergeCard({
   pr: PullRequestInfo;
   status: Pick<PullRequestStatus, 'dirty'>;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const actions = usePullRequestActions(project.id);
-  const method = useWorkspaceStore((s) => s.gitPanel.mergeMethods[project.id] ?? 'squash');
+  const preferred = useWorkspaceStore((s) => s.gitPanel.mergeMethods[project.id]);
+  // GitLab says which ways a project allows. The last one picked may not be among them.
+  const allowed = pr.mergeMethods ?? METHODS.map((option) => option.id);
+  const method = preferred && allowed.includes(preferred) ? preferred : (allowed[0] ?? 'squash');
+  const methods = allowed.flatMap((id) => METHODS.filter((option) => option.id === id));
   const setMergeMethod = useWorkspaceStore((s) => s.setMergeMethod);
   const revealPanelSection = useRevealInPanel();
   const recordMerge = useRecentMerges((s) => s.record);
@@ -83,7 +89,7 @@ export function MergeCard({
   const [markingReady, setMarkingReady] = useState(false);
 
   const current = METHODS.find((m) => m.id === method) ?? METHODS[0]!;
-  const blockers = mergeBlockers(pr);
+  const blockers = mergeBlockers(pr, kind);
   const dirtyBlocks = cleanup && status.dirty;
   const hard = blockers.filter((b) => HARD.has(b.kind));
   const soft = blockers.filter((b) => !HARD.has(b.kind));
@@ -110,7 +116,7 @@ export function MergeCard({
           steps: outcome.steps,
         });
       }
-      if (outcome.ok) toast.success(`Merged #${pr.number} into ${pr.base}`);
+      if (outcome.ok) toast.success(`Merged ${words.sigil}${pr.number} into ${pr.base}`);
     } finally {
       setRunning(false);
     }
@@ -211,8 +217,8 @@ export function MergeCard({
             className="mt-px h-4 w-4"
           />
           <span>
-            Delete <span className="font-mono">{pr.head}</span> here and on GitHub, then switch to{' '}
-            <span className="font-mono">{pr.base}</span>
+            Delete <span className="font-mono">{pr.head}</span> here and on {words.name}, then
+            switch to <span className="font-mono">{pr.base}</span>
           </span>
         </label>
 
@@ -243,7 +249,7 @@ export function MergeCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" collisionPadding={8} className="w-[17rem]">
-              {METHODS.map((option) => (
+              {methods.map((option) => (
                 <DropdownMenuItem
                   key={option.id}
                   onSelect={() => setMergeMethod(project.id, option.id)}
@@ -302,16 +308,19 @@ export function MergeCard({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {current.label} #{pr.number}?
+              {current.label} {words.sigil}
+              {pr.number}?
             </DialogTitle>
             <DialogDescription>{pr.title}</DialogDescription>
           </DialogHeader>
           <ul className="list-disc space-y-1 pl-5 text-[13px]">
-            <li>{methodSteps(method, pr)}</li>
+            <li>{methodSteps(method, pr, words.name)}</li>
             {cleanup ? (
               <>
                 <li>Switch to {pr.base} here and pull the merge.</li>
-                <li>Delete {pr.head} here and on GitHub.</li>
+                <li>
+                  Delete {pr.head} here and on {words.name}.
+                </li>
               </>
             ) : null}
           </ul>
@@ -322,7 +331,7 @@ export function MergeCard({
                   <p key={blocker.kind}>{blocker.message}</p>
                 ))}
                 <p className="text-muted-foreground">
-                  GitHub still refuses the merge if the repository requires these.
+                  {words.name} still refuses the merge if the {words.repository} requires these.
                 </p>
               </div>
             </Notice>

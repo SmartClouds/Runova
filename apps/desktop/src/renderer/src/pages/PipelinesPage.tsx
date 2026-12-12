@@ -1,4 +1,11 @@
-import { type AppNotification, isPipelineNotification, type Project } from '@runova/core';
+import {
+  type AppNotification,
+  isGitlabKey,
+  isPipelineNotification,
+  type Project,
+  repoKeyKind,
+  repoKeyLabel,
+} from '@runova/core';
 import type {
   DurationEstimate,
   GithubActionsActivity,
@@ -10,6 +17,9 @@ import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { openConnectGitlab } from '@/components/forge/gitlabDialogsStore';
+import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
 import {
   Ban,
   Check,
@@ -19,7 +29,6 @@ import {
   ExternalLink,
   FolderKanban,
   GitBranch,
-  Github,
   Play,
   RefreshCw,
   Search,
@@ -27,7 +36,7 @@ import {
   TriangleAlert,
   X,
 } from '@/components/icons';
-import { Chip, type ChipTone, SECTION_HEADING } from '@/components/pageKit';
+import { Chip, type ChipTone, Notice, SECTION_HEADING } from '@/components/pageKit';
 import { AddRunnerDialog } from '@/components/pipelines/AddRunnerDialog';
 import { AutoFixControl } from '@/components/pipelines/autoFix/AutoFixControl';
 import { isAutoFixActive } from '@/components/pipelines/autoFix/autoFixView';
@@ -182,11 +191,15 @@ function SetupHint({
   onRetry: () => void;
   retrying: boolean;
 }): React.JSX.Element {
+  const onGitlab = (useGitlabConnections().data ?? []).length > 0;
+  const noGithub = activity?.cliAvailable === false || activity?.authenticated === false;
   let body: React.ReactNode = 'No workflow runs yet.';
   // A network hiccup (TLS handshake, DNS, rate limit) is the one failure the user
   // can fix by simply asking again, so only that case gets a retry button.
   let failed = false;
-  if (activity?.cliAvailable === false) {
+  if (noGithub && onGitlab) {
+    body = 'Add a GitLab remote on a project and its runs show up here.';
+  } else if (activity?.cliAvailable === false) {
     body = (
       <>
         Install the{' '}
@@ -226,18 +239,23 @@ function SetupHint({
     );
     failed = true;
   } else if ((activity?.repoCount ?? 0) === 0) {
-    body = 'Add a GitHub remote on a project and its Actions runs show up here.';
+    body = 'Add a GitHub or GitLab remote on a project and its runs show up here.';
   }
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-14 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/12 text-primary shadow-[0_0_40px_-12px_hsl(var(--primary)/0.7)]">
-        <Github className="h-6 w-6" />
+        <Play className="h-6 w-6" />
       </div>
       <div className="max-w-sm space-y-1.5">
-        <p className="text-base font-semibold tracking-tight">GitHub Actions</p>
+        <p className="text-base font-semibold tracking-tight">Pipelines</p>
         <p className="text-sm text-muted-foreground">{body}</p>
       </div>
+      {noGithub && !onGitlab ? (
+        <Button variant="soft" onClick={() => openConnectGitlab()}>
+          <ForgeIcon kind="gitlab" /> Connect GitLab
+        </Button>
+      ) : null}
       {failed ? (
         <Button disabled={retrying} onClick={onRetry}>
           <RefreshCw className={cn('h-3.5 w-3.5', retrying && 'animate-spin')} />
@@ -317,7 +335,14 @@ function RunRow({
               {unread ? <Chip tone="destructive">New</Chip> : null}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-              <span className="truncate font-mono">{item.repo}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <ForgeIcon
+                  kind={repoKeyKind(item.repo)}
+                  label
+                  className="h-2.5 w-2.5 shrink-0 opacity-80"
+                />
+                <span className="truncate font-mono">{repoKeyLabel(item.repo)}</span>
+              </span>
               <span aria-hidden>·</span>
               <span className="truncate">{item.workflowName}</span>
               {item.headBranch ? (
@@ -510,7 +535,7 @@ export default function PipelinesPage(): React.JSX.Element {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const openSession = useTerminalStore((s) => s.openSession);
-  usePageHeader('Pipelines', 'Every GitHub Actions run across your projects.');
+  usePageHeader('Pipelines', 'Every GitHub Actions and GitLab run across your projects.');
   const autoFixing = useAutoFixSessions().sessions.filter(isAutoFixActive).length;
 
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -607,7 +632,7 @@ export default function PipelinesPage(): React.JSX.Element {
   const lastGood = useLastGoodData({
     storageKey: 'github-actions-activity',
     query: activityQuery,
-    failureOf: (result) => (result.ok ? null : result.error || 'GitHub did not return any runs.'),
+    failureOf: (result) => (result.ok ? null : result.error || 'The runs could not be read.'),
     title: 'Could not refresh runs',
   });
 
@@ -739,6 +764,15 @@ export default function PipelinesPage(): React.JSX.Element {
   const loading = activityQuery.isPending && activity === undefined;
   const connected = activity?.ok === true && activity.cliAvailable && activity.authenticated;
   const ready = connected && runs.length > 0;
+  const githubRuns = useMemo(() => runs.filter((run) => !isGitlabKey(run.repo)), [runs]);
+  const gitlabRuns = githubRuns.length < runs.length;
+  const mixedHosts = gitlabRuns && githubRuns.length > 0;
+  const problems = activity?.problems ?? [];
+  // Runners and billing come from GitHub, so they need runs there, or nothing else to go by.
+  const onGithub =
+    connected &&
+    (!gitlabRuns || mixedHosts) &&
+    !problems.some((problem) => problem.host === 'GitHub');
   const filtersDirty = filter !== 'all' || repo !== '' || search.trim() !== '';
   const repoCount = activity?.repoCount ?? 0;
 
@@ -824,7 +858,7 @@ export default function PipelinesPage(): React.JSX.Element {
         </Chip>
       ) : null}
       <div className="ml-auto flex items-center gap-1">
-        {connected ? (
+        {onGithub ? (
           <SimpleTooltip
             label="Have the AI install a self-hosted runner on this computer or a saved server"
             className="max-w-xs"
@@ -930,10 +964,19 @@ export default function PipelinesPage(): React.JSX.Element {
     // The page already sits in the content island, so its areas are glass cards on it with a
     // small gap between them, the way the API Client lays out its sidebar and request area.
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2">
-      {connected ? <GithubSpendPanel onGrantAccess={handleGrantBillingAccess} /> : null}
-      {connected ? (
+      {problems.length > 0 ? (
+        <Notice tone="warning" size="sm" aria-label="Hosts that could not be read">
+          {problems.map((problem) => (
+            <p key={problem.host}>
+              <span className="font-medium">{problem.host}:</span> {problem.message}
+            </p>
+          ))}
+        </Notice>
+      ) : null}
+      {onGithub ? <GithubSpendPanel onGrantAccess={handleGrantBillingAccess} /> : null}
+      {onGithub ? (
         <RunnersPanel
-          runs={runs}
+          runs={githubRuns}
           refreshCount={runnersRefresh}
           onFocusRun={focusRun}
           onGrantAccess={handleGrantAccess}
@@ -944,7 +987,7 @@ export default function PipelinesPage(): React.JSX.Element {
         open={addRunnerOpen}
         onOpenChange={setAddRunnerOpen}
         // The repo being looked at, or the one with the newest run.
-        preferredRepo={repo || runs[0]?.repo}
+        preferredRepo={repo && !isGitlabKey(repo) ? repo : githubRuns[0]?.repo}
       />
       {details && detailsItem ? (
         <RunDetailsDialog
@@ -1053,7 +1096,7 @@ export default function PipelinesPage(): React.JSX.Element {
                           layoutId="pipelines-repo-active"
                           pillTransition={pillTransition}
                           leading={
-                            <Github className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <FolderKanban className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           }
                           onClick={() => setRepo('')}
                         />
@@ -1061,19 +1104,27 @@ export default function PipelinesPage(): React.JSX.Element {
                           <FilterRow
                             key={entry.name}
                             active={repo === entry.name}
-                            label={entry.name}
+                            label={repoKeyLabel(entry.name)}
                             count={entry.count}
                             mono
                             layoutId="pipelines-repo-active"
                             pillTransition={pillTransition}
                             leading={
-                              <span
-                                aria-hidden
-                                className={cn(
-                                  'h-1.5 w-1.5 shrink-0 rounded-full',
-                                  entry.failed > 0 ? 'bg-destructive' : 'bg-success',
-                                )}
-                              />
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                <span
+                                  aria-hidden
+                                  className={cn(
+                                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                                    entry.failed > 0 ? 'bg-destructive' : 'bg-success',
+                                  )}
+                                />
+                                {mixedHosts ? (
+                                  <ForgeIcon
+                                    kind={repoKeyKind(entry.name)}
+                                    className="h-3 w-3 opacity-80"
+                                  />
+                                ) : null}
+                              </span>
                             }
                             onClick={() => setRepo(entry.name)}
                           />

@@ -99,6 +99,7 @@ import { CliLaunchDefaultsSettings } from '@/components/settings/CliLaunchDefaul
 import { CliOrderSettings } from '@/components/settings/CliOrderSettings';
 import { CommitMessageSettingsForm } from '@/components/settings/CommitMessageSettingsCard';
 import { DependencyAlertSettings } from '@/components/settings/DependencyAlertSettings';
+import { GitAccountsSettings } from '@/components/settings/GitAccountsSettings';
 import { HelpSearchSettings } from '@/components/settings/HelpSearchSettings';
 import { NewsSettings } from '@/components/settings/NewsSettings';
 import { ProxySettings } from '@/components/settings/ProxySettings';
@@ -437,6 +438,12 @@ const SECTIONS = {
     title: 'Studio',
     keywords:
       'studio video videos library folder storage location cache render resume gpu encode voice narration elevenlabs azure speech key region pictures picture screenshots screenshot gpt image openai gemini image generation prompts',
+  },
+  gitAccounts: {
+    tab: 'agents',
+    title: 'Git accounts',
+    keywords:
+      'github gitlab git account sign in login token self hosted self-hosted server gh connect merge request source control',
   },
   reviewCommands: {
     tab: 'agents',
@@ -2339,11 +2346,21 @@ export default function SettingsPage(): React.JSX.Element {
                   </SettingsCard>
                 )}
 
+                {show('gitAccounts') && (
+                  <SettingsCard
+                    icon={GitBranch}
+                    title="Git accounts"
+                    description="Where Runova publishes projects, reviews changes and reads pipelines: GitHub, GitLab.com and your own GitLab servers."
+                  >
+                    <GitAccountsSettings />
+                  </SettingsCard>
+                )}
+
                 {show('reviewCommands') && (
                   <SettingsCard
                     icon={GitPullRequest}
                     title="Review commands"
-                    description="The comments offered in the workspace Pull request tab to ask a review bot to look at the pull request."
+                    description="The comments offered in the workspace Pull request tab to ask a review bot to look at a pull or merge request."
                   >
                     <ReviewCommandsSettings />
                   </SettingsCard>
@@ -2765,7 +2782,7 @@ export default function SettingsPage(): React.JSX.Element {
                     <SettingsRow
                       icon={Bell}
                       title="Show failed pipelines in notifications"
-                      description="When a GitHub Actions run fails, flash a message in the corner, keep it in Recent messages and mark Pipelines as unread."
+                      description="When a GitHub Actions or GitLab run fails, flash a message in the corner, keep it in Recent messages and mark Pipelines as unread."
                       control={
                         <Switch
                           checked={

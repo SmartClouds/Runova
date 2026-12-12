@@ -1,20 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { AppNotification, AppSettings, Project } from '@runova/core';
+import { repoKey as forgeKey, type RemoteHome } from '@runova/core';
 import type { GithubWorkflowRunInfo } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
 import type { PetPipelineMessage, PetPipelineRunRef } from '../../shared/pet';
+import { whereIs } from '../forge/resolve';
 import { broadcastToWindows } from '../ipc/send';
 import { forwardNotification } from '../notifications/forward';
 import { petDisplayName } from '../pet/names';
 import { petManager } from '../pet/petWindow';
 import { type PipelineWatchState, store } from '../store';
 import { autoFixClaims } from './autoFix/claims';
-import {
-  fetchProjectPipelineStatus,
-  githubRepoForFolder,
-  listRepoRunsByWorkflow,
-  listRepoWorkflows,
-} from './githubActions';
+import { fetchProjectPipelineStatus, readGitlabWatch } from './forgePipelines';
+import { listRepoRunsByWorkflow, listRepoWorkflows } from './githubActions';
 
 const TICK_MS = 45_000;
 const MAX_NOTIFICATIONS = 200;
@@ -132,7 +130,6 @@ function processWatchedWorkflow(
   project: Project,
   workflowId: number,
   workflowName: string,
-  owner: string,
   repo: string,
   runs: GithubWorkflowRunInfo[],
   watch: PipelineWatchState,
@@ -174,7 +171,7 @@ function processWatchedWorkflow(
           if (autoFixing) continue;
           // The ref rides along so clicking the bubble opens this run on the
           // Pipelines page instead of just raising the window.
-          maybeSpeak(settings, 'fail', project, name, { runId: run.id, repo: `${owner}/${repo}` });
+          maybeSpeak(settings, 'fail', project, name, { runId: run.id, repo });
         } else if (run.conclusion === 'success') {
           await appendRunNotification({ project, workflowName: name, run, passed: true });
           maybeSpeak(settings, 'pass', project, name);
@@ -184,17 +181,42 @@ function processWatchedWorkflow(
   };
 }
 
-/** The workflows of a project that still report, i.e. everything the user has not switched off. */
-async function watchedWorkflows(
-  project: Project,
-  owner: string,
-  repo: string,
-): Promise<{ workflowId: number; name: string }[]> {
-  const muted = new Set((project.githubActionsMuted ?? []).map((item) => item.workflowId));
-  const workflows = await listRepoWorkflows(owner, repo);
-  return workflows
-    .filter((workflow) => !muted.has(workflow.id))
-    .map((workflow) => ({ workflowId: workflow.id, name: workflow.name }));
+type RunsByWorkflow = Map<number, GithubWorkflowRunInfo[]>;
+
+/** What a tick has read already. Two projects can share a repo, which then is read once. */
+class TickReads {
+  private readonly gitlab = new Map<string, ReturnType<typeof readGitlabWatch>>();
+  private readonly github = new Map<string, RunsByWorkflow>();
+
+  async read(
+    home: Extract<RemoteHome, { kind: 'github' | 'gitlab' }>,
+    key: string,
+    watched: (workflowId: number) => boolean,
+  ): Promise<{ workflows: { workflowId: number; name: string }[]; runs: RunsByWorkflow }> {
+    const named = (list: { id: number; name: string }[]) =>
+      list
+        .filter((workflow) => watched(workflow.id))
+        .map((workflow) => ({ workflowId: workflow.id, name: workflow.name }));
+    if (home.kind === 'gitlab') {
+      let reading = this.gitlab.get(key);
+      if (!reading) {
+        reading = readGitlabWatch(home.repo);
+        this.gitlab.set(key, reading);
+      }
+      const { workflows, runs } = await reading;
+      return { workflows: named(workflows), runs };
+    }
+    const { owner, repo } = home.repo;
+    const workflows = named(await listRepoWorkflows(owner, repo));
+    if (workflows.length === 0) return { workflows, runs: new Map() };
+    // One call covers the whole repo, however many workflows it has.
+    let runs = this.github.get(key);
+    if (!runs) {
+      runs = await listRepoRunsByWorkflow(owner, repo);
+      this.github.set(key, runs);
+    }
+    return { workflows, runs };
+  }
 }
 
 /**
@@ -235,38 +257,36 @@ async function tickOnce(): Promise<void> {
   const projects = await store.getProjects();
   const watch = await store.getPipelineWatch();
   const announcements: (() => Promise<void>)[] = [];
-  // Two projects can sit in the same repo, and a repo only needs reading once a tick.
-  const runsByRepo = new Map<string, Map<number, GithubWorkflowRunInfo[]>>();
+  const reads = new TickReads();
   let dirty = false;
   for (const project of projects) {
     if (project.archived) continue;
-    const github = await githubRepoForFolder(project.folderPath);
-    if (!github) continue;
+    const home = await whereIs(project.folderPath);
+    if (home.kind !== 'github' && !(home.kind === 'gitlab' && home.connected)) continue;
+    const repo = forgeKey(home.repo);
+    // The workflows that still report, i.e. everything the user has not switched off.
+    const muted = new Set((project.githubActionsMuted ?? []).map((item) => item.workflowId));
     try {
-      const watched = await watchedWorkflows(project, github.owner, github.repo);
-      if (watched.length === 0) continue;
-      // One call covers the whole repo, however many workflows it has.
-      const repoKey = `${github.owner}/${github.repo}`.toLowerCase();
-      let runsByWorkflow = runsByRepo.get(repoKey);
-      if (!runsByWorkflow) {
-        runsByWorkflow = await listRepoRunsByWorkflow(github.owner, github.repo);
-        runsByRepo.set(repoKey, runsByWorkflow);
-      }
-      for (const workflow of watched) {
+      const { workflows, runs } = await reads.read(
+        home,
+        repo.toLowerCase(),
+        (id) => !muted.has(id),
+      );
+      for (const workflow of workflows) {
         const result = processWatchedWorkflow(
           project,
           workflow.workflowId,
           workflow.name,
-          github.owner,
-          github.repo,
-          runsByWorkflow.get(workflow.workflowId) ?? [],
+          repo,
+          runs.get(workflow.workflowId) ?? [],
           watch,
         );
         if (result.changed) dirty = true;
         if (result.announce) announcements.push(result.announce);
       }
     } catch {
-      // Offline, rate limited, or the repo is gone. The next tick retries.
+      // Offline, rate limited, a locked or expired token, or the repo is gone. The next tick
+      // retries.
     }
   }
   // Saving before announcing means a crash here costs a notification rather than

@@ -1,4 +1,4 @@
-import { summarizeChecks } from '@runova/core';
+import { forgeWords, summarizeChecks } from '@runova/core';
 import type {
   MergePullRequestIpcInput,
   MergePullRequestResult,
@@ -10,6 +10,7 @@ import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { create } from 'zustand';
+import { forgeOf } from '@/components/forge/ForgeProvider';
 import { queryKeys } from '@/lib/queryKeys';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
@@ -47,7 +48,7 @@ const SLOW_POLL_MS = 60_000;
  * closely; nothing is polled when there is no PR GitHub could still change.
  */
 export function pullRequestRefetchInterval(status: PullRequestStatus | undefined): number | false {
-  if (!status?.cliAvailable || !status.authenticated || !status.github) return false;
+  if (!status?.cliAvailable || !status.authenticated || !forgeOf(status)) return false;
   if (!status.branch || status.onDefaultBranch) return false;
   if (!status.pr) return SLOW_POLL_MS;
   if (status.pr.state !== 'OPEN') return false;
@@ -84,6 +85,7 @@ export function pullRequestProgress(
   if (!before || !after || before.number !== after.number) return [];
   if (before.state !== 'OPEN' || after.state !== 'OPEN') return [];
   const notes: PullRequestProgress[] = [];
+  const sigil = forgeWords(forgeOf(next)?.kind ?? 'github').sigil;
 
   const was = summarizeChecks(before.checks);
   const now = summarizeChecks(after.checks);
@@ -92,12 +94,12 @@ export function pullRequestProgress(
       now.failed > 0
         ? {
             tone: 'error',
-            title: `Checks failed on #${after.number}`,
+            title: `Checks failed on ${sigil}${after.number}`,
             description: `${now.failed} of ${now.total} ${now.total === 1 ? 'check' : 'checks'} failed.`,
           }
         : {
             tone: 'success',
-            title: `Checks passed on #${after.number}`,
+            title: `Checks passed on ${sigil}${after.number}`,
             description: `All ${now.total} ${now.total === 1 ? 'check' : 'checks'} passed.`,
           },
     );
@@ -105,9 +107,9 @@ export function pullRequestProgress(
 
   if (after.reviewDecision !== before.reviewDecision) {
     if (after.reviewDecision === 'APPROVED') {
-      notes.push({ tone: 'success', title: `#${after.number} was approved` });
+      notes.push({ tone: 'success', title: `${sigil}${after.number} was approved` });
     } else if (after.reviewDecision === 'CHANGES_REQUESTED') {
-      notes.push({ tone: 'warning', title: `Changes requested on #${after.number}` });
+      notes.push({ tone: 'warning', title: `Changes requested on ${sigil}${after.number}` });
     }
   }
 
@@ -117,7 +119,7 @@ export function pullRequestProgress(
     const added = openAfter - openBefore;
     notes.push({
       tone: 'info',
-      title: `${added} new review ${added === 1 ? 'comment' : 'comments'} on #${after.number}`,
+      title: `${added} new review ${added === 1 ? 'comment' : 'comments'} on ${sigil}${after.number}`,
     });
   }
   return notes;
@@ -139,13 +141,15 @@ export function announcePublishedBranch(
 ): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.pullRequest(projectId) });
   const status = queryClient.getQueryData<PullRequestStatus>(queryKeys.pullRequest(projectId));
-  const canOpenPr = status?.github && status.authenticated && !status.onDefaultBranch && !status.pr;
+  const forge = forgeOf(status);
+  const words = forgeWords(forge?.kind ?? 'github');
+  const canOpenPr = forge && status?.authenticated && !status.onDefaultBranch && !status.pr;
   toast.success(title, {
     description: canOpenPr
-      ? `${branch ?? 'The branch'} is on GitHub. Open a pull request to get it reviewed.`
+      ? `${branch ?? 'The branch'} is on ${words.name}. Open a ${words.change} to get it reviewed.`
       : undefined,
     action: canOpenPr
-      ? { label: 'Create pull request', onClick: openPullRequestSection }
+      ? { label: `Create ${words.change}`, onClick: openPullRequestSection }
       : undefined,
   });
 }
@@ -242,7 +246,7 @@ export function usePullRequestActions(projectId: string): PullRequestActions {
       void queryClient.invalidateQueries({ queryKey: queryKeys.pullRequest(projectId) });
     };
     const settle = (result: PrActionResult): boolean => {
-      if (!result.ok) toast.error(result.error ?? 'GitHub did not accept that.');
+      if (!result.ok) toast.error(result.error ?? 'That was not accepted.');
       refresh();
       return result.ok;
     };

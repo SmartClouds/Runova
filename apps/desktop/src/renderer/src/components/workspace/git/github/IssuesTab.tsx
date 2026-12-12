@@ -2,6 +2,7 @@ import type { Project } from '@runova/core';
 import type { GithubIssueListItem, GithubIssueListState } from '@shared/apiTypes';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   CircleCheck,
   CircleDot,
@@ -41,6 +42,7 @@ function NewIssueForm({
   actions: IssueActions;
   onDone: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const titleId = useId();
   const bodyId = useId();
   const [title, setTitle] = useState('');
@@ -57,7 +59,7 @@ function NewIssueForm({
       {
         onSuccess: (result) => {
           if (!result.ok) {
-            setError(result.error ?? 'GitHub did not file the issue.');
+            setError(result.error ?? `${words.name} did not file the issue.`);
             return;
           }
           toast.success(`Issue #${result.number} filed.`, {
@@ -149,6 +151,7 @@ function IssueRow({
   issue: GithubIssueListItem;
   actions: IssueActions;
 }): React.JSX.Element {
+  const { words } = useForge();
   const open = issue.state === 'OPEN';
   const [busy, setBusy] = useState(false);
 
@@ -167,7 +170,7 @@ function IssueRow({
         number: issue.number,
         state: open ? 'closed' : 'open',
       });
-      if (!result.ok) toast.error(result.error ?? 'GitHub did not change the issue.');
+      if (!result.ok) toast.error(result.error ?? `${words.name} did not change the issue.`);
       else toast.success(`Issue #${issue.number} ${open ? 'closed' : 'reopened'}.`);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : String(cause));
@@ -240,11 +243,11 @@ function IssueRow({
             )}
           </Button>
         </SimpleTooltip>
-        <SimpleTooltip label="Open on GitHub">
+        <SimpleTooltip label={`Open on ${words.name}`}>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Open #${issue.number} on GitHub`}
+            aria-label={`Open #${issue.number} on ${words.name}`}
             onClick={() => void window.runova.shell.openExternal(issue.url)}
           >
             <ExternalLink />

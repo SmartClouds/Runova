@@ -1,26 +1,34 @@
 import type { ProviderUsage } from '@runova/core';
 import { z } from 'zod';
+import type { ProjectPipelineStatus } from '../../../shared/apiTypes';
 import {
   cancelWorkflowRun,
   dispatchWorkflow,
   fetchProjectPipelineStatus,
   fetchRunFailureText,
-} from '../../pipelines/githubActions';
+} from '../../pipelines/forgePipelines';
 import { store } from '../../store';
 import { getAllUsage } from '../../usage';
 import { defineTool } from '../registry';
 import { projectIdArg, projectOf } from './shared';
 
 /**
- * Pipeline and usage tools: a project's GitHub Actions as the Pipelines page shows them, why a
+ * Pipeline and usage tools: a project's pipelines as the Pipelines page shows them, why a
  * run failed, starting or cancelling a run, and the AI usage the Usage page shows. Starting or
- * cancelling a run acts on GitHub, so those are sensitive.
+ * cancelling a run acts on GitHub or GitLab, so those are sensitive.
  */
 
 async function repoOf(context: Parameters<typeof projectOf>[0]): Promise<string> {
   const status = await fetchProjectPipelineStatus(await projectOf(context));
-  if (!status.github) throw new Error(status.error ?? 'This project has no GitHub repository.');
-  return `${status.github.owner}/${status.github.repo}`;
+  const repo = repoKeyOf(status);
+  if (!repo) throw new Error(status.error ?? 'This project is not on GitHub or GitLab.');
+  return repo;
+}
+
+/** The repository as the pipeline calls take it, on whichever host it is. */
+function repoKeyOf(status: ProjectPipelineStatus): string | null {
+  if (status.forge) return status.forge.key;
+  return status.github ? `${status.github.owner}/${status.github.repo}` : null;
 }
 
 /** The totals and limits, without the chart series and per-project tables the page draws. */
@@ -35,7 +43,7 @@ export const pipelineTools = [
     area: 'pipelines',
     title: 'Pipeline status',
     description:
-      "The project's GitHub Actions workflows with the latest run of each: status, conclusion, branch and link.",
+      "The project's GitHub Actions workflows or GitLab pipeline with the latest run of each: status, conclusion, branch and link.",
     risk: 'read',
     needsProject: true,
     input: z.object({ projectId: projectIdArg }),
@@ -43,10 +51,16 @@ export const pipelineTools = [
     async run(_args, context) {
       const status = await fetchProjectPipelineStatus(await projectOf(context));
       if (!status.cliAvailable) throw new Error('The GitHub CLI (gh) is not installed.');
-      if (!status.authenticated) throw new Error('The GitHub CLI is not signed in.');
+      if (!status.authenticated) {
+        throw new Error(
+          status.forge
+            ? (status.error ?? 'The GitLab server is not connected.')
+            : 'The GitHub CLI is not signed in.',
+        );
+      }
       return {
         data: {
-          repo: status.github ? `${status.github.owner}/${status.github.repo}` : null,
+          repo: repoKeyOf(status),
           workflows: status.workflows.map((workflow) => {
             const run = status.runsByWorkflowId[workflow.id];
             return {

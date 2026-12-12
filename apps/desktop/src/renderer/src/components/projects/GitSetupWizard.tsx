@@ -1,7 +1,14 @@
-import type { GithubOwner, GithubRepoInfo, GithubRepoLookup } from '@shared/apiTypes';
+import { type ForgeKind, forgeWords, gitlabProblemWithPath, serverHost } from '@runova/core';
+import type { GithubAccount, GithubRepoInfo, GithubRepoLookup } from '@shared/apiTypes';
+import type { GitlabConnectionSummary, GitlabVisibility } from '@shared/gitlabTypes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { openConnectGitlab, openGitlabUnlock } from '@/components/forge/gitlabDialogsStore';
+import { type HostCard, HostCards } from '@/components/forge/HostCards';
+import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
+import { useGhSetupActions } from '@/components/github/notifications';
 import {
   Check,
   CircleCheck,
@@ -9,12 +16,14 @@ import {
   ExternalLink,
   GitBranch,
   Globe,
+  Lock,
   Plus,
   RefreshCw,
   Search,
   Spinner,
-  TriangleAlert,
+  Users,
 } from '@/components/icons';
+import { Notice } from '@/components/pageKit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,9 +39,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { OverflowScroll } from '@/components/ui/overflow-scroll';
+import { Skeleton } from '@/components/ui/skeleton';
 import { queryKeys } from '@/lib/queryKeys';
-
-const GH_INSTALL_URL = 'https://cli.github.com/';
 
 /**
  * Each step of the wizard shows its own spinner in the button that is running, so these
@@ -40,13 +48,88 @@ const GH_INSTALL_URL = 'https://cli.github.com/';
  */
 const GIT_SETUP_META = { silentLoading: true } as const;
 
-/** GitHub itself swaps anything outside this set for a dash, so do the same up front. */
+/** Both hosts swap anything outside this set for a dash, so do the same up front. */
 function suggestRepoName(folderPath: string): string {
   const base = folderPath.split(/[\\/]/).filter(Boolean).pop() ?? '';
   return base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-type Step = 'init' | 'github' | 'done';
+type Step = 'init' | 'publish' | 'done';
+
+/** The card for GitHub. Every other choice is the id of a GitLab connection. */
+const GITHUB = 'github';
+
+interface Place {
+  value: string;
+  label: string;
+  /** The most open a project there may be. */
+  visibility: GitlabVisibility;
+}
+
+const VISIBILITIES: {
+  value: GitlabVisibility;
+  title: string;
+  icon: React.ReactNode;
+  detail: Record<ForgeKind, string>;
+}[] = [
+  {
+    value: 'private',
+    title: 'Private',
+    icon: <Lock />,
+    detail: { github: 'You and people you add', gitlab: 'Members only' },
+  },
+  {
+    value: 'internal',
+    title: 'Internal',
+    icon: <Users />,
+    detail: { github: '', gitlab: 'Anyone signed in there' },
+  },
+  {
+    value: 'public',
+    title: 'Public',
+    icon: <Globe />,
+    detail: { github: 'Everyone', gitlab: 'Everyone' },
+  },
+];
+
+/** The ways a project can be seen, no more open than where it is created. */
+function visibilitiesFor(kind: ForgeKind, place: Place | undefined): typeof VISIBILITIES {
+  const order = VISIBILITIES.map((one) => one.value);
+  const most = order.indexOf(place?.visibility ?? 'public');
+  return VISIBILITIES.filter(
+    (one, index) => index <= most && (kind === 'gitlab' || one.value !== 'internal'),
+  );
+}
+
+function hostCards(
+  account: GithubAccount | undefined,
+  connections: readonly GitlabConnectionSummary[],
+): HostCard[] {
+  return [
+    {
+      value: GITHUB,
+      icon: <ForgeIcon kind="github" />,
+      title: 'GitHub',
+      detail: !account
+        ? 'Checking the sign-in…'
+        : account.authenticated
+          ? `Signed in as @${account.login}`
+          : account.cliAvailable
+            ? 'Not signed in'
+            : 'Needs the GitHub CLI',
+    },
+    ...connections.map((one) => ({
+      value: one.id,
+      icon: <ForgeIcon kind="gitlab" />,
+      title: serverHost(one.baseUrl) === 'gitlab.com' ? 'GitLab.com' : serverHost(one.baseUrl),
+      detail: one.locked
+        ? 'Locked with your passkey'
+        : one.problem
+          ? 'Needs a new token'
+          : `Signed in as @${one.username}`,
+    })),
+  ];
+}
 
 export function GitSetupWizard({
   projectId,
@@ -58,7 +141,7 @@ export function GitSetupWizard({
 }: {
   projectId: string;
   folderPath: string;
-  /** True when the folder already has a repository, so the wizard skips straight to GitHub. */
+  /** True when the folder already has a repository, so the wizard skips straight to publishing. */
   isRepo: boolean;
   /** Branch of an existing repo, used to name what was pushed on the last step. */
   currentBranch: string | null;
@@ -66,57 +149,108 @@ export function GitSetupWizard({
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
+  const ghSetup = useGhSetupActions();
 
-  const [step, setStep] = useState<Step>(isRepo ? 'github' : 'init');
+  const [step, setStep] = useState<Step>(isRepo ? 'publish' : 'init');
   const [branch, setBranch] = useState('master');
   const [initialCommit, setInitialCommit] = useState(true);
   const [commitMessage, setCommitMessage] = useState('Initial commit');
 
+  /** Null until the user picks one, so the best default can wait for both lists to load. */
+  const [picked, setPicked] = useState<string | null>(null);
   const [owner, setOwner] = useState('');
   const [repoName, setRepoName] = useState('');
-  const [isPrivate, setIsPrivate] = useState(true);
+  const [visibility, setVisibility] = useState<GitlabVisibility>('private');
   const [description, setDescription] = useState('');
   const [useSsh, setUseSsh] = useState(false);
   const [lookup, setLookup] = useState<GithubRepoLookup | null>(null);
   const [manualUrl, setManualUrl] = useState('');
   const [manualMode, setManualMode] = useState(false);
-  const [finishedRepoUrl, setFinishedRepoUrl] = useState<string | null>(null);
+  const [finished, setFinished] = useState<{ url: string | null; kind: ForgeKind } | null>(null);
   /** Kept so the last step can name the branch even after the status query refreshes. */
   const pushedBranch = useRef<string | null>(null);
 
+  const publishing = open && step === 'publish' && !manualMode;
   const accountQuery = useQuery({
     queryKey: queryKeys.githubAccount,
     queryFn: () => window.runova.git.githubAccount(),
-    enabled: open && step === 'github' && !manualMode,
+    enabled: publishing,
     staleTime: 60_000,
   });
+  const connectionsQuery = useGitlabConnections(publishing);
+  const account = accountQuery.data;
+  const connections = connectionsQuery.data ?? [];
+
+  // A server that was connected from here is the one the user is about to publish to.
+  const known = useRef<number | null>(null);
+  const count = connectionsQuery.data?.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change in the count matters
+  useEffect(() => {
+    if (count === undefined) return;
+    if (known.current !== null && count > known.current) choose(connections.at(-1)?.id ?? GITHUB);
+    known.current = count;
+  }, [count]);
+
+  const fallback = account && !account.authenticated ? (connections[0]?.id ?? GITHUB) : GITHUB;
+  const host = picked ?? fallback;
+  const connection = connections.find((one) => one.id === host);
+  const kind: ForgeKind = connection ? 'gitlab' : 'github';
+  const words = forgeWords(kind);
+
+  const namespacesQuery = useQuery({
+    queryKey: queryKeys.gitlabNamespaces(connection?.id ?? ''),
+    queryFn: () => window.runova.gitlab.namespaces(connection?.id ?? ''),
+    enabled: publishing && connection !== undefined && !connection.locked,
+    staleTime: 60_000,
+    meta: GIT_SETUP_META,
+  });
+
+  const places: Place[] = connection
+    ? (namespacesQuery.data ?? []).map((one) => ({
+        value: one.path,
+        label: one.kind === 'user' ? `${one.name} (your own projects)` : one.name,
+        visibility: one.visibility,
+      }))
+    : (account?.owners ?? []).map((one) => ({
+        value: one.login,
+        label: `${one.login} (${one.type === 'organization' ? 'organization' : 'your account'})`,
+        visibility: 'public',
+      }));
+  // The account itself is the sensible default, and it is always first in the list.
+  const place = places.find((one) => one.value === owner) ?? places[0];
+  const visible = visibilitiesFor(kind, place);
+  const shown = visible.some((one) => one.value === visibility) ? visibility : 'private';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset the whole wizard each time it opens, not on every field change
   useEffect(() => {
     if (!open) return;
-    setStep(isRepo ? 'github' : 'init');
+    setStep(isRepo ? 'publish' : 'init');
     setBranch('master');
     setInitialCommit(true);
     setCommitMessage('Initial commit');
+    setPicked(null);
+    setOwner('');
     setRepoName(suggestRepoName(folderPath));
-    setIsPrivate(true);
+    setVisibility('private');
     setDescription('');
     setUseSsh(false);
     setLookup(null);
     setManualUrl('');
     setManualMode(false);
-    setFinishedRepoUrl(null);
+    setFinished(null);
     pushedBranch.current = null;
   }, [open]);
 
-  // The signed-in account is the sensible default owner, and it is always first in the list.
-  useEffect(() => {
-    const owners = accountQuery.data?.owners;
-    if (owners?.length && !owner) setOwner(owners[0].login);
-  }, [accountQuery.data, owner]);
+  function choose(value: string): void {
+    setPicked(value);
+    setOwner('');
+    setLookup(null);
+  }
 
   function refreshGitState(): void {
     void queryClient.invalidateQueries({ queryKey: queryKeys.gitStatus(projectId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.pullRequest(projectId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.pipelineStatus(projectId) });
   }
 
   const initMutation = useMutation({
@@ -129,41 +263,51 @@ export function GitSetupWizard({
       }
       toast.success(result.message);
       pushedBranch.current = branch;
-      setStep('github');
+      setStep('publish');
     },
     meta: GIT_SETUP_META,
   });
 
+  const target = { namespace: place?.value ?? '', name: repoName.trim() };
+
   const lookupMutation = useMutation({
-    mutationFn: () => window.runova.git.lookupGithubRepo(owner, repoName),
+    mutationFn: () =>
+      connection
+        ? window.runova.gitlab.lookupProject({ connectionId: connection.id, ...target })
+        : window.runova.git.lookupGithubRepo(target.namespace, target.name),
     onSuccess: (result) => {
       setLookup(result);
-      if (!result.ok) toast.error(result.error ?? 'Could not reach GitHub.');
+      if (!result.ok) toast.error(result.error ?? `Could not reach ${words.name}.`);
     },
     meta: GIT_SETUP_META,
   });
+
+  async function createRepo(): Promise<GithubRepoInfo> {
+    const created = connection
+      ? await window.runova.gitlab.createProject({
+          connectionId: connection.id,
+          ...target,
+          visibility: shown,
+          description,
+        })
+      : await window.runova.git.createGithubRepo({
+          owner: target.namespace,
+          name: target.name,
+          isPrivate: shown === 'private',
+          description,
+        });
+    if (!created.ok || !created.repo) {
+      throw new Error(
+        created.error ?? `Could not create the ${words.repository} on ${words.name}.`,
+      );
+    }
+    return created.repo;
+  }
 
   const connectMutation = useMutation({
     mutationFn: async (): Promise<{ message: string; repoUrl: string | null }> => {
-      let repo: GithubRepoInfo | null = lookup?.repo ?? null;
-      let url = manualMode ? manualUrl.trim() : '';
-
-      if (!manualMode) {
-        if (!repo) {
-          const created = await window.runova.git.createGithubRepo({
-            owner,
-            name: repoName.trim(),
-            isPrivate,
-            description,
-          });
-          if (!created.ok || !created.repo) {
-            throw new Error(created.error ?? 'Could not create the repository on GitHub.');
-          }
-          repo = created.repo;
-        }
-        url = useSsh ? repo.sshUrl : repo.cloneUrl;
-      }
-
+      const repo = manualMode ? null : (lookup?.repo ?? (await createRepo()));
+      const url = repo ? (useSsh ? repo.sshUrl : repo.cloneUrl) : manualUrl.trim();
       const result = await window.runova.git.connectRemote({ projectId, url, push: true });
       if (!result.ok) throw new Error(result.message);
       return { message: result.message, repoUrl: repo?.htmlUrl ?? null };
@@ -171,7 +315,7 @@ export function GitSetupWizard({
     onSuccess: ({ message, repoUrl }) => {
       refreshGitState();
       toast.success(message);
-      setFinishedRepoUrl(repoUrl);
+      setFinished({ url: repoUrl, kind });
       setStep('done');
     },
     onError: (error: Error) => {
@@ -181,21 +325,221 @@ export function GitSetupWizard({
     meta: GIT_SETUP_META,
   });
 
-  const account = accountQuery.data;
-  const ownerOptions =
-    account?.owners.map((githubOwner: GithubOwner) => ({
-      value: githubOwner.login,
-      label:
-        githubOwner.type === 'organization'
-          ? `${githubOwner.login} (organization)`
-          : `${githubOwner.login} (your account)`,
-    })) ?? [];
   const repoExists = lookup?.ok === true && lookup.exists;
   const repoMissing = lookup?.ok === true && !lookup.exists;
-  const canLookUp = owner.trim().length > 0 && repoName.trim().length > 0;
+  const nameProblem = kind === 'gitlab' && target.name ? gitlabProblemWithPath(target.name) : null;
+  const canLookUp = target.namespace !== '' && target.name !== '' && nameProblem === null;
 
-  function resetLookup(): void {
-    setLookup(null);
+  /** What stands between the chosen host and its form, or null when the form can show. */
+  function obstacle(): React.JSX.Element | null {
+    if (connection) {
+      if (connection.locked) {
+        return (
+          <Notice
+            tone="warning"
+            icon={Lock}
+            action={
+              <Button size="xs" variant="soft" onClick={openGitlabUnlock}>
+                Unlock
+              </Button>
+            }
+          >
+            The token for {serverHost(connection.baseUrl)} is locked with your Servers passkey.
+          </Notice>
+        );
+      }
+      if (namespacesQuery.isError || connection.problem) {
+        return (
+          <Notice
+            tone="destructive"
+            action={
+              <Button
+                size="xs"
+                variant="soft"
+                onClick={() => openConnectGitlab({ server: connection.baseUrl })}
+              >
+                Replace token
+              </Button>
+            }
+          >
+            {connection.problem ??
+              `Could not read your groups on ${serverHost(connection.baseUrl)}.`}
+          </Notice>
+        );
+      }
+      return null;
+    }
+    if (!account || account.authenticated) return null;
+    return (
+      <Notice
+        tone="warning"
+        action={
+          <>
+            <Button
+              size="xs"
+              variant="soft"
+              onClick={account.cliAvailable ? ghSetup.signIn : ghSetup.install}
+            >
+              {account.cliAvailable ? 'Sign in with gh' : 'Install the GitHub CLI'}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={accountQuery.isFetching}
+              onClick={() => void accountQuery.refetch()}
+            >
+              <RefreshCw /> Check again
+            </Button>
+          </>
+        }
+      >
+        <p className="font-medium">
+          {account.cliAvailable
+            ? 'The GitHub CLI is not signed in.'
+            : 'The GitHub CLI (gh) is not installed.'}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          It is what lists your organizations and creates repositories on GitHub.
+        </p>
+      </Notice>
+    );
+  }
+
+  function publishForm(): React.JSX.Element {
+    const blocked = obstacle();
+    if (blocked) return blocked;
+    const loading = connection ? namespacesQuery.isPending : accountQuery.isPending;
+    if (loading) {
+      return (
+        <div className="space-y-3" aria-busy aria-label={`Reading your ${words.name} account`}>
+          <Skeleton className="h-4 w-16 rounded" />
+          <Skeleton className="h-9 rounded-full" />
+          <Skeleton className="h-4 w-28 rounded" />
+          <Skeleton className="h-9 rounded-full" />
+        </div>
+      );
+    }
+    return (
+      <>
+        <div className="space-y-1.5">
+          <Label>{words.ownerTitle}</Label>
+          <Combobox
+            ariaLabel={words.ownerTitle}
+            options={places.map(({ value, label }) => ({ value, label, keywords: [value] }))}
+            value={place?.value ?? ''}
+            onChange={(next) => {
+              setOwner(next);
+              setLookup(null);
+            }}
+            placeholder={`Select an account or ${words.owner}…`}
+            searchPlaceholder={`Search ${words.owner}s…`}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="git-publish-name">{words.repositoryTitle} name</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="git-publish-name"
+              value={repoName}
+              onChange={(event) => {
+                setRepoName(event.target.value);
+                setLookup(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && canLookUp) lookupMutation.mutate();
+              }}
+              placeholder="my-project"
+              spellCheck={false}
+            />
+            <Button
+              variant="soft"
+              className="h-9"
+              disabled={!canLookUp || lookupMutation.isPending}
+              onClick={() => lookupMutation.mutate()}
+            >
+              {lookupMutation.isPending ? (
+                <Spinner className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Search className="h-3.5 w-3.5" />
+              )}
+              Check
+            </Button>
+          </div>
+          {nameProblem ? <p className="text-xs text-destructive">{nameProblem}</p> : null}
+        </div>
+
+        {repoExists && lookup?.repo ? (
+          <div className="space-y-2 rounded-2xl bg-foreground/[0.03] p-3.5 ring-1 ring-inset ring-foreground/[0.08]">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <CircleCheck className="h-4 w-4 text-success" /> {lookup.repo.fullName} exists
+              <Badge variant="outline">{lookup.repo.isPrivate ? 'Private' : 'Public'}</Badge>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Origin will point at it and your current branch gets pushed. If it already has
+              commits, git will refuse the push until you pull them first.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void window.runova.shell.openExternal(lookup.repo?.htmlUrl ?? '')}
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Open on {words.name}
+            </Button>
+          </div>
+        ) : null}
+
+        {repoMissing ? (
+          <div className="space-y-3 rounded-2xl bg-foreground/[0.03] p-3.5 ring-1 ring-inset ring-foreground/[0.08]">
+            <div className="space-y-0.5">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <Plus className="h-4 w-4 text-primary" />
+                <span className="min-w-0 truncate">
+                  {target.namespace}/{target.name} is free
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                It will be created for you, then connected and pushed.
+              </p>
+            </div>
+            <HostCards
+              label="Who can see it"
+              value={shown}
+              onChange={(value) => setVisibility(value as GitlabVisibility)}
+              className={visible.length === 3 ? 'sm:grid-cols-1' : undefined}
+              cards={visible.map((one) => ({
+                value: one.value,
+                title: one.title,
+                icon: <span className="text-muted-foreground">{one.icon}</span>,
+                detail: one.detail[kind],
+              }))}
+            />
+            <div className="space-y-1.5">
+              <Label htmlFor="git-publish-description">Description (optional)</Label>
+              <Input
+                id="git-publish-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="What this project is"
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {repoExists || repoMissing ? (
+          <label
+            htmlFor="git-publish-ssh"
+            className="flex cursor-pointer items-center gap-2 text-sm"
+          >
+            <Checkbox
+              id="git-publish-ssh"
+              checked={useSsh}
+              onCheckedChange={(checked) => setUseSsh(checked === true)}
+            />
+            Connect over SSH instead of HTTPS
+          </label>
+        ) : null}
+      </>
+    );
   }
 
   return (
@@ -203,12 +547,12 @@ export function GitSetupWizard({
       <DialogContent className="max-w-lg overflow-hidden">
         <DialogHeader>
           <DialogTitle>
-            {step === 'init' ? 'Set up git for this project' : 'Connect this project to GitHub'}
+            {step === 'init' ? 'Set up git for this project' : 'Publish this project'}
           </DialogTitle>
           <DialogDescription>
             {step === 'init'
-              ? 'Creates a repository in the project folder, then walks you through publishing it to GitHub.'
-              : 'Pick the account or organization to publish under, then push your first commit.'}
+              ? 'Creates a repository in the project folder, then walks you through publishing it to GitHub or GitLab.'
+              : 'Pick where it should live, then push your first commit.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -248,193 +592,47 @@ export function GitSetupWizard({
             </div>
           )}
 
-          {step === 'github' && (
+          {step === 'publish' && manualMode ? (
             <div className="space-y-3">
-              {manualMode ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label>Remote URL</Label>
-                    <Input
-                      value={manualUrl}
-                      onChange={(e) => setManualUrl(e.target.value)}
-                      placeholder="https://github.com/owner/repo.git"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Set as origin, then the current branch is pushed with -u.
-                    </p>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => setManualMode(false)}>
-                    Back to the GitHub account
-                  </Button>
-                </>
-              ) : accountQuery.isLoading ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Spinner className="h-3.5 w-3.5 animate-spin" /> Checking your GitHub sign-in…
+              <div className="space-y-1.5">
+                <Label htmlFor="git-publish-url">Remote URL</Label>
+                <Input
+                  id="git-publish-url"
+                  value={manualUrl}
+                  onChange={(e) => setManualUrl(e.target.value)}
+                  placeholder="https://example.com/team/project.git"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Set as origin, then the current branch is pushed with -u.
                 </p>
-              ) : !account?.cliAvailable || !account.authenticated ? (
-                <div className="space-y-3">
-                  <div className="flex gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                    <div className="space-y-1">
-                      <p className="font-medium">
-                        {account?.cliAvailable
-                          ? 'The GitHub CLI is not signed in.'
-                          : 'The GitHub CLI (gh) is not installed.'}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {account?.cliAvailable
-                          ? 'Run "gh auth login" in a terminal, then check again. It is what lets this app list your organizations and create repositories.'
-                          : 'Install it to list your organizations and create a repository from here. You can also just paste a remote URL instead.'}
-                      </p>
-                      {account?.error && (
-                        <p className="font-mono text-xs text-muted-foreground">{account.error}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!account?.cliAvailable && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void window.runova.shell.openExternal(GH_INSTALL_URL)}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" /> Install the GitHub CLI
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={accountQuery.isFetching}
-                      onClick={() => void accountQuery.refetch()}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" /> Check again
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setManualMode(true)}>
-                      Use a remote URL instead
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <p className="text-xs text-muted-foreground">
-                    Signed in as{' '}
-                    <span className="font-medium text-foreground">{account.login}</span>.
-                  </p>
-                  <div className="space-y-1.5">
-                    <Label>Owner</Label>
-                    <Combobox
-                      options={ownerOptions}
-                      value={owner}
-                      onChange={(next) => {
-                        setOwner(next);
-                        resetLookup();
-                      }}
-                      placeholder="Select an account or organization…"
-                      searchPlaceholder="Search organizations…"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Repository name</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        value={repoName}
-                        onChange={(e) => {
-                          setRepoName(e.target.value);
-                          resetLookup();
-                        }}
-                        placeholder="my-project"
-                      />
-                      <Button
-                        variant="soft"
-                        className="h-9"
-                        disabled={!canLookUp || lookupMutation.isPending}
-                        onClick={() => lookupMutation.mutate()}
-                      >
-                        {lookupMutation.isPending ? (
-                          <Spinner className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Search className="h-3.5 w-3.5" />
-                        )}
-                        Check
-                      </Button>
-                    </div>
-                  </div>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setManualMode(false)}>
+                Back to your accounts
+              </Button>
+            </div>
+          ) : null}
 
-                  {repoExists && lookup?.repo && (
-                    <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <CircleCheck className="h-4 w-4 text-success" /> {lookup.repo.fullName}{' '}
-                        exists
-                        <Badge variant="outline">
-                          {lookup.repo.isPrivate ? 'Private' : 'Public'}
-                        </Badge>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Origin will point at it and your current branch gets pushed. If the
-                        repository already has commits, git will refuse the push until you pull them
-                        first.
-                      </p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          void window.runova.shell.openExternal(lookup.repo?.htmlUrl ?? '')
-                        }
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" /> Open on GitHub
-                      </Button>
-                    </div>
-                  )}
-
-                  {repoMissing && (
-                    <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <Plus className="h-4 w-4" /> No repository named {repoName} under {owner}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        It will be created for you, then connected and pushed.
-                      </p>
-                      <div className="space-y-1.5">
-                        <Label>Description (optional)</Label>
-                        <Input
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                          placeholder="What this project is"
-                        />
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm">
-                        <Checkbox
-                          checked={isPrivate}
-                          onCheckedChange={(checked) => setIsPrivate(checked === true)}
-                        />
-                        {isPrivate ? (
-                          'Private repository'
-                        ) : (
-                          <span className="flex items-center gap-1.5">
-                            <Globe className="h-3.5 w-3.5" /> Public repository
-                          </span>
-                        )}
-                      </label>
-                    </div>
-                  )}
-
-                  {(repoExists || repoMissing) && (
-                    <label className="flex cursor-pointer items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={useSsh}
-                        onCheckedChange={(checked) => setUseSsh(checked === true)}
-                      />
-                      Connect over SSH instead of HTTPS
-                    </label>
-                  )}
-
-                  <Button variant="ghost" size="sm" onClick={() => setManualMode(true)}>
+          {step === 'publish' && !manualMode ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <HostCards
+                  label="Where this project lives"
+                  cards={hostCards(account, connections)}
+                  value={host}
+                  onChange={choose}
+                />
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button variant="ghost" size="xs" onClick={() => openConnectGitlab()}>
+                    <Plus /> Add a GitLab server
+                  </Button>
+                  <Button variant="ghost" size="xs" onClick={() => setManualMode(true)}>
                     Use a remote URL instead
                   </Button>
-                </>
-              )}
+                </div>
+              </div>
+              {publishForm()}
             </div>
-          )}
+          ) : null}
 
           {step === 'done' && (
             <div className="space-y-3">
@@ -442,15 +640,16 @@ export function GitSetupWizard({
                 <CircleCheck className="h-4 w-4 text-success" /> Pushed{' '}
                 {pushedBranch.current ?? currentBranch ?? 'your branch'} to origin.
               </p>
-              {finishedRepoUrl && (
+              {finished?.url ? (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void window.runova.shell.openExternal(finishedRepoUrl)}
+                  onClick={() => void window.runova.shell.openExternal(finished.url ?? '')}
                 >
-                  <ExternalLink className="h-3.5 w-3.5" /> Open the repository on GitHub
+                  <ForgeIcon kind={finished.kind} className="h-3.5 w-3.5" /> Open the{' '}
+                  {forgeWords(finished.kind).repository} on {forgeWords(finished.kind).name}
                 </Button>
-              )}
+              ) : null}
             </div>
           )}
         </OverflowScroll>
@@ -469,7 +668,7 @@ export function GitSetupWizard({
               Initialize repository
             </Button>
           )}
-          {step === 'github' && (
+          {step === 'publish' && (
             <Button
               disabled={
                 connectMutation.isPending ||
@@ -482,7 +681,9 @@ export function GitSetupWizard({
               ) : (
                 <CloudUpload className="h-4 w-4" />
               )}
-              {repoMissing && !manualMode ? 'Create repository and push' : 'Connect and push'}
+              {repoMissing && !manualMode
+                ? `Create ${words.repository} and push`
+                : 'Connect and push'}
             </Button>
           )}
           {step === 'done' && (

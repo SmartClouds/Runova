@@ -1,5 +1,6 @@
 import type { GithubLogLineKind, GithubStepLog } from '@shared/apiTypes';
 import { useEffect, useRef, useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { Check, Copy, ExternalLink, Wand2 } from '@/components/icons';
 import { InlineProblem } from '@/components/pipelines/InlineProblem';
 import { copyText } from '@/components/pipelines/RunAnnotations';
@@ -129,6 +130,7 @@ export function StepLog({
   /** Left out when there is no project to fix it in. */
   onFix?: () => void;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const log = state.kind === 'ready' ? state.log : null;
   const [current, setCurrent] = useState<number | null>(null);
   const [scrollTo, setScrollTo] = useState<{ index: number } | null>(null);
@@ -172,7 +174,7 @@ export function StepLog({
               onClick={() => void window.runova.shell.openExternal(githubUrl)}
             >
               <ExternalLink />
-              Watch it live on GitHub
+              Watch it live on {words.name}
             </Button>
           ) : null}
         </div>
@@ -237,12 +239,12 @@ export function StepLog({
             </SimpleTooltip>
           ) : null}
           {githubUrl ? (
-            <SimpleTooltip label="Open step on GitHub">
+            <SimpleTooltip label={`Open ${kind === 'gitlab' ? 'job' : 'step'} on ${words.name}`}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Open ${stepName} on GitHub`}
+                aria-label={`Open ${stepName} on ${words.name}`}
                 onClick={() => void window.runova.shell.openExternal(githubUrl)}
               >
                 <ExternalLink />

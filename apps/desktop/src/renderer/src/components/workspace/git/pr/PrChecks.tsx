@@ -1,4 +1,5 @@
 import { checkBucket, type Project, type PullRequestInfo, summarizeChecks } from '@runova/core';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { CircleCheck } from '@/components/icons';
 import { RunStatusIcon, runTone } from '@/components/pipelines/runStatus';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ export function PrChecks({
   /** `owner/repo`, which the run lookups need. */
   repo: string;
 }): React.JSX.Element {
+  const { words } = useForge();
   const summary = summarizeChecks(pr.checks);
   const rows = [...pr.checks].sort((a, b) => ORDER[checkBucket(a)] - ORDER[checkBucket(b)]);
   const tone = summary.failed ? 'destructive' : summary.running ? 'warning' : 'default';
@@ -44,7 +46,7 @@ export function PrChecks({
     >
       {pr.checks.length === 0 ? (
         <p className="px-3.5 py-1 text-[11px] text-muted-foreground">
-          No checks on this pull request.
+          No checks on this {words.change}.
         </p>
       ) : (
         <ul className="space-y-px">

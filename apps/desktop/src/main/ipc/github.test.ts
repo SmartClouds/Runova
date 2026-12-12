@@ -41,6 +41,16 @@ const prs = vi.hoisted(() => ({
 }));
 vi.mock('../git/pullRequests', () => prs);
 
+const account = vi.hoisted(() => ({
+  readGithubNotifications: vi.fn(),
+  markGithubNotificationRead: vi.fn(),
+  markGithubNotificationsRead: vi.fn(),
+}));
+vi.mock('../git/githubAccount', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../git/githubAccount')>()),
+  ...account,
+}));
+
 const env = vi.hoisted(() => ({
   ghAvailable: true,
   github: { owner: 'acme', repo: 'app' } as { owner: string; repo: string } | null,
@@ -466,5 +476,19 @@ describe('submitReview', () => {
     }
     expect(prs.readPullRequestDiff).not.toHaveBeenCalled();
     expect(prs.submitPullRequestReview).not.toHaveBeenCalled();
+  });
+});
+
+describe('notifications', () => {
+  it('come from GitHub for a project there, and are ticked off there', async () => {
+    account.readGithubNotifications.mockResolvedValue({ ok: true, notifications: [{ id: '1' }] });
+    account.markGithubNotificationRead.mockResolvedValue({ ok: true, message: 'x' });
+    account.markGithubNotificationsRead.mockResolvedValue({ ok: true, message: 'y' });
+    expect(await invoke(IPC.github.notifications, PROJECT_ID)).toMatchObject({ ok: true });
+    await invoke(IPC.github.markNotificationRead, PROJECT_ID, '1');
+    await invoke(IPC.github.markNotificationsRead, PROJECT_ID);
+    expect(account.markGithubNotificationRead).toHaveBeenCalledWith('1');
+    expect(account.markGithubNotificationsRead).toHaveBeenCalledWith();
+    await expect(invoke(IPC.github.markNotificationRead, PROJECT_ID, '')).rejects.toThrow();
   });
 });

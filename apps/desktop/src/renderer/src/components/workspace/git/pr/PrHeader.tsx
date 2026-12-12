@@ -1,4 +1,5 @@
 import { mergeBlockers, type PullRequestInfo, summarizeChecks } from '@runova/core';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { CircleCheck, ExternalLink, GitMerge, MessageSquare } from '@/components/icons';
 import { SECTION_HEADING, SECTION_WELL } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -17,20 +18,24 @@ function statePill(pr: PullRequestInfo): { label: string; tone: PrTone } {
 
 /** Number, title, state and size of the PR, with a way out to GitHub. */
 export function PrHeader({ pr }: { pr: PullRequestInfo }): React.JSX.Element {
+  const { words } = useForge();
   const pill = statePill(pr);
   return (
     <header className="space-y-1.5 px-3.5 pb-1 pt-2">
       <div className="flex items-start gap-1.5">
         <h3 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug">
-          <span className="mr-1 font-normal text-muted-foreground">#{pr.number}</span>
+          <span className="mr-1 font-normal text-muted-foreground">
+            {words.sigil}
+            {pr.number}
+          </span>
           <span className="break-words">{pr.title}</span>
         </h3>
-        <SimpleTooltip label="Open on GitHub">
+        <SimpleTooltip label={`Open on ${words.name}`}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="Open on GitHub"
+            aria-label={`Open on ${words.name}`}
             onClick={() => void window.runova.shell.openExternal(pr.url)}
             className="shrink-0"
           >
@@ -131,12 +136,16 @@ export function prStats(pr: PullRequestInfo): Record<
 
 /** The large view's header: the PR's title, branches and size, then a status strip. */
 export function PrOverview({ pr }: { pr: PullRequestInfo }): React.JSX.Element {
+  const { words } = useForge();
   const pill = statePill(pr);
   const stats = prStats(pr);
   return (
     <header className="space-y-3 px-5 pb-4 pt-4 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)]">
       <h2 className="text-lg font-semibold leading-snug">
-        <span className="mr-1.5 font-normal text-muted-foreground">#{pr.number}</span>
+        <span className="mr-1.5 font-normal text-muted-foreground">
+          {words.sigil}
+          {pr.number}
+        </span>
         <span className="break-words">{pr.title}</span>
       </h2>
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">

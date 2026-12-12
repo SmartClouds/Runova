@@ -1,6 +1,7 @@
 import type { Project } from '@runova/core';
 import type { GithubPrListItem, GithubPrListState, PullRequestStatus } from '@shared/apiTypes';
 import { useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   ExternalLink,
   GitBranch,
@@ -60,12 +61,13 @@ function PrRow({
   ownBranch: boolean;
   onOpenOwn: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const open = () => void window.runova.shell.openExternal(pr.url);
   return (
     <li className="group flex items-start gap-1 rounded-xl transition-colors hover:bg-foreground/[0.04]">
       <button
         type="button"
-        aria-label={`#${pr.number} ${pr.title}`}
+        aria-label={`${words.sigil}${pr.number} ${pr.title}`}
         onClick={ownBranch ? onOpenOwn : open}
         className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       >
@@ -88,7 +90,8 @@ function PrRow({
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
             <span>
-              #{pr.number}
+              {words.sigil}
+              {pr.number}
               {pr.author ? ` by ${pr.author}` : ''}
             </span>
             <span aria-hidden>·</span>
@@ -102,8 +105,12 @@ function PrRow({
         <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
           <ReviewChip decision={pr.reviewDecision} />
           <span className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-            <span className="text-success">+{pr.additions}</span>
-            <span className="text-destructive">−{pr.deletions}</span>
+            {pr.additions !== null && pr.deletions !== null ? (
+              <>
+                <span className="text-success">+{pr.additions}</span>
+                <span className="text-destructive">−{pr.deletions}</span>
+              </>
+            ) : null}
             {pr.comments > 0 ? (
               <span
                 className="inline-flex items-center gap-1 text-muted-foreground"
@@ -116,11 +123,11 @@ function PrRow({
           </span>
         </span>
       </button>
-      <SimpleTooltip label="Open on GitHub">
+      <SimpleTooltip label={`Open on ${words.name}`}>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Open #${pr.number} on GitHub`}
+          aria-label={`Open ${words.sigil}${pr.number} on ${words.name}`}
           className="mr-1.5 mt-2 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
           onClick={open}
         >
@@ -144,6 +151,7 @@ function PrList({
   branch: string | null;
   onOpenOwn: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const query = usePrList(project.id, state, search);
   const result = query.data;
   if (query.isPending) return <ListSkeleton />;
@@ -151,7 +159,7 @@ function PrList({
     return (
       <HubNotice
         result={result ?? { onGithub: true, cliAvailable: true, authenticated: true }}
-        what="pull requests"
+        what={words.changes}
         onRetry={() => void query.refetch()}
       />
     );
@@ -160,7 +168,7 @@ function PrList({
     return (
       <EmptyState
         icon={GitPullRequest}
-        title={search ? 'No pull requests match' : `No ${state} pull requests`}
+        title={search ? `No ${words.changes} match` : `No ${state} ${words.changes}`}
         description={search ? `Nothing ${state} matches "${search}".` : undefined}
         className="flex-1"
       />
@@ -168,7 +176,7 @@ function PrList({
   }
   return (
     <ul
-      aria-label="Pull requests"
+      aria-label={words.changesTitle}
       className={cn(
         'min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 transition-opacity',
         query.isPlaceholderData && 'opacity-60',
@@ -206,6 +214,7 @@ export function PullRequestsTab({
   /** Closes the GitHub view, for anything in it that points back at the panel. */
   onLeave: () => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const noBranchPr = status !== undefined && (status.onDefaultBranch || !status.branch);
   const [view, setView] = useState<PrView>(noBranchPr ? 'open' : 'branch');
   const [search, setSearch] = useState('');
@@ -216,7 +225,7 @@ export function PullRequestsTab({
       <ListToolbar>
         <PillTabs
           id="github-pr-views"
-          label="Which pull requests"
+          label={`Which ${words.changes}`}
           kind="toggle"
           items={VIEW_ITEMS}
           value={view}
@@ -225,8 +234,8 @@ export function PullRequestsTab({
         {view !== 'branch' ? (
           <SearchPill
             type="search"
-            label="Search pull requests"
-            placeholder="Search pull requests"
+            label={`Search ${words.changes}`}
+            placeholder={`Search ${words.changes}`}
             value={search}
             onValueChange={setSearch}
             className="ml-auto w-full max-w-64"

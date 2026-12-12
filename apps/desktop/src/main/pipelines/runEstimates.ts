@@ -1,3 +1,4 @@
+import { isGitlabKey } from '@runova/core';
 import type {
   GithubRunEstimatesInput,
   GithubRunEstimatesResult,
@@ -5,7 +6,8 @@ import type {
 } from '../../shared/apiTypes';
 import { buildRunEstimates, type EstimateHistoryEntry } from '../../shared/pipelineEstimates';
 import { ghErrorMessage } from '../git/githubCli';
-import { fetchRunDetails, listWorkflowRuns, parseOwnerRepo } from './githubActions';
+import { fetchRunDetails, listWorkflowRuns } from './forgePipelines';
+import { parseOwnerRepo } from './githubActions';
 
 /** Passing runs asked for, so a few left out (the one being looked at) still leave enough. */
 const LIST_SIZE = 15;
@@ -53,19 +55,20 @@ async function mapLimited<T, R>(
 export async function fetchRunEstimates(
   input: GithubRunEstimatesInput,
 ): Promise<GithubRunEstimatesResult> {
-  const parsed = parseOwnerRepo(String(input?.repo ?? ''));
+  const repo = String(input?.repo ?? '').trim();
+  const known = isGitlabKey(repo) || parseOwnerRepo(repo) !== null;
   const workflowId = Number(input?.workflowId);
-  if (!parsed || !Number.isInteger(workflowId) || workflowId <= 0) {
+  if (!known || !Number.isInteger(workflowId) || workflowId <= 0) {
     return { ok: false, error: 'That pipeline could not be identified.' };
   }
   const exclude = Number(input.excludeRunId) || 0;
-  const key = `${parsed.owner}/${parsed.repo}#${workflowId}-${exclude}`;
+  const key = `${repo}#${workflowId}-${exclude}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.result;
 
   let runs: GithubWorkflowRunInfo[];
   try {
-    runs = await listWorkflowRuns(parsed.owner, parsed.repo, workflowId, LIST_SIZE, 'success');
+    runs = await listWorkflowRuns(repo, workflowId, LIST_SIZE, 'success');
   } catch (error) {
     return { ok: false, error: ghErrorMessage(error) };
   }
@@ -76,7 +79,7 @@ export async function fetchRunEstimates(
     CONCURRENCY,
     async (run): Promise<EstimateHistoryEntry> => {
       const details = await fetchRunDetails({
-        repo: `${parsed.owner}/${parsed.repo}`,
+        repo,
         runId: run.id,
         attempt: run.runAttempt,
       });

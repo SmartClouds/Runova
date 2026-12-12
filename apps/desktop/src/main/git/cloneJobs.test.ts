@@ -99,14 +99,24 @@ describe('createCloneJobs', () => {
     ]);
   });
 
-  it('refuses an address that is not a GitHub repo without starting anything', async () => {
+  it('refuses an address that is not a repository without starting anything', async () => {
     const { jobs, clones } = setup();
 
     const result = await jobs.start({ projectId: 'p1', repoUrl: 'C:/local/repo' });
 
     expect(result.ok).toBe(false);
-    expect(result.message).toMatch(/github\.com\/owner\/repo/);
+    expect(result.message).toMatch(/GitHub or GitLab/);
     expect(clones).toHaveLength(0);
+  });
+
+  it('clones from a connected GitLab server and labels it by its path', async () => {
+    const servers = async () => [{ baseUrl: 'https://code.example', sshHost: null }];
+    const { jobs, clones, last } = setup({ servers });
+    const repoUrl = 'https://code.example/team/sub/app/-/tree/main';
+    expect(await setup().jobs.start({ projectId: 'p1', repoUrl })).toMatchObject({ ok: false });
+    expect(await jobs.start({ projectId: 'p1', repoUrl })).toMatchObject({ ok: true });
+    expect(clones[0].url).toBe('https://code.example/team/sub/app');
+    expect(last()[0]).toMatchObject({ repoLabel: 'team/sub/app' });
   });
 
   it('skips a folder that is already a repository', async () => {

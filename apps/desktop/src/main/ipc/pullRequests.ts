@@ -5,6 +5,7 @@ import {
   buildPrTextPrompt,
   commentableLines,
   EFFORT_LABELS,
+  forgeWords,
   getCliDefinition,
   launchDefaultArgs,
   type MergeMethod,
@@ -30,19 +31,10 @@ import type {
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
 import { cancelHeadlessPrompt, runHeadlessCliPrompt } from '../cli/headlessPrompt';
-import { assertRepoName, ghErrorMessage, isGhCliAvailable } from '../git/githubCli';
+import { createGithubForge, type Forge, forgeForFolder } from '../forge';
+import { ghErrorMessage, isGhCliAvailable } from '../git/githubCli';
 import { currentBranch, detectDefaultBranch, gitOrNull, primaryRemote } from '../git/plumbing';
-import {
-  cleanupAfterMerge,
-  commentOnPullRequest,
-  markPullRequestReady,
-  mergePullRequest,
-  readBranchPullRequest,
-  readPullRequestDiff,
-  replyToReviewThread,
-  setReviewThreadResolved,
-} from '../git/pullRequests';
-import { githubRepoForFolder } from '../pipelines/githubActions';
+import { cleanupAfterMerge, mergePullRequest } from '../git/pullRequests';
 import { schedulePipelineCheck } from '../pipelines/watcher';
 import { findProjectScope } from '../worktrees/resolve';
 
@@ -63,6 +55,20 @@ async function getProject(projectId: string): Promise<Project> {
   return project;
 }
 
+/** The host of a project's remote. One without a known host gets gh, which says what is wrong. */
+async function forgeOf(folder: string): Promise<Forge> {
+  return (await forgeForFolder(folder)).forge ?? createGithubForge(folder, null);
+}
+
+/** Runs one change on the project's host, with any failure handed back as a value. */
+async function runOn(
+  projectId: string,
+  action: (forge: Forge) => Promise<unknown>,
+): Promise<PrActionResult> {
+  const { folderPath } = await getProject(projectId);
+  return run(async () => action(await forgeOf(folderPath)));
+}
+
 async function run(action: () => Promise<unknown>): Promise<PrActionResult> {
   try {
     await action();
@@ -80,9 +86,8 @@ async function baseRef(cwd: string, base: string): Promise<string> {
 
 export async function readStatus(projectId: string): Promise<PullRequestStatus> {
   const cwd = (await getProject(projectId)).folderPath;
-  const [cliAvailable, github, branch, remote] = await Promise.all([
-    isGhCliAvailable(),
-    githubRepoForFolder(cwd),
+  const [{ home, forge }, branch, remote] = await Promise.all([
+    forgeForFolder(cwd),
     currentBranch(cwd).catch(() => ''),
     primaryRemote(cwd),
   ]);
@@ -94,9 +99,14 @@ export async function readStatus(projectId: string): Promise<PullRequestStatus> 
   const ahead = Number.parseInt((await gitOrNull(cwd, ['rev-list', '--count', range])) ?? '', 10);
   const dirty = ((await gitOrNull(cwd, ['status', '--porcelain'])) ?? '').trim().length > 0;
 
+  const github = home.kind === 'github' ? { owner: home.repo.owner, repo: home.repo.repo } : null;
+  const onGitlab = forge?.kind === 'gitlab';
+  const unavailable = onGitlab ? await forge.unavailable() : null;
+  // Asked even without a GitHub remote, since what to do first is to install gh.
+  const cliAvailable = onGitlab || (await isGhCliAvailable());
   const status: PullRequestStatus = {
     cliAvailable,
-    authenticated: true,
+    authenticated: unavailable?.authenticated ?? true,
     github,
     branch: branch || null,
     defaultBranch,
@@ -105,12 +115,22 @@ export async function readStatus(projectId: string): Promise<PullRequestStatus> 
     hasUpstream: Boolean(upstream),
     dirty,
     pr: null,
+    ...forge?.fields,
+    ...(home.kind === 'unknown' ? { unknownServer: home.baseUrl } : {}),
+    ...(unavailable?.access ? { access: unavailable.access } : {}),
   };
-  if (!cliAvailable || !github || !branch || status.onDefaultBranch) return status;
+  if (!cliAvailable || !forge || unavailable || !branch || status.onDefaultBranch) return status;
 
   try {
-    status.pr = await readBranchPullRequest(cwd, branch);
+    status.pr = await forge.branchChange(branch);
   } catch (error) {
+    if (onGitlab) {
+      const { authenticated, access, message } = forge.explain(error);
+      status.authenticated = authenticated;
+      if (access) status.access = access;
+      else status.error = message;
+      return status;
+    }
     const message = ghErrorMessage(error);
     if (SIGNED_OUT.test(message)) status.authenticated = false;
     else status.error = message;
@@ -131,7 +151,8 @@ export async function suggestPullRequestText(
     .map((line) => line.trim())
     .filter(Boolean);
   const diffStat = (await gitOrNull(cwd, ['diff', '--shortstat', range])) ?? '';
-  const result = await runHeadlessCliPrompt(buildPrTextPrompt(base, subjects, diffStat), cwd, {
+  const prompt = buildPrTextPrompt(base, subjects, diffStat, (await forgeOf(cwd)).kind);
+  const result = await runHeadlessCliPrompt(prompt, cwd, {
     requestId,
     preferredCliId: project.cliId,
   });
@@ -185,12 +206,18 @@ export async function reviewPullRequestLocally(
   const project = await getProject(projectId);
   const cwd = project.folderPath;
   const branch = await currentBranch(cwd);
-  const pr = branch ? await readBranchPullRequest(cwd, branch).catch(() => null) : null;
-  if (!pr) return { ok: false, error: 'This branch has no pull request to review.' };
-  const instructions = given ?? buildLocalReviewInstructions(pr);
+  const forge = await forgeOf(cwd);
+  const pr = branch ? await forge.branchChange(branch).catch(() => null) : null;
+  if (!pr) {
+    return {
+      ok: false,
+      error: `This branch has no ${forgeWords(forge.kind).change} to review.`,
+    };
+  }
+  const instructions = given ?? buildLocalReviewInstructions(pr, forge.kind);
   let diff: string;
   try {
-    diff = await readPullRequestDiff(cwd, pr.number);
+    diff = await forge.diff(pr.number);
   } catch (error) {
     return { ok: false, error: ghErrorMessage(error) };
   }
@@ -224,7 +251,7 @@ function cutDiff(diff: string): string {
 
 /**
  * A read-only review of a pull request someone asked the user to review, in any repository. The
- * diff comes from GitHub (no checkout needed), the CLI answers with findings in a fixed JSON
+ * diff comes from its host (no checkout needed), the CLI answers with findings in a fixed JSON
  * shape, and each finding says whether GitHub can place it on a line of the diff. A CLI that
  * answers in prose still gives a review: its text comes back as the summary.
  */
@@ -234,8 +261,11 @@ export async function reviewRequestedPullRequest(
   input: RequestedReviewInput | undefined,
 ): Promise<RequestedReviewResult> {
   if (!input || typeof input !== 'object') return { ok: false, error: 'Nothing to review.' };
+  const project = await getProject(projectId);
+  const cwd = project.folderPath;
+  const forge = await forgeOf(cwd);
   try {
-    assertRepoName(input.repo);
+    await forge.checkRepo(input.repo);
   } catch (error) {
     return { ok: false, error: (error as Error).message };
   }
@@ -252,11 +282,9 @@ export async function reviewRequestedPullRequest(
   }
   const cliId =
     typeof input.cliId === 'string' && getCliDefinition(input.cliId) ? input.cliId : null;
-  const project = await getProject(projectId);
-  const cwd = project.folderPath;
   let diff: string;
   try {
-    diff = await readPullRequestDiff(cwd, input.number, input.repo);
+    diff = await forge.diff(input.number, input.repo);
   } catch (error) {
     return { ok: false, error: ghErrorMessage(error) };
   }
@@ -302,8 +330,7 @@ export async function reviewRequestedPullRequest(
 }
 
 export async function commentOnProjectPullRequest(input: PrCommentInput): Promise<PrActionResult> {
-  const cwd = (await getProject(input.projectId)).folderPath;
-  return run(() => commentOnPullRequest(cwd, input.number, input.body));
+  return runOn(input.projectId, (forge) => forge.comment(input.number, input.body));
 }
 
 export function registerPullRequestHandlers(): void {
@@ -340,26 +367,20 @@ export function registerPullRequestHandlers(): void {
 
   ipcMain.handle(
     IPC.pullRequests.replyThread,
-    async (_event, input: PrThreadReplyInput): Promise<PrActionResult> => {
-      await getProject(input.projectId);
-      return run(() => replyToReviewThread(input.threadId, input.body));
-    },
+    (_event, input: PrThreadReplyInput): Promise<PrActionResult> =>
+      runOn(input.projectId, (forge) => forge.reply(input.threadId, input.body)),
   );
 
   ipcMain.handle(
     IPC.pullRequests.resolveThread,
-    async (_event, input: PrThreadResolveInput): Promise<PrActionResult> => {
-      await getProject(input.projectId);
-      return run(() => setReviewThreadResolved(input.threadId, input.resolved));
-    },
+    (_event, input: PrThreadResolveInput): Promise<PrActionResult> =>
+      runOn(input.projectId, (forge) => forge.resolveThread(input.threadId, input.resolved)),
   );
 
   ipcMain.handle(
     IPC.pullRequests.markReady,
-    async (_event, projectId: string, number: number): Promise<PrActionResult> => {
-      const cwd = (await getProject(projectId)).folderPath;
-      return run(() => markPullRequestReady(cwd, number));
-    },
+    (_event, projectId: string, number: number): Promise<PrActionResult> =>
+      runOn(projectId, (forge) => forge.markReady(number)),
   );
 
   ipcMain.handle(
@@ -373,13 +394,16 @@ export function registerPullRequestHandlers(): void {
         };
       }
       const cwd = (await getProject(input.projectId)).folderPath;
-      const result = await mergePullRequest(cwd, {
-        number: input.number,
-        base: input.base,
-        head: input.head,
-        method: input.method,
-        cleanup: input.cleanup,
-      });
+      const { number, base, head, method, cleanup } = input;
+      const { forge } = await forgeForFolder(cwd);
+      const merge =
+        forge?.kind === 'gitlab'
+          ? { run: () => forge.merge(number, method), sigil: '!' }
+          : undefined;
+      const change = { number, base, head, method, cleanup };
+      const result = await (merge
+        ? mergePullRequest(cwd, change, merge)
+        : mergePullRequest(cwd, change));
       if (result.merged) schedulePipelineCheck(input.projectId);
       return result;
     },

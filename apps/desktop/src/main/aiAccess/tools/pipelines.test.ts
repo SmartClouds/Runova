@@ -10,7 +10,7 @@ const gh = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock('../../pipelines/githubActions', () => ({
+vi.mock('../../pipelines/forgePipelines', () => ({
   fetchProjectPipelineStatus: async () => ({
     projectId: 'p1',
     cliAvailable: true,

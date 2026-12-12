@@ -15,6 +15,7 @@ import type {
 import { killProcessTree } from '../process/spawnStreaming';
 import { isRunningUnderRosetta, isXcrunArchMismatch, ROSETTA_GIT_MESSAGE } from '../system/rosetta';
 import { ghApi, isGhCliAvailable, parseGithubRemote } from './githubCli';
+import { withCredentials } from './networkCredentials';
 import { splitTagPrefix, tagHasPrefix } from './versioning';
 
 const execFileAsync = promisify(execFile);
@@ -99,13 +100,14 @@ export async function git(
   args: string[],
   timeoutMs = GIT_TIMEOUT_MS,
 ): Promise<string> {
+  const signed = await withCredentials(cwd, args);
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const { stdout } = await execFileAsync('git', ['-C', cwd, ...args], {
+      const { stdout } = await execFileAsync('git', ['-C', cwd, ...signed.args], {
         timeout: timeoutMs,
         windowsHide: true,
         maxBuffer: 10 * 1024 * 1024,
-        env: gitEnv(),
+        env: { ...gitEnv(), ...signed.env },
       });
       return stdout;
     } catch (error) {
@@ -146,25 +148,24 @@ function streamError(message: string, fields: Omit<GitStreamError, keyof Error>)
  * execFile it hands stderr over while git runs, and an abort or timeout takes down git's own
  * children too (remote-https, index-pack), so nothing keeps writing into the folder afterwards.
  */
-export function gitStream(
+export async function gitStream(
   cwd: string,
   args: string[],
   options: GitStreamOptions = {},
 ): Promise<string> {
   const { timeoutMs = GIT_TIMEOUT_MS, signal, onStderr } = options;
+  const signed = signal?.aborted ? { args, env: {} } : await withCredentials(cwd, args);
   if (signal?.aborted) {
-    return Promise.reject(
-      streamError('git was stopped before it started.', {
-        stderr: '',
-        stdout: '',
-        code: null,
-        killed: true,
-      }),
-    );
+    throw streamError('git was stopped before it started.', {
+      stderr: '',
+      stdout: '',
+      code: null,
+      killed: true,
+    });
   }
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', cwd, ...args], {
-      env: gitEnv(),
+    const child = spawn('git', ['-C', cwd, ...signed.args], {
+      env: { ...gitEnv(), ...signed.env },
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // Its own process group on macOS and Linux, so killProcessTree can signal all of it.
@@ -486,7 +487,18 @@ interface GithubApiRepoDefaultBranch {
   default_branch: string | null;
 }
 
-export async function setDefaultBranch(cwd: string, branchName: string): Promise<string> {
+/** A host other than GitHub that keeps the default branch too. */
+export interface DefaultBranchHost {
+  name: string;
+  /** False when it could not be asked, for want of a connection. */
+  set: (branch: string) => Promise<boolean>;
+}
+
+export async function setDefaultBranch(
+  cwd: string,
+  branchName: string,
+  host?: DefaultBranchHost,
+): Promise<string> {
   const sanitized = safeBranchName(branchName);
 
   const remote = await primaryRemote(cwd);
@@ -504,6 +516,14 @@ export async function setDefaultBranch(cwd: string, branchName: string): Promise
   const currentDefault = await detectDefaultBranch(cwd, remote);
   if (currentDefault === sanitized) {
     return `'${sanitized}' is already the default branch.`;
+  }
+
+  if (host) {
+    const done = await host.set(sanitized);
+    await git(cwd, ['remote', 'set-head', remote, sanitized]);
+    return done
+      ? `Default branch is now '${sanitized}' on ${host.name}.`
+      : `Local remote HEAD now points at '${sanitized}'. Connect the server to change it on ${host.name} too.`;
   }
 
   const remoteUrl = ((await gitOrNull(cwd, ['remote', 'get-url', remote])) ?? '').trim();
@@ -637,6 +657,7 @@ export async function renameBranch(
   from: string,
   to: string,
   updateRemote: boolean,
+  host?: DefaultBranchHost,
 ): Promise<string> {
   const currentName = safeBranchName(from);
   const nextName = safeBranchName(to);
@@ -663,7 +684,7 @@ export async function renameBranch(
       notes.push(`Pushed '${nextName}' to ${remote}.`);
       const defaultBranch = await detectDefaultBranch(cwd, remote);
       if (info.remote && (defaultBranch === currentName || defaultBranch === nextName)) {
-        notes.push(await setDefaultBranch(cwd, nextName));
+        notes.push(await setDefaultBranch(cwd, nextName, host));
       }
       if (info.remote) {
         await git(cwd, ['push', remote, '--delete', currentName], PUSH_TIMEOUT_MS);

@@ -99,7 +99,7 @@ describe('PullRequestSection states', () => {
 
   it('explains a repository that is not on GitHub', () => {
     renderSection(status({ github: null, pr: null }));
-    expect(screen.getByText('No GitHub remote')).toBeInTheDocument();
+    expect(screen.getByText('No GitHub or GitLab remote')).toBeInTheDocument();
   });
 
   it('keeps the raw gh error in a tooltip instead of printing it', async () => {

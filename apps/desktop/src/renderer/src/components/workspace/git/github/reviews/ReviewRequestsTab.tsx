@@ -1,10 +1,12 @@
 import type { Project } from '@runova/core';
+import { type ForgeWords, repoKeyLabel } from '@runova/core';
 import type {
   GithubReviewFilter,
   GithubReviewRequestItem,
   GithubReviewScope,
 } from '@shared/apiTypes';
 import { useEffect, useRef, useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { CircleCheck, Eye, GitPullRequest, Globe, Sparkles, Users } from '@/components/icons';
 import { Chip, EmptyState, PillTabs, SearchPill } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -15,10 +17,13 @@ import { HubNotice, ListSkeleton, PersonAvatar } from '../parts';
 import { useDebouncedValue, useReviewRequests } from '../useGithubHub';
 import { ReviewRequestDetail } from './ReviewRequestDetail';
 
-const SCOPES: { value: GithubReviewScope; label: string }[] = [
-  { value: 'repo', label: 'This repository' },
-  { value: 'all', label: 'All repositories' },
-];
+function scopeItems(words: ForgeWords): { value: GithubReviewScope; label: string }[] {
+  const many = words.repository === 'project' ? 'projects' : 'repositories';
+  return [
+    { value: 'repo', label: `This ${words.repository}` },
+    { value: 'all', label: `All ${many}` },
+  ];
+}
 
 /** What the AI review of one pull request is up to, as a word on its row. */
 function AiState({ repo, number }: { repo: string; number: number }): React.JSX.Element | null {
@@ -93,6 +98,7 @@ function RequestRow({
   onSelect: () => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const viaTeam = !item.requestedFromYou && item.teams.length > 0;
   return (
     <button
@@ -122,9 +128,14 @@ function RequestRow({
         <span className="line-clamp-2 text-[13px] font-medium leading-snug">{item.title}</span>
         <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
           {showRepo ? (
-            <span className="max-w-40 truncate font-mono text-foreground/70">{item.repo}</span>
+            <span className="max-w-40 truncate font-mono text-foreground/70">
+              {repoKeyLabel(item.repo)}
+            </span>
           ) : null}
-          <span>#{item.number}</span>
+          <span>
+            {words.sigil}
+            {item.number}
+          </span>
           <span aria-hidden>·</span>
           <span>{item.author ?? 'ghost'}</span>
           <span aria-hidden>·</span>
@@ -139,11 +150,13 @@ function RequestRow({
             </Chip>
           ) : null}
           <AiState repo={item.repo} number={item.number} />
-          <span className="ml-auto flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
-            <span className="text-success">+{item.additions}</span>
-            <span className="text-destructive">−{item.deletions}</span>
-            <SizeBar additions={item.additions} deletions={item.deletions} />
-          </span>
+          {item.additions !== null && item.deletions !== null ? (
+            <span className="ml-auto flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
+              <span className="text-success">+{item.additions}</span>
+              <span className="text-destructive">−{item.deletions}</span>
+              <SizeBar additions={item.additions} deletions={item.deletions} />
+            </span>
+          ) : null}
         </span>
       </span>
     </button>
@@ -156,6 +169,7 @@ function RequestRow({
  * picked pull request and its AI review on the right.
  */
 export function ReviewRequestsTab({ project }: { project: Project }): React.JSX.Element {
+  const { words, forge } = useForge();
   const [scope, setScope] = useState<GithubReviewScope>('repo');
   const [filter, setFilter] = useState<GithubReviewFilter>('waiting');
   const [search, setSearch] = useState('');
@@ -235,14 +249,15 @@ export function ReviewRequestsTab({ project }: { project: Project }): React.JSX.
               ? `No review request matches "${settledSearch}".`
               : filter === 'waiting'
                 ? scope === 'repo'
-                  ? 'No open pull request in this repository asks for your review.'
-                  : 'No open pull request anywhere on GitHub asks for your review.'
-                : 'Pull requests you reviewed show here while they stay open.'
+                  ? `No open ${words.change} in this ${words.repository} asks for your review.`
+                  : `No open ${words.change} anywhere on ${forge?.host ?? words.name} asks for your review.`
+                : `${words.changesTitle} you reviewed show here while they stay open.`
           }
           action={
             scope === 'repo' && !searching ? (
               <Button size="sm" variant="soft" onClick={() => setScope('all')}>
-                <Globe className="h-3.5 w-3.5" /> Look in all repositories
+                <Globe className="h-3.5 w-3.5" /> Look in{' '}
+                {scopeItems(words)[1]?.label.toLowerCase()}
               </Button>
             ) : undefined
           }
@@ -305,7 +320,7 @@ export function ReviewRequestsTab({ project }: { project: Project }): React.JSX.
             label="Where to look"
             kind="toggle"
             size="xs"
-            items={SCOPES.map((item) => ({
+            items={scopeItems(words).map((item) => ({
               ...item,
               icon:
                 item.value === 'repo' ? (
@@ -332,10 +347,12 @@ export function ReviewRequestsTab({ project }: { project: Project }): React.JSX.
             <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Sparkles className="h-5 w-5" />
             </span>
-            <p className="text-[13px] font-medium">Review your coworkers' pull requests with AI</p>
+            <p className="text-[13px] font-medium">
+              Review your coworkers' {words.changes} with AI
+            </p>
             <p className="text-[12px] text-muted-foreground">
-              Pick a pull request to see it here. An agent CLI lists what it finds, and you post the
-              valid findings as one review.
+              Pick a {words.change} to see it here. An agent CLI lists what it finds, and you post
+              the valid findings as one review.
             </p>
           </div>
         </div>

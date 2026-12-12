@@ -2,7 +2,9 @@ import type { GitOpResult, WorkspaceGitState } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, GitBranch, Github, RefreshCw, Spinner } from '@/components/icons';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { useForge } from '@/components/forge/ForgeProvider';
+import { ArrowDown, ArrowUp, GitBranch, RefreshCw, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { queryKeys } from '@/lib/queryKeys';
@@ -145,6 +147,7 @@ export function BranchBar({
   /** Opens the GitHub view. Only there when the repository has a remote to look at. */
   onOpenGithub?: () => void;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const revealPanelSection = useWorkspaceStore((s) => s.revealPanelSection);
   return (
     <div className={cn('flex h-9 shrink-0 items-center gap-1 pl-1.5 pr-1.5', HAIRLINE_BELOW)}>
@@ -173,8 +176,8 @@ export function BranchBar({
       <BranchPrPill projectId={projectId} />
       <SyncControls projectId={projectId} state={state} />
       {onOpenGithub ? (
-        <HeaderButton label="Open the GitHub view" onClick={onOpenGithub}>
-          <Github className="h-3 w-3" />
+        <HeaderButton label={`Open the ${words.name} view`} onClick={onOpenGithub}>
+          <ForgeIcon kind={kind} className="h-3 w-3" />
         </HeaderButton>
       ) : null}
     </div>

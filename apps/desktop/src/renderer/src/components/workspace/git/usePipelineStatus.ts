@@ -5,6 +5,8 @@ import type {
 } from '@shared/apiTypes';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { forgeOf } from '@/components/forge/ForgeProvider';
+import { gitlabSetup } from '@/components/forge/GitlabSetupNotice';
 import { type RunTone, runTone } from '@/components/pipelines/runStatus';
 import { queryKeys } from '@/lib/queryKeys';
 
@@ -33,6 +35,8 @@ export type PipelineNotice =
   | { kind: 'no-cli' }
   | { kind: 'signed-out' }
   | { kind: 'no-remote' }
+  /** A GitLab server to connect, unlock or give a new token, or a host that may be one. */
+  | { kind: 'gitlab-setup'; status: ProjectPipelineStatus }
   | { kind: 'no-workflows'; repo: string };
 
 export type PipelinesView =
@@ -51,10 +55,10 @@ export interface PipelinesState {
 }
 
 /**
- * GitHub Actions for one project: each workflow's latest run, failures first. The Pipelines section
+ * The pipelines of one project, on GitHub or GitLab: each one's latest run, failures first. The Pipelines section
  * and its larger-view dialog both render from one call of this, so they never disagree.
  *
- * Only reads while `enabled`, because a folded section renders nothing and should not poll GitHub.
+ * Only reads while `enabled`, because a folded section renders nothing and should not poll its host.
  */
 export function usePipelineStatus(
   projectId: string,
@@ -101,14 +105,18 @@ function toView(
   const remembered = lastGood?.projectId === projectId ? lastGood.data : undefined;
   const data = latest?.error || !latest ? (remembered ?? latest) : latest;
 
+  if (data && gitlabSetup(data)) {
+    return { kind: 'notice', notice: { kind: 'gitlab-setup', status: data } };
+  }
   if (!data || data.error) {
     return { kind: 'notice', notice: { kind: 'error', error: data?.error ?? null } };
   }
   if (!data.cliAvailable) return { kind: 'notice', notice: { kind: 'no-cli' } };
   if (!data.authenticated) return { kind: 'notice', notice: { kind: 'signed-out' } };
-  if (!data.github) return { kind: 'notice', notice: { kind: 'no-remote' } };
+  const forge = forgeOf(data);
+  if (!forge) return { kind: 'notice', notice: { kind: 'no-remote' } };
 
-  const repo = `${data.github.owner}/${data.github.repo}`;
+  const repo = forge.key;
   if (data.workflows.length === 0) {
     return { kind: 'notice', notice: { kind: 'no-workflows', repo } };
   }

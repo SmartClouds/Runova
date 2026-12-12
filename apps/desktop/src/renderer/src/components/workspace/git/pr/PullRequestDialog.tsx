@@ -1,5 +1,6 @@
-import type { Project } from '@runova/core';
+import { forgeWords, type Project } from '@runova/core';
 import type { PullRequestStatus } from '@shared/apiTypes';
+import { forgeOf } from '@/components/forge/ForgeProvider';
 import { ExternalLink, GitPullRequest, RefreshCw } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -33,7 +34,9 @@ export function PullRequestDialog({
 }): React.JSX.Element {
   const close = (): void => onOpenChange(false);
   const pr = status?.pr;
-  const repo = status?.github ? `${status.github.owner}/${status.github.repo}` : null;
+  const forge = forgeOf(status);
+  const repo = forge?.label ?? null;
+  const words = forgeWords(forge?.kind ?? 'github');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -50,19 +53,19 @@ export function PullRequestDialog({
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
             <GitPullRequest className="h-3.5 w-3.5" />
           </span>
-          <DialogTitle className="text-sm font-semibold">Pull request</DialogTitle>
+          <DialogTitle className="text-sm font-semibold">{words.changeTitle}</DialogTitle>
           {repo ? (
             <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{repo}</span>
           ) : null}
           <DialogDescription className="sr-only">
-            Create, review and merge the pull request for {status?.branch ?? 'this branch'}.
+            Create, review and merge the {words.change} for {status?.branch ?? 'this branch'}.
           </DialogDescription>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
-            <SimpleTooltip label="Refresh from GitHub">
+            <SimpleTooltip label={`Refresh from ${words.name}`}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Refresh from GitHub"
+                aria-label={`Refresh from ${words.name}`}
                 onClick={onRetry}
                 disabled={fetching}
               >
@@ -75,11 +78,11 @@ export function PullRequestDialog({
               </Button>
             </SimpleTooltip>
             {pr ? (
-              <SimpleTooltip label="Open on GitHub">
+              <SimpleTooltip label={`Open on ${words.name}`}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Open on GitHub"
+                  aria-label={`Open on ${words.name}`}
                   onClick={() => void window.runova.shell.openExternal(pr.url)}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />

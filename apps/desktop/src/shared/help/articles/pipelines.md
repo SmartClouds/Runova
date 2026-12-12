@@ -2,18 +2,24 @@
 title: Pipelines
 category: Ship
 order: 10
-summary: See every GitHub Actions run across all your projects in one list, stop or copy failures, watch your self-hosted runners, and see what each GitHub organization spends on Actions.
-keywords: pipelines, github actions, spend, billing, cost, minutes, plan, included minutes, organizations, orgs, hide organization, hidden accounts, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
+summary: See every GitHub Actions and GitLab pipeline run across all your projects in one list, stop or copy failures, watch your self-hosted runners, and see what each GitHub organization spends on Actions.
+keywords: pipelines, github actions, gitlab, gitlab ci, ci/cd, self-hosted gitlab, spend, billing, cost, minutes, plan, included minutes, organizations, orgs, hide organization, hidden accounts, ci, cd, workflow, runs, build, failed, passed, runner, self-hosted, add runner, install runner, new server, runner cleanup, disk space, free space, clean up, cron, scheduled task, docker prune, notifications, unread, gh cli, annotations, auto-fix, autofix, fix with ai, agent, commit, push
 route: /pipelines
 ---
 
-Pipelines is one page that lists the recent GitHub Actions runs of every project you have added to Runova. You can filter by status or repo, open a run on GitHub, cancel a run that is still going, and copy a failure to paste at an agent. The same page also holds your inbox of unread results, which is why the old `/notifications` address now redirects here.
+Pipelines is one page that lists the recent GitHub Actions and GitLab pipeline runs of every project you have added to Runova. A small GitHub or GitLab mark on each run says where it came from. You can filter by status or repo, open a run in your browser, cancel a run that is still going, and copy a failure to paste at an agent. The same page also holds your inbox of unread results, which is why the old `/notifications` address now redirects here.
 
-Runova reads runs through the GitHub CLI (`gh`), so the page only fills up once `gh` is installed and signed in.
+Runova reads GitHub runs through the GitHub CLI (`gh`), and GitLab runs with the token you connected that server with. You need either one, not both.
 
 ## Where to find it
 
 Click **Pipelines** in the sidebar under **Ship**, or open the command palette and type Pipelines. When there are unread failures, a red count badge appears next to **Pipelines** in the sidebar (and on the **Ship** menu when you have switched navigation to the top menu bar in Settings).
+
+## Getting started with GitLab
+
+Connect the server once in **Settings**, the **Agents** tab, **Git accounts**. See [Connect a GitLab server](workspace-git.md#connect-a-gitlab-server). The runs of every project with a remote on that server then show up here. If one host can not be read, a note at the top says which one and why, and the runs of the others stay on the page.
+
+GitLab has no counterpart here for the organizations and runner panels below, so those only show when you have runs on GitHub.
 
 ## Getting started: GitHub CLI and sign-in
 
@@ -21,12 +27,12 @@ Pipelines shows a short hint instead of the run list until three things are true
 
 1. The GitHub CLI is installed. If it is not, the page says "Install the GitHub CLI to see your Actions history here." with a link to cli.github.com.
 2. You are signed in. If not, click the **gh auth login** link in the hint. Runova opens a terminal titled "GitHub login" with `gh auth login` already typed. Press `Enter` in that terminal and follow the prompts.
-3. At least one project has a GitHub remote. Otherwise the page says "Add a GitHub remote on a project and its Actions runs show up here."
+3. At least one project has a GitHub remote. Otherwise the page says "Add a GitHub or GitLab remote on a project and its runs show up here."
 
 If GitHub cannot be reached (a network hiccup, DNS or a rate limit), the page says "Could not load runs from GitHub." Hover the text to see the exact error, then click **Try again**.
 
 > [!NOTE]
-> Only projects whose folder has a GitHub remote show up, and archived projects are skipped.
+> Only projects whose folder has a GitHub or GitLab remote show up, and archived projects are skipped.
 
 ## Organizations and Actions spend
 
@@ -52,7 +58,7 @@ Each run is a card with a colored stripe on the left (red for failed, green for 
 - **Title and status badge.** The run title (or the workflow name) and a badge: Queued, Running, Passed, Passed with warnings, Failed, Timed out, Cancelled or Skipped.
 - **New badge.** A red **New** badge and a red outline mean Runova raised an unread failure notice for that run.
 - **Details line.** The repo, workflow name, branch, run number (for example #42), how long the run took, and how long ago it was updated.
-- **Click the card** to open the run on GitHub in your browser. If the run had an unread notice, clicking it marks that notice as read.
+- **Click the card** to open the run on GitHub or GitLab in your browser. If the run had an unread notice, clicking it marks that notice as read.
 - **Open project button** (folder icon on the right). Opens the project's Git tab. It only appears for runs that belong to a project in Runova.
 
 At the bottom, a line such as "Showing 12 of 30 runs across 4 repos" tells you how much the filters are hiding. The list refreshes by itself about once a minute.

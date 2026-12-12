@@ -1,6 +1,8 @@
 import { type Project, summarizeChecks } from '@runova/core';
 import type { GithubRepoOverview, PullRequestStatus } from '@shared/apiTypes';
 import { useId } from 'react';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   ArrowRight,
   CircleDot,
@@ -8,7 +10,6 @@ import {
   Eye,
   GitBranch,
   GitFork,
-  Github,
   GitPullRequest,
   Link,
   Play,
@@ -54,10 +55,18 @@ function OverviewSkeleton(): React.JSX.Element {
 }
 
 function Hero({ repo }: { repo: GithubRepoOverview }): React.JSX.Element {
-  const [owner, name] = repo.fullName.split('/');
+  const { kind } = useForge();
+  // A GitLab project can sit in subgroups, all of which read as its owner.
+  const cut = repo.fullName.lastIndexOf('/');
+  const owner = repo.fullName.slice(0, cut);
+  const name = repo.fullName.slice(cut + 1);
   return (
     <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/[0.12] via-foreground/[0.03] to-transparent p-5 ring-1 ring-inset ring-foreground/[0.08]">
-      <Github className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-foreground/[0.04]" />
+      <ForgeIcon
+        kind={kind}
+        plain
+        className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-foreground/[0.04]"
+      />
       <div className="relative flex flex-wrap items-center gap-1.5">
         <Chip tone={repo.isPrivate ? 'warning' : 'success'} dot>
           {repo.isPrivate ? 'Private' : 'Public'}
@@ -134,10 +143,14 @@ function Stats({
   repo: GithubRepoOverview;
   onNavigate: (tab: GithubHubTab) => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const stats: Stat[] = [
     { key: 'stars', icon: <Star />, label: 'Stars', value: repo.stars },
     { key: 'forks', icon: <GitFork />, label: 'Forks', value: repo.forks },
-    { key: 'watchers', icon: <Eye />, label: 'Watchers', value: repo.watchers },
+    // Left out where the host does not count them, rather than shown as none.
+    ...(repo.watchers === null
+      ? []
+      : [{ key: 'watchers', icon: <Eye />, label: 'Watchers', value: repo.watchers }]),
     {
       key: 'issues',
       icon: <CircleDot />,
@@ -149,14 +162,20 @@ function Stats({
     {
       key: 'prs',
       icon: <GitPullRequest />,
-      label: 'Open pull requests',
+      label: `Open ${words.changes}`,
       value: repo.openPullRequests,
       tab: 'pullRequests',
-      name: `${plural(repo.openPullRequests, 'open pull request')}, show them`,
+      name: `${plural(repo.openPullRequests, `open ${words.change}`)}, show them`,
     },
   ];
   return (
-    <ul aria-label="Repository stats" className="grid grid-cols-2 gap-3 @2xl:grid-cols-5">
+    <ul
+      aria-label="Repository stats"
+      className={cn(
+        'grid grid-cols-2 gap-3',
+        stats.length === 5 ? '@2xl:grid-cols-5' : '@2xl:grid-cols-4',
+      )}
+    >
       {stats.map((stat) => {
         const body = (
           <>
@@ -264,6 +283,7 @@ function ThisBranch({
   status: PullRequestStatus | undefined;
   onNavigate: (tab: GithubHubTab) => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const id = useId();
   const pr = status?.pr ?? null;
   const checks = pr ? summarizeChecks(pr.checks) : null;
@@ -296,7 +316,8 @@ function ThisBranch({
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-medium leading-snug">{pr.title}</p>
               <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
-                #{pr.number} · {pr.head} → {pr.base}
+                {words.sigil}
+                {pr.number} · {pr.head} → {pr.base}
               </p>
             </div>
           </div>
@@ -323,7 +344,7 @@ function ThisBranch({
             ) : null}
           </div>
           <Button size="sm" variant="tint" shape="pill" onClick={() => onNavigate('pullRequests')}>
-            Open the pull request
+            Open the {words.change}
             <ArrowRight />
           </Button>
         </div>
@@ -331,21 +352,21 @@ function ThisBranch({
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
             On <span className="font-mono text-foreground">{status.branch}</span>, the default
-            branch. Pull requests come from other branches.
+            branch. {words.changesTitle} come from other branches.
           </p>
           <Button size="sm" variant="soft" shape="pill" onClick={() => onNavigate('pullRequests')}>
-            Browse pull requests
+            Browse {words.changes}
             <ArrowRight />
           </Button>
         </div>
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            No pull request yet for{' '}
+            No {words.change} yet for{' '}
             <span className="font-mono text-foreground">{status?.branch ?? 'this branch'}</span>.
           </p>
           <Button size="sm" variant="tint" shape="pill" onClick={() => onNavigate('pullRequests')}>
-            Create a pull request
+            Create a {words.change}
             <ArrowRight />
           </Button>
         </div>
@@ -361,6 +382,7 @@ function Pipelines({
   pipelines: PipelinesState;
   onNavigate: (tab: GithubHubTab) => void;
 }): React.JSX.Element {
+  const { words } = useForge();
   const id = useId();
   const { view } = pipelines;
   const rows = view.kind === 'ready' ? view.rows : [];
@@ -402,8 +424,8 @@ function Pipelines({
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {view.kind === 'notice' && view.notice.kind === 'no-workflows'
-            ? 'This repository has no workflows yet.'
-            : 'Pipelines show up here once GitHub can be read.'}
+            ? `This ${words.repository} has no pipelines yet.`
+            : `Pipelines show up here once ${words.name} can be read.`}
         </p>
       ) : (
         <ul className="space-y-1">
@@ -526,6 +548,7 @@ function WaitingReviews({
   projectId: string;
   onNavigate: (tab: GithubHubTab) => void;
 }): React.JSX.Element | null {
+  const { words } = useForge();
   const id = useId();
   const result = useReviewRequests(projectId, 'repo', 'waiting', '').data;
   const items = result?.ok ? (result.data ?? []) : [];
@@ -552,7 +575,8 @@ function WaitingReviews({
             {item.author ? <PersonAvatar login={item.author} size="xs" /> : null}
             <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
             <span className="shrink-0 text-[11px] text-muted-foreground">
-              #{item.number} · {timeAgo(item.updatedAt)}
+              {words.sigil}
+              {item.number} · {timeAgo(item.updatedAt)}
             </span>
           </li>
         ))}

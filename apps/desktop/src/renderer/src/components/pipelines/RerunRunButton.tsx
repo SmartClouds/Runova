@@ -1,3 +1,4 @@
+import { wordsForRepo } from '@runova/core';
 import type { GithubWorkflowRunInfo } from '@shared/apiTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -12,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-import { RerunConfirmDialog, RERUN_SCOPES as SCOPES } from './RerunConfirmDialog';
+import { RerunConfirmDialog, rerunScopes } from './RerunConfirmDialog';
 import type { RerunScope } from './rerunPlan';
 
 /** The picture beside each choice in the menu: the whole stack of jobs, or just the ones that broke. */
@@ -48,6 +49,7 @@ export function RerunRunButton({
   canRerunFailed: boolean;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
+  const SCOPES = rerunScopes(repo);
   const attempt = run.runAttempt ?? 1;
   const [sending, setSending] = useState(false);
   // The choice being confirmed. It outlives `asking`, so the dialog keeps its words as it fades out.
@@ -88,7 +90,9 @@ export function RerunRunButton({
       toast.success(sent);
       setStartedFrom(attempt);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not re-run that workflow.');
+      toast.error(
+        error instanceof Error ? error.message : `Could not re-run that ${wordsForRepo(repo).run}.`,
+      );
     } finally {
       setSending(false);
     }

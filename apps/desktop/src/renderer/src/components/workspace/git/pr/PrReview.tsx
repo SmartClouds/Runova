@@ -6,6 +6,7 @@ import {
 } from '@runova/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useForge } from '@/components/forge/ForgeProvider';
 import { Check, MessageSquare, Robot, Send, Spinner, Wand2 } from '@/components/icons';
 import { FOOTER_HAIRLINE } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function PrReview({
   project: Project;
   pr: PullRequestInfo;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const actions = usePullRequestActions(project.id);
   const [showResolved, setShowResolved] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -131,9 +133,9 @@ export function PrReview({
           open={fixing}
           onOpenChange={setFixing}
           title="Fix review comments with AI"
-          description={`#${pr.number} · ${open.length} open ${open.length === 1 ? 'thread' : 'threads'}`}
+          description={`${words.sigil}${pr.number} · ${open.length} open ${open.length === 1 ? 'thread' : 'threads'}`}
           jobKey={`pr-review-fix:${project.id}:${pr.number}:${open.map((t) => t.id).join(',')}`}
-          source={{ prompt: buildReviewFixPrompt(pr, open) }}
+          source={{ prompt: buildReviewFixPrompt(pr, open, kind) }}
         />
       ) : null}
       {reviewing ? (
@@ -151,6 +153,7 @@ export function PrReview({
 
 /** A PR comment, with the configured review bot commands one click away. */
 function CommentBox({ onPost }: { onPost: (body: string) => Promise<boolean> }): React.JSX.Element {
+  const { words } = useForge();
   const settings = useQuery({
     queryKey: queryKeys.settings,
     queryFn: () => window.runova.settings.get(),
@@ -200,7 +203,7 @@ function CommentBox({ onPost }: { onPost: (body: string) => Promise<boolean> }):
       <textarea
         rows={2}
         value={body}
-        aria-label="Comment on the pull request"
+        aria-label={`Comment on the ${words.change}`}
         placeholder="Comment or a review command… (Ctrl+Enter to post)"
         onChange={(event) => setBody(event.target.value)}
         onKeyDown={(event) => {

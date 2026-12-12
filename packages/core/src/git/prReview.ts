@@ -5,6 +5,8 @@
  * the diff and the rest listed in the review's own text.
  */
 
+import { type ForgeKind, forgeWords, repoKeyLabel } from './forge.js';
+
 export type ReviewSeverity = 'blocker' | 'major' | 'minor' | 'nit';
 
 export const REVIEW_SEVERITIES: readonly ReviewSeverity[] = ['blocker', 'major', 'minor', 'nit'];
@@ -48,10 +50,14 @@ export interface RequestedReviewTarget {
 }
 
 /** The part of the prompt the user reads and may change before the review runs. */
-export function buildRequestedReviewInstructions(pr: RequestedReviewTarget): string {
+export function buildRequestedReviewInstructions(
+  pr: RequestedReviewTarget,
+  forge: ForgeKind = 'github',
+): string {
+  const words = forgeWords(forge);
   const by = pr.author ? ` by @${pr.author}` : '';
   return [
-    `Review pull request #${pr.number} "${pr.title}"${by} in ${pr.repo} (${pr.head} into ${pr.base}) as a careful senior engineer. A coworker asked for this review.`,
+    `Review ${words.change} ${words.sigil}${pr.number} "${pr.title}"${by} in ${repoKeyLabel(pr.repo)} (${pr.head} into ${pr.base}) as a careful senior engineer. A coworker asked for this review.`,
     'Do not edit any files. Read the repository only where you need context for the diff.',
     '',
     'Look for bugs, missing edge cases, security problems and anything that would break existing behaviour. Skip style nits a formatter would catch.',

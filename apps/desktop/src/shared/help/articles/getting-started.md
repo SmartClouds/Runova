@@ -48,7 +48,7 @@ The app is organised around a menu with a few pages at the top and four headed g
 
 | Page | What it is for |
 | --- | --- |
-| **Pipelines** | Watch GitHub Actions runs. See [Pipelines](pipelines.md). |
+| **Pipelines** | Watch GitHub Actions and GitLab pipelines. See [Pipelines](pipelines.md). |
 | **Deploy** | Set up servers, containers, sites and certificates. See [Deploy](deploy.md). |
 | **Docker** | Manage containers on this machine. See [Docker](docker.md). |
 | **Android** | Manage the Android SDK, emulators and devices. See [Android](android.md). |

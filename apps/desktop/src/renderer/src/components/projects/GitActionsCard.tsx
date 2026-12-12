@@ -1,12 +1,15 @@
 import type { ProjectGithubAction } from '@runova/core';
+import { forgeWords, repoKeyKind, wordsForRepo } from '@runova/core';
 import type { GithubWorkflowInfo, GithubWorkflowRunInfo } from '@shared/apiTypes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { forgeOf } from '@/components/forge/ForgeProvider';
+import { GitlabSetupNotice, gitlabSetup } from '@/components/forge/GitlabSetupNotice';
 import {
   CircleCheck,
   ExternalLink,
-  Github,
   Play,
   RefreshCw,
   Spinner,
@@ -91,11 +94,14 @@ export function GitActionsCard({
     storageKey: `pipeline-status:${projectId}`,
     query: statusQuery,
     failureOf: (result) => result.error,
-    title: 'Could not refresh GitHub Actions',
+    title: 'Could not refresh the pipelines',
   });
 
   const status = lastGood.data;
-  const repo = status?.github ? `${status.github.owner}/${status.github.repo}` : '';
+  const forge = forgeOf(status);
+  const repo = forge?.key ?? '';
+  const words = forgeWords(forge?.kind ?? 'github');
+  const setup = gitlabSetup(statusQuery.data);
   // While the save is in flight the switch should already show where it was dragged to.
   const effectiveMuted =
     watchMutation.isPending && watchMutation.variables ? watchMutation.variables : muted;
@@ -117,7 +123,7 @@ export function GitActionsCard({
         toast.error(result.error);
         return;
       }
-      toast.success('Asked GitHub to stop that run.');
+      toast.success(`Asked ${words.name} to stop that ${words.run}.`);
       refreshSoon();
     },
     onError: (error) => {
@@ -131,8 +137,8 @@ export function GitActionsCard({
   ): Promise<void> {
     const confirmed = await confirmDialog({
       title: `Stop ${workflow.name}?`,
-      description: `Run #${run.runNumber} on ${run.headBranch || 'this branch'} will be cancelled. Jobs already finished stay as they are.`,
-      confirmLabel: 'Stop run',
+      description: `${words.runTitle} #${run.runNumber} on ${run.headBranch || 'this branch'} will be cancelled. Jobs already finished stay as they are.`,
+      confirmLabel: `Stop ${words.run}`,
       variant: 'destructive',
     });
     if (confirmed) cancelMutation.mutate(run.id);
@@ -162,13 +168,14 @@ export function GitActionsCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Github className="h-4 w-4" />
+            <ForgeIcon kind={forge?.kind ?? 'github'} className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium">GitHub Actions</p>
+            <p className="text-sm font-medium">{words.ci}</p>
             <p className="text-xs text-muted-foreground">
-              Every workflow in this repo is watched, and failures go to Notifications. Switch one
-              off to stop hearing about it.
+              {forge?.kind === 'gitlab'
+                ? 'The pipelines of this project are watched, and failures go to Notifications. Switch it off to stop hearing about them.'
+                : 'Every workflow in this repo is watched, and failures go to Notifications. Switch one off to stop hearing about it.'}
             </p>
           </div>
         </div>
@@ -200,6 +207,8 @@ export function GitActionsCard({
           <Spinner className="h-3.5 w-3.5 animate-spin" />
           Reading workflows…
         </div>
+      ) : setup ? (
+        <GitlabSetupNotice status={statusQuery.data} size="sm" />
       ) : status?.error ? (
         <div className="rounded-xl bg-foreground/[0.03] px-3 py-4 text-sm text-muted-foreground ring-1 ring-inset ring-foreground/[0.07]">
           <p>{status.error}</p>
@@ -215,7 +224,9 @@ export function GitActionsCard({
         </div>
       ) : !status || status.workflows.length === 0 ? (
         <p className="rounded-xl bg-foreground/[0.03] px-3 py-4 text-sm text-muted-foreground ring-1 ring-inset ring-foreground/[0.07]">
-          No GitHub Actions workflows in this repository yet.
+          {forge?.kind === 'gitlab'
+            ? 'No CI/CD configuration in this project yet.'
+            : 'No GitHub Actions workflows in this repository yet.'}
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -264,6 +275,7 @@ function WorkflowRow({
   onStarted: () => void;
 }): React.JSX.Element {
   const [runOpen, setRunOpen] = useState(false);
+  const words = wordsForRepo(repo);
   const tone = runTone(run);
   const running = run != null && run.status !== 'completed';
   const failed = tone.variant === 'destructive';
@@ -294,7 +306,7 @@ function WorkflowRow({
         ) : tone.variant === 'destructive' ? (
           <TriangleAlert className="h-3.5 w-3.5" />
         ) : (
-          <Github className="h-3.5 w-3.5" />
+          <ForgeIcon kind={repoKeyKind(repo)} className="h-3.5 w-3.5" />
         )}
       </span>
       <div className="min-w-0 flex-1">
@@ -312,7 +324,7 @@ function WorkflowRow({
         </p>
       </div>
       {running && run ? (
-        <SimpleTooltip label="Stop this run">
+        <SimpleTooltip label={`Stop this ${words.run}`}>
           <Button
             variant="ghost"
             size="icon"
@@ -325,7 +337,9 @@ function WorkflowRow({
           </Button>
         </SimpleTooltip>
       ) : workflow.dispatchable && repo ? (
-        <SimpleTooltip label="Run this workflow now">
+        <SimpleTooltip
+          label={words.name === 'GitLab' ? 'Run a new pipeline' : 'Run this workflow now'}
+        >
           <Button
             variant="ghost"
             size="icon"
@@ -361,13 +375,13 @@ function WorkflowRow({
         />
       ) : null}
       {run?.htmlUrl ? (
-        <SimpleTooltip label="Open this run on GitHub">
+        <SimpleTooltip label={`Open this ${words.run} on ${words.name}`}>
           <Button
             variant="ghost"
             size="icon"
             className="shrink-0"
             onClick={() => void window.runova.shell.openExternal(run.htmlUrl)}
-            aria-label="Open run on GitHub"
+            aria-label={`Open ${words.run} on ${words.name}`}
           >
             <ExternalLink className="h-3.5 w-3.5" />
           </Button>

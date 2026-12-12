@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CliLogo } from '@/components/cliLogos';
+import { useForge } from '@/components/forge/ForgeProvider';
 import {
   ArrowLeft,
   ArrowRight,
@@ -68,8 +69,9 @@ export function LocalReviewDialog({
   onOpenChange: (open: boolean) => void;
   onPost: (body: string) => Promise<boolean>;
 }): React.JSX.Element {
+  const { words, kind } = useForge();
   const navigate = useNavigate();
-  const defaultInstructions = useMemo(() => buildLocalReviewInstructions(pr), [pr]);
+  const defaultInstructions = useMemo(() => buildLocalReviewInstructions(pr, kind), [pr, kind]);
   const setup = useReviewSetup(project, defaultInstructions, ['run' as const]);
   const { cli, step, chosenModel, chosenEffort, modelLabel, effortLabel, instructions } = setup;
   const [mode, setMode] = useState<PrReviewMode>(setup.rememberedMode);
@@ -135,7 +137,7 @@ export function LocalReviewDialog({
       project,
       {
         cliId: cli.id,
-        prompt: buildWorkspaceReviewPrompt(instructions, pr),
+        prompt: buildWorkspaceReviewPrompt(instructions, pr, kind),
         // The same flags the background run gets; the launch builder places them on the command.
         runArgs: launchDefaultParts(cli.id, { model: chosenModel, effort: chosenEffort }).flatMap(
           (part) => part.args,
@@ -164,10 +166,10 @@ export function LocalReviewDialog({
 
   const description = phase
     ? phase.kind === 'ready' && phase.cliName
-      ? `${phase.cliName} reviewed the diff without changing any files. Edit the review, then post it on the pull request.`
+      ? `${phase.cliName} reviewed the diff without changing any files. Edit the review, then post it on the ${words.change}.`
       : `${cli?.name ?? 'The CLI'} reads the diff without changing any files. You can edit the review before it is posted.`
     : {
-        cli: 'Pick the CLI that reviews the pull request.',
+        cli: `Pick the CLI that reviews the ${words.change}.`,
         model: `Pick the model ${cli?.name ?? 'the CLI'} reviews with.`,
         effort: 'Pick how hard the model thinks before it answers.',
         prompt: 'Read what the CLI will be asked, and change or add anything you like.',
@@ -190,7 +192,7 @@ export function LocalReviewDialog({
           {phase ? (
             phase.kind === 'failed' ? (
               <Notice tone="destructive" className="text-[12px]">
-                <p className="font-medium text-destructive">Could not review the pull request</p>
+                <p className="font-medium text-destructive">Could not review the {words.change}</p>
                 <p className="mt-0.5 text-muted-foreground">{phase.error}</p>
               </Notice>
             ) : (
@@ -222,7 +224,13 @@ export function LocalReviewDialog({
               promptHint={
                 <>
                   The diff is added when the review runs: attached to the prompt when it runs here,
-                  or read by the CLI with <code>gh pr diff {pr.number}</code> in the workspace.
+                  or read by the CLI with{' '}
+                  <code>
+                    {kind === 'gitlab'
+                      ? `git diff origin/${pr.base}...HEAD`
+                      : `gh pr diff ${pr.number}`}
+                  </code>{' '}
+                  in the workspace.
                 </>
               }
             />

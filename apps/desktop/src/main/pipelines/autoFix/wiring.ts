@@ -14,7 +14,7 @@ import { forwardNotification } from '../../notifications/forward';
 import { showOsNotification } from '../../notifications/osNotification';
 import { store } from '../../store';
 import { findProjectScope } from '../../worktrees/resolve';
-import { fetchRunFailureText, fetchWorkflowRun, listWorkflowRuns } from '../githubActions';
+import { fetchRunFailureText, fetchWorkflowRun, listWorkflowRuns } from '../forgePipelines';
 import { schedulePipelineCheck } from '../watcher';
 import { setAutoFixClaimer } from './claims';
 import { commitAutoFix, preflightAutoFix } from './git';
@@ -139,10 +139,8 @@ function create(): AutoFixService {
         workflowName: run.name,
       };
     },
-    findRun: async (repo, workflowId, branch, wait) => {
-      const [owner, name] = repo.split('/');
-      return pickWaitedRun(await listWorkflowRuns(owner, name, workflowId, 20), branch, wait);
-    },
+    findRun: async (repo, workflowId, branch, wait) =>
+      pickWaitedRun(await listWorkflowRuns(repo, workflowId, 20), branch, wait),
     failureText: fetchRunFailureText,
     preflight: preflightAutoFix,
     commit: commitAutoFix,

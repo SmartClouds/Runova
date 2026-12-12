@@ -4,6 +4,8 @@
  * against captured gh output.
  */
 
+import { type ForgeKind, forgeWords } from './forge.js';
+
 export type PullRequestState = 'OPEN' | 'CLOSED' | 'MERGED';
 export type MergeMethod = 'squash' | 'merge' | 'rebase';
 
@@ -54,6 +56,8 @@ export interface PullRequestInfo {
   deletions: number;
   checks: PrCheck[];
   threads: PrReviewThread[];
+  /** The ways of merging the project allows, when the host says. Left out, every method is. */
+  mergeMethods?: MergeMethod[];
 }
 
 export interface ChecksSummary {
@@ -233,9 +237,14 @@ export function parseReviewThreads(json: unknown): PrReviewThread[] {
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Why the PR can't be merged yet, in the order worth fixing them. Empty means it can. */
-export function mergeBlockers(pr: PullRequestInfo): MergeBlocker[] {
+export function mergeBlockers(pr: PullRequestInfo, forge: ForgeKind = 'github'): MergeBlocker[] {
   if (pr.state !== 'OPEN') {
-    return [{ kind: 'not-open', message: `This pull request is ${pr.state.toLowerCase()}.` }];
+    return [
+      {
+        kind: 'not-open',
+        message: `This ${forgeWords(forge).change} is ${pr.state.toLowerCase()}.`,
+      },
+    ];
   }
   const blockers: MergeBlocker[] = [];
   if (pr.isDraft) {
@@ -275,10 +284,15 @@ export function mergeBlockers(pr: PullRequestInfo): MergeBlocker[] {
 }
 
 /** Hands the unresolved review comments to an agent to fix in the working tree. */
-export function buildReviewFixPrompt(pr: PullRequestInfo, threads: PrReviewThread[]): string {
+export function buildReviewFixPrompt(
+  pr: PullRequestInfo,
+  threads: PrReviewThread[],
+  forge: ForgeKind = 'github',
+): string {
+  const words = forgeWords(forge);
   const open = threads.filter((thread) => !thread.isResolved);
   const lines = [
-    `Pull request #${pr.number} "${pr.title}" (${pr.head} into ${pr.base}) has review comments to address.`,
+    `${words.changeTitle} ${words.sigil}${pr.number} "${pr.title}" (${pr.head} into ${pr.base}) has review comments to address.`,
     '',
     'Work through each comment below in this repository. Make the change the reviewer asks for, or, when you disagree, leave the code as it is and say why. Keep each change focused on its comment, run the relevant checks afterwards, and finish with a short list saying what you did for each comment.',
     '',
@@ -301,13 +315,17 @@ export function buildReviewFixPrompt(pr: PullRequestInfo, threads: PrReviewThrea
  * How the diff reaches the CLI depends on where the review runs, so it is added afterwards by
  * buildLocalReviewPrompt() or buildWorkspaceReviewPrompt().
  */
-export function buildLocalReviewInstructions(pr: PullRequestInfo): string {
+export function buildLocalReviewInstructions(
+  pr: PullRequestInfo,
+  forge: ForgeKind = 'github',
+): string {
+  const words = forgeWords(forge);
   return [
-    `Review pull request #${pr.number} "${pr.title}" (${pr.head} into ${pr.base}) as a careful senior engineer.`,
+    `Review ${words.change} ${words.sigil}${pr.number} "${pr.title}" (${pr.head} into ${pr.base}) as a careful senior engineer.`,
     'Do not edit any files. Read the repository only where you need context for the diff.',
     '',
     'Look for bugs, missing edge cases, security problems and anything that would break existing behaviour. Skip style nits a formatter would catch.',
-    'Write the review in Markdown for a GitHub comment: start with a one-line verdict, then a list of findings, each naming the file and line, what is wrong and how to fix it. If you find nothing worth changing, say so in one line.',
+    `Write the review in Markdown for a ${words.name} comment: start with a one-line verdict, then a list of findings, each naming the file and line, what is wrong and how to fix it. If you find nothing worth changing, say so in one line.`,
   ].join('\n');
 }
 
@@ -320,18 +338,30 @@ export function buildLocalReviewPrompt(instructions: string, diff: string): stri
  * A review in a workspace tab. The prompt is typed into the CLI, so instead of carrying the whole
  * diff it tells the agent how to read it, and the user is there to approve that command.
  */
-export function buildWorkspaceReviewPrompt(instructions: string, pr: PullRequestInfo): string {
-  return [
-    instructions.trim(),
-    '',
-    `Read the changes with \`gh pr diff ${pr.number}\` before you start.`,
-  ].join('\n');
+export function buildWorkspaceReviewPrompt(
+  instructions: string,
+  pr: PullRequestInfo,
+  forge: ForgeKind = 'github',
+): string {
+  // The GitHub CLI is how the app reaches GitHub at all. GitLab has no such guarantee, and the
+  // branch under review is the one checked out, so plain git says the same thing.
+  const command =
+    forge === 'github' ? `gh pr diff ${pr.number}` : `git diff origin/${pr.base}...HEAD`;
+  return [instructions.trim(), '', `Read the changes with \`${command}\` before you start.`].join(
+    '\n',
+  );
 }
 
 /** Asks for a PR title and description from the branch's commits. */
-export function buildPrTextPrompt(base: string, subjects: string[], diffStat: string): string {
+export function buildPrTextPrompt(
+  base: string,
+  subjects: string[],
+  diffStat: string,
+  forge: ForgeKind = 'github',
+): string {
+  const words = forgeWords(forge);
   return [
-    `Write a GitHub pull request title and description for a branch that is about to be merged into ${base}.`,
+    `Write a ${words.name} ${words.change} title and description for a branch that is about to be merged into ${base}.`,
     'Do not read or edit any files; judge only from the information below.',
     '',
     'Answer in exactly this format, with nothing before it:',

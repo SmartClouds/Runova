@@ -2,8 +2,8 @@
 title: Git in the Workspace
 category: Workspace
 order: 40
-summary: Stage, commit, branch, push and merge from the Workspace's Source control panel, with AI help for commit messages, conflicts and pull requests.
-keywords: git, source control, commit, stage, branch, push, pull, sync, diff, pull request, pr, merge, conflicts, review, github, gh, ai commit message, changes, undo, discard, pipelines, github actions, jobs, steps, workflow runs, github view, stashes, worktrees, commits, branches
+summary: Stage, commit, branch, push and merge from the Workspace's Source control panel, with AI help for commit messages, conflicts and pull requests. Works with GitHub, GitLab.com and your own GitLab server.
+keywords: git, source control, commit, stage, branch, push, pull, sync, diff, pull request, pr, merge, conflicts, review, github, gh, gitlab, self-hosted gitlab, merge request, mr, access token, ci/cd, to-do list, ai commit message, changes, undo, discard, pipelines, github actions, jobs, steps, workflow runs, github view, stashes, worktrees, commits, branches
 route: /workspace
 ---
 
@@ -20,6 +20,34 @@ Open a project in the **Workspace**. The right panel opens on **Source control**
 
 If the folder is not a git repository, the panel says **Not a git repository** and offers **Open the Git tab**, which opens the project page where you can set one up (see [Projects](projects.md)).
 
+## GitHub or GitLab
+
+Runova looks at the project's remote and follows it. A project on GitHub uses the GitHub CLI (`gh`). A project on GitLab.com or your own GitLab server uses an access token you give it once per server. There is nothing to switch: open another project and the panel speaks that host's language.
+
+This article says pull request, Actions and Notifications. On a GitLab project the same places are called **Merge request** (`!12` instead of `#12`), **Pipelines** or **CI/CD**, and **To-Do list**.
+
+### Connect a GitLab server
+
+1. Open **Settings**, the **Agents** tab, **Git accounts**, and click **Add a GitLab server**. The same dialog opens from **Publish** on a project's Git tab, and from the message you see when a project's server is not connected yet.
+2. Choose **GitLab.com** or **Your own server** and type its address, for example `https://gitlab.example.com`. A port and a path are fine.
+3. Click **Create a token**. Your browser opens GitLab's token page. The token needs the **api** and **write_repository** scopes, and it starts with `glpat-` on most servers.
+4. Paste the token and click **Check token**. Runova shows whose token it is, the server's version and whether the scopes are right. Then click **Connect**.
+
+The token is stored encrypted on this computer, together with your saved servers. Runova also uses it when git fetches, pulls, pushes or clones over HTTPS from that server, without writing it into the repository. Projects with an SSH remote keep using your SSH key for that.
+
+You can connect as many servers as you like. **Git accounts** warns you two weeks before a token ends, and has **Replace token** and **Remove** for each one.
+
+> [!WARNING]
+> With an `http://` address the token travels unencrypted, so Runova asks before it uses one. A certificate your computer does not trust is refused. Ask your administrator for the server's certificate authority and add it to your computer.
+
+### What is different on GitLab
+
+- **Merging** offers only the ways the project allows, with the one it prefers first.
+- **Pipelines** are one row per project, since GitLab has one CI configuration and no list of workflows. Jobs are grouped by stage. A job that waits for someone has a **Start** button, which asks first.
+- **Run pipeline** lets you pick the branch and fill in the variables the project describes.
+- **Re-run jobs** offers **Retry failed jobs**, or **Run a new pipeline**, which starts on the newest commit of the branch.
+- **Request changes** needs a server and plan that have it. If GitLab refuses, your review is still posted and Runova says the state was not set.
+
 ## The branch bar
 
 The strip at the top of **Source control** shows:
@@ -28,7 +56,7 @@ The strip at the top of **Source control** shows:
 - A pull request pill next to it. **#42** with a colored dot shows the branch's pull request and its state. **Create PR** appears once the branch is published and has no pull request yet. Click either to open the **Pull request** section.
 - One main button for what is needed now: **Publish** (the branch is not on the remote yet), **Push** (you have commits to send), **Pull** (the remote has new commits), or **Sync** (both, which pulls and then pushes). Arrows show how many commits are behind and ahead. When nothing is needed, only the fetch button shows.
 - **Fetch from remote** (the circular arrows) updates what Runova knows about the remote without changing your files. Runova fetches once by itself when the panel first shows, so the counts mean something.
-- **Open the GitHub view** (the GitHub icon) opens everything about the repository in one large window, see [The GitHub view](#the-github-view). It only shows when the project has a remote.
+- **Open the GitHub view** (the GitHub icon, or **Open the GitLab view** with the GitLab icon) opens everything about the repository in one large window, see [The GitHub view](#the-github-view). It only shows when the project has a remote.
 
 If the project has no remote, the sync buttons are not shown.
 
@@ -146,9 +174,11 @@ The **Pull request** section walks the current branch from no pull request, thro
 
 The section tells you what is missing instead of failing quietly.
 
-- **No remote**: add a GitHub remote and publish the branch.
+- **No remote**: add a remote and publish the branch.
 - **GitHub CLI not found**: install `gh`. The **Open Dev Tools** button goes to [Dev Setup](agent-tools.md#dev-setup), which installs it.
-- **No GitHub remote**: the repository is not hosted on GitHub.
+- **No GitHub or GitLab remote**: the repository is hosted somewhere else.
+- **Connect {server}** or **{server} needs a new token**: the project is on a GitLab server Runova has no token for, or the token ended. The button opens the dialog with the address filled in.
+- **The GitLab token is locked**: your saved tokens are behind your passkey. Unlock once and the section loads.
 - **Sign in to GitHub**: click **Run gh auth login**. A terminal opens with the command typed, ready for `Enter`.
 - On the default branch, it says **Pull requests start from a branch** and offers **New branch**.
 
@@ -162,7 +192,7 @@ With no pull request yet:
 4. Tick **Open as a draft** if you want one.
 5. Click **Create pull request**. The branch is published or pushed first when needed, and a message offers **Open on GitHub**. If `gh` is not available, Runova opens GitHub's own pull request page in your browser.
 
-After you publish a branch with **Publish** or **Commit & push**, a message offers **Create pull request** too, as long as GitHub is set up for the project.
+After you publish a branch with **Publish** or **Commit & push**, a message offers **Create pull request** too, as long as GitHub or GitLab is set up for the project.
 
 ### Follow an open pull request
 
@@ -219,6 +249,8 @@ A run that is still going refreshes about every 10 seconds, so you can watch its
 A failure alert can land here: in Settings, **Notifications**, **Pipeline failures**, set **When I click a failure** to **Project workspace**, and clicking the message or the pet's bubble opens this project's Workspace with the **Pipelines** section unfolded. See [Settings](settings.md#pipeline-failures).
 
 ## The GitHub view
+
+On a GitLab project this is the GitLab view, with the same sections.
 
 The GitHub view is Source control and GitHub in one large window. Open it with the GitHub icon in the branch bar, which lands on **Overview**, or with **Open in a larger view** (the expand icon) in the header of **Changes**, **Stashes**, **Branches**, **Worktrees** or **Commits**, which lands on that section. It needs a remote.
 

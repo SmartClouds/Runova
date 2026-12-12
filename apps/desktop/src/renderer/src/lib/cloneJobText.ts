@@ -19,7 +19,7 @@ export function clonePhaseLabel(job: CloneJob): string {
   }
   switch (job.phase) {
     case 'remote':
-      return 'Preparing on GitHub';
+      return 'Preparing the repository';
     case 'receiving':
       return 'Downloading';
     case 'resolving':
@@ -27,7 +27,7 @@ export function clonePhaseLabel(job: CloneJob): string {
     case 'checkout':
       return job.attach ? 'Finishing' : 'Writing files';
     default:
-      return 'Contacting GitHub';
+      return 'Contacting the server';
   }
 }
 

@@ -1,5 +1,10 @@
 import type { GitChangeEntry, Project } from '@runova/core';
-import { browsableRepoUrl, buildCommitMessagePrompt, stripRemoteCredentials } from '@runova/core';
+import {
+  browsableRepoUrl,
+  buildCommitMessagePrompt,
+  forgeLinks,
+  stripRemoteCredentials,
+} from '@runova/core';
 import { BrowserWindow, ipcMain } from 'electron';
 import type {
   ApplyVersionInput,
@@ -42,6 +47,7 @@ import type {
 import { IPC } from '../../shared/ipcChannels';
 import { cancelHeadlessPrompt, runHeadlessCliPrompt } from '../cli/headlessPrompt';
 import { streamHeadlessCliPrompt } from '../cli/headlessStream';
+import { connectedServers, type Forge, forgeForFolder, forgetForge } from '../forge';
 import {
   buildConflictResolutionPrompt,
   hasConflictMarkers,
@@ -71,6 +77,7 @@ import {
   checkoutBranch,
   createBranch,
   currentBranch,
+  type DefaultBranchHost,
   deleteBranch,
   deleteTag,
   detectDefaultBranch,
@@ -559,6 +566,9 @@ export async function createPullRequest(
     };
   }
 
+  const { forge } = await forgeForFolder(cwd);
+  if (forge?.kind === 'gitlab') return createMergeRequest(cwd, branch, input, forge);
+
   if (await isGhCliAvailable()) {
     try {
       const args = ['pr', 'create', '--title', input.title, '--body', input.body];
@@ -572,6 +582,39 @@ export async function createPullRequest(
     }
   }
 
+  return createThroughBrowser(cwd, branch, input);
+}
+
+/** Creates a merge request, or opens GitLab's own form when the server is not connected. */
+async function createMergeRequest(
+  cwd: string,
+  branch: string,
+  input: CreatePullRequestInput,
+  forge: Forge,
+): Promise<CreatePullRequestResult> {
+  const base = input.base || (await detectDefaultBranch(cwd)) || 'main';
+  if (await forge.unavailable()) {
+    const url = forge.fields.forge?.url ?? '';
+    return {
+      ok: true,
+      url: forgeLinks({ kind: 'gitlab', url }).compare(base, branch),
+      usedFallback: true,
+    };
+  }
+  try {
+    const { title, body, draft } = input;
+    const change = { title, body, head: branch, base, draft: Boolean(draft) };
+    return { ok: true, ...(await forge.createChange(change)) };
+  } catch (error) {
+    return { ok: false, error: forge.explain(error).message };
+  }
+}
+
+async function createThroughBrowser(
+  cwd: string,
+  branch: string,
+  input: CreatePullRequestInput,
+): Promise<CreatePullRequestResult> {
   // No GitHub CLI, fall back to opening a pre-filled compare page in the browser.
   // The remote is resolved the same way as everywhere else in this file, so a repo
   // whose only remote is called something other than origin still works.
@@ -887,6 +930,8 @@ function registerRepoHandlers(): void {
         } else {
           await git(cwd, ['remote', 'add', 'origin', url]);
         }
+        // The project may be on another host now, which every view should notice at once.
+        forgetForge(cwd);
         if (!input.push) return `Connected origin to ${shownUrl}.`;
 
         const hasCommit = (await gitOrNull(cwd, ['rev-parse', '--verify', 'HEAD'])) !== null;
@@ -933,7 +978,12 @@ function registerCloneHandlers(): void {
   const jobs = createCloneJobs({
     getProject,
     inspectFolder: inspectCloneFolder,
-    clone: cloneOrAttach,
+    servers: connectedServers,
+    clone: async (folder, ...rest) => {
+      const outcome = await cloneOrAttach(folder, ...rest);
+      if (outcome.ok) forgetForge(folder);
+      return outcome;
+    },
     saveRepoUrl: async (projectId, repoUrl) => {
       await updateProjectRecord(projectId, { repoUrl });
     },
@@ -961,6 +1011,20 @@ function registerCloneHandlers(): void {
   ipcMain.handle(IPC.git.dismissClone, (_event, id: string): boolean => jobs.dismiss(String(id)));
 }
 
+/** Where a GitLab project's default branch is changed. GitHub's goes through gh in plumbing.ts. */
+async function branchHost(cwd: string): Promise<DefaultBranchHost | undefined> {
+  const { forge } = await forgeForFolder(cwd);
+  if (forge?.kind !== 'gitlab') return undefined;
+  return {
+    name: 'GitLab',
+    set: async (branch) => {
+      if (await forge.unavailable()) return false;
+      await forge.setDefaultBranch(branch);
+      return true;
+    },
+  };
+}
+
 function registerBranchHandlers(): void {
   ipcMain.handle(
     IPC.git.createBranch,
@@ -982,7 +1046,7 @@ function registerBranchHandlers(): void {
     IPC.git.setDefaultBranch,
     async (_event, projectId: string, branchName: string): Promise<GitOpResult> => {
       const cwd = await getProjectPath(projectId);
-      return runGitOp(() => setDefaultBranch(cwd, branchName));
+      return runGitOp(async () => setDefaultBranch(cwd, branchName, await branchHost(cwd)));
     },
   );
 
@@ -990,7 +1054,9 @@ function registerBranchHandlers(): void {
     IPC.git.renameBranch,
     async (_event, input: RenameBranchInput): Promise<GitOpResult> => {
       const cwd = await getProjectPath(input.projectId);
-      return runGitOp(() => renameBranch(cwd, input.from, input.to, Boolean(input.updateRemote)));
+      return runGitOp(async () =>
+        renameBranch(cwd, input.from, input.to, Boolean(input.updateRemote), await branchHost(cwd)),
+      );
     },
   );
 
