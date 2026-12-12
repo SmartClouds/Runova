@@ -72,7 +72,7 @@ The Network Status card shows a count such as "3/3 targets online" and a quality
 2. In the **Network ping targets** card, pick a **Method**:
    - **Ping command** uses the system ping. It fails where ICMP is blocked.
    - **URL request** times an HTTPS request, which works behind most firewalls.
-   - **Auto** pings first and switches to URLs if nothing answers.
+   - **Auto** pings first and switches to URLs if nothing answers. Some VPNs answer pings on your own computer, so every host looks 1 ms away. When a ping to an internet host takes 1 ms or less, Auto also times a URL request and shows that time if it is slower.
 3. Under **Hosts to ping**, type a host and press `Enter` to add it. The default is `1.1.1.1`.
 4. Under **URLs to request**, add web addresses. The default is `https://www.gstatic.com/generate_204`. **Reset to default** brings it back.
 5. With URL requests, set **Request every** to a number of seconds from 1 to 300. The default is 5.
@@ -178,6 +178,7 @@ A built-in chart added by a later version of Runova shows up on its own once. If
 
 - Use **Top apps** on the CPU or Memory card when the machine feels slow, to see which program is responsible.
 - If the Network Status card shows **Offline** targets but the internet works, switch the **Method** to **URL request** in Settings, Network. Some networks block ping.
+- If the latency stays at 1 ms while a VPN is on, switch the **Method** to **Auto**. The VPN is answering the pings itself.
 - The status bar at the bottom shows live CPU, memory and network figures on every page, so you do not need to keep the Dashboard open.
 
 ## Related

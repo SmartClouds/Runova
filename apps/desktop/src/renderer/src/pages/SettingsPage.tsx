@@ -788,7 +788,11 @@ const PING_METHOD_OPTIONS: { value: PingMethod; label: string; hint: string }[] 
     label: 'URL request',
     hint: 'Times an HTTPS request. Works behind most firewalls.',
   },
-  { value: 'auto', label: 'Auto', hint: 'Ping first, switch to URLs if nothing answers.' },
+  {
+    value: 'auto',
+    label: 'Auto',
+    hint: 'Ping first, URLs if nothing answers or a VPN fakes it.',
+  },
 ];
 
 function isHttpUrl(value: string): boolean {

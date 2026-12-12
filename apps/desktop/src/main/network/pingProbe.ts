@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { BlockList, isIP } from 'node:net';
 import { promisify } from 'node:util';
 import type { PingIpVersion, PingMethod } from '@runova/core';
 import type { PingResult } from '../../shared/apiTypes';
@@ -25,6 +26,30 @@ export {
 const execFileAsync = promisify(execFile);
 
 const HTTP_TIMEOUT_MS = 3000;
+
+/** A public host this close is rare. A VPN on this machine answering for it is not. */
+const SUSPICIOUS_PING_MS = 1;
+/** A URL this much slower than the ping means the ping never left the machine. */
+const PING_URL_MISMATCH_MS = 5;
+
+const LOCAL_ADDRESSES = new BlockList();
+LOCAL_ADDRESSES.addSubnet('127.0.0.0', 8, 'ipv4');
+LOCAL_ADDRESSES.addSubnet('10.0.0.0', 8, 'ipv4');
+LOCAL_ADDRESSES.addSubnet('172.16.0.0', 12, 'ipv4');
+LOCAL_ADDRESSES.addSubnet('192.168.0.0', 16, 'ipv4');
+LOCAL_ADDRESSES.addSubnet('169.254.0.0', 16, 'ipv4');
+LOCAL_ADDRESSES.addSubnet('100.64.0.0', 10, 'ipv4');
+LOCAL_ADDRESSES.addAddress('::1', 'ipv6');
+LOCAL_ADDRESSES.addSubnet('fc00::', 7, 'ipv6');
+LOCAL_ADDRESSES.addSubnet('fe80::', 10, 'ipv6');
+
+/** Hosts on this machine or its own network, where a 1 ms ping is real. */
+function isLocalHost(host: string): boolean {
+  const address = host.split('%')[0] ?? host;
+  const family = isIP(address);
+  if (family !== 0) return LOCAL_ADDRESSES.check(address, family === 6 ? 'ipv6' : 'ipv4');
+  return !host.includes('.') || host.toLowerCase().endsWith('.local');
+}
 
 export function isPingMethod(value: unknown): value is PingMethod {
   return value === 'icmp' || value === 'http' || value === 'auto';
@@ -162,7 +187,15 @@ export interface PingSettings {
   pingUrlIntervalSeconds?: number;
 }
 
-let httpCache: { key: string; at: number; results: Promise<PingResult[]> } | null = null;
+interface HttpCache {
+  key: string;
+  at: number;
+  results: Promise<PingResult[]>;
+  /** The newest finished replies, kept from the previous period while a refresh runs. */
+  latest: PingResult[] | null;
+}
+
+let httpCache: HttpCache | null = null;
 
 /**
  * Callers sample far more often than a URL should be requested (the status bar
@@ -176,8 +209,33 @@ function httpProbeThrottled(urls: string[], intervalSeconds: number): Promise<Pi
     return httpCache.results;
   }
   const results = Promise.all(urls.map((url) => httpProbe(url)));
-  httpCache = { key, at: now, results };
+  const entry: HttpCache = {
+    key,
+    at: now,
+    results,
+    latest: httpCache?.key === key ? httpCache.latest : null,
+  };
+  httpCache = entry;
+  void results.then((finished) => {
+    entry.latest = finished;
+  });
   return results;
+}
+
+/** The last known URL replies while newer ones load. Only the first call waits. */
+async function httpProbeInBackground(
+  urls: string[],
+  intervalSeconds: number,
+): Promise<PingResult[]> {
+  const results = httpProbeThrottled(urls, intervalSeconds);
+  return httpCache?.latest ?? results;
+}
+
+function fastestReply(results: PingResult[]): number | null {
+  const times = results.flatMap((result) =>
+    result.alive && result.latencyMs != null ? [result.latencyMs] : [],
+  );
+  return times.length > 0 ? Math.min(...times) : null;
 }
 
 function cleanHosts(hosts: string[] | undefined): string[] {
@@ -201,8 +259,19 @@ export async function probeAll(
   const icmp = await Promise.all(icmpHosts.map((host) => pingHost(host, ipVersion)));
   if (method === 'icmp') return icmp;
 
-  // Auto: only reach for HTTP when ping is blocked or unanswered.
-  if (icmp.some((result) => result.alive) || urls.length === 0) return icmp;
+  if (urls.length === 0) return icmp;
+
+  // Auto: some VPNs answer pings on this machine, so every host looks 1 ms away.
+  // A URL request has to cross the tunnel, so believe its time when they differ.
+  const ping = fastestReply(icmp.filter((result) => !isLocalHost(result.host)));
+  if (ping != null && ping <= SUSPICIOUS_PING_MS) {
+    const http = await httpProbeInBackground(urls, intervalSeconds);
+    const request = fastestReply(http);
+    return request != null && request - ping >= PING_URL_MISMATCH_MS ? http : icmp;
+  }
+
+  // Otherwise only reach for HTTP when ping is blocked or unanswered.
+  if (icmp.some((result) => result.alive)) return icmp;
   const http = await httpProbeThrottled(urls, intervalSeconds);
   return http.some((result) => result.alive) ? http : icmp;
 }

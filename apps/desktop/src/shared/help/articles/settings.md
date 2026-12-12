@@ -226,7 +226,7 @@ This card waits for **Save changes**. See [Notifications and Telegram](notificat
 
 ### Network ping targets
 
-**Network ping targets** decides how connection quality is measured for the status bar, the dashboard Network Status graph and the pet's internet alerts. Pick a **Method**: **Ping command** (uses the system ping, fails where ICMP is blocked), **URL request** (times an HTTPS request, works behind most firewalls) or **Auto** (ping first, switch to URLs if nothing answers). Under **Hosts to ping** add addresses (the default is `1.1.1.1`) and press `Enter` after each one. Under **URLs to request** add web addresses (the default is `https://www.gstatic.com/generate_204`, with **Reset to default**) and set **Request every** from 1 to 300 seconds. This card waits for **Save changes**.
+**Network ping targets** decides how connection quality is measured for the status bar, the dashboard Network Status graph and the pet's internet alerts. Pick a **Method**: **Ping command** (uses the system ping, fails where ICMP is blocked), **URL request** (times an HTTPS request, works behind most firewalls) or **Auto** (ping first, switch to URLs if nothing answers, or if a ping of 1 ms or less does not match the URL time, which happens when a VPN answers pings itself). Under **Hosts to ping** add addresses (the default is `1.1.1.1`) and press `Enter` after each one. Under **URLs to request** add web addresses (the default is `https://www.gstatic.com/generate_204`, with **Reset to default**) and set **Request every** from 1 to 300 seconds. This card waits for **Save changes**.
 
 ## Vault
 
