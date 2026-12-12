@@ -186,6 +186,71 @@ describe('translate', () => {
     await expect(invoke<boolean>(IPC.translate.cancel, 'req-1')).resolves.toBe(false);
   });
 
+  describe('text that mixes English with Persian', () => {
+    const english = 'The settings page has a save button and a cancel button. ';
+    const persian = 'این را درست کن';
+
+    /** Like the real endpoint: one source language per request, the rest comes back untouched. */
+    function answerAs(detected: string): void {
+      fetchMock.mockImplementation(async (input: URL) => {
+        const params = new URL(input).searchParams;
+        const asked = params.get('sl') ?? 'auto';
+        const source = asked === 'auto' ? detected : asked;
+        const text = params.get('q') ?? '';
+        const out =
+          source === 'en' ? text : text.replace(/\p{Script=Arabic}.*/su, `[${source}] done`);
+        return { ok: true, status: 200, json: async () => [[[out, text]], null, source] };
+      });
+    }
+
+    function sentSources(): (string | null)[] {
+      return fetchMock.mock.calls.map((call) => new URL(String(call[0])).searchParams.get('sl'));
+    }
+
+    it('translates Persian that follows English detected as the only language', async () => {
+      answerAs('en');
+
+      await expect(translate(`${english}\n\n${persian}`, 'en')).resolves.toBe(
+        `${english}\n\n[fa] done`,
+      );
+      expect(sentSources()).toEqual(['auto', 'fa']);
+    });
+
+    it('asks again only for the piece that still has Persian in it', async () => {
+      answerAs('en');
+      const paragraph = `${'word '.repeat(200).trim()}\n\n`;
+
+      await expect(translate(paragraph + paragraph + persian, 'en')).resolves.toBe(
+        `${paragraph}${paragraph}[fa] done`,
+      );
+      expect(sentSources()).toEqual(['auto', 'auto', 'fa']);
+    });
+
+    it('asks for Arabic when the leftover text is Arabic', async () => {
+      answerAs('en');
+
+      await expect(translate(`${english}يرجى إصلاح الزر`, 'en')).resolves.toBe(
+        `${english}[ar] done`,
+      );
+    });
+
+    it('sends one request when the endpoint already detected Persian', async () => {
+      answerAs('fa');
+
+      await translate(english + persian, 'en');
+
+      expect(sentSources()).toEqual(['auto']);
+    });
+
+    it('does not ask again when the target itself is written in Arabic script', async () => {
+      answerAs('en');
+
+      await translate(english + persian, 'fa');
+
+      expect(sentSources()).toEqual(['auto']);
+    });
+  });
+
   it('refuses an answer that is not the shape the endpoint documents', async () => {
     userData.writeData('settings.json', { translateMaxRetries: 0 });
     await register();

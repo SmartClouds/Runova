@@ -59,19 +59,35 @@ function splitForTranslation(text: string): string[] {
   return chunks;
 }
 
+const ARABIC_SCRIPT = /\p{Script=Arabic}/u;
+
+/** Languages written in Arabic script that the endpoint can detect or translate into. */
+const ARABIC_SCRIPT_LANGS = new Set(['ar', 'ckb', 'fa', 'ps', 'sd', 'ug', 'ur']);
+
+/** Letters Arabic uses and Persian doesn't. Anything without them is taken as Persian. */
+const ARABIC_ONLY_LETTERS = /[ةىأإ]/;
+const PERSIAN_ONLY_LETTERS = /[پچژگ]/;
+
+interface ChunkTranslation {
+  text: string;
+  /** The source language the endpoint settled on, when it says. */
+  detectedLang: string | null;
+}
+
 // Uses Google Translate's free "gtx" web-client endpoint (no API key, no
 // billing) rather than the paid Cloud Translation API. That's what lets
 // Prompt Builder offer direct translation with zero setup. It's an
 // undocumented, unofficial endpoint that Google could change or block without
 // notice; callers should treat failures as recoverable.
-async function translateChunk(
+async function requestTranslation(
   text: string,
+  sourceLang: string,
   targetLang: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<ChunkTranslation> {
   const url = new URL('https://translate.googleapis.com/translate_a/single');
   url.searchParams.set('client', 'gtx');
-  url.searchParams.set('sl', 'auto');
+  url.searchParams.set('sl', sourceLang);
   url.searchParams.set('tl', targetLang);
   url.searchParams.set('dt', 't');
   url.searchParams.set('q', text);
@@ -92,15 +108,42 @@ async function translateChunk(
   }
 
   const data: unknown = await response.json();
-  // Response shape: [[[translatedChunk, originalChunk, ...], ...], ...]
+  // Response shape: [[[translatedChunk, originalChunk, ...], ...], _, detectedLang, ...]
   const segments = Array.isArray(data) ? data[0] : null;
   if (!Array.isArray(segments)) {
     throw new Error('Unexpected translate response shape.');
   }
 
-  return segments
-    .map((segment) => (Array.isArray(segment) ? String(segment[0] ?? '') : ''))
-    .join('');
+  const detectedLang = (data as unknown[])[2];
+  return {
+    text: segments
+      .map((segment) => (Array.isArray(segment) ? String(segment[0] ?? '') : ''))
+      .join(''),
+    detectedLang: typeof detectedLang === 'string' ? detectedLang : null,
+  };
+}
+
+/**
+ * The endpoint detects one language for the whole request. When a few lines of English come
+ * before a Persian sentence it settles on English and hands the Persian back untouched, so
+ * text that still has Arabic script in it is asked for again with the source named. English
+ * inside that second request passes through as it is.
+ */
+async function translateChunk(
+  text: string,
+  targetLang: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const first = await requestTranslation(text, 'auto', targetLang, signal);
+  const missedArabicScript =
+    !ARABIC_SCRIPT_LANGS.has(targetLang) &&
+    !ARABIC_SCRIPT_LANGS.has(first.detectedLang ?? '') &&
+    ARABIC_SCRIPT.test(first.text);
+  if (!missedArabicScript) return first.text;
+
+  const isArabic = ARABIC_ONLY_LETTERS.test(text) && !PERSIAN_ONLY_LETTERS.test(text);
+  const second = await requestTranslation(text, isArabic ? 'ar' : 'fa', targetLang, signal);
+  return second.text;
 }
 
 async function translateText(
