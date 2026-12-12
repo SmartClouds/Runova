@@ -294,10 +294,10 @@ export async function buildContextTarball(
       portable: true,
       noDirRecurse: true,
       follow: false,
+      // Without it, a file deleted since the walk is left out with a warning nobody sees.
+      strict: true,
       onWriteEntry: (entry) => {
-        if (windowsModes && entry.stat && entry.type !== 'SymbolicLink') {
-          entry.stat.mode = (entry.stat.mode & ~0o777) | 0o755;
-        }
+        if (windowsModes && entry.type !== 'SymbolicLink') entry.mode = 0o755;
       },
     },
     walked.paths,

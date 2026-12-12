@@ -4396,6 +4396,8 @@ function HooksTab({ project }: { project: Project }): React.JSX.Element {
   const cliQuery = useQuery({
     queryKey: queryKeys.cliStatus,
     queryFn: () => window.runova.cli.detectAll(),
+    // It only names the installed CLIs here, so a slow detection doesn't hold the startup overlay.
+    meta: { silentLoading: true },
   });
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,

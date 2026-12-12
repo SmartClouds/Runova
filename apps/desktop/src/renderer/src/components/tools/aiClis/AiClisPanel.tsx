@@ -63,6 +63,8 @@ export function AiClisPanel(): React.JSX.Element {
   const cliQuery = useQuery({
     queryKey: queryKeys.cliStatus,
     queryFn: () => window.runova.cli.detectAll(),
+    // The list has its own skeletons, so a slow detection doesn't hold the startup overlay.
+    meta: { silentLoading: true },
   });
 
   const [query, setQuery] = useState('');

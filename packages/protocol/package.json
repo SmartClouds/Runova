@@ -21,14 +21,14 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@noble/curves": "^2.4.0",
-    "@noble/hashes": "^2.4.0",
-    "@scure/bip39": "2.4.0"
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@scure/bip39": "2.5.0"
   }
 }

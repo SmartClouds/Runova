@@ -145,6 +145,22 @@ describe('CloudflareGeolocation', () => {
     expect(blog?.problem).toMatch(/Transform Rules/);
   });
 
+  it.each([
+    ['null', null],
+    ['no list', {}],
+  ])(
+    'leaves the location headers unknown when Cloudflare answers with %s',
+    async (_name, answer) => {
+      const { geolocation, fake } = await setup();
+      Object.assign(fake.zones.get(ZONE_ID)!, { managedHeaders: answer });
+
+      const status = await geolocation.status('srv');
+      const blog = status.sites.find((entry) => entry.siteId === 'blog');
+      expect(blog).toMatchObject({ ipGeolocation: false, locationHeaders: null });
+      expect(blog?.problem).toBeUndefined();
+    },
+  );
+
   it('turns IP Geolocation on even when the token may not touch Managed Transforms', async () => {
     const { geolocation, fake } = await setup({ token: { grants: ALL_GRANTS } });
 

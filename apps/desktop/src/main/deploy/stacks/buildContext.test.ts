@@ -4,13 +4,14 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { extract, list } from 'tar';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tempDir, writeTree } from '../../../test/main/fixtures';
 import {
   BuildContextError,
@@ -18,6 +19,22 @@ import {
   MAX_BUILD_CONTEXT_BYTES,
   MAX_BUILD_CONTEXT_ENTRIES,
 } from './buildContext';
+
+/** Runs between the walk that lists the files and the packing that reads them. */
+let beforePacking: (() => void) | null = null;
+
+vi.mock('tar', async (importOriginal) => {
+  const tar = await importOriginal<typeof import('tar')>();
+  const create = (...args: Parameters<typeof tar.create>) => {
+    beforePacking?.();
+    return tar.create(...args);
+  };
+  return { ...tar, create };
+});
+
+afterEach(() => {
+  beforePacking = null;
+});
 
 /**
  * A stack's build context goes to the server as a .tar.gz holding what Docker would send to the
@@ -187,6 +204,14 @@ describe('buildContextTarball', () => {
     expect(error.code).toBe('too-many-entries');
     expect(error.message).toMatch(/more than 3 files and folders/);
     expect(existsSync(output)).toBe(false);
+  });
+
+  // Since version 8 tar only warns about a missing path and packs the rest, unless it is strict.
+  it('fails when a file disappears while it packs, instead of leaving it out', async () => {
+    const { root, output } = project({ 'a.txt': 'a\n', 'b.txt': 'b\n' });
+    beforePacking = () => rmSync(join(root, 'b.txt'));
+
+    await expect(buildContextTarball({ root, output })).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('defaults to the caps the server core enforces', () => {

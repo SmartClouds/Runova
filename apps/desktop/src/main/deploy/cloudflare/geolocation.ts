@@ -108,9 +108,12 @@ export class CloudflareGeolocation {
         'transformRules',
         (api) => api.managedTransforms.list({ zone_id: zone.id }),
       );
-      locationHeaders =
-        transforms.managed_request_headers.find((header) => header.id === LOCATION_HEADERS)
-          ?.enabled ?? false;
+      // Cloudflare's schema allows an answer without the list, which leaves the setting unknown.
+      const headers = transforms?.managed_request_headers;
+      if (headers) {
+        locationHeaders =
+          headers.find((header) => header.id === LOCATION_HEADERS)?.enabled ?? false;
+      }
     } catch (error) {
       problems.push(cloudflareErrorMessage(error));
     }

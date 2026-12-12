@@ -3,6 +3,7 @@ import '@devolutions/iron-remote-desktop';
 import type { IronError, UserInteraction } from '@devolutions/iron-remote-desktop';
 import {
   Backend,
+  credentialsCallback,
   displayControl,
   enableCredssp,
   type FileInfo,
@@ -19,7 +20,7 @@ import { describeFailure, describeProxyFailure, type RdpFailure } from './failur
  */
 
 export type { FileInfo, UserInteraction };
-export { displayControl, enableCredssp, RdpFileTransferProvider };
+export { credentialsCallback, displayControl, enableCredssp, RdpFileTransferProvider };
 
 export type RdpScale = 'fit' | 'real';
 

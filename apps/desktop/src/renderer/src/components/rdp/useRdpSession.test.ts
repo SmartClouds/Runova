@@ -49,6 +49,8 @@ const mount = vi.hoisted(() => {
     endRun: null as null | ((reason: string) => void),
     session: null as unknown,
     canvas: null as HTMLCanvasElement | null,
+    /** The config builder calls of the connection, each as `[name, ...args]`. */
+    configured: [] as unknown[][],
     /** Makes the next `connect` fail the way the engine reports a failure. */
     connectError: null as unknown,
     /** Runs inside `connect`, before it settles: where the proxy's own report arrives. */
@@ -62,6 +64,7 @@ vi.mock('@/lib/rdp/ironRdp', async (importOriginal) => {
     ...actual,
     enableCredssp: () => ({}),
     displayControl: () => ({}),
+    credentialsCallback: (callback: () => unknown) => ({ credentials: callback }),
     RdpFileTransferProvider: class extends mount.FakeProvider {
       constructor() {
         super();
@@ -77,7 +80,13 @@ vi.mock('@/lib/rdp/ironRdp', async (importOriginal) => {
       const builder = new Proxy(
         {},
         {
-          get: (_target, key) => (key === 'build' ? () => ({}) : () => builder),
+          get:
+            (_target, key) =>
+            (...args: unknown[]) => {
+              if (key === 'build') return {};
+              mount.configured.push([String(key), ...args]);
+              return builder;
+            },
         },
       );
       const ui = {
@@ -128,6 +137,7 @@ beforeEach(() => {
   bridge = installRunovaBridge({ 'rdp.getTicket': ticket });
   mount.connectError = null;
   mount.beforeConnect = null;
+  mount.configured = [];
   mount.session = new FakeSession();
   mount.canvas = document.createElement('canvas');
   mount.endRun = null;
@@ -138,6 +148,33 @@ function renderSession() {
   const host = document.createElement('div');
   return renderHook(() => useRdpSession('s1', { current: host }));
 }
+
+// The engine ignores a username and password set on the configuration since 0.9, and a server
+// with Network Level Authentication then refuses the connection.
+describe('useRdpSession sign-in', () => {
+  function credentialsGiven(): unknown {
+    const extension = mount.configured
+      .filter(([name]) => name === 'withExtension')
+      .map(([, given]) => given as { credentials?: () => unknown })
+      .find((given) => given.credentials);
+    return extension?.credentials?.();
+  }
+
+  it('answers the engine with the account saved for the server', async () => {
+    const { result } = renderSession();
+    await waitFor(() => expect(result.current.phase.kind).toBe('connected'));
+
+    expect(credentialsGiven()).toEqual({ username: 'me', password: 'pw' });
+  });
+
+  it('adds the domain for a domain account', async () => {
+    bridge = installRunovaBridge({ 'rdp.getTicket': { ...ticket, domain: 'OFFICE' } });
+    const { result } = renderSession();
+    await waitFor(() => expect(result.current.phase.kind).toBe('connected'));
+
+    expect(credentialsGiven()).toEqual({ username: 'me', password: 'pw', domain: 'OFFICE' });
+  });
+});
 
 describe('useRdpSession agent targets', () => {
   it('hands out the session, backend and canvas once connected', async () => {

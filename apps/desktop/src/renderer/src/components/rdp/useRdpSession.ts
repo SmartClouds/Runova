@@ -9,6 +9,7 @@ import { describeProxyFailure, type RdpFailure } from '@/lib/rdp/failure';
 import {
   clampDesktopSize,
   cleanEngineText,
+  credentialsCallback,
   describeConnectError,
   displayControl,
   enableCredssp,
@@ -500,15 +501,20 @@ export function useRdpSession(sessionId: string, hostRef: React.RefObject<HTMLDi
 
         const builder = ui
           .configBuilder()
-          .withUsername(ticket.username)
-          .withPassword(ticket.password)
-          .withServerDomain(ticket.domain ?? '')
           .withDestination(ticket.destination)
           .withProxyAddress(ticket.proxyUrl)
           // The proxy authorizes by the one-time token in its URL; this field is unused there.
           .withAuthToken('runova')
           .withDesktopSize({ width: initial.width, height: initial.height })
-          .withExtension(enableCredssp(ticket.options.nla));
+          .withExtension(enableCredssp(ticket.options.nla))
+          // The engine takes the account only from here, not from the configuration.
+          .withExtension(
+            credentialsCallback(() => ({
+              username: ticket.username,
+              password: ticket.password,
+              ...(ticket.domain ? { domain: ticket.domain } : {}),
+            })),
+          );
         if (fitWindow) builder.withExtension(displayControl(true));
 
         const info = await ui.connect(builder.build());

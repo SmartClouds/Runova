@@ -25,6 +25,9 @@ export function useAgentChoices(project: Project | null): AgentChoices {
     queryKey: queryKeys.cliStatus,
     queryFn: () => window.runova.cli.detectAll(),
     staleTime: 5 * 60_000,
+    // Detection can take half a minute on a busy machine. The launcher shows its own loading
+    // state, so it doesn't hold the startup overlay over the Workspace.
+    meta: { silentLoading: true },
   });
   const defaultId = project ? projectCliId(project) : null;
   const loading = status.isPending;
