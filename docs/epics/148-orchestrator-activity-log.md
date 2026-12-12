@@ -18,9 +18,9 @@ look up later who decided what, who built it, what they asked, who answered and 
 
 ## Tasks
 
-- [ ] T1 The store: add, list, search, one task's entries, delete a run.
-- [ ] T2 Export as Markdown and JSON.
-- [ ] T3 Hostile-input tests on every query.
+- [x] T1 The store: add, list, search, one task's entries, delete a run.
+- [x] T2 Export as Markdown and JSON.
+- [x] T3 Hostile-input tests on every query.
 
 ## Acceptance criteria
 
