@@ -101,6 +101,7 @@ import { registerUsageHandlers } from './ipc/usage';
 import { registerWindowHandlers } from './ipc/window';
 import { registerWorkspaceSearchHandlers } from './ipc/workspaceSearch';
 import { registerWorktreeHandlers } from './ipc/worktrees';
+import { keepRunningUnderLoad, reloadPageWhenLost, watchForBrokenGpu } from './keepRunning';
 import { flushLastRoute, prepareStartupRoute, takeStartupRoute, trackLastRoute } from './lastRoute';
 import { focusMainWindow, getMainWindow, setMainWindow, setMainWindowFactory } from './mainWindow';
 import {
@@ -202,6 +203,7 @@ protocol.registerSchemesAsPrivileged([
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
+keepRunningUnderLoad();
 
 // Distinct name in dev so `electron-vite dev` gets its own userData dir and
 // single-instance lock instead of colliding with an installed release build
@@ -297,6 +299,8 @@ function createMainWindow(): BrowserWindow {
     });
   }
   setMainWindow(win);
+  watchForBrokenGpu(win);
+  reloadPageWhenLost(win);
   registerWindowHandlers(win);
   setupBrowserGuests(win);
   remoteManager.init(win);
