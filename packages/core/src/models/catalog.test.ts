@@ -104,12 +104,27 @@ describe('model catalog', () => {
       cacheWrite: 2,
     });
     expect(getModelPrice('gemini-4-hydrogen')?.input).toBe(1.5);
-    expect(getModelPrice('gpt-6.2-astra')?.input).toBe(8);
+    expect(getModelPrice('gpt-6.3-astra')).toEqual({
+      input: 8,
+      output: 40,
+      cacheRead: 0.4,
+      cacheWrite: 10,
+    });
     expect(getModelPrice('gpt-6.2-sol')?.input).toBe(2);
     expect(getModelPrice('gpt-6.1-terra')?.input).toBe(1);
     // The models these replace still price the logs that name them.
+    expect(getModelPrice('gpt-6.2-astra')?.input).toBe(8);
     expect(getModelPrice('gpt-6-astra')?.input).toBe(10);
     expect(getModelPrice('gpt-6.1-sol')?.input).toBe(2);
+  });
+
+  it('prices GPT-5.6 Sol at its list rate, now that the promotion is over', () => {
+    expect(getModelPrice('gpt-5.6-sol')).toEqual({
+      input: 5,
+      output: 30,
+      cacheRead: 0.5,
+      cacheWrite: 6.25,
+    });
   });
 
   it('offers every Codex and Gemini CLI model to Ask AI, so none is a CLI-only id', () => {

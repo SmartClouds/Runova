@@ -55,14 +55,14 @@ export const CLAUDE_WEEKLY_METERED_MODEL = CLAUDE_MODELS.fable;
 // OpenAI (Codex CLI)
 
 // Cheapest first. The Codex models page recommends Sol for everyday work and Astra for demanding
-// work. GPT-6 Astra and GPT-6.1 Sol are still served, but the 6.2 models replace them here, so
-// their ids stay in MODEL_PRICES only for the logs that name them.
+// work. GPT-6.2 Astra, GPT-6 Astra and GPT-6.1 Sol are still served, but newer models replace them
+// here, so their ids stay in MODEL_PRICES only for the logs that name them.
 
 export const CODEX_MODELS = {
   luna: { label: 'GPT-6 Luna', cliArg: 'gpt-6-luna', apiId: 'gpt-6-luna' },
   terra: { label: 'GPT-6.1 Terra', cliArg: 'gpt-6.1-terra', apiId: 'gpt-6.1-terra' },
   sol: { label: 'GPT-6.2 Sol', cliArg: 'gpt-6.2-sol', apiId: 'gpt-6.2-sol' },
-  astra: { label: 'GPT-6.2 Astra', cliArg: 'gpt-6.2-astra', apiId: 'gpt-6.2-astra' },
+  astra: { label: 'GPT-6.3 Astra', cliArg: 'gpt-6.3-astra', apiId: 'gpt-6.3-astra' },
 } as const satisfies Record<string, CatalogModel>;
 
 /** Priced in place of a Codex log entry that never said which model it came from. */
@@ -693,10 +693,11 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   'claude-3-opus': { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 },
 
   // OpenAI (GPT / o-series / Codex). Rates for prompts under about 272k tokens; longer ones
-  // cost 2x on input and 1.5x on output. GPT-6 and GPT-5.6 cache writes carry a 1.25x premium
-  // (OpenAI's price page lists no write price for 6.1 and 6.2, so they follow the same rule);
-  // older models list no write price, so it's billed as plain input. GPT-5.6 Sol's rate is a
-  // promotional one that runs through 2026-11-30.
+  // cost 2x on input and 1.5x on output. GPT-6.x and GPT-5.6 cache writes carry a 1.25x premium
+  // (the 30-minute write; the 12-hour one costs 2x input, which this flat table doesn't model).
+  // Older models list no write price, so it's billed as plain input. GPT-5.6 Sol is at its list
+  // rate, since the $4/$20 promotion ended on 2026-11-30.
+  'gpt-6.3-astra': { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
   'gpt-6.2-astra': { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
   'gpt-6.2-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'gpt-6.1-terra': { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25 },
@@ -704,7 +705,7 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   'gpt-6.1-sol': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'gpt-6-sol': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
   'gpt-6-luna': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-  'gpt-5.6-sol': { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 5 },
+  'gpt-5.6-sol': { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 6.25 },
   'gpt-5.6-terra': { input: 2, output: 12, cacheRead: 0.2, cacheWrite: 2.5 },
   'gpt-5.6-luna': { input: 0.2, output: 1.2, cacheRead: 0.02, cacheWrite: 0.25 },
   'gpt-5.5-pro': { input: 30, output: 180, cacheRead: 30, cacheWrite: 30 },

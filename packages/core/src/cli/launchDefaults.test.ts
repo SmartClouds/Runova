@@ -200,7 +200,7 @@ describe('launchPickOptions', () => {
       ['GPT-6 Luna', 'gpt-6-luna', 'Fast'],
       ['GPT-6.1 Terra', 'gpt-6.1-terra', 'Balanced'],
       ['GPT-6.2 Sol', 'gpt-6.2-sol', 'Balanced'],
-      ['GPT-6.2 Astra', 'gpt-6.2-astra', 'Deep'],
+      ['GPT-6.3 Astra', 'gpt-6.3-astra', 'Deep'],
     ]);
     const levels = models.map((m) => m.costLevel!);
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
