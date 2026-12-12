@@ -11,8 +11,9 @@
 //
 // Once a day, since these take longer and only grow slowly: packages nothing uses any more in
 // the pnpm store, NuGet's packages folder and the native-module header caches, the .NET and Node
-// versions setup-dotnet and setup-node have replaced in the tool cache, and dangling Docker images
-// and old build cache. What is still in use stays, so the next job does not download it again.
+// versions setup-dotnet and setup-node have replaced in the tool cache, and replaced Docker images
+// and old build cache. What is still in use stays, so the next job does not download it again. The
+// Docker part does not wait for the day to pass when the disk is short, here or in main.mjs.
 //
 // A machine can have more than one runner (smartvpn has two). The test containers carry no mark
 // of the job that made them, so they are only removed when no other job is running there: one
@@ -29,7 +30,6 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  statfsSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -38,7 +38,11 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   cleanWorkspace,
+  diskIsShort,
+  dockerImages,
   dockerWorks,
+  freeBytes,
+  gigabytes,
   keepsDependencies,
   otherJobs,
   removeTree,
@@ -74,19 +78,6 @@ function step(title, work) {
   }
 }
 
-function freeBytes() {
-  try {
-    const stats = statfsSync(workspace ?? homedir());
-    return stats.bavail * stats.bsize;
-  } catch {
-    return null;
-  }
-}
-
-function gigabytes(bytes) {
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-}
-
 function dockerLines(args) {
   const result = run('docker', args);
   if (result.status !== 0) throw new Error(`docker ${args[0]} failed: ${result.stderr.trim()}`);
@@ -115,16 +106,6 @@ function dockerLeftovers() {
   console.log(
     `Removed ${containers.length} containers, ${networks.length} networks and ${volumes.length} volumes.`,
   );
-}
-
-function dockerImages() {
-  // Dangling only: the layers a rebuilt test server or a newer pull replaced. Tagged images stay,
-  // they are what the next job uses.
-  const images = run('docker', ['image', 'prune', '--force']);
-  console.log(images.stdout.trim().split('\n').at(-1) ?? '');
-  // Build cache the test server builds have not used for a week.
-  const cache = run('docker', ['builder', 'prune', '--force', '--filter', 'until=168h']);
-  console.log(cache.stdout.trim().split('\n').at(-1) ?? '');
 }
 
 /**
@@ -397,7 +378,9 @@ if (skip) {
     if (!keepsDependencies()) step('pnpm store', pnpmStore);
     step('Unused NuGet packages and native headers', unusedCaches);
     step('Replaced .NET and Node versions', toolCacheVersions);
-    if (dockerWorks()) step('Dangling Docker images and old build cache', dockerImages);
+    if (dockerWorks()) step('Replaced Docker images and old build cache', dockerImages);
+  } else if (diskIsShort() && dockerWorks()) {
+    step('Replaced Docker images and build cache, since the disk is short', dockerImages);
   }
   step('.NET build servers', dotnetBuildServers);
   step('Rust build output', rustBuildOutput);

@@ -2,7 +2,8 @@
 // own Node before (and after) anything is installed.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, rmSync, statfsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
 /** Every job's temp folder is <TEMP_ROOT>/runova-ci-XXXXXX. */
@@ -171,6 +172,67 @@ export function dockerWorks() {
       run('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 30_000 }).status === 0;
   }
   return dockerChecked;
+}
+
+/** Bytes free on the workspace's disk, or null when that could not be read. */
+export function freeBytes() {
+  try {
+    const stats = statfsSync(process.env.GITHUB_WORKSPACE ?? homedir());
+    return stats.bavail * stats.bsize;
+  } catch {
+    return null;
+  }
+}
+
+export function gigabytes(bytes) {
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+/**
+ * Less than this free is short. Two jobs at once on the Linux machine take several GB between them,
+ * and on 2026-12-11 (run 526) they used up the last 7 GB, which crashed both runners.
+ */
+export const SHORT_BELOW = 15 * 1024 ** 3;
+
+export function diskIsShort() {
+  const free = freeBytes();
+  return free !== null && free < SHORT_BELOW;
+}
+
+/**
+ * The website images an earlier version left, out of `docker image ls` lines that read
+ * `<repository>:<tag>`, newest first. The end-to-end job tags them with the app's version, so a
+ * release never makes the old ones dangling. The newest of each stays: a job on the other runner
+ * may have built it just now and not started it yet.
+ */
+export function replacedWebsiteImages(lines) {
+  const seen = new Set();
+  return lines.filter((line) => {
+    const match = /^(runova-website-[a-z-]+):(?!<none>)\S+$/.exec(line);
+    if (!match) return false;
+    if (seen.has(match[1])) return true;
+    seen.add(match[1]);
+    return false;
+  });
+}
+
+/**
+ * Removes the images and build cache that newer ones replaced. Other tagged images stay, they are
+ * what the next job uses, and Docker itself keeps whatever is in use.
+ */
+export function dockerImages() {
+  const list = run('docker', ['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']);
+  const replaced = list.status === 0 ? replacedWebsiteImages(list.stdout.split('\n')) : [];
+  // Not forced, so an image a container still uses stays.
+  if (replaced.length > 0) run('docker', ['image', 'rm', ...replaced]);
+  console.log(`Website images of earlier versions: ${replaced.join(', ') || 'none'}.`);
+  // Dangling: the layers a rebuilt test server or a newer pull replaced.
+  const images = run('docker', ['image', 'prune', '--force']);
+  console.log(images.stdout.trim().split('\n').at(-1) ?? '');
+  // Build cache nothing has used for a week, or for a day when the disk is short.
+  const age = diskIsShort() ? '24h' : '168h';
+  const cache = run('docker', ['builder', 'prune', '--force', '--filter', `until=${age}`]);
+  console.log(`Build cache unused for ${age}: ${cache.stdout.trim().split('\n').at(-1) ?? ''}`);
 }
 
 /**

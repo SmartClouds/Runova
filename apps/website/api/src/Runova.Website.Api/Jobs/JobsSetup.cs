@@ -1,5 +1,6 @@
 using Hangfire;
 using Hangfire.PostgreSql;
+using Hangfire.PostgreSql.Factories;
 using Npgsql;
 using Runova.Website.Api.ApiClients;
 using Runova.Website.Api.Identity;
@@ -22,21 +23,26 @@ internal static partial class JobsSetup
     /// </summary>
     public static IServiceCollection AddWebsiteJobs(this IServiceCollection services)
     {
+        // Registered before AddHangfire, whose own registration answers JobStorage.Current: one for
+        // the whole process, so two hosts in it (the tests run many) could share one's storage.
+        services.AddSingleton<JobStorage>(provider =>
+        {
+            var options = new PostgreSqlStorageOptions
+            {
+                SchemaName = Schema,
+                PrepareSchemaIfNecessary = true,
+                StartupConnectionMaxRetries = 1,
+                StartupConnectionBaseDelay = TimeSpan.FromSeconds(1),
+                AllowDegradedModeWithoutStorage = true,
+            };
+            var connectionString = provider.GetRequiredService<IConfiguration>().GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName);
+            return new PostgreSqlStorage(new NpgsqlConnectionFactory(connectionString, options), options);
+        });
         services.AddHangfire((provider, hangfire) => hangfire
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(
-                storage => storage.UseNpgsqlConnection(
-                    provider.GetRequiredService<IConfiguration>().GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName)),
-                new PostgreSqlStorageOptions
-                {
-                    SchemaName = Schema,
-                    PrepareSchemaIfNecessary = true,
-                    StartupConnectionMaxRetries = 1,
-                    StartupConnectionBaseDelay = TimeSpan.FromSeconds(1),
-                    AllowDegradedModeWithoutStorage = true,
-                }));
+            .UseStorage(provider.GetRequiredService<JobStorage>()));
         services.AddHangfireServer();
         services.AddScoped<InvitationsCleanupJob>();
         services.AddScoped<NewsPublishJob>();

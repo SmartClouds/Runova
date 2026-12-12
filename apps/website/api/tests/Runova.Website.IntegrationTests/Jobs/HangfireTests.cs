@@ -2,6 +2,8 @@ using System.Net;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Runova.Website.Api.ApiClients;
 using Runova.Website.Api.Jobs;
 using Runova.Website.Core.Identity;
 using Runova.Website.IntegrationTests.Infrastructure;
@@ -56,5 +58,45 @@ public sealed class HangfireTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(RecurringJobRegistry.Schedules.OrderBy(j => j.Key), jobs);
         Assert.Equal("0 * * * *", RecurringJobRegistry.Schedules[RecurringJobRegistry.InvitationsCleanup]);
+    }
+
+    /// <summary>
+    /// Hangfire keeps one "current" storage for the whole process. Hosts that start at once must
+    /// not end up on each other's, or a job goes into another test's database.
+    /// </summary>
+    [Fact]
+    public async Task Hosts_that_start_at_once_each_queue_jobs_in_their_own_database()
+    {
+        var databases = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            databases.Add(await postgres.CreateDatabaseAsync());
+        }
+
+        var factories = databases.ConvertAll(database => new WebsiteApiFactory(database));
+        try
+        {
+            await Task.WhenAll(factories.Select(factory => Task.Run(
+                () => factory.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<IdempotencyPurgeJob>(job => job.RunAsync(CancellationToken.None)),
+                TestContext.Current.CancellationToken)));
+
+            foreach (var database in databases)
+            {
+                Assert.Equal(1, await CountJobsAsync(database));
+            }
+        }
+        finally
+        {
+            factories.ForEach(factory => factory.Dispose());
+        }
+    }
+
+    private static async Task<long> CountJobsAsync(string database)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync(cancel);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM hangfire.job", connection);
+        return (long)(await command.ExecuteScalarAsync(cancel))!;
     }
 }

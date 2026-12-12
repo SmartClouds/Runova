@@ -8,6 +8,11 @@ import { dirname, join } from 'node:path';
 import {
   busiestProcessesIn,
   cleanWorkspace,
+  diskIsShort,
+  dockerImages,
+  dockerWorks,
+  freeBytes,
+  gigabytes,
   keepsDependencies,
   removeTree,
   run,
@@ -69,6 +74,23 @@ if (!skip) {
     for (const line of busiestProcessesIn(ps.stdout)) console.log(`  ${line}`);
   } catch (error) {
     warn(`Could not tell how busy the machine is: ${error.message}`);
+  }
+}
+
+// A full disk crashes the runner itself, and then the job has no log to say why. So the free space
+// goes in the log up front, and when it is short, what Docker can spare goes now.
+if (!skip) {
+  try {
+    const free = freeBytes();
+    if (free !== null) console.log(`${gigabytes(free)} free on the disk.`);
+    if (diskIsShort()) {
+      if (dockerWorks()) dockerImages();
+      warn(
+        `The disk is short: ${gigabytes(free)} free as the job starts, ${gigabytes(freeBytes())} now.`,
+      );
+    }
+  } catch (error) {
+    warn(`Could not make room on the disk: ${error.message}`);
   }
 }
 

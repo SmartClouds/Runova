@@ -1,7 +1,12 @@
 // Run with: node --test .github/actions/runner-cleanup/shared.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { busiestProcessesIn, etimeSeconds, strayProcessesIn } from './shared.mjs';
+import {
+  busiestProcessesIn,
+  etimeSeconds,
+  replacedWebsiteImages,
+  strayProcessesIn,
+} from './shared.mjs';
 
 const work = '/Volumes/SmartAgent-Mac-01/actions-runner/_work';
 
@@ -51,4 +56,24 @@ test('busiestProcessesIn lists the busiest first and skips what it can not read'
   assert.equal(lines.length, 2);
   assert.match(lines[0], /^\s+787%\s+202\s+01-14:05:45\s+.*self-update/);
   assert.match(lines[1], /^\s+13%\s+303\s+10:00\s+cargo clippy$/);
+});
+
+test('replacedWebsiteImages picks every website image but the newest of each', () => {
+  const images = [
+    'runova-website-api:4.9.0',
+    'runova-website-web:4.9.0',
+    'runova-website-api:4.8.0',
+    'runova-website-api:<none>',
+    'runova-website-web:4.7.1',
+    'runova-test-server:ubuntu-24.04',
+    'runova-test-server:rocky-9',
+    'ghcr.io/smartclouds/runova-website-api:4.7.0',
+    'postgres:18',
+    'postgres:17',
+    '',
+  ];
+  assert.deepEqual(replacedWebsiteImages(images), [
+    'runova-website-api:4.8.0',
+    'runova-website-web:4.7.1',
+  ]);
 });
