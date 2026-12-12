@@ -27,6 +27,7 @@
   --color-ring: hsl(var(--ring));
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
+  --color-gitlab: hsl(var(--gitlab));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --radius-lg: var(--radius);
@@ -108,6 +109,7 @@
   --destructive-foreground: 0 0% 4%;
   --success: 150 100% 42%;
   --success-foreground: 0 0% 4%;
+  --gitlab: 20 97% 57%;
   --warning: 38 92% 50%;
   --warning-foreground: 30 40% 10%;
   --border: 220 8% 21%;
