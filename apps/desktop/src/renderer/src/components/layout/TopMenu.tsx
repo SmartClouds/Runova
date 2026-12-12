@@ -40,7 +40,7 @@ const PILL_ACTIVE = 'font-semibold text-primary';
 export function TopMenu(): React.JSX.Element {
   const { pathname } = useLocation();
   const reduceMotion = useReducedMotion();
-  const { unread, workspaceAttention, healthIncidents, projectAlerts } = useNavBadges();
+  const { unread, workspaceAttention, healthIncidents, projectAlerts, teamWaits } = useNavBadges();
   const updateCheck = useUpdateCheck();
 
   const pillTransition = reduceMotion
@@ -83,6 +83,7 @@ export function TopMenu(): React.JSX.Element {
               activePill={activePill}
               unread={unread}
               healthIncidents={healthIncidents}
+              teamWaits={teamWaits}
             />
           ))}
         </div>
@@ -185,6 +186,7 @@ function GroupMenu({
   activePill,
   unread,
   healthIncidents = 0,
+  teamWaits = 0,
 }: {
   group: NavGroup;
   pathname: string;
@@ -192,6 +194,8 @@ function GroupMenu({
   unread: number;
   /** Health targets with an incident open, shown on the Monitoring entry. */
   healthIncidents?: number;
+  /** What teams of agents wait on the user for, shown on the Orchestrator entry. */
+  teamWaits?: number;
 }): React.JSX.Element {
   const items = NAV_ITEMS.filter((item) => item.group === group);
   const active = items.some((item) => isNavItemActive(item, pathname));
@@ -199,6 +203,7 @@ function GroupMenu({
   const groupUnread = items.some((item) => item.to === '/pipelines') ? unread : 0;
   // Open health incidents live in Ship too, and light the same dot.
   const groupIncidents = items.some((item) => item.to === '/monitoring') ? healthIncidents : 0;
+  const groupWaits = items.some((item) => item.to === '/orchestrator') ? teamWaits : 0;
 
   return (
     <DropdownMenu>
@@ -219,7 +224,10 @@ function GroupMenu({
           <ChevronDown className="relative z-10 h-3 w-3 opacity-60 transition-transform duration-150 group-data-[state=open]:rotate-180" />
           {groupUnread > 0 || groupIncidents > 0 ? (
             <span className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-destructive" />
+          ) : groupWaits > 0 ? (
+            <span className="absolute right-1 top-1 z-10 h-1.5 w-1.5 rounded-full bg-warning" />
           ) : null}
+          {groupWaits > 0 ? <span className="sr-only">, {groupWaits} waiting for you</span> : null}
           {groupUnread > 0 ? <span className="sr-only">, {groupUnread} unread</span> : null}
           {groupIncidents > 0 ? (
             <span className="sr-only">
@@ -243,6 +251,12 @@ function GroupMenu({
                 {item.to === '/pipelines' && unread > 0 ? (
                   <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold leading-none text-destructive-foreground">
                     {unread > 99 ? '99+' : unread}
+                  </span>
+                ) : null}
+                {item.to === '/orchestrator' && teamWaits > 0 ? (
+                  <span className="ml-auto rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-semibold leading-none text-warning-foreground">
+                    {teamWaits > 99 ? '99+' : teamWaits}
+                    <span className="sr-only"> waiting for you</span>
                   </span>
                 ) : null}
                 {item.to === '/monitoring' && healthIncidents > 0 ? (

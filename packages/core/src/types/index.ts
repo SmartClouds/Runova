@@ -88,6 +88,7 @@ export const STARTUP_PAGES = [
   '/pipelines',
   '/deploy',
   '/monitoring',
+  '/orchestrator',
   '/skills',
   '/tools',
   '/docker',

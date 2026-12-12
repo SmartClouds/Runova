@@ -555,6 +555,19 @@ export const queryKeys = {
   relayRevisits: (projectId: string) => ['relay', 'revisits', projectId] as const,
   relayJournal: (projectId: string, taskId: string) =>
     ['relay', 'journal', projectId, taskId] as const,
+  /** The orchestrator (E150): live runs, the teams, what a project chose, and the log. */
+  orchestrator: ['orchestrator'] as const,
+  orchestratorRuns: ['orchestrator', 'runs'] as const,
+  orchestratorHistory: ['orchestrator', 'history'] as const,
+  orchestratorTeams: ['orchestrator', 'teams'] as const,
+  orchestratorSettings: (projectId: string) => ['orchestrator', 'settings', projectId] as const,
+  orchestratorPreparation: (projectId: string) => ['orchestrator', 'prepare', projectId] as const,
+  orchestratorLog: (runId: string) => ['orchestrator', 'log', runId] as const,
+  orchestratorFeed: (runId: string) => ['orchestrator', 'feed', runId] as const,
+  orchestratorPeople: (projectId: string | null) => ['orchestrator', 'people', projectId] as const,
+  orchestratorSearch: (query: object) => ['orchestrator', 'search', query] as const,
+  orchestratorTask: (projectId: string, taskId: string) =>
+    ['orchestrator', 'task', projectId, taskId] as const,
   /** Prefix of everything the Errors tab reads (E24). */
   errorTracking: ['error-tracking'] as const,
   errorConnections: ['error-tracking', 'connections'] as const,

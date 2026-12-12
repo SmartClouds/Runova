@@ -23,10 +23,12 @@ import {
   SettingsIcon,
   Sparkles,
   UserRound,
+  Users,
   Vault,
   Workspace,
   Wrench,
 } from '@/components/icons';
+import { useLiveRuns } from '@/components/orchestrator/useOrchestrator';
 import { useDependencyAlerts } from '@/hooks/useDependencyAlerts';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAgentStatusStore } from '@/stores/agentStatusStore';
@@ -80,6 +82,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/ask-ai', label: 'Ask AI', icon: MessageSquare, group: 'Build' },
   { to: '/api-client', label: 'API Client', icon: Send, group: 'Build' },
   { to: '/studio', label: 'Studio', icon: Clapperboard, group: 'Build' },
+  { to: '/orchestrator', label: 'Orchestrator', icon: Users, group: 'Agents' },
   { to: '/usage', label: 'Token Usage', icon: ChartColumn, group: 'Agents' },
   { to: '/skills', label: 'Skills', icon: Blocks, group: 'Agents' },
   { to: '/tools', label: 'Dev Tools', icon: Wrench, group: 'Agents' },
@@ -108,7 +111,7 @@ export type WorkspaceAttention = 'needs-input' | 'done' | null;
 
 /**
  * What the menu flags for attention: unread pipeline results, health targets with an incident
- * open, and an agent waiting in the Workspace.
+ * open, an agent waiting in the Workspace, and a team waiting for an answer.
  */
 export function useNavBadges(): {
   unread: number;
@@ -116,6 +119,8 @@ export function useNavBadges(): {
   healthIncidents: number;
   /** Projects with package updates to hear about (E51), shown on the Projects entry. */
   projectAlerts: number;
+  /** What teams of agents wait on the user for (E150), across projects. */
+  teamWaits: number;
 } {
   const queryClient = useQueryClient();
   const unreadQuery = useQuery({
@@ -153,12 +158,14 @@ export function useNavBadges(): {
   });
 
   const dependencyAlerts = useDependencyAlerts();
+  const teamRuns = useLiveRuns();
 
   return {
     unread: unreadQuery.data ?? 0,
     workspaceAttention,
     healthIncidents: openIncidentCount(healthQuery.data),
     projectAlerts: dependencyAlerts.enabled ? dependencyAlerts.projectsWithAlerts : 0,
+    teamWaits: (teamRuns.data ?? []).reduce((sum, run) => sum + run.inbox.length, 0),
   };
 }
 

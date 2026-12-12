@@ -71,6 +71,8 @@ function markKind(entry: ActivityEntry): ScoreMarkKind | null {
       if (entry.result === 'broken') return 'problem';
       if (entry.stage === 'tests') return entry.result === 'failed' ? 'red' : 'setback';
       return entry.result === 'passed' ? 'green' : 'setback';
+    case 'review':
+      return entry.result === 'changes' ? 'setback' : null;
     case 'merge':
       return entry.result === 'done' ? 'merged' : 'setback';
     case 'question':
@@ -165,7 +167,6 @@ export function runScore(
       } else {
         close(taskId, at, entry.result);
       }
-      continue;
     }
     if (taskId && (entry.kind === 'question' || entry.kind === 'problem')) {
       close(taskId, at, entry.kind);

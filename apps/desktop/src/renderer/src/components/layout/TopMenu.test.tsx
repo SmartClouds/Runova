@@ -104,7 +104,7 @@ describe('TopMenu group menus', () => {
       NAV_ITEMS.filter((item) => item.group === 'Agents').map((item) => item.label),
     );
     // MCP Servers is a tab of Dev Tools, not an entry of its own.
-    expect(labels).toEqual(['Token Usage', 'Skills', 'Dev Tools']);
+    expect(labels).toEqual(['Orchestrator', 'Token Usage', 'Skills', 'Dev Tools']);
     expect(within(menu).getByRole('menuitem', { name: /Skills/ })).toHaveAttribute(
       'href',
       '/skills',

@@ -146,6 +146,24 @@ describe('runScore', () => {
     ]);
   });
 
+  it('marks a review that sent the work back, on the line of who reviewed it', () => {
+    const review = { actor: opus, kind: 'review', stage: 'review' } as const;
+    const score = runScore(
+      log(
+        [0, { ...review, result: 'started' }],
+        [2, { ...review, result: 'changes', summary: 'An empty cart breaks it.' }],
+        [4, { ...review, result: 'started' }],
+        [5, { ...review, result: 'accept', summary: 'Good now.' }],
+      ),
+      team,
+      { start: 0, now: 5 * MIN, over: true },
+    );
+    expect(row(score, 'head').bars.map((bar) => bar.result)).toEqual(['changes', 'accept']);
+    expect(row(score, 'head').marks).toEqual([
+      expect.objectContaining({ kind: 'setback', at: 2 * MIN, label: 'An empty cart breaks it.' }),
+    ]);
+  });
+
   it('gives the user a row once they did something, and draws a burst of decisions once', () => {
     const score = runScore(
       log(

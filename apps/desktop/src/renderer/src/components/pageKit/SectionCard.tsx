@@ -4,6 +4,8 @@ import { GLASS_CARD } from './styles';
 const TILE_TONE = {
   primary: 'bg-primary/12 text-primary',
   destructive: 'bg-destructive/12 text-destructive',
+  /** Something in the card waits on the user. */
+  warning: 'bg-warning/12 text-warning',
   neutral: 'bg-foreground/[0.06] text-foreground/80',
 } as const;
 

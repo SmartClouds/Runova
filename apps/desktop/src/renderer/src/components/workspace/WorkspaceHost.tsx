@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FolderOpen, Workspace } from '@/components/icons';
+import { useTeamTabs } from '@/components/orchestrator/useTeamTabs';
 import { EmptyState, GLASS_CARD } from '@/components/pageKit';
 import { useAutoFixTabs } from '@/components/pipelines/autoFix/useAutoFix';
 import { ProjectIcon } from '@/components/projects/ProjectIcon';
@@ -164,6 +165,7 @@ export function WorkspaceHost({ visible }: { visible: boolean }): React.JSX.Elem
   const missing = project?.worktree?.missing === true;
 
   useRelayLegTabs();
+  useTeamTabs();
   useAutoFixTabs();
   useReportViewing(visible);
 
