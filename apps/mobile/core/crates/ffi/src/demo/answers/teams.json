@@ -839,7 +839,7 @@
     "cards": [],
     "tasks": [
      {
-      "id": "T001",
+      "id": "T004",
       "title": "Upload to the new service",
       "who": "",
       "status": {
@@ -850,7 +850,7 @@
       "steps": []
      },
      {
-      "id": "T002",
+      "id": "T005",
       "title": "Move the old pictures",
       "who": "",
       "status": {
@@ -996,7 +996,7 @@
     "cards": [],
     "tasks": [
      {
-      "id": "T001",
+      "id": "T006",
       "title": "Find the slow queries",
       "who": "",
       "status": {
@@ -1007,7 +1007,7 @@
       "steps": []
      },
      {
-      "id": "T002",
+      "id": "T007",
       "title": "Add the indexes",
       "who": "",
       "status": {
@@ -1018,7 +1018,7 @@
       "steps": []
      },
      {
-      "id": "T003",
+      "id": "T008",
       "title": "Cache the prices",
       "who": "",
       "status": {
@@ -1439,6 +1439,214 @@
      "reopen": false,
      "skip": true,
      "correct": true
+    }
+   },
+   "T001": {
+    "id": "T001",
+    "title": "Store colours and sizes",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T002": {
+    "id": "T002",
+    "title": "Filter the search",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T003": {
+    "id": "T003",
+    "title": "Show the filters",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T004": {
+    "id": "T004",
+    "title": "Upload to the new service",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T005": {
+    "id": "T005",
+    "title": "Move the old pictures",
+    "status": {
+     "label": "Not finished",
+     "tone": "neutral",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T006": {
+    "id": "T006",
+    "title": "Find the slow queries",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T007": {
+    "id": "T007",
+    "title": "Add the indexes",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
+    }
+   },
+   "T008": {
+    "id": "T008",
+    "title": "Cache the prices",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "why": null,
+    "stuck": null,
+    "noTests": false,
+    "plannedBy": null,
+    "testsBy": [],
+    "builtBy": [],
+    "reviews": [],
+    "mergedAt": null,
+    "questions": [],
+    "decisions": [],
+    "tabId": null,
+    "can": {
+     "retry": false,
+     "reopen": false,
+     "skip": false,
+     "correct": false
     }
    }
   }

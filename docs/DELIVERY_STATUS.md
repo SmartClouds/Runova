@@ -167,6 +167,7 @@ Plan: docs/ROADMAP.md
 | E152 | Orchestrator: proof and polish | Complete | see git log | E2E with a fake team: a goal to landed work with two tasks at once, questions, a review sent back, a restart, and a start from Tasks. One run with real models, Opus leading and Sonnet building, from a goal to landed work. Help article, README and website |
 | E169 | Teams on the phone: the computer's side | Complete | see git log | Seventeen methods to follow a team, act on it, search its history and start one, behind the phone's permission for tasks and plans. One set of words and checks for the window and the phone. Notifications that say a team needs you, with nothing of what it asked. The website has to be deployed first |
 | E170 | Teams on the phone: following a run and acting on it | Complete | see git log | The Teams section in the core and on Android: runs, a run with its timeline, tasks and talk, and answering, approving, pausing, stopping and landing. Words are kept when the connection drops. Not tried from a real phone yet |
+| E171 | Teams on the phone: who did what, and starting a team | Complete | see git log | A task's story, the log of a run, a search over every run, and starting a team from a goal or open tasks, in the core and on Android |
 
 Status values: Not started, In progress, Blocked, Complete.
 

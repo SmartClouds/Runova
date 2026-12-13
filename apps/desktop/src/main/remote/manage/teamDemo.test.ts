@@ -347,6 +347,7 @@ const past = (
   phase: RunRecord['phase'],
   ago: number,
   length: number,
+  firstTask: number,
   names: string[],
   done: number,
   tokens: number,
@@ -358,7 +359,7 @@ const past = (
   team,
   phase,
   tasks: names.map((name, index) => ({
-    id: `T00${index + 1}`,
+    id: `T${String(firstTask + index).padStart(3, '0')}`,
     title: name,
     stage: index < done ? 'done' : 'queued',
   })),
@@ -374,6 +375,7 @@ const history = [
     'complete',
     1_500,
     74,
+    1,
     ['Store colours and sizes', 'Filter the search', 'Show the filters'],
     3,
     1_830_000,
@@ -384,6 +386,7 @@ const history = [
     'stopped',
     4_300,
     22,
+    4,
     ['Upload to the new service', 'Move the old pictures'],
     1,
     410_000,
@@ -394,6 +397,7 @@ const history = [
     'complete',
     9_000,
     128,
+    6,
     ['Find the slow queries', 'Add the indexes', 'Cache the prices'],
     3,
     3_200_000,
@@ -485,9 +489,16 @@ it('writes the team of the demo computer', async () => {
     'teams.task': {
       result: await call('teams.task', { ...one, taskId: 'T012' }),
       by: 'taskId',
-      cases: await each(
-        state.tasks.map((task) => task.id),
-        (taskId) => call('teams.task', { ...one, taskId }),
+      cases: Object.assign(
+        {},
+        ...(await Promise.all(
+          [state, ...history].map((run) =>
+            each(
+              run.tasks.map((task) => task.id),
+              (taskId) => call('teams.task', { runId: run.id, taskId }),
+            ),
+          ),
+        )),
       ),
     },
     'teams.log': {

@@ -46,6 +46,8 @@ pub mod studio_tools;
 pub mod tasks;
 pub(crate) mod tasks_view;
 pub mod teams;
+pub(crate) mod teams_history;
+pub(crate) mod teams_start;
 pub(crate) mod teams_view;
 pub(crate) mod terminals;
 pub mod traffic;

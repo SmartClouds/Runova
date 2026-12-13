@@ -1260,3 +1260,14 @@ pub async fn connected_demo() -> DemoWorld {
         .await;
     demo
 }
+
+/// What a computer sends about its teams, which the desktop's own tests write (E170).
+pub fn team_example(name: &str) -> Value {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../../packages/protocol/test-vectors/teams-v1.json"
+    );
+    let all: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("teams-v1.json"))
+        .expect("the shared examples");
+    all[name].clone()
+}

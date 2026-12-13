@@ -1,20 +1,25 @@
-//! Teams of agents on the phone (E170). The runs live on the computer, which sends finished views.
+//! Teams of agents on the phone (E170, E171). The runs live on the computer, which sends finished views.
 //! What a person does here goes back as a method the computer checks. Words that were on their way
 //! when the connection dropped are kept, so an answer is never lost without saying so.
 
 use crate::boards::time::{Clock, iso};
 use crate::demo::answers::DEMO_NOW;
-use crate::engine::{Done, Engine, Runner, Task};
+use crate::engine::{Done, Engine, Runner, Task, UNREADABLE};
 use crate::ops::asking;
+use crate::teams_history::{
+    LogState, NameDto, PageDto, StoryDto, empty_log, entries_view, story_view, stuck_story,
+};
+use crate::teams_start::{SetupDto, StartState};
 use crate::view::{
-    AppView, Section, TeamBar, TeamCardKind, TeamCardView, TeamFeedLine, TeamHeadView, TeamMark,
-    TeamMarkView, TeamPlanTask, TeamRunRow, TeamRunView, TeamSpan, TeamStage, TeamStatusView,
-    TeamStep, TeamTalkLine, TeamTaskRow, TeamTime, TeamTimelineRow, TeamTimelineView, TeamTone,
-    TeamsScreen,
+    AppView, ConfirmView, Section, TeamBar, TeamCardKind, TeamCardView, TeamFeedLine, TeamHeadView,
+    TeamMark, TeamMarkView, TeamPlanTask, TeamProjectChoice, TeamRunRow, TeamRunView, TeamSpan,
+    TeamStage, TeamStatusView, TeamStep, TeamTalkLine, TeamTaskRow, TeamTime, TeamTimelineRow,
+    TeamTimelineView, TeamTone, TeamsScreen,
 };
 use jiff::Timestamp;
 use runova_rpc::RpcError;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 const TOO_OLD: &str = "Update Runova on this computer to follow its teams from here.";
@@ -42,6 +47,10 @@ pub(crate) struct TeamsState {
     unsent: Option<Said>,
     /// The run a notification asked for, before there was a computer to ask.
     pending: Option<String>,
+    /// The run the open task belongs to, which need not be the open one.
+    pub(crate) task_run: Option<String>,
+    pub(crate) log: LogState,
+    pub(crate) start: StartState,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -50,7 +59,7 @@ pub(crate) struct TeamsState {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct StatusDto {
+pub(crate) struct StatusDto {
     label: String,
     tone: String,
     live: bool,
@@ -240,7 +249,7 @@ fn plural(count: u32, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-fn filled(text: String) -> Option<String> {
+pub(crate) fn filled(text: String) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
@@ -254,7 +263,7 @@ fn tone(name: &str) -> TeamTone {
     }
 }
 
-fn status(dto: StatusDto) -> TeamStatusView {
+pub(crate) fn status(dto: StatusDto) -> TeamStatusView {
     TeamStatusView {
         tone: tone(&dto.tone),
         label: dto.label,
@@ -263,7 +272,7 @@ fn status(dto: StatusDto) -> TeamStatusView {
 }
 
 /// A moment the computer gave in milliseconds, where the phone is.
-struct When<'a>(&'a Clock);
+pub(crate) struct When<'a>(pub(crate) &'a Clock);
 
 impl When<'_> {
     fn iso(ms: i64) -> String {
@@ -274,7 +283,7 @@ impl When<'_> {
         self.0.time_text(&Self::iso(ms))
     }
 
-    fn day_and_time(&self, ms: i64) -> String {
+    pub(crate) fn day_and_time(&self, ms: i64) -> String {
         self.0.due_text(&Self::iso(ms)).trim().to_owned()
     }
 }
@@ -609,10 +618,13 @@ fn unavailable(view: &mut AppView, error: Option<RpcError>) {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Outcome {
     ok: bool,
     #[serde(default)]
     message: String,
+    /// The run that started.
+    run_id: Option<String>,
 }
 
 impl Runner {
@@ -641,55 +653,102 @@ impl Runner {
         if let Some(run) = self.view.teams.open_run.clone() {
             self.load_team_run(run);
         }
+        self.load_team_task();
+        self.refresh_team_log();
     }
 
-    fn load_team_run(&mut self, run_id: String) {
+    /// Asks the computer something and hands the answer to `then`. The error is the reason in the
+    /// computer's words, or none when the link ended, which has a message of its own.
+    pub(crate) fn ask_teams<T: DeserializeOwned + Send + 'static>(
+        &mut self,
+        method: &'static str,
+        params: Value,
+        then: impl FnOnce(&mut Runner, Result<T, Option<String>>) + Send + 'static,
+    ) {
         let Some(client) = self.client() else {
+            then(self, Err(None));
             return;
         };
-        let clock = self.boards.clock();
         let attempt = self.attempt;
         let done = self.done_tx.clone();
         tokio::spawn(async move {
-            let outcome = client
-                .call("teams.run", Some(json!({"runId": run_id})))
-                .await;
+            let outcome = client.call(method, Some(params)).await;
             let task: Task = Box::new(move |runner| {
-                if runner.view.teams.open_run.as_deref() != Some(run_id.as_str()) {
-                    return;
-                }
-                match outcome.map(serde_json::from_value::<RunDto>) {
-                    Ok(Ok(dto)) => {
-                        runner.teams.key = dto.key.clone();
-                        runner.view.teams.run = Some(run_view(dto, &clock));
-                    }
-                    Ok(Err(_)) => runner.view.error = Some(crate::engine::UNREADABLE.to_owned()),
-                    Err(RpcError::Closed) => {}
-                    Err(error) => {
-                        // A run that can not be read is closed, or it would be asked for again and
-                        // again. The one on screen stays while the computer is only busy.
-                        if runner.view.teams.run.is_none() {
-                            runner.view.teams.open_run = None;
-                        }
-                        runner.view.error = Some(error.to_string());
-                    }
-                }
+                let answer = match outcome.map(serde_json::from_value::<T>) {
+                    Ok(Ok(value)) => Ok(value),
+                    Ok(Err(_)) => Err(Some(UNREADABLE.to_owned())),
+                    Err(RpcError::Closed) => Err(None),
+                    Err(error) => Err(Some(error.to_string())),
+                };
+                then(runner, answer);
             });
             let _ = done.send(Done::Run { attempt, task });
         });
     }
 
-    /// Says something to the open run. `words` is what the user typed or picked, which is kept
-    /// until the computer answers.
-    fn tell_team(&mut self, method: &'static str, mut params: Value, words: Option<String>) {
-        let Some(run) = self.view.teams.open_run.clone() else {
-            return;
-        };
-        params["runId"] = json!(run);
-        self.send_to_team(method, params, words);
+    fn load_team_run(&mut self, run_id: String) {
+        let clock = self.boards.clock();
+        let params = json!({"runId": run_id});
+        self.ask_teams("teams.run", params, move |r, outcome: Result<RunDto, _>| {
+            if r.view.teams.open_run.as_deref() != Some(run_id.as_str()) {
+                return;
+            }
+            match outcome {
+                Ok(dto) => {
+                    r.teams.key = dto.key.clone();
+                    r.view.teams.run = Some(run_view(dto, &clock));
+                }
+                Err(None) => {}
+                Err(Some(reason)) => {
+                    // A run that can not be read is closed, or it would be asked for again and
+                    // again. The one on screen stays while the computer is only busy.
+                    if r.view.teams.run.is_none() {
+                        r.view.teams.open_run = None;
+                    }
+                    r.view.error = Some(reason);
+                }
+            }
+        });
     }
 
-    fn send_to_team(&mut self, method: &'static str, params: Value, words: Option<String>) {
+    /// The run of what is on screen: of the open task, or the open run.
+    fn team_on_screen(&self) -> Option<String> {
+        if self.view.teams.open_task.is_some() {
+            self.teams.task_run.clone()
+        } else {
+            self.view.teams.open_run.clone()
+        }
+    }
+
+    /// Says something to the run on screen. `words` is what the user typed or picked, which is kept
+    /// until the computer answers.
+    fn tell_team(&mut self, method: &'static str, mut params: Value, words: Option<String>) {
+        if let Some(run) = self.team_on_screen() {
+            params["runId"] = json!(run);
+            self.send_to_team(method, params, words);
+        }
+    }
+
+    /// The same after a yes, to the run that was on screen when the button was pressed.
+    fn tell_team_after(
+        &mut self,
+        confirm: ConfirmView,
+        method: &'static str,
+        mut params: Value,
+        words: Option<String>,
+    ) {
+        if let Some(run) = self.team_on_screen() {
+            params["runId"] = json!(run);
+            self.ask(confirm, move |r| r.send_to_team(method, params, words));
+        }
+    }
+
+    pub(crate) fn send_to_team(
+        &mut self,
+        method: &'static str,
+        params: Value,
+        words: Option<String>,
+    ) {
         let Some(client) = self.client() else {
             return;
         };
@@ -727,9 +786,18 @@ impl Runner {
                     runner.teams.sending = None;
                 }
                 match outcome.map(serde_json::from_value::<Outcome>) {
-                    Ok(Ok(Outcome { ok: true, message })) => runner.view.notice = Some(message),
+                    Ok(Ok(Outcome {
+                        ok: true,
+                        message,
+                        run_id,
+                    })) => {
+                        runner.view.notice = Some(message);
+                        if let Some(run) = run_id {
+                            runner.show_team_run(run);
+                        }
+                    }
                     Ok(Ok(Outcome { message, .. })) => runner.view.error = Some(message),
-                    Ok(Err(_)) => runner.view.error = Some(crate::engine::UNREADABLE.to_owned()),
+                    Ok(Err(_)) => runner.view.error = Some(UNREADABLE.to_owned()),
                     Err(error) => runner.view.error = Some(error.to_string()),
                 }
                 if runner.section == Some(Section::Teams) {
@@ -766,14 +834,28 @@ impl Runner {
         self.view.teams = TeamsScreen::default();
     }
 
+    fn close_team_run(&mut self) {
+        self.view.teams.open_run = None;
+        self.view.teams.run = None;
+        self.teams.key = None;
+    }
+
+    /// Opens a run with nothing over it.
+    fn show_team_run(&mut self, run: String) {
+        self.close_team_task();
+        self.close_team_log();
+        self.close_team_start();
+        self.view.teams.run = None;
+        self.view.teams.open_run = Some(run);
+    }
+
     /// What a message about a team names: `team:<run>`.
     pub(crate) fn open_team_target(&mut self, target: &str) {
         let Some(run) = target.strip_prefix(TARGET) else {
             return;
         };
-        self.view.teams.run = None;
         if self.session.is_some() {
-            self.view.teams.open_run = Some(run.to_owned());
+            self.show_team_run(run.to_owned());
             self.load_team_run(run.to_owned());
         } else {
             self.teams.pending = Some(run.to_owned());
@@ -790,17 +872,24 @@ pub(crate) fn is_team_target(item: Option<&str>) -> bool {
 impl Engine {
     pub fn teams_open_run(&self, run_id: String) {
         self.run(move |r| {
-            r.view.teams.run = None;
-            r.view.teams.open_run = Some(run_id.clone());
+            r.show_team_run(run_id.clone());
             r.load_team_run(run_id);
         });
     }
 
-    pub fn teams_close_run(&self) {
+    /// Leaves what is on top: a task, the log, the form for a new team, or the run.
+    pub fn teams_back(&self) {
         self.run(|r| {
-            r.view.teams.open_run = None;
-            r.view.teams.run = None;
-            r.teams.key = None;
+            let teams = &r.view.teams;
+            if teams.open_task.is_some() {
+                r.close_team_task();
+            } else if teams.log.is_some() {
+                r.close_team_log();
+            } else if teams.start.is_some() {
+                r.close_team_start();
+            } else {
+                r.close_team_run();
+            }
         });
     }
 
@@ -840,14 +929,12 @@ impl Engine {
             let Some(key) = r.teams.key.clone() else {
                 return;
             };
-            r.ask(
-                asking(
-                    "Approve this plan?",
-                    "The agents start working on your computer.".to_owned(),
-                    "Approve",
-                ),
-                move |r| r.tell_team("teams.approve", json!({"key": key}), None),
+            let confirm = asking(
+                "Approve this plan?",
+                "The agents start working on your computer.".to_owned(),
+                "Approve",
             );
+            r.tell_team_after(confirm, "teams.approve", json!({"key": key}), None);
         });
     }
 
@@ -856,15 +943,13 @@ impl Engine {
             let Some(key) = r.teams.key.clone() else {
                 return;
             };
-            r.ask(
-                asking(
-                    "Land the work?",
-                    "It goes on the branch the team started from, on your computer. Nothing is pushed."
-                        .to_owned(),
-                    "Land",
-                ),
-                move |r| r.tell_team("teams.land", json!({"key": key}), None),
+            let confirm = asking(
+                "Land the work?",
+                "It goes on the branch the team started from, on your computer. Nothing is pushed."
+                    .to_owned(),
+                "Land",
             );
+            r.tell_team_after(confirm, "teams.land", json!({"key": key}), None);
         });
     }
 
@@ -874,9 +959,6 @@ impl Engine {
 
     pub fn teams_resume(&self, without_tests: bool) {
         self.run(move |r| {
-            if r.view.teams.open_run.is_none() {
-                return;
-            }
             let (title, params) = if without_tests {
                 (
                     "Go on without checking tests?",
@@ -885,55 +967,39 @@ impl Engine {
             } else {
                 ("Go on?", json!({}))
             };
-            r.ask(
-                asking(
-                    title,
-                    "The agents go on working on your computer.".to_owned(),
-                    "Go on",
-                ),
-                move |r| r.tell_team("teams.resume", params, None),
-            );
+            let detail = "The agents go on working on your computer.".to_owned();
+            r.tell_team_after(asking(title, detail, "Go on"), "teams.resume", params, None);
         });
     }
 
     pub fn teams_stop(&self) {
         self.run(|r| {
-            if r.view.teams.open_run.is_none() {
-                return;
-            }
-            r.ask(
-                asking(
-                    "Stop the run?",
-                    "It can not be started again. Finished work stays on the computer.".to_owned(),
-                    "Stop",
-                ),
-                |r| r.tell_team("teams.stop", json!({}), None),
+            let confirm = asking(
+                "Stop the run?",
+                "It can not be started again. Finished work stays on the computer.".to_owned(),
+                "Stop",
             );
+            r.tell_team_after(confirm, "teams.stop", json!({}), None);
         });
     }
 
-    /// Tries a stuck task again, or starts an agent again that never came up.
+    /// Tries a stuck task again, starts an agent again that never came up, or opens a finished task.
     pub fn teams_retry(&self, task_id: String, note: String) {
         self.run(move |r| {
-            if r.view.teams.open_run.is_none() {
-                return;
-            }
-            let note = note.trim().to_owned();
-            r.ask(
-                asking(
-                    &format!("Try {task_id} again?"),
-                    "An agent goes on with it on your computer.".to_owned(),
-                    "Try again",
-                ),
-                move |r| {
-                    let words = filled(note.clone());
-                    r.tell_team(
-                        "teams.retry",
-                        json!({"taskId": task_id, "note": note}),
-                        words,
-                    );
-                },
+            let finished = r.view.teams.task.as_ref();
+            let (title, action) = if finished.is_some_and(|t| t.id == task_id && t.can_reopen) {
+                (format!("Open {task_id} again?"), "Open again")
+            } else {
+                (format!("Try {task_id} again?"), "Try again")
+            };
+            let confirm = asking(
+                &title,
+                "An agent goes on with it on your computer.".to_owned(),
+                action,
             );
+            let note = note.trim().to_owned();
+            let params = json!({"taskId": task_id, "note": note});
+            r.tell_team_after(confirm, "teams.retry", params, filled(note));
         });
     }
 
@@ -991,6 +1057,14 @@ pub enum TeamSample {
     Unavailable,
     /// Words that never reached the computer.
     Unsent,
+    /// A task that was sent back once, and is merged.
+    Task,
+    /// A task with a question the head answered.
+    TaskAsked,
+    TaskStuck,
+    Log,
+    StartGoal,
+    StartTasks,
 }
 
 /// The demo's team on one fixed day, so what the apps draw of it never changes by itself.
@@ -1022,6 +1096,19 @@ pub fn demo_teams_sample(sample: TeamSample) -> TeamsScreen {
         TeamSample::Unsent => {
             return TeamsScreen {
                 unsent: Some("orders@northwind.example".to_owned()),
+                ..list
+            };
+        }
+        TeamSample::Task | TeamSample::TaskAsked | TeamSample::TaskStuck => {
+            return sample_task(sample, list, &clock);
+        }
+        TeamSample::Log => return sample_log(list, &clock),
+        TeamSample::StartGoal | TeamSample::StartTasks => {
+            let setup = read_sample::<SetupDto>("teams.setup", None);
+            let project = ("northwind-shop".to_owned(), "northwind-shop".to_owned());
+            let from_tasks = sample == TeamSample::StartTasks;
+            return TeamsScreen {
+                start: setup.map(|setup| StartState::of(project, setup, from_tasks).view()),
                 ..list
             };
         }
@@ -1071,7 +1158,50 @@ pub fn demo_teams_sample(sample: TeamSample) -> TeamsScreen {
     }
 }
 
-fn read_sample<T: serde::de::DeserializeOwned>(method: &str, params: Option<&Value>) -> Option<T> {
+fn sample_task(sample: TeamSample, list: TeamsScreen, clock: &Clock) -> TeamsScreen {
+    let id = match sample {
+        TeamSample::Task => "T012",
+        TeamSample::TaskAsked => "T013",
+        _ => "T014",
+    };
+    let story = read_sample::<Value>("teams.task", Some(&json!({"taskId": id})))
+        .map(|story| match sample {
+            TeamSample::TaskStuck => stuck_story(story),
+            _ => story,
+        })
+        .and_then(|story| serde_json::from_value::<StoryDto>(story).ok());
+    TeamsScreen {
+        open_run: Some("pay-by-card".to_owned()),
+        open_task: Some(id.to_owned()),
+        task: story.map(|dto| story_view(dto, &When(clock))),
+        ..list
+    }
+}
+
+fn sample_log(list: TeamsScreen, clock: &Clock) -> TeamsScreen {
+    let projects = ["northwind-shop", "northwind-api"]
+        .map(|name| TeamProjectChoice {
+            id: name.to_owned(),
+            name: name.to_owned(),
+        })
+        .to_vec();
+    let mut log = empty_log("History".to_owned(), projects);
+    log.loading = false;
+    if let Some(page) = read_sample::<PageDto>("teams.log", None) {
+        log.entries = entries_view(page, &When(clock), false);
+    }
+    log.people = read_sample::<Vec<NameDto>>("teams.people", None)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| one.name)
+        .collect();
+    TeamsScreen {
+        log: Some(log),
+        ..list
+    }
+}
+
+fn read_sample<T: DeserializeOwned>(method: &str, params: Option<&Value>) -> Option<T> {
     let answer = crate::demo::answers::answers().get(method)?;
     serde_json::from_value(answer.result_for(params)).ok()
 }

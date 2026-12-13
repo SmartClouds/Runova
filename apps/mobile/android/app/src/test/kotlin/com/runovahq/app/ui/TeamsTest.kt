@@ -59,7 +59,7 @@ class TeamsTest {
 
     private val intents = TeamIntents(
         open = { asked += "open $it" },
-        close = { asked += "close" },
+        back = { asked += "back" },
         answer = { id, text -> asked += "answer $id $text" },
         message = { asked += "message $it" },
         rejectPlan = { asked += "reject $it" },
@@ -267,11 +267,11 @@ class TeamsTest {
         compose.onNodeWithText("Pause").performClick()
         compose.onNodeWithText("Stop").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
-        assertEquals(listOf("pause", "stop", "close"), asked)
+        assertEquals(listOf("pause", "stop", "back"), asked)
         // The phone's own way back does the same.
         compose.activity.onBackPressedDispatcher.onBackPressed()
         compose.waitForIdle()
-        assertEquals("close", asked.last())
+        assertEquals("back", asked.last())
         assertEquals(4, asked.size)
     }
 
@@ -300,6 +300,8 @@ class TeamsTest {
         show(TeamSample.QUESTION, size = 2f)
         snapshot("teams-question-large")
         assertWhole("Working")
+        // The bar with the title is as high as its two lines need.
+        assertWhole("northwind-shop")
         scrollTo("hello@northwind.example")
         // An answer nobody can read to the end is one nobody can choose.
         assertWhole("orders@northwind.example")

@@ -3,6 +3,7 @@ package com.runovahq.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,7 @@ internal fun stageColor(stage: TeamStage): Color = when (stage) {
 }
 
 @Composable
-internal fun TeamTimeline(timeline: TeamTimelineView, onTerminal: (String) -> Unit) {
+internal fun TeamTimeline(timeline: TeamTimelineView, onTerminal: (String) -> Unit, onTask: (String) -> Unit) {
     val sizes = sizes()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth()) {
@@ -92,7 +93,7 @@ internal fun TeamTimeline(timeline: TeamTimelineView, onTerminal: (String) -> Un
                 Column(Modifier.horizontalScroll(scroll).width(width).clearAndSetSemantics { }) {
                     Box {
                         Behind(timeline, width, sizes.row)
-                        Column { timeline.rows.forEach { row -> Line(row, width, sizes.row) } }
+                        Column { timeline.rows.forEach { row -> Line(row, width, sizes.row, onTask) } }
                     }
                     Times(timeline, width)
                 }
@@ -159,9 +160,9 @@ private fun Behind(timeline: TeamTimelineView, width: Dp, row: Dp) {
 }
 
 @Composable
-private fun Line(row: TeamTimelineRow, width: Dp, height: Dp) {
+private fun Line(row: TeamTimelineRow, width: Dp, height: Dp, onTask: (String) -> Unit) {
     Box(Modifier.width(width).height(height)) {
-        row.bars.forEach { bar -> Bar(bar, width, Modifier.align(Alignment.CenterStart)) }
+        row.bars.forEach { bar -> Bar(bar, width, Modifier.align(Alignment.CenterStart)) { onTask(bar.task) } }
         row.marks.forEach { mark ->
             val x = (width.at(mark.at) - MARK / 2).coerceAtLeast(0.dp)
             Mark(mark.kind, Modifier.align(Alignment.CenterStart).offset(x = x))
@@ -170,7 +171,7 @@ private fun Line(row: TeamTimelineRow, width: Dp, height: Dp) {
 }
 
 @Composable
-private fun Bar(bar: TeamBar, width: Dp, modifier: Modifier) {
+private fun Bar(bar: TeamBar, width: Dp, modifier: Modifier, onClick: () -> Unit) {
     val color = stageColor(bar.stage)
     val length = (width.at(bar.to) - width.at(bar.from)).coerceAtLeast(3.dp)
     val shape = RoundedCornerShape(5.dp)
@@ -183,7 +184,8 @@ private fun Bar(bar: TeamBar, width: Dp, modifier: Modifier) {
             // So the line behind does not show through.
             .background(RunovaTheme.colors.background)
             .background(color.copy(alpha = 0.28f))
-            .border(1.5.dp, color, shape),
+            .border(1.5.dp, color, shape)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (length >= 40.dp) {

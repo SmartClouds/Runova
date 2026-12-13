@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -483,7 +484,7 @@ fun RunovaTopBar(
 ) {
     val colors = RunovaTheme.colors
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -541,7 +542,7 @@ fun RunovaToggle(on: Boolean, onChange: (Boolean) -> Unit, label: String, modifi
             .size(width = 46.dp, height = 28.dp)
             .clip(CircleShape)
             .background(if (on) colors.primary else colors.foreground.copy(alpha = 0.1f))
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!on) }
+            .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = label }
             .padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,

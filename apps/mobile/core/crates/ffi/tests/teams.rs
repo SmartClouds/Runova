@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{World, connected, connected_demo, signed_in};
+use common::{World, connected, connected_demo, signed_in, team_example as example};
 use runova_ffi::engine::Engine;
 use runova_ffi::notifications::notification_destination;
 use runova_ffi::view::{
@@ -11,16 +11,6 @@ use runova_ffi::view::{
     TeamRunView, TeamStage, TeamStep, TeamTone,
 };
 use serde_json::{Value, json};
-
-fn example(name: &str) -> Value {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../../../packages/protocol/test-vectors/teams-v1.json"
-    );
-    let all: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("teams-v1.json"))
-        .expect("the shared examples");
-    all[name].clone()
-}
 
 async fn on_teams() -> World {
     let world = connected().await;
@@ -293,7 +283,7 @@ async fn the_screen_keeps_up_by_itself() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_answer_for_a_run_that_was_closed_is_not_shown() {
     let (world, _) = on_run("question").await;
-    world.engine.teams_close_run();
+    world.engine.teams_back();
     world
         .until(
             |v| v.teams.run.is_none() && v.teams.open_run.is_none(),
@@ -498,7 +488,7 @@ async fn empty_words_and_a_run_that_is_not_open_send_nothing() {
     world.engine.teams_answer("Q2".into(), "  ".into());
     world.engine.teams_message(String::new());
     world.engine.teams_reject_plan(" ".into());
-    world.engine.teams_close_run();
+    world.engine.teams_back();
     world.engine.teams_pause();
     world.engine.teams_stop();
     world.until(|v| v.teams.run.is_none(), "closed").await;

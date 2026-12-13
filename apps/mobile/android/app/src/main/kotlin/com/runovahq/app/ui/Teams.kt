@@ -63,6 +63,7 @@ import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.TeamCardKind
 import uniffi.runova_ffi.TeamCardView
 import uniffi.runova_ffi.TeamHeadView
+import uniffi.runova_ffi.TeamOption
 import uniffi.runova_ffi.TeamPlanTask
 import uniffi.runova_ffi.TeamRunRow
 import uniffi.runova_ffi.TeamRunView
@@ -74,10 +75,11 @@ import uniffi.runova_ffi.TeamTaskRow
 import uniffi.runova_ffi.TeamTone
 import uniffi.runova_ffi.TeamsScreen
 
-/** What the Teams screens can ask the core to do (E170). */
+/** What the Teams screens can ask the core to do (E170, E171). */
 data class TeamIntents(
     val open: (String) -> Unit = {},
-    val close: () -> Unit = {},
+    /** Leaves what is on top: a task, the log, the form for a new team, or the run. */
+    val back: () -> Unit = {},
     val answer: (question: String, text: String) -> Unit = { _, _ -> },
     val message: (String) -> Unit = {},
     val rejectPlan: (String) -> Unit = {},
@@ -91,6 +93,22 @@ data class TeamIntents(
     val openTerminal: (String) -> Unit = {},
     val sendAgain: () -> Unit = {},
     val forgetUnsent: () -> Unit = {},
+    val openTask: (run: String, task: String) -> Unit = { _, _ -> },
+    /** The log of a run, or of every run. */
+    val openLog: (run: String?) -> Unit = {},
+    val logFilter: (String) -> Unit = {},
+    val logSearch: (String) -> Unit = {},
+    val logPerson: (String?) -> Unit = {},
+    val logProject: (String?) -> Unit = {},
+    val logMore: () -> Unit = {},
+    val openStart: (project: String?) -> Unit = {},
+    val startProject: (String) -> Unit = {},
+    val startTeam: (String) -> Unit = {},
+    val startFromTasks: (Boolean) -> Unit = {},
+    val startTask: (String) -> Unit = {},
+    val startOption: (TeamOption, Boolean) -> Unit = { _, _ -> },
+    val startParallel: (Int) -> Unit = {},
+    val start: (goal: String?) -> Unit = {},
 )
 
 private fun badgeOf(tone: TeamTone) = when (tone) {
@@ -114,7 +132,7 @@ internal fun toneInk(tone: TeamTone): Color {
 }
 
 @Composable
-private fun StatusBadge(status: TeamStatusView) = RunovaBadge(status.label, badgeOf(status.tone), dot = status.live)
+internal fun TeamStatusBadge(status: TeamStatusView) = RunovaBadge(status.label, badgeOf(status.tone), dot = status.live)
 
 // ---- The runs ----
 
@@ -128,13 +146,22 @@ fun TeamsTab(view: AppView, intents: TeamIntents) {
             if (teams.loading) {
                 LoadingRows()
             } else {
-                RunovaEmptyState(
-                    RunovaIcons.Team,
-                    "No teams yet",
-                    "One agent leads, others write tests, build and review. Start a team in Runova on this computer.",
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    RunovaEmptyState(
+                        RunovaIcons.Team,
+                        "No teams yet",
+                        "One agent leads, others write tests, build and review. You approve the plan and land the result.",
+                    )
+                    RunovaButton("Start a team", { intents.openStart(null) }, icon = RunovaIcons.Play)
+                }
             }
         else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item(key = "actions") {
+                TeamButtons {
+                    RunovaButton("Start a team", { intents.openStart(null) }, icon = RunovaIcons.Play)
+                    RunovaButton("History", { intents.openLog(null) }, kind = ButtonKind.Soft, icon = RunovaIcons.History)
+                }
+            }
             unsent(teams, intents)
             runs("Going on", teams.runs.filter { !it.over }, intents)
             runs("Before", teams.runs.filter { it.over }, intents)
@@ -162,7 +189,7 @@ private fun RunCard(run: TeamRunRow, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusBadge(run.status)
+            TeamStatusBadge(run.status)
             RunovaText("${run.project} · ${run.`when`}", style = RunovaType.small, color = colors.mutedForeground)
         }
         run.waitingLabel?.let { waiting ->
@@ -194,12 +221,12 @@ private fun Progress(run: TeamRunRow) {
 }
 
 /** Words the connection swallowed. They stay until they arrive or are thrown away. */
-private fun LazyListScope.unsent(teams: TeamsScreen, intents: TeamIntents) {
+internal fun LazyListScope.unsent(teams: TeamsScreen, intents: TeamIntents) {
     val words = teams.unsent ?: return
     item(key = "unsent") {
-        Waiting(TeamTone.WARNING, RunovaIcons.Warning, "This did not reach the computer", "The connection dropped on the way.") {
+        TeamWaiting(TeamTone.WARNING, RunovaIcons.Warning, "This did not reach the computer", "The connection dropped on the way.") {
             RunovaText(words, style = RunovaType.body)
-            Buttons {
+            TeamButtons {
                 RunovaButton("Send again", intents.sendAgain, icon = RunovaIcons.Send)
                 RunovaButton("Discard", intents.forgetUnsent, kind = ButtonKind.Ghost)
             }
@@ -209,19 +236,33 @@ private fun LazyListScope.unsent(teams: TeamsScreen, intents: TeamIntents) {
 
 // ---- One run ----
 
-/** A run on its own screen, over the tabs. True when it drew something. */
+/** What is open of Teams, over the tabs. True when it drew something. */
 @Composable
 fun TeamsOverlay(view: AppView, intents: TeamIntents): Boolean {
-    if (view.teams.openRun == null) return false
-    BackHandler(onBack = intents.close)
+    val teams = view.teams
+    val log = teams.log
+    val start = teams.start
+    if (teams.openTask == null && log == null && start == null && teams.openRun == null) return false
+    BackHandler(onBack = intents.back)
+    // In the order the core leaves them again.
+    when {
+        teams.openTask != null -> TeamTaskScreen(teams, view.busy, view.error, intents)
+        log != null -> TeamLogScreen(log, view.error, intents)
+        start != null -> TeamStartScreen(start, view.projects, view.busy, view.error, intents)
+        else -> RunScreen(view, intents)
+    }
+    return true
+}
+
+@Composable
+private fun RunScreen(view: AppView, intents: TeamIntents) {
     val run = view.teams.run
-    RunovaScreen(run?.row?.title ?: "Team", run?.row?.project, intents.close) {
+    RunovaScreen(run?.row?.title ?: "Team", run?.row?.project, intents.back) {
         Box(Modifier.fillMaxSize().imePadding()) {
             if (run == null) LoadingRows() else RunList(view.teams, run, view.busy, intents)
             view.error?.let { ProblemBar(it, Modifier.align(Alignment.BottomCenter).padding(12.dp)) }
         }
     }
-    return true
 }
 
 @Composable
@@ -235,21 +276,23 @@ private fun RunList(teams: TeamsScreen, run: TeamRunView, busy: Boolean, intents
         items(run.cards, key = { "card-${it.id}" }) { card -> CardThatWaits(card, run.head.name, busy, intents) }
         if (run.timeline.rows.isNotEmpty()) {
             item(key = "timeline") {
-                RunovaCard(Modifier.fillMaxWidth(), PaddingValues(12.dp)) { TeamTimeline(run.timeline, intents.openTerminal) }
+                RunovaCard(Modifier.fillMaxWidth(), PaddingValues(12.dp)) {
+                    TeamTimeline(run.timeline, intents.openTerminal) { task -> intents.openTask(run.row.id, task) }
+                }
             }
         }
-        item(key = "tasks-title") { Title("Tasks", run.row.progressLabel) }
-        items(run.tasks, key = { "task-${it.id}" }) { task -> TaskCard(task) }
+        item(key = "tasks-title") { TeamTitle("Tasks", run.row.progressLabel) }
+        items(run.tasks, key = { "task-${it.id}" }) { task -> TaskCard(task) { intents.openTask(run.row.id, task.id) } }
         // A run from the past keeps its tasks and its log, and not what was said.
         if (run.canWrite || run.head.talk.isNotEmpty() || run.head.summary != null) {
-            item(key = "talk-title") { Title(run.head.name, run.head.status, live = run.head.live) }
+            item(key = "talk-title") { TeamTitle(run.head.name, run.head.status, live = run.head.live) }
             talk(run, intents)
         }
     }
 }
 
 @Composable
-private fun Title(text: String, detail: String, live: Boolean = false) {
+internal fun TeamTitle(text: String, detail: String, live: Boolean = false) {
     val colors = RunovaTheme.colors
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp, start = 2.dp, end = 2.dp),
@@ -257,7 +300,9 @@ private fun Title(text: String, detail: String, live: Boolean = false) {
         verticalAlignment = Alignment.Bottom,
     ) {
         RunovaText(text, Modifier.semantics { heading() }, RunovaType.heading)
-        RunovaText(detail, Modifier.padding(bottom = 2.dp), RunovaType.small, if (live) colors.primary else colors.mutedForeground)
+        if (detail.isNotEmpty()) {
+            RunovaText(detail, Modifier.padding(bottom = 2.dp), RunovaType.small, if (live) colors.primary else colors.mutedForeground)
+        }
     }
 }
 
@@ -271,33 +316,32 @@ private fun RunHead(run: TeamRunView, intents: TeamIntents) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusBadge(run.row.status)
+            TeamStatusBadge(run.row.status)
             RunovaText("${run.row.`when`} · ${run.row.meta}", style = RunovaType.small, color = colors.mutedForeground)
         }
         run.goal?.let { RunovaText(it, style = RunovaType.body) }
-        if (run.canPause || run.canResume || run.canStop) {
-            Buttons {
-                if (run.canPause) RunovaButton("Pause", intents.pause, kind = ButtonKind.Soft)
-                // What waits below has its own button for going on, with more to choose from.
-                if (run.canResume && run.cards.none { it.kind is TeamCardKind.Paused }) {
-                    RunovaButton("Go on", { intents.resume(false) }, icon = RunovaIcons.Play)
-                }
-                if (run.canStop) RunovaButton("Stop", intents.stop, kind = ButtonKind.Soft, icon = RunovaIcons.Stop)
+        TeamButtons {
+            if (run.canPause) RunovaButton("Pause", intents.pause, kind = ButtonKind.Soft)
+            // What waits below has its own button for going on, with more to choose from.
+            if (run.canResume && run.cards.none { it.kind is TeamCardKind.Paused }) {
+                RunovaButton("Go on", { intents.resume(false) }, icon = RunovaIcons.Play)
             }
+            if (run.canStop) RunovaButton("Stop", intents.stop, kind = ButtonKind.Soft, icon = RunovaIcons.Stop)
+            RunovaButton("Log", { intents.openLog(run.row.id) }, kind = ButtonKind.Soft, icon = RunovaIcons.History)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Buttons(content: @Composable () -> Unit) {
+internal fun TeamButtons(content: @Composable () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 // ---- What waits for the user ----
 
 @Composable
-private fun Waiting(tone: TeamTone, icon: String, title: String, description: String?, content: @Composable () -> Unit) {
+internal fun TeamWaiting(tone: TeamTone, icon: String, title: String, description: String?, content: @Composable () -> Unit) {
     val ink = toneInk(tone)
     val shape = RoundedCornerShape(18.dp)
     Column(
@@ -325,8 +369,8 @@ private fun CardThatWaits(card: TeamCardView, head: String, busy: Boolean, inten
     when (val kind = card.kind) {
         is TeamCardKind.Plan -> PlanCard(card, kind, head, busy, intents)
         is TeamCardKind.Question -> QuestionCard(card, kind, busy, intents)
-        is TeamCardKind.Session -> Waiting(card.tone, RunovaIcons.Terminal, card.title, card.description) {
-            Buttons {
+        is TeamCardKind.Session -> TeamWaiting(card.tone, RunovaIcons.Terminal, card.title, card.description) {
+            TeamButtons {
                 kind.terminal?.let { terminal ->
                     RunovaButton("Open terminal", { intents.openTerminal(terminal) }, icon = RunovaIcons.Terminal)
                 }
@@ -335,18 +379,18 @@ private fun CardThatWaits(card: TeamCardView, head: String, busy: Boolean, inten
                 }
             }
         }
-        is TeamCardKind.Paused -> Waiting(card.tone, RunovaIcons.Clock, card.title, card.description) {
+        is TeamCardKind.Paused -> TeamWaiting(card.tone, RunovaIcons.Clock, card.title, card.description) {
             Detail(card.detail)
-            Buttons {
+            TeamButtons {
                 RunovaButton(kind.action, { intents.resume(false) }, enabled = !busy, icon = RunovaIcons.Play)
                 if (kind.withoutTests) {
                     RunovaButton("Go on without checking tests", { intents.resume(true) }, kind = ButtonKind.Soft, enabled = !busy)
                 }
             }
         }
-        is TeamCardKind.Ready -> Waiting(card.tone, RunovaIcons.Deploy, card.title, card.description) {
+        is TeamCardKind.Ready -> TeamWaiting(card.tone, RunovaIcons.Deploy, card.title, card.description) {
             if (kind.refused) card.detail?.let { ProblemBar(it) } else Detail(card.detail)
-            Buttons { RunovaButton(kind.action, intents.land, enabled = !busy, icon = RunovaIcons.Deploy) }
+            TeamButtons { RunovaButton(kind.action, intents.land, enabled = !busy, icon = RunovaIcons.Deploy) }
         }
     }
 }
@@ -365,7 +409,7 @@ private fun QuestionCard(card: TeamCardView, kind: TeamCardKind.Question, busy: 
             text = ""
         }
     }
-    Waiting(card.tone, RunovaIcons.Comment, card.title, card.description) {
+    TeamWaiting(card.tone, RunovaIcons.Comment, card.title, card.description) {
         card.detail?.let { RunovaText(it, style = RunovaType.body) }
         // One under the other, since an option can be a whole sentence and a thumb needs room.
         if (kind.options.isNotEmpty()) {
@@ -417,7 +461,7 @@ private fun PlanCard(card: TeamCardView, kind: TeamCardKind.Plan, head: String, 
     val colors = RunovaTheme.colors
     var changing by rememberSaveable(card.id) { mutableStateOf(false) }
     var note by rememberSaveable(card.id) { mutableStateOf("") }
-    Waiting(card.tone, RunovaIcons.Checklist, card.title, card.description) {
+    TeamWaiting(card.tone, RunovaIcons.Checklist, card.title, card.description) {
         kind.together?.let { together ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 RunovaText(together, style = RunovaType.labelStrong)
@@ -432,7 +476,7 @@ private fun PlanCard(card: TeamCardView, kind: TeamCardKind.Plan, head: String, 
         }
         if (changing) {
             RunovaTextArea(note, { note = it }, "What should change", minHeight = 64.dp)
-            Buttons {
+            TeamButtons {
                 RunovaButton(
                     "Send to $head",
                     {
@@ -446,7 +490,7 @@ private fun PlanCard(card: TeamCardView, kind: TeamCardKind.Plan, head: String, 
                 RunovaButton("Cancel", { changing = false }, kind = ButtonKind.Ghost)
             }
         } else {
-            Buttons {
+            TeamButtons {
                 RunovaButton("Approve plan", intents.approve, enabled = !busy, icon = RunovaIcons.Check)
                 RunovaButton("Ask for changes", { changing = true }, kind = ButtonKind.Soft, icon = RunovaIcons.Edit)
             }
@@ -468,10 +512,10 @@ private fun PlanTask(task: TeamPlanTask) {
 // ---- The tasks ----
 
 @Composable
-private fun TaskCard(task: TeamTaskRow) {
+private fun TaskCard(task: TeamTaskRow, onClick: () -> Unit) {
     val colors = RunovaTheme.colors
     Column(
-        Modifier.fillMaxWidth().runovaGlass().padding(13.dp).semantics(mergeDescendants = true) { },
+        Modifier.fillMaxWidth().runovaGlass().clickable(role = Role.Button, onClick = onClick).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -483,7 +527,7 @@ private fun TaskCard(task: TeamTaskRow) {
                     color = colors.mutedForeground,
                 )
             }
-            StatusBadge(task.status)
+            TeamStatusBadge(task.status)
         }
         if (task.steps.isNotEmpty()) Steps(task)
     }
