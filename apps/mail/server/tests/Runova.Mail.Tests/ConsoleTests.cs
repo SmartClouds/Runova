@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Runova.Mail.Cli;
+using Runova.Mail.Cloudflare;
 using Runova.Mail.Hosting;
 using Runova.Mail.Setup;
 using Runova.Mail.Tests.Infrastructure;
@@ -131,5 +132,31 @@ public sealed class ConsoleTests
         using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         listener.Start();
         return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    /// <summary>The installer asks for it until there is one, and prints it.</summary>
+    [Fact]
+    public async Task The_address_is_the_servers_own_or_the_temporary_one()
+    {
+        await using var factory = new MailFactory();
+        var settings = Settings(("Mail:DataDirectory", factory.DataDirectory));
+        async Task<(int Code, string Output, string Errors)> AskAsync()
+        {
+            using var output = new StringWriter();
+            using var errors = new StringWriter();
+            return (await MailCommands.AddressAsync(settings, output, errors, Cancel), output.ToString().Trim(), errors.ToString().Trim());
+        }
+
+        Assert.Equal((1, string.Empty, "There is no mail database here yet."), await AskAsync());
+        factory.CreateClient();
+        Assert.Equal((1, string.Empty, "The server has no address yet."), await AskAsync());
+        await File.WriteAllTextAsync(Path.Combine(factory.DataDirectory, "temporary-address"), "https://odd-words.trycloudflare.com", Cancel);
+        Assert.Equal((0, "https://odd-words.trycloudflare.com", string.Empty), await AskAsync());
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.CloudflareSetupAsync(Cancel)).Hostname = "mail.example.com";
+            return await db.SaveChangesAsync(Cancel);
+        });
+        Assert.Equal((0, "https://mail.example.com", string.Empty), await AskAsync());
     }
 }

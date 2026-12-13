@@ -1,3 +1,4 @@
+import { MAIL_IMAGE } from './mailImage.js';
 import { adminer } from './templates/adminer.js';
 import { ghost } from './templates/ghost.js';
 import { gitea } from './templates/gitea.js';
@@ -15,9 +16,10 @@ import { postgres } from './templates/postgres.js';
 import { prometheus } from './templates/prometheus.js';
 import { rabbitmq } from './templates/rabbitmq.js';
 import { redis } from './templates/redis.js';
+import { runovaMail } from './templates/runovaMail.js';
 import { uptimeKuma } from './templates/uptimeKuma.js';
 import { wordpress } from './templates/wordpress.js';
-import type { AnyCatalogTemplate } from './types.js';
+import type { AnyCatalogTemplate, PinnedImage } from './types.js';
 
 /**
  * The App Store catalog. MinIO was planned too, but its public images are gone: as of 2026-10-01
@@ -33,7 +35,7 @@ export * from './secrets.js';
 export type * from './types.js';
 export * from './updates.js';
 
-export const CATALOG_TEMPLATES: readonly AnyCatalogTemplate[] = [
+const APPS: readonly AnyCatalogTemplate[] = [
   mysql,
   mariadb,
   postgres,
@@ -54,6 +56,12 @@ export const CATALOG_TEMPLATES: readonly AnyCatalogTemplate[] = [
   rabbitmq,
   kafka,
 ];
+
+/** The catalog of a build with this image of the mail server, or with none. */
+export const catalogWith = (mail: PinnedImage | null): readonly AnyCatalogTemplate[] =>
+  mail ? [...APPS, runovaMail(mail)] : APPS;
+
+export const CATALOG_TEMPLATES = catalogWith(MAIL_IMAGE);
 
 export function findCatalogTemplate(id: string): AnyCatalogTemplate | null {
   return CATALOG_TEMPLATES.find((template) => template.id === id) ?? null;

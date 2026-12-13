@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { z } from 'zod';
 import { parseComposeFile } from '../compose/parse.js';
 import { defineCatalogTemplate, identifierParam, portParam } from './define.js';
 import { readCatalogInstall } from './installed.js';
+import { TEST_MAIL_IMAGE } from './mailImage.testing.js';
 import { renderCatalogApp } from './render.js';
+import { generateCatalogSecrets } from './secrets.js';
+import { runovaMail } from './templates/runovaMail.js';
 import type { PinnedImage } from './types.js';
 
 const pin = (tag: string, digit: string): PinnedImage => ({
@@ -303,5 +307,42 @@ describe('defineCatalogTemplate', () => {
         fields: { port: EXAMPLE.fields.port } as typeof EXAMPLE.fields,
       }),
     ).toThrow(/database/);
+  });
+});
+
+describe('configuration files', () => {
+  it('go into the compose file with nothing in them left for Compose to fill in', () => {
+    const template = defineCatalogTemplate({
+      ...runovaMail(TEST_MAIL_IMAGE),
+      build: () => ({
+        services: {
+          app: {
+            image: 'app',
+            files: [
+              { target: '/etc/a.conf', content: 'price = $5\nhome = ${HOME}\n' },
+              { target: '/etc/b.conf', content: 'b\n' },
+            ],
+            healthcheck: { test: ['CMD', 'true'] },
+          },
+        },
+        web: null,
+        facts: [],
+      }),
+    });
+    const result = renderCatalogApp(template, {
+      secrets: generateCatalogSecrets(template.secrets),
+    });
+    if (!result.ok) throw new Error(result.reason);
+
+    const parsed = parse(result.render.compose);
+
+    expect(parsed.services.app.configs).toEqual([
+      { source: 'app-1', target: '/etc/a.conf' },
+      { source: 'app-2', target: '/etc/b.conf' },
+    ]);
+    expect(parsed.configs).toEqual({
+      'app-1': { content: 'price = $$5\nhome = $${HOME}\n' },
+      'app-2': { content: 'b\n' },
+    });
   });
 });

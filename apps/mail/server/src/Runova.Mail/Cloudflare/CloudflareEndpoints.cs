@@ -32,7 +32,7 @@ internal sealed record AvailableDomainDto(string Name, bool Active);
 /// <summary><c>Problem</c> says why <c>Available</c> could not be read. The domains that are here are listed anyway.</summary>
 internal sealed record DomainListDto(IReadOnlyList<DomainDto> Domains, IReadOnlyList<AvailableDomainDto> Available, string? Problem);
 
-internal sealed record TokenRequest(string? Token);
+internal sealed record CloudflareTokenRequest(string? Token);
 
 /// <summary><c>Replace</c> names the conflicts a person said yes to, from the answer before.</summary>
 internal sealed record AddressRequest(string? Hostname, IReadOnlyList<string>? Replace);
@@ -72,7 +72,9 @@ internal static class CloudflareEndpoints
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
         services.AddSingleton<CloudflareGate>();
         services.AddSingleton<CloudflareAccess>();
+        services.AddSingleton<Cloudflared>();
         services.AddSingleton<TunnelRunner>();
+        services.AddHostedService<TemporaryAddress>();
         services.AddHostedService(provider => provider.GetRequiredService<TunnelRunner>());
         services.AddSingleton<DomainWatch>();
         services.AddHostedService(provider => provider.GetRequiredService<DomainWatch>());
@@ -111,7 +113,7 @@ internal static class CloudflareEndpoints
         TypedResults.Ok(await StatusOfAsync(db, access, tunnel, cancellationToken));
 
     private static async Task<Results<Ok<CloudflareStatusDto>, ProblemHttpResult>> ConnectAsync(
-        TokenRequest request, ClaimsPrincipal user, MailDbContext db, CloudflareAccess access, TunnelRunner tunnel, AuditLog audit, CancellationToken cancellationToken)
+        CloudflareTokenRequest request, ClaimsPrincipal user, MailDbContext db, CloudflareAccess access, TunnelRunner tunnel, AuditLog audit, CancellationToken cancellationToken)
     {
         if (await access.ConnectAsync(request.Token, cancellationToken) is { } refused)
         {

@@ -182,8 +182,17 @@ public sealed class RestoreTests
         var soon = await old.WritesAsync("In an hour");
         await BackupAsserts.OkAsync(await old.PressSendAsync(soon, at: old.Factory.Time.GetUtcNow().AddHours(1).ToUnixTimeMilliseconds()));
         using var copy = await old.Factory.Services.GetRequiredService<Snapshots>().CopyAsync(Cancel);
-        old.Factory.Time.Advance(TimeSpan.FromHours(2));
 
+        // Restored at once, only the one that was tried is unsure. Its next try is still to come.
+        using (var atOnce = await old.Factory.Services.GetRequiredService<Snapshots>().CopyAsync(Cancel))
+        {
+            await using var first = atOnce.Open();
+            Assert.True(await first.Outgoing.AnyAsync(o => o.Id == waits.Id && o.DueAt > old.Factory.Time.GetUtcNow().ToUnixTimeMilliseconds(), Cancel));
+            await Restores.FitInAsync(first, old.Factory.Time.GetUtcNow(), Cancel);
+            Assert.Equal(new[] { later.Id, soon.Id }.Order(), (await first.Outgoing.Where(o => o.DueAt != null).Select(o => o.Id).ToListAsync(Cancel)).Order());
+        }
+
+        old.Factory.Time.Advance(TimeSpan.FromHours(2));
         await using var db = copy.Open();
         await Restores.FitInAsync(db, old.Factory.Time.GetUtcNow(), Cancel);
 
@@ -238,12 +247,15 @@ public sealed class RestoreTests
         var torn = database.ToArray();
         RandomNumberGenerator.Fill(torn.AsSpan(8192, 60_000));
         var big = await WithAsync("mail.db", await SnapshotFileEditor.ChangedAsync(database, "INSERT INTO Secrets VALUES ('big', hex(randomblob(200000)))"));
+        var longer = await SnapshotFileEditor.LongerAsync(good, key);
+        var whole = ObjectCipher.ChunkSize + ObjectCipher.TagSize;
         var bad = new Dictionary<string, (byte[] Content, string Words)>
         {
             ["one bit in the middle"] = (flipped, "damaged"),
             ["one bit at the end"] = (lastByte, "damaged"),
             ["the end is missing"] = (good[..^1000], "damaged"),
             ["cut between two pieces"] = (big[..(ObjectCipher.HeaderSize + ObjectCipher.ChunkSize + ObjectCipher.TagSize)], "damaged"),
+            ["cut after all that is read"] = (longer[..(ObjectCipher.HeaderSize + ((longer.Length - ObjectCipher.HeaderSize - 1) / whole * whole))], "damaged"),
             ["a secret of nobody"] = (big, "keys"),
             ["something else"] = (RandomNumberGenerator.GetBytes(5000), "damaged"),
             ["nothing"] = ([], "damaged"),
@@ -257,6 +269,11 @@ public sealed class RestoreTests
             ["a link"] = (await WithAsync("manifest.json", files["manifest.json"], new PaxTarEntry(TarEntryType.SymbolicLink, "keys/key-1.xml") { LinkName = "/etc/passwd" }), "not a backup"),
             ["a database that is none"] = (await WithAsync("mail.db", RandomNumberGenerator.GetBytes(9000)), "damaged"),
             ["a torn database"] = (await WithAsync("mail.db", torn), "damaged"),
+            ["an index on the pages of another"] = (
+                await WithAsync("mail.db", await SnapshotFileEditor.ChangedAsync(database, """
+                    PRAGMA writable_schema = ON;
+                    UPDATE sqlite_master SET rootpage = (SELECT rootpage FROM sqlite_master WHERE name = 'Labels') WHERE name = 'Rules';
+                    """)), "damaged"),
             ["a database of a newer version"] = (
                 await WithAsync("mail.db", await SnapshotFileEditor.ChangedAsync(database, "INSERT INTO __EFMigrationsHistory VALUES ('29990101000000_Later', '99')")), "newer version"),
             ["nobody in charge"] = (await WithAsync("mail.db", await SnapshotFileEditor.ChangedAsync(database, "DELETE FROM Users")), "owner"),

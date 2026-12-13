@@ -68,3 +68,9 @@ a newer version. The panel (E160) and the desktop app (E161) are drawn over it.
 - AC7 Neither the recovery key nor the bucket's secret is in an answer, except the recovery key to an
   owner who has just entered their password.
 - AC8 The log never holds a subject or any content.
+
+## Status
+
+Built and tested, 903 tests, 96.1% of lines. It was broken on purpose in 44 places. Five went unnoticed at
+first and have tests now. Complete backups were tested against a stand-in and a real Garage, not against
+the buckets of a commercial S3 provider.

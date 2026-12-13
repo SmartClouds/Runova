@@ -104,6 +104,7 @@ function serviceYaml(
   spec: CatalogServiceSpec,
   version: CatalogVersion,
   inUse: (key: string) => boolean,
+  configs: Record<string, { content: string }>,
 ): Record<string, unknown> {
   const image = version.images[spec.image];
   if (!image) throw new Error(`${name} uses the image ${spec.image}, which ${version.id} lacks.`);
@@ -126,6 +127,14 @@ function serviceYaml(
   }
   if (spec.volumes?.length) {
     out.volumes = spec.volumes.map(({ volume, target }) => `${volume}:${target}`);
+  }
+  if (spec.files?.length) {
+    out.configs = spec.files.map(({ target, content }, index) => {
+      // Compose mounts each one under the name of a top-level config.
+      const source = `${name}-${index + 1}`;
+      configs[source] = { content: literal(content) };
+      return { source, target };
+    });
   }
   if (spec.dependsOn?.length) {
     out.depends_on = Object.fromEntries(
@@ -236,8 +245,9 @@ export function renderCatalogApp(
   const ports: RenderedCatalogPort[] = [];
   const volumes: string[] = [];
   const networks: Record<string, unknown> = {};
+  const configs: Record<string, { content: string }> = {};
   for (const [name, spec] of Object.entries(build.services)) {
-    const yaml = serviceYaml(name, spec, version, inUse);
+    const yaml = serviceYaml(name, spec, version, inUse, configs);
     services[name] = yaml;
     images.push({ service: name, role: spec.image, reference: yaml.image as string });
     for (const port of spec.ports ?? []) {
@@ -259,6 +269,7 @@ export function renderCatalogApp(
 
   const data: Record<string, unknown> = { services };
   if (volumes.length > 0) data.volumes = Object.fromEntries(volumes.map((name) => [name, {}]));
+  if (Object.keys(configs).length > 0) data.configs = configs;
   if (Object.keys(networks).length > 0) data.networks = networks;
   data[CATALOG_EXTENSION_KEY] = catalogBlock(template.id, version.id, params, publicUrl);
   const document = new Document(data);

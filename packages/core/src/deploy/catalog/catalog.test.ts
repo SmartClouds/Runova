@@ -3,7 +3,8 @@ import { lintComposeProject, unacknowledgedRisks } from '../compose/lint.js';
 import { parseComposeFile } from '../compose/parse.js';
 import { analyzeComposePorts } from '../compose/ports.js';
 import { validateEnvKey } from '../validation.js';
-import { CATALOG_TEMPLATES, findCatalogTemplate } from './index.js';
+import { catalogWith, findCatalogTemplate } from './index.js';
+import { TEST_MAIL_IMAGE } from './mailImage.testing.js';
 import { catalogImageReference, renderCatalogApp } from './render.js';
 import { generateCatalogSecrets } from './secrets.js';
 import type { AnyCatalogTemplate } from './types.js';
@@ -29,7 +30,11 @@ const EXPECTED = [
   'meilisearch',
   'rabbitmq',
   'kafka',
+  'runova-mail',
 ];
+
+/** The whole catalog, as a release has it. */
+const CATALOG_TEMPLATES = catalogWith(TEST_MAIL_IMAGE);
 
 /** Every on/off combination of a template's toggles, so each branch of its build is rendered. */
 function toggleCombinations(template: AnyCatalogTemplate): Record<string, boolean>[] {
@@ -90,6 +95,10 @@ describe('the app catalog', () => {
     expect(CATALOG_TEMPLATES.map((template) => template.id)).toEqual(EXPECTED);
     expect(findCatalogTemplate('postgres')?.name).toBe('PostgreSQL');
     expect(findCatalogTemplate('nope')).toBeNull();
+  });
+
+  it('has no Runova Mail while no release has pushed its image', () => {
+    expect(catalogWith(null).map((template) => template.id)).toEqual(EXPECTED.slice(0, -1));
   });
 
   it('describes every app in one plain line', () => {

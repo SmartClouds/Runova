@@ -44,6 +44,24 @@ internal static class SnapshotFileEditor
             }
         }
 
+        return await SealAsync(packed, key);
+    }
+
+    /// <summary>A snapshot with more pieces after the archive, which has ended before them.</summary>
+    public static async Task<byte[]> LongerAsync(byte[] snapshot, string key)
+    {
+        using var packed = new MemoryStream();
+        await using (var content = new ObjectCipher(RecoveryKey.Parse(key)!).Decrypt(Snapshots.SealedAs, new MemoryStream(snapshot)))
+        {
+            await content.CopyToAsync(packed, Cancel);
+        }
+
+        await packed.WriteAsync(new byte[3 * ObjectCipher.ChunkSize], Cancel);
+        return await SealAsync(packed, key);
+    }
+
+    private static async Task<byte[]> SealAsync(MemoryStream packed, string key)
+    {
         packed.Position = 0;
         using var sealedCopy = new MemoryStream();
         await new ObjectCipher(RecoveryKey.Parse(key)!).Encrypt(Snapshots.SealedAs, packed).CopyToAsync(sealedCopy, Cancel);

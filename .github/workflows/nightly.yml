@@ -99,12 +99,14 @@ jobs:
           if [ "$base" != "$image" ]; then
             docker build -q -t "runova-test-server:$image" "apps/server-core/test-servers/$image"
           fi
+          docker build -q -t runova-mail:system-test -f apps/mail/Dockerfile .
 
       # One file at a time: each boots whole machines, and two at once only slow each other down.
       - name: System tests on ${{ matrix.image }}
         env:
           RUNOVA_SYSTEM_TESTS: "1"
           RUNOVA_TEST_SERVER_IMAGES: ${{ matrix.image }}
+          RUNOVA_MAIL_TEST_IMAGE: runova-mail:system-test
         run: >-
           pnpm --filter @runova/desktop exec vitest run --project main --no-file-parallelism
           src/main/deploy/deploy.int.test.ts
@@ -116,6 +118,7 @@ jobs:
           src/main/deploy/firewall.int.test.ts
           src/main/deploy/directTls.int.test.ts
           src/main/deploy/appStoreHttps.int.test.ts
+          src/main/deploy/mailInstall.int.test.ts
 
   # E17 AC1: the whole story in one run, with Playwright driving the built app against a test
   # server (deployFullStack.e2e.ts): install, two-factor, Docker, a stack with an environment, a

@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { CATALOG_TEMPLATES } from './index.js';
+import { catalogWith } from './index.js';
+import { TEST_MAIL_IMAGE } from './mailImage.testing.js';
 import { catalogImageReference, renderCatalogApp } from './render.js';
 import { generateCatalogSecrets } from './secrets.js';
 import type { AnyCatalogTemplate } from './types.js';
@@ -41,7 +42,7 @@ function toggleCombinations(template: AnyCatalogTemplate): Record<string, boolea
   );
 }
 
-const CASES = CATALOG_TEMPLATES.flatMap((template) =>
+const CASES = catalogWith(TEST_MAIL_IMAGE).flatMap((template) =>
   template.versions.flatMap((version) =>
     toggleCombinations(template).map((params) => ({
       template,
@@ -56,6 +57,7 @@ interface ConfigService {
   image: string;
   environment?: Record<string, string>;
   ports?: { host_ip?: string; target: number; published?: string }[];
+  configs?: { source: string; target: string }[];
 }
 
 describe.runIf(compose)('docker compose config accepts every catalog template', () => {
@@ -87,7 +89,8 @@ describe.runIf(compose)('docker compose config accepts every catalog template', 
           timeout: 90_000,
         },
       );
-      const services: Record<string, ConfigService> = JSON.parse(output).services;
+      const project = JSON.parse(output);
+      const services: Record<string, ConfigService> = project.services;
 
       const version = item.template.versions.find((candidate) => candidate.id === item.version);
       const pinned = Object.values(version?.images ?? {}).map(catalogImageReference);
@@ -99,6 +102,20 @@ describe.runIf(compose)('docker compose config accepts every catalog template', 
         for (const port of service.ports ?? []) {
           expect(port.host_ip, `${name} ${port.target}`).toBe('127.0.0.1');
         }
+      }
+      // What a service reads from a file arrives as the template has it, with nothing filled in.
+      const build = item.template.build({
+        version: item.template.versions[0],
+        params: item.template.parameters.parse(item.params),
+        publicUrl: null,
+        secret: (key) => secrets[key],
+      });
+      for (const [name, spec] of Object.entries(build.services)) {
+        const files = (services[name].configs ?? []).map(({ source, target }) => ({
+          target,
+          content: project.configs[source].content,
+        }));
+        expect(files, name).toEqual(spec.files ?? []);
       }
       // The secrets Compose resolved from .env are the ones generated, character for character.
       const resolved = new Set(

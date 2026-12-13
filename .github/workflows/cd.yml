@@ -3,7 +3,7 @@ name: CD
 # Builds the Runova desktop app for Windows, macOS, and Linux and the server
 # core the desktop installs on users' servers (linux-x64 and linux-arm64), and
 # publishes all of it to a GitHub Release. It also pushes the
-# website's API and site images to GitHub Container Registry. Once the release
+# website's API and site images and the mail server to GitHub Container Registry. Once the release
 # is out, the Windows installer goes to winget as a PR on microsoft/winget-pkgs
 # (turned off until the installer is code signed, see the winget job).
 #
@@ -150,9 +150,103 @@ jobs:
           if-no-files-found: error
           path: apps/server-core/artifacts/release/server-core-manifest.json
 
+  # The mail server people run themselves (E158). The App Store installs it by digest, so it is pushed
+  # before the desktop app is built, and the app's build writes the digest into the catalog.
+  build-mail-image:
+    name: Build mail server image
+    needs: ci-passed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.meta.outputs.version }}
+      # Empty unless anybody can download it.
+      digest: ${{ steps.public.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Determine version and tags
+        id: meta
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/runova-mail"
+          TAGS="$IMAGE:$VERSION"
+          case "$VERSION" in
+            *-*) ;;
+            *) TAGS="$TAGS"$'\n'"$IMAGE:latest" ;;
+          esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          { echo "tags<<EOF"; echo "$TAGS"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Nothing runs in the image's last stage, so arm64 needs no emulation.
+      - name: Build and push
+        id: push
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false # keep build records off the shared artifact storage
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/mail/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.title=runova-mail
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            SOURCE_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=runova-mail
+          cache-to: type=gha,mode=max,scope=runova-mail
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      # A package on GitHub starts private, and then no server could fetch it. The app is built
+      # without Runova Mail in its App Store until the owner has made the package public once.
+      - name: Check that anybody can download it
+        id: public
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          NAME="${IMAGE#ghcr.io/}"
+          TOKEN="$(curl -sS "https://ghcr.io/token?scope=repository:$NAME:pull" | jq -r '.token // empty')"
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$NAME/manifests/$DIGEST")"
+          if [ "$STATUS" = 200 ]; then
+            echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$IMAGE is private, so this release has no Runova Mail in its App Store. Make the package public in its settings on GitHub and run this workflow again."
+          fi
+
   build:
     name: Build (${{ matrix.os }})
-    needs: [ci-passed, build-server-core]
+    needs: [ci-passed, build-server-core, build-mail-image]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -223,6 +317,15 @@ jobs:
             pkg.version = process.env.APP_VERSION;
             fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
           "
+
+      - name: Put the mail server's image into the App Store
+        if: needs.build-mail-image.outputs.digest != ''
+        shell: bash
+        env:
+          IMAGE: ${{ needs.build-mail-image.outputs.image }}
+          VERSION: ${{ needs.build-mail-image.outputs.version }}
+          DIGEST: ${{ needs.build-mail-image.outputs.digest }}
+        run: node scripts/mail-image-pin.mjs "$IMAGE" "$VERSION" "$DIGEST"
 
       - name: Build core package
         run: pnpm --filter @runova/core build
@@ -348,7 +451,8 @@ jobs:
   # here never holds that back.
   build-website-images:
     name: Build website image (${{ matrix.image }})
-    needs: ci-passed
+    # The site hands out the installer of the mail server, which fetches that image.
+    needs: [ci-passed, build-mail-image]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -8,6 +8,8 @@
 !apps/desktop/src/shared/boards
 # The node compose file the monitoring nodes page shows to an Admin (E54).
 !apps/website/monitoring-node/compose.yaml
+# The parts of the installer of Runova Mail (E158).
+!apps/mail/install
 
 apps/website/web/node_modules
 apps/website/web/dist

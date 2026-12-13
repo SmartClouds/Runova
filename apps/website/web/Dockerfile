@@ -30,6 +30,8 @@ COPY apps/desktop/src/shared/help /repo/apps/desktop/src/shared/help
 COPY apps/desktop/src/shared/boards /repo/apps/desktop/src/shared/boards
 # The monitoring nodes page shows the node's compose file as it is (E54).
 COPY apps/website/monitoring-node/compose.yaml /repo/apps/website/monitoring-node/compose.yaml
+# The installer of Runova Mail is put together from these and handed out at /mail/install.sh (E158).
+COPY apps/mail/install /repo/apps/mail/install
 COPY apps/website/web ./
 # Encoding the screenshots took most of the image build (nearly 10 minutes in CI). Each cached file
 # is named by a hash of its source and transform, so a stale one is never reused. The mount is

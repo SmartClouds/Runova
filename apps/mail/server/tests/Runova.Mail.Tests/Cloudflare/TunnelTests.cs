@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Mail.Cloudflare;
+using Runova.Mail.Hosting;
 using Runova.Mail.Security;
 using Runova.Mail.Tests.Infrastructure;
 
@@ -27,6 +28,7 @@ public sealed class TunnelTests : IAsyncLifetime
         const [, port] = process.argv[process.argv.indexOf('--metrics') + 1].split(':');
         createServer((request, response) => {
           if (request.url === '/crash') process.exit(1);
+          if (request.url === '/quicktunnel') return response.end(JSON.stringify({ hostname: process.argv.includes('--url') ? 'four-odd-words-here.trycloudflare.com' : '' }));
           response.writeHead(token === 'cut-off' ? 503 : 200).end('{}');
         }).listen(Number(port), '127.0.0.1');
         """;
@@ -35,6 +37,7 @@ public sealed class TunnelTests : IAsyncLifetime
     private readonly ListLogger<TunnelRunner> _log = new();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "runova-mail-tests", "tunnel-" + Guid.NewGuid().ToString("N"));
     private TunnelRunner _runner = null!;
+    private string _program = string.Empty;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -55,14 +58,20 @@ public sealed class TunnelTests : IAsyncLifetime
             File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
+        _program = program;
         _runner = Runner(program);
     }
 
-    private TunnelRunner Runner(string program, TimeProvider? time = null) => new(
-        Secrets,
-        new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create<string, string?>(TunnelRunner.ProgramKey, program)]).Build(),
-        time ?? TimeProvider.System,
-        _log);
+    private static IConfiguration Settings(string program, bool temporary = true) => new ConfigurationBuilder()
+        .AddInMemoryCollection([new(Cloudflared.ProgramKey, program), new(TemporaryAddress.Setting, temporary ? "true" : null), new("Mail:Port", "4321")]).Build();
+
+    private TunnelRunner Runner(string program, TimeProvider? time = null) => new(Secrets, new Cloudflared(Settings(program)), time ?? TimeProvider.System, _log);
+
+    private TemporaryAddress Temporary(TimeProvider time, bool isOn = true) => new(
+        new Cloudflared(Settings(_program, isOn)), _runner, Secrets, _factory.Services.GetRequiredService<MailPaths>(), Settings(_program, isOn), time, new ListLogger<TemporaryAddress>());
+
+    private Task<string?> AddressAsync() =>
+        _factory.WithDbAsync(db => TemporaryAddress.ReadAsync(db, _factory.Services.GetRequiredService<MailPaths>(), Cancel));
 
     public async ValueTask DisposeAsync()
     {
@@ -222,6 +231,62 @@ public sealed class TunnelTests : IAsyncLifetime
 
         Assert.Contains("cloudflared", runner.Status.Problem, StringComparison.Ordinal);
         await runner.StopAsync(Cancel);
+    }
+
+    [Fact]
+    public async Task Until_there_is_an_address_there_is_a_temporary_one()
+    {
+        var time = new FakeTimeProvider();
+        using var temporary = Temporary(time);
+        await _runner.StartAsync(Cancel);
+        await temporary.StartAsync(Cancel);
+        await UntilAsync(() => Pass(time, 1) && AddressAsync().Result is not null, "it had one");
+
+        Assert.Equal("https://four-odd-words-here.trycloudflare.com", await AddressAsync());
+        var start = Assert.Single(Starts());
+        Assert.Equal(["--url", "http://127.0.0.1:4321"], start.Args[4..]);
+        Assert.DoesNotContain("TUNNEL_TOKEN", start.Env.Keys);
+        Assert.DoesNotContain(Secret, start.Env.Keys);
+
+        // The page that sets the real address is open at the temporary one.
+        await Secrets.WriteAsync(TunnelRunner.TokenName, "good", Cancel);
+        _runner.Restart();
+        await StateAsync("connected");
+        Pass(time, 60);
+        await Task.Delay(500, Cancel);
+        Assert.True(Runs(start.Pid));
+
+        await UntilAsync(() => Pass(time, 30) && !Runs(start.Pid), "it was gone");
+        await UntilAsync(() => AddressAsync().Result is null, "nobody is sent there any more");
+        Pass(time, 120);
+        await Task.Delay(500, Cancel);
+        Assert.Equal(2, Starts().Count);
+        await temporary.StopAsync(Cancel);
+    }
+
+    private static bool Pass(FakeTimeProvider time, int seconds)
+    {
+        time.Advance(TimeSpan.FromSeconds(seconds));
+        return true;
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "good")]
+    public async Task Nobody_gets_a_temporary_address_without_the_need(bool isOn, string? token)
+    {
+        if (token is not null)
+        {
+            await Secrets.WriteAsync(TunnelRunner.TokenName, token, Cancel);
+        }
+
+        using var temporary = Temporary(new FakeTimeProvider(), isOn);
+        await temporary.StartAsync(Cancel);
+        await Task.Delay(700, Cancel);
+
+        Assert.Empty(Starts());
+        Assert.Null(await AddressAsync());
+        await temporary.StopAsync(Cancel);
     }
 
     /// <summary>Where a firewall lets nothing out, it tries for ever. Somebody has to hear about that.</summary>

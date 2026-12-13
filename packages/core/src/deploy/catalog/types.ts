@@ -106,6 +106,8 @@ export interface CatalogServiceSpec {
   ports?: readonly CatalogPort[];
   /** Named volumes, mounted at the target. */
   volumes?: readonly { volume: string; target: string }[];
+  /** Configuration files the service reads, part of the compose file. They never hold a secret. */
+  files?: readonly { target: string; content: string }[];
   healthcheck: CatalogHealthcheck;
   dependsOn?: readonly string[];
   /** External Docker networks to join besides the app's own. */

@@ -1,0 +1,69 @@
+# Runova Mail, written by its installer. The App Store of Runova installs the same two services
+# (packages/core/src/deploy/catalog/templates/runovaMail.ts), and a test compares the two.
+# The secrets are in the .env file next to this one. "runova-mail update" replaces this file.
+name: runova-mail
+
+services:
+  mail:
+    image: "${MAIL_IMAGE:?MAIL_IMAGE is missing from the .env file}"
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      Mail__SetupCode: "${MAIL_SETUP_CODE:?MAIL_SETUP_CODE is missing from the .env file}"
+      Mail__InstalledBy: script
+      # A way to the setup page until the server has an address of its own.
+      Mail__TemporaryAddress: "true"
+      Mail__Garage__Endpoint: http://garage:3900
+      Mail__Garage__AccessKey: GK52756e6f76614d61696c31
+      Mail__Garage__SecretKey: "${GARAGE_SECRET_KEY:?GARAGE_SECRET_KEY is missing from the .env file}"
+    ports: ["127.0.0.1:${MAIL_PORT:-8480}:8480"]
+    volumes: ["mail:/data"]
+    depends_on:
+      garage: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, dotnet, runova-mail.dll, health]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 4m
+      start_interval: 2s
+    stop_grace_period: 30s
+
+  garage:
+    image: "${GARAGE_IMAGE:?GARAGE_IMAGE is missing from the .env file}"
+    command: [/garage, server, --single-node, --default-bucket]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      GARAGE_RPC_SECRET: "${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET is missing from the .env file}"
+      GARAGE_DEFAULT_ACCESS_KEY: GK52756e6f76614d61696c31
+      GARAGE_DEFAULT_SECRET_KEY: "${GARAGE_SECRET_KEY:?GARAGE_SECRET_KEY is missing from the .env file}"
+      GARAGE_DEFAULT_BUCKET: runova-mail
+    configs:
+      - { source: garage-1, target: /etc/garage.toml }
+    volumes: ["garage:/var/lib/garage"]
+    healthcheck:
+      test: [CMD, /garage, status]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 1m
+      start_interval: 2s
+
+volumes:
+  mail: {}
+  garage: {}
+
+configs:
+  garage-1:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      metadata_auto_snapshot_interval = "6h"
+      rpc_bind_addr = "[::]:3901"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"

@@ -18,6 +18,7 @@ internal static class MailCommands
         Runova Mail
 
           runova-mail                              run the server
+          runova-mail address                      print where the server can be reached
           runova-mail health                       exit with 0 when the server answers
           runova-mail reset-password <email>       set a new password, read from standard input
           runova-mail backup                       make a backup of the database and the keys
@@ -47,6 +48,8 @@ internal static class MailCommands
                 return 0;
             case ["reset-password", var email]:
                 return await ResetPasswordAsync(Configuration(), email, input, output, errors, cancellationToken);
+            case ["address"]:
+                return await AddressAsync(Configuration(), output, errors, cancellationToken);
             case ["backup"] or ["backups"] or ["recovery-key"] or ["restore", _]:
                 return await BackupCommands.RunAsync(Configuration(), args, input, output, errors, cancellationToken);
             default:
@@ -101,6 +104,28 @@ internal static class MailCommands
         await provider.GetRequiredService<AuditLog>().AppendAsync(
             new AuditEntry("console.resetPassword", AuditResults.Success, Target: user.Email), cancellationToken);
         await output.WriteLineAsync($"{user.Email} has a new password. Two-factor is off and every session has ended.", cancellationToken);
+        return 0;
+    }
+
+    /// <summary>The address of its own, or the temporary one while it has none.</summary>
+    internal static async Task<int> AddressAsync(IConfiguration configuration, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    {
+        await using var provider = new ServiceCollection().AddSingleton(configuration).AddLogging().AddMailData().BuildServiceProvider();
+        var paths = provider.GetRequiredService<MailPaths>();
+        if (!File.Exists(paths.Database))
+        {
+            await errors.WriteLineAsync(BackupCommands.NoDatabase, cancellationToken);
+            return 1;
+        }
+
+        await using var db = await provider.GetRequiredService<IDbContextFactory<MailDbContext>>().CreateDbContextAsync(cancellationToken);
+        if (await Cloudflare.TemporaryAddress.ReadAsync(db, paths, cancellationToken) is not { } address)
+        {
+            await errors.WriteLineAsync("The server has no address yet.", cancellationToken);
+            return 1;
+        }
+
+        await output.WriteLineAsync(address, cancellationToken);
         return 0;
     }
 
