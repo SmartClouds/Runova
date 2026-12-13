@@ -9,6 +9,7 @@
       "!.claude/skills/**",
       "!.runova/installed-skills.json",
       "!apps/remote-agent/**",
+      "!apps/mail/server/**",
       "!apps/server-core/**",
       "!apps/website/**",
       "!apps/desktop/src/shared/deploy/protocol/generated/**",

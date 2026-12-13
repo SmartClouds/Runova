@@ -1,0 +1,100 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
+
+namespace Runova.Mail.Http;
+
+/// <summary>A kind of error a client can act on: its slug, status and title.</summary>
+internal sealed record ProblemType(string Slug, int Status, string Title)
+{
+    public string Uri => Problems.BaseUri + Slug;
+}
+
+/// <summary>Every error answers RFC 9457 problem details with one of these types, as the website's API does.</summary>
+internal static class Problems
+{
+    public const string BaseUri = "https://runovahq.com/problems/";
+
+    public static readonly ProblemType ValidationFailed = new("validation-failed", 400, "The request is not valid.");
+    public static readonly ProblemType Unauthorized = new("unauthorized", 401, "Sign-in is required.");
+    public static readonly ProblemType InvalidCredentials = new("invalid-credentials", 401, "The email address, password or code is not right.");
+    public static readonly ProblemType TwoFactorRequired = new("two-factor-required", 401, "A two-factor code is required.");
+    public static readonly ProblemType Forbidden = new("forbidden", 403, "This is not allowed for you.");
+    public static readonly ProblemType StepUpRequired = new("step-up-required", 403, "Enter your password again to do this.");
+    public static readonly ProblemType PasswordChangeRequired = new("password-change-required", 403, "Choose a new password first.");
+    public static readonly ProblemType CrossSite = new("cross-site", 403, "The request came from another site.");
+    public static readonly ProblemType NotFound = new("not-found", 404, "Nothing was found here.");
+    public static readonly ProblemType Conflict = new("conflict", 409, "The request conflicts with what is stored.");
+    public static readonly ProblemType PayloadTooLarge = new("payload-too-large", 413, "The request body is too large.");
+    public static readonly ProblemType SignInBlocked = new("sign-in-blocked", 423, "Too many wrong tries.");
+    public static readonly ProblemType RateLimited = new("rate-limited", 429, "Too many requests.");
+    public static readonly ProblemType Internal = new("internal", 500, "Something went wrong on the server.");
+    public static readonly ProblemType Unavailable = new("unavailable", 503, "The service is not available right now.");
+
+    // The first type of each status is its general one.
+    private static readonly Dictionary<int, ProblemType> _byStatus = new ProblemType[]
+    {
+        ValidationFailed, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, SignInBlocked, RateLimited, Internal, Unavailable,
+    }.ToDictionary(type => type.Status);
+
+    public static ProblemType? ForStatus(int status) => _byStatus.GetValueOrDefault(status);
+
+    public static ProblemHttpResult Of(ProblemType type, string detail, IDictionary<string, object?>? extensions = null) =>
+        TypedResults.Problem(detail, statusCode: type.Status, title: type.Title, type: type.Uri, extensions: extensions);
+
+    /// <summary>A 400 for one request field, named by its JSON path.</summary>
+    public static ProblemHttpResult Invalid(string field, params string[] messages) =>
+        Of(ValidationFailed, messages[0], new Dictionary<string, object?>
+        {
+            ["errors"] = new Dictionary<string, string[]> { [field] = messages },
+        });
+
+    /// <summary>What Identity refused about a password or a person, under the field it belongs to.</summary>
+    public static ProblemHttpResult Invalid(string field, IdentityResult result) =>
+        Invalid(field, [.. result.Errors.Select(error => error.Description)]);
+
+    /// <summary>Writes a problem from middleware that answers before any endpoint runs.</summary>
+    public static ValueTask WriteAsync(HttpContext http, ProblemType type, string detail)
+    {
+        http.Response.StatusCode = type.Status;
+        return http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = http,
+            ProblemDetails = { Type = type.Uri, Title = type.Title, Status = type.Status, Detail = detail },
+        });
+    }
+}
+
+/// <summary>
+/// Writes every error as <c>application/problem+json</c>, whatever the request's Accept header says
+/// (the built-in writer gives up on <c>text/html</c>). Registered first, so it always wins.
+/// </summary>
+internal sealed class ProblemWriter(IOptions<JsonOptions> json) : IProblemDetailsWriter
+{
+    // TypedResults.Problem fills in links to RFC 9110. Those count as no type at all.
+    private const string FrameworkTypePrefix = "https://tools.ietf.org/";
+
+    public bool CanWrite(ProblemDetailsContext context) => true;
+
+    public ValueTask WriteAsync(ProblemDetailsContext context)
+    {
+        var http = context.HttpContext;
+        var problem = context.ProblemDetails;
+        var status = problem.Status ??= http.Response.StatusCode;
+        http.Response.StatusCode = status;
+        if (problem.Type is null || problem.Type.StartsWith(FrameworkTypePrefix, StringComparison.Ordinal))
+        {
+            var type = Problems.ForStatus(status);
+            problem.Type = type?.Uri ?? "about:blank";
+            problem.Title = type?.Title ?? problem.Title;
+        }
+
+        problem.Title ??= ReasonPhrases.GetReasonPhrase(status);
+        problem.Extensions.TryAdd("traceId", Activity.Current?.Id ?? http.TraceIdentifier);
+        return new ValueTask(http.Response.WriteAsJsonAsync(
+            problem, json.Value.SerializerOptions.GetTypeInfo(problem.GetType()), "application/problem+json", http.RequestAborted));
+    }
+}

@@ -1,0 +1,116 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Runova.Mail.Audit;
+using Runova.Mail.Data;
+using Runova.Mail.Hosting;
+using Runova.Mail.Security;
+
+namespace Runova.Mail.Cli;
+
+/// <summary>
+/// The commands for somebody on the server itself. Reaching them already takes control of the
+/// container, so they ask for nothing more.
+/// </summary>
+internal static class MailCommands
+{
+    public const string Usage = """
+        Runova Mail
+
+          runova-mail                              run the server
+          runova-mail health                       exit with 0 when the server answers
+          runova-mail reset-password <email>       set a new password, read from standard input
+          runova-mail version                      print the version
+        """;
+
+    /// <summary>The exit code, or null when the arguments are not a command and the server should run.</summary>
+    public static async Task<int?> RunAsync(string[] args, TextReader input, TextWriter output, TextWriter errors, CancellationToken cancellationToken = default)
+    {
+        // Settings such as --Mail:Port=8480 belong to the server.
+        if (args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        switch (args)
+        {
+            case ["health"]:
+                return await HealthAsync(Configuration(), cancellationToken);
+            case ["version"]:
+                await output.WriteLineAsync(MailApplication.Version, cancellationToken);
+                return 0;
+            case ["reset-password", var email]:
+                return await ResetPasswordAsync(Configuration(), email, input, output, errors, cancellationToken);
+            default:
+                await errors.WriteLineAsync(Usage, cancellationToken);
+                return 2;
+        }
+    }
+
+    internal static async Task<int> ResetPasswordAsync(
+        IConfiguration configuration, string email, TextReader input, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(configuration);
+        services.AddLogging();
+        services.AddMailData();
+        services.AddScoped<Sessions>();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+
+        if (!File.Exists(provider.GetRequiredService<MailPaths>().Database))
+        {
+            await errors.WriteLineAsync("There is no mail database here yet.", cancellationToken);
+            return 1;
+        }
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<MailUser>>();
+        if (EmailAddress.Parse(email) is not { } address || await users.FindByEmailAsync(address.ToString()) is not { } user)
+        {
+            await errors.WriteLineAsync($"Nobody here has the address {email}.", cancellationToken);
+            return 1;
+        }
+
+        var password = (await input.ReadLineAsync(cancellationToken))?.TrimEnd('\r') ?? string.Empty;
+        foreach (var validator in users.PasswordValidators)
+        {
+            var valid = await validator.ValidateAsync(users, user, password);
+            if (!valid.Succeeded)
+            {
+                await errors.WriteLineAsync(string.Join(Environment.NewLine, valid.Errors.Select(error => error.Description)), cancellationToken);
+                return 1;
+            }
+        }
+
+        // Somebody who lost the phone with their codes on it lost the password along with it often
+        // enough, so both go at once.
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, password);
+        user.TwoFactorEnabled = false;
+        user.MustChangePassword = false;
+        user.DisabledAt = null;
+        await users.UpdateAsync(user);
+        await scope.ServiceProvider.GetRequiredService<Sessions>().EndAsync(user.Id, only: null, except: null, cancellationToken);
+        await provider.GetRequiredService<AuditLog>().AppendAsync(
+            new AuditEntry("console.resetPassword", AuditResults.Success, Target: user.Email), cancellationToken);
+        await output.WriteLineAsync($"{user.Email} has a new password. Two-factor is off and every session has ended.", cancellationToken);
+        return 0;
+    }
+
+    internal static async Task<int> HealthAsync(IConfiguration configuration, CancellationToken cancellationToken)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        try
+        {
+            var address = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{MailApplication.PortOf(configuration)}{MailApplication.HealthPath}");
+            using var response = await client.GetAsync(new Uri(address), cancellationToken);
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+        {
+            return 1;
+        }
+    }
+
+    private static IConfigurationRoot Configuration() =>
+        new ConfigurationBuilder().AddEnvironmentVariables().Build();
+}

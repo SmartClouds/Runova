@@ -1,0 +1,149 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Runova.Mail.Accounts;
+using Runova.Mail.Data;
+using Runova.Mail.Security;
+
+namespace Runova.Mail.Tests.Infrastructure;
+
+/// <summary>
+/// Boots the real host through its entry point on an empty data folder of its own, with a clock the
+/// test moves. Nothing is faked but the time and the cost of hashing a password.
+/// </summary>
+public sealed class MailFactory : WebApplicationFactory<Program>
+{
+    public const string SetupCode = "TEST-SETUP-CODE-1234";
+    public const string Password = "correct horse battery staple";
+    public const string OwnerEmail = "owner@example.com";
+    public const string Origin = "https://mail.example.com";
+
+    /// <summary>Stands in for the address a connection comes from, which the in-memory server has none of.</summary>
+    public const string CallerHeader = "X-Test-Caller";
+
+    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "runova-mail-tests", Guid.NewGuid().ToString("N"));
+
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero));
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("Mail:DataDirectory", DataDirectory);
+        builder.UseSetting("Mail:SetupCode", SetupCode);
+        // A line per request buries the one that matters.
+        builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.DataProtection", "Error");
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<IStartupFilter, TestCaller>();
+            // The real count is the point in production and only CPU here. A hash names its own count.
+            services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1_000);
+        });
+    }
+
+    /// <summary>A client at the server's public address that sends what a browser there would.</summary>
+    public HttpClient Browser()
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(Origin), HandleCookies = true });
+        client.DefaultRequestHeaders.Add("Origin", Origin);
+        return client;
+    }
+
+    /// <summary>A client with no cookies and no Origin, as an app has.</summary>
+    public HttpClient App(string? accessToken = null)
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(Origin), HandleCookies = false });
+        if (accessToken is not null)
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return client;
+    }
+
+    internal async Task<MailUser> AddUserAsync(string email, string role = MailRoles.User, Action<MailUser>? change = null)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var user = AccountMapper.NewUser(email, email.Split('@')[0], role, Time.GetUtcNow().ToUnixTimeMilliseconds());
+        change?.Invoke(user);
+        var created = await scope.ServiceProvider.GetRequiredService<UserManager<MailUser>>().CreateAsync(user, Password);
+        Assert.True(created.Succeeded, string.Join(' ', created.Errors.Select(e => e.Description)));
+        return user;
+    }
+
+    /// <summary>An app signed in as a new person with this role.</summary>
+    internal async Task<(HttpClient Client, TokensDto Tokens)> SignedInAsync(string email, string role = MailRoles.User)
+    {
+        await AddUserAsync(email, role);
+        var tokens = await SignInAsync(email);
+        return (App(tokens.AccessToken), tokens);
+    }
+
+    internal async Task<TokensDto> SignInAsync(string email, string password = Password, string client = "android")
+    {
+        using var app = App();
+        var response = await app.PostAsJsonAsync(
+            "/api/v1/auth/tokens", new { email, password, client, deviceName = "Test phone" }, TestContext.Current.CancellationToken);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return (await response.Content.ReadFromJsonAsync<TokensDto>(TestContext.Current.CancellationToken))!;
+    }
+
+    internal async Task<T> WithDbAsync<T>(Func<MailDbContext, Task<T>> read)
+    {
+        await using var db = await Services.GetRequiredService<IDbContextFactory<MailDbContext>>()
+            .CreateDbContextAsync(TestContext.Current.CancellationToken);
+        return await read(db);
+    }
+
+    private sealed class TestCaller : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((http, rest) =>
+            {
+                if (IPAddress.TryParse(http.Request.Headers[CallerHeader].ToString(), out var caller))
+                {
+                    http.Connection.RemoteIpAddress = caller;
+                }
+
+                return rest(http);
+            });
+            next(app);
+        };
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(DataDirectory))
+        {
+            MailDatabase.ReleasePool(MailDatabase.PathIn(DataDirectory));
+            Directory.Delete(DataDirectory, recursive: true);
+        }
+    }
+}
+
+internal static class ProblemReading
+{
+    /// <summary>The slug of a problem answer, after checking it has the one shape every error has.</summary>
+    public static async Task<string> ProblemAsync(this HttpResponseMessage response)
+    {
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal((int)response.StatusCode, body.GetProperty("status").GetInt32());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("title").GetString()));
+        var type = body.GetProperty("type").GetString()!;
+        Assert.StartsWith("https://runovahq.com/problems/", type, StringComparison.Ordinal);
+        return type["https://runovahq.com/problems/".Length..];
+    }
+}

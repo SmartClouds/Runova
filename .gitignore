@@ -49,3 +49,9 @@ apps/website/monitoring-node/.env
 apps/wordpress-connector/vendor/
 apps/wordpress-connector/.phpunit.cache/
 apps/wordpress-connector/rescue-config.php
+
+# Runova Mail server (apps/mail/server)
+apps/mail/server/**/bin/
+apps/mail/server/**/obj/
+apps/mail/server/**/TestResults/
+apps/mail/server/artifacts/

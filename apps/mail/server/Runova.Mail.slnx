@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Runova.Mail/Runova.Mail.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Runova.Mail.Tests/Runova.Mail.Tests.csproj" />
+  </Folder>
+</Solution>

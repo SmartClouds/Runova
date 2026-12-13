@@ -1,0 +1,34 @@
+<Project>
+  <!-- Shared by every project in the Runova Mail server solution. The rules are the server core's. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- The container has no ICU. Domains reach the database as ASCII punycode labels. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- Restores are locked so CI builds exactly what was reviewed. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+
+    <!-- High and critical vulnerabilities in any package fail the build. Lower ones and a feed
+         that could not be reached (NU1900) stay warnings. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902</WarningsNotAsErrors>
+
+    <Version Condition="'$(Version)' == ''">4.9.0</Version>
+    <Product>Runova Mail</Product>
+    <Company>Runova</Company>
+    <Copyright>Runova</Copyright>
+  </PropertyGroup>
+</Project>

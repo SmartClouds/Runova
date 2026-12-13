@@ -511,6 +511,67 @@ jobs:
         shell: bash
         run: bash "$GITHUB_WORKSPACE/.github/ci-container/stop.sh"
 
+  # The Runova Mail server (apps/mail/server, E153). It has its own database and shares no running
+  # part with the server core, so it is a job of its own.
+  mail-server:
+    name: Mail server
+    runs-on: ${{ inputs.github-hosted && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64"]') }}
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash ${{ github.workspace }}/.github/ci-container/shell.sh {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          clean: ${{ runner.os != 'macOS' }}
+
+      - name: Runner cleanup
+        uses: ./.github/actions/runner-cleanup
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          dotnet-version: 11.0.1xx
+          cache: ${{ inputs.github-hosted }}
+          cache-dependency-path: apps/mail/server/**/packages.lock.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      # The run steps from here on run in a container that is removed when the job ends (see
+      # .github/ci-container). Checkout, the setup actions and the caches stay on the runner.
+      - name: Start the job container
+        if: ${{ runner.os == 'Linux' && runner.environment == 'self-hosted' }}
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/.github/ci-container/start.sh"
+
+      - name: Restore
+        working-directory: apps/mail/server
+        run: dotnet restore Runova.Mail.slnx --locked-mode
+
+      - name: Format
+        working-directory: apps/mail/server
+        run: dotnet format Runova.Mail.slnx --verify-no-changes --no-restore
+
+      # Builds, runs every test and fails under the line floor in scripts/mail-server.mjs.
+      - name: Tests and coverage
+        run: |
+          node --test scripts/mail-server-coverage.test.mjs
+          node scripts/mail-server.mjs coverage
+
+      - name: Remove the job container
+        if: ${{ always() && env.CI_CONTAINER != '' }}
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/.github/ci-container/stop.sh"
+
   # The server core installed on real Linux machines: systemd test servers in Docker (Ubuntu
   # 24.04 and Rocky 9), logged in as root and as a user whose sudo asks for a password, driven by
   # the desktop's own installer, pool and REST client. Also a tampered download, a release that
