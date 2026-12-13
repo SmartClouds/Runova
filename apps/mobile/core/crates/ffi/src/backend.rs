@@ -2,6 +2,7 @@
 
 use async_trait::async_trait;
 use runova_api::auth::{AuthError, Session};
+use runova_crypto::handshake::os_random;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -69,6 +70,147 @@ pub trait Backend: Send + Sync {
     ) -> Result<Value, BackendError> {
         Err(BackendError::Failed("Not available.".to_owned()))
     }
+
+    /// A request whose refusal matters (E144): what the website said, in its own words, and under
+    /// which status. `if_match` is the version a change was made to.
+    async fn ask(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        _if_match: Option<&str>,
+    ) -> Result<Value, Refusal> {
+        let answer = match (method, body) {
+            ("GET", _) => self.get_json(path).await,
+            (_, body) => {
+                self.send_json(method, path, body.unwrap_or(Value::Null))
+                    .await
+            }
+        };
+        answer.map_err(|error| match error {
+            BackendError::SignedOut => Refusal::SignedOut,
+            BackendError::Failed(text) => Refusal::Problem { status: 0, text },
+        })
+    }
+
+    /// Sends a file as the form field `file`.
+    async fn upload(
+        &self,
+        _method: &str,
+        _path: &str,
+        _file: FileUpload,
+    ) -> Result<Value, Refusal> {
+        Err(Refusal::offline())
+    }
+
+    /// Reads a file. `name` is the one the website gives it, when it does.
+    async fn download(&self, _path: &str) -> Result<FileDownload, Refusal> {
+        Err(Refusal::offline())
+    }
+}
+
+/// Why a request came to nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    SignedOut,
+    /// `status` is 0 when no answer came.
+    Problem {
+        status: u16,
+        text: String,
+    },
+}
+
+impl Refusal {
+    pub fn offline() -> Self {
+        Self::Problem {
+            status: 0,
+            text: "Runova can't be reached. Check the connection and try again.".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FileUpload {
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileDownload {
+    pub name: Option<String>,
+    pub bytes: Vec<u8>,
+}
+
+/// The line that says why something did not work: the field's own message when there is one.
+fn problem_text(problem: &Value) -> String {
+    let field = problem["errors"]
+        .as_object()
+        .and_then(|errors| errors.values().next())
+        .and_then(|messages| messages.get(0));
+    [field, problem.get("detail"), problem.get("title")]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|text| !text.is_empty())
+        .unwrap_or("That did not work. Try again.")
+        .to_owned()
+}
+
+/// A form with the one field `file`: its content type, and the body.
+fn form_of(file: &FileUpload) -> (String, Vec<u8>) {
+    let boundary: String = os_random(16)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    // As browsers do it: these three would end the name, or the line it is on.
+    let name = file
+        .name
+        .replace('"', "%22")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A");
+    let plain = |c: char| c.is_ascii_graphic() && c != '"';
+    let mime = if file.mime.contains('/') && file.mime.chars().all(plain) {
+        file.mime.as_str()
+    } else {
+        "application/octet-stream"
+    };
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\
+         Content-Type: {mime}\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(&file.bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+/// The name in `Content-Disposition`, from the form that can hold any letter when it is there.
+fn file_name(header: &str) -> Option<String> {
+    let encoded = header
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("filename*=UTF-8''"))
+        .map(percent_decoded);
+    let plain = header
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("filename="))
+        .map(|name| name.trim_matches('"').to_owned());
+    encoded.or(plain).filter(|name| !name.is_empty())
+}
+
+fn percent_decoded(text: &str) -> String {
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let [first, after @ ..] = rest {
+        let hex = after
+            .get(..2)
+            .filter(|_| *first == b'%')
+            .and_then(|two| std::str::from_utf8(two).ok())
+            .and_then(|two| u8::from_str_radix(two, 16).ok());
+        bytes.push(hex.unwrap_or(*first));
+        rest = if hex.is_some() { &after[2..] } else { after };
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 #[derive(Deserialize)]
@@ -96,6 +238,9 @@ struct DirectoryDto {
 struct RegisteredDto {
     id: i64,
 }
+
+/// Long enough for 25 MB on a slow connection.
+const FILE_TIMEOUT: Duration = Duration::from_secs(600);
 
 pub struct LiveBackend {
     site: String,
@@ -137,6 +282,33 @@ impl LiveBackend {
                 AuthError::SignedOut => BackendError::SignedOut,
                 other => failed(other),
             })
+    }
+
+    /// Sends a request as the account in use, and reads a refusal as the website's problem.
+    async fn ask_for(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, Refusal> {
+        let token = self.token().await.map_err(|error| match error {
+            BackendError::SignedOut => Refusal::SignedOut,
+            BackendError::Failed(_) => Refusal::offline(),
+        })?;
+        let response = request
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|_| Refusal::offline())?;
+        match response.status().as_u16() {
+            200..=299 => Ok(response),
+            401 => Err(Refusal::SignedOut),
+            status => {
+                let problem = response.json::<Value>().await.unwrap_or(Value::Null);
+                Err(Refusal::Problem {
+                    status,
+                    text: problem_text(&problem),
+                })
+            }
+        }
     }
 
     async fn read(&self, response: reqwest::Response) -> Result<Value, BackendError> {
@@ -215,6 +387,66 @@ impl Backend for LiveBackend {
         self.read(response).await
     }
 
+    async fn ask(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        if_match: Option<&str>,
+    ) -> Result<Value, Refusal> {
+        let mut request = self.client.request(
+            reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| Refusal::offline())?,
+            format!("{}{path}", self.site),
+        );
+        if let Some(version) = if_match {
+            request = request.header("if-match", version);
+        }
+        if let Some(body) = body {
+            request = request
+                .header(reqwest::header::CONTENT_TYPE, content_type(method))
+                .json(&body);
+        }
+        let response = self.ask_for(request).await?;
+        if response.status().as_u16() == 204 {
+            return Ok(Value::Null);
+        }
+        response.json().await.map_err(|_| Refusal::offline())
+    }
+
+    async fn upload(&self, method: &str, path: &str, file: FileUpload) -> Result<Value, Refusal> {
+        let (kind, body) = form_of(&file);
+        let request = self
+            .client
+            .request(
+                reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| Refusal::offline())?,
+                format!("{}{path}", self.site),
+            )
+            .timeout(FILE_TIMEOUT)
+            .header(reqwest::header::CONTENT_TYPE, kind)
+            .body(body);
+        let response = self.ask_for(request).await?;
+        response.json().await.map_err(|_| Refusal::offline())
+    }
+
+    async fn download(&self, path: &str) -> Result<FileDownload, Refusal> {
+        let request = self
+            .client
+            .get(format!("{}{path}", self.site))
+            .timeout(FILE_TIMEOUT);
+        let response = self.ask_for(request).await?;
+        let name = response
+            .headers()
+            .get(reqwest::header::CONTENT_DISPOSITION)
+            .and_then(|header| header.to_str().ok())
+            .and_then(file_name);
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|_| Refusal::offline())?
+            .to_vec();
+        Ok(FileDownload { name, bytes })
+    }
+
     async fn systems(&self) -> Result<Vec<SystemEntry>, BackendError> {
         let response = self
             .client
@@ -241,5 +473,58 @@ impl Backend for LiveBackend {
         let mut systems: Vec<_> = dto.mine.into_iter().map(entry(true)).collect();
         systems.extend(dto.teammates.into_iter().map(entry(false)));
         Ok(systems)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_problem_reads_as_its_most_exact_line() {
+        let text = |problem| problem_text(&problem);
+        assert_eq!(
+            text(json!({"title": "Bad", "detail": "", "errors": {"name": ["Too long."]}})),
+            "Too long."
+        );
+        assert_eq!(
+            text(json!({"title": "Bad", "detail": "Closed."})),
+            "Closed."
+        );
+        assert_eq!(text(json!({"title": "Bad"})), "Bad");
+        assert_eq!(text(Value::Null), "That did not work. Try again.");
+    }
+
+    #[test]
+    fn a_form_holds_the_file_and_no_name_can_break_out_of_it() {
+        let (kind, body) = form_of(&FileUpload {
+            name: "a\"\r\nX-Evil: 1.png".to_owned(),
+            mime: "image/png\r\nX-Evil: 1".to_owned(),
+            bytes: vec![1, 2, 255],
+        });
+        let boundary = kind.strip_prefix("multipart/form-data; boundary=").unwrap();
+        assert_eq!(boundary.len(), 32);
+        let text = String::from_utf8_lossy(&body);
+        assert!(text.starts_with(&format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; \
+             filename=\"a%22%0D%0AX-Evil: 1.png\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )));
+        assert!(body.windows(3).any(|three| three == [1, 2, 255]));
+        assert!(text.ends_with(&format!("\r\n--{boundary}--\r\n")));
+    }
+
+    #[test]
+    fn a_file_keeps_the_name_it_was_given() {
+        let name = |header| file_name(header);
+        assert_eq!(
+            name("attachment; filename=\"a.png\"; filename*=UTF-8''caf%C3%A9%20%231.png"),
+            Some("caf\u{e9} #1.png".to_owned())
+        );
+        assert_eq!(
+            name("attachment; filename=notes.txt"),
+            Some("notes.txt".to_owned())
+        );
+        assert_eq!(name("attachment"), None);
+        assert_eq!(percent_decoded("50%, 1%2"), "50%, 1%2");
     }
 }

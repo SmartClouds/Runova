@@ -322,7 +322,8 @@ func fixtureView(
     receive: ReceiveScreen = noReceives,
     accounts: AccountsView = noAccounts,
     demo: Bool = false,
-    tasks: TasksScreen = noTasks
+    tasks: TasksScreen = noTasks,
+    boards: BoardsScreen = noBoards
 ) -> AppView {
     AppView(
         auth: auth, hubConnected: true, systems: systems, systemsLoading: false, connection: connection,
@@ -334,7 +335,7 @@ func fixtureView(
         busy: false, notice: notice, confirm: confirm, error: error, showIntro: showIntro, appVersion: appVersion, studio: studio, gitTools: gitTools, autoFix: autoFix, prompts: prompts, studioTools: studioTools, gitMore: gitMore, encryption: encryption, qrSignIn: qrSignIn,
         passkeySignIn: passkeySignIn, providerSignIn: providerSignIn, continueInBrowser: continueInBrowser,
         lock: lock, passcode: passcode, recoveryPhrases: recoveryPhrases, send: send, receive: receive,
-        accounts: accounts, demo: demo, tasks: tasks)
+        accounts: accounts, demo: demo, tasks: tasks, boards: boards)
 }
 
 /// The Tasks section with nothing loaded (E124).
@@ -343,6 +344,23 @@ let noTasks = TasksScreen(
     split: TaskSplitView(
         running: false, planOnly: false, summary: nil, entries: [], extras: nil, error: nil, questions: [],
         answered: []))
+
+/// The demo's boards on one fixed day, as the core draws them on both phones (E144).
+func sampleBoards(
+    place: BoardsPlace = .home, board: BoardViewKind? = nil, panel: BoardPanel? = nil, editor: Bool = false,
+    card: Bool = false
+) -> BoardsScreen {
+    demoBoardsSample(sample: BoardSample(place: place, board: board, panel: panel, editor: editor, card: card))
+}
+
+let noBoards: BoardsScreen = {
+    var screen = sampleBoards()
+    screen.sections = []
+    screen.work = nil
+    screen.teams = []
+    screen.templates = []
+    return screen
+}()
 
 /// Nothing sent to the phone, and it takes files once it knows where (E114).
 let noReceives = ReceiveScreen(

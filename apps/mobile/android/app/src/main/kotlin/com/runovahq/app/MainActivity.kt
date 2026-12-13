@@ -69,6 +69,7 @@ import com.runovahq.app.ui.StatusIntents
 import com.runovahq.app.ui.PromptIntents
 import com.runovahq.app.ui.StudioIntents
 import com.runovahq.app.ui.TaskIntents
+import com.runovahq.app.ui.boards.BoardIntents
 import com.runovahq.app.ui.VaultIntents
 import com.runovahq.app.ui.StartingScreen
 import uniffi.runova_ffi.AppLifecycle
@@ -80,6 +81,21 @@ import uniffi.runova_ffi.ViewListener
 
 private const val SITE = "https://runovahq.com"
 private const val BACKGROUND_GRACE_MS = 30_000uL
+
+/** The most a file on a card can hold, as the core checks it too. */
+private const val BOARD_FILE_BYTES = 25 * 1024 * 1024
+
+/** Up to so many bytes. `InputStream.readNBytes` only came with Android 13. */
+private fun java.io.InputStream.readNBytesCompat(most: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val chunk = ByteArray(64 * 1024)
+    while (out.size() < most) {
+        val read = read(chunk, 0, minOf(chunk.size, most - out.size()))
+        if (read < 0) break
+        out.write(chunk, 0, read)
+    }
+    return out.toByteArray()
+}
 
 class MainActivity : FragmentActivity(), ViewListener {
     private val main = Handler(Looper.getMainLooper())
@@ -127,6 +143,8 @@ class MainActivity : FragmentActivity(), ViewListener {
         engine = core.engine()
         // Files computers send to the phone go to a folder of the app's own (E114).
         engine.setReceiveFolder(receivedFolder().absolutePath)
+        // Boards say dates in the phone's own time zone (E144).
+        engine.setTimeZone(java.util.TimeZone.getDefault().id)
         val intents = AppIntents(
             signIn = ::openSignIn,
             refresh = { core.refresh() },
@@ -515,6 +533,7 @@ class MainActivity : FragmentActivity(), ViewListener {
                 downloadDismiss = { engine.studioDownloadDismiss() },
                 shareVideo = ::shareVideo,
             ),
+            boards = boardIntents(),
         )
         setContent {
             RunovaTheme {
@@ -609,6 +628,78 @@ class MainActivity : FragmentActivity(), ViewListener {
         val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, "Share or save"))
+    }
+
+    // Boards (E144): files go to a card and come back from one, and a board comes from a file.
+    private val pickForCard = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri -> readPicked(uri) { name, mime, bytes -> engine.boardAttach(name, mime, bytes) } }
+    }
+    private val pickBackground = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) readPicked(uri) { name, mime, bytes -> engine.boardSetPicture(name, mime, bytes) }
+    }
+    private var importTo: Pair<Long, Boolean>? = null
+    private val pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val to = importTo
+        importTo = null
+        if (uri != null && to != null) readPicked(uri) { name, _, bytes -> engine.boardImport(to.first, to.second, name, bytes) }
+    }
+
+    private fun boardIntents() = BoardIntents(
+        act = { engine.boards(it) },
+        picture = { engine.boardPicture(it) },
+        attach = { pickForCard.launch(arrayOf("*/*")) },
+        pickBackground = { pickBackground.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        import = { team, private ->
+            importTo = team to private
+            pickImport.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+        },
+        mentions = { text, people -> engine.boardMentions(text, people) },
+        shareLink = { url ->
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+            startActivity(Intent.createChooser(send, "Share the board"))
+        },
+    )
+
+    /** Reads a picked file off the main thread. The core says no to one that is too large. */
+    private fun readPicked(uri: Uri, use: (name: String, mime: String, bytes: ByteArray) -> Unit) {
+        background.execute {
+            val name = runCatching {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull() ?: "file"
+            val bytes = runCatching {
+                // One byte over the limit is enough to know, and keeps a film out of memory.
+                contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(BOARD_FILE_BYTES + 1) }
+            }.getOrNull()
+            main.post {
+                if (bytes == null) {
+                    Toast.makeText(this, "That file could not be read.", Toast.LENGTH_SHORT).show()
+                } else {
+                    use(name, contentResolver.getType(uri) ?: "application/octet-stream", bytes)
+                }
+            }
+        }
+    }
+
+    private var lastBoardFile = 0uL
+
+    /** A file of a card, or an export, once the core has it: kept in the cache and opened. */
+    private fun openBoardFile(view: AppView) {
+        val file = view.boards.file ?: return
+        if (file.serial == lastBoardFile) return
+        lastBoardFile = file.serial
+        val bytes = engine.takeBoardFile() ?: return
+        background.execute {
+            val folder = File(cacheDir, "boards").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            // The name comes from whoever added the file, so nothing of it can lead elsewhere.
+            val name = file.name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trimStart('.').takeLast(120).ifEmpty { "file" }
+            val target = File(folder, name)
+            runCatching { target.writeBytes(bytes) }
+            main.post { if (target.exists()) shareReceived(target.path) }
+        }
     }
 
     /** Files shared to Runova from another app go to the Send files screen. */
@@ -748,6 +839,8 @@ class MainActivity : FragmentActivity(), ViewListener {
         // A finger or face may have been added while away, so the core hears this before it locks.
         val capability = BiometricEnrollment.capability(this)
         engine.setBiometricCapability(capability.kind, capability.name, capability.enrollment)
+        // It may be somewhere else now.
+        engine.setTimeZone(java.util.TimeZone.getDefault().id)
         core.lifecycle(AppLifecycle.Foregrounded)
     }
 
@@ -760,6 +853,7 @@ class MainActivity : FragmentActivity(), ViewListener {
     override fun onView(view: AppView) {
         main.post {
             this.view = view
+            openBoardFile(view)
             guardVault(view)
             guardLock(view)
             keepSending(view)

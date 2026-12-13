@@ -51,6 +51,9 @@ import com.runovahq.app.design.RunovaScreen
 import com.runovahq.app.design.RunovaTopBar
 import com.runovahq.app.design.RunovaType
 import com.runovahq.app.design.TabItem
+import com.runovahq.app.ui.boards.BoardIntents
+import com.runovahq.app.ui.boards.BoardsOverlay
+import com.runovahq.app.ui.boards.BoardsTab
 import uniffi.runova_ffi.AccountsView
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.AuthState
@@ -108,6 +111,7 @@ data class AppIntents(
     val studio: StudioIntents = StudioIntents(),
     val prompts: PromptIntents = PromptIntents(),
     val tasks: TaskIntents = TaskIntents(),
+    val boards: BoardIntents = BoardIntents(),
     val lock: LockIntents = LockIntents(),
     val passcode: PasscodeIntents = PasscodeIntents(),
     val phrases: PhraseIntents = PhraseIntents(),
@@ -117,6 +121,7 @@ data class AppIntents(
 
 val AppTabs = listOf(
     TabItem("systems", "Systems", RunovaIcons.Systems),
+    TabItem("boards", "Boards", RunovaIcons.Boards),
     TabItem("monitors", "Monitors", RunovaIcons.Monitoring),
     TabItem("inbox", "Inbox", RunovaIcons.Notifications),
     TabItem("account", "Account", RunovaIcons.Account),
@@ -244,18 +249,22 @@ private fun Shell(view: AppView, tab: String, onTab: (String) -> Unit, intents: 
         "monitors" -> Section.MONITORING
         "account" -> Section.ACCOUNT
         "inbox" -> Section.NOTIFICATIONS
+        "boards" -> Section.BOARDS
         else -> null
     }
     DisposableEffect(onShow) {
         if (onShow != null) intents.openSection(onShow)
         onDispose { if (onShow != null) intents.openSection(null) }
     }
+    // A card can be opened from a notice, whatever tab is on show.
+    if (BoardsOverlay(view, intents.boards)) return
     if (section == "monitors" && MonitorOverlay(view, intents.monitoring)) return
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (section) {
                 "account" -> AccountTab(view, intents)
                 "inbox" -> InboxTab(view, intents.notifications, onTab)
+                "boards" -> BoardsTab(view, intents.boards)
                 "monitors" -> RunovaScreen("Monitors") {
                     MonitoringTab(view, intents.monitoring)
                 }

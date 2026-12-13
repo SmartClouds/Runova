@@ -117,6 +117,14 @@ use has a demo token, it hands out an in-app hub and memory links that reach a p
 from `demo/answers/*.json`, shows `demo/screen.jpg` on the remote screen and throws away files sent
 to it. A test fails when the app calls a method the demo does not answer.
 
+## Boards
+
+The boards of the account's teams (E144) come straight from the server, like the inbox, so they need no computer. Native
+code sends one `BoardIntent` and draws `AppView.boards`, which holds only what is on show. Changes are drawn at once over
+what the server said last, and undone with its reason when it refuses. Dates, filters, places, calendar weeks, timeline
+lanes, numbers and sentences are the website's own, written again in Rust and held to the TypeScript by
+`packages/protocol/test-vectors/boards-logic-v1.json`. In the demo the boards are a small server inside the app.
+
 ## Tests
 
 Work is test-first: every epic starts with failing tests.

@@ -23,6 +23,7 @@ struct RunovaPalette {
     let destructive: Color
     let destructiveForeground: Color
     let foreground: Color
+    let gitlab: Color
     let input: Color
     let muted: Color
     let mutedForeground: Color
@@ -79,6 +80,7 @@ enum RunovaTokens {
         destructive: Color(hex: 0xBA2217),
         destructiveForeground: Color(hex: 0xFFFFFF),
         foreground: Color(hex: 0x171717),
+        gitlab: Color(hex: 0xD3450D),
         input: Color(hex: 0xD4D4D4),
         muted: Color(hex: 0xE0E0E0),
         mutedForeground: Color(hex: 0x666666),
@@ -110,6 +112,7 @@ enum RunovaTokens {
         destructive: Color(hex: 0xE25950),
         destructiveForeground: Color(hex: 0x0A0A0A),
         foreground: Color(hex: 0xF2F2F2),
+        gitlab: Color(hex: 0xFC6E27),
         input: Color(hex: 0x2B2B2B),
         muted: Color(hex: 0x262626),
         mutedForeground: Color(hex: 0x9E9E9E),
@@ -242,4 +245,24 @@ enum RunovaIcons {
     static let fingerprint = "\u{F577}"
     static let face = "\u{F118}"
     static let backspace = "\u{F55A}"
+    static let boards = "\u{F0DB}"
+    static let calendar = "\u{F133}"
+    static let star = "\u{F005}"
+    static let comment = "\u{F075}"
+    static let attach = "\u{F0C6}"
+    static let checklist = "\u{F0AE}"
+    static let filter = "\u{F0B0}"
+    static let table = "\u{F0CE}"
+    static let timeline = "\u{F550}"
+    static let chart = "\u{E473}"
+    static let like = "\u{F164}"
+    static let link = "\u{F0C1}"
+    static let place = "\u{F3C5}"
+    static let `repeat` = "\u{F363}"
+    static let share = "\u{F1E0}"
+    static let down = "\u{F078}"
+    static let up = "\u{F077}"
+    static let sort = "\u{F0DC}"
+    static let download = "\u{F019}"
+    static let circle = "\u{F111}"
 }

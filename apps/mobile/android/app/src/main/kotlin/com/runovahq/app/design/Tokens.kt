@@ -15,6 +15,7 @@ data class RunovaPalette(
     val destructive: Color,
     val destructiveForeground: Color,
     val foreground: Color,
+    val gitlab: Color,
     val input: Color,
     val muted: Color,
     val mutedForeground: Color,
@@ -72,6 +73,7 @@ object RunovaTokens {
         destructive = Color(0xFFBA2217),
         destructiveForeground = Color(0xFFFFFFFF),
         foreground = Color(0xFF171717),
+        gitlab = Color(0xFFD3450D),
         input = Color(0xFFD4D4D4),
         muted = Color(0xFFE0E0E0),
         mutedForeground = Color(0xFF666666),
@@ -103,6 +105,7 @@ object RunovaTokens {
         destructive = Color(0xFFE25950),
         destructiveForeground = Color(0xFF0A0A0A),
         foreground = Color(0xFFF2F2F2),
+        gitlab = Color(0xFFFC6E27),
         input = Color(0xFF2B2B2B),
         muted = Color(0xFF262626),
         mutedForeground = Color(0xFF9E9E9E),
@@ -235,4 +238,24 @@ object RunovaIcons {
     const val Fingerprint = "\uF577"
     const val Face = "\uF118"
     const val Backspace = "\uF55A"
+    const val Boards = "\uF0DB"
+    const val Calendar = "\uF133"
+    const val Star = "\uF005"
+    const val Comment = "\uF075"
+    const val Attach = "\uF0C6"
+    const val Checklist = "\uF0AE"
+    const val Filter = "\uF0B0"
+    const val Table = "\uF0CE"
+    const val Timeline = "\uF550"
+    const val Chart = "\uE473"
+    const val Like = "\uF164"
+    const val Link = "\uF0C1"
+    const val Place = "\uF3C5"
+    const val Repeat = "\uF363"
+    const val Share = "\uF1E0"
+    const val Down = "\uF078"
+    const val Up = "\uF077"
+    const val Sort = "\uF0DC"
+    const val Download = "\uF019"
+    const val Circle = "\uF111"
 }

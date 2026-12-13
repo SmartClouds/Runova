@@ -1,0 +1,6724 @@
+{
+ "about": "Written by apps/desktop/src/shared/boards/vectors.test.ts. Do not edit by hand.",
+ "zone": "Europe/Berlin",
+ "now": "2026-12-13T13:30:00.000Z",
+ "content": {
+  "board": {
+   "id": 1,
+   "teamId": 7,
+   "teamName": "Studio",
+   "name": "Launch",
+   "description": null,
+   "background": "slate",
+   "backgroundFileId": null,
+   "visibility": "team",
+   "access": "manage",
+   "starred": false,
+   "watching": false,
+   "lastOpenedAt": null,
+   "openCards": 0,
+   "isTemplate": false,
+   "shared": false,
+   "createdAt": "2026-12-01T09:00:00Z",
+   "closedAt": null,
+   "revision": 10
+  },
+  "lists": [
+   {
+    "id": 1,
+    "boardId": 1,
+    "name": "To do",
+    "color": null,
+    "position": 100,
+    "wipLimit": null,
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 3,
+    "boardId": 1,
+    "name": "Done",
+    "color": null,
+    "position": 900,
+    "wipLimit": null,
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 2,
+    "boardId": 1,
+    "name": "Doing",
+    "color": "purple",
+    "position": 200,
+    "wipLimit": 2,
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 4,
+    "boardId": 1,
+    "name": "Old",
+    "color": null,
+    "position": 50,
+    "wipLimit": null,
+    "archivedAt": "2026-12-01T09:00:00Z",
+    "revision": 1
+   }
+  ],
+  "labels": [
+   {
+    "id": 11,
+    "boardId": 1,
+    "name": "Design",
+    "color": "purple",
+    "position": 200,
+    "revision": 1
+   },
+   {
+    "id": 12,
+    "boardId": 1,
+    "name": "",
+    "color": "red",
+    "position": 100,
+    "revision": 1
+   }
+  ],
+  "fields": [
+   {
+    "id": 21,
+    "boardId": 1,
+    "name": "Priority",
+    "type": "select",
+    "options": [
+     {
+      "id": "h",
+      "name": "High",
+      "color": "red"
+     },
+     {
+      "id": "l",
+      "name": "Low",
+      "color": null
+     }
+    ],
+    "onCard": true,
+    "position": 100,
+    "revision": 1
+   },
+   {
+    "id": 22,
+    "boardId": 1,
+    "name": "Hours",
+    "type": "number",
+    "options": [],
+    "onCard": false,
+    "position": 200,
+    "revision": 1
+   },
+   {
+    "id": 23,
+    "boardId": 1,
+    "name": "Signed",
+    "type": "checkbox",
+    "options": [],
+    "onCard": true,
+    "position": 300,
+    "revision": 1
+   }
+  ],
+  "people": [
+   {
+    "userId": 5,
+    "displayName": "Mia Larsen",
+    "teamRole": "owner",
+    "boardRole": null,
+    "access": "manage"
+   },
+   {
+    "userId": 6,
+    "displayName": "Kai",
+    "teamRole": "member",
+    "boardRole": null,
+    "access": "write"
+   },
+   {
+    "userId": 7,
+    "displayName": "Mia",
+    "teamRole": "viewer",
+    "boardRole": null,
+    "access": "read"
+   }
+  ],
+  "buttons": [],
+  "cards": [
+   {
+    "id": 31,
+    "boardId": 1,
+    "listId": 1,
+    "number": 31,
+    "title": "Write the post",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": null,
+    "dueAt": "2026-12-12T16:00:00Z",
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [
+     11,
+     12
+    ],
+    "memberIds": [
+     5
+    ],
+    "fields": [
+     {
+      "fieldId": 21,
+      "value": "l"
+     },
+     {
+      "fieldId": 22,
+      "value": "10"
+     }
+    ],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3100,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 32,
+    "boardId": 1,
+    "listId": 1,
+    "number": 32,
+    "title": "Café menu #2",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": "2026-12-14T08:00:00Z",
+    "dueAt": "2026-12-17T16:00:00Z",
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [
+     5,
+     6
+    ],
+    "fields": [
+     {
+      "fieldId": 21,
+      "value": "h"
+     },
+     {
+      "fieldId": 22,
+      "value": "9"
+     }
+    ],
+    "checklistItems": 4,
+    "checklistDone": 1,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3200,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 33,
+    "boardId": 1,
+    "listId": 2,
+    "number": 33,
+    "title": "Card 10",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": null,
+    "dueAt": "2026-12-14T11:00:00Z",
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [
+     12
+    ],
+    "memberIds": [],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3300,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-11T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 34,
+    "boardId": 1,
+    "listId": 2,
+    "number": 34,
+    "title": "card 9",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": "2026-12-20T08:00:00Z",
+    "dueAt": null,
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3400,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 35,
+    "boardId": 1,
+    "listId": 3,
+    "number": 35,
+    "title": "Ship it",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": null,
+    "dueAt": "2026-12-01T09:00:00Z",
+    "completedAt": "2026-12-09T10:00:00Z",
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [
+     6
+    ],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3500,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 36,
+    "boardId": 1,
+    "listId": 3,
+    "number": 36,
+    "title": "Template",
+    "hasDescription": false,
+    "isTemplate": true,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": null,
+    "dueAt": null,
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3600,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 37,
+    "boardId": 1,
+    "listId": 2,
+    "number": 37,
+    "title": "Spring",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": "2027-03-27T22:00:00Z",
+    "dueAt": "2027-03-29T07:30:00Z",
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 3700,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   },
+   {
+    "id": 38,
+    "boardId": 1,
+    "listId": 1,
+    "number": 38,
+    "title": "Nothing yet",
+    "hasDescription": false,
+    "isTemplate": false,
+    "coverColor": null,
+    "coverFileId": null,
+    "location": null,
+    "startAt": null,
+    "dueAt": null,
+    "completedAt": null,
+    "repeats": false,
+    "labelIds": [],
+    "memberIds": [],
+    "fields": [],
+    "checklistItems": 0,
+    "checklistDone": 0,
+    "comments": 0,
+    "attachments": 0,
+    "votes": 0,
+    "position": 10,
+    "createdAt": "2026-12-01T09:00:00Z",
+    "updatedAt": "2026-12-01T09:00:00Z",
+    "archivedAt": null,
+    "revision": 1
+   }
+  ]
+ },
+ "dates": {
+  "each": [
+   {
+    "iso": "2026-12-13T22:59:00Z",
+    "days": 0,
+    "text": "Today 23:59",
+    "state": "soon",
+    "fields": {
+     "date": "2026-12-13",
+     "time": "23:59"
+    }
+   },
+   {
+    "iso": "2026-12-13T23:30:00Z",
+    "days": 1,
+    "text": "Tomorrow 00:30",
+    "state": "soon",
+    "fields": {
+     "date": "2026-12-14",
+     "time": "00:30"
+    }
+   },
+   {
+    "iso": "2026-12-12T22:00:00Z",
+    "days": -1,
+    "text": "Yesterday 23:00",
+    "state": "overdue",
+    "fields": {
+     "date": "2026-12-12",
+     "time": "23:00"
+    }
+   },
+   {
+    "iso": "2026-12-13T13:29:59Z",
+    "days": 0,
+    "text": "Today 14:29",
+    "state": "overdue",
+    "fields": {
+     "date": "2026-12-13",
+     "time": "14:29"
+    }
+   },
+   {
+    "iso": "2026-12-18T09:00:00Z",
+    "days": 5,
+    "text": "Friday 10:00",
+    "state": "later",
+    "fields": {
+     "date": "2026-12-18",
+     "time": "10:00"
+    }
+   },
+   {
+    "iso": "2026-12-19T23:30:00Z",
+    "days": 7,
+    "text": "Dec 20 00:30",
+    "state": "later",
+    "fields": {
+     "date": "2026-12-20",
+     "time": "00:30"
+    }
+   },
+   {
+    "iso": "2026-12-24T17:00:00Z",
+    "days": 11,
+    "text": "Dec 24 18:00",
+    "state": "later",
+    "fields": {
+     "date": "2026-12-24",
+     "time": "18:00"
+    }
+   },
+   {
+    "iso": "2027-01-02T08:05:00Z",
+    "days": 20,
+    "text": "Jan 2, 2027 09:05",
+    "state": "later",
+    "fields": {
+     "date": "2027-01-02",
+     "time": "09:05"
+    }
+   },
+   {
+    "iso": "2026-03-29T01:30:00Z",
+    "days": -259,
+    "text": "Mar 29 03:30",
+    "state": "overdue",
+    "fields": {
+     "date": "2026-03-29",
+     "time": "03:30"
+    }
+   },
+   {
+    "iso": "2025-07-01T10:00:00Z",
+    "days": -530,
+    "text": "Jul 1, 2025 12:00",
+    "state": "overdue",
+    "fields": {
+     "date": "2025-07-01",
+     "time": "12:00"
+    }
+   }
+  ],
+  "spans": [
+   {
+    "id": 31,
+    "text": "Yesterday"
+   },
+   {
+    "id": 32,
+    "text": "Tomorrow to Thursday"
+   },
+   {
+    "id": 33,
+    "text": "Tomorrow"
+   },
+   {
+    "id": 34,
+    "text": "Starts Dec 20"
+   },
+   {
+    "id": 35,
+    "text": "Dec 1"
+   },
+   {
+    "id": 36,
+    "text": null
+   },
+   {
+    "id": 37,
+    "text": "Mar 27, 2027 to Mar 29, 2027"
+   },
+   {
+    "id": 38,
+    "text": null
+   }
+  ],
+  "fromFields": [
+   {
+    "date": "2026-12-24",
+    "time": "17:00",
+    "iso": "2026-12-24T16:00:00.000Z"
+   },
+   {
+    "date": "2027-03-28",
+    "time": "02:30",
+    "iso": "2027-03-28T01:30:00.000Z"
+   },
+   {
+    "date": "2026-07-01",
+    "time": "",
+    "iso": "2026-06-30T22:00:00.000Z"
+   },
+   {
+    "date": "nonsense",
+    "time": "10:00",
+    "iso": null
+   }
+  ],
+  "timeOfDay": [
+   {
+    "minutes": 0,
+    "text": "00:00"
+   },
+   {
+    "minutes": 65,
+    "text": "01:05"
+   },
+   {
+    "minutes": 540,
+    "text": "09:00"
+   },
+   {
+    "minutes": 1439,
+    "text": "23:59"
+   }
+  ]
+ },
+ "order": {
+  "rows": [
+   {
+    "id": 1,
+    "position": 100
+   },
+   {
+    "id": 3,
+    "position": 300
+   },
+   {
+    "id": 2,
+    "position": 100
+   }
+  ],
+  "inOrder": [
+   1,
+   2,
+   3
+  ],
+  "positionAt": [
+   {
+    "place": {},
+    "position": 65836
+   },
+   {
+    "place": {
+     "place": "top"
+    },
+    "position": 50
+   },
+   {
+    "place": {
+     "afterId": 1
+    },
+    "position": 100
+   },
+   {
+    "place": {
+     "afterId": 2
+    },
+    "position": 200
+   },
+   {
+    "place": {
+     "afterId": 9
+    },
+    "position": 65836
+   },
+   {
+    "place": {
+     "afterId": 1
+    },
+    "movingId": 2,
+    "position": 200
+   },
+   {
+    "place": {
+     "place": "top"
+    },
+    "movingId": 1,
+    "position": 50
+   }
+  ],
+  "empty": 65536,
+  "placeAt": [
+   {
+    "index": 0,
+    "place": {
+     "place": "top"
+    }
+   },
+   {
+    "index": 1,
+    "place": {
+     "afterId": 1
+    }
+   },
+   {
+    "index": 2,
+    "place": {
+     "afterId": 2
+    }
+   },
+   {
+    "index": 3,
+    "place": {
+     "afterId": 3
+    }
+   }
+  ],
+  "placeBeside": [
+   {
+    "movingId": 1,
+    "targetId": 2,
+    "edge": "after",
+    "place": {
+     "afterId": 2
+    }
+   },
+   {
+    "movingId": 1,
+    "targetId": 2,
+    "edge": "before",
+    "place": null
+   },
+   {
+    "movingId": 3,
+    "targetId": 1,
+    "edge": "before",
+    "place": {
+     "place": "top"
+    }
+   },
+   {
+    "movingId": 2,
+    "targetId": 2,
+    "edge": "after",
+    "place": null
+   }
+  ]
+ },
+ "filters": [
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 0,
+   "ids": [
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "filter": {
+    "text": "cafe",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    32
+   ]
+  },
+  {
+   "filter": {
+    "text": "#33",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    33
+   ]
+  },
+  {
+   "filter": {
+    "text": "the POST",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    31
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [
+     11
+    ],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    31
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [
+     11,
+     12
+    ],
+    "memberIds": [],
+    "due": null,
+    "done": null
+   },
+   "count": 2,
+   "ids": [
+    31,
+    33
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [
+     0
+    ],
+    "due": null,
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    33,
+    34,
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [
+     0,
+     6
+    ],
+    "due": null,
+    "done": null
+   },
+   "count": 2,
+   "ids": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": "overdue",
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    31
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": "day",
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    33
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": "week",
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    32,
+    33
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": "month",
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    32,
+    33
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": "none",
+    "done": null
+   },
+   "count": 1,
+   "ids": [
+    34,
+    36,
+    38
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": "open"
+   },
+   "count": 1,
+   "ids": [
+    31,
+    32,
+    33,
+    34,
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [],
+    "due": null,
+    "done": "done"
+   },
+   "count": 1,
+   "ids": [
+    35
+   ]
+  },
+  {
+   "filter": {
+    "text": "",
+    "labelIds": [],
+    "memberIds": [
+     5
+    ],
+    "due": "week",
+    "done": "open"
+   },
+   "count": 3,
+   "ids": [
+    32
+   ]
+  }
+ ],
+ "search": {
+  "add": [
+   {
+    "query": "post",
+    "operator": "@me",
+    "result": "post @me "
+   },
+   {
+    "query": "post is:open",
+    "operator": "is:done",
+    "result": "post is:done "
+   },
+   {
+    "query": "due:week \"to do\"",
+    "operator": "due:none",
+    "result": "\"to do\" due:none "
+   },
+   {
+    "query": "post",
+    "operator": "label:",
+    "result": "post label:"
+   },
+   {
+    "query": "@me",
+    "operator": "@me",
+    "result": "@me"
+   }
+  ],
+  "remove": [
+   {
+    "query": "post is:open now",
+    "operator": "is:open",
+    "result": "post now"
+   },
+   {
+    "query": "a \"b c\" d",
+    "operator": "\"b c\"",
+    "result": "a d"
+   }
+  ],
+  "words": [
+   {
+    "query": "post is:open \"the plan\"",
+    "words": [
+     "post",
+     "the plan"
+    ]
+   },
+   {
+    "query": "-old #12 @me new",
+    "words": [
+     "new"
+    ]
+   },
+   {
+    "query": "label:x list:\"to do\" board:a",
+    "words": []
+   }
+  ]
+ },
+ "work": {
+  "assigned": {
+   "cards": [
+    {
+     "card": {
+      "id": 31,
+      "boardId": 1,
+      "listId": 1,
+      "number": 31,
+      "title": "Write the post",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": null,
+      "dueAt": "2026-12-12T16:00:00Z",
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [
+       11,
+       12
+      ],
+      "memberIds": [
+       5
+      ],
+      "fields": [
+       {
+        "fieldId": 21,
+        "value": "l"
+       },
+       {
+        "fieldId": 22,
+        "value": "10"
+       }
+      ],
+      "checklistItems": 0,
+      "checklistDone": 0,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 3100,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    },
+    {
+     "card": {
+      "id": 32,
+      "boardId": 1,
+      "listId": 1,
+      "number": 32,
+      "title": "Café menu #2",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": "2026-12-14T08:00:00Z",
+      "dueAt": "2026-12-17T16:00:00Z",
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [],
+      "memberIds": [
+       5,
+       6
+      ],
+      "fields": [
+       {
+        "fieldId": 21,
+        "value": "h"
+       },
+       {
+        "fieldId": 22,
+        "value": "9"
+       }
+      ],
+      "checklistItems": 4,
+      "checklistDone": 1,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 3200,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    },
+    {
+     "card": {
+      "id": 33,
+      "boardId": 1,
+      "listId": 2,
+      "number": 33,
+      "title": "Card 10",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": null,
+      "dueAt": "2026-12-14T11:00:00Z",
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [
+       12
+      ],
+      "memberIds": [],
+      "fields": [],
+      "checklistItems": 0,
+      "checklistDone": 0,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 3300,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-11T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    },
+    {
+     "card": {
+      "id": 34,
+      "boardId": 1,
+      "listId": 2,
+      "number": 34,
+      "title": "card 9",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": "2026-12-20T08:00:00Z",
+      "dueAt": null,
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [],
+      "memberIds": [],
+      "fields": [],
+      "checklistItems": 0,
+      "checklistDone": 0,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 3400,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    },
+    {
+     "card": {
+      "id": 37,
+      "boardId": 1,
+      "listId": 2,
+      "number": 37,
+      "title": "Spring",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": "2027-03-27T22:00:00Z",
+      "dueAt": "2027-03-29T07:30:00Z",
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [],
+      "memberIds": [],
+      "fields": [],
+      "checklistItems": 0,
+      "checklistDone": 0,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 3700,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    },
+    {
+     "card": {
+      "id": 38,
+      "boardId": 1,
+      "listId": 1,
+      "number": 38,
+      "title": "Nothing yet",
+      "hasDescription": false,
+      "isTemplate": false,
+      "coverColor": null,
+      "coverFileId": null,
+      "location": null,
+      "startAt": null,
+      "dueAt": null,
+      "completedAt": null,
+      "repeats": false,
+      "labelIds": [],
+      "memberIds": [],
+      "fields": [],
+      "checklistItems": 0,
+      "checklistDone": 0,
+      "comments": 0,
+      "attachments": 0,
+      "votes": 0,
+      "position": 10,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z",
+      "archivedAt": null,
+      "revision": 1
+     },
+     "boardName": "Launch",
+     "background": "slate",
+     "listName": "To do",
+     "teamId": 7,
+     "teamName": "Studio"
+    }
+   ],
+   "items": [
+    {
+     "id": 1,
+     "text": "Item 1",
+     "dueAt": null,
+     "cardId": 31,
+     "cardTitle": "Write the post",
+     "cardNumber": 31,
+     "boardId": 1,
+     "boardName": "Launch",
+     "background": "slate"
+    },
+    {
+     "id": 2,
+     "text": "Item 2",
+     "dueAt": "2026-12-13T20:00:00Z",
+     "cardId": 31,
+     "cardTitle": "Write the post",
+     "cardNumber": 31,
+     "boardId": 1,
+     "boardName": "Launch",
+     "background": "slate"
+    },
+    {
+     "id": 3,
+     "text": "Item 3",
+     "dueAt": "2026-12-13T09:00:00Z",
+     "cardId": 31,
+     "cardTitle": "Write the post",
+     "cardNumber": 31,
+     "boardId": 1,
+     "boardName": "Launch",
+     "background": "slate"
+    }
+   ]
+  },
+  "groups": [
+   {
+    "key": "overdue",
+    "label": "Overdue",
+    "entries": [
+     "card 31",
+     "item 3"
+    ]
+   },
+   {
+    "key": "today",
+    "label": "Today",
+    "entries": [
+     "item 2"
+    ]
+   },
+   {
+    "key": "week",
+    "label": "In the next 7 days",
+    "entries": [
+     "card 33",
+     "card 32"
+    ]
+   },
+   {
+    "key": "later",
+    "label": "Later",
+    "entries": [
+     "card 37"
+    ]
+   },
+   {
+    "key": "none",
+    "label": "No due date",
+    "entries": [
+     "card 34",
+     "card 38",
+     "item 1"
+    ]
+   }
+  ]
+ },
+ "calendar": {
+  "week": {
+   "day": 20800,
+   "monday": [
+    20794,
+    20795,
+    20796,
+    20797,
+    20798,
+    20799,
+    20800
+   ],
+   "sunday": [
+    20800,
+    20801,
+    20802,
+    20803,
+    20804,
+    20805,
+    20806
+   ]
+  },
+  "months": [
+   {
+    "year": 2026,
+    "month": 12,
+    "first": 1,
+    "weeks": [
+     [
+      20787,
+      20788,
+      20789,
+      20790,
+      20791,
+      20792,
+      20793
+     ],
+     [
+      20794,
+      20795,
+      20796,
+      20797,
+      20798,
+      20799,
+      20800
+     ],
+     [
+      20801,
+      20802,
+      20803,
+      20804,
+      20805,
+      20806,
+      20807
+     ],
+     [
+      20808,
+      20809,
+      20810,
+      20811,
+      20812,
+      20813,
+      20814
+     ],
+     [
+      20815,
+      20816,
+      20817,
+      20818,
+      20819,
+      20820,
+      20821
+     ]
+    ]
+   },
+   {
+    "year": 2027,
+    "month": 2,
+    "first": 1,
+    "weeks": [
+     [
+      20850,
+      20851,
+      20852,
+      20853,
+      20854,
+      20855,
+      20856
+     ],
+     [
+      20857,
+      20858,
+      20859,
+      20860,
+      20861,
+      20862,
+      20863
+     ],
+     [
+      20864,
+      20865,
+      20866,
+      20867,
+      20868,
+      20869,
+      20870
+     ],
+     [
+      20871,
+      20872,
+      20873,
+      20874,
+      20875,
+      20876,
+      20877
+     ]
+    ]
+   },
+   {
+    "year": 2026,
+    "month": 2,
+    "first": 0,
+    "weeks": [
+     [
+      20485,
+      20486,
+      20487,
+      20488,
+      20489,
+      20490,
+      20491
+     ],
+     [
+      20492,
+      20493,
+      20494,
+      20495,
+      20496,
+      20497,
+      20498
+     ],
+     [
+      20499,
+      20500,
+      20501,
+      20502,
+      20503,
+      20504,
+      20505
+     ],
+     [
+      20506,
+      20507,
+      20508,
+      20509,
+      20510,
+      20511,
+      20512
+     ]
+    ]
+   }
+  ],
+  "texts": {
+   "day": 20800,
+   "month": "December 2026",
+   "long": "Sunday, December 13, 2026",
+   "short": "Dec 13"
+  },
+  "spans": [
+   {
+    "id": 31,
+    "span": {
+     "from": 20799,
+     "to": 20799
+    }
+   },
+   {
+    "id": 32,
+    "span": {
+     "from": 20801,
+     "to": 20804
+    }
+   },
+   {
+    "id": 33,
+    "span": {
+     "from": 20801,
+     "to": 20801
+    }
+   },
+   {
+    "id": 34,
+    "span": {
+     "from": 20807,
+     "to": 20807
+    }
+   },
+   {
+    "id": 35,
+    "span": {
+     "from": 20788,
+     "to": 20788
+    }
+   },
+   {
+    "id": 36,
+    "span": null
+   },
+   {
+    "id": 37,
+    "span": {
+     "from": 20904,
+     "to": 20906
+    }
+   },
+   {
+    "id": 38,
+    "span": null
+   }
+  ],
+  "moved": [
+   {
+    "id": 31,
+    "days": -1,
+    "change": {
+     "dueAt": "2026-12-11T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 31,
+    "days": 0,
+    "change": null
+   },
+   {
+    "id": 31,
+    "days": 2,
+    "change": {
+     "dueAt": "2026-12-14T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "days": -1,
+    "change": {
+     "startAt": "2026-12-13T08:00:00.000Z",
+     "dueAt": "2026-12-16T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "days": 0,
+    "change": null
+   },
+   {
+    "id": 32,
+    "days": 2,
+    "change": {
+     "startAt": "2026-12-16T08:00:00.000Z",
+     "dueAt": "2026-12-19T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 34,
+    "days": -1,
+    "change": {
+     "startAt": "2026-12-19T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 34,
+    "days": 0,
+    "change": null
+   },
+   {
+    "id": 34,
+    "days": 2,
+    "change": {
+     "startAt": "2026-12-22T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 37,
+    "days": -1,
+    "change": {
+     "startAt": "2027-03-26T22:00:00.000Z",
+     "dueAt": "2027-03-28T07:30:00.000Z"
+    }
+   },
+   {
+    "id": 37,
+    "days": 0,
+    "change": null
+   },
+   {
+    "id": 37,
+    "days": 2,
+    "change": {
+     "startAt": "2027-03-29T21:00:00.000Z",
+     "dueAt": "2027-03-31T07:30:00.000Z"
+    }
+   },
+   {
+    "id": 38,
+    "days": -1,
+    "change": null
+   },
+   {
+    "id": 38,
+    "days": 0,
+    "change": null
+   },
+   {
+    "id": 38,
+    "days": 2,
+    "change": null
+   }
+  ],
+  "put": [
+   {
+    "id": 31,
+    "day": 20800,
+    "change": {
+     "dueAt": "2026-12-13T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "day": 20800,
+    "change": {
+     "startAt": "2026-12-13T08:00:00.000Z",
+     "dueAt": "2026-12-16T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 34,
+    "day": 20800,
+    "change": {
+     "startAt": "2026-12-13T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 37,
+    "day": 20800,
+    "change": {
+     "startAt": "2026-12-13T22:00:00.000Z",
+     "dueAt": "2026-12-15T08:30:00.000Z"
+    }
+   },
+   {
+    "id": 38,
+    "day": 20800,
+    "change": {
+     "dueAt": "2026-12-13T16:00:00.000Z"
+    }
+   }
+  ],
+  "resized": [
+   {
+    "id": 31,
+    "end": "start",
+    "day": 20799,
+    "change": null
+   },
+   {
+    "id": 31,
+    "end": "start",
+    "day": 20804,
+    "change": null
+   },
+   {
+    "id": 31,
+    "end": "end",
+    "day": 20799,
+    "change": null
+   },
+   {
+    "id": 31,
+    "end": "end",
+    "day": 20804,
+    "change": {
+     "dueAt": "2026-12-17T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "end": "start",
+    "day": 20799,
+    "change": {
+     "startAt": "2026-12-12T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "end": "start",
+    "day": 20804,
+    "change": {
+     "startAt": "2026-12-17T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "end": "end",
+    "day": 20799,
+    "change": {
+     "dueAt": "2026-12-14T16:00:00.000Z"
+    }
+   },
+   {
+    "id": 32,
+    "end": "end",
+    "day": 20804,
+    "change": null
+   },
+   {
+    "id": 34,
+    "end": "start",
+    "day": 20799,
+    "change": {
+     "startAt": "2026-12-12T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 34,
+    "end": "start",
+    "day": 20804,
+    "change": {
+     "startAt": "2026-12-17T08:00:00.000Z"
+    }
+   },
+   {
+    "id": 34,
+    "end": "end",
+    "day": 20799,
+    "change": null
+   },
+   {
+    "id": 34,
+    "end": "end",
+    "day": 20804,
+    "change": null
+   },
+   {
+    "id": 37,
+    "end": "start",
+    "day": 20799,
+    "change": {
+     "startAt": "2026-12-12T22:00:00.000Z"
+    }
+   },
+   {
+    "id": 37,
+    "end": "start",
+    "day": 20804,
+    "change": {
+     "startAt": "2026-12-17T22:00:00.000Z"
+    }
+   },
+   {
+    "id": 37,
+    "end": "end",
+    "day": 20799,
+    "change": {
+     "dueAt": "2027-03-27T22:00:00Z"
+    }
+   },
+   {
+    "id": 37,
+    "end": "end",
+    "day": 20804,
+    "change": {
+     "dueAt": "2027-03-27T22:00:00Z"
+    }
+   },
+   {
+    "id": 38,
+    "end": "start",
+    "day": 20799,
+    "change": null
+   },
+   {
+    "id": 38,
+    "end": "start",
+    "day": 20804,
+    "change": null
+   },
+   {
+    "id": 38,
+    "end": "end",
+    "day": 20799,
+    "change": null
+   },
+   {
+    "id": 38,
+    "end": "end",
+    "day": 20804,
+    "change": null
+   }
+  ],
+  "bars": [
+   {
+    "week": 20787,
+    "bars": [
+     {
+      "id": 35,
+      "row": 0,
+      "from": 1,
+      "to": 1,
+      "starts": true,
+      "ends": true
+     }
+    ],
+    "fit": [
+     {
+      "id": 35,
+      "row": 0,
+      "from": 1,
+      "to": 1,
+      "starts": true,
+      "ends": true
+     }
+    ]
+   },
+   {
+    "week": 20794,
+    "bars": [
+     {
+      "id": 31,
+      "row": 0,
+      "from": 5,
+      "to": 5,
+      "starts": true,
+      "ends": true
+     }
+    ],
+    "fit": [
+     {
+      "id": 31,
+      "row": 0,
+      "from": 5,
+      "to": 5,
+      "starts": true,
+      "ends": true
+     }
+    ]
+   },
+   {
+    "week": 20801,
+    "bars": [
+     {
+      "id": 32,
+      "row": 0,
+      "from": 0,
+      "to": 3,
+      "starts": true,
+      "ends": true
+     },
+     {
+      "id": 33,
+      "row": 1,
+      "from": 0,
+      "to": 0,
+      "starts": true,
+      "ends": true
+     },
+     {
+      "id": 34,
+      "row": 0,
+      "from": 6,
+      "to": 6,
+      "starts": true,
+      "ends": true
+     }
+    ],
+    "fit": [
+     {
+      "id": 32,
+      "row": 0,
+      "from": 0,
+      "to": 3,
+      "starts": true,
+      "ends": true
+     },
+     {
+      "id": 33,
+      "row": 1,
+      "from": 0,
+      "to": 0,
+      "starts": true,
+      "ends": true
+     },
+     {
+      "id": 34,
+      "row": 0,
+      "from": 6,
+      "to": 6,
+      "starts": true,
+      "ends": true
+     }
+    ]
+   },
+   {
+    "week": 20808,
+    "bars": [],
+    "fit": []
+   },
+   {
+    "week": 20815,
+    "bars": [],
+    "fit": []
+   }
+  ]
+ },
+ "timeline": {
+  "range": {
+   "from": 20774,
+   "to": 20948
+  },
+  "lanes": [
+   {
+    "by": "list",
+    "lanes": [
+     {
+      "id": 1,
+      "name": "To do",
+      "color": null,
+      "bars": [
+       {
+        "id": 31,
+        "from": 20799,
+        "to": 20799,
+        "row": 0
+       },
+       {
+        "id": 32,
+        "from": 20801,
+        "to": 20804,
+        "row": 1
+       }
+      ],
+      "rows": 2
+     },
+     {
+      "id": 2,
+      "name": "Doing",
+      "color": "purple",
+      "bars": [
+       {
+        "id": 33,
+        "from": 20801,
+        "to": 20801,
+        "row": 0
+       },
+       {
+        "id": 34,
+        "from": 20807,
+        "to": 20807,
+        "row": 0
+       },
+       {
+        "id": 37,
+        "from": 20904,
+        "to": 20906,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     },
+     {
+      "id": 3,
+      "name": "Done",
+      "color": null,
+      "bars": [
+       {
+        "id": 35,
+        "from": 20788,
+        "to": 20788,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     }
+    ]
+   },
+   {
+    "by": "person",
+    "lanes": [
+     {
+      "id": 5,
+      "name": "Mia Larsen",
+      "color": null,
+      "bars": [
+       {
+        "id": 31,
+        "from": 20799,
+        "to": 20799,
+        "row": 0
+       },
+       {
+        "id": 32,
+        "from": 20801,
+        "to": 20804,
+        "row": 1
+       }
+      ],
+      "rows": 2
+     },
+     {
+      "id": 6,
+      "name": "Kai",
+      "color": null,
+      "bars": [
+       {
+        "id": 35,
+        "from": 20788,
+        "to": 20788,
+        "row": 0
+       },
+       {
+        "id": 32,
+        "from": 20801,
+        "to": 20804,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     },
+     {
+      "id": 0,
+      "name": "Nobody",
+      "color": null,
+      "bars": [
+       {
+        "id": 33,
+        "from": 20801,
+        "to": 20801,
+        "row": 0
+       },
+       {
+        "id": 34,
+        "from": 20807,
+        "to": 20807,
+        "row": 0
+       },
+       {
+        "id": 37,
+        "from": 20904,
+        "to": 20906,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     }
+    ]
+   },
+   {
+    "by": "label",
+    "lanes": [
+     {
+      "id": 12,
+      "name": "Red",
+      "color": "red",
+      "bars": [
+       {
+        "id": 31,
+        "from": 20799,
+        "to": 20799,
+        "row": 0
+       },
+       {
+        "id": 33,
+        "from": 20801,
+        "to": 20801,
+        "row": 1
+       }
+      ],
+      "rows": 2
+     },
+     {
+      "id": 11,
+      "name": "Design",
+      "color": "purple",
+      "bars": [
+       {
+        "id": 31,
+        "from": 20799,
+        "to": 20799,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     },
+     {
+      "id": 0,
+      "name": "No label",
+      "color": null,
+      "bars": [
+       {
+        "id": 35,
+        "from": 20788,
+        "to": 20788,
+        "row": 0
+       },
+       {
+        "id": 32,
+        "from": 20801,
+        "to": 20804,
+        "row": 0
+       },
+       {
+        "id": 34,
+        "from": 20807,
+        "to": 20807,
+        "row": 0
+       },
+       {
+        "id": 37,
+        "from": 20904,
+        "to": 20906,
+        "row": 0
+       }
+      ],
+      "rows": 1
+     }
+    ]
+   }
+  ],
+  "ticks": [
+   {
+    "scale": "days",
+    "months": [
+     {
+      "day": 20790,
+      "days": 29,
+      "label": "December 2026"
+     },
+     {
+      "day": 20819,
+      "days": 12,
+      "label": "January 2027"
+     }
+    ],
+    "ticks": [
+     {
+      "day": 20790,
+      "label": "3"
+     },
+     {
+      "day": 20791,
+      "label": "4"
+     },
+     {
+      "day": 20792,
+      "label": "5"
+     },
+     {
+      "day": 20793,
+      "label": "6"
+     },
+     {
+      "day": 20794,
+      "label": "7"
+     },
+     {
+      "day": 20795,
+      "label": "8"
+     },
+     {
+      "day": 20796,
+      "label": "9"
+     },
+     {
+      "day": 20797,
+      "label": "10"
+     },
+     {
+      "day": 20798,
+      "label": "11"
+     },
+     {
+      "day": 20799,
+      "label": "12"
+     },
+     {
+      "day": 20800,
+      "label": "13"
+     },
+     {
+      "day": 20801,
+      "label": "14"
+     },
+     {
+      "day": 20802,
+      "label": "15"
+     },
+     {
+      "day": 20803,
+      "label": "16"
+     },
+     {
+      "day": 20804,
+      "label": "17"
+     },
+     {
+      "day": 20805,
+      "label": "18"
+     },
+     {
+      "day": 20806,
+      "label": "19"
+     },
+     {
+      "day": 20807,
+      "label": "20"
+     },
+     {
+      "day": 20808,
+      "label": "21"
+     },
+     {
+      "day": 20809,
+      "label": "22"
+     },
+     {
+      "day": 20810,
+      "label": "23"
+     },
+     {
+      "day": 20811,
+      "label": "24"
+     },
+     {
+      "day": 20812,
+      "label": "25"
+     },
+     {
+      "day": 20813,
+      "label": "26"
+     },
+     {
+      "day": 20814,
+      "label": "27"
+     },
+     {
+      "day": 20815,
+      "label": "28"
+     },
+     {
+      "day": 20816,
+      "label": "29"
+     },
+     {
+      "day": 20817,
+      "label": "30"
+     },
+     {
+      "day": 20818,
+      "label": "31"
+     },
+     {
+      "day": 20819,
+      "label": "1"
+     },
+     {
+      "day": 20820,
+      "label": "2"
+     },
+     {
+      "day": 20821,
+      "label": "3"
+     },
+     {
+      "day": 20822,
+      "label": "4"
+     },
+     {
+      "day": 20823,
+      "label": "5"
+     },
+     {
+      "day": 20824,
+      "label": "6"
+     },
+     {
+      "day": 20825,
+      "label": "7"
+     },
+     {
+      "day": 20826,
+      "label": "8"
+     },
+     {
+      "day": 20827,
+      "label": "9"
+     },
+     {
+      "day": 20828,
+      "label": "10"
+     },
+     {
+      "day": 20829,
+      "label": "11"
+     },
+     {
+      "day": 20830,
+      "label": "12"
+     }
+    ]
+   },
+   {
+    "scale": "weeks",
+    "months": [
+     {
+      "day": 20790,
+      "days": 29,
+      "label": "December 2026"
+     },
+     {
+      "day": 20819,
+      "days": 12,
+      "label": "January 2027"
+     }
+    ],
+    "ticks": [
+     {
+      "day": 20794,
+      "label": "Dec 7"
+     },
+     {
+      "day": 20801,
+      "label": "Dec 14"
+     },
+     {
+      "day": 20808,
+      "label": "Dec 21"
+     },
+     {
+      "day": 20815,
+      "label": "Dec 28"
+     },
+     {
+      "day": 20822,
+      "label": "Jan 4"
+     },
+     {
+      "day": 20829,
+      "label": "Jan 11"
+     }
+    ]
+   },
+   {
+    "scale": "months",
+    "months": [
+     {
+      "day": 20790,
+      "days": 29,
+      "label": "December 2026"
+     },
+     {
+      "day": 20819,
+      "days": 12,
+      "label": "January 2027"
+     }
+    ],
+    "ticks": []
+   }
+  ]
+ },
+ "stats": {
+  "total": 7,
+  "open": 6,
+  "done": 1,
+  "overdue": 1,
+  "thisWeek": 2,
+  "noDate": 2,
+  "lists": [
+   {
+    "id": 1,
+    "name": "To do",
+    "color": null,
+    "open": 3,
+    "done": 0,
+    "overdue": 1
+   },
+   {
+    "id": 2,
+    "name": "Doing",
+    "color": "purple",
+    "open": 3,
+    "done": 0,
+    "overdue": 0
+   },
+   {
+    "id": 3,
+    "name": "Done",
+    "color": null,
+    "open": 0,
+    "done": 1,
+    "overdue": 0
+   }
+  ],
+  "people": [
+   {
+    "id": 5,
+    "name": "Mia Larsen",
+    "color": null,
+    "open": 2,
+    "done": 0,
+    "overdue": 1
+   },
+   {
+    "id": 6,
+    "name": "Kai",
+    "color": null,
+    "open": 1,
+    "done": 1,
+    "overdue": 0
+   },
+   {
+    "id": 0,
+    "name": "Nobody",
+    "color": null,
+    "open": 4,
+    "done": 0,
+    "overdue": 0
+   }
+  ],
+  "labels": [
+   {
+    "id": 12,
+    "name": "Red",
+    "color": "red",
+    "open": 2,
+    "done": 0,
+    "overdue": 1
+   },
+   {
+    "id": 11,
+    "name": "Design",
+    "color": "purple",
+    "open": 1,
+    "done": 0,
+    "overdue": 1
+   },
+   {
+    "id": 0,
+    "name": "No label",
+    "color": null,
+    "open": 4,
+    "done": 1,
+    "overdue": 0
+   }
+  ],
+  "weeks": [
+   {
+    "from": 20745,
+    "done": 0
+   },
+   {
+    "from": 20752,
+    "done": 0
+   },
+   {
+    "from": 20759,
+    "done": 0
+   },
+   {
+    "from": 20766,
+    "done": 0
+   },
+   {
+    "from": 20773,
+    "done": 0
+   },
+   {
+    "from": 20780,
+    "done": 0
+   },
+   {
+    "from": 20787,
+    "done": 0
+   },
+   {
+    "from": 20794,
+    "done": 1
+   }
+  ]
+ },
+ "table": [
+  {
+   "by": "board",
+   "down": false,
+   "ids": [
+    38,
+    31,
+    32,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "board",
+   "down": true,
+   "ids": [
+    38,
+    31,
+    32,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "number",
+   "down": false,
+   "ids": [
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38
+   ]
+  },
+  {
+   "by": "number",
+   "down": true,
+   "ids": [
+    38,
+    37,
+    36,
+    35,
+    34,
+    33,
+    32,
+    31
+   ]
+  },
+  {
+   "by": "title",
+   "down": false,
+   "ids": [
+    32,
+    34,
+    33,
+    38,
+    35,
+    37,
+    36,
+    31
+   ]
+  },
+  {
+   "by": "title",
+   "down": true,
+   "ids": [
+    31,
+    36,
+    37,
+    35,
+    38,
+    33,
+    34,
+    32
+   ]
+  },
+  {
+   "by": "list",
+   "down": false,
+   "ids": [
+    38,
+    31,
+    32,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "list",
+   "down": true,
+   "ids": [
+    35,
+    36,
+    33,
+    34,
+    37,
+    38,
+    31,
+    32
+   ]
+  },
+  {
+   "by": "labels",
+   "down": false,
+   "ids": [
+    31,
+    33,
+    38,
+    32,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "labels",
+   "down": true,
+   "ids": [
+    33,
+    31,
+    38,
+    32,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "people",
+   "down": false,
+   "ids": [
+    35,
+    32,
+    31,
+    38,
+    33,
+    34,
+    37,
+    36
+   ]
+  },
+  {
+   "by": "people",
+   "down": true,
+   "ids": [
+    31,
+    32,
+    35,
+    38,
+    33,
+    34,
+    37,
+    36
+   ]
+  },
+  {
+   "by": "start",
+   "down": false,
+   "ids": [
+    32,
+    34,
+    37,
+    38,
+    31,
+    33,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "start",
+   "down": true,
+   "ids": [
+    37,
+    34,
+    32,
+    38,
+    31,
+    33,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "due",
+   "down": false,
+   "ids": [
+    35,
+    31,
+    33,
+    32,
+    37,
+    38,
+    34,
+    36
+   ]
+  },
+  {
+   "by": "due",
+   "down": true,
+   "ids": [
+    37,
+    32,
+    33,
+    31,
+    35,
+    38,
+    34,
+    36
+   ]
+  },
+  {
+   "by": "progress",
+   "down": false,
+   "ids": [
+    32,
+    35,
+    38,
+    31,
+    33,
+    34,
+    37,
+    36
+   ]
+  },
+  {
+   "by": "progress",
+   "down": true,
+   "ids": [
+    35,
+    32,
+    38,
+    31,
+    33,
+    34,
+    37,
+    36
+   ]
+  },
+  {
+   "by": "updated",
+   "down": false,
+   "ids": [
+    38,
+    31,
+    32,
+    34,
+    37,
+    35,
+    36,
+    33
+   ]
+  },
+  {
+   "by": "updated",
+   "down": true,
+   "ids": [
+    33,
+    38,
+    31,
+    32,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "field:21",
+   "down": false,
+   "ids": [
+    32,
+    31,
+    38,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "field:21",
+   "down": true,
+   "ids": [
+    31,
+    32,
+    38,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "field:22",
+   "down": false,
+   "ids": [
+    32,
+    31,
+    38,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  },
+  {
+   "by": "field:22",
+   "down": true,
+   "ids": [
+    31,
+    32,
+    38,
+    33,
+    34,
+    37,
+    35,
+    36
+   ]
+  }
+ ],
+ "fields": [
+  {
+   "type": "select",
+   "options": [
+    {
+     "id": "h",
+     "name": "High",
+     "color": "red"
+    },
+    {
+     "id": "l",
+     "name": "Low",
+     "color": null
+    }
+   ],
+   "value": "h",
+   "text": "High"
+  },
+  {
+   "type": "select",
+   "options": [
+    {
+     "id": "h",
+     "name": "High",
+     "color": "red"
+    },
+    {
+     "id": "l",
+     "name": "Low",
+     "color": null
+    }
+   ],
+   "value": "gone",
+   "text": null
+  },
+  {
+   "type": "number",
+   "options": [],
+   "value": "10",
+   "text": "10"
+  },
+  {
+   "type": "checkbox",
+   "options": [],
+   "value": "true",
+   "text": "Yes"
+  },
+  {
+   "type": "checkbox",
+   "options": [],
+   "value": "false",
+   "text": null
+  },
+  {
+   "type": "date",
+   "options": [],
+   "value": "2026-12-24",
+   "text": "Dec 24, 2026"
+  },
+  {
+   "type": "date",
+   "options": [],
+   "value": "nonsense",
+   "text": null
+  }
+ ],
+ "activity": [
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "made this board",
+   "here": "made this board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "fields": [
+      "name"
+     ],
+     "name": "New"
+    }
+   },
+   "actor": "Mia",
+   "text": "renamed the board to \"New\"",
+   "here": "renamed the board to \"New\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "fields": [
+      "visibility"
+     ],
+     "visibility": "private"
+    }
+   },
+   "actor": "Mia",
+   "text": "made the board private",
+   "here": "made the board private"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "fields": [
+      "visibility"
+     ],
+     "visibility": "team"
+    }
+   },
+   "actor": "Mia",
+   "text": "opened the board to the team",
+   "here": "opened the board to the team"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "fields": [
+      "description",
+      "background"
+     ]
+    }
+   },
+   "actor": "Mia",
+   "text": "changed the board's description, background",
+   "here": "changed the board's description, background"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {}
+   },
+   "actor": "Mia",
+   "text": "changed the board's settings",
+   "here": "changed the board's settings"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-closed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "closed the board",
+   "here": "closed the board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-reopened",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "opened the board again",
+   "here": "opened the board again"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-claimed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "took over the board",
+   "here": "took over the board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-templated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "isTemplate": true
+    }
+   },
+   "actor": "Mia",
+   "text": "made the board a template",
+   "here": "made the board a template"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-templated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "isTemplate": false
+    }
+   },
+   "actor": "Mia",
+   "text": "made the template a board again",
+   "here": "made the template a board again"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-copied",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "made this board as a copy of another",
+   "here": "made this board as a copy of another"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-imported",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "made this board from a file",
+   "here": "made this board from a file"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-shared",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "turned on the share link",
+   "here": "turned on the share link"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "board-unshared",
+    "at": "2026-12-13T10:00:00Z",
+    "details": null
+   },
+   "actor": "Mia",
+   "text": "turned off the share link",
+   "here": "turned off the share link"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "member-set",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "name": "Kai",
+     "role": "admin"
+    }
+   },
+   "actor": "Mia",
+   "text": "made Kai an admin of the board",
+   "here": "made Kai an admin of the board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "member-set",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "name": "Kai",
+     "role": "viewer"
+    }
+   },
+   "actor": "Mia",
+   "text": "made Kai a viewer of the board",
+   "here": "made Kai a viewer of the board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "member-removed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "name": "Kai"
+    }
+   },
+   "actor": "Mia",
+   "text": "took Kai off the board",
+   "here": "took Kai off the board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the list \"To do\"",
+   "here": "added the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do",
+     "was": "Todo"
+    }
+   },
+   "actor": "Mia",
+   "text": "renamed the list \"Todo\" to \"To do\"",
+   "here": "renamed the list \"Todo\" to \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "changed the list \"To do\"",
+   "here": "changed the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do",
+     "toAnotherBoard": true
+    }
+   },
+   "actor": "Mia",
+   "text": "moved the list \"To do\" to another board",
+   "here": "moved the list \"To do\" to another board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do",
+     "fromBoard": "Old"
+    }
+   },
+   "actor": "Mia",
+   "text": "moved the list \"To do\" here from \"Old\"",
+   "here": "moved the list \"To do\" here from \"Old\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "moved the list \"To do\"",
+   "here": "moved the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-copied",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "from": "To do",
+     "cards": 1
+    }
+   },
+   "actor": "Mia",
+   "text": "copied the list \"To do\" with 1 card",
+   "here": "copied the list \"To do\" with 1 card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-copied",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "from": "To do",
+     "cards": 3
+    }
+   },
+   "actor": "Mia",
+   "text": "copied the list \"To do\" with 3 cards",
+   "here": "copied the list \"To do\" with 3 cards"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-sorted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "sorted the list \"To do\"",
+   "here": "sorted the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "archived the list \"To do\"",
+   "here": "archived the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-restored",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "brought back the list \"To do\"",
+   "here": "brought back the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "list-deleted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "deleted the list \"To do\"",
+   "here": "deleted the list \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "cards-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "cards": 2,
+     "from": "To do",
+     "to": "Done"
+    }
+   },
+   "actor": "Mia",
+   "text": "moved 2 cards from \"To do\" to \"Done\"",
+   "here": "moved 2 cards from \"To do\" to \"Done\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "cards-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "cards": 1,
+     "list": "Done"
+    }
+   },
+   "actor": "Mia",
+   "text": "archived 1 card in \"Done\"",
+   "here": "archived 1 card in \"Done\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "list": "To do"
+    }
+   },
+   "actor": "Mia",
+   "text": "added \"Write the post\" to \"To do\"",
+   "here": "added this card to \"To do\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "added \"Write the post\"",
+   "here": "added this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "was": "Write"
+    }
+   },
+   "actor": "Mia",
+   "text": "renamed \"Write\" to \"Write the post\"",
+   "here": "renamed \"Write\" to \"Write the post\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "description": true
+    }
+   },
+   "actor": "Mia",
+   "text": "changed the description of \"Write the post\"",
+   "here": "changed the description of this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "changed \"Write the post\"",
+   "here": "changed this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "toAnotherBoard": true
+    }
+   },
+   "actor": "Mia",
+   "text": "moved \"Write the post\" to another board",
+   "here": "moved this card to another board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "fromAnotherBoard": true
+    }
+   },
+   "actor": "Mia",
+   "text": "moved \"Write the post\" here from another board",
+   "here": "moved this card here from another board"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-moved",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "from": "To do",
+     "to": "Done"
+    }
+   },
+   "actor": "Mia",
+   "text": "moved \"Write the post\" from \"To do\" to \"Done\"",
+   "here": "moved this card from \"To do\" to \"Done\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-copied",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "from": "Old"
+    }
+   },
+   "actor": "Mia",
+   "text": "copied \"Write the post\" from \"Old\"",
+   "here": "copied this card from \"Old\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-copied",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "copied \"Write the post\" here",
+   "here": "copied this card here"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "archived \"Write the post\"",
+   "here": "archived this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-restored",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "brought back \"Write the post\"",
+   "here": "brought back this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-deleted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "deleted \"Write the post\"",
+   "here": "deleted this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-completed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "completed \"Write the post\"",
+   "here": "completed this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-reopened",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "reopened \"Write the post\"",
+   "here": "reopened this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-dates-changed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "dueAt": "2026-12-24T17:00:00Z"
+    }
+   },
+   "actor": "Mia",
+   "text": "changed the dates of \"Write the post\"",
+   "here": "changed the dates of this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-dates-changed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "took the dates off \"Write the post\"",
+   "here": "took the dates off this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-assigned",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "name": "Kai"
+    }
+   },
+   "actor": "Mia",
+   "text": "put Kai on \"Write the post\"",
+   "here": "put Kai on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-unassigned",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "name": "Kai"
+    }
+   },
+   "actor": "Mia",
+   "text": "took Kai off \"Write the post\"",
+   "here": "took Kai off this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-labelled",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "label": "Design",
+     "color": "purple"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the label \"Design\" to \"Write the post\"",
+   "here": "added the label \"Design\" to this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-unlabelled",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "label": "",
+     "color": "red"
+    }
+   },
+   "actor": "Mia",
+   "text": "took the label \"red\" off \"Write the post\"",
+   "here": "took the label \"red\" off this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-repeated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "made the next \"Write the post\", since it repeats",
+   "here": "made the next this card, since it repeats"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "checklist-added",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "checklist": "Steps"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the checklist \"Steps\" to \"Write the post\"",
+   "here": "added the checklist \"Steps\" to this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "checklist-removed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "checklist": "Steps"
+    }
+   },
+   "actor": "Mia",
+   "text": "removed the checklist \"Steps\" from \"Write the post\"",
+   "here": "removed the checklist \"Steps\" from this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "item-completed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "item": "One"
+    }
+   },
+   "actor": "Mia",
+   "text": "ticked \"One\" on \"Write the post\"",
+   "here": "ticked \"One\" on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "item-reopened",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "item": "One"
+    }
+   },
+   "actor": "Mia",
+   "text": "unticked \"One\" on \"Write the post\"",
+   "here": "unticked \"One\" on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "comment-added",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "commented on \"Write the post\"",
+   "here": "commented on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "comment-deleted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "deleted a comment on \"Write the post\"",
+   "here": "deleted a comment on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "file-added",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "file": "a.png"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the file \"a.png\" to \"Write the post\"",
+   "here": "added the file \"a.png\" to this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "link-added",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "link": "Brief"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the link \"Brief\" to \"Write the post\"",
+   "here": "added the link \"Brief\" to this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "attachment-removed",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "name": "a.png"
+    }
+   },
+   "actor": "Mia",
+   "text": "removed \"a.png\" from \"Write the post\"",
+   "here": "removed \"a.png\" from this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "field-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "field": "Hours"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the field \"Hours\"",
+   "here": "added the field \"Hours\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "field-deleted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "field": "Hours"
+    }
+   },
+   "actor": "Mia",
+   "text": "deleted the field \"Hours\"",
+   "here": "deleted the field \"Hours\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "field-set",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "field": "Hours",
+     "value": null
+    }
+   },
+   "actor": "Mia",
+   "text": "cleared \"Hours\" on \"Write the post\"",
+   "here": "cleared \"Hours\" on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "field-set",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post",
+     "field": "Hours",
+     "value": "4"
+    }
+   },
+   "actor": "Mia",
+   "text": "set \"Hours\" to \"4\" on \"Write the post\"",
+   "here": "set \"Hours\" to \"4\" on this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "rule-created",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "rule": "Tidy"
+    }
+   },
+   "actor": "Mia",
+   "text": "added the rule \"Tidy\"",
+   "here": "added the rule \"Tidy\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "rule-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "rule": "Tidy",
+     "enabled": false
+    }
+   },
+   "actor": "Mia",
+   "text": "turned off the rule \"Tidy\"",
+   "here": "turned off the rule \"Tidy\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "rule-updated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "rule": "Tidy"
+    }
+   },
+   "actor": "Mia",
+   "text": "changed the rule \"Tidy\"",
+   "here": "changed the rule \"Tidy\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "rule-deleted",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "rule": "Tidy"
+    }
+   },
+   "actor": "Mia",
+   "text": "deleted the rule \"Tidy\"",
+   "here": "deleted the rule \"Tidy\""
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-related",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "linked another card to \"Write the post\"",
+   "here": "linked another card to this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "card-unrelated",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "unlinked a card from \"Write the post\"",
+   "here": "unlinked a card from this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": null,
+    "action": "something-new-happened",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Mia",
+   "text": "something new happened",
+   "here": "something new happened"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": "Mia",
+    "rule": "Tidy",
+    "action": "card-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "The rule \"Tidy\"",
+   "text": "archived \"Write the post\"",
+   "here": "archived this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": null,
+    "actorName": null,
+    "rule": null,
+    "action": "card-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Runova",
+   "text": "archived \"Write the post\"",
+   "here": "archived this card"
+  },
+  {
+   "entry": {
+    "id": 1,
+    "cardId": 31,
+    "actorId": 5,
+    "actorName": null,
+    "rule": null,
+    "action": "card-archived",
+    "at": "2026-12-13T10:00:00Z",
+    "details": {
+     "card": "Write the post"
+    }
+   },
+   "actor": "Deleted account",
+   "text": "archived \"Write the post\"",
+   "here": "archived this card"
+  }
+ ],
+ "mentions": {
+  "encode": [
+   {
+    "text": "Hi @Mia Larsen, and @kai!",
+    "encoded": "Hi @[Mia Larsen](user:5), and @[Kai](user:6)!"
+   },
+   {
+    "text": "@Mia can you? mail me@kai.com",
+    "encoded": "@[Mia](user:7) can you? mail me@kai.com"
+   },
+   {
+    "text": "@everyone look, @Nobody not",
+    "encoded": "@[Everyone](user:all) look, @Nobody not"
+   },
+   {
+    "text": "No names",
+    "encoded": "No names"
+   }
+  ],
+  "decode": [
+   {
+    "text": "Hi @[Mia Larsen](user:5) and @[Everyone](user:all)",
+    "decoded": "Hi @Mia Larsen and @Everyone"
+   },
+   {
+    "text": "[a](user:5)",
+    "decoded": "[a](user:5)"
+   }
+  ],
+  "at": [
+   {
+    "text": "Hi @mi",
+    "at": {
+     "from": 3,
+     "query": "mi"
+    }
+   },
+   {
+    "text": "Hi @",
+    "at": {
+     "from": 3,
+     "query": ""
+    }
+   },
+   {
+    "text": "me@kai",
+    "at": null
+   },
+   {
+    "text": "@Mia Lar",
+    "at": {
+     "from": 0,
+     "query": "Mia Lar"
+    }
+   },
+   {
+    "text": "@mia ",
+    "at": null
+   }
+  ],
+  "suggest": [
+   {
+    "query": "mi",
+    "ids": [
+     5,
+     7
+    ]
+   },
+   {
+    "query": "la",
+    "ids": [
+     5
+    ]
+   },
+   {
+    "query": "x",
+    "ids": []
+   },
+   {
+    "query": "",
+    "ids": [
+     5,
+     6,
+     7
+    ]
+   }
+  ]
+ },
+ "rules": {
+  "specs": {
+   "trigger": [
+    {
+     "type": "card-added",
+     "label": "A card gets to a list",
+     "fields": "listId?",
+     "group": "Cards"
+    },
+    {
+     "type": "card-created",
+     "label": "A card is made",
+     "fields": "listId?",
+     "group": "Cards"
+    },
+    {
+     "type": "card-moved",
+     "label": "A card is moved",
+     "fields": "listId? fromListId?",
+     "group": "Cards"
+    },
+    {
+     "type": "card-completed",
+     "label": "A card is marked as done",
+     "fields": "",
+     "group": "Cards"
+    },
+    {
+     "type": "card-reopened",
+     "label": "A card is opened again",
+     "fields": "",
+     "group": "Cards"
+    },
+    {
+     "type": "card-archived",
+     "label": "A card is archived",
+     "fields": "",
+     "group": "Cards"
+    },
+    {
+     "type": "label-added",
+     "label": "A label is added",
+     "fields": "labelId?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "label-removed",
+     "label": "A label is taken off",
+     "fields": "labelId?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "member-added",
+     "label": "Someone is put on a card",
+     "fields": "userId?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "member-removed",
+     "label": "Someone is taken off a card",
+     "fields": "userId?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "checklist-completed",
+     "label": "A checklist is finished",
+     "fields": "text?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "comment-added",
+     "label": "Someone comments",
+     "fields": "text?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "field-changed",
+     "label": "A field changes",
+     "fields": "fieldId value?",
+     "group": "What is on a card"
+    },
+    {
+     "type": "dates-changed",
+     "label": "The dates of a card change",
+     "fields": "",
+     "group": "Time"
+    },
+    {
+     "type": "due",
+     "label": "Around a due date",
+     "fields": "minutes",
+     "group": "Time"
+    },
+    {
+     "type": "schedule",
+     "label": "On a schedule",
+     "fields": "unit every? day? minutes timeZone",
+     "group": "Time"
+    },
+    {
+     "type": "card-button",
+     "label": "A button on every card",
+     "fields": "color?",
+     "group": "Buttons"
+    },
+    {
+     "type": "board-button",
+     "label": "A button on the board",
+     "fields": "color?",
+     "group": "Buttons"
+    }
+   ],
+   "condition": [
+    {
+     "type": "list",
+     "label": "The list it is in",
+     "fields": "listId",
+     "group": ""
+    },
+    {
+     "type": "label",
+     "label": "A label on it",
+     "fields": "labelId",
+     "group": ""
+    },
+    {
+     "type": "member",
+     "label": "Who is on it",
+     "fields": "userId?",
+     "group": ""
+    },
+    {
+     "type": "due",
+     "label": "When it is due",
+     "fields": "value",
+     "group": ""
+    },
+    {
+     "type": "completed",
+     "label": "Whether it is done",
+     "fields": "",
+     "group": ""
+    },
+    {
+     "type": "checklists",
+     "label": "Whether its checklists are finished",
+     "fields": "",
+     "group": ""
+    },
+    {
+     "type": "text",
+     "label": "What it says",
+     "fields": "text",
+     "group": ""
+    },
+    {
+     "type": "field",
+     "label": "A field",
+     "fields": "fieldId value?",
+     "group": ""
+    },
+    {
+     "type": "idle",
+     "label": "How long nothing changed",
+     "fields": "days",
+     "group": ""
+    }
+   ],
+   "action": [
+    {
+     "type": "move",
+     "label": "Move it to a list",
+     "fields": "listId place?",
+     "group": "The card"
+    },
+    {
+     "type": "complete",
+     "label": "Mark it as done",
+     "fields": "",
+     "group": "The card"
+    },
+    {
+     "type": "reopen",
+     "label": "Open it again",
+     "fields": "",
+     "group": "The card"
+    },
+    {
+     "type": "archive",
+     "label": "Archive it",
+     "fields": "",
+     "group": "The card"
+    },
+    {
+     "type": "add-label",
+     "label": "Add a label",
+     "fields": "labelId",
+     "group": "What is on it"
+    },
+    {
+     "type": "remove-label",
+     "label": "Take a label off",
+     "fields": "labelId?",
+     "group": "What is on it"
+    },
+    {
+     "type": "add-member",
+     "label": "Put someone on it",
+     "fields": "userId?",
+     "group": "What is on it"
+    },
+    {
+     "type": "remove-member",
+     "label": "Take someone off it",
+     "fields": "userId?",
+     "group": "What is on it"
+    },
+    {
+     "type": "set-due",
+     "label": "Set its due date",
+     "fields": "days minutes timeZone",
+     "group": "What is on it"
+    },
+    {
+     "type": "clear-due",
+     "label": "Take its due date off",
+     "fields": "",
+     "group": "What is on it"
+    },
+    {
+     "type": "set-cover",
+     "label": "Set its color",
+     "fields": "color?",
+     "group": "What is on it"
+    },
+    {
+     "type": "set-field",
+     "label": "Fill in a field",
+     "fields": "fieldId value?",
+     "group": "What is on it"
+    },
+    {
+     "type": "add-checklist",
+     "label": "Add a checklist",
+     "fields": "text items",
+     "group": "What is on it"
+    },
+    {
+     "type": "comment",
+     "label": "Write a comment",
+     "fields": "text",
+     "group": "People"
+    },
+    {
+     "type": "notify",
+     "label": "Tell someone",
+     "fields": "text userId?",
+     "group": "People"
+    },
+    {
+     "type": "create-card",
+     "label": "Make a new card",
+     "fields": "listId text? cardId? place?",
+     "group": "The board"
+    },
+    {
+     "type": "sort-list",
+     "label": "Sort a list",
+     "fields": "listId value",
+     "group": "The board"
+    }
+   ]
+  },
+  "sorts": [
+   {
+    "value": "due",
+    "label": "What is due first",
+    "text": "by due date"
+   },
+   {
+    "value": "title",
+    "label": "Title, A to Z",
+    "text": "by title"
+   },
+   {
+    "value": "newest",
+    "label": "Newest first",
+    "text": "newest first"
+   },
+   {
+    "value": "created",
+    "label": "Oldest first",
+    "text": "oldest first"
+   }
+  ],
+  "dues": [
+   {
+    "value": "overdue",
+    "label": "Overdue",
+    "is": "it is overdue",
+    "not": "it is not overdue"
+   },
+   {
+    "value": "day",
+    "label": "Due by tomorrow",
+    "is": "it is due by tomorrow",
+    "not": "it is not due by tomorrow"
+   },
+   {
+    "value": "week",
+    "label": "Due within a week",
+    "is": "it is due within a week",
+    "not": "it is not due within a week"
+   },
+   {
+    "value": "month",
+    "label": "Due within a month",
+    "is": "it is due within a month",
+    "not": "it is not due within a month"
+   },
+   {
+    "value": "any",
+    "label": "Has a due date",
+    "is": "it has a due date",
+    "not": "it has no due date"
+   },
+   {
+    "value": "none",
+    "label": "Has no due date",
+    "is": "it has no due date",
+    "not": "it has a due date"
+   }
+  ],
+  "placeholders": [
+   {
+    "name": "{card}",
+    "label": "Card"
+   },
+   {
+    "name": "{number}",
+    "label": "Number"
+   },
+   {
+    "name": "{list}",
+    "label": "List"
+   },
+   {
+    "name": "{board}",
+    "label": "Board"
+   },
+   {
+    "name": "{person}",
+    "label": "Who did it"
+   },
+   {
+    "name": "{date}",
+    "label": "Today"
+   }
+  ],
+  "defaults": [
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-added"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-created"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-moved"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-completed"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-reopened"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-archived"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "label-added"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "label-removed"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "member-added"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "member-removed"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "checklist-completed"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "comment-added"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "field-changed",
+     "fieldId": 21
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "dates-changed"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "due",
+     "minutes": -1440
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "schedule",
+     "minutes": 540,
+     "timeZone": "Europe/Berlin",
+     "unit": "week",
+     "day": 1
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "card-button"
+    }
+   },
+   {
+    "role": "trigger",
+    "part": {
+     "type": "board-button"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "list",
+     "listId": 1
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "label",
+     "labelId": 12
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "member"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "due",
+     "value": "overdue"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "completed"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "checklists"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "text"
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "field",
+     "fieldId": 21
+    }
+   },
+   {
+    "role": "condition",
+    "part": {
+     "type": "idle",
+     "days": 7
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "move",
+     "listId": 1
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "complete"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "reopen"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "archive"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "add-label",
+     "labelId": 12
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "remove-label"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "add-member"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "remove-member"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "set-due",
+     "days": 1,
+     "minutes": 540,
+     "timeZone": "Europe/Berlin"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "clear-due"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "set-cover"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "set-field",
+     "fieldId": 21
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "add-checklist"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "comment"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "notify"
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "create-card",
+     "listId": 1
+    }
+   },
+   {
+    "role": "action",
+    "part": {
+     "type": "sort-list",
+     "listId": 1,
+     "value": "due"
+    }
+   }
+  ],
+  "texts": [
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-created"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-moved"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is moved and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-completed"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is marked as done and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-reopened"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is opened again and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-archived"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is archived and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "label-added"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a label is added to a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "label-removed"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a label is taken off a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "member-added"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone is put on a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "member-removed"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone is taken off a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "checklist-completed"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a checklist is finished and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "comment-added"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone comments on a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "field-changed",
+      "fieldId": 21
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When \"Priority\" changes and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "dates-changed"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When the dates of a card change and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "due",
+      "minutes": -1440
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is due in 1 day and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "minutes": 540,
+      "timeZone": "Europe/Berlin",
+      "unit": "week",
+      "day": 1
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When it is 09:00 every Monday, take every card where it is done: mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-button"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone presses the button on a card and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "board-button"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone presses the button on the board, take every card where it is done: mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "list",
+       "listId": 1
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is in \"To do\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "list",
+       "listId": 1,
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is not in \"To do\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "label",
+       "labelId": 12
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it has the label \"Red\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "label",
+       "labelId": 12,
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it does not have the label \"Red\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "member"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and someone is on it, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "member",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and nobody is on it, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "due",
+       "value": "overdue"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is overdue, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "due",
+       "value": "overdue",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is not overdue, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "completed",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it is not done, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "checklists"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and its checklists are finished, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "checklists",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and its checklists are not finished, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "text"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it says \"\", mark it as done.",
+    "problem": {
+     "at": "conditions[0]",
+     "text": "Write the text."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "text",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and it does not say \"\", mark it as done.",
+    "problem": {
+     "at": "conditions[0]",
+     "text": "Write the text."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "field",
+       "fieldId": 21
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and \"Priority\" is filled in, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "field",
+       "fieldId": 21,
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and \"Priority\" is empty, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "idle",
+       "days": 7
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and nothing changed on it for 7 days, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "idle",
+       "days": 7,
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and something changed on it in the last 7 days, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "move",
+       "listId": 1
+      }
+     ]
+    },
+    "text": "When a card is made or moved, move it to \"To do\".",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "reopen"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, open it again.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "archive"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, archive it.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "add-label",
+       "labelId": 12
+      }
+     ]
+    },
+    "text": "When a card is made or moved, add the label \"Red\".",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "remove-label"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, take every label off.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "add-member"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, put whoever did it on the card.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "remove-member"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, take everyone off the card.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "set-due",
+       "days": 1,
+       "minutes": 540,
+       "timeZone": "Europe/Berlin"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, make it due tomorrow at 09:00.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "clear-due"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, take its due date off.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "set-cover"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, take its color off.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "set-field",
+       "fieldId": 21
+      }
+     ]
+    },
+    "text": "When a card is made or moved, empty \"Priority\".",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "add-checklist"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, add the checklist \"\".",
+    "problem": {
+     "at": "actions[0]",
+     "text": "Write the text."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "comment"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, comment \"\".",
+    "problem": {
+     "at": "actions[0]",
+     "text": "Write the text."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "notify"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, tell everyone on it \"\".",
+    "problem": {
+     "at": "actions[0]",
+     "text": "Write the text."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "create-card",
+       "listId": 1
+      }
+     ]
+    },
+    "text": "When a card is made or moved, make the card \"\" in \"To do\".",
+    "problem": {
+     "at": "actions[0]",
+     "text": "Give the new card a title, or pick a template."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "sort-list",
+       "listId": 1,
+       "value": "due"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, sort \"To do\" by due date.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-moved",
+      "listId": 3,
+      "fromListId": 1
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is moved from \"To do\" to \"Done\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added",
+      "listId": 99
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card gets to a list that is gone, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "label-added",
+      "labelId": 12
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When the label \"Red\" is added to a card, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "label-removed",
+      "labelId": 99
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a label that is gone is taken off a card, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "member-added",
+      "userId": 6
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When Kai is put on a card, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "checklist-completed",
+      "text": " QA "
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a checklist with \"QA\" in its name is finished, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "comment-added",
+      "text": "ok"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone writes a comment with \"ok\" in it, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "field-changed",
+      "fieldId": 21,
+      "value": "h"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When \"Priority\" is set to \"High\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "field-changed",
+      "fieldId": 23,
+      "value": "true"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When \"Signed\" is ticked, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "due",
+      "minutes": 0
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is due, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "due",
+      "minutes": 120
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is 2 hours overdue, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "due",
+      "minutes": -10080
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is due in 1 week, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "weekday",
+      "minutes": 420
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When it is 07:00 every weekday, mark it as done.",
+    "problem": {
+     "at": "trigger",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "month",
+      "day": 3,
+      "every": 2,
+      "minutes": 420
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When it is 07:00 on day 3 of every 2nd month, mark it as done.",
+    "problem": {
+     "at": "trigger",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "day",
+      "every": 3,
+      "minutes": 420
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When it is 07:00 every 3rd day, mark it as done.",
+    "problem": {
+     "at": "trigger",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "week",
+      "day": 5,
+      "every": 22,
+      "minutes": 420
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When it is 07:00 every 22nd Friday, mark it as done.",
+    "problem": {
+     "at": "trigger",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "member",
+       "userId": 99
+      },
+      {
+       "type": "text",
+       "text": "urgent"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and someone who is gone is on it and it says \"urgent\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "field",
+       "fieldId": 21,
+       "value": "h"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and \"Priority\" is \"High\", mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [
+      {
+       "type": "field",
+       "fieldId": 23,
+       "value": "false"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When a card is made or moved and \"Signed\" is not ticked, mark it as done.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "move",
+       "listId": 3,
+       "place": "top"
+      },
+      {
+       "type": "set-due",
+       "days": 0,
+       "minutes": 1020
+      },
+      {
+       "type": "set-cover",
+       "color": "red"
+      },
+      {
+       "type": "set-field",
+       "fieldId": 21,
+       "value": "l"
+      },
+      {
+       "type": "set-field",
+       "fieldId": 23,
+       "value": "true"
+      },
+      {
+       "type": "comment",
+       "text": "All done!"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, move it to the top of \"Done\", make it due today at 17:00, make it red, set \"Priority\" to \"Low\", tick \"Signed\" and comment \"All done!\"",
+    "problem": {
+     "at": "actions[1]",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "set-due",
+       "days": 4,
+       "minutes": 1020
+      }
+     ]
+    },
+    "text": "When a card is made or moved, make it due in 4 days at 17:00.",
+    "problem": {
+     "at": "actions[0]",
+     "text": "Set a time zone."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "create-card",
+       "listId": 1,
+       "cardId": 36,
+       "place": "top"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, make a card from \"Template\" at the top of \"To do\".",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "create-card",
+       "listId": 1,
+       "cardId": 99
+      }
+     ]
+    },
+    "text": "When a card is made or moved, make a card from a template that is gone in \"To do\".",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "notify",
+       "text": "Look.",
+       "userId": 6
+      }
+     ]
+    },
+    "text": "When a card is made or moved, tell Kai \"Look.\"",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "from-the-future"
+      }
+     ]
+    },
+    "text": "When a card is made or moved, do something this version does not know.",
+    "problem": null
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "card-added"
+     },
+     "conditions": [],
+     "actions": []
+    },
+    "text": "When a card is made or moved, .",
+    "problem": {
+     "at": "actions",
+     "text": "Add something for the rule to do."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "board-button"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    },
+    "text": "When someone presses the button on the board, mark it as done.",
+    "problem": {
+     "at": "conditions",
+     "text": "Say which cards this is for. Without a condition it would change every card on the board."
+    }
+   },
+   {
+    "rule": {
+     "trigger": {
+      "type": "board-button"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "sort-list",
+       "listId": 1,
+       "value": "due"
+      }
+     ]
+    },
+    "text": "When someone presses the button on the board, sort \"To do\" by due date.",
+    "problem": null
+   }
+  ],
+  "ready": [
+   {
+    "name": "Done in Done",
+    "rule": {
+     "trigger": {
+      "type": "card-added",
+      "listId": 3
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    }
+   },
+   {
+    "name": "To Done when done",
+    "rule": {
+     "trigger": {
+      "type": "card-completed"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "move",
+       "listId": 3,
+       "place": "top"
+      }
+     ]
+    }
+   },
+   {
+    "name": "Remind a day before",
+    "rule": {
+     "trigger": {
+      "type": "due",
+      "minutes": -1440
+     },
+     "conditions": [
+      {
+       "type": "completed",
+       "not": true
+      }
+     ],
+     "actions": [
+      {
+       "type": "notify",
+       "text": "{card} is due tomorrow."
+      }
+     ]
+    }
+   },
+   {
+    "name": "Put cards away",
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "week",
+      "day": 1,
+      "minutes": 420,
+      "timeZone": "Europe/Berlin"
+     },
+     "conditions": [
+      {
+       "type": "completed"
+      },
+      {
+       "type": "idle",
+       "days": 14
+      }
+     ],
+     "actions": [
+      {
+       "type": "archive"
+      }
+     ]
+    }
+   },
+   {
+    "name": "Done when its checklists are",
+    "rule": {
+     "trigger": {
+      "type": "checklist-completed"
+     },
+     "conditions": [
+      {
+       "type": "checklists"
+      }
+     ],
+     "actions": [
+      {
+       "type": "complete"
+      }
+     ]
+    }
+   },
+   {
+    "name": "Whoever makes it has it",
+    "rule": {
+     "trigger": {
+      "type": "card-created"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "add-member"
+      }
+     ]
+    }
+   },
+   {
+    "name": "I take this",
+    "rule": {
+     "trigger": {
+      "type": "card-button",
+      "color": "blue"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "add-member"
+      },
+      {
+       "type": "move",
+       "listId": 2,
+       "place": "top"
+      }
+     ]
+    }
+   },
+   {
+    "name": "Weekly planning",
+    "rule": {
+     "trigger": {
+      "type": "schedule",
+      "unit": "week",
+      "day": 1,
+      "minutes": 540,
+      "timeZone": "Europe/Berlin"
+     },
+     "conditions": [],
+     "actions": [
+      {
+       "type": "create-card",
+       "listId": 1,
+       "text": "Plan the week",
+       "place": "top"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "avatars": [
+  {
+   "userId": 5,
+   "name": "Mia Larsen",
+   "initials": "ML",
+   "color": "pink"
+  },
+  {
+   "userId": 6,
+   "name": "kai",
+   "initials": "K",
+   "color": "sky"
+  },
+  {
+   "userId": 12,
+   "name": "  Ana Maria de la Cruz ",
+   "initials": "AC",
+   "color": "red"
+  },
+  {
+   "userId": -21,
+   "name": "",
+   "initials": "?",
+   "color": "red"
+  },
+  {
+   "userId": 8,
+   "name": "李 小龙",
+   "initials": "李小",
+   "color": "orange"
+  }
+ ]
+}

@@ -4,4 +4,6 @@
     <!-- Files computers sent to the phone (E114). -->
     <external-files-path name="received" path="Received/" />
     <files-path name="internal" path="." />
+    <!-- Files of a card and exports of a board (E144). -->
+    <cache-path name="boards" path="boards/" />
 </paths>

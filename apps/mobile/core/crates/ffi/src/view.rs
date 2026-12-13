@@ -1,5 +1,7 @@
 //! What native code draws. Screens render this and send intents back; they decide nothing.
 
+use crate::boards::view::BoardsScreen;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum AuthState {
     Starting,
@@ -150,6 +152,8 @@ pub enum Section {
     Prompts,
     /// The plan and its tasks (E124).
     Tasks,
+    /// The boards of the account's teams (E144).
+    Boards,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -159,6 +163,8 @@ pub enum NotificationDestination {
     Account,
     /// A Deploy server, or for an attack that site's attacks (E111).
     Deploy,
+    /// The card it is about (E144).
+    Boards,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1558,6 +1564,8 @@ pub struct AppView {
     pub demo: bool,
     /// The plan and its tasks (E124).
     pub tasks: TasksScreen,
+    /// The boards of the account's teams (E144).
+    pub boards: BoardsScreen,
 }
 
 impl AppView {
@@ -1582,6 +1590,7 @@ impl AppView {
             cloudflare: CloudflareScreen::default(),
             monitoring: MonitoringScreen::default(),
             errors: ErrorsScreen::default(),
+            boards: BoardsScreen::default(),
             pipelines: PipelinesScreen::default(),
             account: AccountScreen::default(),
             notifications: NotificationsScreen::default(),

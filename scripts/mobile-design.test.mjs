@@ -131,3 +131,15 @@ test('generates the same text every time, so the drift check can compare it', ()
   assert.equal(renderKotlin(tokens), renderKotlin(tokens));
   assert.equal(renderSwift(tokens), renderSwift(tokens));
 });
+
+test('quotes an icon name that Swift keeps for itself', () => {
+  const tokens = {
+    ...{ light: { primary: '#00753B' }, dark: { primary: '#00E673' } },
+    ...{ radius: 10, terminal: {}, icons: { repeat: 'F363', star: 'F005' } },
+  };
+
+  const swift = renderSwift(tokens);
+
+  assert.match(swift, /static let `repeat` = "\\u\{F363\}"/);
+  assert.match(swift, /static let star = /);
+});

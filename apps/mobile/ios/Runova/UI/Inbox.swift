@@ -16,6 +16,7 @@ func tabFor(_ destination: NotificationDestination, connected: Bool) -> String {
     case .account: return connected ? "notifications" : "account"
     case .inbox: return connected ? "notifications" : "inbox"
     case .deploy: return connected ? "deploy" : "inbox"
+    case .boards: return "boards"
     }
 }
 

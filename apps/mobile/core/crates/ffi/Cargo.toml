@@ -28,6 +28,9 @@ thiserror.workspace = true
 uniffi = "0.29"
 sha2.workspace = true
 zeroize.workspace = true
+pulldown-cmark = { version = "0.13.6", default-features = false }
+unicode-normalization.workspace = true
+jiff = { version = "1.1.1", default-features = false, features = ["std", "alloc", "tzdb-bundle-always"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "net", "io-util"] }

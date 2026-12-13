@@ -11,8 +11,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use runova_api::auth::Session;
 use runova_api::http::{HttpError, HttpReply, HttpTransport};
 use runova_crypto::handshake::{Identity, Mode, base64url, derive_password_secret, os_random};
-use runova_ffi::backend::{Backend, BackendError, PhoneRegistration, SystemEntry};
+use runova_ffi::backend::{
+    Backend, BackendError, FileDownload, FileUpload, PhoneRegistration, Refusal, SystemEntry,
+};
 use runova_ffi::demo::DemoSwitch;
+use runova_ffi::demo::boards::BoardServer;
 use runova_ffi::engine::{Dependencies, Engine, HubConnector};
 use runova_ffi::notifications::{FeedConnector, FeedEvent};
 use runova_ffi::secure::{AccountTokens, SecureStore};
@@ -94,6 +97,10 @@ pub struct FakeBackend {
     /// Answers what the table does not, as the website's OpenAPI snapshot says it would, and
     /// checks every call against it.
     pub website: Mutex<Option<Arc<website::Website>>>,
+    /// The website's boards, for tests of them (E144).
+    pub boards: Mutex<Option<BoardServer>>,
+    /// Every request made to the boards.
+    pub asked: Mutex<Vec<(String, String, Option<Value>)>>,
 }
 
 impl FakeBackend {
@@ -146,6 +153,65 @@ impl Backend for FakeBackend {
                 .map_err(BackendError::Failed),
             None => Err(BackendError::Failed(format!("nothing at {path}"))),
         }
+    }
+
+    async fn ask(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        if_match: Option<&str>,
+    ) -> Result<Value, Refusal> {
+        let call = (method.to_owned(), path.to_owned(), body.clone());
+        self.asked.lock().unwrap().push(call);
+        if let Some(boards) = self.boards.lock().unwrap().as_mut()
+            && BoardServer::knows(path)
+        {
+            return boards.ask(method, path, body, if_match);
+        }
+        let answer = match (method, body) {
+            ("GET", _) => self.get_json(path).await,
+            (_, body) => {
+                self.send_json(method, path, body.unwrap_or(Value::Null))
+                    .await
+            }
+        };
+        answer.map_err(|error| Refusal::Problem {
+            status: 0,
+            text: error.to_string(),
+        })
+    }
+
+    async fn upload(&self, method: &str, path: &str, file: FileUpload) -> Result<Value, Refusal> {
+        if let Some(boards) = self.boards.lock().unwrap().as_mut() {
+            return boards.upload(method, path, file);
+        }
+        let website = self.website.lock().unwrap().clone();
+        let website = website.ok_or_else(Refusal::offline)?;
+        website
+            .call(
+                method,
+                path,
+                Some(&json!(file.name)),
+                &["multipart/form-data".to_owned()],
+            )
+            .map(|(_, answer)| answer)
+            .map_err(|text| Refusal::Problem { status: 0, text })
+    }
+
+    async fn download(&self, path: &str) -> Result<FileDownload, Refusal> {
+        if let Some(boards) = self.boards.lock().unwrap().as_ref() {
+            return boards.download(path);
+        }
+        let website = self.website.lock().unwrap().clone();
+        let website = website.ok_or_else(Refusal::offline)?;
+        website
+            .call("GET", path, None, &[])
+            .map(|_| FileDownload {
+                name: Some("a.bin".to_owned()),
+                bytes: vec![1, 2, 3],
+            })
+            .map_err(|text| Refusal::Problem { status: 0, text })
     }
 
     async fn send_json(
@@ -277,6 +343,11 @@ impl FakeFeed {
 
     pub fn notification(&self, value: Value) {
         self.send(FeedEvent::Notification(value));
+    }
+
+    /// Says that a board changed, as the hub does (E144).
+    pub fn board_changed(&self, value: Value) {
+        self.send(FeedEvent::BoardChanged(value));
     }
 
     pub fn monitor_changed(&self) {
@@ -1006,7 +1077,7 @@ async fn start_with(
         listener: views.clone(),
         session,
         tokens,
-        backend: backend.clone(),
+        backend: switch.backend(backend.clone()),
         feed: switch.clone(),
         hub: switch.clone(),
         transports: switch,
@@ -1108,7 +1179,7 @@ pub async fn demo_world() -> DemoWorld {
         listener: views.clone(),
         session,
         tokens,
-        backend: backend.clone(),
+        backend: switch.backend(backend.clone()),
         feed: switch.clone(),
         hub: switch.clone(),
         transports: switch,

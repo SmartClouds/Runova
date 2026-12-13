@@ -12,6 +12,12 @@ import uniffi.runova_ffi.AutoFixSessionView
 import uniffi.runova_ffi.AutoLock
 import uniffi.runova_ffi.AutoLockChoice
 import uniffi.runova_ffi.BiometricKind
+import uniffi.runova_ffi.BoardPanel
+import uniffi.runova_ffi.BoardSample
+import uniffi.runova_ffi.BoardViewKind
+import uniffi.runova_ffi.BoardsPlace
+import uniffi.runova_ffi.BoardsScreen
+import uniffi.runova_ffi.demoBoardsSample
 import uniffi.runova_ffi.LockScreen
 import uniffi.runova_ffi.PasscodeEntryView
 import uniffi.runova_ffi.PasscodeKind
@@ -205,6 +211,7 @@ fun appView(
     accounts: AccountsView = noAccounts,
     demo: Boolean = false,
     tasks: TasksScreen = TasksScreen(null, emptyList(), false, null, null, null, emptyList(), TaskSplitView(false, false, null, emptyList(), null, null, emptyList(), emptyList())),
+    boards: BoardsScreen = noBoards,
 ) = AppView(
     auth,
     true,
@@ -255,4 +262,16 @@ fun appView(
     accounts,
     demo,
     tasks,
+    boards,
 )
+
+/** The demo's boards on one fixed day, as the core draws them on both phones (E144). */
+fun boards(
+    place: BoardsPlace = BoardsPlace.HOME,
+    board: BoardViewKind? = null,
+    panel: BoardPanel? = null,
+    editor: Boolean = false,
+    card: Boolean = false,
+): BoardsScreen = demoBoardsSample(BoardSample(place, board, panel, editor, card))
+
+val noBoards: BoardsScreen by lazy { boards().copy(sections = emptyList(), work = null, teams = emptyList(), templates = emptyList()) }

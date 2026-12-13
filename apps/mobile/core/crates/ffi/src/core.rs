@@ -80,6 +80,11 @@ impl FeedConnector for LiveFeed {
                         .into_iter()
                         .next()
                         .map(FeedEvent::Notification),
+                    "BoardChanged" => event
+                        .arguments
+                        .into_iter()
+                        .next()
+                        .map(FeedEvent::BoardChanged),
                     "CloudMonitorUpdated" | "CloudMonitorsChanged" => {
                         Some(FeedEvent::MonitorChanged)
                     }
@@ -152,7 +157,7 @@ impl RunovaCore {
                 secure,
                 listener,
                 session,
-                backend: Arc::new(backend),
+                backend: switch.backend(Arc::new(backend)),
                 feed: switch.clone(),
                 hub: switch.clone(),
                 transports: switch,

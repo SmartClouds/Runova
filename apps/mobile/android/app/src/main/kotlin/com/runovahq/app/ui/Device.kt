@@ -63,6 +63,8 @@ import com.runovahq.app.design.RunovaTokens
 import com.runovahq.app.design.RunovaTopBar
 import com.runovahq.app.design.RunovaType
 import com.runovahq.app.design.TabItem
+import com.runovahq.app.ui.boards.BoardsOverlay
+import com.runovahq.app.ui.boards.BoardsTab
 import uniffi.runova_ffi.AgentState
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.ConnectionView
@@ -88,6 +90,7 @@ private val MoreSections = listOf(
     TabItem("studio", "Studio", RunovaIcons.Studio),
     TabItem("prompts", "Prompt Builder", RunovaIcons.Sparkles),
     TabItem("tasks", "Tasks", RunovaIcons.DoneAll),
+    TabItem("boards", "Boards", RunovaIcons.Boards),
     TabItem("vault", "Vault", RunovaIcons.Vault),
     TabItem("deploy", "Deploy", RunovaIcons.Deploy),
     TabItem("cloudflare", "Cloudflare", RunovaIcons.Cloud),
@@ -145,6 +148,7 @@ fun DeviceShell(
         section == "studio" -> Section.STUDIO
         section == "prompts" -> Section.PROMPTS
         section == "tasks" -> Section.TASKS
+        section == "boards" -> Section.BOARDS
         else -> null
     }
     DisposableEffect(onShow) {
@@ -156,6 +160,7 @@ fun DeviceShell(
         return
     }
     if (
+        BoardsOverlay(view, intents.boards) ||
         GitOverlay(view, intents) ||
         StatusOverlay(view, intents.status) ||
         VaultOverlay(view, intents.vault) ||
@@ -191,6 +196,7 @@ fun DeviceShell(
                     Box(Modifier.weight(1f)) { TasksTab(view, intents.tasks) }
                     view.error?.let { ErrorLine(it) }
                 }
+                "boards" -> BoardsTab(view, intents.boards, withTitle = false)
                 "monitoring" -> MonitoringTab(view, intents.monitoring)
                 "pipelines" -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { PipelinesTab(view, intents.pipelines) }

@@ -4,6 +4,7 @@
 use crate::account::PendingStepUp;
 use crate::accounts::{AccountsState, Me};
 use crate::backend::{Backend, BackendError, PhoneRegistration, SystemEntry};
+use crate::boards::state::{BoardsState, SharedPictures};
 use crate::notifications::{FeedConnector, FeedEvent};
 use crate::remote::RemoteSession;
 use crate::secure::{
@@ -161,6 +162,8 @@ pub struct Engine {
     app_version: String,
     secure: Arc<dyn SecureStore>,
     pub(crate) thumbnails: SharedThumbnails,
+    /// Covers and backgrounds of boards (E144).
+    pub(crate) pictures: SharedPictures,
 }
 
 impl Engine {
@@ -168,16 +171,20 @@ impl Engine {
     pub fn start(deps: Dependencies) -> Self {
         let (commands, queue) = mpsc::unbounded_channel();
         let thumbnails = SharedThumbnails::default();
+        let pictures = SharedPictures::default();
         let engine = Self {
             commands,
             thumbnails: thumbnails.clone(),
+            pictures: pictures.clone(),
             pending: Arc::new(Mutex::new(None)),
             site: deps.site.clone(),
             platform: deps.platform.clone(),
             app_version: deps.app_version.clone(),
             secure: deps.secure.clone(),
         };
-        tokio::spawn(Runner::new(deps, thumbnails, engine.commands.clone()).run(queue));
+        let mut runner = Runner::new(deps, thumbnails, engine.commands.clone());
+        runner.pictures = pictures;
+        tokio::spawn(runner.run(queue));
         engine
     }
 
@@ -316,6 +323,9 @@ pub(crate) struct Runner {
     pub(crate) ai_request: Option<String>,
     pub(crate) deps: Dependencies,
     pub(crate) thumbnails: SharedThumbnails,
+    pub(crate) pictures: SharedPictures,
+    /// The boards of the account in use (E144).
+    pub(crate) boards: BoardsState,
     pub(crate) done_tx: mpsc::UnboundedSender<Done>,
     done_rx: Option<mpsc::UnboundedReceiver<Done>>,
     pub(crate) view: AppView,
@@ -412,6 +422,8 @@ impl Runner {
             ai_request: None,
             deps,
             thumbnails,
+            pictures: SharedPictures::default(),
+            boards: BoardsState::default(),
             done_tx,
             done_rx: Some(done_rx),
             view: AppView::starting(),
@@ -559,7 +571,7 @@ impl Runner {
         // Cloud monitors come from Runova itself, so they need no computer.
         let needs_computer = !matches!(
             self.section,
-            Some(Section::Monitoring) | Some(Section::Account) | Some(Section::Notifications)
+            Some(Section::Monitoring | Section::Account | Section::Notifications | Section::Boards)
         );
         if self.section.is_none() || (needs_computer && self.session.is_none()) {
             return;
@@ -598,6 +610,7 @@ impl Runner {
             Some(Section::Studio) => self.refresh_studio(),
             Some(Section::Prompts) => self.refresh_prompts(),
             Some(Section::Tasks) => self.refresh_tasks(),
+            Some(Section::Boards) => self.refresh_boards(),
             None => {}
         }
     }
@@ -866,6 +879,7 @@ impl Runner {
         self.view.monitoring = MonitoringScreen::default();
         self.view.account = Default::default();
         self.view.notifications = Default::default();
+        self.clear_boards();
         self.view.encryption = None;
         self.pending_step_up = None;
         self.stop_all_sends();
@@ -1035,6 +1049,8 @@ impl Runner {
                 }
                 self.push_to_others();
                 self.account_started();
+                // The hub was away, so anything on show may have changed.
+                self.boards_catch_up();
             }
             Done::Boot {
                 result: Err(BootError::SignedOut),

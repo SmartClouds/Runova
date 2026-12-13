@@ -125,6 +125,20 @@ ${icons}
 `;
 }
 
+/** Words Swift keeps for itself that an icon may well be called. */
+const SWIFT_WORDS = new Set([
+  'case',
+  'default',
+  'extension',
+  'for',
+  'import',
+  'in',
+  'is',
+  'repeat',
+]);
+
+const swiftName = (name) => (SWIFT_WORDS.has(name) ? `\`${name}\`` : name);
+
 export function renderSwift(tokens) {
   const names = shared(tokens);
   const terminal = Object.keys(tokens.terminal).sort();
@@ -132,7 +146,7 @@ export function renderSwift(tokens) {
   const palette = (colors, list) =>
     list.map((n) => `        ${camel(n)}: Color(hex: 0x${hex(colors[n])})`).join(',\n');
   const icons = Object.entries(tokens.icons ?? {})
-    .map(([name, code]) => `    static let ${camel(name)} = "\\u{${code}}"`)
+    .map(([name, code]) => `    static let ${swiftName(camel(name))} = "\\u{${code}}"`)
     .join('\n');
   return `// ${HEADER}
 import SwiftUI
@@ -302,6 +316,27 @@ const ICONS = {
   fingerprint: 'faFingerprint',
   face: 'faFaceSmile',
   backspace: 'faDeleteLeft',
+  // Boards (E144).
+  boards: 'faTableColumns',
+  calendar: 'faCalendar',
+  star: 'faStar',
+  comment: 'faComment',
+  attach: 'faPaperclip',
+  checklist: 'faListCheck',
+  filter: 'faFilter',
+  table: 'faTable',
+  timeline: 'faBarsStaggered',
+  chart: 'faChartSimple',
+  like: 'faThumbsUp',
+  link: 'faLink',
+  place: 'faLocationDot',
+  repeat: 'faRepeat',
+  share: 'faShareNodes',
+  down: 'faChevronDown',
+  up: 'faChevronUp',
+  sort: 'faSort',
+  download: 'faDownload',
+  circle: 'faCircle',
 };
 
 function collect(repo) {

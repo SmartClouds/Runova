@@ -24,6 +24,8 @@ const MAX_ITEMS: usize = 200;
 pub enum FeedEvent {
     Notification(Value),
     MonitorChanged,
+    /// `{teamId, boardId, revision, home}` (E144).
+    BoardChanged(Value),
 }
 
 #[async_trait]
@@ -104,6 +106,7 @@ pub fn notification_destination(category: String) -> NotificationDestination {
         "monitors" => NotificationDestination::Monitors,
         "account" => NotificationDestination::Account,
         "deploys" => NotificationDestination::Deploy,
+        "boards" => NotificationDestination::Boards,
         _ => NotificationDestination::Inbox,
     }
 }
@@ -168,6 +171,10 @@ impl Runner {
                 screen.items.truncate(MAX_ITEMS);
             }
             Some(FeedEvent::MonitorChanged) => self.refresh_cloud_if_on_show(),
+            Some(FeedEvent::BoardChanged(event)) => {
+                self.on_board_changed(&event);
+                self.draw_boards();
+            }
             None => self.feed_events = None,
         }
     }
@@ -213,12 +220,18 @@ impl Runner {
         match known {
             Some(id) => self.open_notification(id),
             None => {
-                if notification_destination(category) == NotificationDestination::Deploy
-                    && let Some(target) = item_id
-                {
-                    self.open_deploy_target(target);
+                if let Some(target) = item_id {
+                    self.open_destination(notification_destination(category), target);
                 }
             }
+        }
+    }
+
+    fn open_destination(&mut self, destination: NotificationDestination, target: String) {
+        match destination {
+            NotificationDestination::Deploy => self.open_deploy_target(target),
+            NotificationDestination::Boards => self.open_card_target(&target),
+            _ => {}
         }
     }
 
@@ -230,10 +243,10 @@ impl Runner {
         let target = screen
             .items
             .iter()
-            .find(|i| i.id == id && i.destination == NotificationDestination::Deploy)
-            .and_then(|i| i.item_id.clone());
-        if let Some(target) = target {
-            self.open_deploy_target(target);
+            .find(|i| i.id == id)
+            .and_then(|i| Some((i.destination, i.item_id.clone()?)));
+        if let Some((destination, target)) = target {
+            self.open_destination(destination, target);
         }
         let screen = &mut self.view.notifications;
         let Some(item) = screen.items.iter_mut().find(|i| i.id == id && !i.read) else {

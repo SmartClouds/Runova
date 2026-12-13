@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -141,8 +142,9 @@ fun RunovaIcon(
             text = glyph,
             style = TextStyle(
                 fontFamily = IconFamily,
-                fontSize = (size.value * 0.875f).sp,
-                lineHeight = size.value.sp,
+                // As large as its box, whatever size the person reads text at.
+                fontSize = with(LocalDensity.current) { (size * 0.875f).toSp() },
+                lineHeight = with(LocalDensity.current) { size.toSp() },
                 color = color,
                 textAlign = TextAlign.Center,
             ),
