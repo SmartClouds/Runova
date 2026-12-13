@@ -287,7 +287,11 @@ impl Runner {
         self.call(
             "vault.lock",
             None,
-            |view: &mut AppView, _: Value| view.vault.state = VaultLockState::Locked,
+            |view: &mut AppView, _: Value| {
+                // A reply from just before the lock may have brought the list back.
+                hide_locked(&mut view.vault);
+                view.vault.state = VaultLockState::Locked;
+            },
             |_| {},
         );
     }

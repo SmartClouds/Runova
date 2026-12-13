@@ -39,7 +39,7 @@ use runova_transfer::receiver::{ReceiveOutcome, ReceiveState, receive_batch_with
 use runova_transfer::sender::{SendOutcome, SendPlan, send_batch};
 use runova_transfer::source::PathOpener;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -458,12 +458,18 @@ enum Push {
     Event(u64, Value),
     Bytes(u64, Vec<u8>),
     End(u64, Option<(String, String)>),
+    /// An answer that was held back.
+    Late(u64, Value),
 }
 
 /// Answers calls from its table and remembers everything a phone asked for.
 #[derive(Default)]
 pub struct Computer {
     answers: Mutex<HashMap<String, Answer>>,
+    /// Methods that are heard and never answered, as when the connection drops on the way back.
+    silent: Mutex<HashSet<String>>,
+    /// Calls heard while silent, by method, to be answered later.
+    unanswered: Mutex<Vec<(String, u64)>>,
     pub calls: Mutex<Vec<(String, Option<Value>)>>,
     subscriptions: Mutex<HashMap<String, u64>>,
     pub unsubscribed: Mutex<Vec<u64>>,
@@ -553,6 +559,7 @@ impl LinkTransport for Cutting {
 
 impl Computer {
     pub fn answer(&self, method: &str, value: Value) {
+        self.silent.lock().unwrap().remove(method);
         self.answers
             .lock()
             .unwrap()
@@ -564,6 +571,21 @@ impl Computer {
             method.to_owned(),
             Err((code.to_owned(), message.to_owned())),
         );
+    }
+
+    pub fn keep_silent_on(&self, method: &str) {
+        self.silent.lock().unwrap().insert(method.to_owned());
+    }
+
+    /// Answers now what was heard while silent on this method.
+    pub fn answer_late(&self, method: &str, value: Value) {
+        self.silent.lock().unwrap().remove(method);
+        let calls = std::mem::take(&mut *self.unanswered.lock().unwrap());
+        for (heard, id) in calls {
+            if heard == method {
+                self.send(Push::Late(id, value.clone()));
+            }
+        }
     }
 
     pub fn params_of(&self, method: &str) -> Vec<Option<Value>> {
@@ -916,6 +938,10 @@ impl Computer {
                             Push::Bytes(id, bytes) => {
                                 link.send_binary(&encode_stream(id as u32, &bytes)).await.unwrap();
                             }
+                            Push::Late(id, v) => {
+                                let m = ManageMessage::RpcResult { id, ok: true, v: Some(v), code: None, message: None };
+                                link.send_text(&serde_json::to_string(&m).unwrap()).await.unwrap();
+                            }
                             Push::End(id, why) => {
                                 let (code, message) = why.unzip();
                                 let m = ManageMessage::RpcEnd { id, code, message };
@@ -932,6 +958,10 @@ impl Computer {
         match parse_message(text) {
             Some(ManageMessage::RpcCall { id, m, p }) => {
                 self.calls.lock().unwrap().push((m.clone(), p));
+                if self.silent.lock().unwrap().contains(&m) {
+                    self.unanswered.lock().unwrap().push((m, id));
+                    return;
+                }
                 let answer = self
                     .answers
                     .lock()

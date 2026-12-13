@@ -325,6 +325,39 @@ async fn locking_clears_the_list_and_the_value() {
     assert!(view.vault.open_entry.is_none());
 }
 
+/// A reply from just before the lock says the vault is open, and brings the list back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_vault_is_never_shown_with_its_list() {
+    let world = revealed().await;
+    world.computer.keep_silent_on("vault.lock");
+    let before = world.views.0.lock().unwrap().len();
+    world.engine.vault_lock();
+    // Gone and back again. Each is on screen for too short a time to wait for on its own.
+    let came_back = || {
+        let views = world.views.0.lock().unwrap();
+        views[before..]
+            .iter()
+            .skip_while(|v| !v.vault.entries.is_empty())
+            .any(|v| !v.vault.entries.is_empty())
+    };
+    world.until(|_| came_back(), "the older reply").await;
+
+    world.computer.answer_late("vault.lock", json!(null));
+    world.computer.answer("vault.status", status("locked"));
+    world
+        .until(|v| v.vault.state == VaultLockState::Locked, "locked")
+        .await;
+    tokio::time::sleep(Duration::from_millis(60)).await;
+
+    let views = world.views.0.lock().unwrap();
+    assert!(
+        views
+            .iter()
+            .filter(|v| v.vault.state == VaultLockState::Locked)
+            .all(|v| v.vault.entries.is_empty() && v.vault.revealed.is_none())
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_lock_from_the_computer_is_noticed_and_clears_the_value() {
     let world = revealed().await;
