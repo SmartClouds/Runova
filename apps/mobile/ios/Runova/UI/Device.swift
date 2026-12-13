@@ -13,6 +13,7 @@ private let moreSections = [
     TabItem(id: "studio", title: "Studio", icon: RunovaIcons.studio),
     TabItem(id: "prompts", title: "Prompt Builder", icon: RunovaIcons.sparkles),
     TabItem(id: "tasks", title: "Tasks", icon: RunovaIcons.doneAll),
+    TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
     TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
     TabItem(id: "deploy", title: "Deploy", icon: RunovaIcons.deploy),
     TabItem(id: "cloudflare", title: "Cloudflare", icon: RunovaIcons.cloud),
@@ -70,6 +71,7 @@ struct DeviceShell: View {
         case "studio": return .studio
         case "prompts": return .prompts
         case "tasks": return .tasks
+        case "boards": return .boards
         default: return nil
         }
     }
@@ -155,6 +157,7 @@ struct DeviceShell: View {
                                         .frame(maxHeight: .infinity, alignment: .top)
                                     if let error = view.error { ErrorLine(message: error) }
                                 }
+                            case "boards": BoardsTab(view: view, intents: intents.boards, withTitle: false)
                             case "monitoring": MonitoringTab(view: view, intents: intents.monitoring)
                             case "pipelines":
                                 VStack(alignment: .leading, spacing: 0) {
@@ -179,6 +182,10 @@ struct DeviceShell: View {
                     ) { tab = $0 }
                 }
             }
+        }
+        .accessibilityHidden(boardsTakeTheScreen(view))
+        .overlay {
+            if boardsTakeTheScreen(view) { BoardsOverlay(view: view, intents: intents.boards) }
         }
         .onAppear { intents.openSection(onShow) }
         .onChange(of: onShow) { intents.openSection($0) }

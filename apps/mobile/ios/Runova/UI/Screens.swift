@@ -48,6 +48,7 @@ struct AppIntents {
     var studio = StudioIntents()
     var prompts = PromptIntents()
     var tasks = TaskIntents()
+    var boards = BoardIntents()
     var lock = LockIntents()
     var passcode = PasscodeIntents()
     var phrases = PhraseIntents()
@@ -57,6 +58,7 @@ struct AppIntents {
 
 let appTabs = [
     TabItem(id: "systems", title: "Systems", icon: RunovaIcons.systems),
+    TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
     TabItem(id: "monitors", title: "Monitors", icon: RunovaIcons.monitoring),
     TabItem(id: "inbox", title: "Inbox", icon: RunovaIcons.notifications),
     TabItem(id: "account", title: "Account", icon: RunovaIcons.account),
@@ -181,29 +183,42 @@ struct AppRoot: View {
         } else if appSection == "monitors", let monitor = openMonitor {
             MonitorScreen(monitor: monitor, intents: intents.monitoring)
         } else {
-            VStack(spacing: 0) {
-                Group {
-                    switch appSection {
-                    case "account":
-                        AccountTab(view: view, intents: intents)
-                            .onAppear { intents.openSection(.account) }
-                            .onDisappear { intents.openSection(nil) }
-                    case "inbox":
-                        InboxTab(view: view, intents: intents.notifications, tab: $tab)
-                            .onAppear { intents.openSection(.notifications) }
-                            .onDisappear { intents.openSection(nil) }
-                    case "monitors":
-                        RunovaScreen(title: "Monitors") {
-                            MonitoringTab(view: view, intents: intents.monitoring)
-                                .onAppear { intents.openSection(.monitoring) }
-                                .onDisappear { intents.openSection(nil) }
-                        }
-                    default: SystemsScreen(view: view, intents: intents)
-                    }
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-                RunovaBottomBar(tabs: appTabs, selected: appSection) { tab = $0 }
+            // A board and a card lie over the tabs, which stay as they were under them.
+            let covered = boardsTakeTheScreen(view)
+            ZStack {
+                tabs.accessibilityHidden(covered)
+                if covered { BoardsOverlay(view: view, intents: intents.boards) }
             }
+        }
+    }
+
+    private var tabs: some View {
+        VStack(spacing: 0) {
+            Group {
+                switch appSection {
+                case "account":
+                    AccountTab(view: view, intents: intents)
+                        .onAppear { intents.openSection(.account) }
+                        .onDisappear { intents.openSection(nil) }
+                case "inbox":
+                    InboxTab(view: view, intents: intents.notifications, tab: $tab)
+                        .onAppear { intents.openSection(.notifications) }
+                        .onDisappear { intents.openSection(nil) }
+                case "boards":
+                    BoardsTab(view: view, intents: intents.boards)
+                        .onAppear { intents.openSection(.boards) }
+                        .onDisappear { intents.openSection(nil) }
+                case "monitors":
+                    RunovaScreen(title: "Monitors") {
+                        MonitoringTab(view: view, intents: intents.monitoring)
+                            .onAppear { intents.openSection(.monitoring) }
+                            .onDisappear { intents.openSection(nil) }
+                    }
+                default: SystemsScreen(view: view, intents: intents)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            RunovaBottomBar(tabs: appTabs, selected: appSection) { tab = $0 }
         }
     }
 }

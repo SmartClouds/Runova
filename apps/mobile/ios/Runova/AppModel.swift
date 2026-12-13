@@ -47,6 +47,16 @@ final class KeychainStore: SecureStore {
 
 private let site = "https://runovahq.com"
 private let backgroundGraceMs: UInt64 = 30_000
+/// The most a file on a card can be. The website has the same limit.
+private let boardFileBytes = 25 * 1024 * 1024
+
+/// A file's name with nothing in it that leads elsewhere, since it comes from whoever added the file.
+func safeFileName(_ name: String) -> String {
+    let refused = CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)
+    let clean = name.components(separatedBy: refused).joined(separator: "_")
+    let kept = String(clean.drop { $0 == "." }.suffix(120))
+    return kept.isEmpty ? "file" : kept
+}
 
 /// Holds the core and publishes what it says for SwiftUI.
 @MainActor
@@ -66,6 +76,7 @@ final class AppModel: NSObject, ObservableObject {
             secure: secure,
             listener: Listener(model: self))
         core?.engine().setReceiveFolder(path: Self.receivedFolder())
+        core?.engine().setTimeZone(name: TimeZone.current.identifier)
         // The core makes the seed the first time, so this has to come after it.
         if let seed = secure.get(key: "identity-seed"), let secret = notificationSecret(identitySeed: seed) {
             NotificationSecret.store(secret)
@@ -256,6 +267,7 @@ final class AppModel: NSObject, ObservableObject {
                 start: { [weak self] in self?.engine?.tasksStart() },
                 pause: { [weak self] in self?.engine?.tasksPause() },
                 resume: { [weak self] in self?.engine?.tasksResume() }),
+            boards: boardIntents,
             lock: LockIntents(
                 key: { [weak self] in self?.engine?.lockKey(digit: $0) },
                 backspace: { [weak self] in self?.engine?.lockBackspace() },
@@ -388,10 +400,76 @@ final class AppModel: NSObject, ObservableObject {
         scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
     }
 
-    private static func share(_ path: String) {
-        let sheet = UIActivityViewController(activityItems: [URL(fileURLWithPath: path)], applicationActivities: nil)
+    private static func share(_ path: String) { share(items: [URL(fileURLWithPath: path)]) }
+
+    private static func share(items: [Any]) {
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
+    }
+
+    private var boardIntents: BoardIntents {
+        BoardIntents(
+            act: { [weak self] in self?.engine?.boards(intent: $0) },
+            picture: { [weak self] in self?.engine?.boardPicture(key: $0) },
+            attach: { [weak self] urls in
+                for url in urls {
+                    self?.readPicked(url) { name, mime, bytes in
+                        self?.engine?.boardAttach(name: name, mime: mime, bytes: bytes)
+                    }
+                }
+            },
+            setPicture: { [weak self] data in
+                Task { @MainActor in
+                    // Photos are often HEIC, which the website does not read.
+                    let jpeg = await Task.detached { UIImage(data: data)?.jpegData(compressionQuality: 0.88) }.value
+                    self?.engine?.boardSetPicture(name: "background.jpg", mime: "image/jpeg", bytes: jpeg ?? data)
+                }
+            },
+            importBoard: { [weak self] team, isPrivate, url in
+                self?.readPicked(url) { name, _, bytes in
+                    self?.engine?.boardImport(teamId: team, private: isPrivate, name: name, bytes: bytes)
+                }
+            },
+            mentions: { [weak self] in self?.engine?.boardMentions(text: $0, people: $1) ?? [] },
+            shareLink: { link in if let url = URL(string: link) { Self.share(items: [url]) } })
+    }
+
+    /// Reads a picked file off the main thread. The core says no to one that is too large.
+    private func readPicked(_ url: URL, use: @escaping (_ name: String, _ mime: String, _ bytes: Data) -> Void) {
+        Task { @MainActor in
+            let bytes = await Task.detached { () -> Data? in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+                defer { try? file.close() }
+                // One byte over the limit is enough to know, and keeps a film out of memory.
+                return try? file.read(upToCount: boardFileBytes + 1)
+            }.value
+            guard let bytes else { return }
+            let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            use(url.lastPathComponent, mime, bytes)
+        }
+    }
+
+    private var lastBoardFile: UInt64 = 0
+
+    /// A file of a card, or an export, once the core has it: kept for a while and offered to share or save.
+    func openBoardFile(_ view: AppView) {
+        guard let file = view.boards.file, file.serial != lastBoardFile else { return }
+        lastBoardFile = file.serial
+        guard let bytes = engine?.takeBoardFile() else { return }
+        Task { @MainActor in
+            let target = await Task.detached { () -> URL? in
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent("boards", isDirectory: true)
+                try? FileManager.default.removeItem(at: folder)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let target = folder.appendingPathComponent(safeFileName(file.name))
+                guard (try? bytes.write(to: target, options: [.atomic, .completeFileProtection])) != nil else { return nil }
+                return target
+            }.value
+            if let target { Self.share(target.path) }
+        }
     }
 
     private var studioIntents: StudioIntents {
@@ -715,6 +793,8 @@ final class AppModel: NSObject, ObservableObject {
         switch phase {
         case .active:
             reportBiometrics()
+            // The phone may have travelled, and a board says when things are due.
+            core?.engine().setTimeZone(name: TimeZone.current.identifier)
             core?.lifecycle(change: .foregrounded)
         case .background: core?.lifecycle(change: .backgrounded(graceMs: backgroundGraceMs))
         default: break
@@ -777,6 +857,7 @@ private final class Listener: ViewListener {
             model?.unlockIfAsked(view)
             model?.keepSending(view)
             model?.keepPushLabels(view)
+            model?.openBoardFile(view)
         }
     }
 }
