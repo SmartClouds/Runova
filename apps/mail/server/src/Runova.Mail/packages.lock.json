@@ -2,6 +2,25 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
+      "AWSSDK.S3": {
+        "type": "Direct",
+        "requested": "[4.1.4.3, )",
+        "resolved": "4.1.4.3",
+        "contentHash": "UKiIRQ5h5/TqZ1tBXUAqKErLRXcz5x0xR2mGh77F6HSSeYZW90YebjZ+Emu4nZZEURcc1QFdqqbA+KLSFL+t/w==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.3.1, 5.0.0)"
+        }
+      },
+      "HtmlSanitizer": {
+        "type": "Direct",
+        "requested": "[9.2.1039, )",
+        "resolved": "9.2.1039",
+        "contentHash": "PKxy1hYknAij8YlHCC2a9GSqzUd4bh3IvY+abJBvOH1FKcZpbyafEHtdFcXQBt12Y7hNPkNEOP6Qa7uKNSs/yA==",
+        "dependencies": {
+          "AngleSharp": "1.7.2",
+          "AngleSharp.Css": "1.0.2"
+        }
+      },
       "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
         "type": "Direct",
         "requested": "[11.0.1, )",
@@ -48,11 +67,44 @@
           "SQLitePCLRaw.core": "3.0.5"
         }
       },
+      "MimeKit.Core": {
+        "type": "Direct",
+        "requested": "[5.1.0, )",
+        "resolved": "5.1.0",
+        "contentHash": "iL8Sf6xj6+0Zs0HiBHWhmmjufTKuthcn3HLj9PNLBOT7GjO7HKPAPuPk30EzakNYi0g1sCLSU36l2AT79V7hQg=="
+      },
       "Riok.Mapperly": {
         "type": "Direct",
         "requested": "[4.3.1, )",
         "resolved": "4.3.1",
         "contentHash": "oSE+OVLHyiojrws0QVbQaAT2YKsYbyHqJXPdV7EhGseR/dYgeWS2x1T5qY5I4E+RJkJqMSG+FyZOq4SljWgJWQ=="
+      },
+      "AngleSharp": {
+        "type": "Transitive",
+        "resolved": "1.7.2",
+        "contentHash": "r1rb5Qo/0KPzmP0nbSiXPDVfh4Ctu0B+y1RyyUq73g4sgAmEW7q10RDyTq2ZsILwtO9O2LAvMrUles7eD4zz1g=="
+      },
+      "AngleSharp.Css": {
+        "type": "Transitive",
+        "resolved": "1.0.2",
+        "contentHash": "XeBxh0h/73+MWFsGfeMwiK7xbzAK3YeHFdUIrMH1P90amIrDFD/vUDIrPlF3CixqaMH5MRIUvT6Ux+2zvhJ3SA==",
+        "dependencies": {
+          "AngleSharp": "[1.5.0, 2.0.0)"
+        }
+      },
+      "AWSSDK.Core": {
+        "type": "Transitive",
+        "resolved": "4.1.3.1",
+        "contentHash": "gF3nG2BIMzR/5SHHEyRVjfJ5Gann5X9W69MqAxeJhpNioaLuhl9q54PjJviWcBMullaoYA8pfBAFy6CJfzUFSw==",
+        "dependencies": {
+          "AWSSDK.Extensions.Numerics": "[4.1.0, 5.0.0)",
+          "System.IO.Hashing": "11.0.0"
+        }
+      },
+      "AWSSDK.Extensions.Numerics": {
+        "type": "Transitive",
+        "resolved": "4.1.0",
+        "contentHash": "hhoiXT1aUyVgIiQbQoqG3L1EEneqXDh2GKyH5izUlO6Rzi9GAAi8S6mlLiVwow23+EGg77zHjdmUi+ia3RSUTg=="
       },
       "Humanizer.Core": {
         "type": "Transitive",
@@ -287,6 +339,11 @@
           "System.Composition.Hosting": "10.0.1",
           "System.Composition.Runtime": "10.0.1"
         }
+      },
+      "System.IO.Hashing": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
       }
     }
   }

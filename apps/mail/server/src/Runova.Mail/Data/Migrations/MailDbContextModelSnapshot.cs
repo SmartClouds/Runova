@@ -15,7 +15,7 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213105931_Initial";
+    public override string LastMigrationId => "20261213123952_Mailboxes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -84,6 +84,21 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserTokens");
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.AddressTarget", b =>
+            {
+                b.Property<Guid>("AddressId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("AddressId", "MailboxId");
+
+                b.HasIndex("MailboxId");
+
+                b.ToTable("AddressTargets");
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.AuditAnchor", b =>
             {
                 b.Property<int>("Id")
@@ -141,6 +156,323 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("At");
 
                 b.ToTable("AuditEvents");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailAddress", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("DomainId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LocalPart")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DomainId", "LocalPart")
+                    .IsUnique();
+
+                b.ToTable("Addresses");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailDeletion", b =>
+            {
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("At")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("MailboxId", "ItemId");
+
+                b.HasIndex("MailboxId", "Revision");
+
+                b.ToTable("Deletions");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailDomain", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("CatchAllMailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CatchAllMailboxId");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Domains");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailFolder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Position")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentId");
+
+                b.HasIndex("MailboxId", "Revision");
+
+                b.HasIndex("MailboxId", "Kind", "ParentId", "Name")
+                    .IsUnique();
+
+                b.ToTable("Folders");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailLabel", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Color")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MailboxId", "Name")
+                    .IsUnique();
+
+                b.HasIndex("MailboxId", "Revision");
+
+                b.ToTable("Labels");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailMessage", b =>
+            {
+                b.Property<long>("Seq")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Attachments")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BaseSubject")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BodyObject")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.Property<string>("Dmarc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("FolderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FromAddress")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FromName")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("HasFiles")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("HeaderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsRead")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsStarred")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool?>("LearnedAsSpam")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("MovedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("PreviousFolderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RawObject")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("ReceivedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Recipients")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("SentAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Size")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Snippet")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SpamReasons")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("SpamScore")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ThreadId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Seq");
+
+                b.HasIndex("BodyObject");
+
+                b.HasIndex("FolderId");
+
+                b.HasIndex("Id")
+                    .IsUnique();
+
+                b.HasIndex("RawObject");
+
+                b.HasIndex("MailboxId", "ContentHash");
+
+                b.HasIndex("MailboxId", "HeaderId");
+
+                b.HasIndex("MailboxId", "Revision");
+
+                b.HasIndex("MailboxId", "BaseSubject", "ReceivedAt");
+
+                b.HasIndex("MailboxId", "FolderId", "ReceivedAt");
+
+                b.HasIndex("MailboxId", "ThreadId", "ReceivedAt");
+
+                b.ToTable("Messages");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("AddLabelId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FromContains")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool?>("HasAttachment")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("MarkRead")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("MoveToFolderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Position")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Star")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("SubjectContains")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ToContains")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AddLabelId");
+
+                b.HasIndex("MoveToFolderId");
+
+                b.HasIndex("MailboxId", "Position");
+
+                b.ToTable("Rules");
             });
 
         modelBuilder.Entity("Runova.Mail.Data.MailUser", b =>
@@ -232,6 +564,129 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Users");
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.Mailbox", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("ForgottenBefore")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("LearnedHam")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("LearnedSpam")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("QuotaBytes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Revision")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("UsedBytes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("Mailboxes");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MessageLabel", b =>
+            {
+                b.Property<long>("MessageSeq")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("LabelId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("MessageSeq", "LabelId");
+
+                b.HasIndex("LabelId");
+
+                b.ToTable("MessageLabels");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MessageReference", b =>
+            {
+                b.Property<long>("MessageSeq")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("HeaderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("MessageSeq", "HeaderId");
+
+                b.HasIndex("MailboxId", "HeaderId");
+
+                b.ToTable("References");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.SenderRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Allow")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Sender")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MailboxId", "Sender")
+                    .IsUnique();
+
+                b.ToTable("SenderRules");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.ServerSecret", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Name");
+
+                b.ToTable("Secrets");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.SpamWord", b =>
+            {
+                b.Property<Guid>("MailboxId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Word")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Ham")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Spam")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("MailboxId", "Word");
+
+                b.ToTable("SpamWords");
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.UserSession", b =>
             {
                 b.Property<Guid>("Id")
@@ -313,6 +768,155 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.AddressTarget", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailAddress", null)
+                    .WithMany("Targets")
+                    .HasForeignKey("AddressId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailAddress", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailDomain", null)
+                    .WithMany()
+                    .HasForeignKey("DomainId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailDeletion", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailDomain", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("CatchAllMailboxId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailFolder", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.MailFolder", null)
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailLabel", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailMessage", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailFolder", null)
+                    .WithMany()
+                    .HasForeignKey("FolderId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailRule", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailLabel", null)
+                    .WithMany()
+                    .HasForeignKey("AddLabelId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.MailFolder", null)
+                    .WithMany()
+                    .HasForeignKey("MoveToFolderId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.Mailbox", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailUser", null)
+                    .WithOne()
+                    .HasForeignKey("Runova.Mail.Data.Mailbox", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MessageLabel", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailLabel", null)
+                    .WithMany()
+                    .HasForeignKey("LabelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.MailMessage", null)
+                    .WithMany()
+                    .HasForeignKey("MessageSeq")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MessageReference", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailMessage", null)
+                    .WithMany()
+                    .HasForeignKey("MessageSeq")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.SenderRule", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.SpamWord", b =>
+            {
+                b.HasOne("Runova.Mail.Data.Mailbox", null)
+                    .WithMany()
+                    .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.UserSession", b =>
             {
                 b.HasOne("Runova.Mail.Data.MailUser", null)
@@ -320,6 +924,11 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailAddress", b =>
+            {
+                b.Navigation("Targets");
             });
 #pragma warning restore 612, 618
     }

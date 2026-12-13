@@ -10,6 +10,16 @@
     <!-- Design-time only (migrations). It never ships. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
   </ItemGroup>
+  <ItemGroup Label="Mail files">
+    <!-- Garage speaks S3. This is the only part of the AWS SDK the server uses. -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+  </ItemGroup>
+  <ItemGroup Label="Messages">
+    <!-- MIME without the cryptography package: signatures are checked by Cloudflare and made by the sender. -->
+    <PackageVersion Include="MimeKit.Core" Version="5.1.0" />
+    <!-- Brings AngleSharp, which also turns HTML into text. -->
+    <PackageVersion Include="HtmlSanitizer" Version="9.2.1039" />
+  </ItemGroup>
   <ItemGroup Label="API">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
   </ItemGroup>
@@ -18,9 +28,11 @@
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

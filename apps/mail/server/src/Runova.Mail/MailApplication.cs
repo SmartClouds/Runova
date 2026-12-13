@@ -10,12 +10,16 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Accounts;
+using Runova.Mail.Api;
 using Runova.Mail.Audit;
 using Runova.Mail.Data;
+using Runova.Mail.Delivery;
 using Runova.Mail.Hosting;
 using Runova.Mail.Http;
+using Runova.Mail.Mailboxes;
 using Runova.Mail.Security;
 using Runova.Mail.Setup;
+using Runova.Mail.Storage;
 using Runova.ServerCore.Security;
 
 namespace Runova.Mail;
@@ -57,9 +61,11 @@ internal static class MailApplication
         services.AddHostedService<Housekeeping>();
         services.AddSingleton<SetupCode>();
         services.AddMailAuthentication();
+        services.AddMailboxes();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, RefusalReasons>();
         services.AddMailRateLimits();
         services.AddSingleton<IProblemDetailsWriter, ProblemWriter>();
+        services.AddExceptionHandler<UnavailableHandler>();
         services.AddProblemDetails();
         services.ConfigureHttpJsonOptions(options =>
         {
@@ -90,6 +96,9 @@ internal static class MailApplication
         api.MapSetup();
         api.MapAccounts();
         api.MapAudit();
+        api.MapMail();
+        app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
+            .RequireAuthorization(MailPolicies.SignedIn);
         // Without this the fallback policy would answer 401 to a mistyped path, and send somebody to sign in.
         app.MapFallback("/api/{**path}", () => Problems.Of(Problems.NotFound, "The mail server has no such address.")).AllowAnonymous();
         app.MapOpenApi().AllowAnonymous();
@@ -117,11 +126,31 @@ internal static class MailApplication
             .AddTokenProvider<OneTimeAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider)
             .AddPasswordValidator<CommonPasswordValidator>();
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = MailIdentity.Pbkdf2Iterations);
+        services.AddScoped<AddressBook>();
+        services.AddMailFiles();
         services.AddSingleton<SignInThrottle>();
         services.AddScoped<SignIn>();
         services.AddSingleton<Redactor>();
         services.AddSingleton<AuditLog>();
         return services;
+    }
+
+    /// <summary>What reads and changes mailboxes, which only the running server does.</summary>
+    private static void AddMailboxes(this IServiceCollection services)
+    {
+        services.AddSignalR(options =>
+        {
+            options.EnableDetailedErrors = false;
+            // Clients only ever say hello and answer pings.
+            options.MaximumReceiveMessageSize = 4 * 1024;
+        });
+        services.AddScoped<MailboxWriter>();
+        services.AddScoped<Deliverer>();
+        services.AddScoped<MailReading>();
+        services.AddScoped<MailChanges>();
+        services.AddScoped<MailActions>();
+        services.AddScoped<MailOrganizing>();
+        services.AddScoped<MailSweep>();
     }
 
     public static int PortOf(IConfiguration configuration) =>
@@ -132,7 +161,8 @@ internal static class MailApplication
             "ok", Version, !await db.Users.AnyAsync(u => u.Role == MailRoles.Owner, cancellationToken)));
 }
 
-/// <summary>Once a day: drops sessions that ended long ago and audit events older than a year.</summary>
+/// <summary>Once a day: drops sessions that ended long ago, audit events older than a year, and what
+/// <see cref="MailSweep"/> is for.</summary>
 internal sealed partial class Housekeeping(IServiceScopeFactory scopes, AuditLog audit, TimeProvider time, ILogger<Housekeeping> logger)
     : BackgroundService
 {
@@ -146,6 +176,7 @@ internal sealed partial class Housekeeping(IServiceScopeFactory scopes, AuditLog
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<Sessions>().PruneAsync(stoppingToken);
                 await audit.PruneAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<MailSweep>().RunAsync(stoppingToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {

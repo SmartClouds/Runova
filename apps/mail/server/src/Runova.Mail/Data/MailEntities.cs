@@ -1,0 +1,94 @@
+namespace Runova.Mail.Data;
+
+/// <summary>A domain this server takes mail for.</summary>
+internal sealed class MailDomain
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>In lower case, with punycode labels.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    public long CreatedAt { get; set; }
+
+    /// <summary>Who gets mail for an address nobody has, or null to refuse it.</summary>
+    public Guid? CatchAllMailboxId { get; set; }
+}
+
+/// <summary>An address at a domain. It can deliver to several mailboxes, and then it works as a group.</summary>
+internal sealed class MailAddress
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid DomainId { get; set; }
+
+    public string LocalPart { get; set; } = string.Empty;
+
+    public long CreatedAt { get; set; }
+
+    public List<AddressTarget> Targets { get; set; } = [];
+}
+
+internal sealed class AddressTarget
+{
+    public Guid AddressId { get; set; }
+
+    public Guid MailboxId { get; set; }
+}
+
+/// <summary>One person's mail.</summary>
+internal sealed class Mailbox
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid UserId { get; set; }
+
+    /// <summary>Goes up by one with every change, and stamps what the change touched.</summary>
+    public long Revision { get; set; }
+
+    /// <summary>What was deleted before this revision is no longer known. A client behind it reads everything again.</summary>
+    public long ForgottenBefore { get; set; }
+
+    /// <summary>The raw sizes of all its messages.</summary>
+    public long UsedBytes { get; set; }
+
+    /// <summary>Null for the server's default.</summary>
+    public long? QuotaBytes { get; set; }
+
+    /// <summary>How many messages the person marked as spam, and how many as not.</summary>
+    public int LearnedSpam { get; set; }
+
+    public int LearnedHam { get; set; }
+}
+
+internal sealed class MailFolder
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid MailboxId { get; set; }
+
+    /// <summary>One of <see cref="Mailboxes.FolderKinds"/>.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Only a person's own folder can be inside another one, and only one level deep.</summary>
+    public Guid? ParentId { get; set; }
+
+    public int Position { get; set; }
+
+    public long Revision { get; set; }
+}
+
+internal sealed class MailLabel
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid MailboxId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>One of the colors the clients know.</summary>
+    public string Color { get; set; } = string.Empty;
+
+    public long Revision { get; set; }
+}

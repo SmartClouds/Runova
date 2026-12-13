@@ -13,6 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 using Runova.Mail.Accounts;
 using Runova.Mail.Data;
 using Runova.Mail.Security;
+using Runova.Mail.Storage;
 
 namespace Runova.Mail.Tests.Infrastructure;
 
@@ -46,6 +47,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestCaller>();
+            services.AddSingleton<IObjectStore>(new MemoryObjectStore(Time));
             // The real count is the point in production and only CPU here. A hash names its own count.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1_000);
         });

@@ -12,4 +12,10 @@ internal static class FrozenIdentifiers
     public const string SecondFactorPurpose = "Runova.Mail.SecondFactor.v1";
     public const string AccessTokenPurpose = "Runova.Mail.AccessToken.v1";
     public const string SessionCookiePurpose = "Runova.Mail.SessionCookie.v1";
+
+    /// <summary>Seals the key every mail file's own key comes from.</summary>
+    public const string ObjectMasterKeyPurpose = "Runova.Mail.ObjectMasterKey.v1";
+
+    /// <summary>Goes before an object's name in the HKDF info of its key.</summary>
+    public const string ObjectKeyLabel = "Runova.Mail.Object.v1|";
 }

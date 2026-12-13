@@ -10,6 +10,35 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
 {
     public DbSet<UserSession> Sessions => Set<UserSession>();
 
+    // Mailboxes (E154).
+    public DbSet<MailDomain> Domains => Set<MailDomain>();
+
+    public DbSet<MailAddress> Addresses => Set<MailAddress>();
+
+    public DbSet<AddressTarget> AddressTargets => Set<AddressTarget>();
+
+    public DbSet<Mailbox> Mailboxes => Set<Mailbox>();
+
+    public DbSet<MailFolder> Folders => Set<MailFolder>();
+
+    public DbSet<MailLabel> Labels => Set<MailLabel>();
+
+    public DbSet<MailMessage> Messages => Set<MailMessage>();
+
+    public DbSet<MessageReference> References => Set<MessageReference>();
+
+    public DbSet<MessageLabel> MessageLabels => Set<MessageLabel>();
+
+    public DbSet<MailDeletion> Deletions => Set<MailDeletion>();
+
+    public DbSet<SenderRule> SenderRules => Set<SenderRule>();
+
+    public DbSet<MailRule> Rules => Set<MailRule>();
+
+    public DbSet<SpamWord> SpamWords => Set<SpamWord>();
+
+    public DbSet<ServerSecret> Secrets => Set<ServerSecret>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public DbSet<AuditAnchor> AuditAnchors => Set<AuditAnchor>();
@@ -49,5 +78,118 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             auditEvent.HasIndex(e => e.At);
         });
         builder.Entity<AuditAnchor>().Property(a => a.Id).ValueGeneratedNever();
+        ConfigureMailboxes(builder);
+        ConfigureMessages(builder);
+    }
+
+    private static void ConfigureMailboxes(ModelBuilder builder)
+    {
+        builder.Entity<MailDomain>(domain =>
+        {
+            domain.Property(d => d.Id).ValueGeneratedNever();
+            domain.Property(d => d.Name).HasMaxLength(253);
+            domain.HasIndex(d => d.Name).IsUnique();
+            domain.HasOne<Mailbox>().WithMany().HasForeignKey(d => d.CatchAllMailboxId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<MailAddress>(address =>
+        {
+            address.Property(a => a.Id).ValueGeneratedNever();
+            address.Property(a => a.LocalPart).HasMaxLength(64);
+            address.HasIndex(a => new { a.DomainId, a.LocalPart }).IsUnique();
+            address.HasOne<MailDomain>().WithMany().HasForeignKey(a => a.DomainId).OnDelete(DeleteBehavior.Cascade);
+            address.HasMany(a => a.Targets).WithOne().HasForeignKey(t => t.AddressId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<AddressTarget>(target =>
+        {
+            target.HasKey(t => new { t.AddressId, t.MailboxId });
+            target.HasOne<Mailbox>().WithMany().HasForeignKey(t => t.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Mailbox>(mailbox =>
+        {
+            mailbox.Property(m => m.Id).ValueGeneratedNever();
+            mailbox.HasIndex(m => m.UserId).IsUnique();
+            mailbox.HasOne<MailUser>().WithOne().HasForeignKey<Mailbox>(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MailFolder>(folder =>
+        {
+            folder.Property(f => f.Id).ValueGeneratedNever();
+            folder.Property(f => f.Kind).HasMaxLength(20);
+            folder.Property(f => f.Name).HasMaxLength(100);
+            folder.HasIndex(f => new { f.MailboxId, f.Revision });
+            // One of each built-in folder, and no two of a person's own with one name in one place.
+            folder.HasIndex(f => new { f.MailboxId, f.Kind, f.ParentId, f.Name }).IsUnique();
+            folder.HasOne<Mailbox>().WithMany().HasForeignKey(f => f.MailboxId).OnDelete(DeleteBehavior.Cascade);
+            folder.HasOne<MailFolder>().WithMany().HasForeignKey(f => f.ParentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MailLabel>(label =>
+        {
+            label.Property(l => l.Id).ValueGeneratedNever();
+            label.Property(l => l.Name).HasMaxLength(100);
+            label.Property(l => l.Color).HasMaxLength(20);
+            label.HasIndex(l => new { l.MailboxId, l.Name }).IsUnique();
+            label.HasIndex(l => new { l.MailboxId, l.Revision });
+            label.HasOne<Mailbox>().WithMany().HasForeignKey(l => l.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureMessages(ModelBuilder builder)
+    {
+        builder.Entity<MailMessage>(message =>
+        {
+            message.HasKey(m => m.Seq);
+            message.HasIndex(m => m.Id).IsUnique();
+            message.Property(m => m.Recipients).AsJson();
+            message.Property(m => m.Attachments).AsJson();
+            message.HasIndex(m => new { m.MailboxId, m.Revision });
+            message.HasIndex(m => new { m.MailboxId, m.FolderId, m.ReceivedAt });
+            message.HasIndex(m => new { m.MailboxId, m.ThreadId, m.ReceivedAt });
+            message.HasIndex(m => new { m.MailboxId, m.HeaderId });
+            message.HasIndex(m => new { m.MailboxId, m.ContentHash });
+            message.HasIndex(m => new { m.MailboxId, m.BaseSubject, m.ReceivedAt });
+            message.HasIndex(m => m.RawObject);
+            message.HasIndex(m => m.BodyObject);
+            message.HasOne<Mailbox>().WithMany().HasForeignKey(m => m.MailboxId).OnDelete(DeleteBehavior.Cascade);
+            // A folder is emptied before it goes, so a message can never vanish with one by accident.
+            message.HasOne<MailFolder>().WithMany().HasForeignKey(m => m.FolderId).OnDelete(DeleteBehavior.NoAction);
+        });
+        builder.Entity<MessageReference>(reference =>
+        {
+            reference.HasKey(r => new { r.MessageSeq, r.HeaderId });
+            reference.HasIndex(r => new { r.MailboxId, r.HeaderId });
+            reference.HasOne<MailMessage>().WithMany().HasForeignKey(r => r.MessageSeq).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MessageLabel>(link =>
+        {
+            link.HasKey(l => new { l.MessageSeq, l.LabelId });
+            link.HasOne<MailMessage>().WithMany().HasForeignKey(l => l.MessageSeq).OnDelete(DeleteBehavior.Cascade);
+            link.HasOne<MailLabel>().WithMany().HasForeignKey(l => l.LabelId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MailDeletion>(deletion =>
+        {
+            deletion.HasKey(d => new { d.MailboxId, d.ItemId });
+            deletion.HasIndex(d => new { d.MailboxId, d.Revision });
+            deletion.HasOne<Mailbox>().WithMany().HasForeignKey(d => d.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SenderRule>(rule =>
+        {
+            rule.Property(r => r.Id).ValueGeneratedNever();
+            rule.HasIndex(r => new { r.MailboxId, r.Sender }).IsUnique();
+            rule.HasOne<Mailbox>().WithMany().HasForeignKey(r => r.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MailRule>(rule =>
+        {
+            rule.Property(r => r.Id).ValueGeneratedNever();
+            rule.HasIndex(r => new { r.MailboxId, r.Position });
+            rule.HasOne<Mailbox>().WithMany().HasForeignKey(r => r.MailboxId).OnDelete(DeleteBehavior.Cascade);
+            // A rule whose folder or label is gone has nothing left to do with it.
+            rule.HasOne<MailFolder>().WithMany().HasForeignKey(r => r.MoveToFolderId).OnDelete(DeleteBehavior.SetNull);
+            rule.HasOne<MailLabel>().WithMany().HasForeignKey(r => r.AddLabelId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<SpamWord>(word =>
+        {
+            word.HasKey(w => new { w.MailboxId, w.Word });
+            word.HasOne<Mailbox>().WithMany().HasForeignKey(w => w.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ServerSecret>().HasKey(s => s.Name);
     }
 }

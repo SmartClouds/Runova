@@ -164,7 +164,9 @@ internal static class MailAuthentication
 
             var properties = new AuthenticationProperties
             {
-                ExpiresUtc = expiresAt is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null,
+                // The hub closes a connection when this runs out, and the client comes back with whoever
+                // it is by then. A cookie says no time of its own, so it gets a token's.
+                ExpiresUtc = expiresAt is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : TimeProvider.GetUtcNow() + SessionTokens.AccessLifetime,
             };
             return AuthenticateResult.Success(new AuthenticationTicket(PrincipalOf(found.Session, found.User), properties, Scheme.Name));
         }

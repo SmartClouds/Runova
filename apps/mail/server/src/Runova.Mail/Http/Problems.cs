@@ -28,6 +28,7 @@ internal static class Problems
     public static readonly ProblemType CrossSite = new("cross-site", 403, "The request came from another site.");
     public static readonly ProblemType NotFound = new("not-found", 404, "Nothing was found here.");
     public static readonly ProblemType Conflict = new("conflict", 409, "The request conflicts with what is stored.");
+    public static readonly ProblemType ResyncRequired = new("resync-required", 410, "Start over and read everything again.");
     public static readonly ProblemType PayloadTooLarge = new("payload-too-large", 413, "The request body is too large.");
     public static readonly ProblemType SignInBlocked = new("sign-in-blocked", 423, "Too many wrong tries.");
     public static readonly ProblemType RateLimited = new("rate-limited", 429, "Too many requests.");
@@ -37,7 +38,7 @@ internal static class Problems
     // The first type of each status is its general one.
     private static readonly Dictionary<int, ProblemType> _byStatus = new ProblemType[]
     {
-        ValidationFailed, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, SignInBlocked, RateLimited, Internal, Unavailable,
+        ValidationFailed, Unauthorized, Forbidden, NotFound, Conflict, ResyncRequired, PayloadTooLarge, SignInBlocked, RateLimited, Internal, Unavailable,
     }.ToDictionary(type => type.Status);
 
     public static ProblemType? ForStatus(int status) => _byStatus.GetValueOrDefault(status);
@@ -65,6 +66,21 @@ internal static class Problems
             HttpContext = http,
             ProblemDetails = { Type = type.Uri, Title = type.Title, Status = type.Status, Detail = detail },
         });
+    }
+}
+
+/// <summary>The mail files being away is not a fault in the server, and trying again later helps.</summary>
+internal sealed class UnavailableHandler : Microsoft.AspNetCore.Diagnostics.IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is not Storage.ObjectStoreUnavailableException)
+        {
+            return false;
+        }
+
+        await Problems.WriteAsync(httpContext, Problems.Unavailable, "The mail files can not be reached right now. Try again in a moment.");
+        return true;
     }
 }
 

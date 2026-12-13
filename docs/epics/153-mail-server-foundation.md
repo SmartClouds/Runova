@@ -57,8 +57,8 @@ second setup, a code used twice, sessions after a password change, the caller's 
 authenticator key, step-up, an owed password, the setup code, the audit trail's policy) and the tests
 caught every one. From E154 on every task starts with a failing test.
 
-Not proven on Windows: that the database and the data folder are readable by their owner alone (AC1).
-The test checks it on Linux, in the Mail server CI job, which has not run yet.
+That the database and the data folder are readable by their owner alone (AC1) can only be checked on
+Linux. It was, in a container. The Mail server CI job runs the same test and has not run yet.
 
 The tests found two faults, now fixed: an unknown API path answered 401 instead of 404, and the sign-in
 throttle had no bound on its memory. Identity's own lockout was dropped while designing, because it only
