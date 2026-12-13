@@ -34,8 +34,10 @@ const STEP_TONE: Record<string, string> = {
 
 export function StageTrack({
   task,
+  className,
 }: {
   task: Pick<OrchestratorTask, 'stage' | 'assignment'>;
+  className?: string;
 }): React.JSX.Element {
   const steps = stageProgress(task);
   const words = steps
@@ -43,7 +45,11 @@ export function StageTrack({
     .map((step) => `${step.label}${step.state === 'now' ? ' under way' : ' done'}`)
     .join(', ');
   return (
-    <span role="img" aria-label={words || 'Not started'} className="flex w-24 shrink-0 gap-[3px]">
+    <span
+      role="img"
+      aria-label={words || 'Not started'}
+      className={cn('flex w-24 shrink-0 gap-[3px]', className)}
+    >
       {steps.map((step) => (
         <span
           key={step.key}

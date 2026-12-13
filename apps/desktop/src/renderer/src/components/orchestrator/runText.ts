@@ -74,7 +74,7 @@ export function taskStatus(state: OrchestrationState, task: OrchestratorTask): S
   const question = state.questions.find((item) => item.taskId === task.id && !item.answer);
   if (question) {
     return question.to === 'user'
-      ? { label: 'Asks you something', tone: 'warning' }
+      ? { label: 'Asks you', tone: 'warning' }
       : { label: `Asks ${state.team.head.name}`, tone: 'primary' };
   }
   if (task.stage === 'queued') {
@@ -195,6 +195,11 @@ export function seatStatus(run: OrchestrationState, seatId: string): SeatStatus 
       return { ...at, text: `${verb} ${working.id}`, tone: 'primary', live: true };
     }
   }
+}
+
+/** The CLI an agent or the head runs on. */
+export function seatCli(run: Pick<OrchestrationState, 'team'>, seatId: string): string | null {
+  return findSeat(run.team, seatId)?.cliId ?? null;
 }
 
 /** A member or seat id as a name, for a plan. */

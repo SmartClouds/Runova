@@ -43,7 +43,7 @@ describe('taskStatus', () => {
       'Stuck',
     ]);
     const passedOn = { ...run, questions: [{ ...question, to: 'user' as const }] };
-    expect(taskStatus(passedOn, run.tasks[0] as OrchestratorTask).label).toBe('Asks you something');
+    expect(taskStatus(passedOn, run.tasks[0] as OrchestratorTask).label).toBe('Asks you');
   });
 
   it('does not say a stopped run is still at it', () => {

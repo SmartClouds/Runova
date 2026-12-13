@@ -33,6 +33,7 @@ import {
   TerminalSquare,
   TriangleAlert,
 } from '@/components/icons';
+import { TeamStatusSegment } from '@/components/orchestrator/TeamStatusSegment';
 import { ProviderLogo } from '@/components/providerLogos';
 import { RelayPlanStatusSegment } from '@/components/relay/RelayPlanStatusSegment';
 import { RelayStatusSegment } from '@/components/relay/RelayStatusSegment';
@@ -1312,6 +1313,7 @@ export function StatusBar(): React.JSX.Element {
         <AgentSegments />
       </div>
       <div className="flex h-full shrink-0 items-center">
+        <TeamStatusSegment />
         <RelayStatusSegment />
         <RelayPlanStatusSegment />
         <RunSegments />

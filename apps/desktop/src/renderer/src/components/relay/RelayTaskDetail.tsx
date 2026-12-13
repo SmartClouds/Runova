@@ -11,7 +11,8 @@ import { MarkdownMessage } from '@/components/askAi/MarkdownMessage';
 import { CliLogo } from '@/components/cliLogos';
 import { MarkdownPreview } from '@/components/editor/MarkdownPreview';
 import { ArrowRight, CircleCheck, Pencil, Play, Sliders, Undo, X } from '@/components/icons';
-import { LoadFailure } from '@/components/pageKit';
+import { TaskTeamHistory } from '@/components/orchestrator/TeamInTasks';
+import { LoadFailure, PillTabs } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -99,6 +100,7 @@ export function RelayTaskDetail({
   const [redoOpen, setRedoOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const pack = usePlanPack(board.projectId);
+  const [tab, setTab] = useState<'details' | 'history'>('details');
 
   return (
     <aside
@@ -211,8 +213,23 @@ export function RelayTaskDetail({
         </DropdownMenu>
       </div>
 
+      <PillTabs
+        id="task-detail"
+        label={`About ${taskId}`}
+        size="xs"
+        items={[
+          { value: 'details', label: 'Details' },
+          { value: 'history', label: 'History' },
+        ]}
+        value={tab}
+        onChange={setTab}
+        className="mx-4 mt-3 self-start"
+      />
+
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        {query.isPending ? (
+        {tab === 'history' ? (
+          <TaskTeamHistory projectId={board.projectId} taskId={taskId} />
+        ) : query.isPending ? (
           <div aria-busy="true" className="space-y-2">
             <Skeleton className="h-4 w-1/3" />
             <Skeleton className="h-16" />

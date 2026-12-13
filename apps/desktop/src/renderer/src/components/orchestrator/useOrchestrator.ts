@@ -104,6 +104,23 @@ export function useRunLog(runId: string) {
   });
 }
 
+/** What teams did on one task, over every run it was part of, kept current while one is at it. */
+export function useTaskHistory(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.orchestratorTask(projectId, taskId);
+  useEffect(
+    () =>
+      bridge().onActivity((entry: ActivityEntry) => {
+        if (entry.projectId !== projectId || entry.taskId !== taskId) return;
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.orchestratorTask(projectId, taskId),
+        });
+      }),
+    [projectId, taskId, queryClient],
+  );
+  return useQuery({ queryKey, queryFn: () => bridge().taskHistory(projectId, taskId) });
+}
+
 /** The last lines of what the head, the reviewers and the test runs say while they are at it. */
 export function useRunFeed(runId: string, live: boolean) {
   const queryClient = useQueryClient();

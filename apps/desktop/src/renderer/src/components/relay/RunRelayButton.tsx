@@ -1,7 +1,8 @@
 import type { RelayTrigger } from '@runova/core';
 import type { RelayBoard } from '@shared/relayTypes';
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronDown, Clock, Play, TerminalSquare } from '@/components/icons';
+import { CalendarDays, ChevronDown, Clock, Play, TerminalSquare, Users } from '@/components/icons';
+import { type StartRequest, StartRunDialog } from '@/components/orchestrator/StartRunDialog';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import {
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -192,8 +194,8 @@ export function ScheduleRelayDialog({
 }
 
 /**
- * Starts the relay now, or schedules it. Split like a dropdown button: the face runs every task
- * that is not done, the arrow offers the rest.
+ * Starts the relay now, schedules it, or hands the tasks to a team. Split like a dropdown button:
+ * the face runs every task that is not done, the arrow offers the rest.
  */
 export function RunRelayButton({
   board,
@@ -204,6 +206,7 @@ export function RunRelayButton({
 }): React.JSX.Element {
   const { start } = useRelayActions();
   const [scheduling, setScheduling] = useState(false);
+  const [team, setTeam] = useState<StartRequest | null>(null);
   const runnable = board.tasks.some((task) => task.status !== 'done' && task.status !== 'blocked');
 
   return (
@@ -239,10 +242,28 @@ export function RunRelayButton({
             <DropdownMenuItem onSelect={() => setScheduling(true)}>
               <Clock /> Schedule…
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() =>
+                setTeam({
+                  projectId: board.projectId,
+                  taskIds: board.tasks
+                    .filter((task) => task.status !== 'done')
+                    .map((task) => task.id),
+                })
+              }
+            >
+              <Users /> Run with a team…
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       <ScheduleRelayDialog board={board} open={scheduling} onOpenChange={setScheduling} />
+      <StartRunDialog
+        request={team}
+        onStarted={() => setTeam(null)}
+        onClose={() => setTeam(null)}
+      />
     </>
   );
 }

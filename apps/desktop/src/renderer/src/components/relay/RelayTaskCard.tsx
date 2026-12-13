@@ -1,8 +1,10 @@
 import { budgetLevel, formatTokenCount } from '@runova/core';
+import type { OrchestratorRunView } from '@shared/orchestratorTypes';
 import type { RelayTaskCard as Card, RelayProjectSettings, RelayRunView } from '@shared/relayTypes';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CliLogo } from '@/components/cliLogos';
 import { CircleCheck, CircleX, Flask, TriangleAlert } from '@/components/icons';
+import { TeamTaskLine } from '@/components/orchestrator/TeamInTasks';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { FuelRing } from './FuelRing';
@@ -49,6 +51,7 @@ export function RelayTaskCard({
   card,
   settings,
   run,
+  team = null,
   selected,
   onOpen,
   onMove,
@@ -57,6 +60,8 @@ export function RelayTaskCard({
   card: Card;
   settings: RelayProjectSettings;
   run: RelayRunView | null;
+  /** The team that has this task right now. */
+  team?: OrchestratorRunView | null;
   selected: boolean;
   onOpen: () => void;
   onMove: (move: CardMove) => void;
@@ -72,6 +77,9 @@ export function RelayTaskCard({
   const { choice } = shown;
   const leg = run?.current?.taskId === card.id ? run.current : null;
   const context = useRelayContext(leg?.tabId);
+  const teamLive = team?.state.tasks.some(
+    (task) => task.id === card.id && (task.session !== null || task.job !== null),
+  );
 
   function onKeyDown(event: React.KeyboardEvent): void {
     if (!event.altKey) return;
@@ -116,7 +124,7 @@ export function RelayTaskCard({
           selected
             ? 'border-primary/60 ring-2 ring-primary/25'
             : 'border-border/70 hover:border-foreground/20',
-          leg &&
+          (leg || teamLive) &&
             'shadow-[0_0_0_1px_hsl(var(--primary)/0.35),0_8px_24px_-12px_hsl(var(--primary)/0.6)]',
         )}
       >
@@ -156,7 +164,11 @@ export function RelayTaskCard({
           </div>
           <p className="mt-1 line-clamp-2 text-[13px] leading-snug font-medium">{card.title}</p>
 
-          {leg ? (
+          {team ? (
+            <div className="mt-2 rounded-lg bg-foreground/[0.04] px-2 py-1.5">
+              <TeamTaskLine run={team} taskId={card.id} />
+            </div>
+          ) : leg ? (
             <div className="mt-2 flex items-center gap-2 rounded-lg bg-primary/[0.07] px-2 py-1">
               <FuelRing
                 used={context?.tokens ?? leg.contextTokens}
@@ -210,18 +222,20 @@ export function RelayTaskCard({
                 />
               </span>
             </SimpleTooltip>
-            <SimpleTooltip label={cardChoiceText(shown)}>
-              <span
-                data-testid="card-run-choice"
-                className="inline-flex max-w-[55%] items-center gap-1 rounded-full bg-foreground/[0.05] px-1.5 py-px text-[10px] text-muted-foreground"
-              >
-                <CliLogo cliId={choice.cliId} className="h-2.5 w-2.5" />
-                <span className="truncate">{choiceLabel(choice)}</span>
-                {shown.next ? (
-                  <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-primary/70" />
-                ) : null}
-              </span>
-            </SimpleTooltip>
+            {team ? null : (
+              <SimpleTooltip label={cardChoiceText(shown)}>
+                <span
+                  data-testid="card-run-choice"
+                  className="inline-flex max-w-[55%] items-center gap-1 rounded-full bg-foreground/[0.05] px-1.5 py-px text-[10px] text-muted-foreground"
+                >
+                  <CliLogo cliId={choice.cliId} className="h-2.5 w-2.5" />
+                  <span className="truncate">{choiceLabel(choice)}</span>
+                  {shown.next ? (
+                    <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-primary/70" />
+                  ) : null}
+                </span>
+              </SimpleTooltip>
+            )}
             {card.legCount > 0 ? (
               <SimpleTooltip
                 label={`${card.legCount} session${card.legCount === 1 ? '' : 's'} so far`}

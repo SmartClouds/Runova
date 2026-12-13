@@ -6,6 +6,7 @@ import { LayoutGroup } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { FolderKanban, Plus, Route, Sliders, Wand2, X } from '@/components/icons';
+import { TeamLiveStrip, teamTask, useProjectTeam } from '@/components/orchestrator/TeamInTasks';
 import { CatalogCardShimmer, EmptyState, LoadFailure } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -86,6 +87,7 @@ function BoardColumns({
 }): React.JSX.Element {
   const move = useBoardMoves(board.projectId);
   const [over, setOver] = useState<RelayTaskStatus | null>(null);
+  const team = useProjectTeam(board.projectId);
   const columns = boardColumns(board.tasks, board.order);
   const visible = (status: RelayTaskStatus) =>
     columns
@@ -176,6 +178,7 @@ function BoardColumns({
                     card={task}
                     settings={board.settings}
                     run={board.active}
+                    team={teamTask(team, task.id) ? team : null}
                     selected={selected === task.id}
                     onOpen={() => onSelect(task.id)}
                     onMove={(change) => onCardMove(task.id, column.status, change)}
@@ -240,6 +243,8 @@ export function RelayBoard({
   const [editingPlan, setEditingPlan] = useState(false);
   const showPlan = useRelayPlanDialogStore((s) => s.show);
   const pack = usePlanPack(projectId);
+  const team = useProjectTeam(projectId);
+  const closeBoard = useRelayBoardStore((s) => s.close);
 
   useEffect(() => setSelected(focusTaskId), [focusTaskId]);
 
@@ -326,6 +331,10 @@ export function RelayBoard({
           {board?.active ? (
             <div className="w-80">
               <RelayLiveStrip run={board.active} compact />
+            </div>
+          ) : team ? (
+            <div className="w-80">
+              <TeamLiveStrip view={team} onOpen={closeBoard} />
             </div>
           ) : board ? (
             <RunRelayButton board={board} />

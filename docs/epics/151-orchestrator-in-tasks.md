@@ -9,10 +9,10 @@ at the same time.
 
 ## Tasks
 
-- [ ] T1 Run with a team, from the run button, with the switch Let the head decide what runs in
+- [x] T1 Run with a team, from the run button, with the switch Let the head decide what runs in
   parallel.
-- [ ] T2 The agent on each task card, and the run in the Tasks tab and the status bar.
-- [ ] T3 A History tab in a task's details.
+- [x] T2 The agent on each task card, and the run in the Tasks tab and the status bar.
+- [x] T3 A History tab in a task's details.
 
 ## Acceptance criteria
 

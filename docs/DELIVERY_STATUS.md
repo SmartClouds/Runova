@@ -163,6 +163,7 @@ Plan: docs/ROADMAP.md
 | E148 | Orchestrator: the activity log | Complete | see git log | Append-only SQLite log of every decision, assignment, question, answer, review and merge, with search, filters, a task's whole history and export as Markdown or JSON |
 | E149 | Orchestrator: running a team | Complete | see git log | The main process side: a worktree per task, test runs, head and review turns, agents in terminal tabs with a gate and MCP tools, landing by fast-forward, recovery after a restart. Not tried with real agents yet (E152) |
 | E150 | Orchestrator: the page | Complete | see git log | Runs, teams and history: a team builder, the start flow, a run drawn as a score with a line per agent, what waits on the user, the story of each task, talking to the head, and a search over everything any team did |
+| E151 | Orchestrator: teams in Tasks | Complete | see git log | Run with a team from the Tasks section, with a switch that lets the head decide what runs in parallel. Cards and stations show the agent and its stage, a task has a History tab, and the status bar shows a team at work |
 
 Status values: Not started, In progress, Blocked, Complete.
 

@@ -1,4 +1,5 @@
 import { budgetLevel, formatTokenCount, type Project } from '@runova/core';
+import type { OrchestratorRunView } from '@shared/orchestratorTypes';
 import type { RelayBoard, RelayRunView, RelayTaskCard } from '@shared/relayTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useReducedMotion } from 'framer-motion';
@@ -13,7 +14,15 @@ import {
   Route,
   Sliders,
   TriangleAlert,
+  Users,
 } from '@/components/icons';
+import { type StartRequest, StartRunDialog } from '@/components/orchestrator/StartRunDialog';
+import {
+  TeamLiveStrip,
+  TeamTaskLine,
+  teamTask,
+  useProjectTeam,
+} from '@/components/orchestrator/TeamInTasks';
 import { EmptyState, LoadFailure } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import {
@@ -161,12 +170,17 @@ function Station({
   station,
   board,
   project,
+  team,
   last,
+  onGiveToTeam,
 }: {
   station: TrackStation;
   board: RelayBoard;
   project: Project;
+  /** The team at work on this project. */
+  team: OrchestratorRunView | null;
   last: boolean;
+  onGiveToTeam: (taskId: string) => void;
 }): React.JSX.Element {
   const { start } = useRelayActions();
   const openBoard = useRelayBoardStore((s) => s.open);
@@ -180,11 +194,16 @@ function Station({
     MAX_NOTCHES,
     Math.max(0, station.legs - (station.state === 'running' ? 1 : 0)),
   );
-  const live = station.state === 'running' || station.state === 'waiting';
+  const part = teamTask(team, task.id);
+  const atWork = part !== null && part.who !== null;
+  const live = station.state === 'running' || station.state === 'waiting' || atWork;
+  const words = part
+    ? [part.who, part.label].filter(Boolean).join(', ')
+    : STATE_WORDS[station.state];
 
   return (
     <li
-      aria-label={`${task.id} ${task.title}, ${STATE_WORDS[station.state]}`}
+      aria-label={`${task.id} ${task.title}, ${words}`}
       data-state={station.state}
       className="group relative flex gap-2 pr-1"
     >
@@ -240,9 +259,16 @@ function Station({
             {task.title}
           </span>
         </button>
+        {part?.who && team ? (
+          <div className="mt-1">
+            <TeamTaskLine run={team} taskId={task.id} narrow />
+          </div>
+        ) : null}
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10.5px] text-muted-foreground">
           {station.state === 'done' ? (
             <DoneMeta task={task} />
+          ) : part ? (
+            <span className={cn(part.warn && 'text-warning')}>{part.label}</span>
           ) : (
             <span
               className={cn(
@@ -319,6 +345,11 @@ function Station({
             >
               <Route /> Run the relay from here
             </DropdownMenuItem>
+            {station.state === 'done' ? null : (
+              <DropdownMenuItem onSelect={() => onGiveToTeam(task.id)}>
+                <Users /> Give to a team…
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => openBoard(board.projectId, task.id)}>
               <FolderKanban /> Open on the board
             </DropdownMenuItem>
@@ -353,6 +384,8 @@ export function RelayTrack({ project }: { project: Project }): React.JSX.Element
   const query = useRelayBoard(project.id);
   const openBoard = useRelayBoardStore((s) => s.open);
   const [starting, setStarting] = useState(false);
+  const team = useProjectTeam(project.id);
+  const [request, setRequest] = useState<StartRequest | null>(null);
 
   if (query.isPending) return <TrackSkeleton />;
   if (query.isError || !query.data) {
@@ -474,7 +507,13 @@ export function RelayTrack({ project }: { project: Project }): React.JSX.Element
             </SimpleTooltip>
           </div>
         </div>
-        {run ? <RelayLiveStrip run={run} compact /> : <RunRelayButton board={board} />}
+        {run ? (
+          <RelayLiveStrip run={run} compact />
+        ) : team ? (
+          <TeamLiveStrip view={team} />
+        ) : (
+          <RunRelayButton board={board} />
+        )}
       </div>
 
       <ol aria-label="Relay track" className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3">
@@ -484,10 +523,17 @@ export function RelayTrack({ project }: { project: Project }): React.JSX.Element
             station={station}
             board={board}
             project={project}
+            team={team}
+            onGiveToTeam={(id) => setRequest({ projectId: project.id, taskIds: [id] })}
             last={index === stations.length - 1}
           />
         ))}
       </ol>
+      <StartRunDialog
+        request={request}
+        onStarted={() => setRequest(null)}
+        onClose={() => setRequest(null)}
+      />
     </div>
   );
 }
