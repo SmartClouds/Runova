@@ -804,6 +804,12 @@
   contain-intrinsic-size: auto 5rem;
 }
 
+.board-row {
+  grid-auto-rows: 2.5rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.5rem;
+}
+
 /* What people write on cards and in comments, as Markdown. */
 .card-text {
   overflow-wrap: anywhere;

@@ -245,6 +245,156 @@ export interface BoardPageOf<T> {
   totalPages: number;
 }
 
+/** A card that a search found, or that is somebody's, with where it is. */
+export interface CardHit {
+  card: BoardCard;
+  boardName: string;
+  background: string;
+  listName: string;
+  teamId: number;
+  teamName: string;
+}
+
+export interface AssignedItem {
+  id: number;
+  text: string;
+  dueAt: string | null;
+  cardId: number;
+  cardTitle: string;
+  cardNumber: number;
+  boardId: number;
+  boardName: string;
+  background: string;
+}
+
+export interface AssignedWork {
+  cards: CardHit[];
+  items: AssignedItem[];
+}
+
+/**
+ * A trigger, a condition or an action of a rule: a type, and the fields that type uses (`SPECS` in
+ * rules.ts). The server drops the others.
+ */
+export interface RulePart {
+  type: string;
+  not?: boolean;
+  listId?: number | null;
+  fromListId?: number | null;
+  labelId?: number | null;
+  userId?: number | null;
+  fieldId?: number | null;
+  /** A template card that a new card is a copy of. */
+  cardId?: number | null;
+  text?: string | null;
+  value?: string | null;
+  place?: 'top' | 'bottom' | null;
+  color?: string | null;
+  unit?: 'day' | 'weekday' | 'week' | 'month' | null;
+  every?: number | null;
+  /** The weekday, 0 for Sunday, or the day of the month. */
+  day?: number | null;
+  days?: number | null;
+  /** After midnight, or around the due date: before it when negative. */
+  minutes?: number | null;
+  timeZone?: string | null;
+  items?: string[] | null;
+}
+
+export interface RuleDefinition {
+  trigger: RulePart;
+  conditions: RulePart[];
+  actions: RulePart[];
+}
+
+export interface BoardRule extends RuleDefinition {
+  id: number;
+  boardId: number;
+  name: string;
+  enabled: boolean;
+  createdBy: number | null;
+  createdByName: string | null;
+  createdAt: string;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  runCount: number;
+  /** What it names that is gone. It does nothing until that is fixed. */
+  problem: string | null;
+}
+
+export interface BoardRuleRun {
+  id: number;
+  ruleId: number;
+  cardId: number | null;
+  cardTitle: string | null;
+  /** How many cards it acted on. */
+  cards: number;
+  problem: string | null;
+  actorId: number | null;
+  actorName: string | null;
+  at: string;
+}
+
+/** The link anyone can read a board with. Without `url` it has to be turned off and on to see it. */
+export interface BoardShare {
+  url: string | null;
+  createdAt: string;
+  createdByName: string | null;
+}
+
+export interface BoardImport {
+  board: BoardSummary;
+  lists: number;
+  cards: number;
+  comments: number;
+  /** What did not come along. */
+  notes: string[];
+}
+
+/** A card as a stranger sees it: nobody is on it, and it says nothing of comments or files. */
+export type SharedCard = Omit<
+  BoardCard,
+  | 'boardId'
+  | 'isTemplate'
+  | 'repeats'
+  | 'memberIds'
+  | 'comments'
+  | 'attachments'
+  | 'votes'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'archivedAt'
+  | 'revision'
+>;
+
+export interface SharedBoard {
+  name: string;
+  description: string | null;
+  background: string;
+  hasPicture: boolean;
+  revision: number;
+  lists: Pick<BoardList, 'id' | 'name' | 'color' | 'position'>[];
+  labels: Pick<BoardLabel, 'id' | 'name' | 'color' | 'position'>[];
+  fields: Pick<BoardField, 'id' | 'name' | 'type' | 'options' | 'onCard' | 'position'>[];
+  cards: SharedCard[];
+}
+
+export interface SharedCardDetail {
+  card: SharedCard;
+  description: string | null;
+  checklists: {
+    name: string;
+    items: { text: string; completed: boolean; dueAt: string | null }[];
+  }[];
+  pictures: {
+    id: number;
+    name: string;
+    previewWidth: number | null;
+    previewHeight: number | null;
+  }[];
+  links: { name: string; url: string }[];
+}
+
 /** Where a row goes: to an end, or right after another. Nothing means the bottom. */
 export interface Place {
   place?: 'top' | 'bottom';
@@ -302,6 +452,11 @@ export const BOARD_LIMITS = {
   location: 300,
   fileBytes: 25 * 1024 * 1024,
   wipLimit: 999,
+  ruleName: 120,
+  ruleText: 2000,
+  ruleParts: 10,
+  ruleItems: 50,
+  importBytes: 25 * 1024 * 1024,
 } as const;
 
 export const REACTIONS: readonly { name: string; emoji: string; label: string }[] = [

@@ -36,11 +36,9 @@ import {
   type BoardField,
   type BoardLabel,
   type BoardPerson,
-  cardHref,
   fieldText,
   inOrder,
   labelColor,
-  previewUrl,
 } from '@/lib/account/boards';
 import { cn } from '@/lib/utils';
 import { useBoardTools } from './context';
@@ -181,7 +179,7 @@ export const CardTile = memo(function CardTile({
   /** One step with the keyboard, or to an end from the menu. */
   onMove: (id: number, direction: Direction) => void;
 }) {
-  const { store, writable, openCard } = useBoardTools();
+  const { store, writable, openCard, cardLink, previewLink } = useBoardTools();
   const ref = useRef<HTMLLIElement>(null);
   const [dragging, setDragging] = useState(false);
   const [edge, setEdge] = useState<'top' | 'bottom' | null>(null);
@@ -255,7 +253,7 @@ export const CardTile = memo(function CardTile({
       >
         {card.coverFileId !== null ? (
           <img
-            src={previewUrl(card.coverFileId)}
+            src={previewLink(card.coverFileId)}
             alt=""
             loading="lazy"
             draggable={false}
@@ -297,8 +295,14 @@ export const CardTile = memo(function CardTile({
                 {done && <Check className="size-3" strokeWidth={3} aria-hidden />}
               </button>
             )}
+            {!writable && done && (
+              <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-success text-success-foreground">
+                <Check className="size-3" strokeWidth={3} aria-hidden />
+                <span className="sr-only">Done</span>
+              </span>
+            )}
             <a
-              href={cardHref(card.boardId, card.id)}
+              href={cardLink(card.id)}
               data-card-link={card.id}
               draggable={false}
               aria-disabled={!made}

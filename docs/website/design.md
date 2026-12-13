@@ -388,6 +388,16 @@ A board (E141) is the one place in the panel with color of its own, and all of i
   hovers. Dragging is never the only way: the menu and Alt with the arrows do the same.
 - **Many cards.** `.board-card` uses `content-visibility`, and a card's menu is made when it is first
   opened. A board with a thousand cards is the measure.
+- **Other views (E142).** Table, calendar, timeline and dashboard sit on one dark sheet over the board's
+  background (`Sheet` in `view.tsx`), so small text never lies on a picture. A card is a bar in the color of its first label,
+  and a bar too short for its title has it beside it. The views are read when they are first opened.
+- **Numbers.** In the dashboard blue is open, green is done and red is late, and nothing else there uses
+  those three. Each bar has its numbers beside it, so no color has to be told apart to read it.
+- **Automation.** A rule is drawn as a path from When through If to Then, and is always also written out as
+  a sentence, in the list and under the editor while it is being made.
+- **The page of a share link** (`/b/{token}`) uses the same views without people. Its address is the key
+  to the board, so `lib/shareLink.ts` holds what keeps it private: no index, no referrer, no store, no
+  analytics and no error reports. New code on that page asks nothing of another site.
 
 ## Admin
 

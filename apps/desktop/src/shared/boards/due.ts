@@ -87,3 +87,12 @@ export const REMINDERS: readonly { minutes: number; label: string }[] = [
   { minutes: 2880, label: '2 days before' },
   { minutes: 10_080, label: '1 week before' },
 ];
+
+/** "09:00" of minutes after midnight, and back. */
+export const timeOfDay = (minutes: number): string =>
+  `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+export function minutesOf(time: string): number | null {
+  const [, hours, minutes] = /^(\d{2}):(\d{2})$/.exec(time) ?? [];
+  return hours === undefined ? null : Number(hours) * 60 + Number(minutes);
+}

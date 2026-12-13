@@ -1,10 +1,11 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import type {
-  BoardCard,
-  BoardContent,
-  BoardPerson,
-  BoardStore,
-  CardChange,
+import {
+  type BoardCard,
+  type BoardContent,
+  type BoardPerson,
+  type BoardStore,
+  type CardChange,
+  previewUrl,
 } from '@/lib/account/boards';
 
 /** What every part of an open board works with. It stays the same while the cards change. */
@@ -17,9 +18,21 @@ export interface BoardTools {
   /** Whether the board itself can be. */
   manageable: boolean;
   openCard: (id: number | null) => void;
+  /** Whether this is the page of a share link: it shows no people, and nothing can be changed. */
+  shared: boolean;
+  cardLink: (cardId: number) => string;
+  previewLink: (attachmentId: number) => string;
   /** Says something to a screen reader that the eye sees by itself. */
   announce: (text: string) => void;
 }
+
+/** Where things are for someone who is signed in. */
+export const ACCOUNT_LINKS = {
+  shared: false,
+  // On the board's own page, so in a new tab it opens over its board.
+  cardLink: (cardId: number) => `?card=${cardId}`,
+  previewLink: previewUrl,
+};
 
 const Context = createContext<BoardTools | null>(null);
 export const BoardToolsProvider = Context.Provider;

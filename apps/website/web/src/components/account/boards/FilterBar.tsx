@@ -98,29 +98,33 @@ export function FilterBar({
           {picked > 0 && <span className="tabular-nums">{picked}</span>}
         </PopoverTrigger>
         <PopoverContent align="end" aria-label="Filter cards" className="w-80 space-y-4">
-          <div>
-            <PartLabel>People</PartLabel>
-            <Choice
-              checked={filter.memberIds.includes(NOBODY)}
-              onChange={() => onChange({ ...filter, memberIds: toggle(filter.memberIds, NOBODY) })}
-            >
-              Nobody on it
-            </Choice>
-            {people.map((person) => (
+          {people.length > 0 && (
+            <div>
+              <PartLabel>People</PartLabel>
               <Choice
-                key={person.userId}
-                checked={filter.memberIds.includes(person.userId)}
+                checked={filter.memberIds.includes(NOBODY)}
                 onChange={() =>
-                  onChange({ ...filter, memberIds: toggle(filter.memberIds, person.userId) })
+                  onChange({ ...filter, memberIds: toggle(filter.memberIds, NOBODY) })
                 }
               >
-                <Avatar person={person} size="xs" />
-                <span className="min-w-0 truncate">
-                  {person.userId === me ? `${person.displayName} (you)` : person.displayName}
-                </span>
+                Nobody on it
               </Choice>
-            ))}
-          </div>
+              {people.map((person) => (
+                <Choice
+                  key={person.userId}
+                  checked={filter.memberIds.includes(person.userId)}
+                  onChange={() =>
+                    onChange({ ...filter, memberIds: toggle(filter.memberIds, person.userId) })
+                  }
+                >
+                  <Avatar person={person} size="xs" />
+                  <span className="min-w-0 truncate">
+                    {person.userId === me ? `${person.displayName} (you)` : person.displayName}
+                  </span>
+                </Choice>
+              ))}
+            </div>
+          )}
           {content.labels.length > 0 && (
             <div>
               <PartLabel>Labels</PartLabel>

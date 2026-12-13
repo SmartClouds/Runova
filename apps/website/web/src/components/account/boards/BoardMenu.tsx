@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Copy,
+  Download,
   Eye,
   EyeOff,
   History,
@@ -10,6 +11,7 @@ import {
   Info,
   Keyboard,
   LayoutTemplate,
+  Link2,
   LogOut,
   RotateCcw,
   Search,
@@ -17,6 +19,7 @@ import {
   Tag,
   Trash2,
   Users,
+  Zap,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -45,6 +48,7 @@ import { useBoard } from './context';
 import { LabelList } from './Labels';
 import { VisibilityChoice } from './NewBoardDialog';
 import { Avatar, PartLabel } from './parts';
+import { ExportBoard, ShareBoard } from './ShareBoard';
 
 type Part =
   | 'about'
@@ -54,6 +58,8 @@ type Part =
   | 'fields'
   | 'archive'
   | 'activity'
+  | 'share'
+  | 'export'
   | 'copy'
   | 'keys';
 
@@ -65,6 +71,8 @@ const PARTS: { part: Part; title: string; icon: ReactNode }[] = [
   { part: 'fields', title: 'Fields', icon: <SlidersHorizontal /> },
   { part: 'archive', title: 'Archive', icon: <Archive /> },
   { part: 'activity', title: 'Activity', icon: <History /> },
+  { part: 'share', title: 'Share with a link', icon: <Link2 /> },
+  { part: 'export', title: 'Export', icon: <Download /> },
   { part: 'copy', title: 'Copy the board', icon: <Copy /> },
   { part: 'keys', title: 'Keyboard', icon: <Keyboard /> },
 ];
@@ -73,7 +81,16 @@ const ROW =
   'flex w-full items-center gap-3 rounded-inner px-3 py-2.5 text-left font-medium text-sm transition-colors duration-[120ms] hover:bg-foreground/[0.06] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
 
 /** Everything about the board that is not a card. */
-export function BoardMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function BoardMenu({
+  open,
+  onClose,
+  onRules,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The rules have a window of their own, since they need the width. */
+  onRules: () => void;
+}) {
   const { content, store, openCard, writable } = useBoard();
   const [part, setPart] = useState<Part | null>(null);
   const { board } = content;
@@ -81,9 +98,13 @@ export function BoardMenu({ open, onClose }: { open: boolean; onClose: () => voi
     if (!open) setPart(null);
   }, [open]);
   const at = PARTS.find((each) => each.part === part);
-  const can = { copy: board.access !== 'name', look: board.access === 'manage' };
+  const manages = board.access === 'manage' && board.closedAt === null;
   const parts = PARTS.filter(
-    (each) => each.part !== 'look' || (can.look && board.closedAt === null),
+    (each) =>
+      manages ||
+      !['look', 'share'].includes(each.part) ||
+      // A link can be turned off on a closed board too, without opening it first.
+      (each.part === 'share' && board.shared && board.access === 'manage'),
   );
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -108,6 +129,20 @@ export function BoardMenu({ open, onClose }: { open: boolean; onClose: () => voi
           {part === null && (
             <>
               <ul className="-mx-2">
+                <li>
+                  <button
+                    type="button"
+                    className={ROW}
+                    onClick={() => {
+                      onClose();
+                      onRules();
+                    }}
+                  >
+                    <Zap />
+                    <span className="flex-1">Automation</span>
+                    <ChevronRight aria-hidden />
+                  </button>
+                </li>
                 {parts.map((each) => (
                   <li key={each.part}>
                     <button type="button" className={ROW} onClick={() => setPart(each.part)}>
@@ -156,6 +191,8 @@ export function BoardMenu({ open, onClose }: { open: boolean; onClose: () => voi
               }}
             />
           )}
+          {part === 'share' && <ShareBoard />}
+          {part === 'export' && <ExportBoard />}
           {part === 'copy' && <CopyBoard />}
           {part === 'keys' && <Keys />}
         </div>

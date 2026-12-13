@@ -16,14 +16,20 @@ export function numberIn(text: string): string | null {
   return /^-?\d+(\.\d+)?$/.test(plain) ? plain : null;
 }
 
-function FieldValue({
+export function FieldValue({
   field,
   value,
   onChange,
+  label: name = field.name,
+  empty = 'Not set',
 }: {
   field: BoardField;
   value: string;
   onChange: (value: string | null) => void;
+  /** What it is called where the field's own name is already said. */
+  label?: string;
+  /** What it means when there is nothing in it. */
+  empty?: string;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -37,17 +43,17 @@ function FieldValue({
           checked={value === 'true'}
           onChange={(event) => onChange(event.target.checked ? 'true' : null)}
         />
-        {field.name}
+        {name === field.name ? name : `${name} ticked`}
       </label>
     );
 
-  const label = <PartLabel htmlFor={id}>{field.name}</PartLabel>;
+  const label = <PartLabel htmlFor={id}>{name}</PartLabel>;
   if (field.type === 'select')
     return (
       <div>
         {label}
         <AppSelect id={id} value={value} onChange={(event) => onChange(event.target.value || null)}>
-          <option value="">Not set</option>
+          <option value="">{empty}</option>
           {field.options.map((option) => (
             <option key={option.id} value={option.id}>
               {option.name}
@@ -83,7 +89,7 @@ function FieldValue({
         inputMode={field.type === 'number' ? 'decimal' : undefined}
         value={draft ?? value}
         maxLength={BOARD_LIMITS.fieldText}
-        placeholder="Not set"
+        placeholder={empty}
         aria-invalid={wrong || undefined}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={save}

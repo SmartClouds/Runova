@@ -12,6 +12,7 @@ import { apiRequest } from '../api';
  */
 export * from '../../../../../../desktop/src/shared/boards/activity';
 export * from '../../../../../../desktop/src/shared/boards/boardStore';
+export * from '../../../../../../desktop/src/shared/boards/calendar';
 export * from '../../../../../../desktop/src/shared/boards/cardStore';
 export * from '../../../../../../desktop/src/shared/boards/due';
 export * from '../../../../../../desktop/src/shared/boards/fields';
@@ -20,6 +21,11 @@ export * from '../../../../../../desktop/src/shared/boards/mentions';
 export * from '../../../../../../desktop/src/shared/boards/model';
 export * from '../../../../../../desktop/src/shared/boards/order';
 export * from '../../../../../../desktop/src/shared/boards/palette';
+export * from '../../../../../../desktop/src/shared/boards/query';
+export * from '../../../../../../desktop/src/shared/boards/rules';
+export * from '../../../../../../desktop/src/shared/boards/stats';
+export * from '../../../../../../desktop/src/shared/boards/table';
+export * from '../../../../../../desktop/src/shared/boards/timeline';
 
 /** Signed out behind the page's back: back here after signing in. */
 function signIn(): void {

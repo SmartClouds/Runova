@@ -8,6 +8,7 @@ import {
   Search,
   SquareKanban,
   Star,
+  Upload,
   Users,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,9 @@ import { cn } from '@/lib/utils';
 import { AppInput } from '../fields';
 import { connectHub } from '../hub';
 import { Card, EmptyState, LoadFailure, PageHeader, Pill, relativeTime, useLoad } from '../ui';
+import { BoardsNav } from './BoardsNav';
 import { useConfirm } from './Confirm';
+import { ImportDialog } from './ImportDialog';
 import { NewBoardDialog } from './NewBoardDialog';
 import { IconButton, surface } from './parts';
 
@@ -146,6 +149,7 @@ export default function BoardsHome({
   const teams = useLoad<{ items: Team[] }>('/teams');
   const [closed, setClosed] = useState(false);
   const [making, setMaking] = useState<{ teamId: number | null } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [text, setText] = useState('');
   const { reload, setValue } = boards;
   const { ask, dialog } = useConfirm();
@@ -238,13 +242,20 @@ export default function BoardsHome({
         actions={
           writable.length > 0 &&
           !closed && (
-            <Button onClick={() => setMaking({ teamId: null })}>
-              <Plus aria-hidden />
-              New board
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setImporting(true)}>
+                <Upload aria-hidden />
+                Import
+              </Button>
+              <Button onClick={() => setMaking({ teamId: null })}>
+                <Plus aria-hidden />
+                New board
+              </Button>
+            </>
           )
         }
       />
+      <BoardsNav page="boards" />
       {closed ? (
         <ClosedBoards
           onBack={() => {
@@ -347,6 +358,14 @@ export default function BoardsHome({
         teamId={making?.teamId ?? null}
         onClose={() => setMaking(null)}
         navigate={navigate}
+      />
+      <ImportDialog
+        open={importing}
+        teams={writable}
+        onClose={(made) => {
+          setImporting(false);
+          if (made) void reload();
+        }}
       />
       {dialog}
       <Toaster />

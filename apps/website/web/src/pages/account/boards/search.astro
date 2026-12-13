@@ -1,0 +1,13 @@
+---
+import SearchCards from '../../../components/account/boards/SearchCards';
+import IslandLoading from '../../../components/IslandLoading.astro';
+import AccountLayout from '../../../layouts/AccountLayout.astro';
+
+export const prerender = false;
+---
+
+<AccountLayout title="Search cards">
+  <SearchCards client:only="react">
+    <IslandLoading slot="fallback" />
+  </SearchCards>
+</AccountLayout>

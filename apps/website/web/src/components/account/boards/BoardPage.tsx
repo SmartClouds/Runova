@@ -1,6 +1,3 @@
-import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
-import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
-import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import {
   ArrowLeft,
   CircleOff,
@@ -13,130 +10,34 @@ import {
   Unplug,
   Zap,
 } from 'lucide-react';
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Toaster, toast } from '@/components/ui/toast';
 import { SimpleTooltip, TooltipProvider } from '@/components/ui/tooltip';
 import {
-  type BoardCard,
   type BoardContent,
-  type BoardFilter,
   BoardStore,
   canManage,
   canWrite,
-  filterFromQuery,
-  filterToQuery,
-  inOrder,
   labelColor,
-  matches,
   problemText,
   transport,
 } from '@/lib/account/boards';
 import { cn } from '@/lib/utils';
 import { connectHub, type LiveState } from '../hub';
 import { Card, EmptyState, LoadFailure } from '../ui';
-import { AddList } from './AddCard';
+import { useAddress } from './address';
+import { BoardBody, useShown } from './BoardBody';
 import { BoardMenu } from './BoardMenu';
 import { CardDialog } from './CardDialog';
-import type { TileLookups } from './CardTile';
-import { Column } from './Column';
-import { type BoardTools, BoardToolsProvider, readers } from './context';
-import { draggedCard, draggedList, dropped } from './drag';
+import { ACCOUNT_LINKS, type BoardTools, BoardToolsProvider, readers } from './context';
 import { FilterBar } from './FilterBar';
-import { type Direction, step } from './moves';
+import { isTaken } from './keys';
 import { Avatars, IconButton, surface, useNow } from './parts';
+import { ViewSwitch } from './ViewSwitch';
 
 /** While the hub is away the board is read this often. */
 const POLL_MS = 30_000;
-
-/** The open card and the filter live in the address, so a link, a reload and the back button work. */
-function useAddress() {
-  const [, again] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => {
-    window.addEventListener('popstate', again);
-    return () => window.removeEventListener('popstate', again);
-  }, []);
-  const go = useCallback((how: 'push' | 'replace', change: (query: URLSearchParams) => void) => {
-    const query = new URLSearchParams(window.location.search);
-    change(query);
-    const text = query.toString();
-    const address = `${window.location.pathname}${text ? `?${text}` : ''}`;
-    if (how === 'push') window.history.pushState(null, '', address);
-    else window.history.replaceState(null, '', address);
-    again();
-  }, []);
-  const openCard = useCallback(
-    (id: number | null) =>
-      go('push', (query) => (id === null ? query.delete('card') : query.set('card', String(id)))),
-    [go],
-  );
-  const setFilter = useCallback(
-    (filter: BoardFilter) => go('replace', (query) => filterToQuery(filter, query)),
-    [go],
-  );
-  const { search } = window.location;
-  const query = new URLSearchParams(search);
-  query.delete('card');
-  const wanted = query.toString();
-  const filter = useMemo(() => filterFromQuery(new URLSearchParams(wanted)), [wanted]);
-  const card = new URLSearchParams(search).get('card') ?? '';
-  return {
-    cardId: /^[1-9]\d{0,14}$/.test(card) ? Number(card) : null,
-    filter,
-    openCard,
-    setFilter,
-  };
-}
-
-/** Lists this person folded away, kept in their browser only. */
-function useFolded(boardId: number): [ReadonlySet<number>, (id: number, folded: boolean) => void] {
-  const key = `runova.board.${boardId}.folded`;
-  const [folded, setFolded] = useState<ReadonlySet<number>>(() => {
-    try {
-      const kept: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-      return new Set(Array.isArray(kept) ? kept.filter((id) => typeof id === 'number') : []);
-    } catch {
-      return new Set();
-    }
-  });
-  const fold = useCallback(
-    (id: number, away: boolean) =>
-      setFolded((before) => {
-        const next = new Set(before);
-        if (away) next.add(id);
-        else next.delete(id);
-        try {
-          localStorage.setItem(key, JSON.stringify([...next]));
-        } catch {
-          // A browser that keeps nothing still folds it for now.
-        }
-        return next;
-      }),
-    [key],
-  );
-  return [folded, fold];
-}
-
-/** Whether a key press belongs to a field, a menu or a dialog rather than to the board. */
-const isTaken = (event: KeyboardEvent): boolean =>
-  event.defaultPrevented ||
-  event.metaKey ||
-  event.ctrlKey ||
-  event.altKey ||
-  (event.target instanceof Element &&
-    event.target.closest(
-      'input, textarea, select, [contenteditable], [role=dialog], [role=menu]',
-    ) !== null) ||
-  document.querySelector('[role=dialog], [role=alertdialog]') !== null;
 
 function Loading() {
   return (
@@ -164,7 +65,10 @@ function Loading() {
   );
 }
 
-/** One board, open (E141). */
+// Read when it is first opened, like the views.
+const Automation = lazy(() => import('./Automation'));
+
+/** One board, open (E141), in any of its views (E142). */
 export default function BoardPage({ boardId, meId }: { boardId: number; meId: number }) {
   const store = useMemo(
     () =>
@@ -258,113 +162,41 @@ function OpenBoard({
   live: LiveState;
 }) {
   const { board } = content;
-  const { cardId, filter, openCard, setFilter } = useAddress();
-  const [folded, fold] = useFolded(board.id);
-  const [adding, setAdding] = useState<{ listId: number; at: 'top' | 'bottom' } | null>(null);
+  const { cardId, view, sort, filter, openCard, setFilter, setView, setSort } = useAddress();
   const [menu, setMenu] = useState(false);
+  const [rules, setRules] = useState(false);
   const [said, setSaid] = useState('');
   const search = useRef<HTMLInputElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const now = useNow();
   const closed = board.closedAt !== null;
   const writable = canWrite(board.access) && !closed;
   const manageable = canManage(board.access);
 
   const tools = useMemo<BoardTools>(
-    () => ({ store, me, writable, manageable, openCard, announce: setSaid }),
+    () => ({
+      store,
+      me,
+      writable,
+      manageable,
+      openCard,
+      announce: setSaid,
+      ...ACCOUNT_LINKS,
+    }),
     [store, me, writable, manageable, openCard],
   );
-  const lookups = useMemo<TileLookups>(
-    () => ({
-      labels: new Map(inOrder(content.labels).map((label) => [label.id, label])),
-      people: new Map(content.people.map((person) => [person.userId, person])),
-      fields: inOrder(content.fields).filter((field) => field.onCard),
-    }),
-    [content.labels, content.people, content.fields],
-  );
-  const lists = useMemo(() => inOrder(content.lists), [content.lists]);
-  // Typing in the filter goes first, and the cards follow when there is time.
-  const applied = useDeferredValue(filter);
-  const shows = useCallback((card: BoardCard) => matches(card, applied, now), [applied, now]);
-  const { columns, shown } = useMemo(() => {
-    const byList = new Map<number, { cards: BoardCard[]; total: number }>();
-    let count = 0;
-    for (const card of inOrder(content.cards)) {
-      const column = byList.get(card.listId) ?? { cards: [], total: 0 };
-      column.total += 1;
-      if (shows(card)) {
-        column.cards.push(card);
-        count += 1;
-      }
-      byList.set(card.listId, column);
-    }
-    return { columns: byList, shown: count };
-  }, [content.cards, shows]);
-
-  // Read when something happens, so none of the handlers below change with every change on the board.
-  const latest = useRef({ shows, lists });
-  latest.current = { shows, lists };
-
-  const onMove = useCallback(
-    (id: number, direction: Direction) => {
-      const current = store.getState().content;
-      const move = current && step(current, id, direction, latest.current.shows);
-      if (!move) {
-        setSaid('It is already at the end.');
-        return;
-      }
-      void store.moveCard(id, move.list.id, move.place);
-      setSaid(`Moved to ${move.list.name}, ${move.at} of ${move.of}.`);
-      // In another list it is another element, and the keyboard goes along with the card.
-      requestAnimationFrame(() => {
-        const link = document.querySelector<HTMLElement>(`[data-card-link="${id}"]`);
-        link?.focus();
-        link?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-      });
-    },
-    [store],
-  );
-  const onAdd = useCallback(
-    (listId: number, at: 'top' | 'bottom' | null) => setAdding(at && { listId, at }),
-    [],
-  );
-
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element || !writable) return;
-    return combine(
-      autoScrollForElements({ element }),
-      monitorForElements({
-        canMonitor: ({ source }) =>
-          draggedCard(source.data) !== null || draggedList(source.data) !== null,
-        onDrop: ({ source, location }) => {
-          const current = store.getState().content;
-          const drop =
-            current && dropped(current, source.data, location.current.dropTargets[0]?.data);
-          if (!drop) return;
-          if (drop.type === 'card') void store.moveCard(drop.cardId, drop.listId, drop.place);
-          else void store.moveList(drop.listId, drop.place);
-        },
-      }),
-    );
-  }, [store, writable]);
+  const shown = useShown(content, filter, now);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTaken(event)) return;
-      const [first] = latest.current.lists;
       if (event.key === '/') search.current?.focus();
       else if (event.key === 'm') setMenu(true);
-      else if (event.key === 'n' && writable && first) {
-        // In the list the focused card is in, or the first one.
-        const focused = document.activeElement?.closest('[data-list]')?.getAttribute('data-list');
-        setAdding({ listId: focused ? Number(focused) : first.id, at: 'bottom' });
-      } else return;
+      else return;
       event.preventDefault();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [writable]);
+  }, []);
 
   const buttons = content.buttons.filter((button) => button.trigger === 'board-button');
   const press = async (id: number, name: string) => {
@@ -440,6 +272,7 @@ function OpenBoard({
               </span>
             </SimpleTooltip>
           )}
+          <ViewSwitch view={view} onChange={setView} />
           <div className="ml-auto flex items-center gap-2">
             {writable &&
               buttons.map((button) => {
@@ -464,7 +297,7 @@ function OpenBoard({
               content={content}
               filter={filter}
               me={me}
-              shown={shown}
+              shown={shown.cards.length}
               onChange={setFilter}
               field={search}
             />
@@ -488,33 +321,15 @@ function OpenBoard({
             )}
           </div>
         )}
-        <div
-          ref={scroller}
-          className="board-scroll flex min-h-0 flex-1 snap-x snap-proximity items-start gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain p-3 sm:snap-none"
-        >
-          {lists.map((list) => {
-            const column = columns.get(list.id);
-            return (
-              <Column
-                key={list.id}
-                list={list}
-                cards={column?.cards ?? NONE}
-                total={column?.total ?? 0}
-                lookups={lookups}
-                now={now}
-                folded={folded.has(list.id)}
-                adding={adding?.listId === list.id ? adding.at : null}
-                onFold={fold}
-                onAdd={onAdd}
-                onMove={onMove}
-              />
-            );
-          })}
-          {writable && <AddList />}
-          {!writable && lists.length === 0 && (
-            <p className="m-auto text-sm text-white/75">This board has no lists yet.</p>
-          )}
-        </div>
+        <BoardBody
+          view={view}
+          sort={sort}
+          filter={filter}
+          now={now}
+          shown={shown}
+          setView={setView}
+          setSort={setSort}
+        />
       </div>
       <p aria-live="assertive" className="sr-only">
         {said}
@@ -522,9 +337,12 @@ function OpenBoard({
       {cardId !== null && (
         <CardDialog key={cardId} cardId={cardId} onClose={() => openCard(null)} />
       )}
-      <BoardMenu open={menu} onClose={() => setMenu(false)} />
+      <BoardMenu open={menu} onClose={() => setMenu(false)} onRules={() => setRules(true)} />
+      {rules && (
+        <Suspense fallback={null}>
+          <Automation onClose={() => setRules(false)} />
+        </Suspense>
+      )}
     </BoardToolsProvider>
   );
 }
-
-const NONE: BoardCard[] = [];

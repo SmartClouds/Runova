@@ -1,0 +1,13 @@
+---
+import MyWork from '../../../components/account/boards/MyWork';
+import IslandLoading from '../../../components/IslandLoading.astro';
+import AccountLayout from '../../../layouts/AccountLayout.astro';
+
+export const prerender = false;
+---
+
+<AccountLayout title="My work">
+  <MyWork client:only="react">
+    <IslandLoading slot="fallback" />
+  </MyWork>
+</AccountLayout>

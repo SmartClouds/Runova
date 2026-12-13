@@ -1,6 +1,8 @@
 // Boards (E141) against the real API: two people on one board see each other's changes as they
 // happen, a card is dragged, written on and gets a file, the keyboard does what the mouse does, a
-// Viewer only reads, a private board stays closed to the team, and all of it fits a phone.
+// Viewer only reads, a private board stays closed to the team, and all of it fits a phone. Then what
+// E142 adds: the other views, automation, the share link, and boards as files.
+import { readFileSync } from 'node:fs';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import {
   apiCall,
@@ -81,8 +83,8 @@ async function makeBoard(
   return { id: board.id, lists: content.lists.map((list: { id: number }) => list.id) };
 }
 
-const addCard = (api: APIRequestContext, listId: number, title: string) =>
-  apiCall(api, 'POST', `/board-lists/${listId}/cards`, { title });
+const addCard = (api: APIRequestContext, listId: number, title: string, more: object = {}) =>
+  apiCall(api, 'POST', `/board-lists/${listId}/cards`, { title, ...more });
 
 const list = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const card = (page: Page, title: string) => page.getByRole('link', { name: title, exact: true });
@@ -266,4 +268,188 @@ test('boards fit a phone', async ({ browser, owner }, info) => {
   await card(page, 'Write the brief').tap();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Dates' })).toBeVisible();
   await fits('card');
+});
+
+test('the same cards show in every view, and a day is changed in the calendar', async ({
+  browser,
+  owner,
+}, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const board = await makeBoard(mia.api, await makeTeam(mia, []), 'Launch');
+  // Noon, so no time zone makes another day of it.
+  const due = new Date();
+  due.setDate(15);
+  due.setHours(12, 0, 0, 0);
+  await addCard(mia.api, board.lists[0], 'Write the brief', { dueAt: due.toISOString() });
+  await addCard(mia.api, board.lists[1], 'Pick a font');
+
+  const page = await pageOf(browser, mia);
+  await page.goto(`/account/boards/${board.id}`);
+  await expect(card(page, 'Write the brief')).toBeVisible();
+
+  await page.keyboard.press('2');
+  await expect(page).toHaveURL(/view=table/);
+  await expect(page.getByRole('row', { name: /Pick a font/ })).toBeVisible();
+
+  await page.keyboard.press('3');
+  const bar = page.locator('[data-bar]').getByRole('link', { name: /Write the brief/ });
+  await bar.focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect
+    .poll(async () => {
+      const content = await (await mia.api.get(`/api/v1/boards/${board.id}`)).json();
+      const changed = content.cards.find((each: { title: string }) =>
+        each.title.startsWith('Write'),
+      );
+      return Date.parse(changed.dueAt) - due.getTime();
+    })
+    .toBe(86_400_000);
+
+  await page.keyboard.press('4');
+  await expect(page.getByRole('region', { name: 'To do' })).toContainText('Write the brief');
+
+  await page.keyboard.press('5');
+  await expect(page.getByRole('button', { name: /2\s*Open/ })).toBeVisible();
+
+  // A view has an address, so it opens again as it was, and Back leaves it.
+  await page.reload();
+  await expect(page.getByRole('button', { name: /2\s*Open/ })).toBeVisible();
+
+  await page.goto('/account/boards/search?q=font');
+  await page.getByRole('link', { name: /Pick a font/ }).click();
+  await expect(page.getByRole('dialog').getByText('Pick a font').first()).toBeVisible();
+});
+
+test('a rule made in the editor runs', async ({ browser, owner }, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const board = await makeBoard(mia.api, await makeTeam(mia, []), 'Launch');
+  await addCard(mia.api, board.lists[0], 'Write the brief');
+  const page = await pageOf(browser, mia);
+  await page.goto(`/account/boards/${board.id}`);
+  await page.getByRole('button', { name: 'Board menu' }).click();
+  await page.getByRole('button', { name: 'Automation' }).click();
+  await page.getByRole('button', { name: 'New rule' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Finished is done');
+  await page.getByRole('combobox', { name: 'When' }).selectOption('card-completed');
+  await page.getByRole('combobox', { name: 'Action 1' }).selectOption('move');
+  await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('Done');
+  await page.getByRole('button', { name: 'Save the rule' }).click();
+  await expect(
+    page.getByText(/When a card is marked as done, move it to the .* of "Done"\./).first(),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await card(page, 'Write the brief').hover();
+  await page.getByRole('button', { name: 'Mark Write the brief as done' }).click();
+  await expect(list(page, 'Done').getByRole('link', { name: 'Write the brief' })).toBeVisible();
+});
+
+test('a share link opens signed out, tells nobody, and dies when it is turned off', async ({
+  browser,
+  owner,
+}, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const board = await makeBoard(mia.api, await makeTeam(mia, []), 'Launch', 'private');
+  const made = await (await addCard(mia.api, board.lists[0], 'Write the brief')).json();
+  await apiCall(mia.api, 'POST', `/cards/${made.id}/comments`, { text: 'Between us.' });
+
+  const page = await pageOf(browser, mia);
+  await page.goto(`/account/boards/${board.id}`);
+  await page.getByRole('button', { name: 'Board menu' }).click();
+  await page.getByRole('button', { name: 'Share with a link' }).click();
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  const url = await page.getByRole('textbox', { name: 'Link' }).inputValue();
+  const token = new URL(url).pathname.split('/').at(-1) ?? '';
+  expect(token.length).toBeGreaterThan(20);
+
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    ignoreHTTPSErrors: true,
+  });
+  const visitor = await context.newPage();
+  const home = new URL(url).origin;
+  const asked: { url: string; referrer: string | undefined }[] = [];
+  visitor.on('request', (request) =>
+    asked.push({ url: request.url(), referrer: request.headers().referer }),
+  );
+  const answer = await visitor.goto(url);
+  expect(answer?.headers()['x-robots-tag']).toContain('noindex');
+  expect(answer?.headers()['referrer-policy']).toBe('no-referrer');
+  await expect(visitor.getByRole('heading', { name: 'Launch' })).toBeVisible();
+  await card(visitor, 'Write the brief').click();
+  await expect(visitor.getByRole('dialog', { name: 'Write the brief' })).toBeVisible();
+  await expect(visitor.getByText('Between us.')).toHaveCount(0);
+  await expect(visitor.getByText(mia.account.email)).toHaveCount(0);
+  await shot(visitor, 'shared board');
+  // The address is the key: nothing outside the site hears of it, and nothing in it passes it on.
+  expect(asked.filter((each) => new URL(each.url).origin !== home)).toEqual([]);
+  expect(asked.filter((each) => each.referrer?.includes(token))).toEqual([]);
+
+  await page.getByRole('button', { name: 'Turn it off' }).click();
+  await page.getByRole('button', { name: 'Turn off the link' }).click();
+  await expect(page.getByRole('button', { name: 'Make a link' })).toBeVisible();
+  await visitor.goto(url);
+  await expect(visitor.getByText('This link does not work')).toBeVisible();
+  await expect(visitor.getByText('Write the brief')).toHaveCount(0);
+});
+
+test('a board goes out as a file and comes in again', async ({ browser, owner }, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const board = await makeBoard(mia.api, await makeTeam(mia, []), 'Launch');
+  await addCard(mia.api, board.lists[1], 'Write the brief');
+  const page = await pageOf(browser, mia);
+  await page.goto(`/account/boards/${board.id}`);
+  await page.getByRole('button', { name: 'Board menu' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const started = page.waitForEvent('download');
+  await page.getByRole('link', { name: /JSON/ }).click();
+  const file = await (await started).path();
+
+  await page.goto('/account/boards');
+  await page.getByRole('button', { name: 'Import' }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'launch.json',
+    mimeType: 'application/json',
+    buffer: readFileSync(file),
+  });
+  await page.getByRole('textbox', { name: 'Name' }).fill('Launch again');
+  await page.getByRole('button', { name: 'Import the board' }).click();
+  await page.getByRole('link', { name: 'Open the board' }).click();
+  await expect(page.getByRole('heading', { name: 'Launch again' })).toBeVisible();
+  await expect(list(page, 'Doing').getByRole('link', { name: 'Write the brief' })).toBeVisible();
+});
+
+test('every view fits a phone', async ({ browser, owner }, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const board = await makeBoard(mia.api, await makeTeam(mia, []), 'Launch');
+  await addCard(mia.api, board.lists[0], 'Write the brief for everyone who has to read it', {
+    dueAt: new Date(Date.now() + 864e5).toISOString(),
+  });
+  const page = await pageOf(browser, mia, { width: 360, height: 780 });
+  for (const view of ['table', 'calendar', 'timeline', 'dashboard']) {
+    await page.goto(`/account/boards/${board.id}?view=${view}`);
+    await expect(page.getByText(/Write the brief|Cards by list/).first()).toBeVisible();
+    // The sheet itself may scroll (a table is wide), but nothing is cut off where it can not.
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll('main *')]
+        .filter((each) => {
+          const style = getComputedStyle(each);
+          return (
+            style.overflowX === 'hidden' &&
+            style.textOverflow !== 'ellipsis' &&
+            each.clientWidth > 100 &&
+            each.scrollWidth > each.clientWidth + 1
+          );
+        })
+        .map((each) => each.className),
+    );
+    expect(cut, view).toEqual([]);
+    const over = await page.evaluate(() => {
+      const scroller = document.querySelector('main .board-scroll');
+      return scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
+    });
+    if (view === 'calendar' || view === 'dashboard')
+      expect(over, `${view} scrolls sideways`).toBeLessThanOrEqual(1);
+    await shot(page, `phone ${view}`);
+  }
 });

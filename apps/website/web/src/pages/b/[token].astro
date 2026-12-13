@@ -1,0 +1,36 @@
+---
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '../../styles/global.css';
+import SharedBoardPage from '../../components/account/boards/SharedBoardPage';
+import IslandLoading from '../../components/IslandLoading.astro';
+import { SHARE_HEADERS } from '../../lib/shareLink';
+
+// A board for whoever has its link (E142). The address is the key to it, so it goes nowhere: there
+// is no canonical link or card for social sites, no analytics, no error reports (lib/sentry.ts) and
+// no referrer.
+export const prerender = false;
+for (const [name, value] of Object.entries(SHARE_HEADERS)) Astro.response.headers.set(name, value);
+const token = Astro.params.token ?? '';
+---
+
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <title>Shared board | Runova</title>
+    <meta name="description" content="A board that was shared with you." />
+  </head>
+  <body class="app-surface app-backdrop h-dvh overflow-hidden">
+    <main id="main" class="h-full">
+      <SharedBoardPage client:only="react" token={token}>
+        <IslandLoading slot="fallback" class="h-full" />
+      </SharedBoardPage>
+    </main>
+  </body>
+</html>

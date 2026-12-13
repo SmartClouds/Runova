@@ -26,12 +26,14 @@ import { cn } from '@/lib/utils';
 /** What a board is drawn on: its picture, or its color. */
 export function surface(
   board: Pick<BoardSummary, 'id' | 'background' | 'backgroundFileId'>,
+  /** Its address, where that is not the one for people of the team. */
+  picture = backgroundUrl(board.id, board.backgroundFileId ?? 0),
 ): CSSProperties {
   const { image, base } = background(board.background);
   if (board.backgroundFileId === null) return { backgroundImage: image, backgroundColor: base };
   return {
     // A shade over the picture, so the board's own words can be read on any of them.
-    backgroundImage: `linear-gradient(hsl(0 0% 0% / 0.35), hsl(0 0% 0% / 0.5)), url("${backgroundUrl(board.id, board.backgroundFileId)}")`,
+    backgroundImage: `linear-gradient(hsl(0 0% 0% / 0.35), hsl(0 0% 0% / 0.5)), url("${picture}")`,
     backgroundColor: base,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
