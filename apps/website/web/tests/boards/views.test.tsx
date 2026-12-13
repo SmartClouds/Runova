@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+// The page loads each view when first opened. Loaded here instead, so a cold Vite cache does not eat
+// into the time a test waits for it.
+import '@boards-shared/ui/CalendarView';
+import '@boards-shared/ui/DashboardView';
+import '@boards-shared/ui/TableView';
+import '@boards-shared/ui/TimelineView';
 import { aBoard, aCard, aContent, aList } from '@boards-shared/testing';
 import BoardPage from '@boards-shared/ui/BoardPage';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';

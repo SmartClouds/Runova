@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+// The page loads this panel when first opened. Loaded here instead, so a cold Vite cache does not eat
+// into the time a test waits for it.
+import '@boards-shared/ui/Automation';
 import type { BoardRule } from '@boards-shared/model';
 import { aBoard, aCard, aContent, aList } from '@boards-shared/testing';
 import BoardPage from '@boards-shared/ui/BoardPage';
