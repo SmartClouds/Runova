@@ -1,6 +1,9 @@
 import type { StoryPerson, TaskStory } from '@runova/core';
-import { UserRound } from '@/components/icons';
+import { useState } from 'react';
+import { Pencil, Send, UserRound } from '@/components/icons';
 import { Chip } from '@/components/pageKit';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { clock, day } from './runText';
 
 /** A task's history as direct answers: who planned, tested, built, asked, answered and reviewed. */
@@ -34,15 +37,73 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+/** The user's word over an answer that was given already. */
+function NewAnswer({ hint, onSend }: { hint?: string; onSend: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="mt-1 -ml-1 text-muted-foreground"
+        onClick={() => setOpen(true)}
+      >
+        <Pencil /> Change this answer
+      </Button>
+    );
+  }
+  const close = (): void => {
+    setOpen(false);
+    setText('');
+  };
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!text.trim()) return;
+        onSend(text.trim());
+        close();
+      }}
+    >
+      <Textarea
+        autoFocus
+        aria-label="New answer"
+        placeholder="What should the agent go by instead?"
+        rows={2}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+      <div className="flex gap-1.5">
+        <Button type="submit" size="sm" disabled={!text.trim()}>
+          <Send /> Send
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 const when = (at: number): string => `${day(at)}, ${clock(at)}`;
 
 export function TaskStoryView({
   story,
   noTests = false,
+  onCorrect,
+  correctHint,
 }: {
   story: TaskStory;
   /** The head left the tests out, so nobody writing them is no gap. */
   noTests?: boolean;
+  /** Only while the team is at work: there is nobody to tell a new answer afterwards. */
+  onCorrect?: (questionId: string, text: string) => void;
+  /** What a new answer leads to, where that is not plain. */
+  correctHint?: string;
 }): React.JSX.Element {
   const decisions = story.decisions.filter((item) => item.text);
   return (
@@ -115,6 +176,9 @@ export function TaskStoryView({
                   </p>
                 ))
               )}
+              {onCorrect && question.answers.length > 0 ? (
+                <NewAnswer hint={correctHint} onSend={(text) => onCorrect(question.id, text)} />
+              ) : null}
             </div>
           ))}
         </section>

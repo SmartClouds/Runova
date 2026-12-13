@@ -51,6 +51,13 @@ export interface LaneRecord {
 /** Why the work can not go on the user's branch right now, in words for the user. */
 export class LandRefused extends Error {}
 
+/** The user's branch got a commit while the work was landing. Taking that in and trying again helps. */
+export class BranchMoved extends LandRefused {
+  constructor() {
+    super('Your branch keeps getting new commits. Land the work again in a moment.');
+  }
+}
+
 /** An agent said it was finished with conflict markers still in these files. */
 export class UnresolvedConflict extends Error {
   constructor(readonly files: string[]) {
@@ -91,6 +98,10 @@ export async function lanesBlocker(folder: string): Promise<string | null> {
   }
   if (!(await commitOf(folder, 'HEAD'))) {
     return 'This repository has no commits yet, so the team works in the project folder, one task at a time.';
+  }
+  // Git refuses to commit without one, which the team would only find out once a task is built.
+  if (!(await gitOrNull(folder, ['var', 'GIT_AUTHOR_IDENT']))) {
+    return 'Git does not know your name and email, which it needs to keep the work of each task. Until you set user.name and user.email, the team works in the project folder, one task at a time.';
   }
   return null;
 }
@@ -338,7 +349,7 @@ export async function landRun(
   const head = await commitOf(folder, 'HEAD');
   if (!target || !head) throw new Error("The run's own worktree is gone.");
   if (!(await isAncestor(folder, head, target))) {
-    throw new LandRefused('Your branch got new commits just now. Try again.');
+    throw new BranchMoved();
   }
   const top = (await git(folder, ['rev-parse', '--show-toplevel'])).trim();
   const [changed, edited, untracked] = await Promise.all([
@@ -359,6 +370,8 @@ export async function landRun(
     await git(folder, ['merge', '--ff-only', target], SLOW_MS);
   } catch (error) {
     // git checks before it writes, so a refusal leaves everything as it was.
+    const now = await commitOf(folder, 'HEAD');
+    if (now && !(await isAncestor(folder, now, target))) throw new BranchMoved();
     throw new LandRefused(errorText(error));
   }
   return { commit: target, branch: record.baseBranch };

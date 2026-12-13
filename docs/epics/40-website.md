@@ -183,7 +183,7 @@ The README's Account bullets have no group of their own and sit under `more`.
 | `token-usage` | Token usage and auto-continue | Token usage and auto-continue | `usage` |
 | `projects` | Projects | Project workspace; Run commands; WordPress projects; Security; Packages; Dependency alerts; Cleanup; Environments; Setup | `projects`, `project-detail` |
 | `build` | Build | Blueprint; Prompt Builder; Prompt History; Scheduled prompts; Writing check; Ask AI; API Client | `blueprint`, `prompt-builder`, `api-client` |
-| `agents` | Agents | AI CLIs; CLI arguments and launch defaults; Skill Marketplace; Skill Security; MCP Marketplace; AI access; Dev Tools | `cli-manager`, `skills`, `skill-security`, `mcp`, `agent-tools` |
+| `agents` | Agents | Orchestrator; AI CLIs; CLI arguments and launch defaults; Skill Marketplace; Skill Security; MCP Marketplace; AI access; Dev Tools | `cli-manager`, `skills`, `skill-security`, `mcp`, `agent-tools` |
 | `ship` | Ship | Pipelines; Deploy; Monitoring; Docker; Android | `pipelines`, `deploy-overview`, `deploy-containers`, `deploy-app-store`, `deploy-websites`, `deploy-firewall`, `deploy-backups`, `monitoring-uptime`, `monitoring-errors`, `docker` |
 | `connect` | Connect | Remote; Runova Anywhere; The phone app; Send files; SSH; RDP; Vault | `ssh`, `remote-desktop`, `vault` |
 | `studio` | Studio | Studio | `studio` |

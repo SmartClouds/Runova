@@ -40,7 +40,7 @@ Each task file has a goal, a scope, acceptance criteria and a test plan, plus an
 
 Open a project's [workspace](workspace.md) and pick **Tasks** in the side panel. It shows the relay track: each task is a station, finished ones have a tick, and the running one carries the baton with a ring that fills as its session uses context. A mark on the ring shows where the session will be told to hand off.
 
-- **Run relay** runs every task that is not done, in dependency order. The arrow next to it can schedule the relay instead.
+- **Run relay** runs every task that is not done, in dependency order. The arrow next to it can schedule the relay instead, or give the tasks to a [team of agents](orchestrator.md) that can do several at once.
 - **Run in a new session** on a task opens one session for that task alone. The prompt is pasted and waits for you to press Enter.
 - The task's menu has **Run the relay from here** and **Open on the board**.
 - **Run settings** (the sliders icon) picks the agent, model and effort for every task or one task, or **Pick per task** to size each task first, like Build Prompt does.

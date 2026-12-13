@@ -96,65 +96,63 @@ function runtime(): OrchestratorRuntime {
 }
 
 export function registerOrchestratorHandlers(): void {
-  const { orchestrator } = IPC;
-
-  ipcMain.handle(orchestrator.runs, (_event, projectId: unknown): OrchestratorRunView[] =>
+  ipcMain.handle(IPC.orchestrator.runs, (_event, projectId: unknown): OrchestratorRunView[] =>
     runtime().driver.runs(id.nullish().parse(projectId)),
   );
-  ipcMain.handle(orchestrator.run, (_event, run: unknown): OrchestratorRunView | null =>
+  ipcMain.handle(IPC.orchestrator.run, (_event, run: unknown): OrchestratorRunView | null =>
     runtime().driver.run(runId.parse(run)),
   );
   ipcMain.handle(
-    orchestrator.prepare,
+    IPC.orchestrator.prepare,
     (_event, projectId: unknown): Promise<OrchestratorPreparation> =>
       prepareRun(id.parse(projectId)),
   );
   ipcMain.handle(
-    orchestrator.start,
+    IPC.orchestrator.start,
     (_event, input: unknown): Promise<OrchestratorStartResult> =>
       runtime().driver.start(startSchema.parse(input)),
   );
-  ipcMain.handle(orchestrator.act, (_event, run: unknown, action: unknown): void =>
+  ipcMain.handle(IPC.orchestrator.act, (_event, run: unknown, action: unknown): void =>
     runtime().driver.send(runId.parse(run), actionSchema.parse(action)),
   );
   ipcMain.handle(
-    orchestrator.discard,
+    IPC.orchestrator.discard,
     (_event, run: unknown): Promise<void> => runtime().driver.discard(runId.parse(run)),
   );
-  ipcMain.handle(orchestrator.feed, (_event, run: unknown): OrchestratorFeedEvent[] =>
+  ipcMain.handle(IPC.orchestrator.feed, (_event, run: unknown): OrchestratorFeedEvent[] =>
     runtime().driver.feed(runId.parse(run)),
   );
 
-  ipcMain.handle(orchestrator.teams, () => listTeams());
-  ipcMain.handle(orchestrator.saveTeam, (_event, team: unknown) =>
+  ipcMain.handle(IPC.orchestrator.teams, () => listTeams());
+  ipcMain.handle(IPC.orchestrator.saveTeam, (_event, team: unknown) =>
     saveTeam(teamSchema.parse(team)),
   );
-  ipcMain.handle(orchestrator.removeTeam, (_event, teamId: unknown) =>
+  ipcMain.handle(IPC.orchestrator.removeTeam, (_event, teamId: unknown) =>
     removeTeam(id.parse(teamId)),
   );
   ipcMain.handle(
-    orchestrator.settings,
+    IPC.orchestrator.settings,
     (_event, projectId: unknown): Promise<OrchestratorProjectSettings> =>
       projectSettings(id.parse(projectId)),
   );
   ipcMain.handle(
-    orchestrator.saveSettings,
+    IPC.orchestrator.saveSettings,
     (_event, projectId: unknown, patch: unknown): Promise<OrchestratorProjectSettings> =>
       saveProjectSettings(id.parse(projectId), settingsPatchSchema.parse(patch)),
   );
 
   ipcMain.handle(
-    orchestrator.activity,
+    IPC.orchestrator.activity,
     (_event, query: unknown): ActivityPage => runtime().activity.query(activitySchema.parse(query)),
   );
-  ipcMain.handle(orchestrator.people, (_event, scope: unknown): ActivityPerson[] =>
+  ipcMain.handle(IPC.orchestrator.people, (_event, scope: unknown): ActivityPerson[] =>
     runtime().activity.people(scopeSchema.parse(scope)),
   );
-  ipcMain.handle(orchestrator.history, (_event, projectId: unknown): RunRecord[] =>
+  ipcMain.handle(IPC.orchestrator.history, (_event, projectId: unknown): RunRecord[] =>
     runtime().activity.runs(id.nullish().parse(projectId)),
   );
   ipcMain.handle(
-    orchestrator.taskHistory,
+    IPC.orchestrator.taskHistory,
     (_event, projectId: unknown, task: unknown): TaskHistory => {
       const wanted = taskId.parse(task);
       const entries = runtime().activity.forTask(id.parse(projectId), wanted);
@@ -162,7 +160,7 @@ export function registerOrchestratorHandlers(): void {
     },
   );
   ipcMain.handle(
-    orchestrator.exportRun,
+    IPC.orchestrator.exportRun,
     async (_event, run: unknown, format: unknown): Promise<string | null> => {
       const kind = z.enum(['markdown', 'json']).parse(format);
       const file = exportRun(runtime().activity, runId.parse(run), kind);
@@ -179,17 +177,17 @@ export function registerOrchestratorHandlers(): void {
       return picked.filePath;
     },
   );
-  ipcMain.handle(orchestrator.removeRun, async (_event, run: unknown): Promise<void> => {
+  ipcMain.handle(IPC.orchestrator.removeRun, async (_event, run: unknown): Promise<void> => {
     const { driver, activity } = runtime();
     const wanted = runId.parse(run);
     await driver.forget(wanted);
     await removeRunFile(wanted);
     activity.removeRun(wanted);
-    broadcastToWindows(orchestrator.onRunRemoved, wanted);
+    broadcastToWindows(IPC.orchestrator.onRunRemoved, wanted);
   });
 
   ipcMain.handle(
-    orchestrator.tabs,
+    IPC.orchestrator.tabs,
     (): OrchestratorTabEvent[] => getOrchestratorRuntime()?.tabs() ?? [],
   );
 }

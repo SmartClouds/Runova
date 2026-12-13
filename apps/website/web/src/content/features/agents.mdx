@@ -6,6 +6,7 @@ group: agents
 order: 8
 cover: cli-manager
 covers:
+  - Orchestrator
   - AI CLIs
   - CLI arguments and launch defaults
   - Skill Marketplace
@@ -14,11 +15,23 @@ covers:
   - AI access
   - Dev Tools
 help:
+  - orchestrator
   - cli-manager
   - skills
   - mcp-servers
   - agent-tools
 ---
+
+## Orchestrator
+
+Put one agent in charge of a team. Give each agent a role, a CLI, a model and an effort, so a strong model can lead while a cheaper one writes the code. Then describe a goal, or hand over tasks from the board.
+
+- **The head decides** who does what, and which tasks are separate enough to run at the same time. You can approve the plan before anyone starts.
+- **Tests come first.** Every task starts from tests that fail. Runova runs them itself, before and after the code is written.
+- **Nobody reviews their own work.** Another agent reads each change, and accepts it or sends it back with notes.
+- **Questions get answers.** The head answers from the code and the docs, and passes on what only you can settle.
+- **Your files wait.** Tasks are done in git worktrees, and the result goes on your branch when you land it.
+- **It is all on record:** who planned, built, asked, answered and reviewed, ready to search long after the run.
 
 ## AI CLIs
 

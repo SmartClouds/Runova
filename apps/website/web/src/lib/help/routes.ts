@@ -12,6 +12,7 @@ const ROUTE_FEATURES: Record<string, string> = {
   '/ask-ai': 'build',
   '/api-client': 'build',
   '/studio': 'studio',
+  '/orchestrator': 'agents',
   '/skills': 'agents',
   '/tools': 'agents',
   '/usage': 'token-usage',

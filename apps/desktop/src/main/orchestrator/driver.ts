@@ -47,7 +47,7 @@ import type {
   OrchestratorStartResult,
 } from '../../shared/orchestratorTypes';
 import type { ActivityDb } from './activityDb';
-import { LandRefused } from './lanes';
+import { BranchMoved, LandRefused } from './lanes';
 import type { CommandRun, RunCommandOptions } from './runCommand';
 import type { BreakDownAnswer, BreakDownInput, TurnResult } from './turns';
 import type { TeamWorkspace, WorkspaceRecord } from './workspace';
@@ -154,6 +154,8 @@ export interface OrchestratorDeps {
 }
 
 const TEST_TIMEOUT_MS = 45 * 60_000;
+/** How often landing starts over because the user's branch got a commit in the middle of it. */
+const LAND_ATTEMPTS = 5;
 /** Test output that goes into the state and to an agent. The log keeps its own, longer tail. */
 const DETAIL_LIMIT = 12_000;
 const FEED_LINES = 200;
@@ -725,23 +727,28 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
 
   async function land(run: LiveRun, signal: AbortSignal): Promise<OrchestratorEvent | null> {
     const workspace = await workspaceOf(run);
-    try {
-      const ready = await workspace.prepareLanding(tasksFolderRelPath(run.state.docsFolder));
-      if (!ready.ok) return { type: 'landConflicted', files: ready.conflicts };
-      if (ready.moved) {
-        const { outcome, detail } = await testIn(run, workspace.runCwd, signal, 'tests');
-        if (signal.aborted) return null;
-        if (outcome !== 'passed') {
-          return {
-            type: 'landFailed',
-            error: `You committed to your branch meanwhile, and together with that the tests do not pass.\n${detail}`,
-          };
+    // Runova commits the task files to the same branch, which can fall right in between.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const ready = await workspace.prepareLanding(tasksFolderRelPath(run.state.docsFolder));
+        if (!ready.ok) return { type: 'landConflicted', files: ready.conflicts };
+        if (ready.moved) {
+          const { outcome, detail } = await testIn(run, workspace.runCwd, signal, 'tests');
+          if (signal.aborted) return null;
+          if (outcome !== 'passed') {
+            return {
+              type: 'landFailed',
+              error: `You committed to your branch meanwhile, and together with that the tests do not pass.\n${detail}`,
+            };
+          }
         }
+        return { type: 'landed', ...(await workspace.land()) };
+      } catch (error) {
+        if (signal.aborted) return null;
+        if (error instanceof BranchMoved && attempt < LAND_ATTEMPTS) continue;
+        if (error instanceof LandRefused) return { type: 'landFailed', error: error.message };
+        throw error;
       }
-      return { type: 'landed', ...(await workspace.land()) };
-    } catch (error) {
-      if (error instanceof LandRefused) return { type: 'landFailed', error: error.message };
-      throw error;
     }
   }
 

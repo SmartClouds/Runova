@@ -4,9 +4,9 @@ Milestone: standalone (Agents). Depends on: E151.
 
 ## Tasks
 
-- [ ] T1 E2E with a fake team: goal to landed result, two tasks at once, questions, a review sent
+- [x] T1 E2E with a fake team: goal to landed result, two tasks at once, questions, a review sent
   back, a restart, a start from Tasks, history search.
-- [ ] T2 Help article, README, roadmap and delivery status.
+- [x] T2 Help article, README, roadmap and delivery status.
 - [ ] T3 One real run with Opus as the head and Sonnet building.
 
 ## Acceptance criteria

@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hasGit, initGitRepo, tempDir, writeTree } from '../../test/main/fixtures';
+import * as plumbing from '../git/plumbing';
 import {
+  BranchMoved,
   cleanRun,
   commitLane,
   folderDiff,
@@ -19,6 +21,12 @@ import {
   snapshotFolder,
   UnresolvedConflict,
 } from './lanes';
+
+// The real git, through a spy, so a test can do something right before one of its commands.
+vi.mock('../git/plumbing', async (original) => {
+  const real = await original<typeof plumbing>();
+  return { ...real, git: vi.fn(real.git) };
+});
 
 const files = { 'README.md': '# test\n', 'a.txt': 'one\ntwo\nthree\n', 'b.txt': 'b\n' };
 
@@ -54,6 +62,14 @@ describe.runIf(hasGit())('lanes', { timeout: 60_000 }, () => {
     expect(await lanesBlocker(repo.dir)).toBeNull();
     repo.git('checkout', '--orphan', 'fresh');
     expect(await lanesBlocker(repo.dir)).toContain('no commits');
+  });
+
+  it('says so when git has no name to commit the work under', async () => {
+    const repo = initGitRepo();
+    // Without this git makes a name up from the computer's own on some machines.
+    repo.git('config', 'user.useConfigOnly', 'true');
+    for (const key of ['user.name', 'user.email']) repo.git('config', key, '');
+    expect(await lanesBlocker(repo.dir)).toContain('your name and email');
   });
 
   it('keeps two lanes apart and puts each task in as one commit', async () => {
@@ -176,6 +192,39 @@ describe.runIf(hasGit())('lanes', { timeout: 60_000 }, () => {
       await landRun(record);
       expect(read('a.txt')).toContain('ONE');
       expect(read('docs/tasks/T001-a.md')).toBe('done\n');
+    });
+
+    it('tells a commit that came in while landing from a real refusal, and lands after it', async () => {
+      const { repo, record, read } = await setup();
+      await finish(record, 'T001', { 'a.txt': 'ONE\ntwo\nthree\n' });
+      const commit = (text: string) => {
+        writeTree(repo.dir, { 'docs/tasks/T001-a.md': text });
+        repo.git('add', '-A');
+        repo.git('commit', '-m', 'plan');
+      };
+
+      await prepareLanding(record, 'docs/tasks');
+      commit('before the check');
+      await expect(landRun(record)).rejects.toBeInstanceOf(BranchMoved);
+
+      // And in the moment between the check and the fast-forward.
+      await prepareLanding(record, 'docs/tasks');
+      const spy = vi.mocked(plumbing.git);
+      const real = spy.getMockImplementation() as typeof plumbing.git;
+      spy.mockImplementation((cwd, args, ...rest) => {
+        if (cwd === repo.dir && args.includes('--ff-only')) {
+          spy.mockImplementation(real);
+          commit('after the check');
+        }
+        return real(cwd, args, ...rest);
+      });
+      await expect(landRun(record)).rejects.toBeInstanceOf(BranchMoved);
+      expect(read('a.txt')).toContain('one');
+
+      await prepareLanding(record, 'docs/tasks');
+      await landRun(record);
+      expect(read('a.txt')).toContain('ONE');
+      expect(read('docs/tasks/T001-a.md')).toBe('after the check');
     });
 
     it('leaves uncommitted work in other files as it is', async () => {

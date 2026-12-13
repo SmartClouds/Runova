@@ -354,6 +354,36 @@ describe.runIf(hasGit())('a run', { timeout: 120_000 }, () => {
       expect(story).toContain(kind);
   });
 
+  it('lands although the task files are committed at the same moment', async () => {
+    world = new World(true);
+    await world.start();
+    await Promise.all([world.build('T001'), world.build('T002')]);
+    await world.until(() => world.state.phase === 'ready', 'the run to be ready');
+    const { repo } = world;
+    let tries = 0;
+    const land = TeamWorkspace.prototype.land;
+    const spy = vi.spyOn(TeamWorkspace.prototype, 'land').mockImplementation(function (
+      this: TeamWorkspace,
+    ) {
+      tries += 1;
+      if (tries < 3) {
+        writeTree(repo.dir, { 'docs/tasks/PLAN.md': `try ${tries}` });
+        repo.git('add', '-A');
+        repo.git('commit', '-m', 'plan');
+      }
+      return land.call(this);
+    });
+    try {
+      world.driver.send(world.state.id, { type: 'land' });
+      await world.until(() => world.state.phase === 'complete', 'it to land');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(tries).toBe(3);
+    expect(existsSync(join(repo.dir, 'src/T001/a.txt'))).toBe(true);
+    expect(readFileSync(join(repo.dir, 'docs/tasks/PLAN.md'), 'utf8')).toBe('try 2');
+  });
+
   it('types the answer of the head into the session that asked', async () => {
     world = new World();
     await world.start({ taskIds: ['T001'] });

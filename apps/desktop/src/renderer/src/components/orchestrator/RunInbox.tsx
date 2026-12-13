@@ -222,6 +222,11 @@ function PausedItem({ run, act }: ItemProps): React.JSX.Element | null {
   if (!paused) return null;
   const withoutTests = paused.reason === 'baseline-failed' || paused.reason === 'tests-broken';
   const limit = paused.reason === 'token-limit';
+  // The title already says what happened, so this says what it means for the work.
+  const detail =
+    paused.reason === 'restart'
+      ? 'Nothing is lost. The work is in its folders, and the agents carry on from there.'
+      : paused.detail;
   return (
     <SectionCard
       icon={<Pause />}
@@ -250,9 +255,9 @@ function PausedItem({ run, act }: ItemProps): React.JSX.Element | null {
         </>
       }
     >
-      {paused.detail ? (
+      {detail ? (
         <p className="max-h-48 overflow-auto text-[12px] whitespace-pre-wrap break-words text-muted-foreground">
-          {paused.detail}
+          {detail}
         </p>
       ) : null}
     </SectionCard>

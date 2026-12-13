@@ -135,6 +135,8 @@ export function RunView({
   const act: Act = useCallback((action, what) => send(info.id, action, what), [send, info.id]);
   const onOpenTerminal = (tabId: string): void => goToTab(info.projectId, tabId);
   const paused = run?.paused ?? null;
+  // What waits for the user has its own button, with more to choose from.
+  const asksToResume = info.view?.inbox.some((item) => item.kind === 'paused') ?? false;
   const facts = [
     projectName,
     info.team.name,
@@ -169,7 +171,7 @@ export function RunView({
         <div className="flex items-center gap-1.5">
           {run && live ? (
             <>
-              {paused ? (
+              {asksToResume ? null : paused ? (
                 <Button
                   type="button"
                   size="sm"

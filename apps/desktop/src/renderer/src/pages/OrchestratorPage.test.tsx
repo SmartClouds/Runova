@@ -168,6 +168,32 @@ describe('a run', () => {
     expect(within(tasks).getAllByText(/Claude Code, Sonnet/).length).toBeGreaterThan(0);
   });
 
+  it('lets the user change an answer the head gave, as long as the team is at work', async () => {
+    const tasks = [assigned('T001', { stage: 'build', session: session() })];
+    const first = renderPage('/orchestrator?run=run1', [view({ tasks })]);
+    const { user } = first;
+    const row = await screen.findByRole('list', { name: 'Tasks' });
+    await user.click(within(row).getByRole('button', { name: /T001/ }));
+    await user.click(within(row).getByRole('button', { name: 'Change this answer' }));
+    const box = within(row).getByLabelText('New answer');
+    expect(within(row).getByRole('button', { name: 'Send' })).toBeDisabled();
+    await user.type(box, 'Refuse it with a 409');
+    await user.click(within(row).getByRole('button', { name: 'Send' }));
+    expect(first.bridge.$fn('orchestrator.act')).toHaveBeenLastCalledWith('run1', {
+      type: 'userAnswered',
+      questionId: 'Q1',
+      text: 'Refuse it with a 409',
+    });
+    expect(within(row).queryByLabelText('New answer')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderPage('/orchestrator?run=run1', [view({ tasks, phase: 'stopped', endedAt: T0 + MIN })]);
+    const over = await screen.findByRole('list', { name: 'Tasks' });
+    await user.click(within(over).getByRole('button', { name: /T001/ }));
+    expect(within(over).getByText('Opus answered:')).toBeInTheDocument();
+    expect(within(over).queryByRole('button', { name: 'Change this answer' })).toBeNull();
+  });
+
   it('keeps up with what main sends', async () => {
     const { bridge } = renderPage('/orchestrator?run=run1', [view()]);
     await screen.findByRole('heading', { name: 'Build the shop' });
@@ -216,6 +242,23 @@ describe('a run', () => {
       type: 'resume',
       withoutTests: true,
     });
+  });
+
+  it('says why it stopped once, with one way to go on', async () => {
+    const detail = 'Runova was closed while the team was working. Resume to go on.';
+    renderPage('/orchestrator?run=run1', [view({ paused: { reason: 'restart', detail, at: T0 } })]);
+    const inbox = await screen.findByRole('region', { name: 'Waiting for you' });
+    expect(within(inbox).getByText(/Runova was closed/)).toBeInTheDocument();
+    expect(within(inbox).getByText(/Nothing is lost/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Resume' })).toHaveLength(1);
+  });
+
+  it('can be resumed from the top when the user paused it', async () => {
+    const { user, bridge } = renderPage('/orchestrator?run=run1', [
+      view({ paused: { reason: 'user', detail: 'You paused the run.', at: T0 } }),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Resume' }));
+    expect(bridge.$fn('orchestrator.act')).toHaveBeenLastCalledWith('run1', { type: 'resume' });
   });
 
   it('asks before it throws unfinished work away', async () => {

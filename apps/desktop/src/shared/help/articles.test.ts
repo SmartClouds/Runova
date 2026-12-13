@@ -61,6 +61,30 @@ describe('HELP_ARTICLES', () => {
   });
 });
 
+describe('the Orchestrator article (E152)', () => {
+  it('opens the page and covers teams, runs, questions, landing and history', () => {
+    const article = getHelpArticle('orchestrator');
+    expect(article?.category).toBe('Agents');
+    expect(article?.route).toBe('/orchestrator');
+    expect(article?.sections.map((section) => section.heading)).toEqual(
+      expect.arrayContaining([
+        'Put a team together',
+        'Start a run',
+        'Questions',
+        'Land the work',
+        'Who did what',
+      ]),
+    );
+  });
+
+  it('is found by what people would type', () => {
+    const search = createHelpSearch(HELP_ARTICLES);
+    for (const words of ['orchestrator', 'several agents in parallel', 'head agent']) {
+      expect(search(words)[0]?.slug, words).toBe('orchestrator');
+    }
+  });
+});
+
 describe('the AI Access article (E46)', () => {
   const raw = readFileSync(join(articleDir, 'ai-access.md'), 'utf-8');
 

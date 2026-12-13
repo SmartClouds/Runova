@@ -194,6 +194,17 @@ function LiveTask({
       <TaskStoryView
         story={taskStory(entries, task.id)}
         noTests={assignment ? !assignment.testFirst : false}
+        onCorrect={
+          isRunOver(run)
+            ? undefined
+            : (questionId, text) =>
+                void act({ type: 'userAnswered', questionId, text }, 'change that answer')
+        }
+        correctHint={
+          task.stage === 'done'
+            ? `${task.id} is merged already. ${run.team.head.name} decides whether it has to be opened again.`
+            : undefined
+        }
       />
       {task.tokens > 0 || task.sessions > 0 ? (
         <p className="text-[11px] text-muted-foreground tabular-nums">
