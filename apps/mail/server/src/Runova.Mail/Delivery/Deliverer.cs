@@ -15,6 +15,9 @@ internal enum DeliveryResult
 {
     Delivered,
 
+    /// <summary>It arrived, and everybody it is for has it in spam.</summary>
+    Spam,
+
     /// <summary>Everybody it is for has it already. As good as delivered.</summary>
     Duplicate,
 
@@ -88,28 +91,52 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
             message = message with { Checks = SenderChecks.OwnServer };
         }
 
-        var stored = new StoredForm(
-            hash,
-            content.Length,
-            await files.SaveAsync(content, cancellationToken),
-            await files.SaveAsync(JsonSerializer.SerializeToUtf8Bytes(new StoredBody(message.Text, message.Html)), cancellationToken));
-
-        var delivered = false;
+        var stored = await SaveAsync(content, hash, message, cancellationToken);
+        var (delivered, spam) = (false, false);
         foreach (var mailboxId in waiting)
         {
             var state = await StoreAsync(mailboxId, message, stored, cancellationToken);
             delivered |= state is DeliveryResult.Delivered;
+            spam |= state is DeliveryResult.Spam;
             full |= state is DeliveryResult.Full;
         }
 
-        if (!delivered)
+        if (!delivered && !spam)
         {
             // Somebody else stored the same message in between, with files of its own.
             await files.DeleteAsync([stored.RawObject, stored.BodyObject], cancellationToken);
         }
 
         // For a group, whoever had room has it now, and will not get it twice when the sender retries.
-        return full ? DeliveryResult.Full : delivered ? DeliveryResult.Delivered : DeliveryResult.Duplicate;
+        return full ? DeliveryResult.Full : delivered ? DeliveryResult.Delivered : spam ? DeliveryResult.Spam : DeliveryResult.Duplicate;
+    }
+
+    /// <summary>Puts a message of the server itself into one inbox, whatever the mailbox's rules, lists and room say.</summary>
+    public async Task TellAsync(Guid mailboxId, byte[] content, CancellationToken cancellationToken)
+    {
+        var message = MessageReader.Read(new MemoryStream(content, writable: false)) with { Checks = SenderChecks.OwnServer };
+        var stored = await SaveAsync(content, SHA256.HashData(content), message, cancellationToken);
+        await writer.ChangeAsync(mailboxId, async mailbox =>
+        {
+            var inbox = await db.Folders.Where(f => f.MailboxId == mailboxId && f.Kind == FolderKinds.Inbox).Select(f => f.Id).SingleAsync(cancellationToken);
+            await AddAsync(mailbox, message, stored, new SpamVerdict(false, 0, []), new Placement(inbox, null, IsRead: false, IsStarred: false), [], cancellationToken);
+            return true;
+        }, cancellationToken);
+    }
+
+    private async Task<StoredForm> SaveAsync(byte[] content, byte[] hash, ReadMessage message, CancellationToken cancellationToken) => new(
+        hash,
+        content.Length,
+        await files.SaveAsync(content, cancellationToken),
+        await files.SaveAsync(JsonSerializer.SerializeToUtf8Bytes(new StoredBody(message.Text, message.Html)), cancellationToken));
+
+    private async Task AddAsync(
+        Mailbox mailbox, ReadMessage message, StoredForm stored, SpamVerdict verdict, Placement placement, IReadOnlyCollection<Guid> labels, CancellationToken cancellationToken)
+    {
+        mailbox.UsedBytes += stored.Size;
+        var thread = await Threads.FindAsync(db, mailbox.Id, message, writer.Now, mailbox.Revision, cancellationToken);
+        var row = MessageMapper.ToRow(new IncomingMessage(message, verdict, stored, placement), mailbox.Id, thread, mailbox.Revision, writer.Now, writer.Now);
+        await writer.AddAsync(row, message, labels, cancellationToken);
     }
 
     /// <summary>The whole message, or null as soon as it is past the limit.</summary>
@@ -148,7 +175,7 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
         var verdict = SpamFilter.Judge(message, await WordsAsync(mailboxId, message, cancellationToken), await ListedAsync(mailboxId, message.From, cancellationToken));
 
         var refused = DeliveryResult.Delivered;
-        var stays = await writer.ChangeAsync<Outcome<MailMessage>>(mailboxId, async mailbox =>
+        var stays = await writer.ChangeAsync<Outcome<Mailbox>>(mailboxId, async mailbox =>
         {
             // Again, now that nobody else can write: two copies may have come at the same moment.
             refused = await CheckAsync(mailboxId, stored.ContentHash, stored.Size, cancellationToken);
@@ -157,15 +184,11 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
                 return Problems.Of(Problems.Conflict, "The mailbox does not take this message.");
             }
 
-            mailbox.UsedBytes += stored.Size;
             var (placement, labels) = await PlaceAsync(mailboxId, message, verdict, cancellationToken);
-            var thread = await Threads.FindAsync(db, mailboxId, message, writer.Now, mailbox.Revision, cancellationToken);
-            var row = MessageMapper.ToRow(
-                new IncomingMessage(message, verdict, stored, placement), mailboxId, thread, mailbox.Revision, writer.Now, writer.Now);
-            await writer.AddAsync(row, message, labels, cancellationToken);
-            return row;
+            await AddAsync(mailbox, message, stored, verdict, placement, labels, cancellationToken);
+            return mailbox;
         }, cancellationToken);
-        return stays.IsRefused ? refused : DeliveryResult.Delivered;
+        return stays.IsRefused ? refused : verdict.IsSpam ? DeliveryResult.Spam : DeliveryResult.Delivered;
     }
 
     private async Task<SenderList> ListedAsync(Guid mailboxId, Person from, CancellationToken cancellationToken)

@@ -50,6 +50,27 @@ internal sealed class AddressBook(MailDbContext db, TimeProvider time)
         return domain;
     }
 
+    /// <summary>
+    /// Gives everybody who signs in with an address at this domain that address, where it is still
+    /// free. The first owner signs up before the server has any domain.
+    /// </summary>
+    public async Task GiveSignInAddressesAsync(MailDomain domain, CancellationToken cancellationToken)
+    {
+        var ending = "@" + domain.Name;
+        var waiting = await db.Users.AsNoTracking()
+            .Where(u => u.Email!.EndsWith(ending))
+            .Join(db.Mailboxes, u => u.Id, m => m.UserId, (u, m) => new { Email = u.Email!, MailboxId = m.Id })
+            .ToListAsync(cancellationToken);
+        foreach (var person in waiting)
+        {
+            var address = EmailAddress.Parse(person.Email)!;
+            if (!await db.Addresses.AnyAsync(a => a.DomainId == domain.Id && a.LocalPart == address.LocalPart, cancellationToken))
+            {
+                await AddAddressAsync(address, [person.MailboxId], cancellationToken);
+            }
+        }
+    }
+
     /// <exception cref="InvalidOperationException">The server does not have the address's domain.</exception>
     public async Task<MailAddress> AddAddressAsync(EmailAddress address, IReadOnlyCollection<Guid> mailboxes, CancellationToken cancellationToken)
     {

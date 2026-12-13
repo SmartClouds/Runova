@@ -7,6 +7,7 @@ using Runova.Mail.Accounts;
 using Runova.Mail.Audit;
 using Runova.Mail.Data;
 using Runova.Mail.Http;
+using Runova.Mail.Mailboxes;
 using Runova.Mail.Security;
 
 namespace Runova.Mail.Setup;
@@ -79,6 +80,7 @@ internal static class SetupEndpoints
         SetupCode code,
         MailDbContext db,
         UserManager<MailUser> users,
+        AddressBook addresses,
         AuditLog audit,
         TimeProvider time,
         CancellationToken cancellationToken)
@@ -109,6 +111,7 @@ internal static class SetupEndpoints
                 return Problems.Invalid("password", created);
             }
 
+            await addresses.CreateMailboxAsync(user.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Runova.Mail.Admin;
 using Runova.Mail.Data;
 using Runova.Mail.Storage;
 
@@ -8,7 +9,7 @@ namespace Runova.Mail.Mailboxes;
 /// What happens once a day: old spam and trash go, deletions long past are forgotten, and files no
 /// message points at are deleted from the store.
 /// </summary>
-internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFiles files, TimeProvider time)
+internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFiles files, MailLog log, TimeProvider time)
 {
     public static readonly TimeSpan KeepSpamAndTrash = TimeSpan.FromDays(30);
 
@@ -29,6 +30,7 @@ internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFile
         }
 
         await ForgetOutgoingAsync(cancellationToken);
+        await log.PruneAsync(cancellationToken);
         await DeleteUnusedFilesAsync(cancellationToken);
     }
 
@@ -90,13 +92,17 @@ internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFile
         await DeleteUnusedAsync(names, cancellationToken);
     }
 
-    private async Task DeleteUnusedAsync(List<string> names, CancellationToken cancellationToken)
+    /// <summary>Deletes those of these files that nothing points at.</summary>
+    public async Task DeleteUnusedAsync(IReadOnlyCollection<string> all, CancellationToken cancellationToken)
     {
-        if (names.Count == 0)
+        foreach (var names in all.Chunk(Batch))
         {
-            return;
+            await DeleteUnusedBatchAsync(names, cancellationToken);
         }
+    }
 
+    private async Task DeleteUnusedBatchAsync(string[] names, CancellationToken cancellationToken)
+    {
         var used = await db.Messages.AsNoTracking().Where(m => names.Contains(m.RawObject)).Select(m => m.RawObject)
             .Union(db.Messages.Where(m => names.Contains(m.BodyObject)).Select(m => m.BodyObject))
             .ToListAsync(cancellationToken);

@@ -58,7 +58,8 @@ public sealed class ServerSecretsTests : IAsyncDisposable
     [Fact]
     public async Task Made_by_many_at_once_it_is_one()
     {
-        var made = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Secrets.ReadOrMakeAsync("shared", Cancel), Cancel)));
+        var secrets = Secrets;
+        var made = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => secrets.ReadOrMakeAsync("shared", Cancel), Cancel)));
 
         Assert.Single(made.Distinct());
         Assert.Equal(made[0], await Secrets.ReadAsync("shared", Cancel));

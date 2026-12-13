@@ -15,7 +15,7 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213175009_Sending";
+    public override string LastMigrationId => "20261213193224_Operations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -158,6 +158,66 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AuditEvents");
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.BackupLeftover", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Since")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Name");
+
+                b.ToTable("BackupLeftovers");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.BackupSetup", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("AccessKey")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Bucket")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Endpoint")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Folder")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("KeyShownAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("LastCompleteAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("LastProblem")
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("LastRunAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("LastTriedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Region")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ServerId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("BackupSetups");
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.CloudflareSetup", b =>
             {
                 b.Property<int>("Id")
@@ -200,6 +260,21 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("AccountId");
 
                 b.ToTable("CloudflareWorkers");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.DomainManager", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("DomainId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("UserId", "DomainId");
+
+                b.HasIndex("DomainId");
+
+                b.ToTable("DomainManagers");
             });
 
         modelBuilder.Entity("Runova.Mail.Data.MailAddress", b =>
@@ -415,6 +490,61 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("MailboxId", "Revision");
 
                 b.ToTable("Labels");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.MailLogLine", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("At")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Detail")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("From")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FromDomain")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Result")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SendId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Size")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("To")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ToDomain")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("At");
+
+                b.HasIndex("SendId");
+
+                b.HasIndex("To");
+
+                b.ToTable("MailLog");
             });
 
         modelBuilder.Entity("Runova.Mail.Data.MailMessage", b =>
@@ -1033,6 +1163,21 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Runova.Mail.Data.Mailbox", null)
                     .WithMany()
                     .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.DomainManager", b =>
+            {
+                b.HasOne("Runova.Mail.Data.MailDomain", null)
+                    .WithMany()
+                    .HasForeignKey("DomainId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Runova.Mail.Data.MailUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

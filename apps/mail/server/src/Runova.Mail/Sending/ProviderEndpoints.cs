@@ -109,7 +109,7 @@ internal static class ProviderEndpoints
     }
 
     private static async Task<Results<Ok<DomainDto>, ProblemHttpResult>> SetSendingAsync(
-        Guid id, DomainSendingRequest request, ClaimsPrincipal user, MailDomains domains, AuditLog audit, CancellationToken cancellationToken)
+        Guid id, DomainSendingRequest request, ClaimsPrincipal user, MailDbContext db, MailDomains domains, AuditLog audit, CancellationToken cancellationToken)
     {
         if (await domains.SetSendingAsync(id, request.ProviderId, request.Replace ?? [], cancellationToken) is not { } set)
         {
@@ -122,7 +122,7 @@ internal static class ProviderEndpoints
         }
 
         await audit.AppendAsync(new AuditEntry("domain.sending", AuditResults.Success, user.UserId(), set.Value.Name), cancellationToken);
-        return TypedResults.Ok(CloudflareMapper.ToDto(set.Value));
+        return TypedResults.Ok(await db.DescribeAsync(set.Value, cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HearAsync(

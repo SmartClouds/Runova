@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Runova.Mail.Admin;
 using Runova.Mail.Cloudflare;
 using Runova.Mail.Data;
 using Runova.Mail.Delivery;
@@ -25,6 +26,7 @@ internal sealed partial class Outbox(
     Deliverer deliverer,
     AddressBook addresses,
     SendingAccounts accounts,
+    MailLog log,
     OutboxRunner runner,
     ILogger<Outbox> logger)
 {
@@ -430,7 +432,7 @@ internal sealed partial class Outbox(
             var result = await deliverer.DeliverAsync(new MemoryStream(raw, writable: false), recipient.Address, cancellationToken, fromHere: true);
             after.Add(result switch
             {
-                DeliveryResult.Delivered or DeliveryResult.Duplicate => new(recipient.Address, RecipientStates.Delivered, null, writer.Now),
+                DeliveryResult.Delivered or DeliveryResult.Spam or DeliveryResult.Duplicate => new(recipient.Address, RecipientStates.Delivered, null, writer.Now),
                 DeliveryResult.Full when !late => recipient with { Detail = "The mailbox is full. It is tried again for two days." },
                 DeliveryResult.Full => new(recipient.Address, RecipientStates.Bounced, "The mailbox stayed full.", writer.Now),
                 DeliveryResult.TooLarge => new(recipient.Address, RecipientStates.Bounced, "The message is too large.", writer.Now),
@@ -502,6 +504,7 @@ internal sealed partial class Outbox(
             [
                 .. known.Recipients.Select(r => r.State == RecipientStates.Waiting ? r with { State = RecipientStates.Sent, At = writer.Now } : r),
             ]);
+            await log.NoteOutgoingAsync(known, gone, cancellationToken);
             await writer.ReplaceAsync(mailbox, old, gone, message, cancellationToken);
             await db.Drafts.Where(d => d.Id == mail.Id).ExecuteDeleteAsync(cancellationToken);
             if (draft is { AnswersId: { } answers, IsForward: false })
@@ -550,6 +553,7 @@ internal sealed partial class Outbox(
             {
                 change(known, message);
                 message.Revision = mailbox.Revision;
+                await log.NoteOutgoingAsync(known, message, cancellationToken);
             }
 
             return true;

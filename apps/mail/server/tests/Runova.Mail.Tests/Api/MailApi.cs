@@ -27,7 +27,8 @@ internal sealed class MailPerson(MailWorld world, Mailbox mailbox, HttpClient cl
     {
         // Lists go by the time of arrival, so no two arrive in the same millisecond here.
         world.Factory.Time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(DeliveryResult.Delivered, await world.DeliverAsync(MailWorld.Message(id, subject, from, email, text, headers), email));
+        var result = await world.DeliverAsync(MailWorld.Message(id, subject, from, email, text, headers), email);
+        Assert.True(result is DeliveryResult.Delivered or DeliveryResult.Spam, result.ToString());
         var newest = (await world.MessagesAsync(Mailbox.Id))[^1];
         return (await MessageAsync(newest.Id)).Summary;
     }

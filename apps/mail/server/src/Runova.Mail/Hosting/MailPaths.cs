@@ -11,6 +11,8 @@ internal sealed class MailPaths(IConfiguration configuration)
 
     public string Database => Data.MailDatabase.PathIn(DataDirectory);
 
+    public string Backups => Path.Combine(DataDirectory, "backups");
+
     public string Keys => Path.Combine(DataDirectory, "keys");
 
     private static string Resolve(IConfiguration configuration)

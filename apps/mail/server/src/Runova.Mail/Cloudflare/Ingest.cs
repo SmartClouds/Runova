@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Runova.Mail.Admin;
 using Runova.Mail.Delivery;
 using Runova.Mail.Http;
 using Runova.Mail.Security;
@@ -57,7 +58,7 @@ internal static partial class Ingest
     }
 
     private static async Task<IResult> TakeAsync(
-        HttpContext http, IngestSecret secret, IngestGate gate, RoundTripWatch trips, Deliverer deliverer, CancellationToken cancellationToken)
+        HttpContext http, IngestSecret secret, IngestGate gate, RoundTripWatch trips, Deliverer deliverer, MailLog log, CancellationToken cancellationToken)
     {
         // Nothing of the body is read for anybody who can not sign.
         if (IngestSignature.Read(http.Request.Headers, await secret.ReadOrMakeAsync(cancellationToken)) is not { } envelope
@@ -74,6 +75,7 @@ internal static partial class Ingest
 
         if (envelope.Size > Deliverer.MaxMessageBytes)
         {
+            await log.NoteIncomingAsync(envelope.From, envelope.To, envelope.Size, DeliveryResult.TooLarge, cancellationToken);
             return Refuse(http, Problems.PayloadTooLarge, "The message is too large.");
         }
 
@@ -93,6 +95,7 @@ internal static partial class Ingest
         try
         {
             var result = await deliverer.DeliverAsync(new ExactStream(http.Request.Body, envelope.Size), envelope.To, cancellationToken);
+            await log.NoteIncomingAsync(envelope.From, envelope.To, envelope.Size, result, cancellationToken);
             switch (result)
             {
                 case DeliveryResult.NoSuchAddress:

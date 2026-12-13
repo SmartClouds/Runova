@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Riok.Mapperly.Abstractions;
+using Runova.Mail.Admin;
 using Runova.Mail.Audit;
 using Runova.Mail.Data;
 using Runova.Mail.Http;
@@ -20,9 +21,10 @@ internal sealed record CloudflareStatusDto(bool Connected, string TokenPage, IRe
 /// <summary>
 /// <c>Receiving</c> is <c>notSetUp</c>, <c>waitingForNameservers</c>, <c>settingUp</c>, <c>ready</c> or <c>broken</c>.
 /// <c>Sending</c> is <c>notSetUp</c>, <c>settingUp</c>, <c>checking</c>, <c>ready</c> or <c>broken</c>, through the account <c>ProviderId</c>.
+/// <c>CatchAllPersonId</c> gets mail for addresses nobody has, or it is null and such mail is refused.
 /// </summary>
 internal sealed record DomainDto(
-    Guid Id, string Name, string Receiving, string? Problem, long? CheckedAt, string Sending, string? SendingProblem, long? SendingCheckedAt, Guid? ProviderId, long CreatedAt);
+    Guid Id, string Name, string Receiving, string? Problem, long? CheckedAt, string Sending, string? SendingProblem, long? SendingCheckedAt, Guid? ProviderId, Guid? CatchAllPersonId, long CreatedAt);
 
 /// <summary>A domain of the Cloudflare account that is not added. One that is not active still waits for its nameservers.</summary>
 internal sealed record AvailableDomainDto(string Name, bool Active);
@@ -52,7 +54,7 @@ internal static partial class CloudflareMapper
     [MapperIgnoreSource(nameof(MailDomain.ProviderDomainId))]
     [MapperIgnoreSource(nameof(MailDomain.ProviderDomainIsOurs))]
     [MapperIgnoreSource(nameof(MailDomain.SendingRecords))]
-    public static partial DomainDto ToDto(MailDomain domain);
+    public static partial DomainDto ToDto(MailDomain domain, Guid? catchAllPersonId);
 
     [MapProperty(nameof(CloudflareZone.IsActive), nameof(AvailableDomainDto.Active))]
     [MapperIgnoreSource(nameof(CloudflareZone.Id))]
@@ -92,7 +94,7 @@ internal static class CloudflareEndpoints
         admin.MapDelete("/cloudflare/token", DisconnectAsync).RequireAuthorization(MailPolicies.Owner, MailPolicies.StepUp);
         admin.MapPut("/address", SetAddressAsync).RequireAuthorization(MailPolicies.Owner);
         admin.MapDelete("/address", RemoveAddressAsync).RequireAuthorization(MailPolicies.Owner, MailPolicies.StepUp);
-        admin.MapGet("/domains", ListAsync).RequireAuthorization(MailPolicies.Admin);
+        admin.MapGet("/domains", ListAsync).RequireAuthorization(MailPolicies.DomainAdmin);
         admin.MapPost("/domains", AddAsync).RequireAuthorization(MailPolicies.Admin);
         admin.MapDelete("/domains/{id:guid}", RemoveAsync).RequireAuthorization(MailPolicies.Admin);
     }
@@ -153,9 +155,27 @@ internal static class CloudflareEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Ok<DomainListDto>> ListAsync(MailDbContext db, CloudflareAccess access, CancellationToken cancellationToken)
+    /// <summary>A domain as the API shows it, with whose mailbox its catch-all is.</summary>
+    internal static async Task<DomainDto> DescribeAsync(this MailDbContext db, MailDomain domain, CancellationToken cancellationToken) =>
+        CloudflareMapper.ToDto(domain, (await CatchAllsAsync(db, [domain], cancellationToken)).GetValueOrDefault(domain.Id));
+
+    private static async Task<Dictionary<Guid, Guid?>> CatchAllsAsync(MailDbContext db, IReadOnlyCollection<MailDomain> domains, CancellationToken cancellationToken)
     {
-        var domains = await db.Domains.AsNoTracking().OrderBy(d => d.Name).ToListAsync(cancellationToken);
+        var mailboxes = domains.Select(d => d.CatchAllMailboxId).OfType<Guid>().ToList();
+        var people = await db.Mailboxes.AsNoTracking().Where(m => mailboxes.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.UserId, cancellationToken);
+        return domains.ToDictionary(d => d.Id, d => d.CatchAllMailboxId is { } id && people.TryGetValue(id, out var person) ? person : (Guid?)null);
+    }
+
+    /// <summary>All of them with what else is at Cloudflare, or a domain admin's own.</summary>
+    private static async Task<Ok<DomainListDto>> ListAsync(Caller caller, MailDbContext db, CloudflareAccess access, CancellationToken cancellationToken)
+    {
+        var domains = (await db.Domains.AsNoTracking().OrderBy(d => d.Name).ToListAsync(cancellationToken)).Where(d => caller.Runs(d.Id)).ToList();
+        var catchAlls = await CatchAllsAsync(db, domains, cancellationToken);
+        if (!caller.HasAll)
+        {
+            return TypedResults.Ok(new DomainListDto([.. domains.Select(d => CloudflareMapper.ToDto(d, catchAlls[d.Id]))], [], null));
+        }
+
         IReadOnlyList<CloudflareZone> zones = [];
         string? problem = null;
         try
@@ -169,13 +189,13 @@ internal static class CloudflareEndpoints
 
         var added = domains.Select(d => d.Name).ToHashSet(StringComparer.Ordinal);
         return TypedResults.Ok(new DomainListDto(
-            [.. domains.Select(CloudflareMapper.ToDto)],
+            [.. domains.Select(d => CloudflareMapper.ToDto(d, catchAlls[d.Id]))],
             [.. zones.Where(z => !added.Contains(z.Name)).OrderBy(z => z.Name, StringComparer.Ordinal).Select(CloudflareMapper.ToAvailable)],
             problem));
     }
 
     private static async Task<Results<Ok<DomainDto>, ProblemHttpResult>> AddAsync(
-        DomainRequest request, ClaimsPrincipal user, MailDomains domains, AuditLog audit, CancellationToken cancellationToken)
+        DomainRequest request, ClaimsPrincipal user, MailDbContext db, MailDomains domains, AuditLog audit, CancellationToken cancellationToken)
     {
         var added = await domains.AddAsync(request.Name, request.Replace ?? [], cancellationToken);
         if (added.IsRefused)
@@ -184,7 +204,7 @@ internal static class CloudflareEndpoints
         }
 
         await audit.AppendAsync(new AuditEntry("domain.add", AuditResults.Success, user.UserId(), added.Value.Name), cancellationToken);
-        return TypedResults.Ok(CloudflareMapper.ToDto(added.Value));
+        return TypedResults.Ok(await db.DescribeAsync(added.Value, cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(

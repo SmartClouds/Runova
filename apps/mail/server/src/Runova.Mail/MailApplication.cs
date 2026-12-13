@@ -10,8 +10,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Accounts;
+using Runova.Mail.Admin;
 using Runova.Mail.Api;
 using Runova.Mail.Audit;
+using Runova.Mail.Backups;
 using Runova.Mail.Cloudflare;
 using Runova.Mail.Data;
 using Runova.Mail.Delivery;
@@ -101,6 +103,11 @@ internal static class MailApplication
         api.MapMail();
         api.MapCloudflare();
         api.MapProviders();
+        api.MapPeople();
+        api.MapStatus();
+        api.MapBackups();
+        api.MapSetupRestore();
+        api.MapUpdates();
         app.MapIngest();
         app.MapHooks();
         app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
@@ -135,6 +142,7 @@ internal static class MailApplication
         services.AddSingleton<ServerSecrets>();
         services.AddScoped<AddressBook>();
         services.AddMailFiles();
+        services.AddBackups();
         services.AddSingleton<SignInThrottle>();
         services.AddScoped<SignIn>();
         services.AddSingleton<Redactor>();
@@ -156,6 +164,9 @@ internal static class MailApplication
         services.AddIngest();
         services.AddCloudflare();
         services.AddSending();
+        services.AddAdmin();
+        services.AddBackupRuns();
+        UpdateCheck.Add(services);
         services.AddScoped<MailReading>();
         services.AddScoped<MailChanges>();
         services.AddScoped<MailActions>();

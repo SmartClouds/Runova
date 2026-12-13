@@ -112,6 +112,7 @@ internal sealed class MailDomains(
 
         var domain = await db.Domains.SingleOrDefaultAsync(d => d.Name == name, cancellationToken)
             ?? await addresses.AddDomainAsync(name, cancellationToken);
+        await addresses.GiveSignInAddressesAsync(domain, cancellationToken);
         (domain.ZoneId, domain.AccountId) = (zone.Id, zone.Account.Id);
         domain.Before = Remember(domain.Before, found);
         await ApplyAsync(client, domain, zone, setup, found, cancellationToken);

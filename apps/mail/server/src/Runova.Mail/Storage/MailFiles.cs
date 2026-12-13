@@ -11,14 +11,19 @@ namespace Runova.Mail.Storage;
 /// </summary>
 internal sealed class MailFiles(IObjectStore store, IDbContextFactory<MailDbContext> contexts, IDataProtectionProvider protection) : IDisposable
 {
-    private const string Prefix = "mail/";
-    private const string KeyName = "objects.masterKey";
+    private const string Prefix = Backups.MailFileNames.Prefix;
+    public const string KeyName = "objects.masterKey";
 
     private readonly IDataProtector _protector = protection.CreateProtector(FrozenIdentifiers.ObjectMasterKeyPurpose);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ObjectCipher? _cipher;
 
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>What opens the files of the server this secret is from.</summary>
+    /// <exception cref="CryptographicException">The keys are not those of that server.</exception>
+    public static ObjectCipher Open(IDataProtectionProvider keys, ServerSecret secret) =>
+        new(Convert.FromBase64String(keys.CreateProtector(FrozenIdentifiers.ObjectMasterKeyPurpose).Unprotect(secret.Value)));
 
     /// <summary>Stores a new file and gives back its name.</summary>
     /// <exception cref="ObjectStoreUnavailableException"></exception>
@@ -71,7 +76,7 @@ internal sealed class MailFiles(IObjectStore store, IDbContextFactory<MailDbCont
                     await transaction.CommitAsync(cancellationToken);
                 }
 
-                _cipher = new ObjectCipher(Convert.FromBase64String(_protector.Unprotect(secret.Value)));
+                _cipher = Open(protection, secret);
             }
 
             return _cipher;

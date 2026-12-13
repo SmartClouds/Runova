@@ -1,5 +1,7 @@
 using Runova.Mail;
+using Runova.Mail.Backups;
 using Runova.Mail.Cli;
+using Runova.Mail.Hosting;
 
 if (await MailCommands.RunAsync(args, Console.In, Console.Out, Console.Error) is { } exitCode)
 {
@@ -7,6 +9,8 @@ if (await MailCommands.RunAsync(args, Console.In, Console.Out, Console.Error) is
 }
 
 await using var app = MailApplication.Build(args);
+// A backup that was made ready takes the server's place now, before anything opens the database.
+Restores.TakeOver(app.Services.GetRequiredService<MailPaths>().DataDirectory);
 await app.RunAsync();
 return 0;
 

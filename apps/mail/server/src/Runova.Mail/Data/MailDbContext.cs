@@ -17,6 +17,8 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
 
     public DbSet<AddressTarget> AddressTargets => Set<AddressTarget>();
 
+    public DbSet<DomainManager> DomainManagers => Set<DomainManager>();
+
     public DbSet<Mailbox> Mailboxes => Set<Mailbox>();
 
     public DbSet<MailFolder> Folders => Set<MailFolder>();
@@ -52,6 +54,13 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
     public DbSet<SenderIdentity> Identities => Set<SenderIdentity>();
 
     public DbSet<MailProvider> Providers => Set<MailProvider>();
+
+    // Operations (E157).
+    public DbSet<MailLogLine> MailLog => Set<MailLogLine>();
+
+    public DbSet<BackupSetup> BackupSetups => Set<BackupSetup>();
+
+    public DbSet<BackupLeftover> BackupLeftovers => Set<BackupLeftover>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
@@ -101,6 +110,16 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
         });
         builder.Entity<CloudflareWorkerCopy>().HasKey(w => w.AccountId);
         ConfigureSending(builder);
+        builder.Entity<BackupSetup>().Property(b => b.Id).ValueGeneratedNever();
+        builder.Entity<BackupLeftover>().HasKey(l => l.Name);
+        builder.Entity<MailLogLine>(line =>
+        {
+            line.HasIndex(l => l.At);
+            line.HasIndex(l => l.To);
+            line.HasIndex(l => l.SendId);
+            line.Property(l => l.Direction).HasMaxLength(10);
+            line.Property(l => l.Result).HasMaxLength(20);
+        });
     }
 
     private static void ConfigureSending(ModelBuilder builder)
@@ -163,6 +182,12 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
         {
             target.HasKey(t => new { t.AddressId, t.MailboxId });
             target.HasOne<Mailbox>().WithMany().HasForeignKey(t => t.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<DomainManager>(manager =>
+        {
+            manager.HasKey(m => new { m.UserId, m.DomainId });
+            manager.HasOne<MailUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+            manager.HasOne<MailDomain>().WithMany().HasForeignKey(m => m.DomainId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Mailbox>(mailbox =>
         {

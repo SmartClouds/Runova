@@ -64,6 +64,43 @@ internal sealed class MailAddress
     public List<AddressTarget> Targets { get; set; } = [];
 }
 
+/// <summary>One message for one person, and what became of it. Never what it says.</summary>
+internal sealed class MailLogLine
+{
+    public long Id { get; set; }
+
+    public long At { get; set; }
+
+    /// <summary>One of <see cref="Admin.MailDirections"/>.</summary>
+    public string Direction { get; set; } = string.Empty;
+
+    public string From { get; set; } = string.Empty;
+
+    public string FromDomain { get; set; } = string.Empty;
+
+    public string To { get; set; } = string.Empty;
+
+    public string ToDomain { get; set; } = string.Empty;
+
+    public long Size { get; set; }
+
+    public string Result { get; set; } = string.Empty;
+
+    /// <summary>Why, in the words of whoever did not take it.</summary>
+    public string? Detail { get; set; }
+
+    /// <summary>The <see cref="OutgoingMail.SendId"/> of one that goes, to find its lines again.</summary>
+    public Guid? SendId { get; set; }
+}
+
+/// <summary>A domain somebody with the role <see cref="Security.MailRoles.DomainAdmin"/> runs.</summary>
+internal sealed class DomainManager
+{
+    public Guid UserId { get; set; }
+
+    public Guid DomainId { get; set; }
+}
+
 internal sealed class AddressTarget
 {
     public Guid AddressId { get; set; }

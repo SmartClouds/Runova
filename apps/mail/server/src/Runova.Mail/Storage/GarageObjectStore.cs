@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Amazon.S3.Transfer;
 
 namespace Runova.Mail.Storage;
 
@@ -20,6 +21,9 @@ internal sealed record GarageOptions
     public string Bucket { get; init; } = "runova-mail";
 
     public string Region { get; init; } = "garage";
+
+    /// <summary>For one request. A delivery that fails is tried again by the sender, so a long wait there helps nobody.</summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(60);
 }
 
 /// <summary>
@@ -30,6 +34,9 @@ internal sealed class GarageObjectStore : IObjectStore, IDisposable
 {
     /// <summary>The most names one delete request may carry.</summary>
     private const int DeleteBatch = 1000;
+
+    /// <summary>From here on an object goes up in parts. S3 takes no more than 5 GB at once, and a part that fails is all that is sent again.</summary>
+    private const long InPartsFrom = 64 * 1024 * 1024;
 
     private readonly AmazonS3Client _client;
     private readonly string _bucket;
@@ -47,9 +54,8 @@ internal sealed class GarageObjectStore : IObjectStore, IDisposable
                 // The newer checksums are Amazon's own. Every chunk has an authentication tag anyway.
                 RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
                 ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
-                // A delivery that fails is tried again by the sender, so a long wait here helps nobody.
                 MaxErrorRetry = 2,
-                Timeout = TimeSpan.FromSeconds(60),
+                Timeout = options.Timeout,
             });
     }
 
@@ -57,6 +63,15 @@ internal sealed class GarageObjectStore : IObjectStore, IDisposable
 
     public Task PutAsync(string name, Stream content, long length, CancellationToken cancellationToken) => CallAsync(async () =>
     {
+        if (length >= InPartsFrom && content.CanSeek)
+        {
+            using var transfer = new TransferUtility(_client);
+            await transfer.UploadAsync(
+                new TransferUtilityUploadRequest { BucketName = _bucket, Key = name, InputStream = content, AutoCloseStream = true, ContentType = "application/octet-stream" },
+                cancellationToken);
+            return true;
+        }
+
         var request = new PutObjectRequest
         {
             BucketName = _bucket,
@@ -67,7 +82,8 @@ internal sealed class GarageObjectStore : IObjectStore, IDisposable
             ContentType = "application/octet-stream",
         };
         request.Headers.ContentLength = length;
-        return await _client.PutObjectAsync(request, cancellationToken);
+        await _client.PutObjectAsync(request, cancellationToken);
+        return true;
     });
 
     public Task<Stream?> OpenAsync(string name, CancellationToken cancellationToken) => CallAsync<Stream?>(async () =>

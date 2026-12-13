@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Mail.Accounts;
+using Runova.Mail.Backups;
 using Runova.Mail.Data;
 using Runova.Mail.Security;
 using Runova.Mail.Storage;
@@ -34,12 +35,33 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     /// <summary>Stands in for the address a connection comes from, which the in-memory server has none of.</summary>
     public const string CallerHeader = "X-Test-Caller";
 
-    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "runova-mail-tests", Guid.NewGuid().ToString("N"));
+    public string DataDirectory { get; init; } = Path.Combine(Path.GetTempPath(), "runova-mail-tests", Guid.NewGuid().ToString("N"));
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero));
+    public FakeTimeProvider Time { get; init; } = new(new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>What answers for Cloudflare. No test ever reaches the real one.</summary>
     internal FakeCloudflare Cloudflare => field ??= new FakeCloudflare(Time);
+
+    internal MemoryObjectStore Store
+    {
+        get => field ??= new MemoryObjectStore(Time);
+        init;
+    }
+
+    /// <summary>The buckets somewhere else that backups can go to.</summary>
+    internal FakePlaces Places { get; init; } = new();
+
+    /// <summary>What answers for the place that knows the newest version.</summary>
+    internal HttpMessageHandler? Updates { get; set; }
+
+    /// <summary>Set to let backups go to a real S3 server.</summary>
+    public bool RealPlaces { get; init; }
+
+    /// <summary>The setting for that place. Null leaves it out.</summary>
+    public string? UpdateFeed { get; init; }
+
+    /// <summary>Set to leave the data folder for the next server.</summary>
+    public bool KeepsData { get; set; }
 
     /// <summary>What answers for the sending services.</summary>
     internal FakeSenders Senders { get; } = new();
@@ -56,20 +78,38 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         builder.UseSetting("Mail:SetupCode", SetupCode);
         // Not there, so no test starts a real one that happens to be installed.
         builder.UseSetting("Mail:Cloudflared", Path.Combine(DataDirectory, "no-cloudflared"));
+        // Moving the clock a month ahead would make a month of them in every test.
+        builder.UseSetting("Mail:NightlyBackups", "false");
+        if ((Updates is null ? string.Empty : UpdateFeed) is { } feed)
+        {
+            builder.UseSetting("Mail:UpdateFeed", feed);
+        }
+
         // A line per request buries the one that matters.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.DataProtection", "Error");
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Cloudflare", "Error");
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Sending", "Error");
+        builder.UseSetting("Logging:LogLevel:Runova.Mail.Backups", "Error");
         // The in-memory server has no limits to set, and says so each time.
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.Routing", "Error");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestCaller>();
-            services.AddSingleton<IObjectStore>(new MemoryObjectStore(Time));
+            services.AddSingleton<IObjectStore>(Store);
+            if (!RealPlaces)
+            {
+                services.AddSingleton<OpenPlace>(Places.Open);
+            }
+
             services.AddHttpClient(Mail.Cloudflare.CloudflareAccess.HttpName).ConfigurePrimaryHttpMessageHandler(() => Cloudflare);
             services.AddHttpClient(Mail.Sending.SendingAccounts.HttpName).ConfigurePrimaryHttpMessageHandler(() => Senders);
+            if (Updates is not null)
+            {
+                services.AddHttpClient(Mail.Admin.UpdateCheck.HttpName).ConfigurePrimaryHttpMessageHandler(() => Updates);
+            }
+
             // The server's public address leads back to the server, as it does through a tunnel that works.
             services.AddHttpClient(Mail.Cloudflare.MailDoctor.HttpName).ConfigurePrimaryHttpMessageHandler(() => PublicSide ?? Server.CreateHandler());
             // The real count is the point in production and only CPU here. A hash names its own count.
@@ -173,7 +213,10 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         if (disposing && Directory.Exists(DataDirectory))
         {
             MailDatabase.ReleasePool(MailDatabase.PathIn(DataDirectory));
-            Directory.Delete(DataDirectory, recursive: true);
+            if (!KeepsData)
+            {
+                Directory.Delete(DataDirectory, recursive: true);
+            }
         }
     }
 }

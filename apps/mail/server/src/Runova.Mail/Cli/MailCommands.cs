@@ -20,6 +20,12 @@ internal static class MailCommands
           runova-mail                              run the server
           runova-mail health                       exit with 0 when the server answers
           runova-mail reset-password <email>       set a new password, read from standard input
+          runova-mail backup                       make a backup of the database and the keys
+          runova-mail backups                      list the backups on this server
+          runova-mail restore <name or file>       get a backup ready, which the next start puts in place.
+                                                   Reads the recovery key from standard input. An empty
+                                                   line takes this server's own.
+          runova-mail recovery-key                 print the key that opens this server's backups
           runova-mail version                      print the version
         """;
 
@@ -41,6 +47,8 @@ internal static class MailCommands
                 return 0;
             case ["reset-password", var email]:
                 return await ResetPasswordAsync(Configuration(), email, input, output, errors, cancellationToken);
+            case ["backup"] or ["backups"] or ["recovery-key"] or ["restore", _]:
+                return await BackupCommands.RunAsync(Configuration(), args, input, output, errors, cancellationToken);
             default:
                 await errors.WriteLineAsync(Usage, cancellationToken);
                 return 2;

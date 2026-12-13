@@ -11,6 +11,11 @@ namespace Runova.Mail.Security;
 /// </summary>
 internal sealed class ServerSecrets(IDbContextFactory<MailDbContext> contexts, IDataProtectionProvider protection)
 {
+    /// <summary>A secret of the server these keys are from.</summary>
+    /// <exception cref="CryptographicException">It was sealed by another server, or under another name.</exception>
+    public static string Open(IDataProtectionProvider keys, ServerSecret secret) =>
+        keys.CreateProtector(FrozenIdentifiers.ServerSecretPurpose, secret.Name).Unprotect(secret.Value);
+
     /// <exception cref="CryptographicException">What is stored was sealed by another server, or under another name.</exception>
     public async Task<string?> ReadAsync(string name, CancellationToken cancellationToken)
     {

@@ -9,6 +9,7 @@ public sealed class CloudflareMapperTests
     [Fact]
     public void A_domain_says_how_both_ways_stand()
     {
+        var person = Guid.NewGuid();
         var domain = new MailDomain
         {
             Name = "example.com",
@@ -24,8 +25,8 @@ public sealed class CloudflareMapperTests
         };
 
         Assert.Equal(
-            new DomainDto(domain.Id, "example.com", "broken", "No MX", 2, "checking", "Wait", 3, domain.ProviderId, 1),
-            CloudflareMapper.ToDto(domain));
+            new DomainDto(domain.Id, "example.com", "broken", "No MX", 2, "checking", "Wait", 3, domain.ProviderId, person, 1),
+            CloudflareMapper.ToDto(domain, person));
     }
 
     [Fact]
