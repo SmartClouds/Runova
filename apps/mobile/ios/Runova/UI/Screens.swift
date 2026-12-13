@@ -48,6 +48,7 @@ struct AppIntents {
     var studio = StudioIntents()
     var prompts = PromptIntents()
     var tasks = TaskIntents()
+    var teams = TeamIntents()
     var boards = BoardIntents()
     var lock = LockIntents()
     var passcode = PasscodeIntents()

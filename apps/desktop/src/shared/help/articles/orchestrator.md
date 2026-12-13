@@ -3,7 +3,7 @@ title: Orchestrator
 category: Agents
 order: 5
 summary: Put one agent in charge of a team. It splits the work, others write tests, build and review, several at once when that is safe, and everything anyone decided, asked or answered is on record.
-keywords: orchestrator, orchestrate, team, teams, agent team, head, head agent, lead, multi agent, several agents, parallel, in parallel, at the same time, side by side, role, roles, model, effort, opus, sonnet, tdd, tests first, test driven, review, reviewer, sent back, question, approve plan, land, merge, worktree, conflict, history, log, who decided, who reviewed, export, run with a team, give to a team, token limit, pause, resume
+keywords: orchestrator, phone, mobile, orchestrate, team, teams, agent team, head, head agent, lead, multi agent, several agents, parallel, in parallel, at the same time, side by side, role, roles, model, effort, opus, sonnet, tdd, tests first, test driven, review, reviewer, sent back, question, approve plan, land, merge, worktree, conflict, history, log, who decided, who reviewed, export, run with a team, give to a team, token limit, pause, resume
 route: /orchestrator
 ---
 
@@ -95,6 +95,18 @@ Every step is kept, with the agent, its model and its effort: who planned, who w
 - **In History** on the Orchestrator page. Search what every team ever said and did, by project, agent and kind.
 
 The menu of a run exports its history as Markdown or JSON. Decisions and questions are also written to the project's own records, next to its tasks, so they travel with the repository. **Delete run** removes a run and its history from this computer, and leaves the code alone.
+
+## On your phone
+
+In the Runova app, connect to the computer and open **More**, **Teams**. What waits for you comes first.
+
+- **Answer, approve and land.** Tap an option or type an answer, approve the plan or ask for changes, pause, resume, stop, and land the work. What starts or ends work asks you once more first.
+- **Look things up.** The same timeline as on the computer, each task's story with **Change this answer**, **Try again** and **Set aside**, the log of a run, and **History** with a search over every run.
+- **Start a team.** Pick a project, a goal or open tasks, and one of your teams. The test command and the other options are the ones you last used on the computer.
+
+A notification says that a team needs you or has finished, and a tap opens the run. It never holds what was asked. When the connection drops while an answer is on its way, the app keeps it and offers to send it again.
+
+The phone needs **Tasks and plans** among what it may do, and the computer has to be on. Building and editing teams, exporting a history and deleting a run stay on the computer.
 
 ## What it costs
 

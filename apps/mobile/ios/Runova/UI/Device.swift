@@ -13,6 +13,7 @@ private let moreSections = [
     TabItem(id: "studio", title: "Studio", icon: RunovaIcons.studio),
     TabItem(id: "prompts", title: "Prompt Builder", icon: RunovaIcons.sparkles),
     TabItem(id: "tasks", title: "Tasks", icon: RunovaIcons.doneAll),
+    TabItem(id: "teams", title: "Teams", icon: RunovaIcons.team),
     TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
     TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
     TabItem(id: "deploy", title: "Deploy", icon: RunovaIcons.deploy),
@@ -71,6 +72,7 @@ struct DeviceShell: View {
         case "studio": return .studio
         case "prompts": return .prompts
         case "tasks": return .tasks
+        case "teams": return .teams
         case "boards": return .boards
         default: return nil
         }
@@ -91,6 +93,8 @@ struct DeviceShell: View {
                     intents: intents.studio)
             } else if section == "tasks", let detail = view.tasks.detail {
                 TaskDetailScreen(detail: detail, busy: view.busy, intents: intents.tasks)
+            } else if section == "teams", openTeamPage(view.teams) != nil {
+                TeamsOverlay(view: view, intents: intents.teams)
             } else if let pr = view.gitMore.pr {
                 PrScreen(pr: pr, intents: intents.git)
             } else if let tags = view.gitTools.tags {
@@ -154,6 +158,12 @@ struct DeviceShell: View {
                             case "tasks":
                                 VStack(alignment: .leading, spacing: 0) {
                                     TasksTab(view: view, intents: intents.tasks)
+                                        .frame(maxHeight: .infinity, alignment: .top)
+                                    if let error = view.error { ErrorLine(message: error) }
+                                }
+                            case "teams":
+                                VStack(alignment: .leading, spacing: 0) {
+                                    TeamsTab(view: view, intents: intents.teams)
                                         .frame(maxHeight: .infinity, alignment: .top)
                                     if let error = view.error { ErrorLine(message: error) }
                                 }

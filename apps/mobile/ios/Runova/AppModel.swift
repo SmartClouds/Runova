@@ -267,6 +267,7 @@ final class AppModel: NSObject, ObservableObject {
                 start: { [weak self] in self?.engine?.tasksStart() },
                 pause: { [weak self] in self?.engine?.tasksPause() },
                 resume: { [weak self] in self?.engine?.tasksResume() }),
+            teams: teamIntents,
             boards: boardIntents,
             lock: LockIntents(
                 key: { [weak self] in self?.engine?.lockKey(digit: $0) },
@@ -406,6 +407,40 @@ final class AppModel: NSObject, ObservableObject {
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
+    }
+
+    private var teamIntents: TeamIntents {
+        TeamIntents(
+            open: { [weak self] in self?.engine?.teamsOpenRun(runId: $0) },
+            back: { [weak self] in self?.engine?.teamsBack() },
+            answer: { [weak self] in self?.engine?.teamsAnswer(questionId: $0, text: $1) },
+            message: { [weak self] in self?.engine?.teamsMessage(text: $0) },
+            rejectPlan: { [weak self] in self?.engine?.teamsRejectPlan(note: $0) },
+            approve: { [weak self] in self?.engine?.teamsApprove() },
+            land: { [weak self] in self?.engine?.teamsLand() },
+            pause: { [weak self] in self?.engine?.teamsPause() },
+            resume: { [weak self] in self?.engine?.teamsResume(withoutTests: $0) },
+            stop: { [weak self] in self?.engine?.teamsStop() },
+            retry: { [weak self] in self?.engine?.teamsRetry(taskId: $0, note: $1) },
+            skip: { [weak self] in self?.engine?.teamsSkip(taskId: $0) },
+            openTerminal: { [weak self] in self?.engine?.teamsOpenTerminal(sessionId: $0) },
+            sendAgain: { [weak self] in self?.engine?.teamsSendAgain() },
+            forgetUnsent: { [weak self] in self?.engine?.teamsForgetUnsent() },
+            openTask: { [weak self] in self?.engine?.teamsOpenTask(runId: $0, taskId: $1) },
+            openLog: { [weak self] in self?.engine?.teamsOpenLog(runId: $0) },
+            logFilter: { [weak self] in self?.engine?.teamsLogFilter(id: $0) },
+            logSearch: { [weak self] in self?.engine?.teamsLogSearch(text: $0) },
+            logPerson: { [weak self] in self?.engine?.teamsLogPerson(name: $0) },
+            logProject: { [weak self] in self?.engine?.teamsLogProject(id: $0) },
+            logMore: { [weak self] in self?.engine?.teamsLogMore() },
+            openStart: { [weak self] in self?.engine?.teamsOpenStart(projectId: $0) },
+            startProject: { [weak self] in self?.engine?.teamsStartProject(id: $0) },
+            startTeam: { [weak self] in self?.engine?.teamsStartTeam(id: $0) },
+            startFromTasks: { [weak self] in self?.engine?.teamsStartFromTasks(on: $0) },
+            startTask: { [weak self] in self?.engine?.teamsStartTask(id: $0) },
+            startOption: { [weak self] in self?.engine?.teamsStartOption(option: $0, on: $1) },
+            startParallel: { [weak self] in self?.engine?.teamsStartParallel(atMost: $0) },
+            start: { [weak self] in self?.engine?.teamsStart(goal: $0) })
     }
 
     private var boardIntents: BoardIntents {

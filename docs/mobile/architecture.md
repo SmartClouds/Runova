@@ -117,6 +117,20 @@ use has a demo token, it hands out an in-app hub and memory links that reach a p
 from `demo/answers/*.json`, shows `demo/screen.jpg` on the remote screen and throws away files sent
 to it. A test fails when the app calls a method the demo does not answer.
 
+## Teams of agents
+
+The runs of the orchestrator live on the computer (E169 to E172). It sends finished views through `teams.*` methods
+under the `tasks` scope: the words are the desktop window's own, and the timeline comes as places from 0 to 10,000. Two
+files keep the sides together, both written by the desktop's tests: `packages/protocol/test-vectors/teams-v1.json`,
+which the core's tests read, and the demo's `answers/teams.json`.
+
+- A view carries a mark of what there is to decide. Approving and landing send it back, so a yes never goes to a plan
+  or to work that changed since.
+- Words on their way when the link ends stay in the core until they arrive or are thrown away, and go with the account.
+- What is open is a stack in the core (task, log, form for a new team, run), and `teams_back` leaves the top one, so
+  both phones go back the same way.
+- `demo_teams_sample` draws every screen on a fixed day, for the pictures of both apps.
+
 ## Boards
 
 The boards of the account's teams (E144) come straight from the server, like the inbox, so they need no computer. Native

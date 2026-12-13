@@ -17,8 +17,7 @@ func tabFor(_ destination: NotificationDestination, connected: Bool) -> String {
     case .inbox: return connected ? "notifications" : "inbox"
     case .deploy: return connected ? "deploy" : "inbox"
     case .boards: return "boards"
-    // The inbox holds the message until the Teams screens are here (E172).
-    case .teams: return connected ? "notifications" : "inbox"
+    case .teams: return connected ? "teams" : "inbox"
     }
 }
 
