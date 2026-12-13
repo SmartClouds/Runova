@@ -88,6 +88,7 @@ export interface SessionRequest {
 
 export interface TurnOptions {
   cwd: string;
+  onTokens?: (tokens: number) => void;
   signal: AbortSignal;
   onLine: (line: string) => void;
 }
@@ -98,6 +99,8 @@ export interface OrchestratorDeps {
   loadRuns(): Promise<SavedRun[]>;
   saveRun(run: SavedRun): Promise<void>;
   project(projectId: string): Promise<RunProject | null>;
+  /** Keeps the task files from being committed while `work` has the user's branch. */
+  holdPlanCommits<T>(projectId: string, work: () => Promise<T>): Promise<T>;
   /** Why a team can not start on this project now, such as a relay that is running. */
   busy(projectId: string): Promise<string | null>;
   /** Why this CLI can not do this part, or null. */
@@ -159,6 +162,8 @@ const LAND_ATTEMPTS = 5;
 /** Test output that goes into the state and to an agent. The log keeps its own, longer tail. */
 const DETAIL_LIMIT = 12_000;
 const FEED_LINES = 200;
+/** How long after a conversation ended a new one in the same terminal still counts as its sequel. */
+const AGENT_CLOSED_MS = 1_000;
 
 /** A run that is loaded: its state, its folders, and the work that is going on. */
 interface LiveRun {
@@ -183,6 +188,8 @@ interface LiveTab {
   stopWatching: () => void;
   tokens: number;
   guard: 'off' | 'armed' | 'sent';
+  /** Runs out when its conversation ended and no other one took its place. */
+  closing?: NodeJS.Timeout;
 }
 
 function text(error: unknown): string {
@@ -402,6 +409,16 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
     }
   }
 
+  /** A turn without a terminal: the head's, or a review of `taskId`. */
+  function turn(run: LiveRun, cwd: string, signal: AbortSignal, taskId: string | null) {
+    return {
+      cwd,
+      signal,
+      onLine: follow(run, taskId ?? HEAD_SEAT),
+      onTokens: (tokens: number) => dispatch(run.state.id, { type: 'tokensUsed', taskId, tokens }),
+    };
+  }
+
   async function breakDown(
     run: LiveRun,
     jobId: string,
@@ -410,23 +427,20 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
     const { state } = run;
     const workspace = await workspaceOf(run);
     const before = await deps.boardFiles(state.projectId, state.docsFolder);
-    const answer = await deps.breakDownTurn(
-      { cwd: workspace.runCwd, signal, onLine: follow(run, HEAD_SEAT) },
-      {
-        state,
-        projectName: await projectName(state),
-        budget: await deps.taskBudget(state.projectId),
-        firstId: deps.nextTaskId(before),
-        existing: before.map(({ task }) => ({
-          id: task.id,
-          title: task.title,
-          status: task.status,
-        })),
-        answers: state.questions.flatMap((question) =>
-          question.answer ? [{ question: question.text, answer: question.answer.text }] : [],
-        ),
-      },
-    );
+    const answer = await deps.breakDownTurn(turn(run, workspace.runCwd, signal, null), {
+      state,
+      projectName: await projectName(state),
+      budget: await deps.taskBudget(state.projectId),
+      firstId: deps.nextTaskId(before),
+      existing: before.map(({ task }) => ({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+      })),
+      answers: state.questions.flatMap((question) =>
+        question.answer ? [{ question: question.text, answer: question.answer.text }] : [],
+      ),
+    });
     if (!answer.ok) {
       return answer.cancelled ? null : { type: 'breakDownFailed', jobId, error: answer.error };
     }
@@ -455,7 +469,7 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
     const { turnId, agenda } = effect;
     const workspace = await workspaceOf(run);
     const answer = await deps.headTurn(
-      { cwd: workspace.runCwd, signal, onLine: follow(run, HEAD_SEAT) },
+      turn(run, workspace.runCwd, signal, null),
       {
         state,
         agenda,
@@ -559,9 +573,21 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
     opened.set(runId, set.add(tabId));
   }
 
+  /** The agent is gone and its shell is still there. Whatever is typed now, the shell would run. */
+  function agentClosed(tabId: string): void {
+    const tab = tabs.get(tabId);
+    if (!tab) return;
+    void countTokens(tabId).finally(() => {
+      if (!tabs.has(tabId)) return;
+      untrack(tabId);
+      dispatch(tab.runId, { type: 'sessionEnded', sessionId: tab.sessionId });
+    });
+  }
+
   function untrack(tabId: string): void {
     const tab = tabs.get(tabId);
     if (!tab) return;
+    clearTimeout(tab.closing);
     tab.stopWatching();
     tabs.delete(tabId);
     if (tab.guard === 'armed') void deps.armGuard(tabId, false).catch(() => undefined);
@@ -694,21 +720,18 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
       .forTask(state.projectId, taskId)
       .filter((entry) => entry.runId === state.id);
     const report = story.filter((entry) => entry.kind === 'work' && entry.result === 'finished');
-    const answer = await deps.reviewTurn(
-      { cwd, signal, onLine: follow(run, taskId) },
-      {
-        state,
-        task,
-        seatId,
-        projectName: await projectName(state),
-        taskText: (await taskFiles(state)).get(taskId)?.content ?? '',
-        diff,
-        report: report[report.length - 1]?.detail ?? '',
-        earlier: story
-          .filter((entry) => entry.kind === 'review' && entry.result === 'changes')
-          .map((entry) => [entry.summary, entry.detail].filter(Boolean).join('\n')),
-      },
-    );
+    const answer = await deps.reviewTurn(turn(run, cwd, signal, taskId), {
+      state,
+      task,
+      seatId,
+      projectName: await projectName(state),
+      taskText: (await taskFiles(state)).get(taskId)?.content ?? '',
+      diff,
+      report: report[report.length - 1]?.detail ?? '',
+      earlier: story
+        .filter((entry) => entry.kind === 'review' && entry.result === 'changes')
+        .map((entry) => [entry.summary, entry.detail].filter(Boolean).join('\n')),
+    });
     if (answer.ok) return { type: 'reviewed', jobId, verdict: answer.value };
     return answer.cancelled ? null : { type: 'reviewFailed', jobId, error: answer.error };
   }
@@ -727,10 +750,12 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
 
   async function land(run: LiveRun, signal: AbortSignal): Promise<OrchestratorEvent | null> {
     const workspace = await workspaceOf(run);
-    // Runova commits the task files to the same branch, which can fall right in between.
+    // Runova commits the task files to the same branch, and the user may commit at any moment.
+    const alone = <T>(work: () => Promise<T>) => deps.holdPlanCommits(run.state.projectId, work);
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const ready = await workspace.prepareLanding(tasksFolderRelPath(run.state.docsFolder));
+        const plan = tasksFolderRelPath(run.state.docsFolder);
+        const ready = await alone(() => workspace.prepareLanding(plan));
         if (!ready.ok) return { type: 'landConflicted', files: ready.conflicts };
         if (ready.moved) {
           const { outcome, detail } = await testIn(run, workspace.runCwd, signal, 'tests');
@@ -742,7 +767,7 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
             };
           }
         }
-        return { type: 'landed', ...(await workspace.land()) };
+        return { type: 'landed', ...(await alone(() => workspace.land())) };
       } catch (error) {
         if (signal.aborted) return null;
         if (error instanceof BranchMoved && attempt < LAND_ATTEMPTS) continue;
@@ -1065,9 +1090,18 @@ export function createOrchestratorDriver(deps: OrchestratorDeps) {
     },
 
     /** True when the hook came from a session of a team, so nothing else has to look at it. */
-    onAgentEvent(tabId: string, event: string): boolean {
+    onAgentEvent(tabId: string, event: string, notificationType?: string): boolean {
       const tab = tabs.get(tabId);
       if (!tab) return false;
+      clearTimeout(tab.closing);
+      // Clearing the conversation ends one too, and the next one starts right after it.
+      if (event === 'SessionEnd') {
+        tab.closing = setTimeout(() => agentClosed(tabId), AGENT_CLOSED_MS);
+      }
+      // It sits at its prompt. After an API error no Stop comes, and this is all there is to hear.
+      if (event === 'Notification' && notificationType === 'idle_prompt') {
+        dispatch(tab.runId, { type: 'agentStatus', sessionId: tab.sessionId, status: 'done' });
+      }
       if (event === 'UserPromptSubmit') {
         dispatch(tab.runId, { type: 'promptSubmitted', sessionId: tab.sessionId });
       }

@@ -141,6 +141,7 @@ function pumpSession(step: Step, task: OrchestratorTask, stage: 'tests' | 'build
     phase: 'preparing',
     startedAt: now,
     exact: false,
+    started: false,
     sawWork: false,
     quietSince: null,
     reminded: false,

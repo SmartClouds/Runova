@@ -161,6 +161,7 @@ describe('the worker', () => {
         phase: 'working',
         startedAt: 0,
         exact: true,
+        started: true,
         sawWork: true,
         quietSince: null,
         reminded: false,

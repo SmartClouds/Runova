@@ -109,6 +109,8 @@ class World {
   review = (_task: OrchestratorTask): object => ({ accepted: true, summary: 'Good.', notes: [] });
   tests = (cwd: string): number => (existsSync(join(cwd, 'fails')) ? 1 : 0);
   driver: OrchestratorDriver;
+  /** A commit of the task files that is under way. */
+  planCommit: Promise<void> = Promise.resolve();
 
   private readonly baseDir = tempDir('runova-driver-');
   /** Kept across a restart, the way folders on disk are. */
@@ -150,6 +152,7 @@ class World {
       },
       project: async (id) => (id === 'p1' ? { id, name: 'App', folderPath: this.repo.dir } : null),
       busy: async () => this.busy,
+      holdPlanCommits: (_project, work) => this.planCommit.then(work),
       cliProblem: async () => null,
       docsFolder: async () => 'docs',
       taskBudget: async () => 100_000,
@@ -169,16 +172,17 @@ class World {
         this.real
           ? new TeamWorkspace(record, { setUp: async () => undefined, save: async () => undefined })
           : this.openPlain(),
-      headTurn: async (_options, input) => {
+      headTurn: async (context, input) => {
+        context.onTokens?.(1_000);
         const parsed = parseHeadDecision(JSON.stringify(this.head(input)));
         return parsed.ok
           ? { ok: true, value: parsed.decision }
           : { ok: false, error: parsed.error };
       },
-      reviewTurn: async (_options, input) => ({
-        ok: true,
-        value: this.review(input.task) as never,
-      }),
+      reviewTurn: async (context, input) => {
+        context.onTokens?.(1_000);
+        return { ok: true, value: this.review(input.task) as never };
+      },
       breakDownTurn: async (_options, input) =>
         input.answers.length === 0
           ? { ok: true, value: { questions: [{ question: 'Which database?', options: ['a'] }] } }
@@ -196,6 +200,8 @@ class World {
           messages: [],
           exit: () => undefined,
         });
+        // The CLI comes up a moment later and says that it took its prompt.
+        setTimeout(() => this.driver.onAgentEvent(request.tabId, 'UserPromptSubmit'), 0);
         return { exact: true };
       },
       adoptSession: async () => undefined,
@@ -300,6 +306,7 @@ class World {
       return (
         this.stage(id) === stage &&
         session?.phase === 'working' &&
+        session.started &&
         session.tabId === this.agents.get(id)?.request.tabId
       );
     }, `${id} to be in ${stage}`);
@@ -382,6 +389,76 @@ describe.runIf(hasGit())('a run', { timeout: 120_000 }, () => {
     expect(tries).toBe(3);
     expect(existsSync(join(repo.dir, 'src/T001/a.txt'))).toBe(true);
     expect(readFileSync(join(repo.dir, 'docs/tasks/PLAN.md'), 'utf8')).toBe('try 2');
+  });
+
+  it('waits for a commit of the task files that is under way before it looks at the branch', async () => {
+    world = new World(true);
+    const { repo } = world;
+    await world.start({ taskIds: ['T001'] });
+    await world.build('T001');
+    await world.until(() => world.state.phase === 'ready', 'the run to be ready');
+    // Staged and not committed yet, the way Runova's own commit has it for a moment.
+    writeTree(repo.dir, { 'docs/tasks/PLAN.md': 'new' });
+    repo.git('add', '-A');
+    world.planCommit = new Promise((done) =>
+      setTimeout(() => {
+        repo.git('commit', '-m', 'plan');
+        done();
+      }, 300),
+    );
+    world.driver.send(world.state.id, { type: 'land' });
+    await world.until(() => world.state.phase === 'complete', 'it to land');
+    expect(world.state.landError).toBeNull();
+  });
+
+  it('counts what the head and the reviewers use', async () => {
+    world = new World();
+    await world.start({ taskIds: ['T001'] });
+    await world.build('T001');
+    await world.until(() => world.state.phase === 'ready', 'the run to be ready');
+    // One turn of the head and one review, each of 1,000.
+    expect(world.state.tokens).toBe(2_000);
+    expect(world.state.tasks[0]?.tokens).toBe(1_000);
+  });
+
+  it('starts over when the agent was closed and only its shell is left', async () => {
+    world = new World();
+    await world.start({ taskIds: ['T001'] });
+    await world.working('T001', 'tests');
+    const first = world.agents.get('T001');
+    const tabId = first?.request.tabId ?? '';
+    world.driver.onAgentEvent(tabId, 'SessionEnd');
+    world.driver.onAgentStatus(tabId, 'idle');
+    await world.until(() => world.agents.get('T001') !== first, 'a new session');
+    expect(first?.messages).toEqual([]);
+    expect(world.log.some((entry) => entry.kind === 'problem')).toBe(true);
+    await world.working('T001', 'tests');
+
+    // Clearing the conversation ends one and starts the next in the same terminal.
+    const second = world.agents.get('T001');
+    world.driver.onAgentEvent(second?.request.tabId ?? '', 'SessionEnd');
+    world.driver.onAgentEvent(second?.request.tabId ?? '', 'SessionStart');
+    await new Promise((done) => setTimeout(done, 1_500));
+    expect(world.agents.get('T001')).toBe(second);
+  });
+
+  it('tells an agent to carry on when its turn was cut off', async () => {
+    world = new World();
+    await world.start({ taskIds: ['T001'] });
+    await world.working('T001', 'tests');
+    const agent = world.agents.get('T001');
+    const tabId = agent?.request.tabId ?? '';
+    // An API error ends a turn without a Stop. A minute later the CLI says it waits for input.
+    world.driver.onAgentEvent(tabId, 'Notification', 'permission_prompt');
+    world.driver.onAgentEvent(tabId, 'Notification', 'idle_prompt');
+    await world.until(() => {
+      world.now += 1_000;
+      void world.driver.tick();
+      return (agent?.messages.length ?? 0) > 0;
+    }, 'the message');
+    expect(agent?.messages[0]).toContain('carry on');
+    await world.turn('T001', { fails: 'x', 't.test': 't' }, { outcome: 'tests-ready' });
+    await world.working('T001', 'build');
   });
 
   it('types the answer of the head into the session that asked', async () => {

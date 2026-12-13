@@ -131,6 +131,10 @@ function agendaLines(input: HeadPromptInput): string[] {
 function actionsFor(task: OrchestratorTask): string {
   const list = ['retry (with a note on what to do differently)', 'block (set it aside)'];
   const reason = task.stuck?.reason;
+  if (reason === 'merge-failed') {
+    list[0] =
+      'retry (without a note Runova merges again, with one the agent does what it says first)';
+  }
   if (reason === 'tests-not-red') list.unshift('skip-tests (only when there is nothing to test)');
   if (reason === 'review-rounds' || reason === 'review-failed') {
     list.unshift('accept (its tests pass, and the open points do not matter)');

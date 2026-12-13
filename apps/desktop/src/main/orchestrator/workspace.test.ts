@@ -61,6 +61,48 @@ describe.runIf(hasGit())('TeamWorkspace', { timeout: 60_000 }, () => {
     expect(repo.git('log', '-1', '--format=%s').trim()).toBe('Add it (T001)');
   });
 
+  it('keeps what the setup command leaves behind out of the work, and out of its way', async () => {
+    const repo = initGitRepo({ 'a.txt': 'a\n', 'tracked.lock': 'v1\n' });
+    repo.git('config', 'core.autocrlf', 'false');
+    const on = hooks();
+    // What `npm install` does in a project without a lock file, or with an older one.
+    on.setUp.mockImplementation(async (cwd: string) => {
+      writeTree(cwd, { 'package-lock.json': '{}\n', 'tracked.lock': 'v2\n' });
+      return undefined;
+    });
+    const workspace = await TeamWorkspace.open(
+      { folder: repo.dir, runId: 'r1', useLanes: true, baseDir: tempDir('runova-ws-') },
+      on,
+    );
+    await workspace.readyRun(signal);
+    const one = await workspace.readyTask('T001', false, signal);
+    const two = await workspace.readyTask('T002', false, signal);
+    writeTree(one, { 'one.txt': '1\n' });
+    await workspace.commit('T001', 'work');
+    expect(await workspace.diff('T001')).not.toContain('.lock');
+    expect(await workspace.merge('T001', 'One')).toMatchObject({ ok: true });
+
+    // This task needs a package, so to it the lock file is part of the work.
+    writeTree(two, { 'two.txt': '2\n', 'package-lock.json': '{ "two": 1 }\n' });
+    await workspace.commit('T002', 'work');
+    expect(await workspace.diff('T002')).toContain('package-lock.json');
+    expect(await workspace.merge('T002', 'Two')).toMatchObject({ ok: true });
+
+    // And the next one starts where its own copy is in the way of the merged one.
+    writeTree(one, { 'one.txt': '11\n' });
+    await workspace.commit('T001', 'more');
+    expect(await workspace.merge('T001', 'More')).toMatchObject({ ok: true });
+
+    expect(await workspace.prepareLanding()).toMatchObject({ ok: true });
+    await workspace.land();
+    expect(await workspace.clean(true)).toEqual([]);
+    const read = (file: string) => readFileSync(join(repo.dir, file), 'utf8');
+    expect(read('package-lock.json')).toContain('two');
+    expect(read('tracked.lock')).toBe('v1\n');
+    expect(read('one.txt')).toBe('11\n');
+    expect(repo.git('status', '--porcelain').trim()).toBe('');
+  });
+
   it('does not count a worktree whose setup failed as ready', async () => {
     const repo = initGitRepo();
     const on = hooks();

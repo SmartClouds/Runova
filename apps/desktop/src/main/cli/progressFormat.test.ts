@@ -107,6 +107,22 @@ describe('Claude Code stream-json progress', () => {
     expect(d.answer()).toBe('package.json: 1 -> 2');
   });
 
+  it('knows what the run used, without what was only read back from the cache', () => {
+    const d = decoder();
+    expect(d.tokens()).toBeNull();
+    const usage = {
+      input_tokens: 10,
+      output_tokens: 200,
+      cache_creation_input_tokens: 3000,
+      cache_read_input_tokens: 90_000,
+    };
+    d.lines(JSON.stringify({ type: 'result', result: 'ok', usage }));
+    expect(d.tokens()).toBe(3210);
+    const without = decoder();
+    without.lines(JSON.stringify({ type: 'result', result: 'ok' }));
+    expect(without.tokens()).toBeNull();
+  });
+
   it('passes through a line that is not an event, such as a warning before the run starts', () => {
     expect(decoder().lines('Warning: this sign-in ends soon')).toEqual([
       'Warning: this sign-in ends soon',

@@ -104,6 +104,8 @@ export interface OrchestratorPreparation {
   branch: string | null;
   /** Files with changes no worktree will have, because they are not committed. */
   uncommitted: string[];
+  /** False: Claude Code will ask whether to trust this project. Null: there is no telling. */
+  claudeTrusts: boolean | null;
   commands: RunCommands;
 }
 

@@ -62,4 +62,4 @@ export function conflictMessage(files: readonly string[]): string {
   ].join('\n');
 }
 
-export const REMINDER_MESSAGE = `You stopped without a report. Write ${REPORT_FILE} as the brief describes, with the outcome that fits: tests-ready, done, question, continue or blocked. Then stop.`;
+export const REMINDER_MESSAGE = `You stopped without a report. If an error cut you off in the middle of the work, carry on with it first. Then write ${REPORT_FILE} as the brief describes, with the outcome that fits: tests-ready, done, question, continue or blocked. Then stop.`;

@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { estimateCost, type UsageTokens } from '@runova/core';
 import type { AgentSessionModelUsage, AgentSessionUsage } from '../../shared/apiTypes';
 import {
@@ -125,7 +125,7 @@ async function statLogFile(path: string): Promise<LogFile | null> {
 async function transcriptUsage(
   parser: LocalLogProvider,
   id: string,
-  source: HistorySource,
+  source: Pick<HistorySource, 'path'>,
 ): Promise<AgentSessionUsage> {
   const main = await statLogFile(source.path);
   if (!main) return UNAVAILABLE;
@@ -235,4 +235,17 @@ export function readSessionUsage(
     .finally(() => inflight.delete(key));
   inflight.set(key, job);
   return job;
+}
+
+/**
+ * Usage of a session that runs now, whose CLI told main where its transcript is. The history list
+ * need not have shown it. Never call this with a path that came from the renderer.
+ */
+export async function readTranscriptUsage(
+  provider: string,
+  path: string,
+): Promise<AgentSessionUsage> {
+  const parser = FILE_PARSER.get(provider);
+  if (!parser) return { status: 'unsupported' };
+  return transcriptUsage(parser, basename(path, '.jsonl'), { path }).catch(() => UNAVAILABLE);
 }

@@ -43,6 +43,12 @@ export const DEFAULT_ORCHESTRATOR_OPTIONS: OrchestratorOptions = {
 export const ORCHESTRATOR_TIMING = {
   /** A session that has not come up by now is started again, once. */
   launchTimeoutMs: 60_000,
+  /**
+   * A CLI with hooks reports the prompt it was started with within seconds. One that has not by
+   * now is asking something first, such as whether to trust the folder. Nothing may be typed at
+   * that question: Enter would answer it for the user.
+   */
+  startWatchMs: 45_000,
   /** How long a CLI without hooks must be quiet before its turn counts as over. */
   quietMs: 20_000,
   /** How long such a CLI may be quiet with no report before it is reminded. */
@@ -88,6 +94,8 @@ export interface WorkSession {
   startedAt: number;
   /** The CLI says itself when its turn ends. */
   exact: boolean;
+  /** A CLI with hooks took its prompt, so what its terminal shows from here on is its work. */
+  started: boolean;
   sawWork: boolean;
   quietSince: number | null;
   reminded: boolean;

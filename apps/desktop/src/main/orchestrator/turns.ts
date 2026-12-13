@@ -44,6 +44,8 @@ export interface TurnContext {
   signal: AbortSignal;
   /** What the agent says it is doing, as it goes. */
   onLine: (line: string) => void;
+  /** What the turn used, when its CLI says so. Called for a turn that failed too. */
+  onTokens?: (tokens: number) => void;
 }
 
 export type TurnResult<T> =
@@ -79,6 +81,7 @@ async function ask(
       pointerPrompt: `Read the file ${file} and do exactly what it says. Answer with only the JSON it asks for.`,
       readableProgress: true,
     });
+    if (result.tokens) context.onTokens?.(result.tokens);
     if (!result.ok) {
       return {
         ok: false,

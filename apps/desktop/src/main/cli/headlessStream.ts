@@ -79,7 +79,11 @@ export async function streamHeadlessCliPrompt(
     options,
     decoder,
   );
-  return headlessResult(cli.name, outcome, options.timeoutMs);
+  const ended = headlessResult(cli.name, outcome, options.timeoutMs);
+  const failure = ended.cancelled || ended.timedOut ? null : (decoder?.error() ?? null);
+  const result = failure ? { ...ended, ok: false, text: '', error: failure } : ended;
+  const tokens = decoder?.tokens() ?? null;
+  return tokens === null ? result : { ...result, tokens };
 }
 
 function spawnPrompt(

@@ -153,11 +153,20 @@ class Run {
     return this;
   }
 
-  launch(id = 'T001', exact = true): this {
+  /** The terminal is there. The CLI in it has not taken its prompt yet. */
+  open(id = 'T001', exact = true): string {
     const { session } = this.task(id);
     if (!session) throw new Error(`${id} has no session`);
     this.send({ type: 'launching', sessionId: session.id });
     this.send({ type: 'launched', sessionId: session.id, tabId: `tab-${session.id}`, exact });
+    return session.id;
+  }
+
+  launch(id = 'T001', exact = true): this {
+    const { session } = this.task(id);
+    if (!session) throw new Error(`${id} has no session`);
+    this.open(id, exact);
+    if (exact) this.send({ type: 'promptSubmitted', sessionId: session.id });
     this.send({ type: 'agentStatus', sessionId: session.id, status: 'working' });
     return this;
   }
@@ -672,6 +681,66 @@ describe('sessions', () => {
     run.send({ type: 'agentStatus', sessionId, status: 'working' });
     expect(runInbox(run.state)).toEqual([]);
   });
+
+  it('that only go quiet to think are left alone, however long that takes', () => {
+    const run = new Run().start().baseline().plan().launch();
+    const sessionId = run.task().session?.id ?? '';
+    // The screen did not change for a while. A CLI with hooks says it when it is done.
+    run.send({ type: 'agentStatus', sessionId, status: 'idle' });
+    expect(run.of('readReport')).toEqual([]);
+    run.later(ORCHESTRATOR_TIMING.staleMs).send({ type: 'tick' });
+    expect(run.effects).toEqual([]);
+    run.send({ type: 'noReport', sessionId });
+    expect(run.of('sendMessage')).toEqual([]);
+    // Without hooks a quiet screen is all there is to go by.
+    const plain = new Run().start().baseline().plan().launch('T001', false);
+    plain.send({ type: 'agentStatus', sessionId: plain.task().session?.id ?? '', status: 'idle' });
+    plain.later(ORCHESTRATOR_TIMING.quietMs).send({ type: 'tick' });
+    expect(plain.of('readReport')).toHaveLength(1);
+  });
+
+  it('that stop at a question of the CLI before they start are never typed at', () => {
+    const run = new Run().start().baseline().plan();
+    const sessionId = run.open();
+    // The question fills the screen and then nothing moves, which looks like work that ended.
+    run.send({ type: 'agentStatus', sessionId, status: 'working' });
+    run.send({ type: 'agentStatus', sessionId, status: 'idle' });
+    expect(run.of('readReport')).toEqual([]);
+    const all: OrchestratorEffect[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      run.later(ORCHESTRATOR_TIMING.startWatchMs / 2);
+      all.push(...run.send({ type: 'tick' }), ...run.send({ type: 'noReport', sessionId }));
+    }
+    expect(all.filter((effect) => effect.type === 'sendMessage')).toEqual([]);
+    expect(all.filter((effect) => effect.type === 'notify')).toMatchObject([
+      { body: expect.stringContaining('trust this folder') },
+    ]);
+    expect(runInbox(run.state)).toMatchObject([
+      { kind: 'session', taskId: 'T001', text: expect.stringContaining('has not started') },
+    ]);
+
+    // Moving the choice up and down redraws the question. That is no start either.
+    run.send({ type: 'agentStatus', sessionId, status: 'working' });
+    expect(runInbox(run.state)).toHaveLength(1);
+    run.send({ type: 'promptSubmitted', sessionId });
+    expect(runInbox(run.state)).toEqual([]);
+    expect(run.task().session).toMatchObject({ phase: 'working', started: true });
+    run.report('T001', 'tests-ready');
+    expect(run.task().stage).toBe('check-red');
+  });
+
+  it('that never started can be started again, and that is not held against the task', () => {
+    const run = new Run().start().baseline().plan();
+    const sessionId = run.open();
+    run.send({ type: 'userRetried', taskId: 'T001', note: '' });
+    expect(run.task().session?.id, 'it is still coming up').toBe(sessionId);
+    run.later(ORCHESTRATOR_TIMING.startWatchMs).send({ type: 'tick' });
+    run.send({ type: 'userRetried', taskId: 'T001', note: '' });
+    expect(run.of('closeSession')).toMatchObject([{ sessionId, keepTab: false }]);
+    expect(run.of('startSession')).toHaveLength(1);
+    expect(run.task()).toMatchObject({ sessions: 1, losses: 0, stuck: null, stage: 'tests' });
+    expect(run.task().session?.id).not.toBe(sessionId);
+  });
 });
 
 describe('merging', () => {
@@ -689,6 +758,17 @@ describe('merging', () => {
     run.send({ type: 'mergeFailed', jobId: run.task().job?.id ?? '', error: 'Locked.' });
     expect(run.task().stuck?.reason).toBe('merge-failed');
     run.head({ actions: [{ type: 'retry', task: 'T001' }] });
+    expect(run.of('merge')).toHaveLength(1);
+  });
+
+  it('sends a failed merge back to the agent when the head says what to change', () => {
+    const run = new Run().start().baseline().plan().built('T001').review('T001', true);
+    run.send({ type: 'mergeFailed', jobId: run.task().job?.id ?? '', error: 'In the way.' });
+    run.head({ actions: [{ type: 'retry', task: 'T001', note: 'Remove the lock file.' }] });
+    expect(run.of('merge')).toEqual([]);
+    expect(run.task().stage).toBe('build');
+    expect(run.of('sendMessage')[0]?.text).toContain('Remove the lock file.');
+    run.report('T001', 'done').tests('T001', 'passed').review('T001', true);
     expect(run.of('merge')).toHaveLength(1);
   });
 

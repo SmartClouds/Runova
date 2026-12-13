@@ -103,5 +103,8 @@ A team uses more tokens than one agent, because the head and the reviewer read t
 ## Good to know
 
 - With Claude Code, Runova knows exactly when an agent ends a turn or runs low on context. Other CLIs work too. There Runova goes by the agent's report and by how quiet its terminal is.
+- In a project Claude Code has not worked in before, it first asks whether you trust the folder, and it asks in the terminal of each agent. Runova never answers that for you. The start dialog tells you beforehand, so you can open Claude Code there once and say yes. An agent that waits at the question shows up under **Waiting for you**, with **Open terminal** and **Start again**.
+- What your setup command leaves behind, such as a lock file, does not count as an agent's work unless the agent changes it.
+- When an agent is cut off by an error, such as a lost connection, Runova tells it to carry on about a minute later. If that does not help, the head steps in.
 - An agent that runs low on context hands over to a fresh session of the same agent, with a note on where to go on.
 - Claude Code agents work in the mode you picked for Relay, under **After the plan** in the Tasks tab's **Run settings**.

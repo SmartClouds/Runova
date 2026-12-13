@@ -116,7 +116,7 @@ describe('agent events', () => {
       permissionMode: 'plan',
     });
     await vi.waitFor(() =>
-      expect(agentEvent).toHaveBeenCalledWith('tab-1', 'SessionStart', 'plan'),
+      expect(agentEvent).toHaveBeenCalledWith('tab-1', 'SessionStart', 'plan', undefined),
     );
   });
 });

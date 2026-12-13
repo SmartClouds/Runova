@@ -507,6 +507,17 @@ function WorkForm({
           ) : null}
         </div>
         {lanes ? <Uncommitted files={preparation.uncommitted} /> : null}
+        {preparation.claudeTrusts === false &&
+        team.members.some(
+          (member) =>
+            member.cliId === 'claude-code' && member.duties.some((duty) => duty !== 'review'),
+        ) ? (
+          <Notice tone="warning" size="sm">
+            Claude Code has not been told to trust this project, so each agent stops at that
+            question first. Open Claude Code here once and say yes, or answer it in the agents'
+            terminals.
+          </Notice>
+        ) : null}
       </form>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>

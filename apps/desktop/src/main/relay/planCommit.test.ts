@@ -107,6 +107,31 @@ describe('the plan committer', () => {
     expect(git('rev-list', '--count', 'HEAD').trim()).toBe('2');
   });
 
+  it('lets other work on the branch take its turn, with no commit in the middle of it', async () => {
+    write('docs/tasks/T001-a.md', renderTaskFile({ id: 'T001', title: 'A' }));
+    const order: string[] = [];
+    const { instance } = committer();
+    const first = instance.flush('p1').then(() => order.push('commit'));
+    const landing = instance.holdOff('p1', async () => {
+      expect(git('diff', '--cached', '--name-only').trim()).toBe('');
+      order.push('landing');
+      write('docs/tasks/T002-b.md', renderTaskFile({ id: 'T002', title: 'B' }));
+      await new Promise((done) => setTimeout(done, 100));
+      order.push('landed');
+      return 'ok';
+    });
+    const second = instance.flush('p1').then(() => order.push('commit'));
+    expect(await landing).toBe('ok');
+    await Promise.all([first, second]);
+    expect(order).toEqual(['commit', 'landing', 'landed', 'commit']);
+
+    // Work that fails does not block the commits after it.
+    await expect(instance.holdOff('p1', () => Promise.reject(new Error('no')))).rejects.toThrow(
+      'no',
+    );
+    expect((await instance.flush('p1')).kind).toBe('skipped');
+  });
+
   it('stays out of the way: turned off, mid-merge, or before the first commit', async () => {
     write('docs/tasks/T001-login.md', renderTaskFile({ id: 'T001', title: 'Login' }));
     const { instance } = committer();

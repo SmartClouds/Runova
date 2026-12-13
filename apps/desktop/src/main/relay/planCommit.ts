@@ -82,7 +82,8 @@ export function changesUnder(porcelain: string, folderFromRoot: string): PlanFil
 
 export function createPlanCommitter(deps: PlanCommitterDeps) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const running = new Map<string, Promise<PlanCommitOutcome>>();
+  /** The last thing in line for a project's branch. It never rejects. */
+  const running = new Map<string, Promise<unknown>>();
 
   async function commitNow(projectId: string): Promise<PlanCommitOutcome> {
     const target = await deps.target(projectId).catch(() => null);
@@ -159,6 +160,24 @@ export function createPlanCommitter(deps: PlanCommitterDeps) {
     return next;
   }
 
+  /**
+   * Runs something else that needs the project's branch to itself. A commit is made in two steps,
+   * so whoever looks in between sees staged files nobody staged.
+   */
+  function holdOff<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+    const previous = running.get(projectId) ?? Promise.resolve(null);
+    const next = previous.then(work);
+    const turn = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    running.set(projectId, turn);
+    void turn.then(() => {
+      if (running.get(projectId) === turn) running.delete(projectId);
+    });
+    return next;
+  }
+
   /** Commits a project's plan folder once it has been quiet for the delay. */
   function schedule(projectId: string): void {
     const timer = timers.get(projectId);
@@ -177,7 +196,7 @@ export function createPlanCommitter(deps: PlanCommitterDeps) {
     timers.clear();
   }
 
-  return { schedule, flush, dispose };
+  return { schedule, flush, holdOff, dispose };
 }
 
 export type PlanCommitter = ReturnType<typeof createPlanCommitter>;

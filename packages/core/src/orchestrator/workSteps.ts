@@ -14,7 +14,7 @@ import {
 import { logResume } from './pump.js';
 import type { WorkerReport } from './report.js';
 import { areasOverlap } from './rules.js';
-import { ORCHESTRATOR_TIMING, type OrchestratorTask } from './state.js';
+import { ORCHESTRATOR_TIMING, type OrchestratorTask, type WorkSession } from './state.js';
 import { firstLine, type Step } from './step.js';
 import { HEAD_SEAT } from './types.js';
 
@@ -99,9 +99,22 @@ export function loseSession(step: Step, task: OrchestratorTask, why: string): vo
   if (task.losses >= MAX_LOSSES) step.stick(task, 'session-lost', why);
 }
 
+/** Its terminal is open and the CLI in it has yet to take its prompt. */
+function isWaitingToStart(session: WorkSession): boolean {
+  return session.exact && !session.started;
+}
+
+/** The CLI stopped at a question of its own before it began. Only the user can answer that. */
+export function neverStarted(task: OrchestratorTask): boolean {
+  const { session } = task;
+  return session !== null && session.phase === 'needs-you' && isWaitingToStart(session);
+}
+
 export function handleStatus(step: Step, task: OrchestratorTask, status: AgentStatus): void {
   const { session } = task;
   if (!session || session.phase === 'idle') return;
+  // Work and silence are read from the screen, where a question looks like both.
+  if (isWaitingToStart(session) && status !== 'needs-input') return;
   switch (status) {
     case 'working':
       session.phase = 'working';
@@ -122,7 +135,8 @@ export function handleStatus(step: Step, task: OrchestratorTask, status: AgentSt
       return;
     case 'done':
     case 'idle':
-      if (!session.sawWork) return;
+      // A CLI with hooks says when it is done. One that only went quiet is thinking.
+      if (!session.sawWork || (session.exact && status === 'idle')) return;
       session.phase = 'working';
       session.quietSince ??= step.now;
       if (session.exact) {
@@ -138,7 +152,17 @@ export function handleStatus(step: Step, task: OrchestratorTask, status: AgentSt
 /** The user typed into a session that was waiting, which settles whatever it waited for. */
 export function handlePrompt(step: Step, task: OrchestratorTask): void {
   const { session } = task;
-  if (!session || session.phase !== 'idle') return;
+  if (!session) return;
+  if (!session.started) {
+    session.started = true;
+    if (session.phase !== 'idle') {
+      if (session.phase === 'needs-you') session.phase = 'working';
+      session.sawWork = true;
+      session.quietSince = null;
+      return;
+    }
+  }
+  if (session.phase !== 'idle') return;
   if (task.stage !== 'tests' && task.stage !== 'build') return;
   for (const question of step.s.questions) {
     if (question.taskId !== task.id || question.answer) continue;
@@ -168,6 +192,17 @@ export function tickSession(step: Step, task: OrchestratorTask): void {
     loseSession(step, task, 'It did not start in time.');
     return;
   }
+  if (session.phase === 'working' && isWaitingToStart(session)) {
+    if (step.now - session.startedAt < ORCHESTRATOR_TIMING.startWatchMs) return;
+    session.phase = 'needs-you';
+    step.notify(
+      'needs-you',
+      `${step.actor(session.seatId).name} has not started`,
+      `Look at its terminal, for ${task.id}. The CLI may be asking whether to trust this folder.`,
+      task.id,
+    );
+    return;
+  }
   if (session.phase !== 'working' || session.quietSince === null) return;
   const wait = session.exact ? ORCHESTRATOR_TIMING.stopGraceMs : ORCHESTRATOR_TIMING.quietMs;
   if (step.now - session.quietSince >= wait) {
@@ -179,6 +214,7 @@ export function tickSession(step: Step, task: OrchestratorTask): void {
 export function handleNoReport(step: Step, task: OrchestratorTask): void {
   const { session } = task;
   if (session?.phase !== 'working' || session.quietSince === null) return;
+  if (isWaitingToStart(session)) return;
   const wait = session.exact ? ORCHESTRATOR_TIMING.stopGraceMs : ORCHESTRATOR_TIMING.staleMs;
   if (step.now - session.quietSince < wait) return;
   if (session.reminded) {

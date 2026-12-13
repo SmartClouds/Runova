@@ -14,7 +14,7 @@ import { app } from 'electron';
 import { IPC } from '../../shared/ipcChannels';
 import type { OrchestratorRunView, OrchestratorTabEvent } from '../../shared/orchestratorTypes';
 import { setContextGuard } from '../agents/claudeHooks';
-import { readSessionUsage } from '../agents/sessionUsage';
+import { readSessionUsage, readTranscriptUsage } from '../agents/sessionUsage';
 import { agentStatus } from '../agents/statusTracker';
 import { isOnPath, supportsHeadlessPrompt } from '../cli/headlessPrompt';
 import { streamHeadlessCliPrompt } from '../cli/headlessStream';
@@ -24,7 +24,7 @@ import { runningSessionIds, subscribeTerminalExit } from '../ipc/terminal';
 import { forwardNotification } from '../notifications/forward';
 import { showOsNotification } from '../notifications/osNotification';
 import { contextWindowFor, readContextTokens } from '../relay/contextMeter';
-import { schedulePlanCommit } from '../relay/planCommit';
+import { planCommitter, schedulePlanCommit } from '../relay/planCommit';
 import { getRelayRuntime } from '../relay/runtime';
 import { relaySettings } from '../relay/store';
 import {
@@ -183,6 +183,7 @@ export async function startOrchestratorService(): Promise<void> {
       const project = await findProjectScope(projectId);
       return project ? { id: projectId, name: project.name, folderPath: project.folderPath } : null;
     },
+    holdPlanCommits: (projectId, work) => planCommitter().holdOff(projectId, work),
     busy: async (projectId) =>
       getRelayRuntime()?.active(projectId)
         ? 'A relay is set up on this project. Cancel it or let it finish first.'
@@ -249,9 +250,12 @@ export async function startOrchestratorService(): Promise<void> {
     },
     readTokens: async (tabId, cliId) => {
       const provider = USAGE_PROVIDER[cliId];
+      const path = agentStatus.transcriptPath(tabId);
       const conversation = agentStatus.conversationTab(tabId)?.conversationId;
-      if (!provider || !conversation) return null;
-      const usage = await readSessionUsage(provider, conversation);
+      if (!provider || !(path || conversation)) return null;
+      const usage = path
+        ? await readTranscriptUsage(provider, path)
+        : await readSessionUsage(provider, conversation ?? '');
       // What was read back from the cache is left out: it would dwarf the work itself.
       return usage.status === 'ok' ? usage.tokens.total - usage.tokens.cacheRead : null;
     },

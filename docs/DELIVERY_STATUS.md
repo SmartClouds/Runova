@@ -164,7 +164,7 @@ Plan: docs/ROADMAP.md
 | E149 | Orchestrator: running a team | Complete | see git log | The main process side: a worktree per task, test runs, head and review turns, agents in terminal tabs with a gate and MCP tools, landing by fast-forward, recovery after a restart. Not tried with real agents yet (E152) |
 | E150 | Orchestrator: the page | Complete | see git log | Runs, teams and history: a team builder, the start flow, a run drawn as a score with a line per agent, what waits on the user, the story of each task, talking to the head, and a search over everything any team did |
 | E151 | Orchestrator: teams in Tasks | Complete | see git log | Run with a team from the Tasks section, with a switch that lets the head decide what runs in parallel. Cards and stations show the agent and its stage, a task has a History tab, and the status bar shows a team at work |
-| E152 | Orchestrator: proof and polish | In progress | see git log | E2E with a fake team: a goal to landed work with two tasks at once, questions, a review sent back, a restart, and a start from Tasks. Help article, README and website. Left: one run with real models |
+| E152 | Orchestrator: proof and polish | Complete | see git log | E2E with a fake team: a goal to landed work with two tasks at once, questions, a review sent back, a restart, and a start from Tasks. One run with real models, Opus leading and Sonnet building, from a goal to landed work. Help article, README and website |
 
 Status values: Not started, In progress, Blocked, Complete.
 

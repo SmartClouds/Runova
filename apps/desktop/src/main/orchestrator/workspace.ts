@@ -12,6 +12,7 @@ import {
   laneDiff,
   type MergeLaneResult,
   mergeLane,
+  noteGiven,
   openLane,
   openRun,
   type PrepareLandingResult,
@@ -95,6 +96,10 @@ export class TeamWorkspace {
   private async makeReady(name: string, cwd: string, signal: AbortSignal): Promise<void> {
     if (this.record.ready.includes(name)) return;
     await this.hooks.setUp(cwd, signal);
+    const { lanes } = this.record;
+    const spot = name === 'run' ? lanes?.integration : lanes?.lanes[name];
+    // Not knowing what the setup left behind is no reason to stop a run.
+    if (spot) await noteGiven(spot).catch(() => undefined);
     this.record.ready.push(name);
     await this.hooks.save(this.record);
   }

@@ -7,7 +7,12 @@ import { tempDir } from '../../test/main/fixtures';
 import { ALWAYS_TRUE, dropTable } from '../../test/main/hostileSqlInput';
 import { clearHistorySources, rememberHistorySource } from './historySources';
 import { type HistoryFs, localHistoryFs } from './sessionHistory';
-import { clearSessionUsageCaches, readSessionUsage, summarizeUsage } from './sessionUsage';
+import {
+  clearSessionUsageCaches,
+  readSessionUsage,
+  readTranscriptUsage,
+  summarizeUsage,
+} from './sessionUsage';
 
 /**
  * The tokens and cost behind the history list's right-click menu. The transcripts are written to
@@ -520,5 +525,28 @@ describe('readSessionUsage, what it refuses', () => {
       rememberHistorySource('claude-code', id, { path, mtimeMs: 1 });
       expect(await readSessionUsage('claude-code', id)).toEqual({ status: 'unavailable' });
     }
+  });
+});
+
+describe('readTranscriptUsage', () => {
+  it('reads a session that runs now, which no history list has shown yet', async () => {
+    const path = join(tempDir(), `${SESSION}.jsonl`);
+    writeFileSync(
+      path,
+      claudeLine({ model: UNPRICED, id: 'm1', input: 5, output: 7, cacheRead: 100 }),
+    );
+    const usage = await readTranscriptUsage('claude-code', path);
+    expect(usage).toMatchObject({ status: 'ok', tokens: { input: 5, output: 7, cacheRead: 100 } });
+    // It grows while the session goes on.
+    appendFileSync(path, claudeLine({ model: UNPRICED, id: 'm2', output: 3 }));
+    expect(await readTranscriptUsage('claude-code', path)).toMatchObject({
+      tokens: { output: 10 },
+    });
+  });
+
+  it('says so when there is nothing to read', async () => {
+    const gone = join(tempDir(), 'gone.jsonl');
+    expect(await readTranscriptUsage('claude-code', gone)).toEqual({ status: 'unavailable' });
+    expect(await readTranscriptUsage('aider', gone)).toEqual({ status: 'unsupported' });
   });
 });

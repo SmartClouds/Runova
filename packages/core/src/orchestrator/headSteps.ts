@@ -229,7 +229,8 @@ export function retryTask(step: Step, task: OrchestratorTask, note: string): voi
   task.reviewFailures = 0;
   task.losses = 0;
   // Merging or asking for the review again needs no work from the agent.
-  if (reason === 'merge-failed' || reason === 'review-failed') return;
+  if (reason === 'review-failed' || (reason === 'merge-failed' && !note.trim())) return;
+  if (reason === 'merge-failed') step.setStage(task, 'build');
   task.reviewRounds = 0;
   if (reason === 'too-many-sessions') task.sessions = 0;
   if (task.stage === 'check-red') step.setStage(task, 'tests');

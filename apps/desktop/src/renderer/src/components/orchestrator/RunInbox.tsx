@@ -1,4 +1,4 @@
-import { type InboxItem, type OrchestrationState, parallelLimit } from '@runova/core';
+import { type InboxItem, neverStarted, type OrchestrationState, parallelLimit } from '@runova/core';
 import type { OrchestratorAction, OrchestratorRunView } from '@shared/orchestratorTypes';
 import { useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Redo,
   Rocket,
   Send,
   TerminalSquare,
@@ -197,8 +198,9 @@ function QuestionItem({ run, item, act }: ItemProps): React.JSX.Element | null {
   );
 }
 
-function SessionItem({ run, item, onOpenTerminal }: ItemProps): React.JSX.Element {
-  const tabId = run.tasks.find((task) => task.id === item.taskId)?.session?.tabId;
+function SessionItem({ run, item, act, onOpenTerminal }: ItemProps): React.JSX.Element {
+  const task = run.tasks.find((one) => one.id === item.taskId);
+  const tabId = task?.session?.tabId;
   return (
     <SectionCard
       icon={<TerminalSquare />}
@@ -207,11 +209,25 @@ function SessionItem({ run, item, onOpenTerminal }: ItemProps): React.JSX.Elemen
       description={`For ${item.taskId}. Answer it there, and the agent goes on by itself.`}
       headingLevel={3}
       actions={
-        tabId ? (
-          <Button type="button" size="sm" onClick={() => onOpenTerminal(tabId)}>
-            <TerminalSquare /> Open terminal
-          </Button>
-        ) : null
+        <>
+          {task && neverStarted(task) ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="soft"
+              onClick={() =>
+                void act({ type: 'userRetried', taskId: task.id, note: '' }, 'start that again')
+              }
+            >
+              <Redo /> Start again
+            </Button>
+          ) : null}
+          {tabId ? (
+            <Button type="button" size="sm" onClick={() => onOpenTerminal(tabId)}>
+              <TerminalSquare /> Open terminal
+            </Button>
+          ) : null}
+        </>
       }
     />
   );

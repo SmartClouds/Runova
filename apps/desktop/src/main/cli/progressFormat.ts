@@ -11,6 +11,10 @@ export interface ProgressDecoder {
   lines(raw: string): string[];
   /** The answer, once the CLI has sent it; null until then. */
   answer(): string | null;
+  /** What the run used, without what was read back from the cache. Null: the CLI did not say. */
+  tokens(): number | null;
+  /** Why the run gave no answer, when the CLI reported an error in its place. */
+  error(): string | null;
 }
 
 /** Room for one line in a small log panel; a whole shell script or file body never fits. */
@@ -65,8 +69,19 @@ function resultText(content: unknown): string {
   return content.map((block) => text((block as Input)?.text)).join('\n');
 }
 
+function usedTokens(usage: Input | undefined): number | null {
+  const counts = [
+    usage?.input_tokens,
+    usage?.output_tokens,
+    usage?.cache_creation_input_tokens,
+  ].filter((count): count is number => typeof count === 'number' && count >= 0);
+  return counts.length > 0 ? counts.reduce((sum, count) => sum + count, 0) : null;
+}
+
 function claudeStreamJson(cwd: string): ProgressDecoder {
   let answer: string | null = null;
+  let tokens: number | null = null;
+  let error: string | null = null;
   return {
     lines(raw) {
       let event: Input;
@@ -77,7 +92,10 @@ function claudeStreamJson(cwd: string): ProgressDecoder {
         return [raw];
       }
       if (event.type === 'result') {
-        answer = text(event.result);
+        // An API that can not be reached comes back as a result too, with the error as its text.
+        if (event.is_error === true) error = clip(text(event.result)) || 'The run failed.';
+        else answer = text(event.result);
+        tokens = usedTokens(event.usage as Input | undefined);
         return [];
       }
       const content = (event.message as Input | undefined)?.content;
@@ -98,6 +116,8 @@ function claudeStreamJson(cwd: string): ProgressDecoder {
       return out;
     },
     answer: () => answer,
+    tokens: () => tokens,
+    error: () => error,
   };
 }
 

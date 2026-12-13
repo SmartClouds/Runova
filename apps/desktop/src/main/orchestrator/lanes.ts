@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, copyFile, mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -29,6 +30,11 @@ export interface LaneSpot {
   root: string;
   /** Where the project is in it, which is deeper when the project is part of a repository. */
   cwd: string;
+  /**
+   * What was loose in it when the agent got it, by path with a hash: a lock file `npm install`
+   * wrote, for one. As long as the agent leaves such a file alone, it is nobody's work.
+   */
+  given?: Record<string, string>;
 }
 
 /** Everything needed to find a run's worktrees again after a restart. */
@@ -83,6 +89,75 @@ async function isAncestor(cwd: string, older: string, newer: string): Promise<bo
 
 async function names(cwd: string, args: string[]): Promise<string[]> {
   return (await git(cwd, args)).split('\0').filter(Boolean).sort();
+}
+
+/** More loose files than this are kept track of by folder: a `node_modules` nobody ignores. */
+const MANY_FILES = 2_000;
+
+/** The files of a worktree that are not as its last commit has them. A folder ends with a slash. */
+async function looseFiles(root: string): Promise<string[]> {
+  const others = ['ls-files', '-z', '--others', '--exclude-standard'];
+  const [changed, added] = await Promise.all([
+    names(root, ['diff', '--name-only', '--no-renames', '-z', 'HEAD']),
+    names(root, others),
+  ]);
+  return added.length > MANY_FILES
+    ? [...changed, ...(await names(root, [...others, '--directory']))]
+    : [...changed, ...added];
+}
+
+async function hashOf(root: string, file: string): Promise<string> {
+  if (file.endsWith('/')) return 'folder';
+  const content = await readFile(join(root, file)).catch(() => null);
+  return content ? createHash('sha1').update(content).digest('hex') : 'gone';
+}
+
+/** Takes what is loose in a worktree now as given, so it is not taken for an agent's work later. */
+export async function noteGiven(lane: LaneSpot): Promise<void> {
+  const given: Record<string, string> = {};
+  for (const file of await looseFiles(lane.root)) given[file] = await hashOf(lane.root, file);
+  lane.given = given;
+}
+
+/** The given files that are still as they were. */
+async function untouched(lane: LaneSpot): Promise<string[]> {
+  const same: string[] = [];
+  for (const [file, hash] of Object.entries(lane.given ?? {})) {
+    if ((await hashOf(lane.root, file)) === hash) same.push(file);
+  }
+  return same;
+}
+
+/**
+ * Makes room for a commit in a worktree whose own work is all committed. What is left in it was
+ * made by the setup or a test run.
+ */
+async function makeWay(root: string, commit: string): Promise<void> {
+  await git(root, ['reset', '--hard', 'HEAD'], SLOW_MS);
+  const [coming, loose] = await Promise.all([
+    names(root, ['diff', '--name-only', '--no-renames', '-z', 'HEAD', commit]),
+    looseFiles(root),
+  ]);
+  const taken = new Set(loose);
+  for (const file of coming) {
+    const inFolder = loose.some((one) => one.endsWith('/') && file.startsWith(one));
+    if (taken.has(file) || inFolder) await rm(join(root, file), { force: true });
+  }
+}
+
+/**
+ * A merge into such a worktree. Git rather stops than write over a loose file, so only then is
+ * there something to clear away.
+ */
+async function mergeInto(root: string, commit: string, ...args: string[]): Promise<void> {
+  const merge = () => git(root, ['merge', ...args, commit], SLOW_MS);
+  try {
+    await merge();
+  } catch (error) {
+    if ((await unmerged(root)).length > 0) throw error;
+    await makeWay(root, commit);
+    await merge();
+  }
 }
 
 const unmerged = (cwd: string) => names(cwd, ['diff', '--name-only', '--diff-filter=U', '-z']);
@@ -175,8 +250,8 @@ export async function openLane(
   const { takingIn } = record;
   if (options.takeInBase && takingIn && !takingIn.taskId) {
     const { root } = lane;
-    await git(root, ['merge', '--ff-only', integrated], SLOW_MS);
-    await git(root, ['merge', '--no-edit', takingIn.commit], SLOW_MS).catch(async (error) => {
+    await mergeInto(root, integrated, '--ff-only');
+    await mergeInto(root, takingIn.commit, '--no-edit').catch(async (error) => {
       if ((await unmerged(root)).length === 0) throw new Error(errorText(error));
     });
     record.takingIn = { ...takingIn, taskId };
@@ -196,6 +271,13 @@ export async function commitLane(lane: LaneSpot, message: string): Promise<boole
   }
   if (unresolved.length > 0) throw new UnresolvedConflict(unresolved);
   await git(lane.root, ['add', '-A'], SLOW_MS);
+  // In the middle of a merge, a file of the same name may have come in with it.
+  const given = await untouched(lane);
+  const aside = given.length === 0 || (await isMerging(lane.root)) ? [] : given;
+  for (let at = 0; at < aside.length; at += 100) {
+    const some = aside.slice(at, at + 100);
+    await git(lane.root, ['--literal-pathspecs', 'reset', '--quiet', 'HEAD', '--', ...some]);
+  }
   const nothingStaged = (await gitOrNull(lane.root, ['diff', '--cached', '--quiet'])) !== null;
   if (nothingStaged && !(await isMerging(lane.root))) return false;
   try {
@@ -227,9 +309,8 @@ export async function mergeLane(
   if (!integrated) throw new Error("The run's own worktree is gone.");
 
   if (!(await isAncestor(lane.root, integrated, 'HEAD'))) {
-    const args = ['-c', 'commit.gpgsign=false', 'merge', '--no-edit', integrated];
     try {
-      await git(lane.root, args, SLOW_MS);
+      await mergeInto(lane.root, integrated, '--no-edit', '--no-gpg-sign');
     } catch (error) {
       const conflicts = await unmerged(lane.root);
       if (conflicts.length > 0) return { ok: false, conflicts };
@@ -239,8 +320,8 @@ export async function mergeLane(
 
   // This lane also holds commits of the user's, which have to stay theirs.
   if (record.takingIn?.taskId === taskId) {
-    const commit = await commitOf(lane.root, 'HEAD');
-    await git(into, ['merge', '--ff-only', commit ?? lane.branch], SLOW_MS);
+    const commit = (await commitOf(lane.root, 'HEAD')) ?? lane.branch;
+    await mergeInto(into, commit, '--ff-only');
     record.takingIn = null;
     return { ok: true, commit };
   }
@@ -252,9 +333,10 @@ export async function mergeLane(
   const sign = signing?.trim() === 'true' ? ['-S'] : [];
   const tree = ['commit-tree', ...sign, 'HEAD^{tree}', '-p', integrated, '-m', message];
   const commit = (await git(lane.root, tree, SLOW_MS)).trim();
-  await git(into, ['merge', '--ff-only', commit], SLOW_MS);
+  await mergeInto(into, commit, '--ff-only');
   // Everything in the lane is in that commit, so it can carry on from there.
   await git(lane.root, ['reset', '--hard', commit], SLOW_MS);
+  await noteGiven(lane);
   return { ok: true, commit };
 }
 
@@ -309,8 +391,10 @@ export async function prepareLanding(
   const taken = await names(into, ['diff', '--name-only', '-z', `HEAD...${head}`]);
   const plan = planFolder ? `${record.prefix}${planFolder}/` : null;
   const moved = taken.some((file) => !plan || !file.startsWith(plan));
+  // This commit stays in the user's history, so it does not name a branch that is gone by then.
+  const message = `Merge ${record.baseBranch ?? 'your newer commits'} into the team's work`;
   try {
-    await git(into, ['merge', '--no-edit', head], SLOW_MS);
+    await mergeInto(into, head, '--no-edit', '-m', message);
     return { ok: true, moved };
   } catch (error) {
     const conflicts = await unmerged(into);
@@ -377,6 +461,16 @@ export async function landRun(
   return { commit: target, branch: record.baseBranch };
 }
 
+/** What an agent left uncommitted, or null when git can not say. */
+async function ownWork(lane: LaneSpot): Promise<string[] | null> {
+  try {
+    const given = new Set(await untouched(lane));
+    return (await looseFiles(lane.root)).filter((file) => !given.has(file));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Removes a run's worktrees and branches. With `keepUnfinished`, what holds work that is nowhere
  * else stays, and is named in the answer (a task id, or `run` for merged work that never landed).
@@ -393,11 +487,12 @@ export async function cleanRun(
     if (!spot.branch.startsWith(TEAM_BRANCH_PREFIX)) return;
     const there = entries.some((entry) => samePath(entry.path, spot.root));
     if (options.keepUnfinished) {
-      const status = there ? await gitOrNull(spot.root, ['status', '--porcelain']) : '';
+      // Nobody works in the run's own worktree, so what is loose there is left over from tests.
+      const loose = there && name !== RUN_LANE ? await ownWork(spot) : [];
       const tip = await commitOf(folder, `refs/heads/${spot.branch}`);
       const safe = !tip || (mergedInto !== null && (await isAncestor(folder, tip, mergedInto)));
       // A folder git can not read is kept too: it may hold anything.
-      if (status === null || status.trim() || !safe) {
+      if (loose === null || loose.length > 0 || !safe) {
         kept.push(name);
         return;
       }

@@ -57,6 +57,7 @@ export function session(patch: Partial<WorkSession> = {}): WorkSession {
     phase: 'working',
     startedAt: T0,
     exact: true,
+    started: true,
     sawWork: true,
     quietSince: null,
     reminded: false,

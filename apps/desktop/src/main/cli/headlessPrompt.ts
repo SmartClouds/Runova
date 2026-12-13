@@ -35,6 +35,8 @@ export interface HeadlessPromptResult {
   cancelled?: boolean;
   /** True when the run was killed for exceeding its time budget. */
   timedOut?: boolean;
+  /** What the run used, for a CLI that says so in its progress format. */
+  tokens?: number;
 }
 
 interface RunningPrompt {

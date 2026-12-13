@@ -35,6 +35,7 @@ import {
   handleStatus,
   handleTaskTests,
   loseSession,
+  neverStarted,
   tickSession,
 } from './workSteps.js';
 
@@ -158,7 +159,10 @@ export function runInbox(state: OrchestrationState): InboxItem[] {
   for (const task of state.tasks) {
     if (task.session?.phase !== 'needs-you') continue;
     const name = findSeat(state.team, task.session.seatId)?.name ?? 'An agent';
-    add('session', task.session.id, task.id, `${name} is asking for something in its terminal.`);
+    const text = neverStarted(task)
+      ? `${name} has not started. Its terminal may be asking whether to trust this folder.`
+      : `${name} is asking for something in its terminal.`;
+    add('session', task.session.id, task.id, text);
   }
   if (state.phase === 'ready') {
     add('ready', 'ready', null, state.landError ?? 'The work is ready to land.');
@@ -363,12 +367,18 @@ function applyUser(step: Step, event: OrchestratorEvent): void {
       const task = step.task(event.taskId);
       if (!task) return;
       const ended = task.stage === 'done' || task.stage === 'blocked';
-      if (!ended && !task.stuck) return;
+      const asleep = neverStarted(task);
+      if (!ended && !task.stuck && !asleep) return;
       step.log('decision', USER_ACTOR, ended ? `Reopened ${task.id}.` : `Try ${task.id} again.`, {
         taskId: task.id,
         detail: event.note,
       });
-      if (ended) reopenTask(step, task, event.note);
+      if (asleep) {
+        // It never got to the work, so the task does not lose a session over it.
+        step.closeSession(task, false);
+        task.sessions = Math.max(0, task.sessions - 1);
+        if (event.note.trim()) task.message = event.note.trim();
+      } else if (ended) reopenTask(step, task, event.note);
       else retryTask(step, task, event.note);
       return;
     }
@@ -436,11 +446,12 @@ function applySession(step: Step, event: OrchestratorEvent): void {
     case 'launched':
       session.tabId = event.tabId;
       session.exact = event.exact;
+      if (event.exact && !session.started) session.quietSince = null;
       if (session.phase === 'preparing' || session.phase === 'starting') session.phase = 'working';
       return;
     case 'launchFailed':
     case 'sessionEnded':
-      loseSession(step, task, 'error' in event ? event.error : 'Its terminal was closed.');
+      loseSession(step, task, 'error' in event ? event.error : 'The agent was closed.');
       return;
     case 'agentStatus':
       handleStatus(step, task, event.status);

@@ -286,8 +286,9 @@ export async function startRelayService(): Promise<void> {
         },
         body,
       ),
-    agentEvent: (tabId, event, permissionMode) => {
-      if (getOrchestratorRuntime()?.driver.onAgentEvent(tabId, event)) return;
+    agentEvent: (tabId, event, permissionMode, notificationType) => {
+      const team = getOrchestratorRuntime()?.driver;
+      if (team?.onAgentEvent(tabId, event, notificationType)) return;
       created.onAgentEvent(tabId, event, permissionMode);
     },
   });

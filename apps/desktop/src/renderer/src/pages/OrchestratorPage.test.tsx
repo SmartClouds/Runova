@@ -253,6 +253,22 @@ describe('a run', () => {
     expect(screen.getAllByRole('button', { name: 'Resume' })).toHaveLength(1);
   });
 
+  it('lets the user look at an agent that never started, and start it again', async () => {
+    const waiting = session({ exact: true, started: false, phase: 'needs-you' });
+    const { user, bridge } = renderPage('/orchestrator?run=run1', [
+      view({ tasks: [assigned('T001', { stage: 'tests', session: waiting })] }),
+    ]);
+    const inbox = await screen.findByRole('region', { name: 'Waiting for you' });
+    expect(within(inbox).getByText(/Sonnet 1 has not started/)).toBeInTheDocument();
+    expect(within(inbox).getByRole('button', { name: 'Open terminal' })).toBeInTheDocument();
+    await user.click(within(inbox).getByRole('button', { name: 'Start again' }));
+    expect(bridge.$fn('orchestrator.act')).toHaveBeenLastCalledWith('run1', {
+      type: 'userRetried',
+      taskId: 'T001',
+      note: '',
+    });
+  });
+
   it('can be resumed from the top when the user paused it', async () => {
     const { user, bridge } = renderPage('/orchestrator?run=run1', [
       view({ paused: { reason: 'user', detail: 'You paused the run.', at: T0 } }),
@@ -345,6 +361,7 @@ describe('starting a team', () => {
       worktreesBlocker: null,
       branch: 'main',
       uncommitted: ['src/a.ts'],
+      claudeTrusts: true,
       commands: { test: 'pnpm test', setup: 'pnpm install' },
     },
     'relay.board': board({
@@ -356,6 +373,22 @@ describe('starting a team', () => {
       ],
     }),
   };
+
+  it('says beforehand that Claude Code will ask about a project it does not know', async () => {
+    const prepare = setup['orchestrator.prepare'];
+    const first = renderPage('/orchestrator', [], {
+      ...setup,
+      'orchestrator.prepare': { ...prepare, claudeTrusts: false },
+    });
+    await first.user.click((await screen.findAllByRole('button', { name: 'Start a team' }))[0]!);
+    expect(await screen.findByText(/Claude Code has not been told to trust/)).toBeInTheDocument();
+    first.unmount();
+
+    const second = renderPage('/orchestrator', [], setup);
+    await second.user.click((await screen.findAllByRole('button', { name: 'Start a team' }))[0]!);
+    await screen.findByLabelText('Test command');
+    expect(screen.queryByText(/Claude Code has not been told to trust/)).toBeNull();
+  });
 
   it('starts from a goal, with the commands it found and one switch for working in parallel', async () => {
     const { user, bridge } = renderPage('/orchestrator', [], {

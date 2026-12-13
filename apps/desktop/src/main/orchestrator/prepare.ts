@@ -8,6 +8,7 @@ import { relaySettings } from '../relay/store';
 import { store } from '../store';
 import { workspaceSnapshot } from '../tests/discovery';
 import { findProjectScope } from '../worktrees/resolve';
+import { claudeTrusts } from './claudeTrust';
 import { lanesBlocker } from './lanes';
 import { runCommandLine } from './runCommand';
 
@@ -25,10 +26,11 @@ async function requireProject(projectId: string) {
 export async function prepareRun(projectId: string): Promise<OrchestratorPreparation> {
   const project = await requireProject(projectId);
   const folder = project.folderPath;
-  const [blocker, settings, snapshot] = await Promise.all([
+  const [blocker, settings, snapshot, trusted] = await Promise.all([
     lanesBlocker(folder),
     relaySettings(projectId),
     workspaceSnapshot(folder),
+    claudeTrusts(folder),
   ]);
   const suggested = suggestRunCommands(snapshot, { windows: process.platform === 'win32' });
   const plan = `${tasksFolderRelPath(settings.docsFolder)}/`;
@@ -45,6 +47,7 @@ export async function prepareRun(projectId: string): Promise<OrchestratorPrepara
       .filter(Boolean)
       .map((line) => line.slice(3))
       .filter((file) => !file.startsWith(`${prefix.trim()}${plan}`)),
+    claudeTrusts: trusted,
     commands: {
       test: suggested.test,
       setup: project.worktreeSetup?.command.trim() || suggested.setup,

@@ -198,6 +198,7 @@ function handleAgentEvent(body: string): void {
       parsed.sessionId,
       parsed.event,
       typeof parsed.permissionMode === 'string' ? parsed.permissionMode : undefined,
+      typeof parsed.notificationType === 'string' ? parsed.notificationType : undefined,
     );
   }
   void agentStatus.runInfo(parsed.sessionId, {
@@ -279,7 +280,12 @@ export interface RelayHttpHandlers {
   /** A Relay MCP tool call. */
   mcp(body: Record<string, unknown>): Promise<{ status: number; payload: unknown }>;
   /** Every status hook event, for the Relay leg it may belong to. */
-  agentEvent(sessionId: string, event: string, permissionMode: string | undefined): void;
+  agentEvent(
+    sessionId: string,
+    event: string,
+    permissionMode: string | undefined,
+    notificationType: string | undefined,
+  ): void;
 }
 
 let relayHandlers: RelayHttpHandlers | null = null;

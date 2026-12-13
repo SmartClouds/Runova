@@ -65,6 +65,10 @@ process.stdin.on('end', async () => {
     ] } });
     await wait(10);
     send({ type: 'result', subtype: 'success', result: 'package.json: 1.0.0 -> 1.1.0' });
+  } else if (mode === 'api-error') {
+    const usage = { input_tokens: 0, output_tokens: 0 };
+    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'API Error: no network', usage }) + '\\n');
+    process.exit(1);
   } else if (mode === 'slow') {
     process.stderr.write('working\\n');
     await wait(60000);
@@ -156,6 +160,13 @@ describe('streamHeadlessCliPrompt', () => {
       expect(options.onLine.mock.calls).toEqual([['› Edit package.json']]);
       // The steps are the log a run that never answered falls back on.
       expect(result.log).toBe('› Edit package.json');
+    });
+
+    it('does not take an error of the API for the answer', async () => {
+      useCli('api-error', 'stdin', streaming);
+      const options = { ...base(), readableProgress: true };
+      const result = await streamHeadlessCliPrompt('p', dir, options);
+      expect(result).toMatchObject({ ok: false, text: '', error: 'API Error: no network' });
     });
 
     it('leaves the CLI alone when nobody watches the progress', async () => {
