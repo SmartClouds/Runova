@@ -3,6 +3,7 @@
 use crate::backend::BackendError;
 use crate::encryption::{CopyDto, open_copy};
 use crate::engine::{Done, Engine, Runner};
+use crate::teams::is_team_target;
 use crate::view::{
     AppView, NotificationDestination, NotificationItemView, NotificationPreferenceView,
 };
@@ -92,17 +93,22 @@ fn item_of(dto: ItemDto, key: &SealKey) -> NotificationItemView {
         id: dto.id,
         title: opened.unwrap_or(dto.title),
         body: dto.body,
-        destination: notification_destination(category.clone()),
+        destination: notification_destination(category.clone(), dto.item_id.clone()),
         category,
         read: dto.read_at.is_some(),
         item_id: dto.item_id,
     }
 }
 
-/// Which screen a notification opens. Native code uses this for a tapped push too.
+/// Which screen a notification opens. Native code uses this for a tapped push too. A team of agents
+/// shares its category with the relays, and is told apart by what the message names.
 #[uniffi::export]
-pub fn notification_destination(category: String) -> NotificationDestination {
+pub fn notification_destination(
+    category: String,
+    item_id: Option<String>,
+) -> NotificationDestination {
     match category.as_str() {
+        "relay" if is_team_target(item_id.as_deref()) => NotificationDestination::Teams,
         "monitors" => NotificationDestination::Monitors,
         "account" => NotificationDestination::Account,
         "deploys" => NotificationDestination::Deploy,
@@ -221,7 +227,8 @@ impl Runner {
             Some(id) => self.open_notification(id),
             None => {
                 if let Some(target) = item_id {
-                    self.open_destination(notification_destination(category), target);
+                    let destination = notification_destination(category, Some(target.clone()));
+                    self.open_destination(destination, target);
                 }
             }
         }
@@ -231,6 +238,7 @@ impl Runner {
         match destination {
             NotificationDestination::Deploy => self.open_deploy_target(target),
             NotificationDestination::Boards => self.open_card_target(&target),
+            NotificationDestination::Teams => self.open_team_target(&target),
             _ => {}
         }
     }

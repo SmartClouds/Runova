@@ -111,6 +111,7 @@ data class AppIntents(
     val studio: StudioIntents = StudioIntents(),
     val prompts: PromptIntents = PromptIntents(),
     val tasks: TaskIntents = TaskIntents(),
+    val teams: TeamIntents = TeamIntents(),
     val boards: BoardIntents = BoardIntents(),
     val lock: LockIntents = LockIntents(),
     val passcode: PasscodeIntents = PasscodeIntents(),

@@ -1,0 +1,1635 @@
+{
+ "question": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Working",
+    "tone": "primary",
+    "live": true
+   },
+   "over": false,
+   "waiting": 1,
+   "done": 0,
+   "total": 2,
+   "tokens": "132.8K tokens",
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "rj6qm3qgbk27",
+  "cards": [
+   {
+    "id": "Q2",
+    "taskId": "T001",
+    "tone": "warning",
+    "title": "Sonnet 1 asks about T001",
+    "description": "Opus passed this on: Only you know.",
+    "detail": "Euros or dollars?",
+    "kind": "question",
+    "asker": "Sonnet 1",
+    "options": [
+     "Euros",
+     "Dollars"
+    ]
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Asks you",
+     "tone": "warning",
+     "live": false
+    },
+    "steps": [
+     "done",
+     "now",
+     "next",
+     "next"
+    ]
+   },
+   {
+    "id": "T002",
+    "title": "Task 2",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Waiting",
+     "tone": "neutral",
+     "live": false
+    },
+    "steps": [
+     "next",
+     "next",
+     "next",
+     "next"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Building T001",
+      "tone": "primary",
+      "live": true
+     },
+     "tabId": "tab-1",
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": [
+    {
+     "id": "M1",
+     "at": 1780000120000,
+     "mine": true,
+     "by": "You",
+     "text": "Hurry",
+     "waiting": false
+    },
+    {
+     "id": "M1-reply",
+     "at": 1780000120000,
+     "mine": false,
+     "by": "Opus",
+     "text": "Will do.",
+     "waiting": false
+    }
+   ]
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": true,
+   "resume": false,
+   "stop": true,
+   "write": true
+  }
+ },
+ "runs": {
+  "runs": [
+   {
+    "id": "run1",
+    "projectId": "p1",
+    "projectName": "Shop",
+    "title": "Pay by card",
+    "team": "Opus and 2 agents",
+    "status": {
+     "label": "Working",
+     "tone": "primary",
+     "live": true
+    },
+    "over": false,
+    "waiting": 1,
+    "done": 0,
+    "total": 2,
+    "tokens": "132.8K tokens",
+    "createdAt": 1780000000000,
+    "endedAt": null
+   },
+   {
+    "id": "old1",
+    "projectId": "p2",
+    "projectName": "Blog",
+    "title": "An old one",
+    "team": "Opus and 2 agents",
+    "status": {
+     "label": "Finished",
+     "tone": "success",
+     "live": false
+    },
+    "over": true,
+    "waiting": 0,
+    "done": 1,
+    "total": 1,
+    "tokens": "1.5M tokens",
+    "createdAt": 1779964000000,
+    "endedAt": 1779970000000
+   }
+  ]
+ },
+ "task": {
+  "id": "T001",
+  "title": "Task 1",
+  "status": {
+   "label": "Asks you",
+   "tone": "warning",
+   "live": false
+  },
+  "why": "Small.",
+  "stuck": null,
+  "noTests": false,
+  "plannedBy": {
+   "name": "Opus",
+   "pick": "Claude Code, Opus 5.5, High"
+  },
+  "testsBy": [
+   {
+    "name": "Sonnet 1",
+    "pick": "Claude Code, Sonnet 5.5, Medium"
+   }
+  ],
+  "builtBy": [
+   {
+    "name": "Sonnet 1",
+    "pick": "Claude Code, Sonnet 5.5, Medium"
+   }
+  ],
+  "reviews": [],
+  "mergedAt": null,
+  "questions": [
+   {
+    "id": "Q1",
+    "by": "Sonnet 1",
+    "text": "Which port?",
+    "answers": [
+     {
+      "by": "Opus",
+      "text": "Use 8080.",
+      "correction": false
+     }
+    ]
+   }
+  ],
+  "decisions": [],
+  "tabId": "tab-1",
+  "can": {
+   "retry": false,
+   "reopen": false,
+   "skip": true,
+   "correct": true
+  }
+ },
+ "log": {
+  "entries": [
+   {
+    "id": "run1:1",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000060000,
+    "by": "Opus",
+    "kind": "Assignment",
+    "summary": "T001: Sonnet builds.",
+    "detail": null
+   },
+   {
+    "id": "run1:2",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000120000,
+    "by": "Sonnet 1",
+    "kind": "Work",
+    "summary": "Step 2",
+    "detail": null
+   },
+   {
+    "id": "run1:6",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000360000,
+    "by": "Sonnet 1",
+    "kind": "Work",
+    "summary": "Step 6",
+    "detail": null
+   },
+   {
+    "id": "run1:7",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000420000,
+    "by": "Runova",
+    "kind": "Tests",
+    "summary": "Step 7",
+    "detail": null
+   },
+   {
+    "id": "run1:8",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000480000,
+    "by": "Sonnet 1",
+    "kind": "Question",
+    "summary": "Which port?",
+    "detail": null
+   },
+   {
+    "id": "run1:9",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000540000,
+    "by": "Opus",
+    "kind": "Answer",
+    "summary": "Use 8080.",
+    "detail": null
+   },
+   {
+    "id": "run1:10",
+    "runId": "run1",
+    "projectName": "Shop",
+    "taskId": "T001",
+    "at": 1780000600000,
+    "by": "Sonnet 1",
+    "kind": "Work",
+    "summary": "Step 10",
+    "detail": null
+   }
+  ],
+  "next": 4
+ },
+ "plan": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "The plan waits for you",
+    "tone": "warning",
+    "live": false
+   },
+   "over": false,
+   "waiting": 1,
+   "done": 0,
+   "total": 2,
+   "tokens": null,
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "1yiq4hcmqv5wu",
+  "cards": [
+   {
+    "id": "plan",
+    "taskId": null,
+    "tone": "warning",
+    "title": "Opus has a plan for 2 tasks",
+    "description": null,
+    "detail": null,
+    "kind": "plan",
+    "plan": {
+     "together": "Up to 2 tasks run side by side.",
+     "why": "No shared files.",
+     "tasks": [
+      {
+       "id": "T001",
+       "title": "Task 1",
+       "after": [],
+       "why": "Small.",
+       "tests": "Sonnet",
+       "build": "Sonnet",
+       "review": "Opus"
+      },
+      {
+       "id": "T002",
+       "title": "Task 2",
+       "after": [],
+       "why": "Small.",
+       "tests": "Sonnet",
+       "build": "Sonnet",
+       "review": "Opus"
+      }
+     ]
+    }
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Waiting",
+     "tone": "neutral",
+     "live": false
+    },
+    "steps": [
+     "next",
+     "next",
+     "next",
+     "next"
+    ]
+   },
+   {
+    "id": "T002",
+    "title": "Task 2",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Waiting",
+     "tone": "neutral",
+     "live": false
+    },
+    "steps": [
+     "next",
+     "next",
+     "next",
+     "next"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": true,
+   "resume": false,
+   "stop": true,
+   "write": true
+  }
+ },
+ "session": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Working",
+    "tone": "primary",
+    "live": true
+   },
+   "over": false,
+   "waiting": 1,
+   "done": 0,
+   "total": 1,
+   "tokens": null,
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "ywu0ejib8yjv",
+  "cards": [
+   {
+    "id": "s1",
+    "taskId": "T001",
+    "tone": "warning",
+    "title": "Sonnet 1 has not started. Its terminal may be asking whether to trust this folder.",
+    "description": "For T001. Answer it there, and the agent goes on by itself.",
+    "detail": null,
+    "kind": "session",
+    "tabId": "tab-1",
+    "canStartAgain": true
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Needs you",
+     "tone": "warning",
+     "live": false
+    },
+    "steps": [
+     "now",
+     "next",
+     "next",
+     "next"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Needs you on T001",
+      "tone": "warning",
+      "live": false
+     },
+     "tabId": "tab-1",
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": true,
+   "resume": false,
+   "stop": true,
+   "write": true
+  }
+ },
+ "stuck": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Working",
+    "tone": "primary",
+    "live": true
+   },
+   "over": false,
+   "waiting": 0,
+   "done": 0,
+   "total": 1,
+   "tokens": null,
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "14zfty682wwvs",
+  "cards": [],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Stuck",
+     "tone": "warning",
+     "live": false
+    },
+    "steps": [
+     "done",
+     "now",
+     "next",
+     "next"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": true,
+   "resume": false,
+   "stop": true,
+   "write": true
+  }
+ },
+ "paused": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Paused",
+    "tone": "warning",
+    "live": false
+   },
+   "over": false,
+   "waiting": 1,
+   "done": 0,
+   "total": 2,
+   "tokens": null,
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "rj6qm3qgbk27",
+  "cards": [
+   {
+    "id": "paused",
+    "taskId": null,
+    "tone": "warning",
+    "title": "The test command did not run",
+    "description": null,
+    "detail": "No pnpm.",
+    "kind": "paused",
+    "action": "Try again",
+    "withoutTests": true
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Building",
+     "tone": "primary",
+     "live": true
+    },
+    "steps": [
+     "done",
+     "now",
+     "next",
+     "next"
+    ]
+   },
+   {
+    "id": "T002",
+    "title": "Task 2",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Waiting",
+     "tone": "neutral",
+     "live": false
+    },
+    "steps": [
+     "next",
+     "next",
+     "next",
+     "next"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Building T001",
+      "tone": "primary",
+      "live": true
+     },
+     "tabId": "tab-1",
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": false,
+   "resume": true,
+   "stop": true,
+   "write": true
+  }
+ },
+ "ready": {
+  "run": {
+   "id": "run1",
+   "projectId": "p1",
+   "projectName": "Shop",
+   "title": "Pay by card",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Ready to land",
+    "tone": "warning",
+    "live": false
+   },
+   "over": false,
+   "waiting": 1,
+   "done": 1,
+   "total": 1,
+   "tokens": null,
+   "createdAt": 1780000000000,
+   "endedAt": null
+  },
+  "goal": "Let customers pay.",
+  "key": "1ptuwvo1lfe2yq",
+  "cards": [
+   {
+    "id": "ready",
+    "taskId": null,
+    "tone": "primary",
+    "title": "The work is ready to land",
+    "description": "No tests were run on the merged work. Landing puts it on the branch you are on. Nothing is pushed.",
+    "detail": "Commit first.",
+    "kind": "ready",
+    "action": "Land the work",
+    "error": true
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T001",
+    "title": "Task 1",
+    "who": "Sonnet builds, Opus reviews",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "steps": [
+     "done",
+     "done",
+     "done",
+     "done"
+    ]
+   }
+  ],
+  "timeline": {
+   "live": true,
+   "rests": [],
+   "times": [
+    {
+     "at": 0,
+     "time": 1780000000000
+    },
+    {
+     "at": 1111,
+     "time": 1780000200000
+    },
+    {
+     "at": 2778,
+     "time": 1780000500000
+    },
+    {
+     "at": 4444,
+     "time": 1780000800000
+    },
+    {
+     "at": 6111,
+     "time": 1780001100000
+    },
+    {
+     "at": 7778,
+     "time": 1780001400000
+    },
+    {
+     "at": 9444,
+     "time": 1780001700000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Listening",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": [
+      {
+       "at": 333,
+       "kind": "plan",
+       "taskId": "T001",
+       "time": 1780000060000,
+       "label": "T001: Sonnet builds."
+      },
+      {
+       "at": 3000,
+       "kind": "answer",
+       "taskId": "T001",
+       "time": 1780000540000,
+       "label": "Use 8080."
+      }
+     ]
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [
+      {
+       "taskId": "T001",
+       "stage": "tests",
+       "from": 667,
+       "to": 2000,
+       "live": false,
+       "label": "Sonnet 1, tests T001, 4 min"
+      },
+      {
+       "taskId": "T001",
+       "stage": "build",
+       "from": 3333,
+       "to": 10000,
+       "live": true,
+       "label": "Sonnet 1, build T001, 20 min so far"
+      }
+     ],
+     "marks": [
+      {
+       "at": 2333,
+       "kind": "red",
+       "taskId": "T001",
+       "time": 1780000420000,
+       "label": "Step 7"
+      },
+      {
+       "at": 2667,
+       "kind": "question",
+       "taskId": "T001",
+       "time": 1780000480000,
+       "label": "Which port?"
+      }
+     ]
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Free",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "Listening",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [
+   {
+    "source": "Opus",
+    "line": "Reading src"
+   },
+   {
+    "source": "T001",
+    "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+   }
+  ],
+  "can": {
+   "pause": true,
+   "resume": false,
+   "stop": true,
+   "write": true
+  }
+ },
+ "past": {
+  "run": {
+   "id": "old1",
+   "projectId": "p2",
+   "projectName": "Blog",
+   "title": "An old one",
+   "team": "Opus and 2 agents",
+   "status": {
+    "label": "Finished",
+    "tone": "success",
+    "live": false
+   },
+   "over": true,
+   "waiting": 0,
+   "done": 1,
+   "total": 1,
+   "tokens": "1.5M tokens",
+   "createdAt": 1779964000000,
+   "endedAt": 1779970000000
+  },
+  "goal": null,
+  "key": null,
+  "cards": [],
+  "tasks": [
+   {
+    "id": "T009",
+    "title": "Nine",
+    "who": "",
+    "status": {
+     "label": "Done",
+     "tone": "success",
+     "live": false
+    },
+    "steps": []
+   }
+  ],
+  "timeline": {
+   "live": false,
+   "rests": [
+    {
+     "from": 0,
+     "to": 400
+    }
+   ],
+   "times": [
+    {
+     "at": 0,
+     "time": 1779964000000
+    }
+   ],
+   "rows": [
+    {
+     "id": "head",
+     "name": "Opus",
+     "pick": "Claude Code, Opus 5.5, High",
+     "status": {
+      "label": "Head",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    },
+    {
+     "id": "builder#1",
+     "name": "Sonnet 1",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Builder",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    },
+    {
+     "id": "builder#2",
+     "name": "Sonnet 2",
+     "pick": "Claude Code, Sonnet 5.5, Medium",
+     "status": {
+      "label": "Builder",
+      "tone": "neutral",
+      "live": false
+     },
+     "tabId": null,
+     "bars": [],
+     "marks": []
+    }
+   ]
+  },
+  "head": {
+   "name": "Opus",
+   "status": "The run is over",
+   "live": false,
+   "summary": null,
+   "talk": []
+  },
+  "feed": [],
+  "can": {
+   "pause": false,
+   "resume": false,
+   "stop": false,
+   "write": false
+  }
+ },
+ "people": [
+  {
+   "name": "Sonnet 1",
+   "kind": "agent"
+  }
+ ],
+ "setup": {
+  "teamId": "mine",
+  "teams": [
+   {
+    "id": "mine",
+    "name": "My team",
+    "description": "Opus plans, answers questions and reviews. Two Sonnets write tests and code.",
+    "members": "Opus leads Sonnet ×2",
+    "notes": [
+     "The team starts from your last commit, so it does not see 1 changed file (a.ts). Commit first if it should."
+    ]
+   },
+   {
+    "id": "preset-lead-and-builders",
+    "name": "Opus leads, Sonnet builds",
+    "description": "Opus plans, answers questions and reviews. Two Sonnets write tests and code.",
+    "members": "Opus leads Sonnet ×2",
+    "notes": [
+     "The team starts from your last commit, so it does not see 1 changed file (a.ts). Commit first if it should."
+    ]
+   },
+   {
+    "id": "preset-builder-and-reviewer",
+    "name": "One builder, one reviewer",
+    "description": "A small team for one task at a time, with a second pair of eyes on each.",
+    "members": "Head leads Builder, Reviewer",
+    "notes": [
+     "The team starts from your last commit, so it does not see 1 changed file (a.ts). Commit first if it should."
+    ]
+   },
+   {
+    "id": "preset-full-team",
+    "name": "Full team",
+    "description": "Two agents write the tests, two others build, and one reviews.",
+    "members": "Head leads Tester ×2, Builder ×2, Reviewer",
+    "notes": [
+     "The team starts from your last commit, so it does not see 1 changed file (a.ts). Commit first if it should."
+    ]
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T002",
+    "title": "Open one",
+    "depends": [
+     "T001"
+    ]
+   }
+  ],
+  "testCommand": "pnpm test",
+  "parallelBlocker": null,
+  "options": {
+   "headDecidesParallel": true,
+   "maxParallel": 3,
+   "approvePlan": true,
+   "testFirst": true,
+   "autoLand": false
+  }
+ },
+ "done": {
+  "ok": true,
+  "message": "The run is stopped."
+ },
+ "refused": {
+  "ok": false,
+  "message": "That run is over."
+ },
+ "started": {
+  "ok": true,
+  "message": "The team started.",
+  "runId": "new1"
+ }
+}

@@ -3,7 +3,7 @@
 //! away what is sent to it.
 
 use super::DEMO_SCREEN;
-use super::answers::{Answer, answers};
+use super::answers::{Answer, answers, result_now};
 use super::hub::{DEMO_HOST_SEED, Waiting};
 use async_trait::async_trait;
 use runova_crypto::handshake::{Identity, Mode, os_random};
@@ -223,7 +223,7 @@ fn call(id: u64, method: &str, params: Option<&serde_json::Value>) -> ManageMess
         Some(answer) => ManageMessage::RpcResult {
             id,
             ok: true,
-            v: Some(answer.result_for(params)),
+            v: Some(result_now(method, answer, params)),
             code: None,
             message: None,
         },

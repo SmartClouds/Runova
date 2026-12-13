@@ -25,6 +25,8 @@ const FILES: &[(&str, &str)] = &[
     ("deploy", include_str!("answers/deploy.json")),
     ("ops", include_str!("answers/ops.json")),
     ("tasks", include_str!("answers/tasks.json")),
+    // Written by the desktop's own code, in teamDemo.test.ts.
+    ("teams", include_str!("answers/teams.json")),
 ];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -79,6 +81,38 @@ impl Answer {
     }
 }
 
+/// When the demo's team was looked at, as its file has it. The same as `NOW` in the desktop's
+/// `teamDemo.test.ts`.
+pub(crate) const DEMO_NOW: i64 = 1_780_000_000_000;
+/// Further from it than this is a number of something else.
+const DEMO_SPAN: i64 = 60 * 86_400_000;
+
+/// Moves the moments in an answer so that the demo's team started an hour before `now`.
+fn fresh(value: Value, now: i64) -> Value {
+    match value {
+        Value::Number(number) => match number.as_i64() {
+            Some(at) if (at - DEMO_NOW).abs() <= DEMO_SPAN => Value::from(at - DEMO_NOW + now),
+            _ => Value::Number(number),
+        },
+        Value::Array(items) => items.into_iter().map(|one| fresh(one, now)).collect(),
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(key, one)| (key, fresh(one, now)))
+            .collect(),
+        other => other,
+    }
+}
+
+/// The result for these parameters, as of now.
+pub(crate) fn result_now(method: &str, answer: &Answer, params: Option<&Value>) -> Value {
+    let result = answer.result_for(params);
+    if method.starts_with("teams.") {
+        fresh(result, jiff::Timestamp::now().as_millisecond())
+    } else {
+        result
+    }
+}
+
 /// The case a parameter picks: its text, a flag's value, `none` when absent, `given` otherwise.
 fn case_key(value: Option<&Value>) -> String {
     match value {
@@ -119,4 +153,25 @@ pub fn answered_methods() -> Vec<String> {
     let mut methods: Vec<String> = answers().keys().cloned().collect();
     methods.sort();
     methods
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_times_of_a_team_move_to_the_day_it_is_looked_at() {
+        let now = DEMO_NOW + 5_000_000_000;
+        let moved = fresh(
+            json!({"createdAt": DEMO_NOW - 60_000, "endedAt": null, "total": 5,
+                   "rows": [{"at": 10_000, "time": DEMO_NOW}], "key": "1780000000000"}),
+            now,
+        );
+        assert_eq!(
+            moved,
+            json!({"createdAt": now - 60_000, "endedAt": null, "total": 5,
+                   "rows": [{"at": 10_000, "time": now}], "key": "1780000000000"})
+        );
+    }
 }

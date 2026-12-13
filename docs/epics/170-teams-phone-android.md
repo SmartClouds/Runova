@@ -18,12 +18,22 @@ the user, answered from the phone.
 
 ## Tasks
 
-- [ ] T1 The section in the core: views, actions, confirmations, errors.
-- [ ] T2 Opening a run from a notification, and the demo.
-- [ ] T3 Android: runs, the run, the timeline, with tests and pictures.
+- [x] T1 The section in the core: views, actions, confirmations, errors.
+- [x] T2 Opening a run from a notification, and the demo.
+- [x] T3 Android: runs, the run, the timeline, with tests and pictures.
 
 ## Acceptance criteria
 
 - AC1 A question answered on the phone reaches the agent.
 - AC2 An answer is never lost without a word when the connection drops.
 - AC3 The timeline reads as a list with TalkBack, and every screen works at a large font size in both themes.
+
+## Tests
+
+`tests/teams.rs` in the core (the views against `teams-v1.json`, every action, confirmations, a connection that drops in
+the middle of an answer, notifications, the demo and the samples), `TeamsTest.kt` with pictures of every screen in both
+themes and at twice the text size. `teamMethods.test.ts` writes the shared examples and `teamDemo.test.ts` the demo.
+
+## Status
+
+Not tried yet from a real phone against a real run. iOS compiles against the same core and gets its screens in E172.

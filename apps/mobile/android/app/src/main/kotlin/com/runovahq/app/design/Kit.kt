@@ -271,7 +271,7 @@ fun RunovaBadge(
     val ink = inkOf(tone)
     val fill = if (tone == BadgeTone.Neutral) colors.foreground.copy(alpha = 0.07f) else ink.copy(alpha = 0.13f)
     Row(
-        modifier.height(22.dp).clip(CircleShape).background(fill).padding(horizontal = 9.dp),
+        modifier.heightIn(min = 22.dp).clip(CircleShape).background(fill).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

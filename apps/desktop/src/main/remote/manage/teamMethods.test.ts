@@ -808,3 +808,66 @@ describe('over the link', () => {
     expect(read.audit).not.toHaveBeenCalled();
   });
 });
+
+/** What the phone's core reads in its own tests, so the two can not grow apart. */
+const VECTORS = '../../../../../../packages/protocol/test-vectors/teams-v1.json';
+
+it('gives what the shared examples hold', async () => {
+  const one = { runId: 'run1' };
+  const show = async (patch: Partial<OrchestrationState>, tasks?: Partial<OrchestratorTask>[]) => {
+    live = [viewOf(state(patch, tasks))];
+    return call('teams.run', one);
+  };
+  const question = {
+    id: 'Q2',
+    taskId: 'T001',
+    from: 'builder#1',
+    fromName: 'Sonnet 1',
+    to: 'user' as const,
+    text: 'Euros or dollars?',
+    options: ['Euros', 'Dollars'],
+    why: 'Only you know.',
+    askedAt: T0 + 8 * MIN,
+    answer: null,
+    seen: false,
+  };
+  const asking = {
+    questions: [question],
+    messages: [{ id: 'M1', text: 'Hurry', at: T0 + 2 * MIN, seen: true, reply: 'Will do.' }],
+    tokens: 132_796,
+  };
+  const waiting = { ...session, phase: 'needs-you' as const, started: false };
+  const stuck = { reason: 'blocked' as const, detail: 'No key for the bank.' };
+  const examples = {
+    question: await show(asking),
+    runs: await call('teams.runs'),
+    task: await call('teams.task', { ...one, taskId: 'T001' }),
+    log: await call('teams.log', {}),
+    plan: await show({ phase: 'approval', parallel: { max: 2, why: 'No shared files.' } }, [
+      {},
+      {},
+    ]),
+    session: await show({}, [{ stage: 'tests', session: waiting }]),
+    stuck: await show({}, [{ stage: 'build', stuck }]),
+    paused: await show({ paused: { reason: 'tests-broken', detail: 'No pnpm.', at: T0 } }),
+    ready: await show({ phase: 'ready', landError: 'Commit first.' }, [{ stage: 'done' }]),
+    past: await call('teams.run', { runId: 'old1' }),
+    people: await call('teams.people', {}),
+    setup: await call('teams.setup', { projectId: 'p1' }),
+    done: await call('teams.stop', one),
+    refused: await call('teams.pause', { runId: 'old1' }),
+    started: await call('teams.start', {
+      projectId: 'p1',
+      goal: 'A shop',
+      teamId: 'mine',
+      options: {
+        headDecidesParallel: true,
+        maxParallel: 3,
+        approvePlan: true,
+        testFirst: true,
+        autoLand: false,
+      },
+    }),
+  };
+  await expect(`${JSON.stringify(examples, null, 1)}\n`).toMatchFileSnapshot(VECTORS);
+});

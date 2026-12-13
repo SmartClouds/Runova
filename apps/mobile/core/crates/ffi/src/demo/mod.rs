@@ -2,7 +2,7 @@
 //! switch puts a hub, a notification feed and links of its own in place of the live ones. They lead
 //! to a computer inside the app that answers every screen with made-up data and keeps nothing.
 
-mod answers;
+pub(crate) mod answers;
 pub mod boards;
 mod host;
 mod hub;

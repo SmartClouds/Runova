@@ -7,6 +7,9 @@ import uniffi.runova_ffi.AccountScreen
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.TaskSplitView
 import uniffi.runova_ffi.TasksScreen
+import uniffi.runova_ffi.TeamSample
+import uniffi.runova_ffi.TeamsScreen
+import uniffi.runova_ffi.demoTeamsSample
 import uniffi.runova_ffi.AuthState
 import uniffi.runova_ffi.AutoFixSessionView
 import uniffi.runova_ffi.AutoLock
@@ -211,6 +214,7 @@ fun appView(
     accounts: AccountsView = noAccounts,
     demo: Boolean = false,
     tasks: TasksScreen = TasksScreen(null, emptyList(), false, null, null, null, emptyList(), TaskSplitView(false, false, null, emptyList(), null, null, emptyList(), emptyList())),
+    teams: TeamsScreen = noTeams,
     boards: BoardsScreen = noBoards,
 ) = AppView(
     auth,
@@ -262,6 +266,7 @@ fun appView(
     accounts,
     demo,
     tasks,
+    teams,
     boards,
 )
 
@@ -273,5 +278,7 @@ fun boards(
     editor: Boolean = false,
     card: Boolean = false,
 ): BoardsScreen = demoBoardsSample(BoardSample(place, board, panel, editor, card))
+
+val noTeams: TeamsScreen by lazy { demoTeamsSample(TeamSample.EMPTY) }
 
 val noBoards: BoardsScreen by lazy { boards().copy(sections = emptyList(), work = null, teams = emptyList(), templates = emptyList()) }

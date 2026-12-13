@@ -58,6 +58,7 @@ fun tabFor(destination: NotificationDestination, connected: Boolean): String = w
     NotificationDestination.INBOX -> if (connected) "notifications" else "inbox"
     NotificationDestination.DEPLOY -> if (connected) "deploy" else "inbox"
     NotificationDestination.BOARDS -> "boards"
+    NotificationDestination.TEAMS -> if (connected) "teams" else "inbox"
 }
 
 private fun isConnected(view: AppView) = view.connection != null

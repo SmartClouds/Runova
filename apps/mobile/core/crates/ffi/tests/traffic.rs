@@ -714,7 +714,7 @@ async fn see_all_pages_through_a_breakdown() {
 #[test]
 fn a_deploy_notification_opens_deploy() {
     assert_eq!(
-        notification_destination("deploys".into()),
+        notification_destination("deploys".into(), None),
         NotificationDestination::Deploy
     );
 }

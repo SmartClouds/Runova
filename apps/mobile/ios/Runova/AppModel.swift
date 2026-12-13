@@ -560,7 +560,7 @@ final class AppModel: NSObject, ObservableObject {
         // An attack's push names its server and site, and opens that site's attacks (E111).
         // The account it came for is switched to first when it is not the one in use (E118).
         engine?.notificationTapped(id: notificationId, category: category, itemId: itemId, account: account)
-        tab = tabFor(notificationDestination(category: category), connected: view?.connection != nil)
+        tab = tabFor(notificationDestination(category: category, itemId: itemId), connected: view?.connection != nil)
     }
 
     private var pushLabels: [String: String]?

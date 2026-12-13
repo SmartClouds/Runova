@@ -234,19 +234,19 @@ async fn a_change_to_a_cloud_monitor_refreshes_the_list_at_once() {
 #[test]
 fn each_category_opens_the_screen_it_is_about() {
     assert_eq!(
-        notification_destination("monitors".into()),
+        notification_destination("monitors".into(), None),
         NotificationDestination::Monitors
     );
     assert_eq!(
-        notification_destination("account".into()),
+        notification_destination("account".into(), None),
         NotificationDestination::Account
     );
     assert_eq!(
-        notification_destination("deploys".into()),
+        notification_destination("deploys".into(), None),
         NotificationDestination::Deploy
     );
     assert_eq!(
-        notification_destination("agent-needs-input".into()),
+        notification_destination("agent-needs-input".into(), None),
         NotificationDestination::Inbox
     );
 }

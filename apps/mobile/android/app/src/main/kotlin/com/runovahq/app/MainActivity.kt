@@ -69,6 +69,7 @@ import com.runovahq.app.ui.StatusIntents
 import com.runovahq.app.ui.PromptIntents
 import com.runovahq.app.ui.StudioIntents
 import com.runovahq.app.ui.TaskIntents
+import com.runovahq.app.ui.TeamIntents
 import com.runovahq.app.ui.boards.BoardIntents
 import com.runovahq.app.ui.VaultIntents
 import com.runovahq.app.ui.StartingScreen
@@ -494,6 +495,23 @@ class MainActivity : FragmentActivity(), ViewListener {
                 pause = { engine.tasksPause() },
                 resume = { engine.tasksResume() },
             ),
+            teams = TeamIntents(
+                open = { engine.teamsOpenRun(it) },
+                close = { engine.teamsCloseRun() },
+                answer = { question, text -> engine.teamsAnswer(question, text) },
+                message = { engine.teamsMessage(it) },
+                rejectPlan = { engine.teamsRejectPlan(it) },
+                approve = { engine.teamsApprove() },
+                land = { engine.teamsLand() },
+                pause = { engine.teamsPause() },
+                resume = { engine.teamsResume(it) },
+                stop = { engine.teamsStop() },
+                retry = { task, note -> engine.teamsRetry(task, note) },
+                skip = { engine.teamsSkip(it) },
+                openTerminal = { engine.teamsOpenTerminal(it) },
+                sendAgain = { engine.teamsSendAgain() },
+                forgetUnsent = { engine.teamsForgetUnsent() },
+            ),
             studio = StudioIntents(
                 openComposer = { engine.studioOpenComposer() },
                 closeComposer = { engine.studioCloseComposer() },
@@ -831,7 +849,7 @@ class MainActivity : FragmentActivity(), ViewListener {
         // An attack's push names its server and site, and opens that site's attacks (E111).
         // The account it came for is switched to first when it is not the one in use (E118).
         engine.notificationTapped(id, category, intent.getStringExtra("itemId"), intent.getStringExtra("account"))
-        tab = tabFor(notificationDestination(category), view?.connection != null)
+        tab = tabFor(notificationDestination(category, intent.getStringExtra("itemId")), view?.connection != null)
     }
 
     override fun onStart() {

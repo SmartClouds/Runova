@@ -323,6 +323,7 @@ func fixtureView(
     accounts: AccountsView = noAccounts,
     demo: Bool = false,
     tasks: TasksScreen = noTasks,
+    teams: TeamsScreen = noTeams,
     boards: BoardsScreen = noBoards
 ) -> AppView {
     AppView(
@@ -335,7 +336,7 @@ func fixtureView(
         busy: false, notice: notice, confirm: confirm, error: error, showIntro: showIntro, appVersion: appVersion, studio: studio, gitTools: gitTools, autoFix: autoFix, prompts: prompts, studioTools: studioTools, gitMore: gitMore, encryption: encryption, qrSignIn: qrSignIn,
         passkeySignIn: passkeySignIn, providerSignIn: providerSignIn, continueInBrowser: continueInBrowser,
         lock: lock, passcode: passcode, recoveryPhrases: recoveryPhrases, send: send, receive: receive,
-        accounts: accounts, demo: demo, tasks: tasks, boards: boards)
+        accounts: accounts, demo: demo, tasks: tasks, teams: teams, boards: boards)
 }
 
 /// The Tasks section with nothing loaded (E124).
@@ -352,6 +353,8 @@ func sampleBoards(
 ) -> BoardsScreen {
     demoBoardsSample(sample: BoardSample(place: place, board: board, panel: panel, editor: editor, card: card))
 }
+
+let noTeams: TeamsScreen = demoTeamsSample(sample: .empty)
 
 let noBoards: BoardsScreen = {
     var screen = sampleBoards()

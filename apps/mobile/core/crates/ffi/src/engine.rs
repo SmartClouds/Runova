@@ -40,7 +40,8 @@ use zeroize::Zeroize;
 
 const SIGN_IN_FAILED: &str = "Couldn't sign in. Try again.";
 const HUB_EVENT_QUEUE: usize = 256;
-const UNREADABLE: &str = "This computer sent something this version of the app can't read.";
+pub(crate) const UNREADABLE: &str =
+    "This computer sent something this version of the app can't read.";
 
 /// A change to what the screens show, made by finished work.
 pub(crate) type Apply = Box<dyn FnOnce(&mut AppView) + Send>;
@@ -362,6 +363,7 @@ pub(crate) struct Runner {
     pub(crate) cloudflare: crate::cloudflare::CloudflareState,
     pub(crate) traffic: crate::traffic::TrafficState,
     pub(crate) tasks: crate::tasks::TasksState,
+    pub(crate) teams: crate::teams::TeamsState,
     pub(crate) app_lock: crate::app_lock::LockState,
     pub(crate) pending_phrase: Option<crate::recovery_phrases::PendingPhraseReveal>,
     /// Files on their way to computers (E113).
@@ -459,6 +461,7 @@ impl Runner {
             cloudflare: Default::default(),
             traffic: Default::default(),
             tasks: Default::default(),
+            teams: Default::default(),
             app_lock: Default::default(),
             pending_phrase: None,
             send: Default::default(),
@@ -611,6 +614,7 @@ impl Runner {
             Some(Section::Prompts) => self.refresh_prompts(),
             Some(Section::Tasks) => self.refresh_tasks(),
             Some(Section::Boards) => self.refresh_boards(),
+            Some(Section::Teams) => self.refresh_teams(),
             None => {}
         }
     }
@@ -712,6 +716,7 @@ impl Runner {
         self.view.prompts = Default::default();
         self.view.tasks = Default::default();
         self.tasks = Default::default();
+        self.clear_teams_device();
         self.view.studio_tools = Default::default();
         self.view.git_more = Default::default();
         self.view.status = StatusScreen::default();
@@ -880,6 +885,7 @@ impl Runner {
         self.view.account = Default::default();
         self.view.notifications = Default::default();
         self.clear_boards();
+        self.clear_teams();
         self.view.encryption = None;
         self.pending_step_up = None;
         self.stop_all_sends();

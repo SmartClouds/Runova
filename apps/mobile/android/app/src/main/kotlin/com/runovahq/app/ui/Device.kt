@@ -90,6 +90,7 @@ private val MoreSections = listOf(
     TabItem("studio", "Studio", RunovaIcons.Studio),
     TabItem("prompts", "Prompt Builder", RunovaIcons.Sparkles),
     TabItem("tasks", "Tasks", RunovaIcons.DoneAll),
+    TabItem("teams", "Teams", RunovaIcons.Team),
     TabItem("boards", "Boards", RunovaIcons.Boards),
     TabItem("vault", "Vault", RunovaIcons.Vault),
     TabItem("deploy", "Deploy", RunovaIcons.Deploy),
@@ -148,6 +149,7 @@ fun DeviceShell(
         section == "studio" -> Section.STUDIO
         section == "prompts" -> Section.PROMPTS
         section == "tasks" -> Section.TASKS
+        section == "teams" -> Section.TEAMS
         section == "boards" -> Section.BOARDS
         else -> null
     }
@@ -168,6 +170,7 @@ fun DeviceShell(
         (section == "cloudflare" && CloudflareOverlay(view, intents.cloudflare)) ||
         (section == "studio" && StudioOverlay(view, intents.studio)) ||
         (section == "tasks" && TasksOverlay(view, intents.tasks)) ||
+        (section == "teams" && TeamsOverlay(view, intents.teams)) ||
         (section == "monitoring" && MonitorOverlay(view, intents.monitoring)) ||
         PipelineOverlay(view, intents.pipelines)
     ) {
@@ -194,6 +197,10 @@ fun DeviceShell(
                 "prompts" -> PromptsTab(view, intents.prompts)
                 "tasks" -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { TasksTab(view, intents.tasks) }
+                    view.error?.let { ErrorLine(it) }
+                }
+                "teams" -> Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) { TeamsTab(view, intents.teams) }
                     view.error?.let { ErrorLine(it) }
                 }
                 "boards" -> BoardsTab(view, intents.boards, withTitle = false)

@@ -154,6 +154,8 @@ pub enum Section {
     Tasks,
     /// The boards of the account's teams (E144).
     Boards,
+    /// Teams of agents on the connected computer (E170).
+    Teams,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -165,6 +167,8 @@ pub enum NotificationDestination {
     Deploy,
     /// The card it is about (E144).
     Boards,
+    /// The run of a team of agents (E170).
+    Teams,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1564,6 +1568,8 @@ pub struct AppView {
     pub demo: bool,
     /// The plan and its tasks (E124).
     pub tasks: TasksScreen,
+    /// Teams of agents on the connected computer (E170).
+    pub teams: TeamsScreen,
     /// The boards of the account's teams (E144).
     pub boards: BoardsScreen,
 }
@@ -1621,6 +1627,7 @@ impl AppView {
             accounts: AccountsView::default(),
             demo: false,
             tasks: TasksScreen::default(),
+            teams: TeamsScreen::default(),
         }
     }
 }
@@ -1637,6 +1644,7 @@ pub use crate::ssh_guard::{
     SshAddressView, SshBlockView, SshGuardScreen, SshSignInView, SshTileView, SshUserView,
 };
 pub use crate::tasks_view::*;
+pub use crate::teams_view::*;
 pub use crate::traffic_view::*;
 
 #[uniffi::export(with_foreign)]
