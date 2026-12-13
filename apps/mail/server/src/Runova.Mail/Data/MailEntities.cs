@@ -12,6 +12,21 @@ internal sealed class MailDomain
 
     /// <summary>Who gets mail for an address nobody has, or null to refuse it.</summary>
     public Guid? CatchAllMailboxId { get; set; }
+
+    /// <summary>The domain at Cloudflare, or null when nothing was set up there.</summary>
+    public string? ZoneId { get; set; }
+
+    public string? AccountId { get; set; }
+
+    /// <summary>One of <see cref="Cloudflare.ReceivingStates"/>.</summary>
+    public string Receiving { get; set; } = Cloudflare.ReceivingStates.NotSetUp;
+
+    /// <summary>What an admin should know or do about it.</summary>
+    public string? ReceivingProblem { get; set; }
+
+    public long? ReceivingCheckedAt { get; set; }
+
+    public DomainBefore? Before { get; set; }
 }
 
 /// <summary>An address at a domain. It can deliver to several mailboxes, and then it works as a group.</summary>

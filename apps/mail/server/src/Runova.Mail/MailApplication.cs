@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Accounts;
 using Runova.Mail.Api;
 using Runova.Mail.Audit;
+using Runova.Mail.Cloudflare;
 using Runova.Mail.Data;
 using Runova.Mail.Delivery;
 using Runova.Mail.Hosting;
@@ -97,6 +98,8 @@ internal static class MailApplication
         api.MapAccounts();
         api.MapAudit();
         api.MapMail();
+        api.MapCloudflare();
+        app.MapIngest();
         app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
             .RequireAuthorization(MailPolicies.SignedIn);
         // Without this the fallback policy would answer 401 to a mistyped path, and send somebody to sign in.
@@ -126,6 +129,7 @@ internal static class MailApplication
             .AddTokenProvider<OneTimeAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider)
             .AddPasswordValidator<CommonPasswordValidator>();
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = MailIdentity.Pbkdf2Iterations);
+        services.AddSingleton<ServerSecrets>();
         services.AddScoped<AddressBook>();
         services.AddMailFiles();
         services.AddSingleton<SignInThrottle>();
@@ -146,6 +150,8 @@ internal static class MailApplication
         });
         services.AddScoped<MailboxWriter>();
         services.AddScoped<Deliverer>();
+        services.AddIngest();
+        services.AddCloudflare();
         services.AddScoped<MailReading>();
         services.AddScoped<MailChanges>();
         services.AddScoped<MailActions>();

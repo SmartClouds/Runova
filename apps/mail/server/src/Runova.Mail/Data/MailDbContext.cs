@@ -39,6 +39,11 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
 
     public DbSet<ServerSecret> Secrets => Set<ServerSecret>();
 
+    // Cloudflare (E155).
+    public DbSet<CloudflareSetup> CloudflareSetups => Set<CloudflareSetup>();
+
+    public DbSet<CloudflareWorkerCopy> CloudflareWorkers => Set<CloudflareWorkerCopy>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public DbSet<AuditAnchor> AuditAnchors => Set<AuditAnchor>();
@@ -80,6 +85,12 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
         builder.Entity<AuditAnchor>().Property(a => a.Id).ValueGeneratedNever();
         ConfigureMailboxes(builder);
         ConfigureMessages(builder);
+        builder.Entity<CloudflareSetup>(setup =>
+        {
+            setup.Property(s => s.Id).ValueGeneratedNever();
+            setup.Property(s => s.Replaced).AsJson();
+        });
+        builder.Entity<CloudflareWorkerCopy>().HasKey(w => w.AccountId);
     }
 
     private static void ConfigureMailboxes(ModelBuilder builder)
@@ -89,6 +100,8 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             domain.Property(d => d.Id).ValueGeneratedNever();
             domain.Property(d => d.Name).HasMaxLength(253);
             domain.HasIndex(d => d.Name).IsUnique();
+            domain.Property(d => d.Receiving).HasMaxLength(30);
+            domain.Property(d => d.Before).AsJson();
             domain.HasOne<Mailbox>().WithMany().HasForeignKey(d => d.CatchAllMailboxId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<MailAddress>(address =>

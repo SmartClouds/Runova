@@ -26,6 +26,11 @@
     <Compile Include="..\..\..\..\server-core\src\Runova.ServerCore\Security\Redactor.cs" Link="Security\Redactor.cs" />
   </ItemGroup>
 
+  <!-- The Worker the server uploads to Cloudflare, as it is in its own folder. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\worker\worker.mjs" Link="Cloudflare\worker.mjs" LogicalName="Runova.Mail.worker.mjs" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Runova.Mail.Tests" />
   </ItemGroup>

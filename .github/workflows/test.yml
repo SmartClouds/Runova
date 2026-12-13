@@ -561,11 +561,18 @@ jobs:
         working-directory: apps/mail/server
         run: dotnet format Runova.Mail.slnx --verify-no-changes --no-restore
 
+      # Cloudflare's own runtime, so the server's tests send mail through the real Worker. Version 4
+      # is the one whose options are documented.
+      - name: Install Cloudflare's runtime
+        run: |
+          mkdir -p "$RUNNER_TEMP/worker-runtime"
+          npm install --prefix "$RUNNER_TEMP/worker-runtime" --no-audit --no-fund miniflare@4.20260730.0
+
       # Builds, runs every test and fails under the line floor in scripts/mail-server.mjs.
       - name: Tests and coverage
         run: |
-          node --test scripts/mail-server-coverage.test.mjs
-          node scripts/mail-server.mjs coverage
+          node --test scripts/mail-server-coverage.test.mjs apps/mail/worker/worker.test.mjs
+          MAIL_WORKER_RUNTIME="$RUNNER_TEMP/worker-runtime" node scripts/mail-server.mjs coverage
 
       - name: Remove the job container
         if: ${{ always() && env.CI_CONTAINER != '' }}

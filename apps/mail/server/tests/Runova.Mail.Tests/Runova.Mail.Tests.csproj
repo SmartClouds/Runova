@@ -25,5 +25,7 @@
 
   <ItemGroup>
     <None Include="Snapshots\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\worker\test-vectors\*.json" LinkBase="Vectors" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\worker\worker.mjs;..\..\..\worker\runtime.mjs" LinkBase="Worker" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

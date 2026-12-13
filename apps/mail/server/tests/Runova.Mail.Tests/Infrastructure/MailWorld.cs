@@ -10,9 +10,9 @@ using Runova.Mail.Storage;
 namespace Runova.Mail.Tests.Infrastructure;
 
 /// <summary>A server with a domain and people on it, and a way to send them mail.</summary>
-internal sealed class MailWorld : IAsyncDisposable
+internal sealed class MailWorld(MailFactory? factory = null) : IAsyncDisposable
 {
-    public MailFactory Factory { get; } = new();
+    public MailFactory Factory { get; } = factory ?? new MailFactory();
 
     public MemoryObjectStore Store => (MemoryObjectStore)Factory.Services.GetRequiredService<IObjectStore>();
 

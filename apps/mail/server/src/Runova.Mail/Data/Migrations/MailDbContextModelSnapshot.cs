@@ -15,7 +15,7 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213123952_Mailboxes";
+    public override string LastMigrationId => "20261213161434_Cloudflare";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -158,6 +158,50 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AuditEvents");
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.CloudflareSetup", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Hostname")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Replaced")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Tag")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TunnelId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ZoneId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("CloudflareSetups");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.CloudflareWorkerCopy", b =>
+            {
+                b.Property<string>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("AccountId");
+
+                b.ToTable("CloudflareWorkers");
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.MailAddress", b =>
             {
                 b.Property<Guid>("Id")
@@ -208,6 +252,12 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Before")
+                    .HasColumnType("TEXT");
+
                 b.Property<Guid?>("CatchAllMailboxId")
                     .HasColumnType("TEXT");
 
@@ -217,6 +267,20 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(253)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Receiving")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("ReceivingCheckedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ReceivingProblem")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ZoneId")
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");

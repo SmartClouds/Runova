@@ -1,0 +1,50 @@
+{
+  "about": "What the Worker signs and the server checks. Both test against this file.",
+  "secret": "a secret of the server",
+  "cases": [
+    {
+      "name": "an ordinary message",
+      "time": "1797152400000",
+      "nonce": "0f2b8c1e-8a52-4a6f-9a51-2f1f6b0c7d10",
+      "size": 20,
+      "from": "kim@example.org",
+      "to": "sam@example.com",
+      "headerFrom": "kim%40example.org",
+      "headerTo": "sam%40example.com",
+      "signature": "e9db399d9fba233e5977ec8ad89512d29d87f865a67f71eb5fbe66a141556d79"
+    },
+    {
+      "name": "a bounce, which has no sender",
+      "time": "1797152400001",
+      "nonce": "7f7b4b43-2f11-4a6c-8d0c-9a6c1a0e6b11",
+      "size": 1,
+      "from": "",
+      "to": "sam@example.com",
+      "headerFrom": "",
+      "headerTo": "sam%40example.com",
+      "signature": "bfb48f71c9d7492714361c379e00a85e3dfecae14ed337178ae2af6d940a3cab"
+    },
+    {
+      "name": "an address in another script",
+      "time": "1797152400002",
+      "nonce": "c9b0f9d2-6f0e-4f43-a3a9-0f0f5d1a2b12",
+      "size": 27262976,
+      "from": "سارا@مثال.ایران",
+      "to": "Grüße+tag@example.com",
+      "headerFrom": "%D8%B3%D8%A7%D8%B1%D8%A7%40%D9%85%D8%AB%D8%A7%D9%84.%D8%A7%DB%8C%D8%B1%D8%A7%D9%86",
+      "headerTo": "Gr%C3%BC%C3%9Fe%2Btag%40example.com",
+      "signature": "03446baea5f8e512226f931583b9fa42f8554a9dd2cf0894f0b8b5ba44a79622"
+    },
+    {
+      "name": "signs that mean something in an address bar",
+      "time": "1797152400003",
+      "nonce": "d2c1a0b9-1111-4222-8333-444455556613",
+      "size": 99,
+      "from": "a%40b&c=d#e!'()*~@example.org",
+      "to": "\"odd name\"@example.com",
+      "headerFrom": "a%2540b%26c%3Dd%23e!'()*~%40example.org",
+      "headerTo": "%22odd%20name%22%40example.com",
+      "signature": "f35b8b9109a0516ac02788b99e663d90d4ee500dec8786bab0b312e042fd2ebb"
+    }
+  ]
+}

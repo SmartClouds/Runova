@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using Runova.Mail.Cloudflare;
 
 namespace Runova.Mail.Http;
 
@@ -28,6 +29,14 @@ internal static class Problems
     public static readonly ProblemType CrossSite = new("cross-site", 403, "The request came from another site.");
     public static readonly ProblemType NotFound = new("not-found", 404, "Nothing was found here.");
     public static readonly ProblemType Conflict = new("conflict", 409, "The request conflicts with what is stored.");
+
+    /// <summary>The answer lists what is there in <c>conflicts</c>. The same request with their kinds in <c>replace</c> goes on.</summary>
+    public static readonly ProblemType InUse = new("in-use", 409, "Something is there already.");
+    public static readonly ProblemType AddressRequired = new("address-required", 409, "The mail server has no address yet.");
+    public static readonly ProblemType CloudflareNotConnected = new("cloudflare-not-connected", 409, "Cloudflare is not connected.");
+
+    /// <summary>Not a 502: Cloudflare's own edge would put its error page in place of the answer.</summary>
+    public static readonly ProblemType CloudflareFailed = new("cloudflare-failed", 424, "Cloudflare did not do it.");
     public static readonly ProblemType ResyncRequired = new("resync-required", 410, "Start over and read everything again.");
     public static readonly ProblemType PayloadTooLarge = new("payload-too-large", 413, "The request body is too large.");
     public static readonly ProblemType SignInBlocked = new("sign-in-blocked", 423, "Too many wrong tries.");
@@ -35,10 +44,12 @@ internal static class Problems
     public static readonly ProblemType Internal = new("internal", 500, "Something went wrong on the server.");
     public static readonly ProblemType Unavailable = new("unavailable", 503, "The service is not available right now.");
 
+    public static readonly ProblemType MailboxFull = new("mailbox-full", 507, "The mailbox has no room left.");
+
     // The first type of each status is its general one.
     private static readonly Dictionary<int, ProblemType> _byStatus = new ProblemType[]
     {
-        ValidationFailed, Unauthorized, Forbidden, NotFound, Conflict, ResyncRequired, PayloadTooLarge, SignInBlocked, RateLimited, Internal, Unavailable,
+        ValidationFailed, Unauthorized, Forbidden, NotFound, Conflict, ResyncRequired, PayloadTooLarge, SignInBlocked, RateLimited, Internal, Unavailable, MailboxFull,
     }.ToDictionary(type => type.Status);
 
     public static ProblemType? ForStatus(int status) => _byStatus.GetValueOrDefault(status);
@@ -69,11 +80,18 @@ internal static class Problems
     }
 }
 
-/// <summary>The mail files being away is not a fault in the server, and trying again later helps.</summary>
+/// <summary>The mail files or Cloudflare being away is not a fault in the server, and trying again later helps.</summary>
 internal sealed class UnavailableHandler : Microsoft.AspNetCore.Diagnostics.IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is CloudflareException cloudflare)
+        {
+            await Problems.WriteAsync(
+                httpContext, cloudflare.Fault is CloudflareFault.NotConnected ? Problems.CloudflareNotConnected : Problems.CloudflareFailed, cloudflare.Message);
+            return true;
+        }
+
         if (exception is not Storage.ObjectStoreUnavailableException)
         {
             return false;

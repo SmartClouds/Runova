@@ -47,7 +47,7 @@ public sealed class HostTests(MailFactory factory) : IClassFixture<MailFactory>
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(
-            ["/api/v1/auth/refresh", "/api/v1/auth/sign-in", "/api/v1/auth/tokens", "/api/v1/health", "/api/v1/setup", "/api/{**path}", "/openapi/{documentName}.json"],
+            ["/api/v1/auth/refresh", "/api/v1/auth/sign-in", "/api/v1/auth/tokens", "/api/v1/health", "/api/v1/setup", "/api/{**path}", "/ingest", "/ingest/check", "/openapi/{documentName}.json"],
             open);
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Api;
@@ -68,6 +69,8 @@ internal interface IRefused
 /// <summary>What a change gives back, or the problem that kept it from happening.</summary>
 internal sealed record Outcome<T>(T? Value, Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult? Problem) : IRefused
 {
+    [MemberNotNullWhen(true, nameof(Problem))]
+    [MemberNotNullWhen(false, nameof(Value))]
     public bool IsRefused => Problem is not null;
 
     public static implicit operator Outcome<T>(T value) => new(value, null);

@@ -4,6 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -35,22 +38,55 @@ public sealed class MailFactory : WebApplicationFactory<Program>
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero));
 
+    /// <summary>What answers for Cloudflare. No test ever reaches the real one.</summary>
+    internal FakeCloudflare Cloudflare => field ??= new FakeCloudflare(Time);
+
+    /// <summary>What answers on the server's public address, when it is not the server itself.</summary>
+    internal HttpMessageHandler? PublicSide { get; set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Mail:DataDirectory", DataDirectory);
+        // Any free one. Only a server on a real port listens at all.
+        builder.UseSetting("Mail:Port", "0");
         builder.UseSetting("Mail:SetupCode", SetupCode);
+        // Not there, so no test starts a real one that happens to be installed.
+        builder.UseSetting("Mail:Cloudflared", Path.Combine(DataDirectory, "no-cloudflared"));
         // A line per request buries the one that matters.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.DataProtection", "Error");
+        builder.UseSetting("Logging:LogLevel:Runova.Mail.Cloudflare", "Error");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestCaller>();
             services.AddSingleton<IObjectStore>(new MemoryObjectStore(Time));
+            services.AddHttpClient(Mail.Cloudflare.CloudflareAccess.HttpName).ConfigurePrimaryHttpMessageHandler(() => Cloudflare);
+            // The server's public address leads back to the server, as it does through a tunnel that works.
+            services.AddHttpClient(Mail.Cloudflare.MailDoctor.HttpName).ConfigurePrimaryHttpMessageHandler(() => PublicSide ?? Server.CreateHandler());
             // The real count is the point in production and only CPU here. A hash names its own count.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1_000);
         });
+    }
+
+    /// <summary>On a real port of this machine, for what the in-memory server leaves out, such as limits.</summary>
+    public static MailFactory OnRealPort()
+    {
+        var factory = new MailFactory();
+        factory.UseKestrel(0);
+        factory.StartServer();
+        return factory;
+    }
+
+    /// <summary>Where a server made by <see cref="OnRealPort"/> listens.</summary>
+    public Uri RealAddress
+    {
+        get
+        {
+            var addresses = Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses;
+            return new Uri($"http://127.0.0.1:{new Uri(addresses.First().Replace("[::]", "localhost", StringComparison.Ordinal)).Port}");
+        }
     }
 
     /// <summary>A client at the server's public address that sends what a browser there would.</summary>
