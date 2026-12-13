@@ -1,4 +1,5 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
+import type { BoardLiveState } from '../../shared/boards/bridge';
 import type { ServerNotification } from '../../shared/dependencyAlerts';
 import type { CloudMonitorLive } from '../health/cloud';
 import type { AlertHub } from './service';
@@ -31,13 +32,20 @@ export function websiteAlertHub(input: {
   let stopped = false;
   let retry: NodeJS.Timeout | null = null;
   const reconnected: (() => void)[] = [];
+  const watching: ((state: BoardLiveState) => void)[] = [];
+  const say = (state: BoardLiveState): void => {
+    for (const handler of watching) handler(state);
+  };
 
   /** The first try tells nobody; a later one that works counts as coming back, so the app catches up. */
   async function connect(first: boolean): Promise<void> {
+    say('connecting');
     try {
       await connection.start();
+      say('live');
       if (!first) for (const handler of reconnected) handler();
     } catch (error) {
+      say('away');
       input.log?.(`[dependency-alerts] the hub did not connect: ${String(error)}`);
       if (!stopped)
         retry = setTimeout(() => void connect(false).catch(() => undefined), RETRY_START_MS);
@@ -45,7 +53,10 @@ export function websiteAlertHub(input: {
     }
   }
 
+  connection.onreconnecting(() => say('connecting'));
+  connection.onclose(() => say('away'));
   connection.onreconnected(() => {
+    say('live');
     for (const handler of reconnected) handler();
   });
 
@@ -67,6 +78,10 @@ export function websiteAlertHub(input: {
     onCloudMonitorUpdated: (handler) =>
       connection.on('CloudMonitorUpdated', (monitor: CloudMonitorLive) => handler(monitor)),
     onCloudMonitorsChanged: (handler) => connection.on('CloudMonitorsChanged', () => handler()),
+    onBoardChanged: (handler) => connection.on('BoardChanged', handler),
+    onState: (handler) => {
+      watching.push(handler);
+    },
     onReconnected: (handler) => {
       reconnected.push(handler);
     },

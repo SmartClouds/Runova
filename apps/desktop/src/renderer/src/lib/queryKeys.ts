@@ -3,6 +3,7 @@ import type { NewsListQuery } from '@shared/newsTypes';
 export const queryKeys = {
   /** The Runova account on this computer (E48). */
   accountStatus: ['account', 'status'] as const,
+  boards: ['account', 'boards'] as const,
   accountProfile: ['account', 'profile'] as const,
   accountSessions: ['account', 'sessions'] as const,
   accountQrSignIn: (id: number) => ['account', 'qr-sign-in', id] as const,

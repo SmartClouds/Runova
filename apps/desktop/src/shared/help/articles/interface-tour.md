@@ -18,7 +18,7 @@ The main menu lists every page of the app. It comes in two layouts that show exa
 
 ### Sidebar (the default)
 
-The sidebar runs down the left edge. At the top are **Dashboard**, **Workspace** and **Projects**. Below them are four headed groups: **Build**, **Agents**, **Ship** and **Connect**. **Settings** and the version card are pinned to the bottom. The current page is highlighted.
+The sidebar runs down the left edge. At the top are **Dashboard**, **Workspace**, **Projects** and **Boards**. Below them are four headed groups: **Build**, **Agents**, **Ship** and **Connect**. **Settings** and the version card are pinned to the bottom. The current page is highlighted.
 
 Two small signals appear on menu entries:
 
@@ -29,7 +29,7 @@ The button at the left of the header folds the sidebar. Each click moves to the 
 
 ### Top menu bar
 
-The top menu bar runs under the title bar. **Dashboard**, **Workspace** and **Projects** are tabs. Each group, **Build**, **Agents**, **Ship** and **Connect**, becomes a dropdown that lists its pages. **Settings** is at the right end, next to the version chip. A group's trigger shows a small red dot when it contains unread pipeline results, and the group of the current page is highlighted. On a narrow window the tabs scroll sideways instead of wrapping.
+The top menu bar runs under the title bar. **Dashboard**, **Workspace**, **Projects** and **Boards** are tabs. Each group, **Build**, **Agents**, **Ship** and **Connect**, becomes a dropdown that lists its pages. **Settings** is at the right end, next to the version chip. A group's trigger shows a small red dot when it contains unread pipeline results, and the group of the current page is highlighted. On a narrow window the tabs scroll sideways instead of wrapping.
 
 With the top bar there is no sidebar to fold, so the fold button is not shown.
 

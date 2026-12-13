@@ -1,10 +1,11 @@
 import type { AccountSession, AccountStatus } from '@shared/accountTypes';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EncryptionPanel } from '@/components/account/EncryptionPanel';
 import { QrSignInCard } from '@/components/account/QrSignInCard';
+import { SignInButton } from '@/components/account/SignInButton';
 import { SyncPanel, SyncStatusLine } from '@/components/account/SyncPanel';
 import { TeamsPanel } from '@/components/account/TeamsPanel';
 import {
@@ -15,7 +16,6 @@ import {
   Lock,
   Monitor,
   RefreshCw,
-  SignIn,
   TriangleAlert,
   UserRound,
   Users,
@@ -94,24 +94,6 @@ export default function AccountPage(): React.JSX.Element {
       {tab === 'activity' && <ActivityTab />}
       {tab === 'teams' && <TeamsPanel />}
     </div>
-  );
-}
-
-function SignInButton({ label = 'Sign in' }: { label?: string }) {
-  const client = useQueryClient();
-  const signIn = useMutation({
-    mutationFn: () => window.runova.account.signIn(),
-    onSuccess: () => {
-      void client.invalidateQueries();
-      toast.success('Signed in. This computer is syncing now.');
-    },
-    onError: (error) => toast.error(errorText(error)),
-  });
-  return (
-    <Button shape="pill" onClick={() => signIn.mutate()} disabled={signIn.isPending}>
-      <SignIn />
-      {signIn.isPending ? 'Waiting for the browser…' : label}
-    </Button>
   );
 }
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+import { aCard, aContent, aList } from '@boards-shared/testing';
+import { titlesIn } from '@boards-shared/ui/AddCard';
+import { numberIn } from '@boards-shared/ui/CardFields';
+import { dropped, withEdge } from '@boards-shared/ui/drag';
+import { step } from '@boards-shared/ui/moves';
 import { describe, expect, it } from 'vitest';
-import { aCard, aContent, aList } from '../../../../desktop/src/shared/boards/testing';
-import { titlesIn } from '../../src/components/account/boards/AddCard';
-import { numberIn } from '../../src/components/account/boards/CardFields';
-import { dropped, withEdge } from '../../src/components/account/boards/drag';
-import { step } from '../../src/components/account/boards/moves';
-import { cardMarkdown } from '../../src/lib/account/boards/markdown';
+import { cardMarkdown } from '../../src/components/account/boards/kit/markdown';
 
 const CONTENT = aContent({
   lists: [aList(1, { name: 'To do' }), aList(2, { name: 'Doing' }), aList(3, { name: 'Done' })],

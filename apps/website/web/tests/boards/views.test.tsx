@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+import { aBoard, aCard, aContent, aList } from '@boards-shared/testing';
+import BoardPage from '@boards-shared/ui/BoardPage';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aBoard, aCard, aContent, aList } from '../../../../desktop/src/shared/boards/testing';
-import BoardPage from '../../src/components/account/boards/BoardPage';
 import { fakeFetch, json } from '../helpers/fakeAdminFetch';
 
 /** One board in its other views (E142): table, calendar, timeline and dashboard. */

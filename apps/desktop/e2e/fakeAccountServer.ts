@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createMemorySyncServer } from '../src/main/sync/testing/memoryServer';
+import { createFakeBoards } from './fakeBoards';
 
 /**
  * The website API's account and sync routes for the desktop e2e tests (E48), on loopback. One
@@ -119,6 +120,8 @@ export async function startFakeAccountServer() {
         });
         return;
       }
+
+      if (await boards.handle(request, response, sessionFor(request) !== null)) return;
 
       if (method === 'GET' && path === '/account/authorize') {
         const code = base64url(randomBytes(16));
@@ -463,6 +466,8 @@ export async function startFakeAccountServer() {
     })();
   });
 
+  const boards = createFakeBoards(server, ACCOUNT);
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   return {
@@ -529,7 +534,12 @@ export async function startFakeAccountServer() {
         },
       ];
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    boards,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        boards.close();
+      }),
   };
 }
 

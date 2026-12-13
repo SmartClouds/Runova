@@ -1,0 +1,318 @@
+/**
+ * Boards (E143): what their shared files (src/shared/boards/ui) ask of the app's styles. The
+ * website has the same names in its global.css, so a class added here is needed there too.
+ */
+
+@source "../../../../shared/boards/ui";
+
+@theme static {
+  --radius-box: calc(var(--radius) + 2px);
+  --radius-inner: calc(var(--radius) - 1px);
+  --font-text: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Inter Variable", system-ui, sans-serif;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* The app's checkbox (ui/checkbox.tsx) as a native one. */
+.board-check {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  appearance: none;
+  cursor: pointer;
+  border: 1.5px solid hsl(var(--foreground) / 0.3);
+  border-radius: 5px;
+  background-color: hsl(var(--foreground) / 0.05);
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.board-check:hover {
+  border-color: hsl(var(--foreground) / 0.5);
+}
+
+.board-check:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.board-check:checked {
+  border-color: hsl(var(--primary));
+  background-color: hsl(var(--primary));
+}
+
+.board-check:checked::before {
+  position: absolute;
+  inset: 1px;
+  background-color: hsl(var(--primary-foreground));
+  content: "";
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 7.3 5.8 9.9 10.8 4.4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.board-check:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Where Chromium lets a select's open list be drawn, it looks like the app's menus. */
+@supports (appearance: base-select) {
+  .board-select,
+  .board-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .board-select {
+    align-items: center;
+    cursor: pointer;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .board-select:disabled {
+    cursor: not-allowed;
+  }
+
+  .board-select:open {
+    border-color: hsl(var(--primary) / 0.45);
+  }
+
+  .board-select::picker-icon {
+    display: none;
+  }
+
+  .board-select::picker(select) {
+    /* Under the field like the app's, above it only without room below. */
+    position-try-order: normal;
+    min-width: anchor-size(width);
+    max-height: min(17rem, 40dvh);
+    margin-block: 0.375rem;
+    padding: 0.25rem;
+    overflow-y: auto;
+    border: 1px solid hsl(var(--foreground) / 0.1);
+    border-radius: var(--radius-box);
+    background-color: hsl(var(--popover) / 0.92);
+    backdrop-filter: blur(28px) saturate(160%);
+    box-shadow:
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.07),
+      0 2px 6px hsl(0 0% 0% / 0.2),
+      0 24px 64px -16px hsl(0 0% 0% / 0.6);
+    color: hsl(var(--popover-foreground));
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    opacity: 0;
+    transform: translateY(-0.25rem) scale(0.95);
+    transform-origin: top;
+    transition:
+      opacity 200ms var(--ease-exit),
+      transform 200ms var(--ease-exit),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  .board-select:open::picker(select) {
+    opacity: 1;
+    transform: none;
+    transition-timing-function: var(--ease-enter);
+  }
+
+  @starting-style {
+    .board-select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-0.25rem) scale(0.95);
+    }
+  }
+
+  .board-select option {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 0;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--radius-inner);
+    background-color: transparent;
+    color: hsl(var(--popover-foreground));
+    font-weight: 400;
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-enter);
+  }
+
+  .board-select option:hover,
+  .board-select option:focus-visible {
+    background-color: hsl(var(--foreground) / 0.07);
+  }
+
+  /* Inside the row, so the scrolling panel does not clip it. */
+  .board-select option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .board-select option:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The browser hides the check on every row but the chosen one, keeping the text in line. */
+  .board-select option::checkmark {
+    content: "";
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    background-color: hsl(var(--primary));
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  /* The site's reduced motion rule matches elements, not this pseudo-element. */
+  @media (prefers-reduced-motion: reduce) {
+    .board-select::picker(select) {
+      transition: none;
+    }
+  }
+}
+
+/* A board's dialogs arrive with a short fade and a small move. */
+@keyframes board-overlay-in {
+  from {
+    opacity: 0;
+    translate: var(--from-x, 0) var(--from-y, 0.5rem);
+  }
+}
+
+.app-dialog[data-state="open"] {
+  animation: board-overlay-in 200ms var(--ease-enter);
+}
+
+.app-dialog[data-side="right"] {
+  --from-x: 1.5rem;
+  --from-y: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog[data-state="open"] {
+    animation: none;
+  }
+}
+
+/* A board (E141) scrolls sideways, its lists up and down, with thin bars that stay out of the way. */
+.board-scroll::-webkit-scrollbar-thumb {
+  background-color: hsl(0 0% 100% / 0.22);
+}
+
+.board-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(0 0% 100% / 0.4);
+}
+
+/* A thousand cards: one that is off the screen is not laid out or drawn until it comes near. */
+.board-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5rem;
+}
+
+.board-row {
+  grid-auto-rows: 2.5rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.5rem;
+}
+
+/* What people write on cards and in comments, as Markdown. */
+.card-text {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.card-text > * + * {
+  margin-top: 0.625rem;
+}
+
+.card-text :is(h1, h2, h3, h4) {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.card-text h1 {
+  font-size: 1.2rem;
+}
+
+.card-text h2 {
+  font-size: 1.1rem;
+}
+
+.card-text a {
+  color: hsl(var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.card-text a:hover {
+  color: hsl(var(--foreground));
+}
+
+.card-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.card-text ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+
+.card-text li:has(> input) {
+  margin-left: -1.25rem;
+  list-style: none;
+}
+
+.card-text li > input {
+  margin-right: 0.4rem;
+  vertical-align: -0.1em;
+}
+
+.card-text :not(pre) > code {
+  border-radius: calc(var(--radius) - 5px);
+  background-color: hsl(var(--foreground) / 0.08);
+  padding: 0.1em 0.35em;
+  font-size: 0.85em;
+}
+
+.card-text pre {
+  overflow-x: auto;
+  border-radius: var(--radius-inner);
+  background-color: hsl(var(--foreground) / 0.06);
+  padding: 0.75rem 0.875rem;
+  font-size: 0.8rem;
+}
+
+.card-text blockquote {
+  border-left: 3px solid hsl(var(--foreground) / 0.18);
+  padding-left: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.card-text table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.card-text :is(th, td) {
+  border: 1px solid hsl(var(--foreground) / 0.12);
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+}
+
+.card-text img {
+  max-width: 100%;
+  border-radius: var(--radius-inner);
+}
+
+.card-text hr {
+  border-color: hsl(var(--foreground) / 0.12);
+}

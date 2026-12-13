@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+import { aBoard, aCard } from '@boards-shared/testing';
+import BoardsHome from '@boards-shared/ui/BoardsHome';
+import MyWork from '@boards-shared/ui/MyWork';
+import SearchCards from '@boards-shared/ui/SearchCards';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { aBoard, aCard } from '../../../../desktop/src/shared/boards/testing';
-import BoardsHome from '../../src/components/account/boards/BoardsHome';
-import MyWork from '../../src/components/account/boards/MyWork';
-import SearchCards from '../../src/components/account/boards/SearchCards';
 import { fakeFetch, json, problem } from '../helpers/fakeAdminFetch';
 
 /** Cards across boards (E142): what is mine, what a search finds, and boards from a file. */

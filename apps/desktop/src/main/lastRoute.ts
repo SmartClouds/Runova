@@ -23,6 +23,7 @@ const SHELL_PAGES = new Set([
   'prompt-builder',
   'prompt-history',
   'projects',
+  'boards',
   'workspace',
   'api-client',
   'pipelines',

@@ -61,6 +61,20 @@ describe('HELP_ARTICLES', () => {
   });
 });
 
+describe('the Boards article (E143)', () => {
+  it('opens the page, says it is the same on the website, and is found by what people call it', () => {
+    const article = getHelpArticle('boards');
+    expect(article?.route).toBe('/boards');
+    expect(article?.sections.map((section) => section.heading)).toEqual(
+      expect.arrayContaining(['Who can see a board', 'Cards', 'Views', 'Rules', 'Keyboard']),
+    );
+    const search = createHelpSearch(HELP_ARTICLES);
+    for (const words of ['kanban', 'trello import', 'assign a task to a teammate']) {
+      expect(search(words)[0]?.slug, words).toBe('boards');
+    }
+  });
+});
+
 describe('the Orchestrator article (E152)', () => {
   it('opens the page and covers teams, runs, questions, landing and history', () => {
     const article = getHelpArticle('orchestrator');

@@ -1,5 +1,7 @@
 // @ts-check
+
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import mdx from '@astrojs/mdx';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
@@ -9,6 +11,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { contentSecurityPolicy, isDevServer } from './src/lib/security';
 
+const boardPackages = [
+  '@atlaskit/pragmatic-drag-and-drop',
+  '@atlaskit/pragmatic-drag-and-drop-auto-scroll',
+  '@atlaskit/pragmatic-drag-and-drop-hitbox',
+];
 const env = process.env;
 const apiUrl = env.WEBSITE_API_URL || 'http://localhost:5180';
 // run-website.bat sets these to the .NET dev certificate, so `astro dev` serves https. The API's
@@ -56,6 +63,21 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // The boards are drawn by files of the desktop app (E143), which lie outside this folder and
+    // would otherwise find the app's own React there, or none at all in the web image. The aliases
+    // are said here and not left to tsconfig.json: a file out there goes by the tsconfig next to it,
+    // and the app's names its own kit.
+    resolve: {
+      dedupe: ['react', 'react-dom', ...boardPackages],
+      alias: {
+        '@boards-kit': fileURLToPath(
+          new URL('./src/components/account/boards/kit/index.tsx', import.meta.url),
+        ),
+        '@boards-shared': fileURLToPath(
+          new URL('../../desktop/src/shared/boards', import.meta.url),
+        ),
+      },
+    },
     define: {
       'import.meta.env.SENTRY_ENVIRONMENT': JSON.stringify(env.SENTRY_ENVIRONMENT || ''),
       'import.meta.env.SENTRY_RELEASE': JSON.stringify(env.SENTRY_RELEASE || ''),

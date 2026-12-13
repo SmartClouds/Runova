@@ -67,6 +67,7 @@ export default defineConfig({
     alias: {
       '@': path('./src/renderer/src'),
       '@shared': path('./src/shared'),
+      '@boards-kit': path('./src/renderer/src/components/boards/kit/index.ts'),
     },
   },
   test: {
@@ -135,6 +136,8 @@ export default defineConfig({
         'src/renderer/src/components/ui/**',
         'src/renderer/src/components/icons.tsx',
         'src/shared/apiTypes.ts',
+        // Drawn by the website too, whose tests cover them (apps/website/web/tests/boards).
+        'src/shared/boards/ui/**',
         // Entry points, window wiring and workers: the end-to-end suite covers these instead.
         'src/main/index.ts',
         'src/main/vault/index.ts',

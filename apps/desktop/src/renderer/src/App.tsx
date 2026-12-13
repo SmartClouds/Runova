@@ -79,6 +79,8 @@ const ApiClientPage = lazy(() => import('./pages/ApiClientPage'));
 const DeployPage = lazy(() => import('./pages/DeployPage'));
 /** Health checks (E22) load on first visit, like Deploy. */
 const HealthPage = lazy(() => import('./pages/HealthPage'));
+/** Boards bring their five views and the drag library; only people who open them pay for those. */
+const BoardsPage = lazy(() => import('./pages/BoardsPage'));
 /** Teams of agents (E150), loaded on first visit. */
 const OrchestratorPage = lazy(() => import('./pages/OrchestratorPage'));
 const StudioPage = lazy(() => import('./pages/StudioPage'));
@@ -316,6 +318,18 @@ export default function App(): React.JSX.Element {
                       }
                     >
                       <ApiClientPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="boards/*"
+                  element={
+                    <Suspense
+                      fallback={
+                        <div className="p-6 text-sm text-muted-foreground">Loading Boards…</div>
+                      }
+                    >
+                      <BoardsPage />
                     </Suspense>
                   }
                 />

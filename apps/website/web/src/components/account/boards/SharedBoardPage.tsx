@@ -1,29 +1,25 @@
+import { BoardStore } from '@boards-shared/boardStore';
+import { fieldText } from '@boards-shared/fields';
+import type { BoardContent, BoardProblem, SharedCardDetail } from '@boards-shared/model';
+import { inOrder } from '@boards-shared/order';
+import { labelColor } from '@boards-shared/palette';
+import { useAddress } from '@boards-shared/ui/address';
+import { BoardBody, useShown } from '@boards-shared/ui/BoardBody';
+import { type BoardTools, BoardToolsProvider } from '@boards-shared/ui/context';
+import { FilterBar } from '@boards-shared/ui/FilterBar';
+import { DueChip, LabelChip, Meter, surface, useNow } from '@boards-shared/ui/parts';
+import { ViewSwitch } from '@boards-shared/ui/ViewSwitch';
 import { Check, ExternalLink, Eye, Link2Off, SquareKanban } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { apiRequest } from '@/lib/account/api';
-import {
-  type BoardContent,
-  type BoardProblem,
-  BoardStore,
-  fieldText,
-  inOrder,
-  labelColor,
-  type SharedCardDetail,
-} from '@/lib/account/boards';
 import { SHARED_BOARD_ID, sharedPath, sharedTransport } from '@/lib/account/boards/shared';
 import { cn } from '@/lib/utils';
 import { AppCheckbox } from '../fields';
 import { Card, EmptyState, LoadFailure, Shimmer } from '../ui';
-import { useAddress } from './address';
-import { BoardBody, useShown } from './BoardBody';
-import { CardMarkdown } from './CardText';
-import { type BoardTools, BoardToolsProvider } from './context';
-import { FilterBar } from './FilterBar';
-import { DueChip, LabelChip, Meter, surface, useNow } from './parts';
-import { ViewSwitch } from './ViewSwitch';
+import { CardMarkdown } from './kit';
 
 /** Nobody is told about changes here, so the board is read again now and then while it is looked at. */
 const POLL_MS = 60_000;

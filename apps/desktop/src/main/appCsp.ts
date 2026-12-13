@@ -5,6 +5,7 @@
  *
  * - Blueprint attachments are served from the app's own scheme, so it is named in img-src and
  *   media-src; media-src would otherwise fall back to default-src and refuse an attached video.
+ * - The pictures on boards come from `board-file:` (E143), which main fills with the account.
  * - Remote Desktop runs Devolutions' IronRDP as WebAssembly: compiling it needs
  *   'wasm-unsafe-eval', the module ships inline so it is fetched from a data: URL, and the session
  *   reaches its server through the loopback-only proxy in main/rdp/proxy.ts.
@@ -19,6 +20,7 @@
 export interface AppCspOptions {
   isDev: boolean;
   blueprintScheme: string;
+  boardScheme: string;
   studioSceneScheme: string;
   studioMediaScheme: string;
 }
@@ -26,16 +28,18 @@ export interface AppCspOptions {
 export function appCsp({
   isDev,
   blueprintScheme,
+  boardScheme,
   studioSceneScheme,
   studioMediaScheme,
 }: AppCspOptions): string {
   const scenes = `${studioSceneScheme}:`;
   const media = `${studioMediaScheme}:`;
   const files = `${blueprintScheme}: ${media}`;
+  const pictures = `${files} ${boardScheme}:`;
   const rdp = { script: "'wasm-unsafe-eval'", connect: 'data: ws://127.0.0.1:*' };
   return isDev
-    ? `default-src 'self' http://localhost:5173 ws://localhost:5173; script-src 'self' 'unsafe-inline' ${rdp.script} http://localhost:5173; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${files}; media-src 'self' blob: ${files}; font-src 'self' data:; connect-src 'self' ${rdp.connect} ${media} http://localhost:5173 ws://localhost:5173; worker-src 'self' blob:; frame-src 'self' http://localhost:5173 ${scenes};`
-    : `default-src 'self'; script-src 'self' ${rdp.script}; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${files}; media-src 'self' blob: ${files}; font-src 'self' data:; connect-src 'self' ${rdp.connect} ${media}; worker-src 'self' blob:; frame-src 'self' ${scenes};`;
+    ? `default-src 'self' http://localhost:5173 ws://localhost:5173; script-src 'self' 'unsafe-inline' ${rdp.script} http://localhost:5173; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${pictures}; media-src 'self' blob: ${files}; font-src 'self' data:; connect-src 'self' ${rdp.connect} ${media} http://localhost:5173 ws://localhost:5173; worker-src 'self' blob:; frame-src 'self' http://localhost:5173 ${scenes};`
+    : `default-src 'self'; script-src 'self' ${rdp.script}; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${pictures}; media-src 'self' blob: ${files}; font-src 'self' data:; connect-src 'self' ${rdp.connect} ${media}; worker-src 'self' blob:; frame-src 'self' ${scenes};`;
 }
 
 /**

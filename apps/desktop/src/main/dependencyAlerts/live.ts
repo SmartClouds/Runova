@@ -4,6 +4,7 @@ import { app } from 'electron';
 import type { ServerNotification } from '../../shared/dependencyAlerts';
 import { IPC } from '../../shared/ipcChannels';
 import type { AccountRuntime } from '../account/runtime';
+import { boardLive } from '../boards/live';
 import { appNotificationInbox } from '../deploy/watcher';
 import { getCloudMonitors } from '../health/cloudLive';
 import { readHealthTargets } from '../health/store';
@@ -81,8 +82,9 @@ export function liveDependencyAlerts(runtime: AccountRuntime): DependencyAlerts 
         accessToken: () => runtime.accessToken(),
         log,
       }),
-    // The online monitors listen on the same connection (E56).
+    // The online monitors (E56) and the boards (E143) listen on the same connection.
     attach: (hub) => {
+      boardLive.attach(hub);
       const cloud = getCloudMonitors();
       const failed = (error: unknown) => log(`[cloud-monitors] ${String(error)}`);
       hub.onCloudMonitorUpdated?.((monitor) => void cloud.live(monitor).catch(failed));

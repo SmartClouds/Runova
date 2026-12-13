@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { matchPath } from 'react-router-dom';
 import { toast } from 'sonner';
+import { SquareKanban } from '@/components/boards/kit/icons';
 import { openIncidentCount } from '@/components/health/healthView';
 import type { IconProps } from '@/components/icons';
 import {
@@ -71,6 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/workspace', label: 'Workspace', icon: Workspace },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/boards', label: 'Boards', icon: SquareKanban },
   // Prompt History has no nav entry of its own; it stays under Prompt Builder.
   {
     to: '/prompt-builder',

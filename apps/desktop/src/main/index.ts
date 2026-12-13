@@ -5,6 +5,7 @@ import './appData';
 import { join } from 'node:path';
 import { BLUEPRINT_FILE_SCHEME } from '@runova/core';
 import { app, BrowserWindow, desktopCapturer, protocol, session, shell } from 'electron';
+import { BOARD_FILE_SCHEME } from '../shared/boards/bridge';
 import { BROWSER_PARTITION } from '../shared/browserGuest';
 import { getAccountRuntime, startAccount, stopAccount } from './account/live';
 import { stopAllRdpTasks } from './agents/rdpTaskRunner';
@@ -39,6 +40,7 @@ import { registerAppHandlers } from './ipc/app';
 import { registerAppNotificationHandlers } from './ipc/appNotifications';
 import { registerBackupHandlers } from './ipc/backup';
 import { registerBlueprintHandlers } from './ipc/blueprints';
+import { registerBoardFileProtocol, registerBoardHandlers } from './ipc/boards';
 import { registerBrowserHandlers } from './ipc/browser';
 import { registerCiAutoFixHandlers } from './ipc/ciAutoFix';
 import { registerCliDetectionHandlers } from './ipc/cliDetection';
@@ -199,6 +201,7 @@ protocol.registerSchemesAsPrivileged([
     scheme: BLUEPRINT_FILE_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
   },
+  { scheme: BOARD_FILE_SCHEME, privileges: { standard: true, secure: true } },
   STUDIO_SCHEME_PRIVILEGES,
   STUDIO_MEDIA_PRIVILEGES,
 ]);
@@ -417,6 +420,7 @@ function registerAllIpcHandlers(): void {
   registerWorktreeHandlers();
   registerPackageManagerHandlers();
   registerDependencyAlertHandlers();
+  registerBoardHandlers();
   registerRemoteHandlers();
   registerAnywhereHandlers();
   registerFileSendHandlers();
@@ -532,6 +536,7 @@ app.whenReady().then(async () => {
   const csp = appCsp({
     isDev,
     blueprintScheme: BLUEPRINT_FILE_SCHEME,
+    boardScheme: BOARD_FILE_SCHEME,
     studioSceneScheme: STUDIO_SCHEME_PRIVILEGES.scheme,
     studioMediaScheme: STUDIO_MEDIA_PRIVILEGES.scheme,
   });
@@ -576,6 +581,7 @@ app.whenReady().then(async () => {
   setSplashStatus('Starting services...');
   configureSpellChecker();
   registerBlueprintFileProtocol();
+  registerBoardFileProtocol();
   handleStudioScenes(protocol);
   handleStudioMedia(protocol);
   registerAllIpcHandlers();

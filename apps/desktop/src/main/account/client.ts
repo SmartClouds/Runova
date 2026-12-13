@@ -127,19 +127,23 @@ export function createAccountClient(deps: AccountClientDeps) {
   let refreshing: Promise<string> | null = null;
   let needsSignIn = false;
 
-  async function send(path: string, init: RequestInit & { token?: string }): Promise<Response> {
+  async function send(
+    path: string,
+    init: RequestInit & { token?: string; bytes?: number },
+  ): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set('accept', 'application/json');
+    if (!headers.has('accept')) headers.set('accept', 'application/json');
     headers.set('user-agent', deps.userAgent);
     // The API's PATCH routes take only merge patches and answer 415 to plain JSON.
-    if (init.body !== undefined) {
+    // A form names its own type, boundary included.
+    if (init.body !== undefined && !(init.body instanceof FormData)) {
       headers.set(
         'content-type',
         init.method === 'PATCH' ? 'application/merge-patch+json' : 'application/json',
       );
     }
     if (init.token) headers.set('authorization', `Bearer ${init.token}`);
-    const bytes = typeof init.body === 'string' ? Buffer.byteLength(init.body) : 0;
+    const bytes = init.bytes ?? (typeof init.body === 'string' ? Buffer.byteLength(init.body) : 0);
     const attempt = () =>
       deps.fetch(`${deps.baseUrl}${path}`, {
         ...init,
@@ -211,23 +215,31 @@ export function createAccountClient(deps: AccountClientDeps) {
     return refresh();
   }
 
+  /**
+   * Any account route, answered as it came: a problem is a Response too. `bytes` is how much
+   * travels, up or down, when the body does not say it, so a file gets the time it needs.
+   */
+  async function fetchRoute(
+    path: string,
+    init: RequestInit & { bytes?: number } = {},
+  ): Promise<Response> {
+    const response = await send(path, { ...init, token: await accessToken() });
+    if (response.status !== 401) return response;
+    access = null;
+    return send(path, { ...init, token: await refresh() });
+  }
+
   async function request<T>(
     method: string,
     path: string,
     body?: unknown,
     options: { headers?: Record<string, string> } = {},
   ): Promise<T> {
-    const init = (token: string): RequestInit & { token: string } => ({
+    const response = await fetchRoute(path, {
       method,
-      token,
       ...(options.headers ? { headers: options.headers } : {}),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    let response = await send(path, init(await accessToken()));
-    if (response.status === 401) {
-      access = null;
-      response = await send(path, init(await refresh()));
-    }
     if (!response.ok) throw new AccountApiError(await problemFrom(response));
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
@@ -330,6 +342,9 @@ export function createAccountClient(deps: AccountClientDeps) {
 
     /** Any other account route, for the sync and teams clients built on this one. */
     request,
+
+    /** The same, with the answer as it came: files, pictures and versions, for the boards (E143). */
+    fetchRoute,
 
     /** A live access token, refreshed when it is about to run out, for the notifications hub. */
     accessToken,

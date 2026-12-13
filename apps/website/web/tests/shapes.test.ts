@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
  */
 
 const src = fileURLToPath(new URL('../src', import.meta.url));
+/** The boards, which the desktop app draws with the same files (E143). */
+const boards = fileURLToPath(new URL('../../../desktop/src/shared/boards/ui', import.meta.url));
 const CODE = /\.(astro|tsx?|css)$/;
 
 function files(dir: string): string[] {
@@ -41,7 +43,7 @@ const isFavicon = (line: string) => line.includes('/favicon-');
 describe('shapes', () => {
   it('buttons and boxes use only the three site radii', () => {
     const found: string[] = [];
-    for (const file of files(src)) {
+    for (const file of [...files(src), ...files(boards)]) {
       readFileSync(file, 'utf8')
         .split(/\r?\n/)
         .forEach((line, index) => {

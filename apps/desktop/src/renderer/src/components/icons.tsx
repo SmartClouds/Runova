@@ -5,16 +5,23 @@ import {
 } from '@fortawesome/fontawesome-svg-core';
 import {
   faAlignLeft,
+  faAnglesDown,
   faAnglesLeft,
   faAnglesRight,
+  faAnglesUp,
   faArrowDown,
+  faArrowDownAZ,
   faArrowLeft,
   faArrowRight,
+  faArrowRightArrowLeft,
+  faArrowsLeftRight,
+  faArrowsLeftRightToLine,
   faArrowsRotate,
   faArrowUp,
   faArrowUpRightFromSquare,
   faAt,
   faBan,
+  faBarsStaggered,
   faBell,
   faBold,
   faBolt,
@@ -27,6 +34,7 @@ import {
   faBug,
   faBuildingColumns,
   faBurst,
+  faCalendarDay,
   faCalendarDays,
   faCalendarXmark,
   faCamera,
@@ -71,10 +79,12 @@ import {
   faDice,
   faDisplay,
   faDownload,
+  faEllipsis,
   faEllipsisVertical,
   faExpand,
   faEye,
   faEyeSlash,
+  faFaceSmile,
   faFile,
   faFileCirclePlus,
   faFileCode,
@@ -112,8 +122,10 @@ import {
   faLayerGroup,
   faLink,
   faLinkSlash,
+  faListCheck,
   faListOl,
   faListUl,
+  faLocationDot,
   faLock,
   faLockOpen,
   faMagnifyingGlass,
@@ -142,6 +154,8 @@ import {
   faPowerOff,
   faQrcode,
   faQuoteLeft,
+  faRepeat,
+  faRightFromBracket,
   faRightToBracket,
   faRobot,
   faRocket,
@@ -162,21 +176,25 @@ import {
   faSpinner,
   faSquareCheck,
   faSquareMinus,
+  faSquarePollVertical,
   faStar,
   faStop,
   faStore,
   faStrikethrough,
   faSun,
   faTable,
+  faTableCellsLarge,
   faTableColumns,
   faTabletScreenButton,
   faTag,
   faTerminal,
+  faThumbsUp,
   faThumbtack,
   faTowerBroadcast,
   faTrashCan,
   faTriangleExclamation,
   faUpload,
+  faUserMinus,
   faUserPlus,
   faUsers,
   faVault,
@@ -568,3 +586,23 @@ export const Shapes = makeIcon(faShapes);
 export const AtSign = makeIcon(faAt);
 export const AlignLeft = makeIcon(faAlignLeft);
 export const Indent = makeIcon(faIndent);
+
+// The boards of a team (E143), by the names their shared files use.
+export const ArrowDownAZ = makeIcon(faArrowDownAZ);
+export const ArrowLeftRight = makeIcon(faArrowRightArrowLeft);
+export const ArrowsDown = makeIcon(faAnglesDown);
+export const ArrowsUp = makeIcon(faAnglesUp);
+export const BoardColumns = makeIcon(faSquarePollVertical);
+export const CalendarDay = makeIcon(faCalendarDay);
+export const Ellipsis = makeIcon(faEllipsis);
+export const FaceSmile = makeIcon(faFaceSmile);
+export const GridLarge = makeIcon(faTableCellsLarge);
+export const ListChecks = makeIcon(faListCheck);
+export const LogOut = makeIcon(faRightFromBracket);
+export const MapPin = makeIcon(faLocationDot);
+export const Narrow = makeIcon(faArrowsLeftRightToLine);
+export const Repeat = makeIcon(faRepeat);
+export const Staggered = makeIcon(faBarsStaggered);
+export const ThumbsUp = makeIcon(faThumbsUp);
+export const UserMinus = makeIcon(faUserMinus);
+export const Widen = makeIcon(faArrowsLeftRight);

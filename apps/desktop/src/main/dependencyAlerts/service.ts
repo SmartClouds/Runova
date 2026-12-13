@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { BoardLiveState } from '../../shared/boards/bridge';
 import {
   type DependencyAlertSettings,
   type DependencyAlertsSummary,
@@ -28,6 +29,10 @@ export interface AlertHub {
   onCloudMonitorUpdated?(handler: (monitor: CloudMonitorLive) => void): void;
   /** A scope's online monitors were added, changed or removed. */
   onCloudMonitorsChanged?(handler: () => void): void;
+  /** A board this account can see changed (E143). What arrives is checked by who listens. */
+  onBoardChanged?(handler: (change: unknown) => void): void;
+  /** Whether the connection is there, each time that changes. */
+  onState?(handler: (state: BoardLiveState) => void): void;
 }
 
 export interface AlertProject {

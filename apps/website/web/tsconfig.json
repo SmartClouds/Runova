@@ -7,7 +7,15 @@
     "jsxImportSource": "react",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "paths": { "@/*": ["./src/*"] },
+    "paths": {
+      "@/*": ["./src/*"],
+      "@boards-kit": ["./src/components/account/boards/kit/index.tsx"],
+      "@boards-shared/*": ["../../desktop/src/shared/boards/*"],
+      // What those files import is this folder's, as it is for Vite (dedupe in astro.config.mjs).
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "@atlaskit/*": ["./node_modules/@atlaskit/*"]
+    },
     "types": ["node"]
   }
 }

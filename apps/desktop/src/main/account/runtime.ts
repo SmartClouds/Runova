@@ -377,6 +377,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
 
     /** Any account route, and a live token, for the dependency alerts built on this account (E51). */
     api: client.request,
+    fetchRoute: client.fetchRoute,
     accessToken: () => client.accessToken(),
 
     /** Where each project lives now: the account's own scope, or its team's. */

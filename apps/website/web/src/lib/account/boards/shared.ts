@@ -4,7 +4,7 @@ import type {
   BoardTransport,
   SharedBoard,
   SharedCard,
-} from '../../../../../../desktop/src/shared/boards/model';
+} from '@boards-shared/model';
 import { apiRequest } from '../api';
 
 /**

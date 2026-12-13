@@ -2360,6 +2360,15 @@ export const IPC = {
     /** main -> every renderer: the findings changed (a check ran, a setting or a mute changed). */
     onChanged: 'dependencyAlerts:onChanged',
   },
+  /** Boards, a task manager for teams (E143): the website's board routes, asked by main. */
+  boards: {
+    request: 'boards:request',
+    upload: 'boards:upload',
+    download: 'boards:download',
+    liveState: 'boards:liveState',
+    /** main -> every renderer: a board changed, or the live connection came or went. */
+    onLive: 'boards:onLive',
+  },
   /** Git worktrees: a folder and branch per task, each with a workspace of its own. */
   worktrees: {
     list: 'worktrees:list',

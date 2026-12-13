@@ -10,7 +10,8 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./src/renderer/src/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@boards-kit": ["./src/renderer/src/components/boards/kit/index.ts"]
     }
   },
   "include": [
@@ -18,6 +19,7 @@
     "src/shared/**/*",
     "src/test/renderer/**/*",
     "src/preload/index.d.ts",
+    "src/preload/boards.ts",
     "src/preload/deployDocker.ts",
     "src/preload/deployRegistry.ts",
     "src/preload/cloudflareServer.ts",

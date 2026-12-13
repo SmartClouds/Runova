@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+import { aBoard } from '@boards-shared/testing';
+import BoardsHome from '@boards-shared/ui/BoardsHome';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { aBoard } from '../../../../desktop/src/shared/boards/testing';
-import BoardsHome from '../../src/components/account/boards/BoardsHome';
 import type { HubHandlers } from '../../src/components/account/hub';
 import { fakeFetch, json, problem } from '../helpers/fakeAdminFetch';
 

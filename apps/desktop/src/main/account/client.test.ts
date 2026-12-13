@@ -253,6 +253,43 @@ describe('createAccountClient', () => {
     });
   });
 
+  it('sends a file as a form, again after a refresh, and gives it time by its size', async () => {
+    const state = memoryState();
+    await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });
+    let refreshes = 0;
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith('/device-tokens')) {
+        refreshes += 1;
+        return tokens(refreshes);
+      }
+      return refreshes === 1
+        ? Response.json({}, { status: 401 })
+        : Response.json({ detail: 'Too big.' }, { status: 413 });
+    });
+    const client = createAccountClient({ fetch, baseUrl: BASE, userAgent: 'UA', state });
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const body = new FormData();
+    body.append('file', new File(['hello'], 'a.txt'));
+    try {
+      const response = await client.fetchRoute('/cards/1/files', {
+        method: 'POST',
+        body,
+        bytes: 300 * 1024,
+      });
+      // The answer as it came, a refusal included.
+      expect(response.status).toBe(413);
+      expect(timeout).toHaveBeenLastCalledWith(requestTimeoutMs(300 * 1024));
+    } finally {
+      timeout.mockRestore();
+    }
+    const sent = calls.filter((each) => each.url.endsWith('/cards/1/files'));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.init.body).toBe(body);
+    // The boundary is in the type fetch writes, so nothing may write another one.
+    expect(new Headers(sent[1]?.init.headers).has('content-type')).toBe(false);
+    expect(new Headers(sent[1]?.init.headers).get('authorization')).toBe('Bearer access-2');
+  });
+
   it('keeps plain JSON for every other method with a body', async () => {
     const state = memoryState();
     await state.signedIn({ account: ACCOUNT, sessionId: 9, refreshToken: 'refresh-0' });

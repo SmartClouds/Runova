@@ -597,6 +597,7 @@ import type { RemoteInputEvent, RemoteRtcMessage } from '../shared/remoteProtoco
 import type { EditCommand, SpellcheckMenuPayload } from '../shared/spellcheck';
 import type { SshHostKeyStatus } from '../shared/sshHostKey';
 import { createAccount, createSync, createTeams } from './account';
+import { createBoards } from './boards';
 import { createCiAutoFix } from './ciAutoFix';
 import { cloudflareEmailGate } from './cloudflareEmailGate';
 import { cloudflareServer } from './cloudflareServer';
@@ -2259,6 +2260,7 @@ const deployRegistry = createDeployRegistry();
 const health = createHealth();
 const news = createNews();
 const account = createAccount();
+const boards = createBoards();
 const sync = createSync();
 const phrase = createPhrase();
 const teams = createTeams();
@@ -3499,6 +3501,7 @@ const runovaApi = {
   apiClient,
   packages,
   dependencyAlerts,
+  boards,
   anywhere,
   remote,
   usage,

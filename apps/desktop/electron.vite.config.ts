@@ -131,6 +131,8 @@ export default defineConfig({
       alias: {
         '@': resolve(__dirname, 'src/renderer/src'),
         '@shared': resolve(__dirname, 'src/shared'),
+        // What the shared board files (src/shared/boards/ui) take from the app they are in.
+        '@boards-kit': resolve(__dirname, 'src/renderer/src/components/boards/kit/index.ts'),
       },
     },
     plugins: [react()],

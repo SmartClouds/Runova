@@ -1,4 +1,5 @@
 import { IPC } from '../../shared/ipcChannels';
+import { boardLive } from '../boards/live';
 import { liveDependencyAlerts } from '../dependencyAlerts/live';
 import type { DependencyAlerts } from '../dependencyAlerts/service';
 import { getCloudMonitors } from '../health/cloudLive';
@@ -43,6 +44,7 @@ export function getAccountRuntime(): AccountRuntime {
       if (runtime) void getAnywhere(runtime).start();
     },
     onSignedOut: () => {
+      boardLive.detach();
       void alerts?.stop();
       if (runtime) void getAnywhere(runtime).stop();
       endRemoteOnSignOut(remoteManager);

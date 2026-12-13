@@ -4,6 +4,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { Command as CommandPrimitive } from 'cmdk';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BoardsPaletteGroup } from '@/components/boards/BoardsPaletteGroup';
 import { NewsPaletteGroup } from '@/components/dashboard/NewsPaletteGroup';
 import {
   Bell,
@@ -230,6 +231,8 @@ export function CommandPalette(): React.JSX.Element {
               </CommandPrimitive.Group>
 
               <VaultPaletteGroup enabled={open} onDone={() => setOpen(false)} />
+
+              <BoardsPaletteGroup enabled={open} query={query} onDone={() => setOpen(false)} />
 
               <NewsPaletteGroup onDone={() => setOpen(false)} />
 

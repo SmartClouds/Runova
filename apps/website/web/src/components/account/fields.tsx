@@ -17,6 +17,21 @@ export function AppInput({ className, ...props }: ComponentProps<'input'>) {
   return <input data-slot="input" className={cn(FIELD, className)} {...props} />;
 }
 
+type DayFieldProps = Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'value'> & {
+  /** `YYYY-MM-DD` or `HH:MM`, or empty. */
+  value: string;
+  onChange: (value: string) => void;
+};
+
+/** A day, picked in the browser's own calendar. */
+export function DateField({ onChange, ...props }: DayFieldProps) {
+  return <AppInput type="date" onChange={(event) => onChange(event.target.value)} {...props} />;
+}
+
+export function TimeField({ onChange, ...props }: DayFieldProps) {
+  return <AppInput type="time" onChange={(event) => onChange(event.target.value)} {...props} />;
+}
+
 /** A button that opens the browser's file chooser. The same file can be picked twice in a row. */
 export function FilePicker({
   label,

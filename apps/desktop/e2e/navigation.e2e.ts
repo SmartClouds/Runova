@@ -24,6 +24,11 @@ const DESTINATIONS: Destination[] = [
     landmark: (page) => page.getByRole('button', { name: 'Edit layout' }),
   },
   {
+    label: 'Boards',
+    hash: '#/boards',
+    landmark: (page) => page.getByText('Plan work with your team'),
+  },
+  {
     label: 'Orchestrator',
     hash: '#/orchestrator',
     landmark: (page) => page.getByText('Put a team on it'),

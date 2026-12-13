@@ -10,6 +10,7 @@ import { AppInput, AppRadio, AppSelect, PasswordInput } from '../src/components/
 // jsdom swaps in its own URL, which node:url refuses, so paths are joined from the test's folder.
 const read = (path: string) => readFileSync(join(import.meta.dirname, path), 'utf8');
 const accountDir = join(import.meta.dirname, '../src/components/account');
+const boardsDir = join(import.meta.dirname, '../../../desktop/src/shared/boards/ui');
 
 describe('account panel fields', () => {
   it('draws a text field as the app does: a full pill with the field wash', () => {
@@ -64,13 +65,15 @@ describe('account panel fields', () => {
   });
 
   it('is the only place the panel makes a form control', () => {
-    const files = readdirSync(accountDir).filter(
-      (name) => name.endsWith('.tsx') && name !== 'fields.tsx',
+    const files = [accountDir, boardsDir].flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.endsWith('.tsx') && name !== 'fields.tsx')
+        .map((name) => join(dir, name)),
     );
-    for (const name of files) {
-      const source = readFileSync(join(accountDir, name), 'utf8');
-      expect(source, name).not.toContain("from '@/components/ui/input'");
-      expect(source, name).not.toMatch(/<(input|select|textarea)[\s>]/);
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toContain("from '@/components/ui/input'");
+      expect(source, file).not.toMatch(/<(input|select|textarea)[\s>]/);
     }
   });
 });

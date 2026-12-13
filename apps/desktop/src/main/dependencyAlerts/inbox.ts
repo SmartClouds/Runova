@@ -14,7 +14,7 @@ export interface InboxMonitor {
 
 /**
  * The inbox entry for a server message: the project's Packages tab for a dependency alert, the
- * monitor on the Monitoring page for an online monitor's.
+ * monitor on the Monitoring page for an online monitor's, the card for one about a board.
  */
 export function inboxEntry(
   notification: ServerNotification,
@@ -34,6 +34,22 @@ export function inboxEntry(
         monitor && notification.kind !== 'monitor-plan'
           ? healthRoute(monitor.targetId)
           : '/monitoring',
+      createdAt: notification.createdAt,
+      read: notification.readAt !== null,
+    };
+  }
+  if (notification.kind.startsWith('board-')) {
+    const card = /^card-(\d{1,15})$/.exec(notification.itemId ?? '')?.[1];
+    return {
+      id: `board:${notification.id}`,
+      kind: 'board-card',
+      title: notification.title,
+      body: notification.body,
+      projectId: null,
+      projectName: 'Boards',
+      htmlUrl: null,
+      // Cards move between boards, so the page asks the server where this one is today.
+      route: card ? `/boards?card=${card}` : '/boards',
       createdAt: notification.createdAt,
       read: notification.readAt !== null,
     };

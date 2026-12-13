@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The boards are drawn by files the desktop app has too (E143). */
+@source "../../../../desktop/src/shared/boards/ui";
 
 /* <html> always carries the dark class, so `dark:` utilities (shadcn uses some) always apply. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -43,6 +45,8 @@
 
 @theme {
   --font-sans: "Inter Variable", system-ui, sans-serif;
+  /* The same one by the name the shared Boards files use (the app has no --font-sans). */
+  --font-text: "Inter Variable", system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ease-enter: cubic-bezier(0.2, 0, 0, 1);

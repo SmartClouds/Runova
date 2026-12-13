@@ -27,6 +27,19 @@ describe('inboxEntry', () => {
     });
   });
 
+  it('leads a message about a card to the card (E143)', () => {
+    const about = (itemId: string | null) =>
+      inboxEntry(message({ kind: 'board-mentioned', title: 'Ana mentioned you', itemId }), null);
+    expect(about('card-12')).toMatchObject({
+      id: 'board:7',
+      kind: 'board-card',
+      projectName: 'Boards',
+      route: '/boards?card=12',
+    });
+    expect(about('card-1&x=2').route).toBe('/boards');
+    expect(about(null).route).toBe('/boards');
+  });
+
   it('leads an online monitor going down or back up to the monitor (E56)', () => {
     const monitor = { targetId: 't-api', projectId: 'p1', projectName: 'Storefront' };
 

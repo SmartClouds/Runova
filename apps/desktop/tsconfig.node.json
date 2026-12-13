@@ -21,5 +21,7 @@
     "e2e/paths.ts",
     "electron.vite.config.ts",
     "vitest.config.mts"
-  ]
+  ],
+  // Drawn in the renderer, with the renderer's types.
+  "exclude": ["src/shared/boards/ui"]
 }

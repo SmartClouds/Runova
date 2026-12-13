@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* Inter and Vazirmatn are imported as JS modules in main.tsx, see the note
    there about Vite/Tailwind v4 not rebasing these packages' font url()s. */
+@import "./components/boards/boards.css";
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:where(.dark, .dark *));

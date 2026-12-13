@@ -82,6 +82,7 @@ export const STARTUP_PAGES = [
   '/usage',
   '/prompt-builder',
   '/projects',
+  '/boards',
   '/workspace',
   '/api-client',
   '/studio',
@@ -367,7 +368,9 @@ export type AppNotificationKind =
   /** A high or critical security news item that affects a tool installed here (E42). */
   | 'news-security'
   /** The server's daily check found package updates in a project (E51). */
-  | 'dependency-updates';
+  | 'dependency-updates'
+  /** Something about a card on a team's board that is meant for this person (E143). */
+  | 'board-card';
 
 /**
  * The notices about CI runs. Only these belong to the Pipelines page and its badge; a server

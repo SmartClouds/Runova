@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 import '../setup/dom';
+import type { BoardChanges, BoardPerson, CardDetail } from '@boards-shared/model';
+import { aBoard, aCard, aContent, aList } from '@boards-shared/testing';
+import BoardPage from '@boards-shared/ui/BoardPage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  BoardChanges,
-  BoardPerson,
-  CardDetail,
-} from '../../../../desktop/src/shared/boards/model';
-import { aBoard, aCard, aContent, aList } from '../../../../desktop/src/shared/boards/testing';
-import BoardPage from '../../src/components/account/boards/BoardPage';
 import type { HubHandlers } from '../../src/components/account/hub';
 import { fakeFetch, json, problem } from '../helpers/fakeAdminFetch';
 

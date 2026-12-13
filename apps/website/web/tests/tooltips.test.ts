@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
  */
 
 const src = fileURLToPath(new URL('../src', import.meta.url));
+/** The boards, which the desktop app draws with the same files (E143). */
+const boards = fileURLToPath(new URL('../../../desktop/src/shared/boards/ui', import.meta.url));
 const CODE = /\.(astro|tsx|mdx?)$/;
 
 /** Our own components that hand their attributes on to a DOM element. */
@@ -83,14 +85,14 @@ function nativeTitles(text: string): number[] {
 
 describe('tooltips', () => {
   it('no element is given the browser’s own title tooltip', () => {
-    const found = files(src).flatMap((file) =>
+    const found = [...files(src), ...files(boards)].flatMap((file) =>
       nativeTitles(readFileSync(file, 'utf8')).map((line) => `${relative(src, file)}:${line}`),
     );
     expect(found).toEqual([]);
   });
 
   it('no script sets one either', () => {
-    const found = files(src)
+    const found = [...files(src), ...files(boards)]
       .concat(join(src, 'components/header/latest.ts'), join(src, 'components/header/menu.ts'))
       .filter((file) =>
         /(?<!document)\.title\s*=[^=]|setAttribute\(\s*['"]title['"]/.test(
