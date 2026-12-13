@@ -8,6 +8,7 @@ import { ForgeIcon } from '@/components/forge/ForgeIcon';
 import { openConnectGitlab, openGitlabUnlock } from '@/components/forge/gitlabDialogsStore';
 import { type HostCard, HostCards } from '@/components/forge/HostCards';
 import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
+import { GithubOwnerAvatar } from '@/components/github/GithubOwnerAvatar';
 import { useGhSetupActions } from '@/components/github/notifications';
 import {
   Check,
@@ -62,6 +63,8 @@ const GITHUB = 'github';
 interface Place {
   value: string;
   label: string;
+  icon?: React.ReactNode;
+  hint?: string;
   /** The most open a project there may be. */
   visibility: GitlabVisibility;
 }
@@ -213,7 +216,9 @@ export function GitSetupWizard({
       }))
     : (account?.owners ?? []).map((one) => ({
         value: one.login,
-        label: `${one.login} (${one.type === 'organization' ? 'organization' : 'your account'})`,
+        label: one.login,
+        icon: <GithubOwnerAvatar owner={one} />,
+        hint: one.type === 'user' ? 'Your account' : undefined,
         visibility: 'public',
       }));
   // The account itself is the sensible default, and it is always first in the list.
@@ -425,7 +430,13 @@ export function GitSetupWizard({
           <Label>{words.ownerTitle}</Label>
           <Combobox
             ariaLabel={words.ownerTitle}
-            options={places.map(({ value, label }) => ({ value, label, keywords: [value] }))}
+            options={places.map(({ value, label, icon, hint }) => ({
+              value,
+              label,
+              icon,
+              hint,
+              keywords: [value],
+            }))}
             value={place?.value ?? ''}
             onChange={(next) => {
               setOwner(next);

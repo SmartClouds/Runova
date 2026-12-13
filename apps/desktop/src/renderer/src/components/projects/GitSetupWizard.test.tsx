@@ -97,6 +97,40 @@ describe('where a project is published', () => {
     expect(screen.getByRole('button', { name: 'Add a GitLab server' })).toBeInTheDocument();
   });
 
+  it('shows each organization with its picture, or an icon when it has none', async () => {
+    const picture = 'data:image/png;base64,AAAA';
+    const lookup = vi.fn(async () => ({ ok: true, exists: false }));
+    const { user } = renderWizard({
+      'git.githubAccount': {
+        ...GH,
+        owners: [
+          { login: 'octo', type: 'user' },
+          { login: 'acme', type: 'organization' },
+          { login: 'plain', type: 'organization' },
+        ],
+      },
+      'git.githubAvatar': async (login: string) => (login === 'acme' ? picture : null),
+      'git.lookupGithubRepo': lookup,
+    });
+    const owner = await screen.findByRole('combobox', { name: 'Owner' });
+    expect(owner).toHaveTextContent(/^octo$/);
+    await user.click(owner);
+
+    const acme = await screen.findByRole('option', { name: 'acme' });
+    await waitFor(() => expect(acme.querySelector('img')).toHaveAttribute('src', picture));
+    const plain = screen.getByRole('option', { name: 'plain' });
+    expect(plain.querySelector('img')).toBeNull();
+    expect(plain.querySelector('[data-default-avatar="organization"]')).toBeInTheDocument();
+    const own = screen.getByRole('option', { name: /octo.*Your account/ });
+    expect(own.querySelector('[data-default-avatar="user"]')).toBeInTheDocument();
+
+    await user.click(acme);
+    expect(owner).toHaveTextContent(/^acme$/);
+    expect(owner.querySelector('img')).toHaveAttribute('src', picture);
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(lookup).toHaveBeenCalledWith('acme', 'demo');
+  });
+
   it('creates a GitLab project in a group and pushes to it', async () => {
     const lookup = vi.fn(async () => ({ ok: true, exists: false }));
     const create = vi.fn(async () => ({

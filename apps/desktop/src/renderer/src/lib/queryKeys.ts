@@ -159,6 +159,7 @@ export const queryKeys = {
   /** A project's `git stash list`, newest first. */
   gitStashList: (projectId: string) => ['git-stash-list', projectId] as const,
   githubAccount: ['github-account'] as const,
+  githubAvatar: (login: string) => ['github-avatar', login] as const,
   githubActivity: ['github-activity'] as const,
   githubNotifications: ['github-notifications'] as const,
   /** The connected GitLab servers (E137). */

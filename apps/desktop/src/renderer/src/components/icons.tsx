@@ -32,6 +32,7 @@ import {
   faBriefcase,
   faBroom,
   faBug,
+  faBuilding,
   faBuildingColumns,
   faBurst,
   faCalendarDay,
@@ -492,6 +493,8 @@ export const Shield = makeIcon(faShieldHalved);
 export const Bug = makeIcon(faBug);
 // A server core's users (Deploy, Security).
 export const Users = makeIcon(faUsers);
+// A GitHub organization without a picture of its own.
+export const Building = makeIcon(faBuilding);
 export const UserRound = makeIcon(faCircleUser);
 export const UserPlus = makeIcon(faUserPlus);
 

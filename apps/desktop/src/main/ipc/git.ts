@@ -5,7 +5,7 @@ import {
   forgeLinks,
   stripRemoteCredentials,
 } from '@runova/core';
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, ipcMain, net } from 'electron';
 import type {
   ApplyVersionInput,
   ApplyVersionResult,
@@ -66,6 +66,7 @@ import {
   readGithubNotifications,
   toRepoInfo,
 } from '../git/githubAccount';
+import { readGithubAvatar } from '../git/githubAvatars';
 import {
   ghApi,
   ghErrorMessage,
@@ -1157,6 +1158,12 @@ function registerGithubHandlers(): void {
   );
 
   ipcMain.handle(IPC.git.githubAccount, async (): Promise<GithubAccount> => readGithubAccount());
+
+  ipcMain.handle(
+    IPC.git.githubAvatar,
+    async (_event, login: unknown): Promise<string | null> =>
+      readGithubAvatar(login, (url, init) => net.fetch(url, init)),
+  );
 
   ipcMain.handle(IPC.git.githubActivity, async (): Promise<GithubActivity> => readGithubActivity());
 

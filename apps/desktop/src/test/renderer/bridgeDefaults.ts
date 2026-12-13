@@ -99,6 +99,7 @@ export function bridgeDefaults(): Record<string, unknown> {
     'worktrees.list': [],
     'git.stashList': [],
     'git.githubAccount': { cliAvailable: false, authenticated: false, login: null, owners: [] },
+    'git.githubAvatar': async () => null,
     'cli.detectAll': [],
     'tools.detectAll': [],
     'ssh.listServers': [],

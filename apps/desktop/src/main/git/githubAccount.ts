@@ -7,6 +7,7 @@ import type {
   GithubRepoInfo,
   GitOpResult,
 } from '../../shared/apiTypes';
+import { rememberGithubAvatar } from './githubAvatars';
 import { ghApi, ghApiAllowEmpty, ghErrorMessage, ghGraphql, isGhCliAvailable } from './githubCli';
 import { ACTIVITY_DAYS, recentDays } from './plumbing';
 
@@ -50,6 +51,11 @@ export function classifyGhError(error: unknown): { authenticated: boolean; messa
   };
 }
 
+interface GithubApiOwner {
+  login: string;
+  avatar_url?: string | null;
+}
+
 /** Who the GitHub CLI is logged in as, and everywhere that account can publish a repo. */
 export async function readGithubAccount(): Promise<GithubAccount> {
   if (!(await isGhCliAvailable())) {
@@ -59,8 +65,9 @@ export async function readGithubAccount(): Promise<GithubAccount> {
   let login: string;
   let name: string | null;
   try {
-    const user = await ghApi<{ login: string; name?: string | null }>('user');
+    const user = await ghApi<GithubApiOwner & { name?: string | null }>('user');
     login = user.login;
+    rememberGithubAvatar(login, user.avatar_url);
     name = user.name?.trim() || null;
   } catch (error) {
     return {
@@ -76,8 +83,11 @@ export async function readGithubAccount(): Promise<GithubAccount> {
 
   const owners: GithubOwner[] = [{ login, type: 'user' }];
   try {
-    const orgs = await ghApi<{ login: string }[]>('user/orgs?per_page=100');
-    for (const org of orgs) owners.push({ login: org.login, type: 'organization' });
+    const orgs = await ghApi<GithubApiOwner[]>('user/orgs?per_page=100');
+    for (const org of orgs) {
+      owners.push({ login: org.login, type: 'organization' });
+      rememberGithubAvatar(org.login, org.avatar_url);
+    }
   } catch {
     // Listing organizations needs the read:org scope, which plenty of tokens don't carry.
     // The personal account on its own is still a perfectly good place to publish to.

@@ -1834,6 +1834,9 @@ const git = {
   init: (input: GitInitInput): Promise<GitOpResult> => ipcRenderer.invoke(IPC.git.init, input),
   /** Who the GitHub CLI is signed in as, plus the organizations that account belongs to. */
   githubAccount: (): Promise<GithubAccount> => ipcRenderer.invoke(IPC.git.githubAccount),
+  /** The picture of an account `githubAccount` listed, as a data URL, or null without one. */
+  githubAvatar: (login: string): Promise<string | null> =>
+    ipcRenderer.invoke(IPC.git.githubAvatar, login),
   /** Contribution counts for the signed-in GitHub user, used by the dashboard chart. */
   githubActivity: (): Promise<GithubActivity> => ipcRenderer.invoke(IPC.git.githubActivity),
   /** Unread GitHub notifications for the signed-in account. */

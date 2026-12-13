@@ -2420,6 +2420,7 @@ export const IPC = {
     createPullRequest: 'git:createPullRequest',
     init: 'git:init',
     githubAccount: 'git:githubAccount',
+    githubAvatar: 'git:githubAvatar',
     githubActivity: 'git:githubActivity',
     githubNotifications: 'git:githubNotifications',
     githubMarkNotificationRead: 'git:githubMarkNotificationRead',
