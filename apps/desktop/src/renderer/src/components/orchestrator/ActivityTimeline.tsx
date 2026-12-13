@@ -208,23 +208,3 @@ export function ActivityTimeline({
     </ol>
   );
 }
-
-/** The kinds behind each filter of the log. */
-export const ACTIVITY_FILTERS = {
-  all: { label: 'All', kinds: [] },
-  decisions: {
-    label: 'Decisions',
-    kinds: ['plan', 'decision', 'assignment', 'parallel'],
-  },
-  questions: { label: 'Questions', kinds: ['question', 'answer', 'correction', 'message'] },
-  work: { label: 'Work', kinds: ['work', 'merge', 'landing'] },
-  tests: { label: 'Tests', kinds: ['test'] },
-  reviews: { label: 'Reviews', kinds: ['review'] },
-  problems: { label: 'Problems', kinds: ['problem'] },
-} as const satisfies Record<string, { label: string; kinds: readonly ActivityKind[] }>;
-
-export type ActivityFilter = keyof typeof ACTIVITY_FILTERS;
-
-export function filterKinds(filter: ActivityFilter): ActivityKind[] {
-  return [...ACTIVITY_FILTERS[filter].kinds];
-}

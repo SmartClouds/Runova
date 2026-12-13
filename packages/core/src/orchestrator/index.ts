@@ -10,5 +10,6 @@ export * from './runner.js';
 export * from './score.js';
 export * from './state.js';
 export * from './team.js';
+export * from './text.js';
 export * from './types.js';
 export { neverStarted } from './workSteps.js';

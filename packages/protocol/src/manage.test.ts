@@ -96,3 +96,32 @@ describe('the method table', () => {
     ]);
   });
 });
+
+describe('the methods of teams (E169)', () => {
+  const teams = Object.entries(MANAGE_METHODS).filter(([name]) => name.startsWith('teams.'));
+
+  it('come with the permission for tasks and plans, which already starts a relay', () => {
+    expect(teams.length).toBe(17);
+    expect(new Set(teams.map(([, method]) => method.scope))).toEqual(new Set(['tasks']));
+  });
+
+  it('call what sets agents to work, or ends it, hard to undo', () => {
+    const of = (risk: string) =>
+      teams.flatMap(([name, method]) => (method.risk === risk ? [name] : [])).sort();
+    expect(of('danger')).toEqual([
+      'teams.approve',
+      'teams.land',
+      'teams.resume',
+      'teams.retry',
+      'teams.start',
+      'teams.stop',
+    ]);
+    expect(of('write')).toEqual([
+      'teams.answer',
+      'teams.message',
+      'teams.pause',
+      'teams.rejectPlan',
+      'teams.skip',
+    ]);
+  });
+});

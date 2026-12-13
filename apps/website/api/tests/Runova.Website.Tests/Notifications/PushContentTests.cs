@@ -20,6 +20,22 @@ public class PushContentTests
     }
 
     [Fact]
+    public void A_team_is_told_apart_from_a_relay_by_the_id_a_tap_opens()
+    {
+        var (composed, errors) = Compose(Event(NotificationCategories.Relay, "team-attention", null, "Shop", itemId: "team:f6d852a4"));
+
+        Assert.Empty(errors);
+        Assert.Equal("A team needs you in Shop", composed!.Line);
+        Assert.Equal("team:f6d852a4", composed.ItemId);
+    }
+
+    [Fact]
+    public void Teams_are_switched_on_and_off_together_with_relay()
+    {
+        Assert.Equal("Relay and teams", NotificationCategories.All.Single(c => c.Id == NotificationCategories.Relay).Label);
+    }
+
+    [Fact]
     public void An_agent_needing_input_is_said_in_one_line()
     {
         var (composed, errors) = Compose(Event());
@@ -37,6 +53,8 @@ public class PushContentTests
     [InlineData(NotificationCategories.Monitors, "failed", null, null, "Shop API", "Shop API is down")]
     [InlineData(NotificationCategories.Monitors, "recovered", null, null, "Shop API", "Shop API is back up")]
     [InlineData(NotificationCategories.Relay, "finished", null, "Shop", null, "A relay finished in Shop")]
+    [InlineData(NotificationCategories.Relay, "team-attention", null, "Shop", null, "A team needs you in Shop")]
+    [InlineData(NotificationCategories.Relay, "team-finished", null, "Shop", null, "A team finished in Shop")]
     [InlineData(NotificationCategories.AiLimits, "threshold", null, null, "Claude", "Claude is close to its limit")]
     [InlineData(NotificationCategories.SecurityNews, null, null, null, "OpenSSL", "A security alert affects OpenSSL")]
     [InlineData(NotificationCategories.ToolUpdates, null, null, null, "Node", "An update is available for Node")]

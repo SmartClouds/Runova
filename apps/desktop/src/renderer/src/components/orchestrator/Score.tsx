@@ -1,13 +1,15 @@
 import {
   type ActivityEntry,
   type AgentTeam,
-  type RunScore,
+  barText,
+  MARK_LABELS,
   runScore,
   type ScoreBar,
   type ScoreMark,
   type ScoreMarkKind,
   type ScoreRow,
   scoreScale,
+  scoreTimes,
 } from '@runova/core';
 import { useEffect, useMemo, useState } from 'react';
 import { CliLogo } from '@/components/cliLogos';
@@ -15,7 +17,7 @@ import { TerminalSquare, UserRound } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { clock, duration, type SeatStatus, STAGE_INFO } from './runText';
+import { clock, type SeatStatus, STAGE_INFO } from './runText';
 
 /**
  * The run as a conductor's score: a line for everyone on the team, time from left to right. A bar
@@ -23,46 +25,19 @@ import { clock, duration, type SeatStatus, STAGE_INFO } from './runText';
  * bar line through everybody's part, and a long wait is folded to a rest.
  */
 
-const MARKS: Record<ScoreMarkKind, { label: string; className: string }> = {
-  red: {
-    label: 'New tests fail, as they should',
-    className: 'rounded-full bg-popover ring-2 ring-inset ring-destructive',
-  },
-  green: { label: 'Tests pass', className: 'rounded-full bg-success' },
-  setback: { label: 'Sent back', className: 'rotate-45 rounded-[2px] bg-warning' },
-  question: {
-    label: 'Asked something',
-    className: 'rounded-full bg-popover ring-2 ring-inset ring-warning',
-  },
-  answer: { label: 'Answered', className: 'rounded-full bg-foreground/70' },
-  merged: { label: 'Merged', className: 'rounded-[2px] bg-foreground/70' },
-  plan: { label: 'Decided', className: 'rotate-45 rounded-[2px] bg-foreground/45' },
-  message: { label: 'Message', className: 'rounded-full bg-foreground/35' },
-  problem: { label: 'Problem', className: 'rotate-45 rounded-[2px] bg-destructive' },
+const MARKS: Record<ScoreMarkKind, string> = {
+  red: 'rounded-full bg-popover ring-2 ring-inset ring-destructive',
+  green: 'rounded-full bg-success',
+  setback: 'rotate-45 rounded-[2px] bg-warning',
+  question: 'rounded-full bg-popover ring-2 ring-inset ring-warning',
+  answer: 'rounded-full bg-foreground/70',
+  merged: 'rounded-[2px] bg-foreground/70',
+  plan: 'rotate-45 rounded-[2px] bg-foreground/45',
+  message: 'rounded-full bg-foreground/35',
+  problem: 'rotate-45 rounded-[2px] bg-destructive',
 };
 
-/** Minutes between two times on the axis. The smallest that leaves at most six is used. */
-const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 1440];
-/** Closer together than this, in parts of the width, two times would touch. */
-const TICK_GAP = 0.09;
-
 const percent = (value: number): string => `${(value * 100).toFixed(3)}%`;
-
-function axisTimes(score: RunScore, at: (time: number) => number): number[] {
-  const worked = Math.max(1, (score.end - score.start) / 60_000);
-  const step = (TICKS.find((minutes) => worked / minutes <= 6) ?? 1440) * 60_000;
-  const offset = new Date(score.start).getTimezoneOffset() * 60_000;
-  const times = [score.start];
-  for (
-    let time = Math.ceil((score.start - offset) / step) * step + offset, count = 0;
-    time < score.end && count < 500;
-    time += step, count += 1
-  ) {
-    const last = times.at(-1) as number;
-    if (at(time) - at(last) >= TICK_GAP && at(time) <= 1 - TICK_GAP / 2) times.push(time);
-  }
-  return times;
-}
 
 interface Hover {
   row: ScoreRow;
@@ -71,15 +46,10 @@ interface Hover {
 }
 
 function hoverText({ row, bar, mark }: Hover, end: number): string {
-  if (bar) {
-    const length = duration((bar.end ?? end) - bar.start);
-    const { label } = STAGE_INFO[bar.stage];
-    const what = bar.stage === 'review' ? 'reviewing' : label.toLowerCase();
-    return `${row.name}, ${what} ${bar.taskId}, ${length}${bar.end === null ? ' so far' : ''}`;
-  }
+  if (bar) return barText(row, bar, end);
   if (!mark) return '';
   const more = mark.count > 1 ? ` and ${mark.count - 1} more` : '';
-  return `${clock(mark.at)}, ${row.name}: ${mark.label || MARKS[mark.kind].label}${more}`;
+  return `${clock(mark.at)}, ${row.name}: ${mark.label || MARK_LABELS[mark.kind]}${more}`;
 }
 
 function Legend(): React.JSX.Element {
@@ -98,8 +68,8 @@ function Legend(): React.JSX.Element {
       ))}
       {(['red', 'green', 'question', 'setback'] as const).map((kind) => (
         <span key={kind} className="inline-flex items-center gap-1.5">
-          <span aria-hidden className={cn(swatch, MARKS[kind].className)} />
-          {MARKS[kind].label}
+          <span aria-hidden className={cn(swatch, MARKS[kind])} />
+          {MARK_LABELS[kind]}
         </span>
       ))}
     </span>
@@ -152,7 +122,10 @@ export function Score({
   );
   const scale = useMemo(() => scoreScale(score), [score]);
   const [hover, setHover] = useState<Hover | null>(null);
-  const times = useMemo(() => (compact ? [] : axisTimes(score, scale.at)), [compact, score, scale]);
+  const times = useMemo(
+    () => (compact ? [] : scoreTimes(score, scale.at)),
+    [compact, score, scale],
+  );
   const merges = score.rows.flatMap((row) => row.marks.filter((mark) => mark.kind === 'merged'));
   const leave = (): void => setHover(null);
 
@@ -250,7 +223,7 @@ export function Score({
                     selectedTask !== null && mark.taskId !== selectedTask && 'opacity-25',
                   )}
                 >
-                  <span className={cn('h-2 w-2', MARKS[mark.kind].className)} />
+                  <span className={cn('h-2 w-2', MARKS[mark.kind])} />
                 </span>
               ))}
         </div>

@@ -20,6 +20,7 @@ import { type ManageSshGuardDeps, sshGuardMethods } from './sshGuardMethods';
 import { type ManageStatusDeps, statusMethods } from './statusMethods';
 import { type ManageStudioDeps, studioDownloads, studioMethods } from './studioMethods';
 import { type ManageTaskDeps, taskMethods } from './taskMethods';
+import { type ManageTeamDeps, teamMethods } from './teamMethods';
 import { type ManageTrafficDeps, trafficMethods } from './trafficMethods';
 import { type ManageVaultDeps, vaultMethods } from './vaultMethods';
 
@@ -64,6 +65,8 @@ export interface ManageMethodDeps {
   agents: ManageAgentDeps;
   /** The plan and its tasks (E124). */
   tasks: ManageTaskDeps;
+  /** Teams of agents (E169). */
+  teams: ManageTeamDeps;
 }
 
 /** Far past anything typed or pasted on a phone. */
@@ -140,6 +143,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       ...downloads.calls,
       ...agentMethods(deps.agents),
       ...taskMethods(deps.tasks),
+      ...teamMethods(deps.teams),
     },
     streams: {
       'terminals.follow': async (params, sink) => {

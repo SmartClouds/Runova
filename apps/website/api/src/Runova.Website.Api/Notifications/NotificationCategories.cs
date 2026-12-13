@@ -41,7 +41,7 @@ internal static class NotificationCategories
         new(Deploys, "Deploys and servers", FromDesktop: true),
         new(Monitors, "Monitors", FromDesktop: true),
         new(Dependencies, "Package updates", FromDesktop: false),
-        new(Relay, "Relay", FromDesktop: true),
+        new(Relay, "Relay and teams", FromDesktop: true),
         new(AiLimits, "AI limits", FromDesktop: true),
         new(SecurityNews, "Security news", FromDesktop: true),
         new(ToolUpdates, "Tool updates", FromDesktop: true),

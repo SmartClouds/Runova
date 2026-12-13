@@ -43,6 +43,26 @@ export const ACTIVITY_KIND_LABELS: Record<ActivityKind, string> = {
   problem: 'Problem',
 };
 
+/** The kinds behind each filter of the log. */
+export const ACTIVITY_FILTERS = {
+  all: { label: 'All', kinds: [] },
+  decisions: {
+    label: 'Decisions',
+    kinds: ['plan', 'decision', 'assignment', 'parallel'],
+  },
+  questions: { label: 'Questions', kinds: ['question', 'answer', 'correction', 'message'] },
+  work: { label: 'Work', kinds: ['work', 'merge', 'landing'] },
+  tests: { label: 'Tests', kinds: ['test'] },
+  reviews: { label: 'Reviews', kinds: ['review'] },
+  problems: { label: 'Problems', kinds: ['problem'] },
+} as const satisfies Record<string, { label: string; kinds: readonly ActivityKind[] }>;
+
+export type ActivityFilter = keyof typeof ACTIVITY_FILTERS;
+
+export function filterKinds(filter: ActivityFilter): ActivityKind[] {
+  return [...ACTIVITY_FILTERS[filter].kinds];
+}
+
 export interface ActivityActor {
   kind: 'agent' | 'head' | 'user' | 'runova';
   /** The seat that acted. Null for the user and Runova. */

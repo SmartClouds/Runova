@@ -1,4 +1,4 @@
-import { HEAD_SEAT, isRunOver, type OrchestrationState } from '@runova/core';
+import { HEAD_SEAT, headConversation, isRunOver, type OrchestrationState } from '@runova/core';
 import type { OrchestratorFeedEvent } from '@shared/orchestratorTypes';
 import { useEffect, useRef, useState } from 'react';
 import { CliLogo } from '@/components/cliLogos';
@@ -10,53 +10,6 @@ import type { Act } from './RunInbox';
 import { clock, seatStatus } from './runText';
 
 /** Talking to the head, and what it and the others are saying while they work. */
-
-interface Line {
-  id: string;
-  at: number;
-  mine: boolean;
-  by: string;
-  text: string;
-  /** Not taken in yet. */
-  waiting?: boolean;
-}
-
-function conversation(run: OrchestrationState): Line[] {
-  const { name } = run.team.head;
-  const lines: Line[] = [];
-  for (const message of run.messages) {
-    lines.push({
-      id: message.id,
-      at: message.at,
-      mine: true,
-      by: 'You',
-      text: message.text,
-      waiting: !message.seen,
-    });
-    if (message.reply) {
-      lines.push({
-        id: `${message.id}-reply`,
-        at: message.at,
-        mine: false,
-        by: name,
-        text: message.reply,
-      });
-    }
-  }
-  // What the head decided for an agent, or asked the user, is part of the same talk.
-  for (const question of run.questions) {
-    if (!question.answer) continue;
-    const { by, text, at } = question.answer;
-    lines.push({
-      id: question.id,
-      at,
-      mine: by === 'user',
-      by: by === 'user' ? 'You' : name,
-      text: `${question.fromName} asked: ${question.text}\n\n${text}`,
-    });
-  }
-  return lines.sort((a, b) => a.at - b.at);
-}
 
 /** Who a line of the feed is about: the head, the test run, or a task's reviewer. */
 function sourceName(run: OrchestrationState, source: string): string {
@@ -77,7 +30,7 @@ export function HeadPanel({
   const [text, setText] = useState('');
   const talk = useRef<HTMLDivElement>(null);
   const status = seatStatus(run, HEAD_SEAT);
-  const lines = conversation(run);
+  const lines = headConversation(run);
   const over = isRunOver(run);
   const { head } = run.team;
   const recent = over ? [] : feed.slice(-6);

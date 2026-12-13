@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACTIVITY_FILTERS,
+  ACTIVITY_KINDS,
   type ActivityActor,
   type ActivityEntry,
+  filterKinds,
   RUNOVA_ACTOR,
   renderActivityMarkdown,
   taskStory,
@@ -120,5 +123,14 @@ describe('renderActivityMarkdown', () => {
     );
     expect(text).toContain('## Timeline');
     expect(text).toContain('> Lookups are hot');
+  });
+});
+
+describe('the filters of the log', () => {
+  it('cover every kind but the run itself, each once', () => {
+    const covered = Object.values(ACTIVITY_FILTERS).flatMap((filter) => [...filter.kinds]);
+    expect(covered.toSorted()).toEqual(ACTIVITY_KINDS.filter((kind) => kind !== 'run').toSorted());
+    expect(filterKinds('all')).toEqual([]);
+    expect(filterKinds('questions')).toContain('correction');
   });
 });

@@ -226,7 +226,8 @@ const SCOPE_LABELS: Record<ManageScope, { label: string; description: string }> 
   files: { label: 'Files', description: 'Send and receive files.' },
   tasks: {
     label: 'Tasks and plans',
-    description: 'Read and edit the plan, split work into tasks, and start or redo them.',
+    description:
+      'Read and edit the plan, split work into tasks, start or redo them, and run teams of agents.',
   },
 };
 

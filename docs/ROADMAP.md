@@ -315,3 +315,7 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E150](epics/150-orchestrator-page.md) | Orchestrator: the page | Standalone (Agents) | E149 |
 | [E151](epics/151-orchestrator-in-tasks.md) | Orchestrator: teams in Tasks | Standalone (Agents) | E150 |
 | [E152](epics/152-orchestrator-finish.md) | Orchestrator: proof and polish | Standalone (Agents) | E151 |
+| [E169](epics/169-teams-phone-computer-side.md) | Teams on the phone: the computer's side | Standalone (Agents, Mobile) | E152, E124, E82 |
+| [E170](epics/170-teams-phone-android.md) | Teams on the phone: following a run and acting on it | Standalone (Agents, Mobile) | E169, E144 |
+| [E171](epics/171-teams-phone-history-start.md) | Teams on the phone: who did what, and starting a team | Standalone (Agents, Mobile) | E170 |
+| [E172](epics/172-teams-phone-ios.md) | Teams on the phone: iOS and the docs | Standalone (Agents, Mobile) | E171, E145 |

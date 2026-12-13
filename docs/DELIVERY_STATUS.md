@@ -165,6 +165,7 @@ Plan: docs/ROADMAP.md
 | E150 | Orchestrator: the page | Complete | see git log | Runs, teams and history: a team builder, the start flow, a run drawn as a score with a line per agent, what waits on the user, the story of each task, talking to the head, and a search over everything any team did |
 | E151 | Orchestrator: teams in Tasks | Complete | see git log | Run with a team from the Tasks section, with a switch that lets the head decide what runs in parallel. Cards and stations show the agent and its stage, a task has a History tab, and the status bar shows a team at work |
 | E152 | Orchestrator: proof and polish | Complete | see git log | E2E with a fake team: a goal to landed work with two tasks at once, questions, a review sent back, a restart, and a start from Tasks. One run with real models, Opus leading and Sonnet building, from a goal to landed work. Help article, README and website |
+| E169 | Teams on the phone: the computer's side | Complete | see git log | Seventeen methods to follow a team, act on it, search its history and start one, behind the phone's permission for tasks and plans. One set of words and checks for the window and the phone. Notifications that say a team needs you, with nothing of what it asked. The website has to be deployed first |
 
 Status values: Not started, In progress, Blocked, Complete.
 

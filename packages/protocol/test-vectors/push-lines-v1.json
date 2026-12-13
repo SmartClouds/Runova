@@ -178,6 +178,22 @@
       "line": "Planning failed in Shop"
     },
     {
+      "category": "relay",
+      "status": "team-attention",
+      "agent": null,
+      "project": "Shop",
+      "subject": null,
+      "line": "A team needs you in Shop"
+    },
+    {
+      "category": "relay",
+      "status": "team-finished",
+      "agent": null,
+      "project": "Shop",
+      "subject": null,
+      "line": "A team finished in Shop"
+    },
+    {
       "category": "ai-limits",
       "status": "threshold",
       "agent": null,

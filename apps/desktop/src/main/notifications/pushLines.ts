@@ -35,6 +35,8 @@ const TEMPLATES: Record<string, Record<string, string>> = {
     'planner-ready': 'A plan is ready to review in {project}',
     'planner-questions': 'The planner has questions in {project}',
     'planner-failed': 'Planning failed in {project}',
+    'team-attention': 'A team needs you in {project}',
+    'team-finished': 'A team finished in {project}',
   },
   'ai-limits': { threshold: '{subject} is close to its limit', reset: '{subject} has reset' },
   'security-news': { '': 'A security alert affects {subject}' },

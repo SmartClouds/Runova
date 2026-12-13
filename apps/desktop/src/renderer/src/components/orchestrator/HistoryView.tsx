@@ -1,3 +1,4 @@
+import { ACTIVITY_FILTERS, type ActivityFilter, filterKinds } from '@runova/core';
 import type { StoredActivity } from '@shared/orchestratorTypes';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
@@ -15,12 +16,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-import {
-  ACTIVITY_FILTERS,
-  type ActivityFilter,
-  ActivityTimeline,
-  filterKinds,
-} from './ActivityTimeline';
+import { ActivityTimeline } from './ActivityTimeline';
 import { useProjects } from './useOrchestrator';
 
 /** Everything every team ever did, to look up who decided, built, asked or reviewed something. */

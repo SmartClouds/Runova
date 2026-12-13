@@ -1,9 +1,5 @@
-import {
-  type AgentTeam,
-  DEFAULT_ORCHESTRATOR_OPTIONS,
-  type OrchestratorOptions,
-  TEAM_PRESETS,
-} from '@runova/core';
+import { type AgentTeam, type OrchestratorOptions, TEAM_PRESETS } from '@runova/core';
+import { startNotes, startOptions } from '@shared/orchestratorStart';
 import type { OrchestratorPreparation } from '@shared/orchestratorTypes';
 import type { RelayTaskCard } from '@shared/relayTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -146,18 +142,6 @@ function TaskPicker({
   );
 }
 
-function Uncommitted({ files }: { files: string[] }): React.JSX.Element | null {
-  if (files.length === 0) return null;
-  const shown = files.slice(0, 3).join(', ');
-  return (
-    <Notice tone="warning" size="sm">
-      The team starts from your last commit, so it does not see{' '}
-      {plural(files.length, 'changed file')} ({shown}
-      {files.length > 3 ? ` and ${files.length - 3} more` : ''}). Commit first if it should.
-    </Notice>
-  );
-}
-
 function StartForm({
   request,
   onStarted,
@@ -289,7 +273,6 @@ function ProjectForm(props: {
       </div>
     );
   }
-  const { commandsChosen, options } = settings.data;
   return (
     <WorkForm
       {...props}
@@ -297,16 +280,7 @@ function ProjectForm(props: {
       tasks={board.data.tasks}
       teamId={settings.data.teamId}
       worktrees={settings.data.worktrees}
-      options={{
-        ...DEFAULT_ORCHESTRATOR_OPTIONS,
-        ...options,
-        ...(commandsChosen
-          ? {}
-          : {
-              testCommand: preparation.data.commands.test,
-              setupCommand: preparation.data.commands.setup,
-            }),
-      }}
+      options={startOptions(settings.data, preparation.data)}
     />
   );
 }
@@ -506,18 +480,11 @@ function WorkForm({
             </div>
           ) : null}
         </div>
-        {lanes ? <Uncommitted files={preparation.uncommitted} /> : null}
-        {preparation.claudeTrusts === false &&
-        team.members.some(
-          (member) =>
-            member.cliId === 'claude-code' && member.duties.some((duty) => duty !== 'review'),
-        ) ? (
-          <Notice tone="warning" size="sm">
-            Claude Code has not been told to trust this project, so each agent stops at that
-            question first. Open Claude Code here once and say yes, or answer it in the agents'
-            terminals.
+        {startNotes(preparation, team, lanes).map((note) => (
+          <Notice key={note} tone="warning" size="sm">
+            {note}
           </Notice>
-        ) : null}
+        ))}
       </form>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>

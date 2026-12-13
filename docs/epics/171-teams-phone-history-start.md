@@ -1,0 +1,19 @@
+# E171 Teams on the phone: who did what, and starting a team
+
+Milestone: standalone (Agents, Mobile). Depends on: E170.
+
+## Goal
+
+The story of a task, the log of a run, a search over every run, and starting a team, in the Rust core and on Android.
+
+## Tasks
+
+- [ ] T1 A task's story, with changing an answer, trying again and setting aside.
+- [ ] T2 The log with its filters, and the search by project, agent and text.
+- [ ] T3 Starting a team from a goal or from tasks.
+- [ ] T4 Android: every screen, with tests and pictures.
+
+## Acceptance criteria
+
+- AC1 Who planned, tested, built, asked, answered and reviewed a task can be read on the phone.
+- AC2 A team started on the phone runs with the team, the commands and the folders the computer last used.

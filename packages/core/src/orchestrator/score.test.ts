@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type ActivityActor, type ActivityEntry, RUNOVA_ACTOR, USER_ACTOR } from './activity.js';
-import { runScore, scoreScale } from './score.js';
+import { MARK_LABELS, runScore, scoreScale, scoreTimes } from './score.js';
 import { TEAM_PRESETS } from './team.js';
+import { barText } from './text.js';
 import type { AgentTeam } from './types.js';
 
 const MIN = 60_000;
@@ -255,5 +256,47 @@ describe('scoreScale', () => {
   it('survives a run that has only just begun', () => {
     const scale = scoreScale(scoreOf([], 0));
     expect(scale.at(0)).toBe(0);
+  });
+});
+
+describe('barText', () => {
+  it('reads a stretch of work out loud', () => {
+    const entries = log(
+      [0, work(one, 'tests', 'started')],
+      [12, work(one, 'tests', 'finished')],
+      [13, { kind: 'review', actor: opus, result: 'started', stage: 'review' }],
+    );
+    const score = runScore(entries, team, { start: 0, now: 20 * MIN, over: false });
+    const tests = row(score, 'builder#1');
+    const review = row(score, 'head');
+    expect(barText(tests, tests.bars[0], score.end)).toBe('Sonnet 1, tests T001, 12 min');
+    expect(barText(review, review.bars[0], score.end)).toBe('Opus, reviewing T001, 7 min so far');
+  });
+
+  it('has a word for every kind of mark', () => {
+    expect(Object.values(MARK_LABELS).every((label) => /^[A-Z]/.test(label))).toBe(true);
+    expect(MARK_LABELS.red).toBe('New tests fail, as they should');
+  });
+});
+
+describe('scoreTimes', () => {
+  it('picks round times that do not touch, starting where the run does', () => {
+    const start = Date.UTC(2026, 11, 13, 10, 3);
+    const score = { start, end: start + 50 * MIN, rows: [] };
+    const at = (time: number) => (time - start) / (50 * MIN);
+    const times = scoreTimes(score, at);
+    expect(times[0]).toBe(start);
+    expect(times.length).toBeGreaterThan(3);
+    expect(times.length).toBeLessThanOrEqual(7);
+    for (const time of times.slice(1)) expect((time / MIN) % 5).toBe(0);
+    for (let i = 1; i < times.length; i += 1) {
+      expect(at(times[i]) - at(times[i - 1])).toBeGreaterThanOrEqual(0.09);
+    }
+  });
+
+  it('copes with a run that has no length and one of many days', () => {
+    expect(scoreTimes({ start: 5, end: 5, rows: [] }, () => 0)).toEqual([5]);
+    const week = 7 * 24 * 60 * MIN;
+    expect(scoreTimes({ start: 0, end: week, rows: [] }, (t) => t / week).length).toBeLessThan(10);
   });
 });

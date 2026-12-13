@@ -1,3 +1,4 @@
+import { ACTIVITY_FILTERS, type ActivityFilter } from '@runova/core';
 import type { StoredActivity } from '@shared/orchestratorTypes';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -23,7 +24,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ACTIVITY_FILTERS, type ActivityFilter, ActivityTimeline } from './ActivityTimeline';
+import { ActivityTimeline } from './ActivityTimeline';
 import { HeadPanel } from './HeadPanel';
 import { type Act, RunInbox } from './RunInbox';
 import { RunOptionsFields } from './RunOptionsFields';

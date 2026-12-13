@@ -41,6 +41,7 @@ import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
 import { liveDeploy, liveProcessWatch, liveSshGuard, liveTraffic } from './liveDeploy';
 import { liveGit } from './liveGit';
 import { liveTasks } from './liveTasks';
+import { liveTeams } from './liveTeams';
 import type { ManageMethodDeps } from './methods';
 import { reuseFor } from './reuseFor';
 import { statusFeed } from './statusFeed';
@@ -138,6 +139,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
   sshGuard: liveSshGuard,
   processWatch: liveProcessWatch,
   tasks: liveTasks,
+  teams: liveTeams,
   cloudflare: liveCloudflare,
   cloudflareOrigin: liveCloudflareOrigin,
   monitoring: {

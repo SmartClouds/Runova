@@ -240,3 +240,40 @@ export function scoreScale(score: RunScore): ScoreScale {
     },
   };
 }
+
+/** Minutes between two times on the axis. The smallest that leaves at most six is used. */
+const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 1440];
+/** Closer together than this, in parts of the width, two times would touch. */
+const TICK_GAP = 0.09;
+
+/** Times to write under a score, round ones after the first. */
+export function scoreTimes(
+  score: Pick<RunScore, 'start' | 'end'>,
+  at: (time: number) => number,
+): number[] {
+  const worked = Math.max(1, (score.end - score.start) / 60_000);
+  const step = (TICKS.find((minutes) => worked / minutes <= 6) ?? 1440) * 60_000;
+  const offset = new Date(score.start).getTimezoneOffset() * 60_000;
+  const times = [score.start];
+  for (
+    let time = Math.ceil((score.start - offset) / step) * step + offset, count = 0;
+    time < score.end && count < 500;
+    time += step, count += 1
+  ) {
+    const last = times.at(-1) as number;
+    if (at(time) - at(last) >= TICK_GAP && at(time) <= 1 - TICK_GAP / 2) times.push(time);
+  }
+  return times;
+}
+
+export const MARK_LABELS: Record<ScoreMarkKind, string> = {
+  red: 'New tests fail, as they should',
+  green: 'Tests pass',
+  setback: 'Sent back',
+  question: 'Asked something',
+  answer: 'Answered',
+  merged: 'Merged',
+  plan: 'Decided',
+  message: 'Message',
+  problem: 'Problem',
+};

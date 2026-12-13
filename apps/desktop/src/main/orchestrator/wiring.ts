@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import {
-  type AppNotification,
   getCliDefinition,
   guardThreshold,
   nextTaskId,
@@ -40,6 +39,7 @@ import { createOrchestratorDriver, type OrchestratorDriver } from './driver';
 import { teamGate } from './gate';
 import { lanesBlocker } from './lanes';
 import { handleTeamMcp } from './mcp';
+import { appNotice, phoneNotice } from './notice';
 import { createPlanRecorder } from './planRecords';
 import { docsFor, setUpWorktree } from './prepare';
 import { runCommandLine } from './runCommand';
@@ -91,38 +91,19 @@ function viewSender(): (view: OrchestratorRunView) => void {
   };
 }
 
-const FINISHED: ReadonlySet<RunNoticeKind> = new Set(['ready', 'finished']);
-
 async function notify(
   state: OrchestrationState,
   notice: { kind: RunNoticeKind; title: string; body: string },
 ): Promise<void> {
   const project = await findProjectScope(state.projectId).catch(() => null);
-  const finished = FINISHED.has(notice.kind);
-  const route = `/orchestrator?run=${encodeURIComponent(state.id)}`;
-  const notification: AppNotification = {
-    id: `orchestrator:${state.id}:${Date.now().toString(36)}:${notice.kind}`,
-    kind: finished ? 'orchestrator-finished' : 'orchestrator-attention',
-    title: notice.title,
-    body: notice.body,
-    projectId: state.projectId,
-    projectName: project?.name ?? '',
-    htmlUrl: null,
-    route,
-    createdAt: new Date().toISOString(),
-    read: false,
-  };
+  const name = project?.name ?? null;
+  const notification = appNotice(state, notice, name, new Date());
   await inbox.add(notification).catch(() => undefined);
-  forwardNotification({
-    category: 'relay',
-    status: finished ? 'finished' : 'attention',
-    project: project?.name ?? 'Runova',
-    itemId: state.projectId,
-  });
+  forwardNotification(phoneNotice(state, notice.kind, name));
   showOsNotification({
     title: notice.title,
-    body: project ? `${project.name}: ${notice.body}` : notice.body,
-    route,
+    body: name ? `${name}: ${notice.body}` : notice.body,
+    route: notification.route as string,
   });
 }
 

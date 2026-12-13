@@ -1,4 +1,5 @@
 import type { Project } from '@runova/core';
+import { MANAGE_METHODS } from '@runova/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import type { ManageDeployDeps } from './deployMethods';
 import type { ManageGitDeps } from './gitMethods';
@@ -47,9 +48,16 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     studio: { service: vi.fn(), onEvent: () => () => undefined, now: () => 0 } as never,
     agents: {} as never,
     tasks: {} as never,
+    teams: {} as never,
     ...change,
   };
 }
+
+it('has a handler for every method a phone is told about', () => {
+  const { calls, streams } = createManageMethods(deps());
+  const handled = new Set([...Object.keys(calls), ...Object.keys(streams)]);
+  expect(Object.keys(MANAGE_METHODS).filter((name) => !handled.has(name))).toEqual([]);
+});
 
 describe('phone.forget', () => {
   it('forgets the phone that asked and no other', async () => {

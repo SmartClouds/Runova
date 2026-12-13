@@ -101,6 +101,8 @@ internal static partial class PushContent
             ["planner-ready"] = new($"A plan is ready to review in {Project}"),
             ["planner-questions"] = new($"The planner has questions in {Project}"),
             ["planner-failed"] = new($"Planning failed in {Project}", "warning"),
+            ["team-attention"] = new($"A team needs you in {Project}", "warning"),
+            ["team-finished"] = new($"A team finished in {Project}"),
         },
         [NotificationCategories.AiLimits] = new()
         {
