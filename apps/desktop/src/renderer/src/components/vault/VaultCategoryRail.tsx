@@ -211,7 +211,6 @@ function CategoryRow({
         {...drop.props}
         className={cn(
           ROW,
-          'pr-8',
           active ? 'font-medium text-primary' : 'text-foreground/85 hover:bg-foreground/[0.06]',
           drop.over && ['ring-2 ring-inset', CATEGORY_COLORS[category.color].wash],
         )}
@@ -219,7 +218,8 @@ function CategoryRow({
         {active && <ActivePill layoutId="vault-category-active" />}
         <CategoryTile color={category.color} icon={category.icon} />
         <span className="min-w-0 flex-1 truncate">{category.name}</span>
-        <span className="transition-opacity group-focus-within/category:opacity-0 group-hover/category:opacity-0">
+        {/* The menu button takes the count's place, so the counts keep one column with the fixed rows. */}
+        <span className="transition-opacity group-focus-within/category:opacity-0 group-hover/category:opacity-0 group-has-[[data-state=open]]/category:opacity-0">
           <Count value={count} active={active} />
         </span>
       </button>

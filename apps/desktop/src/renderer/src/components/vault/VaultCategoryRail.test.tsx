@@ -114,6 +114,19 @@ describe('VaultCategoryRail', () => {
     expect(props.onDelete).toHaveBeenCalledWith(bank);
   });
 
+  it('keeps every count in one column, and swaps it for the menu button on a category', () => {
+    renderRail();
+    const rows = screen.getAllByRole('button', { name: /\(\d+\)$/ });
+    const padding = rows.map((row) => row.className.split(' ').filter((c) => /^p[xr]?-/.test(c)));
+    expect(padding).toEqual(rows.map(() => ['px-2']));
+
+    // The menu button sits on top of the count, so the count has to go while the menu is open.
+    const count = within(screen.getByRole('button', { name: 'Work (3)' })).getByText('3');
+    expect(count.parentElement?.className).toContain(
+      'group-has-[[data-state=open]]/category:opacity-0',
+    );
+  });
+
   it('files an entry dropped onto a category, or onto uncategorized', () => {
     const props = renderRail();
     const target = screen.getByRole('button', { name: 'Banking (1)' });

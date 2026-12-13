@@ -375,6 +375,14 @@ test('sorts entries into categories that survive a lock', async () => {
     .dragTo(rail.getByRole('button', { name: 'Work (0)' }));
   await expect(rail.getByRole('button', { name: 'Work (1)' })).toBeVisible();
 
+  // The counts of the fixed rows and the categories line up in one column.
+  const countEdges = await rail
+    .getByRole('button', { name: /\(\d+\)$/ })
+    .locator('.tabular-nums')
+    .evaluateAll((counts) => counts.map((count) => count.getBoundingClientRect().right));
+  expect(countEdges).toHaveLength(3);
+  expect(Math.max(...countEdges) - Math.min(...countEdges)).toBeLessThan(0.5);
+
   await rail.getByRole('button', { name: 'Work (1)' }).click();
   await expect(list.getByRole('option')).toHaveCount(1);
 
