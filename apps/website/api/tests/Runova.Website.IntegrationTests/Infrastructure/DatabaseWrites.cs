@@ -7,10 +7,16 @@ using Runova.Website.Data;
 
 namespace Runova.Website.IntegrationTests.Infrastructure;
 
-/// <summary>Counts the commands <see cref="AppDbContext"/> sends that change data, for a test that expects none.</summary>
+/// <summary>
+/// Counts the commands <see cref="AppDbContext"/> sends: those that change data, for a test that
+/// expects none, and all of them, for one that expects no more of them when there is more to read.
+/// </summary>
 internal sealed partial class DatabaseWrites : DbCommandInterceptor
 {
+    private int _all;
     private int _count;
+
+    public int All => Volatile.Read(ref _all);
 
     public int Count => Volatile.Read(ref _count);
 
@@ -34,6 +40,7 @@ internal sealed partial class DatabaseWrites : DbCommandInterceptor
 
     private void Note(DbCommand command)
     {
+        Interlocked.Increment(ref _all);
         if (Write().IsMatch(command.CommandText))
         {
             Interlocked.Increment(ref _count);

@@ -7,7 +7,7 @@ import type { HelpTocItem } from './help/articles';
  */
 
 /** The day this text took effect, as ISO. Change it whenever the policy changes. */
-export const PRIVACY_EFFECTIVE = '2026-11-12';
+export const PRIVACY_EFFECTIVE = '2026-12-13';
 
 /** Where privacy questions and requests go. */
 export const PRIVACY_EMAIL = 'info@smartclouds.co';

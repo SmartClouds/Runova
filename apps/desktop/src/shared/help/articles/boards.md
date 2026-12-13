@@ -2,14 +2,14 @@
 title: Boards
 category: Workspace
 order: 5
-summary: Plan work with your team on boards of lists and cards, with dates, checklists, files, comments and rules. Changes show for everyone right away, in the app and on the website.
+summary: Plan work with your team on boards of lists and cards, with dates, checklists, files, comments and rules. Changes show for everyone right away, in the app, on the website and on your phone.
 keywords: boards, board, kanban, trello, task manager, team tasks, tasks, todo, to do, card, cards, list, lists, column, checklist, due date, deadline, reminder, repeat, label, assign, assign a task, teammate, member, comment, mention, attachment, cover, vote, watch, custom field, calendar, timeline, gantt, table, dashboard, my work, automation, rule, template, import, export, csv, json, share link, private board
 route: /boards
 ---
 
 A board is a wall of lists, and a list holds cards. A card is one piece of work. Move it from list to list as it goes forward, and everyone on the team sees it move.
 
-Boards belong to a [team](account-sync.md) and need a Runova account. They are free on every plan. The same boards are on the website, under **Boards** in your account, so you can use whichever is open.
+Boards belong to a [team](account-sync.md) and need a Runova account. They are free on every plan. The same boards are on the website, under **Boards** in your account, and in the [phone app](phone.md), so you can use whichever is at hand.
 
 Boards are not the task files of a project. Those live in the project's folder and are for AI agents, see [Relay](relay.md). The server can read what is on a board, so keep passwords and keys in the [Vault](vault.md).
 
@@ -71,7 +71,7 @@ Each rule has a log of when it ran and what it did.
 
 ## What you hear about
 
-You get a message when someone puts you on a card, mentions you, or comments on a card you are on or watch, and when something of yours is due. **Open** on a message leads to the card. Watch a card or a whole board to hear more. Emails about boards are set on the website, with your other notifications.
+You get a message when someone puts you on a card, mentions you, or comments on a card you are on or watch, and when something of yours is due. **Open** on a message leads to the card. Watch a card or a whole board to hear more. Emails about boards are set on the website, with your other notifications, or on the phone.
 
 ## Keyboard
 
@@ -83,6 +83,12 @@ You get a message when someone puts you on a card, mentions you, or comments on 
 | `Enter` | Open the card that has the focus |
 | `Alt` + arrows | Move that card up, down, or to the list beside |
 | `Esc` | Close what is open |
+
+## On your phone
+
+Open the **Boards** tab. It needs only your account, so your computer can be off. While you are connected to a computer, find it under **More**.
+
+Swipe from list to list. Hold a card to drag it, or open the card and choose **Move**. Views, search, rules, people and sharing are all there too. Tap a message about a card to open it.
 
 ## Take it with you
 

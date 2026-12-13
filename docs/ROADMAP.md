@@ -308,6 +308,7 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E143](epics/143-boards-desktop.md) | Boards: everything in the desktop app, drawn by the same files as the website | Standalone (Boards) | E141, E142, E48 |
 | [E144](epics/144-boards-android.md) | Boards on the phone: the Rust core and Android | Standalone (Boards, Mobile) | E138 to E140, E69, E119 |
 | [E145](epics/145-boards-ios.md) | Boards on the phone: iOS | Standalone (Boards, Mobile) | E144 |
+| [E146](epics/146-boards-docs-polish.md) | Boards: the website page, the texts, and the last checks | Standalone (Boards) | E138 to E145, E40 |
 | [E147](epics/147-orchestrator-core.md) | Orchestrator: the rules of a team | Standalone (Agents) | E26, E121, E125 |
 | [E148](epics/148-orchestrator-activity-log.md) | Orchestrator: the activity log | Standalone (Agents) | E147 |
 | [E149](epics/149-orchestrator-engine.md) | Orchestrator: running a team | Standalone (Agents) | E147, E148 |

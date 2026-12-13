@@ -7,6 +7,7 @@ import type {
   BoardContent,
   BoardMethod,
   CardAttachment,
+  CardComment,
   CardDetail,
 } from '../src/shared/boards/model';
 import { aBoard, aCard, aContent, aList } from '../src/shared/boards/testing';
@@ -27,6 +28,8 @@ interface Card {
   card: BoardCard;
   description: string | null;
   files: CardAttachment[];
+  /** What a test put on the card before the app started. */
+  extra?: Partial<Omit<CardDetail, 'card'>> & { comments?: CardComment[] };
 }
 
 interface Board {
@@ -100,7 +103,7 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
     return card;
   };
 
-  const detail = ({ card, description, files }: Card): CardDetail => ({
+  const detail = ({ card, description, files, extra }: Card): CardDetail => ({
     card,
     description,
     createdBy: account.id,
@@ -113,6 +116,7 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
     watching: false,
     remindMinutes: null,
     repeat: null,
+    ...extra,
   });
 
   function answer(call: Call): { status: number; value?: unknown } {
@@ -163,8 +167,10 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
     const board = [...boards.values()].find((each) => each.cards.has(id));
     const held = board?.cards.get(id);
     if (!match || !board || !held) return NOT_FOUND;
-    if (match[2] === '/comments')
-      return { status: 200, value: { items: [], page: 1, pageSize: 20, totalItems: 0 } };
+    if (match[2] === '/comments') {
+      const items = held.extra?.comments ?? [];
+      return { status: 200, value: { items, page: 1, pageSize: 20, totalItems: items.length } };
+    }
     if (match[2] === '/moves') {
       const { listId, afterId } = input();
       const after = board.cards.get(afterId)?.card.position;
@@ -247,6 +253,22 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
     add: (name: string, lists: string[]) => {
       const { board, lists: made } = add(name, lists).content;
       return { id: board.id, lists: made.map((list) => list.id) };
+    },
+    /** A whole board with its cards, for a picture of one. */
+    put: (content: BoardContent, extras: Record<number, Card['extra']> = {}) => {
+      const cards = content.cards.map((card): [number, Card] => {
+        const extra = extras[card.id];
+        const items = extra?.checklists?.flatMap((list) => list.items);
+        if (extra && items) {
+          card.checklistItems = items.length;
+          card.checklistDone = items.filter((item) => item.completedAt).length;
+          card.comments = extra.comments?.length ?? 0;
+          card.hasDescription = Boolean(extra.description);
+        }
+        return [card.id, { card, description: extra?.description ?? null, files: [], extra }];
+      });
+      content.board.openCards = cards.length;
+      boards.set(content.board.id, { content, cards: new Map(cards) });
     },
     /** What someone else does on a board, while the app has it open. */
     addCard: (boardId: number, listId: number, title: string) => {

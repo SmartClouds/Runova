@@ -156,6 +156,8 @@ Captured by **T013** (with the DevHost, fake servers and seeded files):
 | `monitoring-uptime` | Monitoring, Uptime |
 | `monitoring-errors` | Monitoring, Errors (from the fake Sentry server) |
 | `relay` | The Relay board with seeded task files |
+| `boards` | A team's board with cards in four lists |
+| `boards-card` | One card of it, open |
 | `usage` | Token Usage from seeded local logs |
 | `pipelines` | Pipelines against a fake GitHub |
 | `docker` | The Docker page |
@@ -180,6 +182,7 @@ The README's Account bullets have no group of their own and sit under `more`.
 | `git-and-review` | Git, diffs and review | Git, diffs and the editor, right next to the agents; Review; Git and releases | `workspace-git` |
 | `tests` | Tests | Tests | `workspace` |
 | `relay` | Relay | Relay | `relay` |
+| `boards` | Boards | Boards | `boards`, `boards-card` |
 | `token-usage` | Token usage and auto-continue | Token usage and auto-continue | `usage` |
 | `projects` | Projects | Project workspace; Run commands; WordPress projects; Security; Packages; Dependency alerts; Cleanup; Environments; Setup | `projects`, `project-detail` |
 | `build` | Build | Blueprint; Prompt Builder; Prompt History; Scheduled prompts; Writing check; Ask AI; API Client | `blueprint`, `prompt-builder`, `api-client` |

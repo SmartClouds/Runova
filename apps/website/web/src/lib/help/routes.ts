@@ -8,7 +8,7 @@ const ROUTE_FEATURES: Record<string, string> = {
   '/': 'more',
   '/workspace': 'workspace',
   '/projects': 'projects',
-  '/boards': 'more',
+  '/boards': 'boards',
   '/prompt-builder': 'build',
   '/ask-ai': 'build',
   '/api-client': 'build',

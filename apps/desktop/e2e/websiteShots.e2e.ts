@@ -15,8 +15,10 @@ import { homedir, tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import { type LaunchedApp, launchApp } from './app';
+import { demoBoard, OPEN_CARD } from './demoBoard';
 import { type DevHost, startDevHost } from './devHost';
 import { createDevSetupSandbox, type DevSetupSandbox } from './devSetupSandbox';
+import { ACCOUNT, type FakeAccountServer, startFakeAccountServer } from './fakeAccountServer';
 import { SENTRY_TOKEN, startFakeSentry } from './fakeSentryServer';
 import { APP_ROOT } from './paths';
 
@@ -880,6 +882,8 @@ function portOpen(port: number): Promise<boolean> {
 let drive: DemoDrive | undefined;
 let devHost: DevHost | undefined;
 let launched: LaunchedApp | undefined;
+/** The website the app would sign in to. Only the Boards shots do. */
+let website: FakeAccountServer | undefined;
 let secrets: string[] = [];
 let projectIds: Record<string, string> = {};
 
@@ -904,10 +908,15 @@ test.beforeAll(async () => {
   // The Deploy shots run against the real server core on loopback, which the app finds through
   // RUNOVA_DEPLOY_DEV_CORE when it starts.
   devHost = await startDevHost();
+  website = await startFakeAccountServer();
   launched = await launchApp({
     reuseRoot: root,
     claudeScript: join(__dirname, 'fixtures', 'websiteShotsClaude.cjs'),
-    env: { ...demoEnv(root, sandbox), RUNOVA_DEPLOY_DEV_CORE: String(devHost.port) },
+    env: {
+      ...demoEnv(root, sandbox),
+      RUNOVA_DEPLOY_DEV_CORE: String(devHost.port),
+      RUNOVA_ACCOUNT_API_URL: website.base,
+    },
   });
   const publicIp = await realPublicIp();
   secrets = [
@@ -950,6 +959,8 @@ test.afterAll(async () => {
   devHost?.stop();
   devHost = undefined;
   for (const server of fakeServers.splice(0)) await server.stop();
+  await website?.close();
+  website = undefined;
   drive?.release();
   drive = undefined;
   // Nothing the run started may still answer once it is over.
@@ -2491,5 +2502,39 @@ test('docker', async () => {
     route: '/docker',
     theme: 'dark',
     alt: 'The Docker page with the Northwind containers: the storefront, API, Postgres and Redis running with their CPU and memory, and the stopped mail queue easy to spot.',
+  });
+});
+
+/** Last of all, because it signs the demo in and every other shot is of an app without an account. */
+test('boards', async () => {
+  const p = page();
+  if (!website || !launched) throw new Error('The app did not start');
+  const { content, extras } = demoBoard(ACCOUNT);
+  website.boards.put(content, extras);
+  await launched.app.evaluate(({ shell }) => {
+    shell.openExternal = async (url: string) => {
+      await fetch(url);
+    };
+  });
+  await openRoute(p, '/boards');
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await p.getByRole('link', { name: content.board.name, exact: true }).first().click();
+  await expect(p.getByRole('region', { name: 'Done', exact: true })).toBeVisible();
+  await capture(p, secrets, {
+    name: 'boards',
+    route: '/boards',
+    theme: 'dark',
+    alt: "The Northwind team's board for a new storefront: five lists from Ideas to Done, with cards that show their labels, people, due dates, checklists and covers.",
+  });
+
+  await p.getByRole('link', { name: 'Checkout in one page', exact: true }).click();
+  const open = p.getByRole('dialog');
+  await expect(open.getByText('Keep the form when a payment fails')).toBeVisible();
+  await expect(open.getByText(/The delivery prices come from the API/)).toBeVisible();
+  await capture(p, secrets, {
+    name: 'boards-card',
+    route: `/boards/${content.board.id}?card=${OPEN_CARD}`,
+    theme: 'dark',
+    alt: 'The card "Checkout in one page" open on the board: its people, dates and labels, a description, its priority, and a checklist that is half done with a person on every step.',
   });
 });

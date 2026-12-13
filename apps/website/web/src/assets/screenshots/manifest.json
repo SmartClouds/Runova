@@ -214,5 +214,17 @@
     "route": "/docker",
     "theme": "dark",
     "alt": "The Docker page with the Northwind containers: the storefront, API, Postgres and Redis running with their CPU and memory, and the stopped mail queue easy to spot."
+  },
+  {
+    "name": "boards",
+    "route": "/boards",
+    "theme": "dark",
+    "alt": "The Northwind team's board for a new storefront: five lists from Ideas to Done, with cards that show their labels, people, due dates, checklists and covers."
+  },
+  {
+    "name": "boards-card",
+    "route": "/boards/1?card=106",
+    "theme": "dark",
+    "alt": "The card \"Checkout in one page\" open on the board: its people, dates and labels, a description, its priority, and a checklist that is half done with a person on every step."
   }
 ]

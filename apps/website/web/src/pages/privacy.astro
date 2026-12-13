@@ -16,6 +16,7 @@ import {
   Server,
   ShieldCheck,
   Smartphone,
+  SquareKanban,
   UserRound,
   Users,
   Wallet,
@@ -80,6 +81,12 @@ const collected: Fact[] = [
     note: { label: 'Kept', value: 'Until you or an Owner removes it' },
   },
   {
+    icon: SquareKanban,
+    title: 'Boards',
+    text: `If your team uses Boards: the lists and cards, with their texts, dates, files and comments, and a record of who changed what. Boards are not end-to-end encrypted, because search, reminders and rules run on our server, so do not put passwords on a card. Those who can open a board see all of it. Anyone with a share link can read that board without an account, but not its people, comments or files. The link is off until someone turns it on.`,
+    note: { label: 'Kept', value: 'Until someone deletes the card, the board or the team' },
+  },
+  {
     icon: Activity,
     title: 'Online monitors',
     text: `If you add online monitors: the web addresses you ask our servers to check, how often, any sign-in details for them (stored sealed), and each result with its status, response time and time.`,
@@ -115,7 +122,7 @@ const collected: Fact[] = [
   {
     icon: Mail,
     title: 'Email we send you',
-    text: `Only what the account needs: confirming your address, resetting a password, alerts about new sign-ins, team invitations and a reminder before a paid plan ends. We send no newsletters and no marketing email.`,
+    text: `Only what the account needs: confirming your address, resetting a password, alerts about new sign-ins, team invitations and a reminder before a paid plan ends. If you use Boards, also what happened on your cards, at most once an hour. You can get these at once instead, or turn them off. We send no newsletters and no marketing email.`,
     note: { label: 'Kept', value: 'The text of each email is cleared once it is sent' },
   },
   {
@@ -211,6 +218,7 @@ const kept: { what: string; how: string }[] = [
   { what: 'A synced item you deleted (only a marker is left)', how: '90 days' },
   { what: 'Records of remote access connections', how: '30 days' },
   { what: 'Notifications forwarded from your computers', how: '30 days' },
+  { what: 'What the rules of a board did', how: '30 days' },
   { what: 'Raw results of online monitors', how: 'As many days as your plan keeps' },
   { what: "A phone's push token", how: 'Until that phone signs out' },
   { what: 'The text of an email after it is sent', how: 'Cleared at once' },
@@ -430,7 +438,7 @@ const jsonLd = [breadcrumbList(site, crumbs)];
         <ul class="dots">
           <li>
             <strong>People you choose.</strong> The other members of a team can see the items shared
-            with the team.
+            with the team, and the boards of the team that they can open.
           </li>
           <li>
             <strong>The law and safety.</strong> We share data when the law requires it, or to protect
@@ -514,6 +522,10 @@ const jsonLd = [breadcrumbList(site, crumbs)];
           tokens, online monitors and their results, and our records of your plan and payments. A team
           you were the only member of is deleted too. If you are the only Owner of a team that has other
           members, make someone else an Owner or delete the team first.
+        </p>
+        <p>
+          What you wrote on a board of a team stays there, under "Deleted account" in place of your
+          name, because it belongs to the work of the team. Delete it first if you want it gone.
         </p>
         <p>
           <strong>What stays:</strong> the data on your own computers and phones, which you remove by

@@ -23,12 +23,13 @@ const entries = featureEntryFiles();
 const entry = (slug: string) => entries.find((file) => file.slug === slug);
 
 describe('feature coverage', () => {
-  it('reads the twelve feature groups from the spec', () => {
+  it('reads the thirteen feature groups from the spec', () => {
     expect(rows.map((row) => row.slug)).toEqual([
       'workspace',
       'git-and-review',
       'tests',
       'relay',
+      'boards',
       'token-usage',
       'projects',
       'build',

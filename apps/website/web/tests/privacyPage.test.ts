@@ -150,6 +150,16 @@ describe('privacy page content', () => {
     expect(section).toContain('What stays:');
   });
 
+  it('says that a board is kept in a form the server can read, and what a share link shows', () => {
+    const words = text().replace(/\s+/g, ' ');
+    expect(words).toContain('Boards are not end-to-end encrypted');
+    expect(words).toContain('Anyone with a share link can read that board without an account');
+    expect(words).toContain('What you wrote on a board of a team stays there, under "Deleted account"');
+    const runs = read('../../api/src/Runova.Website.Api/Boards/BoardRuleJobs.cs');
+    const days = Number(/Kept = TimeSpan\.FromDays\((\d+)\)/.exec(runs)?.[1]);
+    expect(words).toContain(`What the rules of a board did ${days} days`);
+  });
+
   it('names every outside service that receives data', () => {
     const words = text();
     for (const name of [
