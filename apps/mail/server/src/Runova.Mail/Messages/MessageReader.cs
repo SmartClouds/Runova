@@ -238,7 +238,7 @@ internal static partial class MessageReader
     }
 
     /// <summary>One line without control characters, or null when nothing is left.</summary>
-    private static string? Clean(string? text, int max)
+    public static string? Clean(string? text, int max)
     {
         var line = new string([.. (text ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c)]).Trim();
         return line.Length == 0 ? null : CutText(line, max);
@@ -259,7 +259,7 @@ internal static partial class MessageReader
     /// The first words somebody wrote: no quoted lines, and none of the invisible padding newsletters
     /// put behind their preview line.
     /// </summary>
-    private static string SnippetOf(string text)
+    public static string SnippetOf(string text)
     {
         var own = new StringBuilder();
         foreach (var line in text.ReplaceLineEndings("\n").Split('\n'))

@@ -88,6 +88,12 @@ internal sealed class MailReading(MailDbContext db)
     public Task<MailMessage?> FindAsync(Guid mailboxId, Guid id, CancellationToken cancellationToken) =>
         db.Messages.AsNoTracking().SingleOrDefaultAsync(m => m.MailboxId == mailboxId && m.Id == id, cancellationToken);
 
+    /// <summary>What became of a message written here, for each person it was for.</summary>
+    public async Task<IReadOnlyList<DeliveryDto>> DeliveriesAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.Outgoing.AsNoTracking().Where(o => o.Id == id).Select(o => o.Recipients).SingleOrDefaultAsync(cancellationToken) is { } recipients
+            ? [.. recipients.Select(MailMapper.ToDto)]
+            : [];
+
     public async Task<IReadOnlyList<MessageSummaryDto>> SummariesAsync(IReadOnlyList<MailMessage> messages, CancellationToken cancellationToken)
     {
         var labels = await LabelsOfAsync(messages, cancellationToken);
@@ -103,7 +109,8 @@ internal sealed class MailReading(MailDbContext db)
 
     private static ThreadDto ToThread(Guid id, MailMessage[] messages, ILookup<long, Guid> labels)
     {
-        var newest = messages[^1];
+        // What somebody is still writing is not the latest news of a conversation.
+        var newest = messages.LastOrDefault(m => !IsWaiting(m)) ?? messages[^1];
         return new ThreadDto(
             id,
             newest.Subject,
@@ -114,8 +121,11 @@ internal sealed class MailReading(MailDbContext db)
             newest.ReceivedAt,
             messages.Any(m => m.IsStarred),
             messages.Any(m => m.HasFiles),
+            messages.Any(IsWaiting),
             [.. messages.SelectMany(m => labels[m.Seq]).Distinct()]);
     }
+
+    private static bool IsWaiting(MailMessage message) => message.SendState is not (null or SendStates.Sent or SendStates.Bounced);
 
     /// <summary>
     /// The messages a filter means, and the folders whose messages stay out of sight: spam and trash,

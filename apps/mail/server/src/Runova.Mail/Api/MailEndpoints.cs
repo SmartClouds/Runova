@@ -9,6 +9,7 @@ using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
 using Runova.Mail.Messages;
 using Runova.Mail.Security;
+using Runova.Mail.Sending;
 using Runova.Mail.Storage;
 
 namespace Runova.Mail.Api;
@@ -73,6 +74,7 @@ internal static class MailEndpoints
         mail.MapPost("/rules", AddRuleAsync);
         mail.MapPut("/rules/{id:guid}", ChangeRuleAsync);
         mail.MapDelete("/rules/{id:guid}", DeleteRuleAsync);
+        mail.MapSending();
     }
 
     private static async Task<Ok<MailboxDto>> MailboxAsync(OwnMailbox own, MailReading reading, CancellationToken cancellationToken) =>
@@ -142,13 +144,14 @@ internal static class MailEndpoints
         var body = stored is null ? null : await JsonSerializer.DeserializeAsync<StoredBody>(stored, cancellationToken: cancellationToken);
         var html = body?.Html is { } raw ? HtmlCleaner.Clean(raw, images) : null;
         var summary = (await reading.SummariesAsync([message], cancellationToken))[0];
-        return TypedResults.Ok(MailMapper.ToDto(message, summary, body?.Text, html?.Html, html is { HasRemoteImages: true } && !images));
+        var deliveries = message.SendState is null ? [] : await reading.DeliveriesAsync(id, cancellationToken);
+        return TypedResults.Ok(MailMapper.ToDto(message, summary, body?.Text, html?.Html, html is { HasRemoteImages: true } && !images, deliveries));
     }
 
     private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> RawAsync(
         Guid id, HttpContext http, OwnMailbox own, MailReading reading, MailFiles files, CancellationToken cancellationToken)
     {
-        if (await reading.FindAsync(own.Id, id, cancellationToken) is not { } message
+        if (await reading.FindAsync(own.Id, id, cancellationToken) is not { RawObject.Length: > 0 } message
             || await files.OpenAsync(message.RawObject, cancellationToken) is not { } raw)
         {
             return NoMessage();
@@ -160,8 +163,14 @@ internal static class MailEndpoints
 
     /// <summary>One attachment. <c>inline=true</c> shows a picture in place, and only a picture.</summary>
     private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> AttachmentAsync(
-        Guid id, int index, HttpContext http, OwnMailbox own, MailReading reading, MailFiles files, CancellationToken cancellationToken, bool inline = false)
+        Guid id, int index, HttpContext http, OwnMailbox own, MailReading reading, MailFiles files, Drafts drafts, CancellationToken cancellationToken, bool inline = false)
     {
+        // A draft's files are on their own until it goes out.
+        if (await drafts.OpenFileAsync(own.Id, id, index, cancellationToken) is var (file, stored))
+        {
+            return Serve(http, stored, file.FileName, file.ContentType, inline);
+        }
+
         if (await reading.FindAsync(own.Id, id, cancellationToken) is not { } message
             || message.Attachments.All(file => file.Index != index)
             || await files.OpenAsync(message.RawObject, cancellationToken) is not { } raw)
@@ -182,14 +191,19 @@ internal static class MailEndpoints
             return NoMessage();
         }
 
+        return Serve(http, opened.Content, opened.Attachment.FileName, opened.Attachment.ContentType, inline);
+    }
+
+    private static FileStreamHttpResult Serve(HttpContext http, Stream content, string name, string type, bool inline)
+    {
         NeverRun(http);
-        if (inline && _pictures.Contains(opened.Attachment.ContentType))
+        if (inline && _pictures.Contains(type))
         {
             http.Response.Headers.ContentDisposition = "inline";
-            return TypedResults.File(opened.Content, opened.Attachment.ContentType);
+            return TypedResults.File(content, type);
         }
 
-        return TypedResults.File(opened.Content, "application/octet-stream", opened.Attachment.FileName);
+        return TypedResults.File(content, "application/octet-stream", name);
     }
 
     /// <summary>
@@ -267,12 +281,12 @@ internal static class MailEndpoints
 
     private static ProblemHttpResult NoMessage() => Problems.Of(Problems.NotFound, "That message is not in your mailbox.");
 
-    private static Results<Ok<T>, ProblemHttpResult> Ok<T>(Outcome<T> outcome) =>
+    internal static Results<Ok<T>, ProblemHttpResult> Ok<T>(Outcome<T> outcome) =>
         outcome.Problem is { } problem ? problem : TypedResults.Ok(outcome.Value!);
 
     private static Results<Created<T>, ProblemHttpResult> Created<T>(Outcome<T> outcome) =>
         outcome.Problem is { } problem ? problem : TypedResults.Created((string?)null, outcome.Value!);
 
-    private static Results<NoContent, ProblemHttpResult> Done(Outcome<bool> outcome) =>
+    internal static Results<NoContent, ProblemHttpResult> Done(Outcome<bool> outcome) =>
         outcome.Problem is { } problem ? problem : TypedResults.NoContent();
 }

@@ -59,11 +59,12 @@ public sealed class MapperTests
     {
         var row = Row();
 
-        var message = MailMapper.ToDto(row, MailMapper.ToSummary(row, []), "text", "<p>html</p>", hasRemoteImages: true);
+        var message = MailMapper.ToDto(row, MailMapper.ToSummary(row, []), "text", "<p>html</p>", hasRemoteImages: true, [new DeliveryDto("kim@example.org", "delivered", null, 5)]);
 
         Assert.Equal(("a@x", "pass", "text", "<p>html</p>", true), (message.MessageId, message.SenderCheck, message.Text, message.Html, message.HasRemoteImages));
         Assert.Equal((_kim, "h@x.example", _sam), (Assert.Single(message.Cc), Assert.Single(message.Bcc).Address, Assert.Single(message.ReplyTo)));
         Assert.Equal("a.pdf", Assert.Single(message.Attachments).FileName);
+        Assert.Equal("delivered", Assert.Single(message.Deliveries).State);
         var json = JsonSerializer.Serialize(message);
         Assert.DoesNotContain("raw-name", json, StringComparison.Ordinal);
         Assert.DoesNotContain("body-name", json, StringComparison.Ordinal);

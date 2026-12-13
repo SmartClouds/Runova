@@ -19,6 +19,7 @@ using Runova.Mail.Hosting;
 using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
 using Runova.Mail.Security;
+using Runova.Mail.Sending;
 using Runova.Mail.Setup;
 using Runova.Mail.Storage;
 using Runova.ServerCore.Security;
@@ -99,7 +100,9 @@ internal static class MailApplication
         api.MapAudit();
         api.MapMail();
         api.MapCloudflare();
+        api.MapProviders();
         app.MapIngest();
+        app.MapHooks();
         app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
             .RequireAuthorization(MailPolicies.SignedIn);
         // Without this the fallback policy would answer 401 to a mistyped path, and send somebody to sign in.
@@ -152,6 +155,7 @@ internal static class MailApplication
         services.AddScoped<Deliverer>();
         services.AddIngest();
         services.AddCloudflare();
+        services.AddSending();
         services.AddScoped<MailReading>();
         services.AddScoped<MailChanges>();
         services.AddScoped<MailActions>();

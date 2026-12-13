@@ -10,6 +10,9 @@ internal sealed record ReadAttachment(int Index, string FileName, string Content
 internal sealed record SenderChecks(string? Spf, string? Dkim, string? Dmarc, string? DmarcPolicy)
 {
     public static readonly SenderChecks None = new(null, null, null, null);
+
+    /// <summary>For a message between two people of this server.</summary>
+    public static readonly SenderChecks OwnServer = new("pass", "pass", "pass", null);
 }
 
 /// <summary>A raw message, read. Nothing in it is trusted: every text came from whoever sent it.</summary>

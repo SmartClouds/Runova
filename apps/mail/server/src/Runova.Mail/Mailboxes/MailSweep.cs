@@ -28,7 +28,15 @@ internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFile
             await ForgetDeletionsAsync(mailboxId, cancellationToken);
         }
 
+        await ForgetOutgoingAsync(cancellationToken);
         await DeleteUnusedFilesAsync(cancellationToken);
+    }
+
+    /// <summary>What became of messages nobody has any more. A day's worth stays, to count what somebody sends a day.</summary>
+    private async Task ForgetOutgoingAsync(CancellationToken cancellationToken)
+    {
+        var before = (time.GetUtcNow() - TimeSpan.FromDays(2)).ToUnixTimeMilliseconds();
+        await db.Outgoing.Where(o => o.CreatedAt < before && o.DueAt == null && !db.Messages.Any(m => m.Id == o.Id)).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task DropOldSpamAndTrashAsync(Guid mailboxId, CancellationToken cancellationToken)
@@ -92,6 +100,9 @@ internal sealed class MailSweep(MailDbContext db, MailboxWriter writer, MailFile
         var used = await db.Messages.AsNoTracking().Where(m => names.Contains(m.RawObject)).Select(m => m.RawObject)
             .Union(db.Messages.Where(m => names.Contains(m.BodyObject)).Select(m => m.BodyObject))
             .ToListAsync(cancellationToken);
+        // Drafts are few, and their files are in one column.
+        var drafts = await db.Drafts.AsNoTracking().Select(d => d.Files).ToListAsync(cancellationToken);
+        used.AddRange(drafts.SelectMany(list => list).Select(file => file.Object));
         await files.DeleteAsync([.. names.Except(used, StringComparer.Ordinal)], cancellationToken);
     }
 }

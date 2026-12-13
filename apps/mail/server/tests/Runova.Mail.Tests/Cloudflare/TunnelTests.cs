@@ -75,9 +75,15 @@ public sealed class TunnelTests : IAsyncLifetime
     private List<Start> Starts()
     {
         var file = Path.Combine(_folder, "starts.jsonl");
-        return File.Exists(file)
-            ? [.. File.ReadAllLines(file).Select(line => JsonSerializer.Deserialize<Start>(line, JsonSerializerOptions.Web)!)]
-            : [];
+        if (!File.Exists(file))
+        {
+            return [];
+        }
+
+        // The other process may be writing to it this very moment, and a line counts once it is whole.
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return [.. reader.ReadToEnd().Split('\n')[..^1].Select(line => JsonSerializer.Deserialize<Start>(line, JsonSerializerOptions.Web)!)];
     }
 
     private static async Task UntilAsync(Func<bool> reached, string what)

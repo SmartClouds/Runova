@@ -44,6 +44,15 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
 
     public DbSet<CloudflareWorkerCopy> CloudflareWorkers => Set<CloudflareWorkerCopy>();
 
+    // Sending (E156).
+    public DbSet<MailDraft> Drafts => Set<MailDraft>();
+
+    public DbSet<OutgoingMail> Outgoing => Set<OutgoingMail>();
+
+    public DbSet<SenderIdentity> Identities => Set<SenderIdentity>();
+
+    public DbSet<MailProvider> Providers => Set<MailProvider>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public DbSet<AuditAnchor> AuditAnchors => Set<AuditAnchor>();
@@ -91,6 +100,40 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             setup.Property(s => s.Replaced).AsJson();
         });
         builder.Entity<CloudflareWorkerCopy>().HasKey(w => w.AccountId);
+        ConfigureSending(builder);
+    }
+
+    private static void ConfigureSending(ModelBuilder builder)
+    {
+        builder.Entity<MailDraft>(draft =>
+        {
+            draft.Property(d => d.Id).ValueGeneratedNever();
+            draft.Property(d => d.Files).AsJson();
+            draft.HasOne<Mailbox>().WithMany().HasForeignKey(d => d.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<OutgoingMail>(mail =>
+        {
+            mail.Property(m => m.Id).ValueGeneratedNever();
+            mail.Property(m => m.Recipients).AsJson();
+            mail.HasIndex(m => m.DueAt);
+            mail.HasIndex(m => new { m.MailboxId, m.CreatedAt });
+            mail.HasIndex(m => m.SendId);
+            mail.HasIndex(m => m.ProviderMessageId);
+            mail.HasOne<Mailbox>().WithMany().HasForeignKey(m => m.MailboxId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SenderIdentity>(identity =>
+        {
+            identity.HasKey(i => new { i.MailboxId, i.AddressId });
+            identity.HasOne<Mailbox>().WithMany().HasForeignKey(i => i.MailboxId).OnDelete(DeleteBehavior.Cascade);
+            identity.HasOne<MailAddress>().WithMany().HasForeignKey(i => i.AddressId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<MailProvider>(provider =>
+        {
+            provider.Property(p => p.Id).ValueGeneratedNever();
+            provider.Property(p => p.Kind).HasMaxLength(20);
+            // One account of each: a second key for the same service takes the first one's place.
+            provider.HasIndex(p => p.Kind).IsUnique();
+        });
     }
 
     private static void ConfigureMailboxes(ModelBuilder builder)
@@ -102,6 +145,10 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             domain.HasIndex(d => d.Name).IsUnique();
             domain.Property(d => d.Receiving).HasMaxLength(30);
             domain.Property(d => d.Before).AsJson();
+            domain.Property(d => d.Sending).HasMaxLength(30);
+            domain.Property(d => d.SendingRecords).AsJson();
+            // No foreign key to the provider: SQLite would rebuild the table to add one, outside a transaction.
+            domain.HasIndex(d => d.ProviderId);
             domain.HasOne<Mailbox>().WithMany().HasForeignKey(d => d.CatchAllMailboxId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<MailAddress>(address =>
@@ -157,6 +204,8 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             message.HasIndex(m => new { m.MailboxId, m.FolderId, m.ReceivedAt });
             message.HasIndex(m => new { m.MailboxId, m.ThreadId, m.ReceivedAt });
             message.HasIndex(m => new { m.MailboxId, m.HeaderId });
+            message.HasIndex(m => new { m.MailboxId, m.OtherHeaderId });
+            message.Property(m => m.SendState).HasMaxLength(20);
             message.HasIndex(m => new { m.MailboxId, m.ContentHash });
             message.HasIndex(m => new { m.MailboxId, m.BaseSubject, m.ReceivedAt });
             message.HasIndex(m => m.RawObject);

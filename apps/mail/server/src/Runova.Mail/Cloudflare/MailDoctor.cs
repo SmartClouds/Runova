@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Audit;
 using Runova.Mail.Data;
 using Runova.Mail.Security;
+using Runova.Mail.Sending;
 using Runova.Mail.Storage;
 
 namespace Runova.Mail.Cloudflare;
@@ -24,6 +25,7 @@ internal sealed class MailDoctor(
     CloudflareAccess access,
     PublicAddress address,
     MailDomains domains,
+    SendingAccounts accounts,
     TunnelRunner tunnel,
     IngestSecret secret,
     IObjectStore files,
@@ -31,9 +33,10 @@ internal sealed class MailDoctor(
 {
     public const string HttpName = "doctor";
 
-    private const string Ok = "ok";
+    public const string Ok = "ok";
+    public const string Failed = "failed";
+
     private const string Warning = "warning";
-    private const string Failed = "failed";
     private const string Unknown = "unknown";
 
     private static readonly TimeSpan _clockWarning = TimeSpan.FromMinutes(1);
@@ -49,6 +52,7 @@ internal sealed class MailDoctor(
             checks.Add(Clock(ahead));
         }
 
+        checks.AddRange(await ProvidersAsync(cancellationToken));
         if (setup is { Hostname: { } hostname })
         {
             checks.Add(Tunnel());
@@ -64,6 +68,7 @@ internal sealed class MailDoctor(
                 checks.Add(zones is null
                     ? CanNotSee("receiving", domain.Name)
                     : await SeeAsync("receiving", domain.Name, () => ReceivingAsync(domain, cancellationToken)));
+                checks.Add(await SendingAsync(domain.Id, cancellationToken));
             }
         }
 
@@ -85,6 +90,7 @@ internal sealed class MailDoctor(
         await db.CloudflareWorkers.ExecuteUpdateAsync(w => w.SetProperty(x => x.Fingerprint, string.Empty), cancellationToken);
         db.ChangeTracker.Clear();
         await domains.RefreshWorkersAsync(cancellationToken);
+        await accounts.EnsureHooksAsync(everything: true, cancellationToken);
         foreach (var name in await db.Domains.AsNoTracking().Where(d => d.ZoneId != null).Select(d => d.Name).ToListAsync(cancellationToken))
         {
             await domains.AddAsync(name, [], cancellationToken);
@@ -200,6 +206,55 @@ internal sealed class MailDoctor(
                 : new CheckDto("worker", domain.Name, Ok, "The Worker passes mail on to this server.", false);
     }
 
+    private async Task<List<CheckDto>> ProvidersAsync(CancellationToken cancellationToken)
+    {
+        var connected = await db.Providers.AsNoTracking().OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
+        if (connected.Count == 0)
+        {
+            return [new CheckDto("provider", null, Warning, "No sending service is connected, so people can only write to each other here.", false)];
+        }
+
+        var checks = new List<CheckDto>();
+        foreach (var account in connected)
+        {
+            var id = "provider." + account.Kind;
+            if (await accounts.OpenAsync(account, cancellationToken) is not { } provider)
+            {
+                checks.Add(new CheckDto(id, null, Failed, "Its key is gone. Connect it again.", false));
+                continue;
+            }
+
+            try
+            {
+                await provider.CheckAsync(cancellationToken);
+                await accounts.NoteAsync(account.Id, null, cancellationToken);
+                checks.Add(account.HookProblem is { } problem
+                    ? new CheckDto(id, null, Warning, $"It sends, and the server does not hear whether mail arrives. {problem}", true)
+                    : new CheckDto(id, null, Ok, $"{provider.Name} accepts the key.", false));
+            }
+            catch (ProviderException error)
+            {
+                await accounts.NoteAsync(account.Id, error, cancellationToken);
+                checks.Add(new CheckDto(id, null, error.IsPassing ? Warning : Failed, error.Message, false));
+            }
+        }
+
+        return checks;
+    }
+
+    /// <summary>Looked at after receiving, which brings what is known about the domain up to date.</summary>
+    private async Task<CheckDto> SendingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var domain = await db.Domains.AsNoTracking().SingleAsync(d => d.Id == id, cancellationToken);
+        return domain.Sending switch
+        {
+            DomainSendingStates.Ready => new CheckDto("sending", domain.Name, Ok, "It can send mail.", false),
+            DomainSendingStates.Broken => new CheckDto("sending", domain.Name, Failed, domain.SendingProblem ?? "It can not send mail.", true),
+            DomainSendingStates.NotSetUp => new CheckDto("sending", domain.Name, Warning, "It can not send mail to other servers, because no sending service is set up for it.", false),
+            _ => new CheckDto("sending", domain.Name, Warning, domain.SendingProblem ?? "It is being set up.", false),
+        };
+    }
+
     private async Task<CheckDto> ReceivingAsync(MailDomain domain, CancellationToken cancellationToken)
     {
         await domains.CheckAsync(domain.Id, cancellationToken);
@@ -221,10 +276,17 @@ internal static class DoctorEndpoints
         var doctor = api.MapGroup("/admin/doctor").WithTags("Domains");
         doctor.MapGet(string.Empty, LookAsync).RequireAuthorization(MailPolicies.Admin);
         doctor.MapPost("/repair", RepairAsync).RequireAuthorization(MailPolicies.Owner);
+        doctor.MapPost("/round-trip/{domainId:guid}", RoundTripAsync).RequireAuthorization(MailPolicies.Admin);
     }
 
     private static async Task<Ok<DoctorDto>> LookAsync(MailDoctor doctor, CancellationToken cancellationToken) =>
         TypedResults.Ok(await doctor.LookAsync(cancellationToken));
+
+    /// <summary>Sends a test message out and waits until it is back, for a bit more than a minute at most.</summary>
+    private static async Task<Results<Ok<CheckDto>, ProblemHttpResult>> RoundTripAsync(Guid domainId, RoundTrip trip, CancellationToken cancellationToken) =>
+        await trip.RunAsync(domainId, cancellationToken) is { } check
+            ? TypedResults.Ok(check)
+            : Http.Problems.Of(Http.Problems.NotFound, "The server does not have this domain.");
 
     /// <summary>Repairs what can be, and looks again.</summary>
     private static async Task<Ok<DoctorDto>> RepairAsync(ClaimsPrincipal user, MailDoctor doctor, AuditLog audit, CancellationToken cancellationToken)

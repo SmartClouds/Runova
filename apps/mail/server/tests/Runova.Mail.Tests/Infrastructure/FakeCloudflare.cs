@@ -60,6 +60,9 @@ internal sealed class FakeCloudflare(TimeProvider time) : HttpMessageHandler
     /// <summary>Breaks the call whose "METHOD path" has this text, once.</summary>
     public string? FailOnce { get; set; }
 
+    /// <summary>How many such calls go through before that.</summary>
+    public int FailAfter { get; set; }
+
     public TimeSpan ClockAhead { get; set; }
 
     public bool TokenWorks { get; set; } = true;
@@ -119,9 +122,9 @@ internal sealed class FakeCloudflare(TimeProvider time) : HttpMessageHandler
         {
             var path = request.RequestUri!.AbsolutePath["/client/v4/".Length..];
             Requests.Add(new Request(request.Method.Method, path, request.RequestUri.Query, body));
-            if (FailOnce is { } part && $"{request.Method} {path}".Contains(part, StringComparison.Ordinal))
+            if (FailOnce is { } part && $"{request.Method} {path}".Contains(part, StringComparison.Ordinal) && FailAfter-- <= 0)
             {
-                FailOnce = null;
+                (FailOnce, FailAfter) = (null, 0);
                 return Error(HttpStatusCode.BadRequest, 1004, "It broke here.");
             }
 

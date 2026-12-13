@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Runova.Mail.Delivery;
 using Runova.Mail.Http;
 using Runova.Mail.Security;
+using Runova.Mail.Sending;
 
 namespace Runova.Mail.Cloudflare;
 
@@ -56,13 +57,19 @@ internal static partial class Ingest
     }
 
     private static async Task<IResult> TakeAsync(
-        HttpContext http, IngestSecret secret, IngestGate gate, Deliverer deliverer, CancellationToken cancellationToken)
+        HttpContext http, IngestSecret secret, IngestGate gate, RoundTripWatch trips, Deliverer deliverer, CancellationToken cancellationToken)
     {
         // Nothing of the body is read for anybody who can not sign.
         if (IngestSignature.Read(http.Request.Headers, await secret.ReadOrMakeAsync(cancellationToken)) is not { } envelope
             || !gate.IsNew(envelope))
         {
             return Problems.Of(Problems.Unauthorized, "This takes mail from the server's own Worker and from nobody else.");
+        }
+
+        if (trips.Arrived(envelope.To))
+        {
+            http.Response.Headers[Mark] = "taken";
+            return TypedResults.NoContent();
         }
 
         if (envelope.Size > Deliverer.MaxMessageBytes)

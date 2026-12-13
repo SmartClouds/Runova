@@ -13,7 +13,10 @@ internal sealed record LabelDto(Guid Id, string Name, string Color);
 internal sealed record MailboxDto(
     long Revision, long UsedBytes, long QuotaBytes, IReadOnlyList<FolderDto> Folders, IReadOnlyList<LabelDto> Labels);
 
-/// <summary>A message as a list shows it.</summary>
+/// <summary>
+/// A message as a list shows it. <c>SendState</c> is null for one that came in, and <c>draft</c>,
+/// <c>scheduled</c>, <c>sending</c>, <c>sent</c>, <c>failed</c> or <c>bounced</c> for one written here.
+/// </summary>
 internal sealed record MessageSummaryDto(
     Guid Id,
     Guid ThreadId,
@@ -29,7 +32,14 @@ internal sealed record MessageSummaryDto(
     bool IsStarred,
     bool HasAttachments,
     IReadOnlyList<string> SpamReasons,
+    bool IsAnswered,
+    string? SendState,
+    long? SendAt,
+    string? SendProblem,
     IReadOnlyList<Guid> LabelIds);
+
+/// <summary>What became of a sent message for one person.</summary>
+internal sealed record DeliveryDto(string Address, string State, string? Detail, long At);
 
 /// <summary>
 /// An opened message. The HTML is cleaned. <c>HasRemoteImages</c> says pictures from the internet were
@@ -45,9 +55,13 @@ internal sealed record MessageDto(
     string? Text,
     string? Html,
     bool HasRemoteImages,
-    IReadOnlyList<ReadAttachment> Attachments);
+    IReadOnlyList<ReadAttachment> Attachments,
+    IReadOnlyList<DeliveryDto> Deliveries);
 
-/// <summary>A conversation as a list shows it, by its newest message.</summary>
+/// <summary>
+/// A conversation as a list shows it, by its newest message. A draft only counts as that when there is
+/// nothing else, and <c>HasDraft</c> says there is one.
+/// </summary>
 internal sealed record ThreadDto(
     Guid Id,
     string Subject,
@@ -58,6 +72,7 @@ internal sealed record ThreadDto(
     long ReceivedAt,
     bool IsStarred,
     bool HasAttachments,
+    bool HasDraft,
     IReadOnlyList<Guid> LabelIds);
 
 /// <summary><c>Next</c> is the cursor of the next page, or null on the last one.</summary>
@@ -140,7 +155,10 @@ internal static partial class MailMapper
     [MapProperty(nameof(MailMessage.Recipients) + "." + nameof(Recipients.Cc), nameof(MessageDto.Cc))]
     [MapProperty(nameof(MailMessage.Recipients) + "." + nameof(Recipients.Bcc), nameof(MessageDto.Bcc))]
     [MapProperty(nameof(MailMessage.Recipients) + "." + nameof(Recipients.ReplyTo), nameof(MessageDto.ReplyTo))]
-    public static partial MessageDto ToDto(MailMessage message, MessageSummaryDto summary, string? text, string? html, bool hasRemoteImages);
+    public static partial MessageDto ToDto(
+        MailMessage message, MessageSummaryDto summary, string? text, string? html, bool hasRemoteImages, IReadOnlyList<DeliveryDto> deliveries);
+
+    public static partial DeliveryDto ToDto(RecipientState recipient);
 
     /// <summary>Puts a request over a rule, a new one or one there is.</summary>
     [MapperIgnoreTarget(nameof(MailRule.Id))]

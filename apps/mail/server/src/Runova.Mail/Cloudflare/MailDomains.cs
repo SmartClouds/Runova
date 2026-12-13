@@ -4,6 +4,7 @@ using Runova.Mail.Data;
 using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
 using Runova.Mail.Security;
+using Runova.Mail.Sending;
 
 namespace Runova.Mail.Cloudflare;
 
@@ -21,6 +22,9 @@ internal sealed record Conflict(string Kind, IReadOnlyList<string> Details)
 
     /// <summary>Something else answers under the name.</summary>
     public const string Record = "record";
+
+    /// <summary>The same, for a name the sending provider needs.</summary>
+    public const string SendingRecord = "sendingRecord";
 
     public static ProblemHttpResult Ask(string detail, params Conflict[] conflicts) =>
         Problems.Of(Problems.InUse, detail, new Dictionary<string, object?> { ["conflicts"] = conflicts });
@@ -44,7 +48,7 @@ internal static class ReceivingStates
 /// Worker. What was there before is written down first and comes back when the domain goes.
 /// </summary>
 internal sealed class MailDomains(
-    MailDbContext db, CloudflareAccess access, CloudflareGate gate, MailWorker worker, AddressBook addresses, TimeProvider time)
+    MailDbContext db, CloudflareAccess access, CloudflareGate gate, MailWorker worker, AddressBook addresses, DomainSending sending, SendingAccounts accounts, TimeProvider time)
 {
     private const string CloudflareMx = ".mx.cloudflare.net";
     private const string CloudflareSpf = "include:_spf.mx.cloudflare.net";
@@ -111,7 +115,74 @@ internal sealed class MailDomains(
         (domain.ZoneId, domain.AccountId) = (zone.Id, zone.Account.Id);
         domain.Before = Remember(domain.Before, found);
         await ApplyAsync(client, domain, zone, setup, found, cancellationToken);
+        if (domain.Sending is not DomainSendingStates.Ready)
+        {
+            // When something is in its way the domain says so, and receiving works without it.
+            await sending.ApplyAsync(client, domain, yes, cancellationToken);
+        }
+
         return domain;
+    }
+
+    /// <summary>Sets up sending for a domain that is here, or moves it to another provider.</summary>
+    /// <returns>Null when the server does not have the domain.</returns>
+    public async Task<Outcome<MailDomain>?> SetSendingAsync(Guid id, Guid? providerId, IReadOnlyCollection<string> yes, CancellationToken cancellationToken)
+    {
+        using var place = await gate.EnterAsync(cancellationToken);
+        if (await db.Domains.SingleOrDefaultAsync(d => d.Id == id && d.ZoneId != null, cancellationToken) is not { } domain)
+        {
+            return null;
+        }
+
+        if (providerId is { } wanted && !await db.Providers.AnyAsync(p => p.Id == wanted, cancellationToken))
+        {
+            return (Outcome<MailDomain>)Problems.Invalid("providerId", "The server has no such sending account.");
+        }
+
+        if (!await db.Providers.AnyAsync(cancellationToken))
+        {
+            return (Outcome<MailDomain>)Problems.Of(Problems.SendingNotSetUp, "Connect Resend, SendGrid or Brevo first.");
+        }
+
+        var client = await access.OpenAsync(cancellationToken);
+        if (providerId is not null && domain.ProviderId is not null && domain.ProviderId != providerId)
+        {
+            await sending.UndoAsync(client, domain, cancellationToken);
+        }
+
+        domain.ProviderId = providerId ?? domain.ProviderId;
+        return await sending.ApplyAsync(client, domain, yes, cancellationToken) is { } question ? question : domain;
+    }
+
+    /// <summary>Takes a provider out, after putting back what was changed for it in every domain.</summary>
+    /// <param name="onlyHere">Leaves the domains' records as they are, for when Cloudflare can not be reached.</param>
+    public async Task<string?> RemoveProviderAsync(Guid id, bool onlyHere, CancellationToken cancellationToken)
+    {
+        using var place = await gate.EnterAsync(cancellationToken);
+        if (await db.Providers.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancellationToken) is not { } account)
+        {
+            return null;
+        }
+
+        var domains = await db.Domains.Where(d => d.ProviderId == id).ToListAsync(cancellationToken);
+        if (domains.Count > 0 && !onlyHere)
+        {
+            var client = await access.OpenAsync(cancellationToken);
+            foreach (var domain in domains)
+            {
+                await sending.UndoAsync(client, domain, cancellationToken);
+            }
+        }
+
+        foreach (var domain in domains)
+        {
+            (domain.ProviderId, domain.ProviderDomainId, domain.ProviderDomainIsOurs) = (null, null, false);
+            (domain.Sending, domain.SendingProblem) = (DomainSendingStates.NotSetUp, null);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await accounts.ForgetAsync(account, cancellationToken);
+        return account.Kind;
     }
 
     /// <summary>Nothing of anybody else is in the way, so adding the domain again needs no question.</summary>
@@ -138,6 +209,7 @@ internal sealed class MailDomains(
             var setup = await db.CloudflareSetupAsync(cancellationToken);
             try
             {
+                await sending.UndoAsync(client, domain, cancellationToken);
                 await UndoAsync(client, domain, zone, setup, cancellationToken);
                 if (!await db.Domains.AnyAsync(d => d.Id != id && d.AccountId == account, cancellationToken))
                 {
@@ -168,6 +240,15 @@ internal sealed class MailDomains(
         }
 
         var client = await access.OpenAsync(cancellationToken);
+        await CheckReceivingAsync(client, domain, cancellationToken);
+        if (domain.Receiving is not (ReceivingStates.WaitingForNameservers or ReceivingStates.Broken) || domain.Sending is DomainSendingStates.Ready)
+        {
+            await sending.CheckAsync(client, domain, cancellationToken);
+        }
+    }
+
+    private async Task CheckReceivingAsync(CloudflareClient client, MailDomain domain, CancellationToken cancellationToken)
+    {
         var setup = await db.CloudflareSetupAsync(cancellationToken);
         if (await client.ZoneAsync(domain.Name, cancellationToken) is not { } zone)
         {
@@ -382,8 +463,11 @@ internal sealed partial class DomainWatch(IServiceScopeFactory scopes, TimeProvi
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MailDbContext>();
+        await scope.ServiceProvider.GetRequiredService<SendingAccounts>().EnsureHooksAsync(everything, cancellationToken);
         var ids = await db.Domains.AsNoTracking()
-            .Where(d => d.ZoneId != null && (everything || d.Receiving != ReceivingStates.Ready))
+            .Where(d => d.ZoneId != null && (everything || d.Receiving != ReceivingStates.Ready
+                || d.Sending == DomainSendingStates.SettingUp || d.Sending == DomainSendingStates.Checking
+                || (d.Sending == DomainSendingStates.NotSetUp && db.Providers.Any(p => p.IsDefault))))
             .Select(d => d.Id)
             .ToListAsync(cancellationToken);
         if (ids.Count == 0)

@@ -41,6 +41,9 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     /// <summary>What answers for Cloudflare. No test ever reaches the real one.</summary>
     internal FakeCloudflare Cloudflare => field ??= new FakeCloudflare(Time);
 
+    /// <summary>What answers for the sending services.</summary>
+    internal FakeSenders Senders { get; } = new();
+
     /// <summary>What answers on the server's public address, when it is not the server itself.</summary>
     internal HttpMessageHandler? PublicSide { get; set; }
 
@@ -57,12 +60,16 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.DataProtection", "Error");
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Cloudflare", "Error");
+        builder.UseSetting("Logging:LogLevel:Runova.Mail.Sending", "Error");
+        // The in-memory server has no limits to set, and says so each time.
+        builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.Routing", "Error");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestCaller>();
             services.AddSingleton<IObjectStore>(new MemoryObjectStore(Time));
             services.AddHttpClient(Mail.Cloudflare.CloudflareAccess.HttpName).ConfigurePrimaryHttpMessageHandler(() => Cloudflare);
+            services.AddHttpClient(Mail.Sending.SendingAccounts.HttpName).ConfigurePrimaryHttpMessageHandler(() => Senders);
             // The server's public address leads back to the server, as it does through a tunnel that works.
             services.AddHttpClient(Mail.Cloudflare.MailDoctor.HttpName).ConfigurePrimaryHttpMessageHandler(() => PublicSide ?? Server.CreateHandler());
             // The real count is the point in production and only CPU here. A hash names its own count.

@@ -101,6 +101,13 @@ internal sealed class MailActions(MailDbContext db, MailboxWriter writer, MailFi
                 "delete" => await DeleteAsync(mailbox, [.. messages.Where(m => away.Contains(m.FolderId))], cancellationToken),
                 _ => Move(messages, folders, action, target),
             };
+            if (action is "trash")
+            {
+                // Thrown away while it waited to go, so it does not go.
+                var stopped = changed.Where(m => m.SendState == SendStates.Draft).Select(m => m.Id).ToList();
+                await db.Outgoing.Where(o => stopped.Contains(o.Id)).ExecuteDeleteAsync(cancellationToken);
+            }
+
             foreach (var message in changed)
             {
                 message.Revision = mailbox.Revision;
@@ -150,9 +157,14 @@ internal sealed class MailActions(MailDbContext db, MailboxWriter writer, MailFi
             var from = kinds[message.FolderId];
             var isAway = from is FolderKinds.Spam or FolderKinds.Trash;
             // A draft can be thrown away and got back, and is nowhere else.
-            if (from == FolderKinds.Drafts && action != "trash")
+            if (from == FolderKinds.Drafts && (action != "trash" || message.SendState == SendStates.Sending))
             {
                 continue;
+            }
+
+            if (message.SendState == SendStates.Scheduled)
+            {
+                (message.SendState, message.SendAt) = (SendStates.Draft, null);
             }
 
             var to = action switch

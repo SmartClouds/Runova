@@ -23,9 +23,11 @@ internal static partial class Threads
     public static async Task<Guid> FindAsync(
         MailDbContext db, Guid mailboxId, ReadMessage message, long now, long revision, CancellationToken cancellationToken)
     {
-        string[] named = message.InReplyTo is { } answered ? [.. message.References, answered] : [.. message.References];
+        // Its own id too: somebody who writes to themselves has the sent copy already.
+        string[] named = [.. message.References, .. new[] { message.InReplyTo, message.MessageId }.OfType<string>()];
         var found = await db.Messages.AsNoTracking()
-            .Where(m => m.MailboxId == mailboxId && m.HeaderId != null && named.Contains(m.HeaderId))
+            .Where(m => m.MailboxId == mailboxId
+                && ((m.HeaderId != null && named.Contains(m.HeaderId)) || (m.OtherHeaderId != null && named.Contains(m.OtherHeaderId))))
             .OrderBy(m => m.Seq)
             .Select(m => m.ThreadId)
             .ToListAsync(cancellationToken);

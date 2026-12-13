@@ -1,6 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Runova.Mail.Cloudflare;
 using Runova.Mail.Security;
 using Runova.Mail.Tests.Infrastructure;
@@ -73,6 +77,23 @@ internal sealed class CloudflareWorld : IAsyncDisposable
         Assert.EndsWith("/in-use", body.GetProperty("type").GetString(), StringComparison.Ordinal);
         return body.GetProperty("conflicts").EnumerateArray().ToDictionary(
             c => c.GetProperty("kind").GetString()!, c => c.GetProperty("details").EnumerateArray().Select(d => d.GetString()!).ToArray());
+    }
+
+    /// <summary>Hands a message over as the Worker does.</summary>
+    public async Task<HttpResponseMessage> IngestAsync(byte[] raw, string to)
+    {
+        var secret = await Factory.Services.GetRequiredService<IngestSecret>().ReadOrMakeAsync(Cancel);
+        var time = Factory.Time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        var (nonce, size) = (Guid.NewGuid().ToString("N"), raw.Length.ToString(CultureInfo.InvariantCulture));
+        var text = string.Join('\n', "v1", time, nonce, size, "kim@example.org", to);
+        var request = new HttpRequestMessage(HttpMethod.Post, "/ingest") { Content = new ByteArrayContent(raw) };
+        request.Headers.Add("X-Mail-Time", time);
+        request.Headers.Add("X-Mail-Nonce", nonce);
+        request.Headers.Add("X-Mail-Size", size);
+        request.Headers.Add("X-Mail-From", Uri.EscapeDataString("kim@example.org"));
+        request.Headers.Add("X-Mail-To", Uri.EscapeDataString(to));
+        request.Headers.Add("X-Mail-Signature", Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(text))));
+        return await Factory.App().SendAsync(request, Cancel);
     }
 
     public ValueTask DisposeAsync() => Mail.DisposeAsync();

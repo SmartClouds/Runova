@@ -1,3 +1,5 @@
+using Runova.Mail.Cloudflare;
+
 namespace Runova.Mail.Data;
 
 /// <summary>A domain this server takes mail for.</summary>
@@ -18,8 +20,8 @@ internal sealed class MailDomain
 
     public string? AccountId { get; set; }
 
-    /// <summary>One of <see cref="Cloudflare.ReceivingStates"/>.</summary>
-    public string Receiving { get; set; } = Cloudflare.ReceivingStates.NotSetUp;
+    /// <summary>One of <see cref="ReceivingStates"/>.</summary>
+    public string Receiving { get; set; } = ReceivingStates.NotSetUp;
 
     /// <summary>What an admin should know or do about it.</summary>
     public string? ReceivingProblem { get; set; }
@@ -27,6 +29,25 @@ internal sealed class MailDomain
     public long? ReceivingCheckedAt { get; set; }
 
     public DomainBefore? Before { get; set; }
+
+    /// <summary>One of <see cref="Sending.DomainSendingStates"/>.</summary>
+    public string Sending { get; set; } = Runova.Mail.Sending.DomainSendingStates.NotSetUp;
+
+    public string? SendingProblem { get; set; }
+
+    public long? SendingCheckedAt { get; set; }
+
+    /// <summary>The provider that sends for it. It stays with the one it was set up at.</summary>
+    public Guid? ProviderId { get; set; }
+
+    /// <summary>What the provider calls the domain.</summary>
+    public string? ProviderDomainId { get; set; }
+
+    /// <summary>It was not there before, so it goes when the domain goes.</summary>
+    public bool ProviderDomainIsOurs { get; set; }
+
+    /// <summary>What was changed in its DNS for the provider, to change back.</summary>
+    public IReadOnlyList<SendingChange> SendingRecords { get; set; } = [];
 }
 
 /// <summary>An address at a domain. It can deliver to several mailboxes, and then it works as a group.</summary>

@@ -30,8 +30,112 @@ public sealed class DoctorTests
     private static async Task<CloudflareWorld> HealthyAsync()
     {
         var world = await CloudflareWorld.StartAsync();
+        await CloudflareWorld.OkAsync(await world.Owner.PutAsJsonAsync("/api/v1/admin/providers", new { kind = "resend", key = FakeSenders.ResendKey }, Cancel));
         await world.AddedAsync("example.com");
         return world;
+    }
+
+    private static async Task<CheckDto> RoundTripAsync(CloudflareWorld world)
+    {
+        var domain = await world.DomainAsync("example.com");
+        var response = await world.Owner.PostAsync($"/api/v1/admin/doctor/round-trip/{domain.Id}", null, Cancel);
+        await CloudflareWorld.OkAsync(response);
+        return (await response.Content.ReadFromJsonAsync<CheckDto>(Cancel))!;
+    }
+
+    private static async Task<string> TestAddressAsync(CloudflareWorld world)
+    {
+        for (var i = 0; i < 200 && world.Factory.Senders.Sent.Count == 0; i++)
+        {
+            await Task.Delay(20, Cancel);
+        }
+
+        return Assert.Single(world.Factory.Senders.Sent).Body.GetProperty("to")[0].GetString()!;
+    }
+
+    /// <summary>A message out through the provider and back in through the Worker.</summary>
+    [Fact]
+    public async Task A_test_message_goes_all_the_way_round()
+    {
+        await using var world = await HealthyAsync();
+
+        var trip = RoundTripAsync(world);
+        var address = await TestAddressAsync(world);
+        Assert.EndsWith("@example.com", address, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await world.IngestAsync(MailWorld.Message("other@x"), "runova-check-0000@example.com")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await world.IngestAsync(MailWorld.Message("test@x"), address)).StatusCode);
+
+        var check = await trip;
+        Assert.Equal(("ok", "example.com"), (check.State, check.Domain));
+        Assert.Contains("Resend", check.Detail, StringComparison.Ordinal);
+        // It is in no mailbox, and nobody can use its address a second time.
+        Assert.Empty(world.Mail.Store.Names);
+        Assert.Equal(HttpStatusCode.NotFound, (await world.IngestAsync(MailWorld.Message("test@x"), address)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_test_message_that_stays_away_is_said()
+    {
+        await using var world = await HealthyAsync();
+
+        var trip = RoundTripAsync(world);
+        await TestAddressAsync(world);
+        for (var i = 0; i < 100 && !trip.IsCompleted; i++)
+        {
+            world.Factory.Time.Advance(TimeSpan.FromSeconds(5));
+            await Task.Delay(20, Cancel);
+        }
+
+        var check = await trip;
+        Assert.Equal("failed", check.State);
+        Assert.Contains("did not come back", check.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_test_message_the_provider_refuses_is_quoted()
+    {
+        await using var world = await HealthyAsync();
+        world.Factory.Senders.Instead.Add(("POST /emails", () => FakeSenders.Json(HttpStatusCode.UnprocessableEntity, new { name = "validation_error", message = "Not today" })));
+
+        Assert.Contains("Not today", (await RoundTripAsync(world)).Detail, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await world.Owner.PostAsync($"/api/v1/admin/doctor/round-trip/{Guid.NewGuid()}", null, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_key_that_was_taken_back_is_named()
+    {
+        await using var world = await HealthyAsync();
+        world.Factory.Senders.BadKeys.Add(FakeSenders.ResendKey);
+
+        var checks = await LookAsync(world);
+
+        Assert.Equal(["provider.resend"], Wrong(checks));
+        Assert.Equal("failed", checks["provider.resend"].State);
+        Assert.DoesNotContain(FakeSenders.ResendKey, checks["provider.resend"].Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sending_that_broke_is_found_and_repaired()
+    {
+        await using var world = await HealthyAsync();
+        world.Fake.Zones[0].Records.RemoveAll(r => ((string)r["name"]!).Contains("_domainkey", StringComparison.Ordinal));
+        world.Factory.Senders.Domains[0].Verified = false;
+
+        var checks = await LookAsync(world);
+        Assert.Equal(["sending:example.com"], Wrong(checks));
+        Assert.True(checks["sending:example.com"].CanRepair);
+
+        Assert.Empty(Wrong(await LookAsync(world, repair: true)));
+        Assert.Contains("TXT resend._domainkey.example.com p=RESENDKEY", FakeCloudflare.Lines(world.Fake.Zones[0]));
+    }
+
+    [Fact]
+    public async Task Without_a_sending_service_it_says_what_people_can_not_do()
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        await world.AddedAsync("example.com");
+
+        Assert.Equal(["provider", "sending:example.com"], Wrong(await LookAsync(world)));
     }
 
     [Fact]
@@ -42,7 +146,7 @@ public sealed class DoctorTests
         var checks = await LookAsync(world);
 
         Assert.Empty(Wrong(checks));
-        Assert.Equal(["clock", "files", "publicAddress", "receiving:example.com", "record", "token", "tunnel", "worker:example.com"], checks.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["clock", "files", "provider.resend", "publicAddress", "receiving:example.com", "record", "sending:example.com", "token", "tunnel", "worker:example.com"], checks.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("failed", checks["tunnel"].State);
         Assert.Contains("cloudflared", checks["tunnel"].Detail, StringComparison.Ordinal);
     }

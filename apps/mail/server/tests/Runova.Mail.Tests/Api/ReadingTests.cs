@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Runova.Mail.Api;
+using Runova.Mail.Sending;
 using Runova.Mail.Tests.Infrastructure;
 
 namespace Runova.Mail.Tests.Api;
@@ -225,6 +226,11 @@ public sealed class ReadingTests : IAsyncDisposable
         var folder = (await (await sam.Client.PostAsJsonAsync("/api/v1/mail/folders", new { name = "Mine" }, Cancel)).Content.ReadFromJsonAsync<FolderDto>(Cancel))!;
         var rule = (await (await sam.Client.PostAsJsonAsync("/api/v1/mail/rules", new { name = "Mine", fromContains = "x", star = true }, Cancel)).Content.ReadFromJsonAsync<RuleDto>(Cancel))!;
         var sender = (await (await sam.Client.PostAsJsonAsync("/api/v1/mail/senders", new { sender = "x.example", allow = true }, Cancel)).Content.ReadFromJsonAsync<SenderDto>(Cancel))!;
+        var identity = Assert.Single((await sam.Client.GetFromJsonAsync<List<IdentityDto>>("/api/v1/mail/identities", Cancel))!);
+        var draftId = Guid.CreateVersion7();
+        var draft = new { version = 0, from = "sam@example.com", to = new[] { new { address = "sam@example.com" } }, subject = "Secret", html = "x" };
+        Assert.Equal(HttpStatusCode.OK, (await sam.Client.PutAsJsonAsync($"/api/v1/mail/drafts/{draftId}", draft, Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sam.Client.PostAsync($"/api/v1/mail/drafts/{draftId}/files?name=a.txt", new ByteArrayContent([1]), Cancel)).StatusCode);
         var before = await sam.MailboxAsync();
 
         var tried = new Dictionary<string, (HttpMethod Method, string Path, object? Body)>
@@ -241,11 +247,20 @@ public sealed class ReadingTests : IAsyncDisposable
             ["PUT rules/{id:guid}"] = (HttpMethod.Put, $"rules/{rule.Id}", new { name = "Yours", fromContains = "y", star = true }),
             ["DELETE rules/{id:guid}"] = (HttpMethod.Delete, $"rules/{rule.Id}", null),
             ["DELETE senders/{id:guid}"] = (HttpMethod.Delete, $"senders/{sender.Id}", null),
+            ["PUT identities/{addressId:guid}"] = (HttpMethod.Put, $"identities/{identity.AddressId}", new { name = "Yours", signature = "x" }),
+            ["GET drafts/{id:guid}"] = (HttpMethod.Get, $"drafts/{draftId}", null),
+            ["DELETE drafts/{id:guid}"] = (HttpMethod.Delete, $"drafts/{draftId}", null),
+            ["POST drafts/{id:guid}/files"] = (HttpMethod.Post, $"drafts/{draftId}/files?name=b.txt", new { }),
+            ["POST drafts/{id:guid}/files/copy"] = (HttpMethod.Post, $"drafts/{draftId}/files/copy", new { messageId = message.Id }),
+            ["DELETE drafts/{id:guid}/files/{index:int}"] = (HttpMethod.Delete, $"drafts/{draftId}/files/0", null),
+            ["POST drafts/{id:guid}/send"] = (HttpMethod.Post, $"drafts/{draftId}/send", new { version = 1 }),
+            ["POST drafts/{id:guid}/cancel"] = (HttpMethod.Post, $"drafts/{draftId}/cancel", null),
         };
         var routes = _world.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(r => r.RoutePattern.RawText!.StartsWith("/api/v1/mail/", StringComparison.Ordinal) && r.RoutePattern.RawText.Contains("{id", StringComparison.Ordinal))
+            .Where(r => r.RoutePattern.RawText!.StartsWith("/api/v1/mail/", StringComparison.Ordinal) && r.RoutePattern.RawText.Contains('{', StringComparison.Ordinal))
             .Select(r => $"{r.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single()} {r.RoutePattern.RawText!["/api/v1/mail/".Length..]}");
-        Assert.Equal(tried.Keys.Order(StringComparer.Ordinal), routes.Order(StringComparer.Ordinal));
+        // Saving to an id that is free makes a draft, so that one is tried by itself below.
+        Assert.Equal(tried.Keys.Append("PUT drafts/{id:guid}").Order(StringComparer.Ordinal), routes.Order(StringComparer.Ordinal));
 
         foreach (var (route, (method, path, body)) in tried)
         {
@@ -253,6 +268,9 @@ public sealed class ReadingTests : IAsyncDisposable
             var response = await kim.Client.SendAsync(request, Cancel);
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{route} answered {response.StatusCode}");
         }
+
+        Assert.False((await kim.Client.PutAsJsonAsync($"/api/v1/mail/drafts/{draftId}", draft with { from = "kim@example.com" }, Cancel)).IsSuccessStatusCode);
+        Assert.False((await kim.Client.PutAsJsonAsync($"/api/v1/mail/drafts/{draftId}", draft with { version = 1, from = "kim@example.com" }, Cancel)).IsSuccessStatusCode);
 
         // Every action there is, on somebody else's messages. The status counts as much as the number:
         // an error would read as nothing changed too.

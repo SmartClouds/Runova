@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Runova.Mail.Api;
 using Runova.Mail.Data;
+using Runova.Mail.Messages;
 
 namespace Runova.Mail.Mailboxes;
 
@@ -57,7 +58,42 @@ internal sealed class MailboxWriter(MailDbContext db, IHubContext<MailHub> hub, 
         {
             var seqs = batch.Select(m => m.Seq).ToList();
             await db.Messages.Where(m => seqs.Contains(m.Seq)).ExecuteDeleteAsync(cancellationToken);
+            var written = batch.Where(m => m.SendState is not null).Select(m => m.Id).ToList();
+            if (written.Count > 0)
+            {
+                await db.Drafts.Where(d => written.Contains(d.Id)).ExecuteDeleteAsync(cancellationToken);
+                await db.Outgoing.Where(o => written.Contains(o.Id)).ExecuteUpdateAsync(set => set.SetProperty(o => o.DueAt, (long?)null), cancellationToken);
+            }
         }
+    }
+
+    /// <summary>
+    /// Puts a message in the place of one with the same id, or of none. It counts as the newest one
+    /// then, and keeps its labels.
+    /// </summary>
+    public async Task ReplaceAsync(Mailbox mailbox, MailMessage? old, MailMessage row, ReadMessage message, CancellationToken cancellationToken)
+    {
+        var labels = new List<Guid>();
+        if (old is not null)
+        {
+            labels = await db.MessageLabels.Where(l => l.MessageSeq == old.Seq).Select(l => l.LabelId).ToListAsync(cancellationToken);
+            await db.Messages.Where(m => m.Seq == old.Seq).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        mailbox.UsedBytes = Math.Max(0, mailbox.UsedBytes - (old?.Size ?? 0) + row.Size);
+        await AddAsync(row, message, labels, cancellationToken);
+    }
+
+    /// <summary>Stores a message with all that belongs to it: the ids it names, its labels and its words.</summary>
+    public async Task AddAsync(MailMessage row, ReadMessage message, IEnumerable<Guid> labels, CancellationToken cancellationToken)
+    {
+        db.Messages.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
+        string[] named = message.InReplyTo is { } answered ? [.. message.References, answered] : [.. message.References];
+        db.References.AddRange(named.Distinct(StringComparer.Ordinal)
+            .Select(id => new MessageReference { MessageSeq = row.Seq, MailboxId = row.MailboxId, HeaderId = id }));
+        db.MessageLabels.AddRange(labels.Select(label => new MessageLabel { MessageSeq = row.Seq, LabelId = label }));
+        await SearchIndex.AddAsync(db, row.Seq, message, cancellationToken);
     }
 }
 

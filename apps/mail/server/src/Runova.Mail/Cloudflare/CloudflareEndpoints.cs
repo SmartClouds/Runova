@@ -17,7 +17,12 @@ internal sealed record AddressDto(string Hostname, string Url, string State, str
 
 internal sealed record CloudflareStatusDto(bool Connected, string TokenPage, IReadOnlyList<CloudflareRightDto> Rights, AddressDto? Address);
 
-internal sealed record DomainDto(Guid Id, string Name, string Receiving, string? Problem, long? CheckedAt, long CreatedAt);
+/// <summary>
+/// <c>Receiving</c> is <c>notSetUp</c>, <c>waitingForNameservers</c>, <c>settingUp</c>, <c>ready</c> or <c>broken</c>.
+/// <c>Sending</c> is <c>notSetUp</c>, <c>settingUp</c>, <c>checking</c>, <c>ready</c> or <c>broken</c>, through the account <c>ProviderId</c>.
+/// </summary>
+internal sealed record DomainDto(
+    Guid Id, string Name, string Receiving, string? Problem, long? CheckedAt, string Sending, string? SendingProblem, long? SendingCheckedAt, Guid? ProviderId, long CreatedAt);
 
 /// <summary>A domain of the Cloudflare account that is not added. One that is not active still waits for its nameservers.</summary>
 internal sealed record AvailableDomainDto(string Name, bool Active);
@@ -44,6 +49,9 @@ internal static partial class CloudflareMapper
     [MapperIgnoreSource(nameof(MailDomain.ZoneId))]
     [MapperIgnoreSource(nameof(MailDomain.AccountId))]
     [MapperIgnoreSource(nameof(MailDomain.Before))]
+    [MapperIgnoreSource(nameof(MailDomain.ProviderDomainId))]
+    [MapperIgnoreSource(nameof(MailDomain.ProviderDomainIsOurs))]
+    [MapperIgnoreSource(nameof(MailDomain.SendingRecords))]
     public static partial DomainDto ToDto(MailDomain domain);
 
     [MapProperty(nameof(CloudflareZone.IsActive), nameof(AvailableDomainDto.Active))]

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Runova.Mail.Cloudflare;
+using Runova.Mail.Sending;
 
 namespace Runova.Mail.Http;
 
@@ -32,11 +33,20 @@ internal static class Problems
 
     /// <summary>The answer lists what is there in <c>conflicts</c>. The same request with their kinds in <c>replace</c> goes on.</summary>
     public static readonly ProblemType InUse = new("in-use", 409, "Something is there already.");
+
+    /// <summary>The message is out, or about to be, so it can not be changed.</summary>
+    public static readonly ProblemType AlreadySent = new("already-sent", 409, "The message is on its way already.");
+
+    /// <summary>Nothing sends for the domain yet. An admin has to set that up.</summary>
+    public static readonly ProblemType SendingNotSetUp = new("sending-not-set-up", 409, "Sending is not set up.");
     public static readonly ProblemType AddressRequired = new("address-required", 409, "The mail server has no address yet.");
     public static readonly ProblemType CloudflareNotConnected = new("cloudflare-not-connected", 409, "Cloudflare is not connected.");
 
     /// <summary>Not a 502: Cloudflare's own edge would put its error page in place of the answer.</summary>
     public static readonly ProblemType CloudflareFailed = new("cloudflare-failed", 424, "Cloudflare did not do it.");
+
+    /// <summary>The sending service did not do it, or can not be reached.</summary>
+    public static readonly ProblemType ProviderFailed = new("provider-failed", 424, "The sending service did not do it.");
     public static readonly ProblemType ResyncRequired = new("resync-required", 410, "Start over and read everything again.");
     public static readonly ProblemType PayloadTooLarge = new("payload-too-large", 413, "The request body is too large.");
     public static readonly ProblemType SignInBlocked = new("sign-in-blocked", 423, "Too many wrong tries.");
@@ -89,6 +99,12 @@ internal sealed class UnavailableHandler : Microsoft.AspNetCore.Diagnostics.IExc
         {
             await Problems.WriteAsync(
                 httpContext, cloudflare.Fault is CloudflareFault.NotConnected ? Problems.CloudflareNotConnected : Problems.CloudflareFailed, cloudflare.Message);
+            return true;
+        }
+
+        if (exception is ProviderException provider)
+        {
+            await Problems.WriteAsync(httpContext, Problems.ProviderFailed, provider.Message);
             return true;
         }
 

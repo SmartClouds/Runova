@@ -34,6 +34,11 @@ internal static partial class MessageMapper
     [MapperIgnoreTarget(nameof(MailMessage.Seq))]
     [MapperIgnoreTarget(nameof(MailMessage.Id))]
     [MapperIgnoreTarget(nameof(MailMessage.LearnedAsSpam))]
+    [MapperIgnoreTarget(nameof(MailMessage.SendState))]
+    [MapperIgnoreTarget(nameof(MailMessage.SendAt))]
+    [MapperIgnoreTarget(nameof(MailMessage.SendProblem))]
+    [MapperIgnoreTarget(nameof(MailMessage.IsAnswered))]
+    [MapperIgnoreTarget(nameof(MailMessage.OtherHeaderId))]
     public static partial MailMessage ToRow(
         IncomingMessage incoming, Guid mailboxId, Guid threadId, long revision, long receivedAt, long movedAt);
 

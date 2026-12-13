@@ -45,7 +45,8 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
     private static readonly TimeSpan _duplicateWindow = TimeSpan.FromDays(7);
 
     /// <param name="to">The envelope's recipient: the address this copy is for, whatever the To header says.</param>
-    public async Task<DeliveryResult> DeliverAsync(Stream raw, string to, CancellationToken cancellationToken)
+    /// <param name="fromHere">Somebody on this server wrote it, so who it is from needs no check.</param>
+    public async Task<DeliveryResult> DeliverAsync(Stream raw, string to, CancellationToken cancellationToken, bool fromHere = false)
     {
         if (EmailAddress.Parse(to) is not { } address)
         {
@@ -82,6 +83,11 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
         }
 
         var message = MessageReader.Read(new MemoryStream(content, writable: false));
+        if (fromHere)
+        {
+            message = message with { Checks = SenderChecks.OwnServer };
+        }
+
         var stored = new StoredForm(
             hash,
             content.Length,
@@ -156,14 +162,7 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
             var thread = await Threads.FindAsync(db, mailboxId, message, writer.Now, mailbox.Revision, cancellationToken);
             var row = MessageMapper.ToRow(
                 new IncomingMessage(message, verdict, stored, placement), mailboxId, thread, mailbox.Revision, writer.Now, writer.Now);
-            db.Messages.Add(row);
-            await db.SaveChangesAsync(cancellationToken);
-
-            string[] named = message.InReplyTo is { } answered ? [.. message.References, answered] : [.. message.References];
-            db.References.AddRange(named.Distinct(StringComparer.Ordinal)
-                .Select(id => new MessageReference { MessageSeq = row.Seq, MailboxId = mailboxId, HeaderId = id }));
-            db.MessageLabels.AddRange(labels.Select(label => new MessageLabel { MessageSeq = row.Seq, LabelId = label }));
-            await SearchIndex.AddAsync(db, row.Seq, message, cancellationToken);
+            await writer.AddAsync(row, message, labels, cancellationToken);
             return row;
         }, cancellationToken);
         return stays.IsRefused ? refused : DeliveryResult.Delivered;

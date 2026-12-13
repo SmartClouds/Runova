@@ -80,6 +80,22 @@ internal sealed class MailMessage
     /// <summary>When it came into its folder. Spam and trash are emptied by this.</summary>
     public long MovedAt { get; set; }
 
+    /// <summary>One of <see cref="SendStates"/>, or null for a message that came in.</summary>
+    public string? SendState { get; set; }
+
+    /// <summary>When a scheduled message goes.</summary>
+    public long? SendAt { get; set; }
+
+    /// <summary>Why it did not go out, or is not out yet, in words.</summary>
+    public string? SendProblem { get; set; }
+
+    /// <summary>The person answered it from here.</summary>
+    public bool IsAnswered { get; set; }
+
+    /// <summary>The Message-ID a provider put in place of ours, so an answer to it is found too.</summary>
+    public string? OtherHeaderId { get; set; }
+
+    /// <summary>Empty for a draft, which has no raw form yet.</summary>
     public string RawObject { get; set; } = string.Empty;
 
     public string BodyObject { get; set; } = string.Empty;
