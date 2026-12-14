@@ -13,6 +13,11 @@ internal sealed record ThreadFilter(Guid? FolderId, Guid? LabelId, bool UnreadOn
 /// <summary>Reads one mailbox. Every query starts at its id, so nothing of another one can come out.</summary>
 internal sealed class MailReading(MailDbContext db)
 {
+    private const int MaxContacts = 8;
+
+    /// <summary>How far back people are looked for.</summary>
+    private const int ContactsFrom = 500;
+
     public async Task<MailboxDto> MailboxAsync(Guid mailboxId, CancellationToken cancellationToken)
     {
         var mailbox = await db.Mailboxes.AsNoTracking().SingleAsync(m => m.Id == mailboxId, cancellationToken);
@@ -85,6 +90,44 @@ internal sealed class MailReading(MailDbContext db)
             await db.Messages.AsNoTracking().Where(m => m.MailboxId == mailboxId && m.ThreadId == threadId).OrderBy(m => m.Seq).ToListAsync(cancellationToken),
             cancellationToken);
 
+    /// <summary>
+    /// Who somebody may mean: first the people they wrote to, then the ones who wrote to them, newest
+    /// first. Nobody from spam or the trash.
+    /// </summary>
+    public async Task<IReadOnlyList<Person>> ContactsAsync(Guid mailboxId, string words, CancellationToken cancellationToken)
+    {
+        var text = words.Trim();
+        var away = await db.Folders.AsNoTracking()
+            .Where(f => f.MailboxId == mailboxId && (f.Kind == FolderKinds.Spam || f.Kind == FolderKinds.Trash))
+            .Select(f => f.Id)
+            .ToListAsync(cancellationToken);
+        var messages = db.Messages.AsNoTracking().Where(m => m.MailboxId == mailboxId && !away.Contains(m.FolderId));
+        var written = await messages
+            .Where(m => m.SendState == SendStates.Sent)
+            .OrderByDescending(m => m.Seq)
+            .Take(ContactsFrom)
+            .Select(m => m.Recipients)
+            .ToListAsync(cancellationToken);
+        var pattern = LikePattern.Containing(text);
+        var heard = await messages
+            .Where(m => m.SendState == null
+                && (EF.Functions.Like(m.FromAddress, pattern, LikePattern.Escape) || EF.Functions.Like(m.FromName!, pattern, LikePattern.Escape)))
+            .OrderByDescending(m => m.Seq)
+            .Take(ContactsFrom)
+            .Select(m => new { m.FromName, m.FromAddress })
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. written.SelectMany(r => r.To.Concat(r.Cc).Concat(r.Bcc))
+                .Where(p => p.Address.Contains(text, StringComparison.OrdinalIgnoreCase) || p.Name?.Contains(text, StringComparison.OrdinalIgnoreCase) == true)
+                .Concat(heard.Select(h => new Person(h.FromName, h.FromAddress)))
+                // The same person with a name is worth more than without.
+                .GroupBy(p => p.Address, StringComparer.OrdinalIgnoreCase)
+                .Take(MaxContacts)
+                .Select(g => g.FirstOrDefault(p => p.Name is not null) ?? g.First()),
+        ];
+    }
+
     public Task<MailMessage?> FindAsync(Guid mailboxId, Guid id, CancellationToken cancellationToken) =>
         db.Messages.AsNoTracking().SingleOrDefaultAsync(m => m.MailboxId == mailboxId && m.Id == id, cancellationToken);
 
@@ -116,12 +159,13 @@ internal sealed class MailReading(MailDbContext db)
             newest.Subject,
             newest.Snippet,
             [.. messages.Select(m => new Person(m.FromName, m.FromAddress)).DistinctBy(p => p.Address)],
+            newest.Recipients.To,
             messages.Length,
             messages.Count(m => !m.IsRead),
             newest.ReceivedAt,
             messages.Any(m => m.IsStarred),
             messages.Any(m => m.HasFiles),
-            messages.Any(IsWaiting),
+            messages.LastOrDefault(IsWaiting)?.SendState,
             [.. messages.SelectMany(m => labels[m.Seq]).Distinct()]);
     }
 

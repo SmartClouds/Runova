@@ -13,10 +13,13 @@ internal static class WebApp
 
     private const string Page = "index.html";
 
-    /// <summary>Styles may be inline, as the components and letters have them. Scripts never.</summary>
+    /// <summary>
+    /// Styles may be inline, as the components and letters have them. Scripts never. Pictures may come from
+    /// the internet, for the letters whose reader asked for them.
+    /// </summary>
     private static readonly string _policy = string.Join("; ",
     [
-        "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+        "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https:", "font-src 'self'",
         "connect-src 'self'", "manifest-src 'self'", "frame-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
     ]);
 

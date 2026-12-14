@@ -264,6 +264,38 @@ public sealed class TunnelTests : IAsyncLifetime
         await temporary.StopAsync(Cancel);
     }
 
+    /// <summary>Somebody who asks for the address must not keep the server from taking it away.</summary>
+    [Fact]
+    public async Task Asking_for_the_temporary_address_never_holds_it()
+    {
+        const string address = "https://four-odd-words-here.trycloudflare.com";
+        var paths = _factory.Services.GetRequiredService<MailPaths>();
+        var file = Path.Combine(paths.DataDirectory, "temporary-address");
+        using var done = new CancellationTokenSource();
+        var asking = Task.Run(
+            async () =>
+            {
+                var seen = new HashSet<string?>();
+                while (!done.IsCancellationRequested)
+                {
+                    seen.Add(await AddressAsync());
+                }
+
+                return seen;
+            },
+            Cancel);
+
+        for (var i = 0; i < 300; i++)
+        {
+            await File.WriteAllTextAsync(file, address, Cancel);
+            await Task.Delay(1, Cancel);
+            File.Delete(file);
+        }
+
+        await done.CancelAsync();
+        Assert.Subset(new HashSet<string?> { null, address }, await asking);
+    }
+
     private static bool Pass(FakeTimeProvider time, int seconds)
     {
         time.Advance(TimeSpan.FromSeconds(seconds));

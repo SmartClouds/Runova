@@ -71,6 +71,41 @@ public sealed class ChangingTests : IAsyncDisposable
         Assert.Equal("trash", await WhereAsync(sam, gone));
     }
 
+    /// <summary>One that is sorted already stays there when the inbox is cleared, and undo has to know what moved.</summary>
+    [Fact]
+    public async Task An_action_in_a_folder_moves_only_what_is_there_and_names_it()
+    {
+        var sam = await MailPerson.JoinAsync(_world);
+        var trips = await MadeAsync<FolderDto>(sam, "folders", new { name = "Trips" });
+        var sorted = await sam.GetsAsync("a@x");
+        await sam.DoAsync(new { action = "move", messageIds = new[] { sorted.Id }, folderId = trips.Id });
+        var fresh = await sam.GetsAsync("b@x", "Re: Hello", headers: "In-Reply-To: <a@x>");
+
+        var response = await sam.TryAsync(new { action = "archive", threadIds = new[] { fresh.ThreadId }, inFolderId = fresh.FolderId });
+
+        var result = (await response.Content.ReadFromJsonAsync<ActionResultDto>(Cancel))!;
+        Assert.Equal(1, result.Changed);
+        Assert.Equal([new ChangedMessageDto(fresh.Id, fresh.FolderId)], result.Messages);
+        Assert.Equal(("Trips", "archive"), (await WhereAsync(sam, sorted), await WhereAsync(sam, fresh)));
+    }
+
+    /// <summary>Somebody who looks into the trash can take a conversation from there to any folder.</summary>
+    [Fact]
+    public async Task A_conversation_moves_out_of_the_trash_when_it_is_meant_there()
+    {
+        var sam = await MailPerson.JoinAsync(_world);
+        var trips = await MadeAsync<FolderDto>(sam, "folders", new { name = "Trips" });
+        var kept = await sam.GetsAsync("a@x");
+        var gone = await sam.GetsAsync("b@x", "Re: Hello", headers: "In-Reply-To: <a@x>");
+        await sam.DoAsync("trash", gone);
+        var trash = (await sam.FolderAsync("trash")).Id;
+
+        await sam.DoAsync(new { action = "move", threadIds = new[] { gone.ThreadId }, folderId = trips.Id });
+        Assert.Equal(("Trips", "trash"), (await WhereAsync(sam, kept), await WhereAsync(sam, gone)));
+        await sam.DoAsync(new { action = "move", threadIds = new[] { gone.ThreadId }, folderId = trips.Id, inFolderId = trash });
+        Assert.Equal("Trips", await WhereAsync(sam, gone));
+    }
+
     [Fact]
     public async Task Trash_and_back_returns_a_message_to_where_it_was()
     {

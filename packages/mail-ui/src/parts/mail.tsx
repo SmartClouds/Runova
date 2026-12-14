@@ -126,6 +126,8 @@ export function usePages<Item, Answer extends Part<Item> = Part<Item>>(
     refetch: read.refetch,
     more: read.hasNextPage ? () => void read.fetchNextPage() : undefined,
     isLoadingMore: read.isFetchingNextPage,
+    /** It is still what was asked before. */
+    isOld: read.isPlaceholderData,
   };
 }
 

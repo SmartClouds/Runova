@@ -29,9 +29,9 @@ internal sealed partial class TemporaryAddress(
 
     /// <summary>Where the server can be reached, as somebody on the server itself asks. Null when it cannot.</summary>
     public static async Task<string?> ReadAsync(MailDbContext db, MailPaths paths, CancellationToken cancellationToken) =>
-        await db.CloudflareSetups.AsNoTracking().Select(s => s.Hostname).SingleOrDefaultAsync(cancellationToken) is { } name ? "https://" + name
-        : File.Exists(FileIn(paths.DataDirectory)) ? await File.ReadAllTextAsync(FileIn(paths.DataDirectory), cancellationToken)
-        : null;
+        await db.CloudflareSetups.AsNoTracking().Select(s => s.Hostname).SingleOrDefaultAsync(cancellationToken) is { } name
+            ? "https://" + name
+            : await ReadFileAsync(FileIn(paths.DataDirectory), cancellationToken);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -91,6 +91,21 @@ internal sealed partial class TemporaryAddress(
         }
 
         return false;
+    }
+
+    /// <summary>The server may write the file or take it away this very moment, and reading must not stop it.</summary>
+    private static async Task<string?> ReadFileAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return await reader.ReadToEndAsync(cancellationToken) is { Length: > 0 } address ? address : null;
+        }
+        catch (Exception error) when (error is FileNotFoundException or UnauthorizedAccessException)
+        {
+            // Windows refuses a file that is halfway gone, where Linux says it is not there.
+            return null;
+        }
     }
 
     private static string FileIn(string dataDirectory) => Path.Combine(dataDirectory, FileName);

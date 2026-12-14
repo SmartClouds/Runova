@@ -3,10 +3,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { App } from './App';
+import { mailbox } from './mail/testing/samples';
 import { startTheme } from './theme';
+
+vi.mock('./mail/live', () => ({ useLive: () => undefined }));
 
 const person = (change: Partial<AccountDto> = {}): AccountDto => ({
   id: 'me',
@@ -20,7 +23,12 @@ const person = (change: Partial<AccountDto> = {}): AccountDto => ({
 });
 
 /** A server with one account, which is signed in or not. */
-function server(state: { me: AccountDto | null; setupRequired?: boolean; down?: boolean }) {
+function server(state: {
+  me: AccountDto | null;
+  setupRequired?: boolean;
+  down?: boolean;
+  hasMailbox?: boolean;
+}) {
   const requests: string[] = [];
   const answers: Record<string, (request: MailRequest) => unknown> = {
     'GET /health': () => ({
@@ -45,6 +53,8 @@ function server(state: { me: AccountDto | null; setupRequired?: boolean; down?: 
       state.me = person({ role: 'owner' });
       return state.me;
     },
+    'GET /mail': () => (state.hasMailbox ? mailbox() : 404),
+    'GET /mail/threads': () => ({ items: [], next: null }),
     'GET /me/sessions': () => [],
     'GET /admin/domains': () => (state.me ? { domains: [], available: [], problem: null } : 401),
     'GET /admin/cloudflare': () => ({ connected: false, tokenPage: '', rights: [], address: null }),
@@ -55,6 +65,12 @@ function server(state: { me: AccountDto | null; setupRequired?: boolean; down?: 
     const route = `${request.method} ${request.path.replace('/api/v1', '').split('?')[0]}`;
     requests.push(route);
     const body = answers[route]?.(request);
+    if (body === 404) {
+      return {
+        status: 404,
+        body: { type: 'https://runovahq.com/problems/not-found', detail: 'No mailbox.' },
+      };
+    }
     return body === 401
       ? {
           status: 401,
@@ -141,8 +157,24 @@ describe('the web app', () => {
     const { place } = start(client, '/admin/people');
 
     expect(await screen.findByText('Where you are signed in')).toBeVisible();
-    expect(place.current).toBe('/account');
+    expect(place.current).toBe('/settings/account');
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+  });
+
+  it('opens the mail of somebody who has a mailbox, next to the admin panel', async () => {
+    const { client } = server({ me: person(), hasMailbox: true });
+    const { user, place } = start(client);
+
+    expect(await screen.findByLabelText('Search mail')).toBeVisible();
+    expect(place.current).toBe('/mail/inbox');
+    await user.click(screen.getByRole('link', { name: 'Admin' }));
+    expect(await screen.findByText('No domain yet')).toBeVisible();
+    expect(screen.queryByLabelText('Search mail')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Account of Sam' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Settings' }));
+    expect(await screen.findByRole('heading', { name: 'General' })).toBeVisible();
+    expect(place.current).toBe('/settings/general');
   });
 
   it('says that the server does not answer, and tries again', async () => {

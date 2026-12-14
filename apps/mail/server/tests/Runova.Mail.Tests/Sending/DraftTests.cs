@@ -230,7 +230,7 @@ public sealed class DraftTests : IAsyncLifetime
         Assert.Equal((question.ThreadId, question.Id), (draft.ThreadId, draft.AnswersId));
         var thread = Assert.Single((await _sam.GetAsync<ThreadPageDto>("/threads")).Items);
         // What is still being written is not the news of the conversation.
-        Assert.Equal(("Lunch?", true, 2), (thread.Subject, thread.HasDraft, thread.Count));
+        Assert.Equal(("Lunch?", true, 2), (thread.Subject, thread.SendState == "draft", thread.Count));
     }
 
     [Fact]
@@ -265,6 +265,21 @@ public sealed class DraftTests : IAsyncLifetime
         await PutAsync(own, Draft(), kim);
         var stolen = await kim.Client.PostAsJsonAsync($"/api/v1/mail/drafts/{own}/files/copy", new { messageId = paper.Id }, Cancel);
         Assert.Equal(HttpStatusCode.NotFound, stolen.StatusCode);
+    }
+
+    /// <summary>An answer shows the pictures of the letter it quotes, and has no use for its files.</summary>
+    [Fact]
+    public async Task An_answer_takes_only_the_pictures_along()
+    {
+        const string Parts = "--b\r\nContent-Type: text/html\r\n\r\n<p>See <img src=\"cid:p@x\"></p>\r\n--b\r\nContent-Type: image/png; name=p.png\r\nContent-ID: <p@x>\r\nContent-Disposition: inline; filename=p.png\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--b\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0xLjc=\r\n--b--\r\n";
+        await _world.DeliverAsync(Encoding.ASCII.GetBytes("From: lee@example.org\r\nTo: sam@example.com\r\nSubject: Paper\r\nMessage-ID: <paper@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=b\r\n\r\n" + Parts));
+        var paper = (await _world.MessagesAsync(_sam.Mailbox.Id)).Single();
+        var id = Guid.CreateVersion7();
+        await SaveAsync(id, Draft(answersId: paper.Id));
+
+        var copied = await ReadAsync<DraftFileDto[]>(await _sam.Client.PostAsJsonAsync($"/api/v1/mail/drafts/{id}/files/copy", new { messageId = paper.Id, picturesOnly = true }, Cancel));
+
+        Assert.Equal(("p.png", "p@x", true), (Assert.Single(copied).FileName, copied[0].ContentId, copied[0].Inline));
     }
 
     [Fact]

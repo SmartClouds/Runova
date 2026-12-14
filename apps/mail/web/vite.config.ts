@@ -27,7 +27,8 @@ export default defineConfig({
     port: 5190,
     strictPort: true,
     proxy: {
-      '/api': { target: process.env.MAIL_SERVER ?? 'http://127.0.0.1:8480', ws: true },
+      '/api': { target: process.env.MAIL_SERVER ?? 'http://127.0.0.1:8480' },
+      '/hubs': { target: process.env.MAIL_SERVER ?? 'http://127.0.0.1:8480', ws: true },
     },
   },
   build: {

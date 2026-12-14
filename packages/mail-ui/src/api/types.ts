@@ -16,10 +16,12 @@ export interface ActionRequest {
   threadIds?: string[] | null;
   folderId?: string | null;
   labelId?: string | null;
+  inFolderId?: string | null;
 }
 
 export interface ActionResultDto {
   changed: number;
+  messages: ChangedMessageDto[];
 }
 
 export interface AddressDto {
@@ -92,6 +94,11 @@ export interface ChangePasswordRequest {
   newPassword?: string | null;
 }
 
+export interface ChangedMessageDto {
+  id: string;
+  folderId: string;
+}
+
 export interface ChangesDto {
   next: string;
   more: boolean;
@@ -133,6 +140,7 @@ export interface ConfirmTwoFactorRequest {
 
 export interface CopyFilesRequest {
   messageId: string;
+  picturesOnly: boolean;
 }
 
 export interface DayDto {
@@ -619,12 +627,13 @@ export interface ThreadDto {
   subject: string;
   snippet: string;
   people: Person[];
+  to: Person[];
   count: number;
   unread: number;
   receivedAt: number;
   isStarred: boolean;
   hasAttachments: boolean;
-  hasDraft: boolean;
+  sendState: string | null;
   labelIds: string[];
 }
 

@@ -67,6 +67,7 @@ internal static class MailEndpoints
         mail.MapPatch("/labels/{id:guid}", ChangeLabelAsync);
         mail.MapDelete("/labels/{id:guid}", DeleteLabelAsync);
 
+        mail.MapGet("/contacts", ContactsAsync);
         mail.MapGet("/senders", SendersAsync);
         mail.MapPost("/senders", SaveSenderAsync);
         mail.MapDelete("/senders/{id:guid}", DeleteSenderAsync);
@@ -131,6 +132,11 @@ internal static class MailEndpoints
     private static async Task<Results<Ok<IReadOnlyList<MessageSummaryDto>>, ProblemHttpResult>> ThreadAsync(
         Guid id, OwnMailbox own, MailReading reading, CancellationToken cancellationToken) =>
         await reading.ThreadAsync(own.Id, id, cancellationToken) is { Count: > 0 } messages ? TypedResults.Ok(messages) : NoMessage();
+
+    /// <summary>Suggests people for what somebody typed so far.</summary>
+    private static async Task<Ok<IReadOnlyList<Person>>> ContactsAsync(
+        OwnMailbox own, MailReading reading, CancellationToken cancellationToken, string q = "") =>
+        TypedResults.Ok(await reading.ContactsAsync(own.Id, q.Length > 100 ? q[..100] : q, cancellationToken));
 
     private static async Task<Results<Ok<MessageDto>, ProblemHttpResult>> MessageAsync(
         Guid id, OwnMailbox own, MailReading reading, MailFiles files, CancellationToken cancellationToken, bool images = false)

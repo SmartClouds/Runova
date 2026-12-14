@@ -195,9 +195,9 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
     }
 
     /// <summary>Takes along what another message of the person has attached.</summary>
-    public async Task<Outcome<IReadOnlyList<DraftFileDto>>> CopyFilesAsync(Guid mailboxId, Guid id, Guid messageId, CancellationToken cancellationToken)
+    public async Task<Outcome<IReadOnlyList<DraftFileDto>>> CopyFilesAsync(Guid mailboxId, Guid id, CopyFilesRequest request, CancellationToken cancellationToken)
     {
-        if (await db.Messages.AsNoTracking().SingleOrDefaultAsync(m => m.MailboxId == mailboxId && m.Id == messageId, cancellationToken) is not { } message
+        if (await db.Messages.AsNoTracking().SingleOrDefaultAsync(m => m.MailboxId == mailboxId && m.Id == request.MessageId, cancellationToken) is not { } message
             || await files.OpenAsync(message.RawObject, cancellationToken) is not { } raw)
         {
             return Problems.Of(Problems.NotFound, "That message is not in your mailbox.");
@@ -210,7 +210,7 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
         }
 
         var copies = new List<OutgoingFile>();
-        foreach (var file in message.Attachments)
+        foreach (var file in message.Attachments.Where(file => file.Inline || !request.PicturesOnly))
         {
             content.Position = 0;
             if (MessageReader.OpenAttachment(content, file.Index) is { } opened)
@@ -224,7 +224,7 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
             }
         }
 
-        return await AddAsync(mailboxId, id, copies, cancellationToken);
+        return copies.Count == 0 ? Array.Empty<DraftFileDto>() : await AddAsync(mailboxId, id, copies, cancellationToken);
     }
 
     public async Task<Outcome<bool>> RemoveFileAsync(Guid mailboxId, Guid id, int index, CancellationToken cancellationToken)

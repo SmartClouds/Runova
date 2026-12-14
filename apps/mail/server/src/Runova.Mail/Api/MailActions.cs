@@ -82,17 +82,24 @@ internal sealed class MailActions(MailDbContext db, MailboxWriter writer, MailFi
 
         var away = folders.Where(f => f.Kind is FolderKinds.Spam or FolderKinds.Trash).Select(f => f.Id).ToList();
         var inThreads = _onSpamAndTrash.Contains(action);
+        // Sorting a conversation away is about what came in. Only the trash takes the answers too.
+        var stays = action is "archive" or "move" or "spam" ? folders.Single(f => f.Kind == FolderKinds.Sent).Id : Guid.Empty;
         var selected = db.Messages.Where(m => m.MailboxId == mailboxId
-            && (messageIds.Contains(m.Id) || (threadIds.Contains(m.ThreadId) && away.Contains(m.FolderId) == inThreads)));
+            && (messageIds.Contains(m.Id)
+                || (threadIds.Contains(m.ThreadId)
+                    && (request.InFolderId == null
+                        ? away.Contains(m.FolderId) == inThreads && m.FolderId != stays
+                        : m.FolderId == request.InFolderId))));
         if (!await selected.AnyAsync(cancellationToken))
         {
-            return new ActionResultDto(0);
+            return new ActionResultDto(0, []);
         }
 
         var lessons = action is "spam" or "notSpam" ? await ReadWordsAsync(selected, action == "spam", cancellationToken) : [];
         return await writer.ChangeAsync<Outcome<ActionResultDto>>(mailboxId, async mailbox =>
         {
             var messages = await selected.ToListAsync(cancellationToken);
+            var before = messages.ToDictionary(m => m.Id, m => m.FolderId);
             var changed = action switch
             {
                 "read" or "unread" => Flag(messages, m => m.IsRead, (m, on) => m.IsRead = on, action == "read"),
@@ -114,7 +121,7 @@ internal sealed class MailActions(MailDbContext db, MailboxWriter writer, MailFi
             }
 
             await LearnAsync(mailbox, messages, lessons, action == "spam", cancellationToken);
-            return new ActionResultDto(changed.Count);
+            return new ActionResultDto(changed.Count, [.. changed.Select(m => new ChangedMessageDto(m.Id, before[m.Id]))]);
         }, cancellationToken);
     }
 
@@ -136,7 +143,7 @@ internal sealed class MailActions(MailDbContext db, MailboxWriter writer, MailFi
         {
             var messages = await db.Messages.AsNoTracking().Where(m => m.FolderId == folderId).ToListAsync(cancellationToken);
             await writer.DeleteAsync(mailbox, messages, cancellationToken);
-            return new ActionResultDto(messages.Count);
+            return new ActionResultDto(messages.Count, []);
         }, cancellationToken);
     }
 

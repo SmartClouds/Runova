@@ -83,7 +83,7 @@ internal static class SendingEndpoints
 
     private static async Task<Results<Ok<IReadOnlyList<DraftFileDto>>, ProblemHttpResult>> CopyFilesAsync(
         Guid id, CopyFilesRequest request, OwnMailbox own, Drafts drafts, CancellationToken cancellationToken) =>
-        MailEndpoints.Ok(await drafts.CopyFilesAsync(own.Id, id, request.MessageId, cancellationToken));
+        MailEndpoints.Ok(await drafts.CopyFilesAsync(own.Id, id, request, cancellationToken));
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveFileAsync(
         Guid id, int index, OwnMailbox own, Drafts drafts, CancellationToken cancellationToken) =>

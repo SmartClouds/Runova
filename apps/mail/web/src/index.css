@@ -3,3 +3,71 @@
 @source "../../../../packages/mail-ui/src";
 @source "../../../desktop/src/renderer/src/components/ui";
 @source "../../../desktop/src/renderer/src/components/pageKit";
+
+/* The text of a letter while it is written (E162), close to how it looks when somebody reads it. */
+.letter-text {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+
+  & p {
+    margin-bottom: 0.5em;
+  }
+  & ul,
+  & ol {
+    margin: 0 0 0.5em;
+    padding-left: 1.5em;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & :is(h1, h2, h3) {
+    margin-bottom: 0.4em;
+    font-weight: 600;
+  }
+  & h1 {
+    font-size: 1.4em;
+  }
+  & h2 {
+    font-size: 1.2em;
+  }
+  & blockquote {
+    margin: 0 0 0.5em;
+    padding-left: 12px;
+    box-shadow: inset 3px 0 0 hsl(var(--foreground) / 0.2);
+  }
+  & pre {
+    margin-bottom: 0.5em;
+    padding: 8px 12px;
+    overflow-x: auto;
+    border-radius: 8px;
+    background: hsl(var(--foreground) / 0.06);
+    font-size: 13px;
+  }
+  & a {
+    color: hsl(var(--primary));
+    font-weight: 500;
+  }
+  & img {
+    display: inline;
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+  & img.ProseMirror-selectednode {
+    outline: 2px solid hsl(var(--primary));
+  }
+  & .runova_signature {
+    color: hsl(var(--muted-foreground));
+  }
+  & p.is-editor-empty:first-child::before {
+    float: left;
+    height: 0;
+    color: hsl(var(--muted-foreground) / 0.7);
+    content: attr(data-placeholder);
+    pointer-events: none;
+  }
+}

@@ -16,6 +16,7 @@ function draw(): void {
   const isDark = theme === 'dark' || (theme === 'system' && dark.matches);
   document.documentElement.classList.toggle('dark', isDark);
   document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+  for (const listener of listeners) listener();
 }
 
 /** Draws the theme, now and whenever the system changes its mind. */
@@ -28,11 +29,15 @@ export function setTheme(theme: Theme): void {
   if (theme === 'system') localStorage.removeItem(KEY);
   else localStorage.setItem(KEY, theme);
   draw();
-  for (const listener of listeners) listener();
 }
 
-export const useTheme = (): Theme =>
-  useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, chosen);
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const useTheme = (): Theme => useSyncExternalStore(listen, chosen);
+
+/** What is drawn now, whoever chose it. */
+export const useIsDark = (): boolean =>
+  useSyncExternalStore(listen, () => document.documentElement.classList.contains('dark'));

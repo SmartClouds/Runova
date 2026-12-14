@@ -73,7 +73,7 @@ test('gives somebody a mailbox, and they choose their own password', async ({
   await other.getByLabel('Password you were given').fill(password);
   await other.getByLabel('New password').fill('four words of their own');
   await other.getByRole('button', { name: 'Save and go on' }).click();
-  await expect(other.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(other.getByText('Your inbox is empty')).toBeVisible();
   await other.close();
 
   // Removing somebody needs the password again, a while after signing in.

@@ -21,6 +21,7 @@ import {
   faArrowUpRightFromSquare,
   faAt,
   faBan,
+  faBars,
   faBarsStaggered,
   faBell,
   faBold,
@@ -83,6 +84,7 @@ import {
   faEllipsis,
   faEllipsisVertical,
   faEnvelope,
+  faEnvelopeOpen,
   faExpand,
   faEye,
   faEyeSlash,
@@ -157,6 +159,8 @@ import {
   faQrcode,
   faQuoteLeft,
   faRepeat,
+  faReply,
+  faReplyAll,
   faRightFromBracket,
   faRightToBracket,
   faRobot,
@@ -170,6 +174,7 @@ import {
   faScissors,
   faServer,
   faShapes,
+  faShare,
   faShield,
   faShieldHalved,
   faSliders,
@@ -195,6 +200,7 @@ import {
   faTowerBroadcast,
   faTrashCan,
   faTriangleExclamation,
+  faUnderline,
   faUpload,
   faUserMinus,
   faUserPlus,
@@ -589,6 +595,12 @@ export const FileSignature = makeIcon(faFileSignature);
 export const Shapes = makeIcon(faShapes);
 export const AtSign = makeIcon(faAt);
 export const Mail = makeIcon(faEnvelope);
+export const MailOpen = makeIcon(faEnvelopeOpen);
+export const Reply = makeIcon(faReply);
+export const ReplyAll = makeIcon(faReplyAll);
+export const Forward = makeIcon(faShare);
+export const Underline = makeIcon(faUnderline);
+export const Menu = makeIcon(faBars);
 export const AlignLeft = makeIcon(faAlignLeft);
 export const Indent = makeIcon(faIndent);
 

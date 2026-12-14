@@ -4,8 +4,10 @@
   "private": true,
   "description": "Runova Mail's screens and the client of its API, for the web app and the desktop app.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./admin": "./src/admin/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

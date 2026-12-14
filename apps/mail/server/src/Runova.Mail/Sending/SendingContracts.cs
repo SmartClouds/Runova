@@ -42,8 +42,11 @@ internal sealed record DraftDto(
     long? SendAt,
     string? SendProblem);
 
-/// <summary>Takes the attachments of a message along, to pass them on.</summary>
-internal sealed record CopyFilesRequest(Guid MessageId);
+/// <summary>
+/// Takes the attachments of a message along, to pass them on. With <c>PicturesOnly</c>, just the ones its
+/// text shows, for an answer that quotes it.
+/// </summary>
+internal sealed record CopyFilesRequest(Guid MessageId, bool PicturesOnly = false);
 
 /// <summary>
 /// Sends a draft: at <c>At</c>, or after <c>UndoSeconds</c> (0 to 60) in which it can be taken back.

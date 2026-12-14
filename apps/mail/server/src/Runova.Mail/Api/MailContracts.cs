@@ -60,19 +60,22 @@ internal sealed record MessageDto(
 
 /// <summary>
 /// A conversation as a list shows it, by its newest message. A draft only counts as that when there is
-/// nothing else, and <c>HasDraft</c> says there is one.
+/// nothing else. <c>SendState</c> is how far something written here is that has not gone out, such as
+/// <c>draft</c>, <c>scheduled</c> or <c>failed</c>, and null when nothing waits. <c>To</c> is who the newest
+/// one went to.
 /// </summary>
 internal sealed record ThreadDto(
     Guid Id,
     string Subject,
     string Snippet,
     IReadOnlyList<Person> People,
+    IReadOnlyList<Person> To,
     int Count,
     int Unread,
     long ReceivedAt,
     bool IsStarred,
     bool HasAttachments,
-    bool HasDraft,
+    string? SendState,
     IReadOnlyList<Guid> LabelIds);
 
 /// <summary><c>Next</c> is the cursor of the next page, or null on the last one.</summary>
@@ -94,11 +97,17 @@ internal sealed record ChangesDto(
 /// Does one thing to messages, or to every message of conversations. <c>Action</c> is <c>read</c>,
 /// <c>unread</c>, <c>star</c>, <c>unstar</c>, <c>archive</c>, <c>move</c> (with <c>FolderId</c>), <c>trash</c>,
 /// <c>spam</c>, <c>notSpam</c>, <c>restore</c>, <c>delete</c>, <c>label</c> or <c>unlabel</c> (with <c>LabelId</c>).
+/// With <c>InFolderId</c>, only the messages of a conversation that are in that folder are meant. Without it,
+/// archive and move leave the ones in Sent there.
 /// </summary>
 internal sealed record ActionRequest(
-    string? Action, IReadOnlyList<Guid>? MessageIds, IReadOnlyList<Guid>? ThreadIds, Guid? FolderId, Guid? LabelId);
+    string? Action, IReadOnlyList<Guid>? MessageIds, IReadOnlyList<Guid>? ThreadIds, Guid? FolderId, Guid? LabelId, Guid? InFolderId = null);
 
-internal sealed record ActionResultDto(int Changed);
+/// <summary>Where a message was before an action.</summary>
+internal sealed record ChangedMessageDto(Guid Id, Guid FolderId);
+
+/// <summary>Which messages are not as they were, so that it can be undone for exactly those.</summary>
+internal sealed record ActionResultDto(int Changed, IReadOnlyList<ChangedMessageDto> Messages);
 
 internal sealed record FolderRequest(string? Name, Guid? ParentId);
 

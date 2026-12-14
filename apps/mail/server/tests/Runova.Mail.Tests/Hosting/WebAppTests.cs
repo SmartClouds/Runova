@@ -55,6 +55,8 @@ public sealed class WebAppTests : IAsyncLifetime
         Assert.Contains("default-src 'none'", policy);
         Assert.Contains("script-src 'self'", policy);
         Assert.Contains("frame-ancestors 'none'", policy);
+        // Pictures in a letter, once somebody asked for them. The frame of a letter is stricter until then.
+        Assert.Contains("img-src 'self' data: blob: https:", policy);
         Assert.Contains("base-uri 'none'", policy);
         Assert.Equal("no-referrer", Assert.Single(page.Headers.GetValues("Referrer-Policy")));
         Assert.Equal("nosniff", Assert.Single(page.Headers.GetValues("X-Content-Type-Options")));
