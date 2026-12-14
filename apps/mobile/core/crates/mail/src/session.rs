@@ -9,6 +9,7 @@ use crate::accounts::{Tokens, load_tokens, remove_tokens, save_tokens};
 use crate::http::{ANSWER_TIMEOUT, ApiError, Http, Payload, read};
 use crate::secure::SecureStore;
 use reqwest::Method;
+use runova_signalr::client::hub_url;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -75,6 +76,10 @@ impl Session {
 
     pub fn url(&self, path: &str) -> String {
         format!("{}/api/v1{path}", self.base)
+    }
+
+    pub fn hub_url(&self) -> String {
+        hub_url(&self.base, "/hubs/mail")
     }
 
     fn stored(&self) -> Option<Tokens> {

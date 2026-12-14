@@ -15,7 +15,9 @@ struct RunovaMailApp: App {
                     case .active:
                         lock.returned()
                         model.resume()
-                    case .background: lock.left()
+                    case .background:
+                        lock.left()
+                        model.pause()
                     default: break
                     }
                 }

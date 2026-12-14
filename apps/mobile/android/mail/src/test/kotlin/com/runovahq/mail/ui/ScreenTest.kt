@@ -17,6 +17,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import uniffi.runova_mail.AccountView
 import uniffi.runova_mail.MailView
+import uniffi.runova_mail.MailboxView
+import uniffi.runova_mail.PreferencesView
 import uniffi.runova_mail.SignInStep
 import uniffi.runova_mail.SignInView
 
@@ -25,8 +27,19 @@ private val SCREENSHOTS = RoborazziOptions(
     compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
 )
 
-val sam = AccountView("1", "sam@example.com", "Sam Reed", "mail.example.com", "SR", 0u, true, false)
-val kim = AccountView("2", "kim@example.com", "Kim Vos", "mail.example.com", "KV", 2u, false, false)
+val sam = AccountView("1", "sam@example.com", "Sam Reed", "mail.example.com", "SR", 0u, true, false, 3u)
+val kim = AccountView("2", "kim@example.com", "Kim Vos", "mail.example.com", "KV", 2u, false, false, 0u)
+
+fun mailView(accounts: List<AccountView>, signIn: SignInView?, mailbox: MailboxView? = null) = MailView(
+    accounts = accounts,
+    mailbox = mailbox,
+    search = null,
+    reader = null,
+    composer = null,
+    notice = null,
+    preferences = PreferencesView(10u, false, emptyList()),
+    signIn = signIn,
+)
 
 fun signIn(
     step: SignInStep,

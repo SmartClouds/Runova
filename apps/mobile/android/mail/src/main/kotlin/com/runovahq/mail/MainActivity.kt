@@ -54,7 +54,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) appLock.left()
+        if (isChangingConfigurations) return
+        appLock.left()
+        engine.core.pause()
     }
 
     private fun mailIntents(): MailIntents {

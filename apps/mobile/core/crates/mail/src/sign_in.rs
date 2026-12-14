@@ -61,6 +61,16 @@ impl SignIn {
 }
 
 /// Why a sign-in was refused.
+/// Six digits come from the authenticator app, maybe with a space. Anything else is a recovery code.
+pub(crate) fn code_or_recovery(typed: &str) -> (Option<String>, Option<String>) {
+    let digits = typed.replace(' ', "");
+    if digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_digit()) {
+        return (Some(digits), None);
+    }
+    let typed = typed.trim();
+    (None, (!typed.is_empty()).then(|| typed.to_owned()))
+}
+
 fn refusal(error: &ApiError, step: SignInStep) -> String {
     match error {
         ApiError::Refused(Problem { slug, retry_at, .. }) if slug == "sign-in-blocked" => {
@@ -80,7 +90,7 @@ fn refusal(error: &ApiError, step: SignInStep) -> String {
 
 impl Runner {
     /// `then` with the answer, if the sign-in still waits for it.
-    fn answer<T: Send + 'static>(
+    fn attempt<T: Send + 'static>(
         &mut self,
         work: impl Future<Output = T> + Send + 'static,
         then: impl FnOnce(&mut Runner, T) + Send + 'static,
@@ -100,7 +110,7 @@ impl Runner {
         });
     }
 
-    fn complain(&mut self, text: impl Into<String>) {
+    fn refuse_sign_in(&mut self, text: impl Into<String>) {
         if let Some(sign_in) = self.sign_in.as_mut() {
             sign_in.problem = Some(text.into());
         }
@@ -143,21 +153,21 @@ impl Runner {
         sign_in.email = email.trim().to_owned();
         match domain_of(&sign_in.email).and_then(usual_address) {
             Some(address) => self.look_at(address, true),
-            None => self.complain("Enter your whole email address, such as sam@example.com."),
+            None => self.refuse_sign_in("Enter your whole email address, such as sam@example.com."),
         }
     }
 
     pub fn submit_server(&mut self, typed: &str) {
         match server_address(typed) {
             Some(address) => self.look_at(address, false),
-            None => self.complain("Enter an address such as mail.example.com."),
+            None => self.refuse_sign_in("Enter an address such as mail.example.com."),
         }
     }
 
     /// Looks whether a mail server is there. A guess that was wrong is not the person's mistake.
     fn look_at(&mut self, address: String, is_guess: bool) {
         let (http, base) = (self.http.clone(), (self.deps.reach)(&address));
-        self.answer(
+        self.attempt(
             async move { look(&http, &base).await },
             move |runner, found| {
                 let name = name_of(&address).to_owned();
@@ -168,14 +178,14 @@ impl Runner {
                         }
                         runner.go(SignInStep::Password);
                     }
-                    Ok(Found::NotSetUp) => runner.complain(format!(
+                    Ok(Found::NotSetUp) => runner.refuse_sign_in(format!(
                         "The mail server at {name} is not set up yet. Open it in a browser to finish that."
                     )),
                     _ if is_guess => runner.go(SignInStep::Server),
                     Ok(Found::Nothing) => {
-                        runner.complain(format!("There is no Runova Mail server at {name}."));
+                        runner.refuse_sign_in(format!("There is no Runova Mail server at {name}."));
                     }
-                    Err(_) => runner.complain(format!(
+                    Err(_) => runner.refuse_sign_in(format!(
                         "Couldn't reach {name}. Check the address and your connection."
                     )),
                 }
@@ -189,14 +199,14 @@ impl Runner {
         };
         sign_in.password = Zeroizing::new(password);
         if sign_in.password.is_empty() {
-            return self.complain("Enter your password.");
+            return self.refuse_sign_in("Enter your password.");
         }
         self.ask_for_tokens(None, SignInStep::Password);
     }
 
     pub fn submit_code(&mut self, code: &str) {
         match code.trim() {
-            "" => self.complain("Enter the code from your authenticator app."),
+            "" => self.refuse_sign_in("Enter the code from your authenticator app."),
             code => self.ask_for_tokens(Some(code.to_owned()), SignInStep::Code),
         }
     }
@@ -205,21 +215,17 @@ impl Runner {
         let Some(sign_in) = self.sign_in.as_ref() else {
             return;
         };
-        // Six digits come from the app, maybe with a space. Anything else is a recovery code.
-        let digits = code
-            .as_ref()
-            .map(|c| c.replace(' ', ""))
-            .filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_digit()));
+        let (digits, recovery) = code_or_recovery(code.as_deref().unwrap_or_default());
         let body = json!({
             "email": sign_in.email,
             "password": *sign_in.password,
-            "recoveryCode": if digits.is_some() { None } else { code },
+            "recoveryCode": recovery,
             "code": digits,
             "client": self.deps.platform,
             "deviceName": self.deps.device_name,
         });
         let (http, base) = (self.http.clone(), (self.deps.reach)(&sign_in.server));
-        self.answer(
+        self.attempt(
             async move {
                 let url = format!("{base}/api/v1/auth/tokens");
                 http.json::<Granted>(Method::POST, &url, None, &Payload::Json(body))
@@ -234,7 +240,7 @@ impl Runner {
                 }
                 Ok(granted) => runner.welcome(&granted),
                 Err(error) if error.is("two-factor-required") => runner.go(SignInStep::Code),
-                Err(error) => runner.complain(refusal(&error, step)),
+                Err(error) => runner.refuse_sign_in(refusal(&error, step)),
             },
         );
     }
@@ -250,7 +256,7 @@ impl Runner {
         let token = granted.access_token.clone();
         let body = json!({ "currentPassword": *sign_in.password, "newPassword": password });
         let (http, base) = (self.http.clone(), (self.deps.reach)(&sign_in.server));
-        self.answer(
+        self.attempt(
             async move {
                 let url = format!("{base}/api/v1/me/password");
                 http.json::<Account>(Method::PUT, &url, Some(&token), &Payload::Json(body))
@@ -262,7 +268,7 @@ impl Runner {
                         runner.welcome(&granted);
                     }
                 }
-                Err(error) => runner.complain(refusal(&error, SignInStep::NewPassword)),
+                Err(error) => runner.refuse_sign_in(refusal(&error, SignInStep::NewPassword)),
             },
         );
     }
@@ -286,5 +292,7 @@ impl Runner {
             is_signed_out: false,
         });
         self.save_accounts();
+        self.open_place("inbox");
+        self.wake(&account.id);
     }
 }

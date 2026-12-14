@@ -4,16 +4,20 @@
 
 #[path = "../../../ffi/tests/common/website.rs"]
 pub mod contract;
+mod front;
+pub mod mailbox;
 
 use contract::{Call, Fill, Website, serve};
+use mailbox::Mailbox;
 use runova_mail::engine::{Dependencies, MailCore};
 use runova_mail::secure::SecureStore;
 use runova_mail::view::{MailListener, MailView, SignInStep};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
 const SNAPSHOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -67,7 +71,11 @@ pub struct Signed {
     pub person: String,
     pub access: String,
     pub refresh: String,
+    /// The token before that one still works for 30 seconds.
+    pub before: String,
 }
+
+type Trouble = Box<dyn Fn(&Call) -> Option<(u16, Value)> + Send>;
 
 #[derive(Default)]
 pub struct State {
@@ -76,6 +84,13 @@ pub struct State {
     pub issued: usize,
     pub refreshes: usize,
     pub setup_required: bool,
+    pub mail: HashMap<String, Mailbox>,
+    /// Every call that was answered, as `GET /api/v1/mail/changes?since=0&limit=100`.
+    pub calls: Vec<String>,
+    /// The server is there, and cannot do anything.
+    pub is_down: bool,
+    /// Asked before everything else, to refuse something.
+    pub trouble: Option<Trouble>,
 }
 
 impl State {
@@ -94,6 +109,10 @@ impl State {
             person: person.to_owned(),
             access: format!("access-{}", self.issued),
             refresh: format!("refresh-{}", self.issued),
+            before: match at {
+                Some(at) => self.sessions[at].refresh.clone(),
+                None => String::new(),
+            },
         };
         let answer = json!({
             "accessToken": signed.access, "refreshToken": signed.refresh,
@@ -104,6 +123,18 @@ impl State {
             None => self.sessions.push(signed),
         }
         answer
+    }
+
+    pub fn sam(&mut self) -> &mut Mailbox {
+        self.mail.get_mut(SAM).unwrap()
+    }
+
+    pub fn kim(&mut self) -> &mut Mailbox {
+        self.mail.get_mut(KIM).unwrap()
+    }
+
+    fn revisions(&self) -> i64 {
+        self.mail.values().map(|mailbox| mailbox.revision).sum()
     }
 
     /// Every access token stops working, as it does after 15 minutes.
@@ -141,6 +172,7 @@ pub struct FakeServer {
     pub url: String,
     pub state: Arc<Mutex<State>>,
     pub api: Arc<Website>,
+    news: broadcast::Sender<i64>,
 }
 
 impl FakeServer {
@@ -150,20 +182,64 @@ impl FakeServer {
                 Person::new(SAM, "sam@example.com", "Sam Reed"),
                 Person::new(KIM, "kim@example.com", "kim@example.com"),
             ],
+            mail: HashMap::from([
+                (SAM.to_owned(), Mailbox::new("sam@example.com")),
+                (KIM.to_owned(), Mailbox::new("kim@example.com")),
+            ]),
             ..State::default()
         }));
         let api = Website::load_from(SNAPSHOT, Fill::Least);
-        let inside = state.clone();
-        api.handle(move |call| answer(&mut inside.lock().unwrap(), call));
+        let (news, _) = broadcast::channel(64);
+        let (inside, out) = (state.clone(), news.clone());
+        api.handle(move |call| {
+            let mut state = inside.lock().unwrap();
+            let before = state.revisions();
+            state.calls.push(format!("{} {}", call.method, call.target));
+            let reply = answer(&mut state, call);
+            if state.revisions() != before {
+                let _ = out.send(state.revisions());
+            }
+            reply
+        });
         Self {
-            url: serve(api.clone()),
+            url: front::open(serve(api.clone()), news.clone()),
             state,
             api,
+            news,
         }
     }
 
-    pub fn edit(&self, change: impl FnOnce(&mut State)) {
-        change(&mut self.state.lock().unwrap());
+    /// Changes something on the server, as another device would. The hub tells about it.
+    pub fn edit<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
+        let mut state = self.state.lock().unwrap();
+        let before = state.revisions();
+        let done = change(&mut state);
+        if state.revisions() != before {
+            let _ = self.news.send(state.revisions());
+        }
+        done
+    }
+
+    /// The same without a word from the hub.
+    pub fn edit_quietly<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
+        change(&mut self.state.lock().unwrap())
+    }
+
+    /// Waits until something is so on the server.
+    pub async fn until(&self, what: &str, is_so: impl Fn(&mut State) -> bool) {
+        for _ in 0..1_000 {
+            if is_so(&mut self.state.lock().unwrap()) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let calls = self.state.lock().unwrap().calls.clone();
+        panic!("the server never saw: {what}. It saw {calls:#?}")
+    }
+
+    pub fn count(&self, start: &str) -> usize {
+        let state = self.state.lock().unwrap();
+        state.calls.iter().filter(|c| c.starts_with(start)).count()
     }
 
     /// Nothing the app sent was something the real server would not understand.
@@ -183,6 +259,12 @@ fn answer(state: &mut State, call: &Call) -> Option<(u16, Value)> {
         .sessions
         .iter()
         .position(|s| call.authorization.as_deref() == Some(&format!("Bearer {}", s.access)));
+    if state.is_down {
+        return Some(problem(503, "unavailable", "Not now.", json!({})));
+    }
+    if let Some(refusal) = state.trouble.as_ref().and_then(|trouble| trouble(call)) {
+        return Some(refusal);
+    }
     let route = (call.method.as_str(), call.template.as_str());
     let reply = match route {
         ("GET", "/api/v1/health") => {
@@ -196,7 +278,11 @@ fn answer(state: &mut State, call: &Call) -> Option<(u16, Value)> {
         ("POST", "/api/v1/auth/refresh") => {
             state.refreshes += 1;
             let offered = text("refreshToken");
-            match state.sessions.iter().position(|s| s.refresh == offered) {
+            match state
+                .sessions
+                .iter()
+                .position(|s| s.refresh == offered || s.before == offered)
+            {
                 Some(at) => {
                     let person = state.sessions[at].person.clone();
                     (200, state.issue(&person, Some(at)))
@@ -223,7 +309,15 @@ fn answer(state: &mut State, call: &Call) -> Option<(u16, Value)> {
                 (200, state.account(&id))
             }
         }
-        _ => return None,
+        ("PATCH", "/api/v1/me") => {
+            let id = state.sessions[signed?].person.clone();
+            state.people.iter_mut().find(|p| p.id == id)?.name = text("displayName");
+            (200, state.account(&id))
+        }
+        _ => {
+            let id = state.sessions[signed?].person.clone();
+            return state.mail.get_mut(&id)?.answer(call);
+        }
     };
     Some(reply)
 }
@@ -261,28 +355,63 @@ impl MailListener for Screen {
     fn on_view(&self, view: MailView) {
         self.0.send_replace(Some(view));
     }
+
+    fn written_date(&self, at: i64) -> String {
+        format!("the day {at}")
+    }
+}
+
+/// What is on the phone and stays over a restart of the app.
+#[derive(Clone)]
+pub struct Phone {
+    pub vault: Arc<Vault>,
+    pub data: Arc<Folder>,
+}
+
+impl Default for Phone {
+    fn default() -> Self {
+        let name = format!("runova-mail-{}-{:?}", now_ms(), std::thread::current().id());
+        let path = std::env::temp_dir().join(name.replace(['(', ')'], "-"));
+        std::fs::create_dir_all(&path).unwrap();
+        Self {
+            vault: Arc::default(),
+            data: Arc::new(Folder(path)),
+        }
+    }
+}
+
+/// A folder that goes when nobody needs it any more.
+pub struct Folder(pub PathBuf);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 pub struct App {
     pub core: Arc<MailCore>,
     pub vault: Arc<Vault>,
+    pub phone: Phone,
     views: watch::Receiver<Option<MailView>>,
 }
 
 impl App {
     pub fn start(server: &FakeServer) -> Self {
-        Self::with(server, Arc::default())
+        Self::on(server, Phone::default())
     }
 
-    /// The app as it starts on a phone that holds `vault` already.
-    pub fn with(server: &FakeServer, vault: Arc<Vault>) -> Self {
+    /// The app as it starts on a phone that holds something already.
+    pub fn on(server: &FakeServer, phone: Phone) -> Self {
         let (sender, views) = watch::channel(None);
         let url = server.url.clone();
         let core = MailCore::start(Dependencies {
             platform: "android".to_owned(),
             app_version: "4.9.0".to_owned(),
             device_name: "Sam's phone".to_owned(),
-            secure: vault.clone(),
+            data: phone.data.0.clone(),
+            pace: 0.02,
+            secure: phone.vault.clone(),
             listener: Arc::new(Screen(sender)),
             // mail.example.com is the server of the test. Every other name leads nowhere.
             reach: Arc::new(move |address| match address {
@@ -291,7 +420,30 @@ impl App {
             }),
         })
         .unwrap();
-        Self { core, vault, views }
+        Self {
+            core,
+            vault: phone.vault.clone(),
+            phone,
+            views,
+        }
+    }
+
+    /// The app with one account, as it looks when everything there is has been read.
+    pub async fn signed_in(server: &FakeServer) -> Self {
+        let mut app = Self::start(server);
+        app.sign_in("sam@example.com").await;
+        app.core.resume();
+        app.until("everything", |v| {
+            v.mailbox
+                .as_ref()
+                .is_some_and(|m| !m.is_catching_up && !m.is_offline)
+        })
+        .await;
+        app
+    }
+
+    pub fn view(&self) -> MailView {
+        self.views.borrow().clone().unwrap()
     }
 
     /// The first view that is so, within a few seconds.

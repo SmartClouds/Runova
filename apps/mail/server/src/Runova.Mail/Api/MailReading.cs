@@ -322,16 +322,21 @@ internal sealed class MailChanges(MailDbContext db, MailReading reading)
         // One snapshot for the whole page, so a change in the middle is either in it or after it.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var mailbox = await db.Mailboxes.AsNoTracking().SingleAsync(m => m.Id == mailboxId, cancellationToken);
-        if (place.Since > mailbox.Revision || (place.Until ?? 0) > mailbox.Revision || (place.Since > 0 && place.Since < mailbox.ForgottenBefore))
+        // What a first pass has to hear about starts where it began, as there was nothing before it.
+        var isFirstPass = place.Since == 0;
+        var known = isFirstPass ? place.Until ?? mailbox.Revision : place.Since;
+        if (known > mailbox.Revision || (place.Until ?? 0) > mailbox.Revision || known < mailbox.ForgottenBefore)
         {
             return null;
         }
 
         var until = place.Until ?? mailbox.Revision;
-        var messages = await db.Messages.AsNoTracking()
-            .Where(m => m.MailboxId == mailboxId && m.Revision <= until
-                && (m.Revision > place.Revision || (m.Revision == place.Revision && m.Seq > place.Seq)))
-            .OrderBy(m => m.Revision).ThenBy(m => m.Seq)
+        var all = db.Messages.AsNoTracking().Where(m => m.MailboxId == mailboxId && m.Revision <= until);
+        // From nothing it goes from new to old, so there is something to read after the first page.
+        var messages = await (isFirstPass
+                ? all.Where(m => m.Seq < place.Seq).OrderByDescending(m => m.Seq)
+                : all.Where(m => m.Revision > place.Revision || (m.Revision == place.Revision && m.Seq > place.Seq))
+                    .OrderBy(m => m.Revision).ThenBy(m => m.Seq))
             .Take(limit + 1)
             .ToListAsync(cancellationToken);
         var page = messages.Take(limit).ToList();
@@ -346,11 +351,9 @@ internal sealed class MailChanges(MailDbContext db, MailReading reading)
             first ? await reading.FoldersAsync(mailboxId, place.Since, cancellationToken) : [],
             first ? await reading.LabelsAsync(mailboxId, place.Since, cancellationToken) : [],
             await reading.SummariesAsync(page, cancellationToken),
-            place.Since == 0 && first
-                ? []
-                : await db.Deletions.AsNoTracking()
-                    .Where(d => d.MailboxId == mailboxId && d.Revision > place.Since)
-                    .Select(d => d.ItemId)
-                    .ToListAsync(cancellationToken));
+            await db.Deletions.AsNoTracking()
+                .Where(d => d.MailboxId == mailboxId && d.Revision > known)
+                .Select(d => d.ItemId)
+                .ToListAsync(cancellationToken));
     }
 }

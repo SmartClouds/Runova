@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import uniffi.runova_mail.MailView
 import uniffi.runova_mail.SignInStep
 
 class SignInScreenTest : ScreenTest() {
@@ -22,7 +21,7 @@ class SignInScreenTest : ScreenTest() {
     @Test
     fun theFirstStepSendsTheAddress() {
         val sent = mutableListOf<String>()
-        show(MailView(emptyList(), signIn(SignInStep.EMAIL)), MailIntents(submitEmail = { sent += it }))
+        show(mailView(emptyList(), signIn(SignInStep.EMAIL)), MailIntents(submitEmail = { sent += it }))
         snapshot("sign-in-email")
 
         compose.onNodeWithText("Continue").assertIsNotEnabled()
@@ -37,7 +36,7 @@ class SignInScreenTest : ScreenTest() {
     @Test
     fun thePasswordStepSaysWhichServerGetsIt() {
         val sent = mutableListOf<String>()
-        show(MailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(submitPassword = { sent += it }))
+        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(submitPassword = { sent += it }))
         snapshot("sign-in-password")
 
         compose.onNodeWithText("sam@example.com").assertExists()
@@ -51,11 +50,11 @@ class SignInScreenTest : ScreenTest() {
 
     @Test
     fun aRefusalIsShownAndTheWordsStayInTheField() {
-        show(MailView(emptyList(), signIn(SignInStep.SERVER, server = "")), dark = false)
+        show(mailView(emptyList(), signIn(SignInStep.SERVER, server = "")), dark = false)
         field.performTextInput("nowhere.org")
 
         val problem = "There is no Runova Mail server at nowhere.org."
-        view = MailView(emptyList(), signIn(SignInStep.SERVER, server = "nowhere.org", problem = problem))
+        view = mailView(emptyList(), signIn(SignInStep.SERVER, server = "nowhere.org", problem = problem))
         compose.waitForIdle()
         snapshot("sign-in-server-light")
 
@@ -66,9 +65,9 @@ class SignInScreenTest : ScreenTest() {
     @Test
     fun nothingIsSentTwice() {
         var sent = 0
-        show(MailView(emptyList(), signIn(SignInStep.CODE)), MailIntents(submitCode = { sent++ }))
+        show(mailView(emptyList(), signIn(SignInStep.CODE)), MailIntents(submitCode = { sent++ }))
         field.performTextInput("123456")
-        view = MailView(emptyList(), signIn(SignInStep.CODE, busy = true))
+        view = mailView(emptyList(), signIn(SignInStep.CODE, busy = true))
         compose.waitForIdle()
         snapshot("sign-in-code-busy")
 
@@ -81,9 +80,9 @@ class SignInScreenTest : ScreenTest() {
     @Test
     fun theNextStepStartsEmptyAndTheWayBackWorks() {
         var back = 0
-        show(MailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(back = { back++ }))
+        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(back = { back++ }))
         field.performTextInput("the old one")
-        view = MailView(emptyList(), signIn(SignInStep.NEW_PASSWORD))
+        view = mailView(emptyList(), signIn(SignInStep.NEW_PASSWORD))
         compose.waitForIdle()
         snapshot("sign-in-new-password")
 
@@ -98,7 +97,7 @@ class SignInScreenTest : ScreenTest() {
     fun addingAnAccountCanBeLeft() {
         var left = 0
         show(
-            MailView(listOf(sam), signIn(SignInStep.EMAIL, canCancel = true)),
+            mailView(listOf(sam), signIn(SignInStep.EMAIL, canCancel = true)),
             MailIntents(cancelSignIn = { left++ }),
         )
 

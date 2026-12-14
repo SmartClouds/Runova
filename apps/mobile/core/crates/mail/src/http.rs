@@ -1,6 +1,8 @@
 //! One mail server over HTTPS, and what it says when it refuses.
 
+use bytes::Bytes;
 use reqwest::Method;
+use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -102,6 +104,7 @@ fn read_problem(status: u16, body: &[u8]) -> Problem {
 pub enum Payload {
     None,
     Json(Value),
+    Bytes(Bytes),
 }
 
 #[derive(Clone)]
@@ -134,6 +137,9 @@ impl Http {
         request = match payload {
             Payload::None => request,
             Payload::Json(body) => request.json(body),
+            Payload::Bytes(bytes) => request
+                .header(CONTENT_TYPE, "application/octet-stream")
+                .body(bytes.clone()),
         };
         let response = request.send().await.map_err(|_| ApiError::Offline)?;
         let status = response.status();

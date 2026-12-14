@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{App, FakeServer, PASSWORD, SAM};
+use common::{App, FakeServer, PASSWORD, SAM, Vault};
 use runova_mail::http::Http;
 use runova_mail::session::Session;
 use runova_mail::view::{MailView, SignInStep, SignInView};
@@ -68,7 +68,7 @@ async fn signing_in_keeps_the_account_and_never_shows_its_tokens() {
     server.assert_understood();
 
     // The same phone after a restart.
-    let mut again = App::with(&server, app.vault.clone());
+    let mut again = App::on(&server, app.phone.clone());
     let view = again.until("the account", |v| !v.accounts.is_empty()).await;
     assert!(view.sign_in.is_none());
 }
@@ -319,21 +319,25 @@ async fn an_account_whose_sign_in_ended_asks_for_its_password() {
     server.assert_understood();
 }
 
-fn session(server: &FakeServer, app: &App) -> Arc<Session> {
+/// The vault of a phone that signed in, after the app on it was closed. Only the test uses the tokens.
+async fn signed_in_vault(server: &FakeServer) -> Arc<Vault> {
+    App::signed_in(server).await.vault.clone()
+}
+
+fn session(server: &FakeServer, vault: &Arc<Vault>) -> Arc<Session> {
     Arc::new(Session::new(
         SAM.to_owned(),
         server.url.clone(),
         Http::new().unwrap(),
-        app.vault.clone(),
+        vault.clone(),
     ))
 }
 
 #[tokio::test]
 async fn calls_at_once_share_one_refresh() {
     let server = FakeServer::start();
-    let mut app = App::start(&server);
-    app.sign_in("sam@example.com").await;
-    let session = session(&server, &app);
+    let vault = signed_in_vault(&server).await;
+    let session = session(&server, &vault);
     server.edit(common::State::expire);
 
     let calls = (0..5).map(|_| {
@@ -350,16 +354,15 @@ async fn calls_at_once_share_one_refresh() {
 #[tokio::test]
 async fn a_session_the_server_ended_is_over_for_good() {
     let server = FakeServer::start();
-    let mut app = App::start(&server);
-    app.sign_in("sam@example.com").await;
-    let session = session(&server, &app);
+    let vault = signed_in_vault(&server).await;
+    let session = session(&server, &vault);
     server.edit(|s| s.sessions.clear());
 
     let error = session.get::<Value>("/me").await.unwrap_err();
 
     assert_eq!(error, runova_mail::http::ApiError::SignedOut);
     assert!(
-        !app.vault
+        !vault
             .0
             .lock()
             .unwrap()
@@ -370,9 +373,8 @@ async fn a_session_the_server_ended_is_over_for_good() {
 #[tokio::test]
 async fn a_refresh_by_the_other_process_is_taken_over() {
     let server = FakeServer::start();
-    let mut app = App::start(&server);
-    app.sign_in("sam@example.com").await;
-    let (first, second) = (session(&server, &app), session(&server, &app));
+    let vault = signed_in_vault(&server).await;
+    let (first, second) = (session(&server, &vault), session(&server, &vault));
     server.edit(common::State::expire);
 
     // Two processes do not wait for each other. Both end up with a good token.

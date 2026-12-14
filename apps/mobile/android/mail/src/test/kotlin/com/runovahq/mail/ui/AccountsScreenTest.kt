@@ -7,7 +7,6 @@ import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
-import uniffi.runova_mail.MailView
 
 class AccountsScreenTest : ScreenTest() {
     private val asked = mutableListOf<String>()
@@ -21,7 +20,7 @@ class AccountsScreenTest : ScreenTest() {
 
     @Test
     fun anAccountIsSwitchedToOrSignedInToAgain() {
-        show(MailView(listOf(sam, kim.copy(isSignedOut = true)), null), intents)
+        show(mailView(listOf(sam, kim.copy(isSignedOut = true)), null), intents)
         snapshot("accounts")
 
         compose.onNodeWithText("Sam Reed").assertIsSelected().performClick()
@@ -33,7 +32,7 @@ class AccountsScreenTest : ScreenTest() {
 
     @Test
     fun signingOutAsksFirst() {
-        show(MailView(listOf(sam, kim), null), intents, dark = false)
+        show(mailView(listOf(sam, kim), null), intents, dark = false)
 
         compose.onNodeWithContentDescription("Sign out of kim@example.com").performClick()
         snapshot("accounts-sign-out-light")
@@ -49,7 +48,7 @@ class AccountsScreenTest : ScreenTest() {
 
     @Test
     fun theLockIsTurnedOnHere() {
-        show(MailView(listOf(sam), null), intents, LockState(problem = "Set a screen lock on this phone first."))
+        show(mailView(listOf(sam), null), intents, LockState(problem = "Set a screen lock on this phone first."))
 
         compose.onNodeWithContentDescription("App lock").performClick()
 
@@ -59,7 +58,7 @@ class AccountsScreenTest : ScreenTest() {
 
     @Test
     fun nothingBehindTheLockIsDrawn() {
-        show(MailView(listOf(sam), null), intents, LockState(isOn = true, isLocked = true))
+        show(mailView(listOf(sam), null), intents, LockState(isOn = true, isLocked = true))
         compose.waitForIdle()
         snapshot("locked")
 
@@ -71,7 +70,7 @@ class AccountsScreenTest : ScreenTest() {
     @Test
     @Config(qualifiers = "w1024dp-h768dp-xhdpi")
     fun aTabletKeepsItsLinesShort() {
-        show(MailView(listOf(sam, kim), null), intents)
+        show(mailView(listOf(sam, kim), null), intents)
         snapshot("accounts-tablet")
     }
 }

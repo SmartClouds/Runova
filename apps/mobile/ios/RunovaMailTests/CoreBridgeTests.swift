@@ -17,6 +17,10 @@ private struct NeverShown: Error {
     let last: MailView?
 }
 
+private func emptyFolder() -> URL {
+    FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+}
+
 /// The real core, through the generated bindings.
 @MainActor
 final class CoreBridgeTests: XCTestCase {
@@ -29,7 +33,7 @@ final class CoreBridgeTests: XCTestCase {
     }
 
     func testANewPhoneIsAskedForAnEmailAddress() async throws {
-        let model = MailModel(secure: Memory())
+        let model = MailModel(secure: Memory(), data: emptyFolder())
         model.start()
 
         let signIn = try await until(model) { $0.signIn != nil }.signIn
@@ -39,7 +43,7 @@ final class CoreBridgeTests: XCTestCase {
     }
 
     func testTheCoreAnswersWhatTheScreenSends() async throws {
-        let model = MailModel(secure: Memory())
+        let model = MailModel(secure: Memory(), data: emptyFolder())
         model.start()
         _ = try await until(model) { $0.signIn != nil }
 

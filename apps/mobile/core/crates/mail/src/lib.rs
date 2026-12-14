@@ -2,12 +2,26 @@
 //! the mail that was read, and hands the screens a whole view each time something on them changed.
 
 pub mod accounts;
+pub mod acts;
+pub mod api;
+pub mod compose;
+pub mod db;
 pub mod engine;
 pub mod find;
+pub mod html;
 pub mod http;
+pub mod letter;
+pub mod letters;
+pub mod mailbox;
+pub mod people;
+pub mod query;
+pub mod rich;
+mod search;
 pub mod secure;
 pub mod session;
+pub mod settings;
 mod sign_in;
+mod sync;
 pub mod view;
 
 uniffi::setup_scaffolding!();

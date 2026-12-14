@@ -5,15 +5,21 @@ import XCTest
 
 let sam = AccountView(
     id: "1", email: "sam@example.com", name: "Sam Reed", server: "mail.example.com", initials: "SR", tone: 0,
-    isActive: true, isSignedOut: false)
+    isActive: true, isSignedOut: false, unread: 3)
 let kim = AccountView(
     id: "2", email: "kim@example.com", name: "Kim Vos", server: "mail.example.com", initials: "KV", tone: 2,
-    isActive: false, isSignedOut: true)
+    isActive: false, isSignedOut: true, unread: 0)
+
+func mailView(accounts: [AccountView], signIn: SignInView?, mailbox: MailboxView? = nil) -> MailView {
+    MailView(
+        accounts: accounts, mailbox: mailbox, search: nil, reader: nil, composer: nil, notice: nil,
+        preferences: PreferencesView(undoSeconds: 10, loadsPictures: false, picturesFrom: []), signIn: signIn)
+}
 
 func signIn(
     _ step: SignInStep, server: String = "mail.example.com", busy: Bool = false, problem: String? = nil
 ) -> MailView {
-    MailView(
+    mailView(
         accounts: [],
         signIn: SignInView(
             step: step, email: step == .email ? "" : "sam@example.com", server: server, busy: busy, problem: problem,
@@ -59,8 +65,8 @@ final class ScreensTests: XCTestCase {
     }
 
     func testAccounts() throws {
-        try render(MailView(accounts: [sam, kim], signIn: nil), "accounts")
-        try render(MailView(accounts: [sam], signIn: nil), "locked", lock: LockState(isOn: true, isLocked: true))
+        try render(mailView(accounts: [sam, kim], signIn: nil), "accounts")
+        try render(mailView(accounts: [sam], signIn: nil), "locked", lock: LockState(isOn: true, isLocked: true))
     }
 
     func testTheLogoAndTheFontsAreInTheApp() {

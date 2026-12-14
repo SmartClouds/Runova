@@ -155,6 +155,52 @@ public sealed class ChangesTests : IAsyncDisposable
         Assert.Single(copy.Messages.Values.Select(m => m.ThreadId).Distinct());
     }
 
+    /// <summary>A phone that is new here has something to show after the first page, however much mail there is.</summary>
+    [Fact]
+    public async Task The_first_pass_goes_from_new_to_old()
+    {
+        var sam = await MailPerson.JoinAsync(_world);
+        for (var i = 0; i < 5; i++)
+        {
+            await sam.GetsAsync($"m{i}@x", $"Message {i}");
+        }
+
+        var first = await sam.GetAsync<ChangesDto>("/changes?since=0&limit=2");
+        Assert.Equal(["Message 4", "Message 3"], first.Messages.Select(m => m.Subject));
+        Assert.NotEmpty(first.Folders);
+
+        // What happens in between comes after it, with the next pass, and what goes is told at once.
+        await sam.GetsAsync("late@x", "Late");
+        await sam.DoAsync("trash", first.Messages[0]);
+        await sam.DoAsync("delete", first.Messages[0]);
+        var second = await sam.GetAsync<ChangesDto>($"/changes?since={first.Next}&limit=2");
+        Assert.Equal(["Message 2", "Message 1"], second.Messages.Select(m => m.Subject));
+        Assert.Equal([first.Messages[0].Id], second.Deleted);
+        var third = await sam.GetAsync<ChangesDto>($"/changes?since={second.Next}&limit=2");
+        Assert.Equal(["Message 0"], third.Messages.Select(m => m.Subject));
+        Assert.False(third.More);
+        var after = await sam.GetAsync<ChangesDto>($"/changes?since={third.Next}&limit=2");
+        Assert.Equal(["Late"], after.Messages.Select(m => m.Subject));
+        Assert.Equal([first.Messages[0].Id], after.Deleted);
+    }
+
+    /// <summary>Deletions are only remembered for a while, also for a phone that was put away in the middle of its first pass.</summary>
+    [Fact]
+    public async Task A_first_pass_left_lying_for_long_starts_over()
+    {
+        var sam = await MailPerson.JoinAsync(_world);
+        var message = await sam.GetsAsync("a@x");
+        await sam.GetsAsync("b@x");
+        var next = (await sam.GetAsync<ChangesDto>("/changes?since=0&limit=1")).Next;
+        await sam.DoAsync("trash", message);
+        await sam.DoAsync("delete", message);
+        _world.Factory.Time.Advance(MailSweep.KeepDeletions + TimeSpan.FromDays(1));
+        await SweepAsync();
+        var client = _world.Factory.App((await _world.Factory.SignInAsync("sam@example.com")).AccessToken);
+
+        Assert.Equal("resync-required", await (await client.GetAsync($"/api/v1/mail/changes?since={next}", Cancel)).ProblemAsync());
+    }
+
     /// <summary>One action can touch more messages than a page holds, all with one revision.</summary>
     [Fact]
     public async Task A_change_bigger_than_a_page_is_given_out_whole()
