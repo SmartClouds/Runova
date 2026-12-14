@@ -18,6 +18,7 @@ targets:
     platform: iOS
     sources:
       - Runova
+      - Platform
       - Shared
       - Generated
       - path: ../design/fonts
@@ -122,7 +123,79 @@ targets:
         # XCTest in current Xcode is built for iOS 17, so a test bundle for 16.0 linked with a
         # warning. The tests only run on current simulators; the app itself still supports 16.0.
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+  # Runova Mail (E163). It is drawn with the same kit and shares nothing else with the Runova app.
+  RunovaMail:
+    type: application
+    platform: iOS
+    sources:
+      - RunovaMail
+      - Runova/Design
+      - Platform
+      - GeneratedMail
+      - path: ../design/fonts
+        type: folder
+        buildPhase: resources
+      - path: ../design/mail
+        type: folder
+        buildPhase: resources
+    entitlements:
+      path: RunovaMail/RunovaMail.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.runovahq.mail
+          - $(AppIdentifierPrefix)com.runovahq.mail.shared
+    dependencies:
+      - framework: Frameworks/RunovaMailCore.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.runovahq.mail
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Runova Mail
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/GeneratedMail
+        OTHER_SWIFT_FLAGS: -Xcc -fmodule-map-file=$(SRCROOT)/GeneratedMail/runova_mailFFI.modulemap
+    info:
+      path: RunovaMail/Info.plist
+      properties:
+        NSFaceIDUsageDescription: Unlocks Runova Mail when app lock is on.
+        RunovaKeychainGroup: $(AppIdentifierPrefix)com.runovahq.mail.shared
+        UIAppFonts:
+          - fonts/Inter.ttf
+          - fonts/JetBrainsMono.ttf
+          - fonts/FontAwesomeSolid.ttf
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+  RunovaMailTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - RunovaMailTests
+    dependencies:
+      - target: RunovaMail
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        OTHER_SWIFT_FLAGS: -Xcc -fmodule-map-file=$(SRCROOT)/GeneratedMail/runova_mailFFI.modulemap
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
 schemes:
+  RunovaMail:
+    build:
+      targets:
+        RunovaMail: all
+        RunovaMailTests: [test]
+    test:
+      targets:
+        - RunovaMailTests
   Runova:
     build:
       targets:

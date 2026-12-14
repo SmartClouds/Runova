@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Runova"
-include(":app")
+include(":app", ":design", ":mail", ":platform")

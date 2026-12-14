@@ -55,6 +55,8 @@ private struct Glow: View {
 extension View {
     func runovaGlass() -> some View { modifier(RunovaGlass()) }
 
+    func runovaGlass(radius: CGFloat) -> some View { modifier(RunovaGlass(radius: radius)) }
+
     /// A row in a list, as its own glass card.
     func rowCard() -> some View {
         modifier(RunovaGlass()).padding(.vertical, 4)
@@ -127,6 +129,8 @@ struct RunovaButton: View {
     var icon: String?
     /// A brand's logo from the asset catalog, drawn before the text in its own colours in place of `icon`.
     var mark: String?
+    /// Takes the width it is given instead of only what its text needs.
+    var wide = false
     let action: () -> Void
 
     @Environment(\.palette) private var palette
@@ -168,7 +172,7 @@ struct RunovaButton: View {
                 RunovaText(text, style: RunovaType.labelStrong, color: ink, maxLines: 1)
             }
             .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: 44)
             .background(surface)
             .contentShape(Capsule())
         }
@@ -413,6 +417,13 @@ struct RunovaTextField: View {
     var icon: String?
     /// What the field is, for VoiceOver, when the placeholder is an example rather than a name.
     var label: String?
+    var keyboard: UIKeyboardType = .default
+    /// What a password manager can fill in here.
+    var content: UITextContentType?
+    /// Puts the cursor in the field, for a page that is about nothing else.
+    var startsFocused = false
+    /// Runs on the keyboard's return key, which then says Go.
+    var onDone: (() -> Void)?
 
     @State private var revealed = false
     @FocusState private var focused: Bool
@@ -438,6 +449,10 @@ struct RunovaTextField: View {
                 .foregroundColor(palette.foreground)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .keyboardType(keyboard)
+                .textContentType(content)
+                .submitLabel(onDone == nil ? .return : .go)
+                .onSubmit { onDone?() }
                 .accessibilityLabel(label ?? placeholder)
             }
             if secure {
@@ -467,6 +482,7 @@ struct RunovaTextField: View {
                     focused ? palette.primary.opacity(0.5) : palette.foreground.opacity(0.08), lineWidth: 1)
             }
         )
+        .onAppear { if startsFocused { focused = true } }
     }
 }
 

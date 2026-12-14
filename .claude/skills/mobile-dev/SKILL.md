@@ -32,8 +32,11 @@ used), `local.properties` with `sdk.dir`, and `ANDROID_NDK_HOME` for the phone b
 | Task | Command |
 |---|---|
 | JVM tests against the real core | `.\gradlew.bat :app:testDebugUnitTest --console=plain --no-daemon` |
+| The same for Runova Mail and for the kit | `:mail:testDebugUnitTest`, `:design:testDebugUnitTest` |
 | Debug build | `.\gradlew.bat :app:assembleDebug --console=plain --no-daemon` |
 | Faster debug build, as CI does | add `-PcoreAbis=x86_64 -PcoreProfile=ci` (one ABI, no LTO pass) |
+
+New screenshots are recorded with `-Precord`, which rewrites the ones in `src/test/snapshots`.
 
 ## iOS (`apps/mobile/ios`)
 
@@ -43,6 +46,7 @@ Only builds on a Mac. From Windows, push and read the `Mobile iOS` CI job, using
    simulator only, in the `ci` profile, as CI does). Without the flag it builds the device and both
    simulators in the release profile, for shipping, which takes far longer.
 2. `cd apps/mobile/ios && xcodegen generate`, since the Xcode project is generated and never edited
+   Runova Mail has its own core and scheme: `build-core.sh --simulator mail` and `-scheme RunovaMail`.
 3. `xcodebuild test -project Runova.xcodeproj -scheme Runova -destination "id=<simulator>" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`.
    Keep the ad hoc signature: with `CODE_SIGNING_ALLOWED=NO` the app has no entitlements and the
    keychain refuses it.

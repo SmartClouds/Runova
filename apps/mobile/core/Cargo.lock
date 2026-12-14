@@ -1922,6 +1922,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "runova-mail"
+version = "4.9.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "uniffi",
+ "zeroize",
+]
+
+[[package]]
 name = "runova-protocol"
 version = "4.9.0"
 dependencies = [

@@ -28,6 +28,19 @@ pub enum Fill {
 }
 
 type Tweak = Box<dyn Fn(&mut Value) + Send + Sync>;
+type Handler = Box<dyn Fn(&Call) -> Option<(u16, Value)> + Send + Sync>;
+
+/// One call as a handler sees it, after it was checked.
+pub struct Call {
+    pub method: String,
+    pub template: String,
+    /// The path and the query as they came.
+    pub target: String,
+    pub body: Option<Value>,
+    /// The body's bytes, for a route that takes a file.
+    pub bytes: Vec<u8>,
+    pub authorization: Option<String>,
+}
 
 pub struct Website {
     doc: Value,
@@ -35,6 +48,7 @@ pub struct Website {
     called: Mutex<BTreeSet<(String, String)>>,
     problems: Mutex<Vec<String>>,
     tweaks: Mutex<Vec<(String, String, Tweak)>>,
+    handlers: Mutex<Vec<Handler>>,
 }
 
 fn types(schema: &Value) -> Vec<&str> {
@@ -84,14 +98,20 @@ pub fn shape(template: &str) -> String {
 
 impl Website {
     pub fn load(fill: Fill) -> Arc<Self> {
-        let text = std::fs::read_to_string(SNAPSHOT)
-            .unwrap_or_else(|e| panic!("the website's OpenAPI snapshot at {SNAPSHOT}: {e}"));
+        Self::load_from(SNAPSHOT, fill)
+    }
+
+    /// Another server with a snapshot of its own, such as the mail server (E163).
+    pub fn load_from(snapshot: &str, fill: Fill) -> Arc<Self> {
+        let text = std::fs::read_to_string(snapshot)
+            .unwrap_or_else(|e| panic!("the OpenAPI snapshot at {snapshot}: {e}"));
         Arc::new(Self {
             doc: serde_json::from_str(&text).expect("the snapshot is JSON"),
             fill,
             called: Mutex::default(),
             problems: Mutex::default(),
             tweaks: Mutex::default(),
+            handlers: Mutex::default(),
         })
     }
 
@@ -125,6 +145,12 @@ impl Website {
             template.to_owned(),
             Box::new(change),
         ));
+    }
+
+    /// Answers calls itself, for a server that remembers. The newest one with an answer wins, and a
+    /// success it gives is checked against the route's schema like the rest.
+    pub fn handle(&self, handler: impl Fn(&Call) -> Option<(u16, Value)> + Send + Sync + 'static) {
+        self.handlers.lock().unwrap().push(Box::new(handler));
     }
 
     /// What the website sends for one of its schemas, such as a notification on the hub.
@@ -367,7 +393,33 @@ impl Website {
         body: Option<&Value>,
         content_types: &[String],
     ) -> Result<(u16, Value), String> {
-        let outcome = self.answer(method, path_and_query, body, content_types);
+        self.call_as(
+            method,
+            path_and_query,
+            body,
+            content_types,
+            Vec::new(),
+            None,
+        )
+    }
+
+    fn call_as(
+        &self,
+        method: &str,
+        path_and_query: &str,
+        body: Option<&Value>,
+        content_types: &[String],
+        bytes: Vec<u8>,
+        authorization: Option<String>,
+    ) -> Result<(u16, Value), String> {
+        let outcome = self.answer(
+            method,
+            path_and_query,
+            body,
+            content_types,
+            bytes,
+            authorization,
+        );
         if let Err(problem) = &outcome {
             self.problems.lock().unwrap().push(problem.clone());
         }
@@ -380,6 +432,8 @@ impl Website {
         path_and_query: &str,
         body: Option<&Value>,
         content_types: &[String],
+        bytes: Vec<u8>,
+        authorization: Option<String>,
     ) -> Result<(u16, Value), String> {
         let (path, query) = path_and_query
             .split_once('?')
@@ -415,19 +469,23 @@ impl Website {
                         content_types.len()
                     ));
                 };
-                let Some(media) = takes.get(sent.as_str()) else {
+                // A route that takes a file takes any type, and its schema says nothing of the bytes.
+                let is_file = takes.contains_key("*/*");
+                let Some(media) = takes.get(sent.as_str()).or_else(|| takes.get("*/*")) else {
                     return Err(format!(
                         "{call}: the website takes {:?}, not {sent}",
                         takes.keys().collect::<Vec<_>>()
                     ));
                 };
                 let mut problems = Vec::new();
-                self.check(
-                    &media["schema"],
-                    body.unwrap_or(&Value::Null),
-                    "body",
-                    &mut problems,
-                );
+                if !is_file {
+                    self.check(
+                        &media["schema"],
+                        body.unwrap_or(&Value::Null),
+                        "body",
+                        &mut problems,
+                    );
+                }
                 if !problems.is_empty() {
                     return Err(format!("{call}: {}", problems.join("; ")));
                 }
@@ -442,6 +500,25 @@ impl Website {
             }
         }
 
+        let asked = Call {
+            method: method.to_owned(),
+            template: template.clone(),
+            target: path_and_query.to_owned(),
+            body: body.cloned(),
+            bytes,
+            authorization,
+        };
+        let handled = self
+            .handlers
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find_map(|handler| handler(&asked));
+        if let Some((status, answer)) = handled.as_ref().filter(|(s, _)| *s >= 300) {
+            return Ok((*status, answer.clone()));
+        }
+
         let responses = operation["responses"]
             .as_object()
             .cloned()
@@ -453,6 +530,7 @@ impl Website {
             .min_by_key(|(code, _)| *code)
             .ok_or_else(|| format!("{call}: the website gives no success answer"))?;
         let mut answer = match response["content"]["application/json"].get("schema") {
+            _ if handled.is_some() => handled.map(|(_, answer)| answer).unwrap_or_default(),
             Some(schema) => self.sample(schema, 0),
             None => Value::Null,
         };
@@ -521,7 +599,14 @@ pub fn serve(website: Arc<Website>) -> String {
                     .filter(|(k, _)| k == "content-type")
                     .map(|(_, v)| v.clone())
                     .collect();
-                let (status, text) = match website.call(&method, &target, body.as_ref(), &types) {
+                let authorization = headers
+                    .iter()
+                    .find(|(k, _)| k == "authorization")
+                    .map(|(_, v)| v.clone());
+                let sent = bytes[head_end + 4..].to_vec();
+                let answered =
+                    website.call_as(&method, &target, body.as_ref(), &types, sent, authorization);
+                let (status, text) = match answered {
                     Ok((status, Value::Null)) if status == 204 => (status, String::new()),
                     Ok((status, answer)) => (status, answer.to_string()),
                     Err(problem) => (500, json!({ "problem": problem }).to_string()),

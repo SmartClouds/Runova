@@ -16,12 +16,13 @@ Find your ten-character Team ID on [developer.apple.com/account](https://develop
 under Membership details.
 
 On [Identifiers](https://developer.apple.com/account/resources/identifiers/list), press +, choose
-App IDs, then App, and register these two as Explicit:
+App IDs, then App, and register these as Explicit:
 
 | Description | Bundle ID | Capabilities |
 |---|---|---|
 | Runova | `com.runovahq.app` | Push Notifications, Associated Domains, Sign in with Apple |
 | Runova Notifications | `com.runovahq.app.notifications` | none |
+| Runova Mail | `com.runovahq.mail` | Push Notifications |
 
 The shared keychain group (`$(AppIdentifierPrefix)com.runovahq.app.shared`) needs no registration. It
 works because both App IDs belong to the same team.
@@ -44,6 +45,13 @@ on the server in step 9.
 
 On [Apps](https://appstoreconnect.apple.com/apps), press + and New App. Platform iOS, name Runova,
 bundle ID `com.runovahq.app`, any SKU such as `runova-ios`.
+
+Do the same for Runova Mail: name Runova Mail, bundle ID `com.runovahq.mail`, SKU `runova-mail-ios`.
+Then let CD send it to TestFlight:
+
+```
+gh variable set RUNOVA_MAIL_APP_STORE --repo SmartClouds/Runova --body true
+```
 
 ## 4. App Store Connect API key
 
@@ -187,6 +195,7 @@ You should see these 12 names: `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`,
 5. Download `runova-<version>.aab` from the GitHub Release and upload it by hand in the
    [Play Console](https://play.google.com/console) under Testing, Internal testing. Accept Play App
    Signing. CD doesn't publish to Play, and Google requires the first upload to be manual anyway.
+   Runova Mail is its own app there (`com.runovahq.mail`), with `runova-mail-<version>.aab`.
 6. The iOS build arrives in TestFlight. In App Store Connect, answer the export compliance question
    for the build. The app does use encryption, so answer it for what the app really does.
 7. Try a real push on a real phone on each OS. Nothing has sent one yet.

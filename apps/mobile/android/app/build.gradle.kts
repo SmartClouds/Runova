@@ -3,14 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val coreDir = rootProject.file("../core")
+extra["coreCrate"] = "runova-ffi"
+apply(from = rootProject.file("gradle/core.gradle.kts"))
+val hostLibrary = extra["hostLibrary"] as File
+
 val generatedBindings = layout.buildDirectory.dir("generated/uniffi")
-// Cargo's output folder. CI points CARGO_TARGET_DIR at the runner's tool cache, so the core and
-// its dependencies are not built from scratch every run.
-val coreTarget = System.getenv("CARGO_TARGET_DIR")?.takeIf { it.isNotBlank() }?.let { file(it) }
-    ?: coreDir.resolve("target")
-val hostLibrary = coreTarget.resolve("debug")
-val generatedFonts = layout.buildDirectory.dir("generated/fonts/res")
+val generatedBrand = layout.buildDirectory.dir("generated/brand/res")
 
 android {
     namespace = "com.runovahq.app"
@@ -65,7 +63,7 @@ android {
     sourceSets {
         getByName("main") {
             kotlin.directories.add(generatedBindings.get().asFile.path)
-            res.directories.add(generatedFonts.get().asFile.path)
+            res.directories.add(generatedBrand.get().asFile.path)
         }
     }
 
@@ -86,6 +84,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":design"))
+    implementation(project(":platform"))
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.foundation:foundation")
@@ -118,67 +118,12 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-val hostLibraryFile = System.mapLibraryName("runova_ffi")
-
-/** One set of fonts for both apps, named as Android's resources must be. */
-val copyFonts by tasks.registering(Copy::class) {
-    from(rootProject.file("../design/fonts")) { include("*.ttf") }
-    into(generatedFonts.map { it.dir("font") })
-    rename("Inter.ttf", "inter.ttf")
-    rename("JetBrainsMono.ttf", "jetbrains_mono.ttf")
-    rename("FontAwesomeSolid.ttf", "fontawesome_solid.ttf")
-}
-
-/** The logos, from the one copy both apps use. */
+/** The logos, from the one copy both platforms use. */
 val copyBrand by tasks.registering(Copy::class) {
     from(rootProject.file("../design/brand"))
-    into(generatedFonts.map { it.dir("drawable-nodpi") })
+    into(generatedBrand.map { it.dir("drawable-nodpi") })
 }
 
 tasks.matching { it.name.endsWith("Resources") || it.name == "preBuild" }.configureEach {
-    if (name != copyFonts.name && name != copyBrand.name) dependsOn(copyFonts, copyBrand)
-}
-
-val buildHostCore by tasks.registering(Exec::class) {
-    workingDir = coreDir
-    commandLine("cargo", "build", "--jobs", "2", "-p", "runova-ffi")
-}
-
-val generateBindings by tasks.registering(Exec::class) {
-    dependsOn(buildHostCore)
-    workingDir = coreDir
-    commandLine(
-        "cargo", "run", "--jobs", "2", "-p", "runova-bindgen", "--",
-        "generate", "--library", hostLibrary.resolve(hostLibraryFile).path,
-        "--language", "kotlin", "--no-format",
-        "--out-dir", generatedBindings.get().asFile.path,
-    )
-}
-
-// Everything that compiles Kotlin needs the generated bindings first.
-tasks.matching { it.name.startsWith("compile") || it.name == "preBuild" }.configureEach {
-    if (name != generateBindings.name) dependsOn(generateBindings)
-}
-
-/**
- * The core for the phone: arm64 for devices, x86_64 for the emulator. CI builds the app only to
- * test it, so it passes -PcoreAbis=x86_64 -PcoreProfile=ci: one ABI, without the release profile's
- * LTO pass. Two ABIs with that pass, on top of the host build, did not fit in the job's 40 minutes.
- */
-val coreAbis = ((findProperty("coreAbis") as String?) ?: "arm64-v8a,x86_64").split(",").map { it.trim() }
-val coreProfile = (findProperty("coreProfile") as String?) ?: "release"
-
-val buildAndroidCore by tasks.registering(Exec::class) {
-    workingDir = coreDir
-    commandLine(
-        listOf("cargo", "ndk") + coreAbis.flatMap { listOf("-t", it) } + listOf(
-            "-P", "26",
-            "-o", project.file("src/main/jniLibs").path,
-            "build", "--profile", coreProfile, "--jobs", "2", "-p", "runova-ffi",
-        ),
-    )
-}
-
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
-    dependsOn(buildAndroidCore)
+    if (name != copyBrand.name) dependsOn(copyBrand)
 }

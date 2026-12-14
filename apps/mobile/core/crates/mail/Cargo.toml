@@ -1,0 +1,20 @@
+[package]
+name = "runova-mail"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The core of the Runova Mail apps (E163). A library of its own with its own bindings, so neither
+# app carries the other one's code.
+[lib]
+name = "runova_mail"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+uniffi = "0.29"
+zeroize.workspace = true

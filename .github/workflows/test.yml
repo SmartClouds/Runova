@@ -999,7 +999,7 @@ jobs:
           fi
 
       # The debug build carries the core for the emulator only, in the ci profile (see coreAbis in
-      # app/build.gradle.kts): two ABIs with the release profile's LTO pass did not fit in the job.
+      # gradle/core.gradle.kts): two ABIs with the release profile's LTO pass did not fit in the job.
       - name: Tests and a debug build
         working-directory: apps/mobile/android
         env:
@@ -1010,12 +1010,16 @@ jobs:
           # runs short). Built from scratch, the host core alone took 31 of the job's 40 minutes
           # on the Linux runner.
           CARGO_TARGET_DIR: ${{ runner.tool_cache }}/cargo-target/mobile-android
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug -PcoreAbis=x86_64 -PcoreProfile=ci --console=plain --no-daemon
+        run: |
+          ./gradlew :design:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug \
+            :mail:testDebugUnitTest :mail:assembleDebug \
+            -PcoreAbis=x86_64 -PcoreProfile=ci --console=plain --no-daemon
 
   mobile-ios:
     name: Mobile iOS
     runs-on: ${{ inputs.github-hosted && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]') }}
-    timeout-minutes: 45
+    # Two apps since Runova Mail (E163).
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1060,11 +1064,13 @@ jobs:
       # deletes it when the disk runs short (rustBuildOutput in post.mjs). The tests need only the
       # Apple silicon simulator, and that in the ci profile: the release profile's LTO pass alone
       # took over 20 minutes per target here, so three targets never fit even with the folder kept.
-      - name: Build the core and its Swift bindings
+      - name: Build the cores and their Swift bindings
         if: steps.xcode.outputs.available == 'true'
         env:
           CARGO_TARGET_DIR: ${{ runner.tool_cache }}/cargo-target/mobile-ios
-        run: sh apps/mobile/ios/scripts/build-core.sh --simulator
+        run: |
+          sh apps/mobile/ios/scripts/build-core.sh --simulator
+          sh apps/mobile/ios/scripts/build-core.sh --simulator mail
 
       - name: Generate the Xcode project
         if: steps.xcode.outputs.available == 'true'
@@ -1082,8 +1088,10 @@ jobs:
           fi
           # Signed ad hoc, which needs no team or profile on the simulator. An unsigned app has no
           # entitlements, so the keychain refuses it (errSecMissingEntitlement) and the Keychain test fails.
-          xcodebuild test -project Runova.xcodeproj -scheme Runova -destination "id=$device" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+          for scheme in Runova RunovaMail; do
+            xcodebuild test -project Runova.xcodeproj -scheme "$scheme" -destination "id=$device" \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+          done
 
   # On our own runners this is Linux and macOS (the self-hosted Mac mini, Apple Silicon). With one
   # Mac the three macOS shards take turns on it, along with the unit suites above. Windows runs

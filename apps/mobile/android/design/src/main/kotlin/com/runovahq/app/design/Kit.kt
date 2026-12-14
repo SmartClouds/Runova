@@ -32,21 +32,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.contentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -411,6 +415,12 @@ fun RunovaTextField(
     icon: String? = null,
     /** What the field is, for screen readers, when the placeholder is an example rather than a name. */
     label: String? = null,
+    /** An address or a name nobody wants corrected, when it is not plain text. */
+    keyboard: KeyboardType = KeyboardType.Text,
+    /** What a password manager can fill in here. */
+    autofill: ContentType? = null,
+    /** Puts the cursor in the field, for a page that is about nothing else. */
+    focus: FocusRequester? = null,
     /** Runs on the keyboard's Done key, which only shows when this is set. */
     onDone: (() -> Unit)? = null,
 ) {
@@ -440,7 +450,8 @@ fun RunovaTextField(
             singleLine = true,
             visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
-                keyboardType = if (secure) KeyboardType.Password else KeyboardType.Text,
+                autoCorrectEnabled = if (keyboard == KeyboardType.Text) null else false,
+                keyboardType = if (secure) KeyboardType.Password else keyboard,
                 imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
             ),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
@@ -448,7 +459,9 @@ fun RunovaTextField(
             cursorBrush = SolidColor(colors.primary),
             modifier = Modifier
                 .weight(1f)
+                .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
+                .then(if (autofill != null) Modifier.contentType(autofill) else Modifier)
                 .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {

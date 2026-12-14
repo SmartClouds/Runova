@@ -33,10 +33,19 @@ apps/mobile/
     term           VT parser and capped cell grid
     store          one state machine per screen, emits view state
     ffi            UniFFI surface, the only crate native code sees
+    mail           the whole core of Runova Mail, with its own UniFFI surface (E163)
   android/         Gradle, Kotlin, Compose
+    app            Runova
+    mail           Runova Mail
+    design         the kit both are drawn with: components, tokens, fonts
+    platform       what both ask of Android in the same way, such as sealed storage
   ios/             XcodeGen project.yml (no hand-edited pbxproj), SwiftUI
-  design/          generated tokens, icon list, shared view-state fixtures
+    Runova, RunovaMail   the two apps. `Runova/Design` is the kit of both, and `Platform` is shared
+  design/          generated tokens, icon list, logos, shared view-state fixtures
 ```
+
+Runova and Runova Mail are two apps in two store entries. Neither carries the other's code: each has
+a Rust library of its own, and what they share is the kit and the small crates below the cores.
 
 Rust owns the logic and native code draws. A screen renders a view state from `store` and sends
 intents back, so behavior is the same on both OS and almost all of it is tested with `cargo test`.

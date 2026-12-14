@@ -1,48 +1,19 @@
 import AuthenticationServices
-import Security
 import LocalAuthentication
 import PhotosUI
 import UniformTypeIdentifiers
 import UserNotifications
 import SwiftUI
 
-private let service = "com.runovahq.app.secure"
-
 /// Values kept in the iOS Keychain, readable only by this app and only after the first unlock.
 final class KeychainStore: SecureStore {
-    private func query(_ key: String) -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
-        ]
-    }
+    private let items = KeychainItems(service: "com.runovahq.app.secure")
 
-    func get(key: String) -> String? {
-        var request = query(key)
-        request[kSecReturnData as String] = true
-        request[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
-            let data = item as? Data
-        else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
+    func get(key: String) -> String? { items.get(key) }
 
-    func set(key: String, value: String) {
-        let data = Data(value.utf8)
-        let update = [kSecValueData as String: data]
-        if SecItemUpdate(query(key) as CFDictionary, update as CFDictionary) == errSecItemNotFound {
-            var add = query(key)
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(add as CFDictionary, nil)
-        }
-    }
+    func set(key: String, value: String) { items.set(key, value) }
 
-    func remove(key: String) {
-        SecItemDelete(query(key) as CFDictionary)
-    }
+    func remove(key: String) { items.remove(key) }
 }
 
 private let site = "https://runovahq.com"

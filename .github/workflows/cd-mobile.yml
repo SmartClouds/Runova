@@ -1,7 +1,7 @@
 name: CD Mobile
 
-# Builds the signed Android app and sends the iOS app to TestFlight for a release tag. It is its
-# own workflow so a problem with a phone build can never hold up a desktop release.
+# Builds the signed Android apps and sends the iOS apps to TestFlight for a release tag: Runova, and
+# Runova Mail (E163). It is its own workflow so a problem with a phone build can never hold up a desktop release.
 #
 # Both builds need secrets the repository owner sets once, listed in docs/mobile-release-setup.md.
 # A build whose secrets are missing says so and is skipped, so the workflow is safe before then.
@@ -144,12 +144,15 @@ jobs:
           keystore="$RUNNER_TEMP/release.keystore"
           base64 --decode <<< "$KEYSTORE_BASE64" > "$keystore"
           RUNOVA_ANDROID_KEYSTORE="$keystore" ./gradlew :app:assembleRelease :app:bundleRelease \
+            :mail:assembleRelease :mail:bundleRelease \
             -PappVersionName="$VERSION_NAME" -PappVersionCode="$VERSION_CODE" \
             --console=plain --no-daemon
           rm -f "$keystore"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/runova-$VERSION_NAME.apk"
           cp app/build/outputs/bundle/release/app-release.aab "dist/runova-$VERSION_NAME.aab"
+          cp mail/build/outputs/apk/release/mail-release.apk "dist/runova-mail-$VERSION_NAME.apk"
+          cp mail/build/outputs/bundle/release/mail-release.aab "dist/runova-mail-$VERSION_NAME.aab"
 
       - name: Keep the build
         if: steps.secrets.outputs.ready == 'true'
@@ -175,8 +178,13 @@ jobs:
           echo "::warning::No release named $TAG appeared, so the build is only in this run's artifacts."
 
   ios:
-    name: iOS
+    name: iOS (${{ matrix.app }})
     needs: ci-passed
+    strategy:
+      # A problem with one app does not hold up the other.
+      fail-fast: false
+      matrix:
+        app: [Runova, RunovaMail]
     # The self-hosted Mac, which also runs CI for pushes and approved pull requests as the same user
     # and keeps its disk between jobs. Nothing an earlier job could have left is trusted here: the
     # source is a fresh clone outside the shared workspace, every tool is downloaded into this job's
@@ -194,6 +202,7 @@ jobs:
         # Not bash from PATH, where /opt/homebrew/bin and the like come first.
         shell: /bin/bash --noprofile --norc -eo pipefail {0}
     env:
+      APP: ${{ matrix.app }}
       TAG: ${{ inputs.tag || github.ref_name }}
       SYSTEM_PATH: /usr/bin:/bin:/usr/sbin:/sbin
       # git without the runner user's own config, which could run commands (core.fsmonitor).
@@ -214,9 +223,13 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          MAIL_READY: ${{ vars.RUNOVA_MAIL_APP_STORE }}
         run: |
           export PATH="$SYSTEM_PATH"
-          if [ -z "$KEY_BASE64" ] || [ -z "$TEAM_ID" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ]; then
+          if [ "$APP" = RunovaMail ] && [ "$MAIL_READY" != true ]; then
+            echo "::warning::Runova Mail has no entry in the App Store yet, so it did not go to TestFlight. See docs/mobile-release-setup.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$KEY_BASE64" ] || [ -z "$TEAM_ID" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ]; then
             echo "::warning::The App Store Connect secrets are not all set, so nothing went to TestFlight. See docs/mobile-release-setup.md."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           elif ! xcodebuild -version > /dev/null 2>&1; then
@@ -285,7 +298,11 @@ jobs:
         run: |
           export PATH="$RELEASE_PATH"
           cd "$RELEASE_SRC"
-          sh apps/mobile/ios/scripts/build-core.sh
+          if [ "$APP" = RunovaMail ]; then
+            sh apps/mobile/ios/scripts/build-core.sh mail
+          else
+            sh apps/mobile/ios/scripts/build-core.sh
+          fi
           cd apps/mobile/ios && xcodegen generate
 
       - name: Archive and upload to TestFlight
@@ -312,8 +329,16 @@ jobs:
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
           # Its own DerivedData and package folder, not the ones CI's builds leave in ~/Library.
           built=(-derivedDataPath "$RELEASE_TOOLS/DerivedData" -clonedSourcePackagesDirPath "$RELEASE_TOOLS/SourcePackages")
-          archive="$RUNNER_TEMP/Runova.xcarchive"
-          group="$TEAM_ID.com.runovahq.app.shared"
+          archive="$RUNNER_TEMP/$APP.xcarchive"
+          # What is in each app, and what its signature has to keep.
+          if [ "$APP" = RunovaMail ]; then
+            bundle_id=com.runovahq.mail
+            extensions=()
+          else
+            bundle_id=com.runovahq.app
+            extensions=(RunovaNotifications)
+          fi
+          group="$TEAM_ID.$bundle_id.shared"
 
           # Archived unsigned, then signed once, for the App Store, by the export (as CuraLink
           # does). Signing the archive would make automatic signing get a development profile
@@ -321,7 +346,7 @@ jobs:
           # no devices from which to generate a provisioning profile"). The App Store profile
           # needs none. Signing is also what normally fills in AppIdentifierPrefix, which both
           # Info.plists use for the shared keychain group, so it is given here.
-          xcodebuild archive -project Runova.xcodeproj -scheme Runova \
+          xcodebuild archive -project Runova.xcodeproj -scheme "$APP" \
             -destination "generic/platform=iOS" -archivePath "$archive" \
             CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$TEAM_ID." \
             MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$VERSION_CODE" "${built[@]}"
@@ -333,7 +358,7 @@ jobs:
           # $(AppIdentifierPrefix), which only a signing build fills in, and with push set to
           # development, so each is resolved first. The extension goes first because codesign
           # refuses a bundle whose nested code is unsigned.
-          app="$archive/Products/Applications/Runova.app"
+          app="$archive/Products/Applications/$APP.app"
           adhoc() { # bundle entitlements
             local resolved
             resolved="$RUNNER_TEMP/$(basename "$2")"
@@ -348,8 +373,10 @@ jobs:
             fi
             codesign --force --sign - --timestamp=none --entitlements "$resolved" "$1"
           }
-          adhoc "$app/PlugIns/RunovaNotifications.appex" RunovaNotifications/RunovaNotifications.entitlements
-          adhoc "$app" Runova/Runova.entitlements
+          for extension in ${extensions[@]+"${extensions[@]}"}; do
+            adhoc "$app/PlugIns/$extension.appex" "$extension/$extension.entitlements"
+          done
+          adhoc "$app" "$APP/$APP.entitlements"
 
           # The version comes from the tag, so Xcode must not renumber the build on its way up.
           export_to() { # destination folder
@@ -377,8 +404,7 @@ jobs:
             exit 1
           fi
           unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/unpacked"
-          signed="$RUNNER_TEMP/unpacked/Payload/Runova.app"
-          extension="$signed/PlugIns/RunovaNotifications.appex"
+          signed="$RUNNER_TEMP/unpacked/Payload/$APP.app"
           check() { # bundle text what-to-do
             local entitlements
             entitlements=$(codesign -d --entitlements - --xml "$1" 2>/dev/null || true)
@@ -387,13 +413,18 @@ jobs:
               exit 1
             fi
           }
-          capability() { echo "Turn on $1 for com.runovahq.app in the Apple developer account (docs/mobile-release-setup.md), then run this again."; }
-          check "$signed" "<key>aps-environment</key>" "$(capability "Push Notifications")"
-          check "$signed" "webcredentials:runovahq.com" "$(capability "Associated Domains")"
-          check "$signed" "com.apple.developer.applesignin" "$(capability "Sign in with Apple")"
-          check "$signed" "$group" "The ad-hoc signing above did not carry the keychain group."
-          check "$extension" "$group" "The ad-hoc signing above did not carry the keychain group."
-          for bundle in "$signed" "$extension"; do
+          capability() { echo "Turn on $1 for $bundle_id in the Apple developer account (docs/mobile-release-setup.md), then run this again."; }
+          if [ "$APP" = Runova ]; then
+            check "$signed" "<key>aps-environment</key>" "$(capability "Push Notifications")"
+            check "$signed" "webcredentials:runovahq.com" "$(capability "Associated Domains")"
+            check "$signed" "com.apple.developer.applesignin" "$(capability "Sign in with Apple")"
+          fi
+          bundles=("$signed")
+          for extension in ${extensions[@]+"${extensions[@]}"}; do
+            bundles+=("$signed/PlugIns/$extension.appex")
+          done
+          for bundle in "${bundles[@]}"; do
+            check "$bundle" "$group" "The ad-hoc signing above did not carry the keychain group."
             read_group=$(plutil -extract RunovaKeychainGroup raw -o - "$bundle/Info.plist" || true)
             if [ "$read_group" != "$group" ]; then
               echo "::error::$(basename "$bundle") reads its keychain group as '$read_group', not $group."

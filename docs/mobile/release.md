@@ -4,6 +4,10 @@ A `v1.2.3` tag releases the phone apps along with the desktop, through
 `.github/workflows/cd-mobile.yml`. It is a separate workflow, so a problem with a phone build can't
 hold up a desktop release.
 
+There are two apps, Runova (`com.runovahq.app`) and Runova Mail (`com.runovahq.mail`, E163). Both are
+built for Android with the same keystore. Runova Mail goes to TestFlight only once the repository
+variable `RUNOVA_MAIL_APP_STORE` is `true`, because the upload fails until its App Store entry exists.
+
 The version comes from the tag, so there is nothing to bump by hand: `scripts/mobile-version.mjs`
 turns it into the version name and a build number that always grows.
 
