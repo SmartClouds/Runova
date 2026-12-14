@@ -81,6 +81,8 @@ const DeployPage = lazy(() => import('./pages/DeployPage'));
 const HealthPage = lazy(() => import('./pages/HealthPage'));
 /** Boards bring their five views and the drag library; only people who open them pay for those. */
 const BoardsPage = lazy(() => import('./pages/BoardsPage'));
+/** Mail brings the whole panel of a mail server. */
+const MailPage = lazy(() => import('./pages/MailPage'));
 /** Teams of agents (E150), loaded on first visit. */
 const OrchestratorPage = lazy(() => import('./pages/OrchestratorPage'));
 const StudioPage = lazy(() => import('./pages/StudioPage'));
@@ -330,6 +332,18 @@ export default function App(): React.JSX.Element {
                       }
                     >
                       <BoardsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="mail/*"
+                  element={
+                    <Suspense
+                      fallback={
+                        <div className="p-6 text-sm text-muted-foreground">Loading Mail…</div>
+                      }
+                    >
+                      <MailPage />
                     </Suspense>
                   }
                 />

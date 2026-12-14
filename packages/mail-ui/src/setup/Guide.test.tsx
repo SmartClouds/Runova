@@ -61,7 +61,12 @@ describe('the guide', () => {
       hostname: 'quick-words.trycloudflare.com',
     });
 
-    await user.type(await screen.findByLabelText('Cloudflare token'), 'tok{Enter}');
+    // It says nothing about where somebody is while it does not know.
+    expect(screen.getByRole('button', { name: /Done/ })).not.toHaveAttribute('aria-current');
+    const token = await screen.findByLabelText('Cloudflare token');
+    const steps = within(screen.getByRole('list', { name: 'Steps' }));
+    expect(steps.getByRole('button', { name: /Cloudflare/ })).toHaveAttribute('aria-current');
+    await user.type(token, 'tok{Enter}');
     expect(await screen.findByDisplayValue('mail.example.com')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Use this address' }));
     await user.click(await screen.findByRole('button', { name: 'Add example.com' }));

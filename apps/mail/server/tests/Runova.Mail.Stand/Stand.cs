@@ -20,6 +20,8 @@ internal static class Stand
 
     private sealed record NewZone(string Name, string Status = "active");
 
+    private sealed record TextOf(string Text);
+
     private sealed record NewRecord(string Type, string Content, int? Priority);
 
     private sealed record NewPerson(string Email, string Role = MailRoles.User);
@@ -28,7 +30,11 @@ internal static class Stand
 
     private static async Task Main(string[] args)
     {
-        var web = args is ["--web", var folder] ? Path.GetFullPath(folder) : null;
+        // --web is the folder of the panel. The desktop's tests install the server, so there the app
+        // chose the port and the code of it.
+        var settings = new ConfigurationBuilder().AddCommandLine(args).Build();
+        var web = settings["web"] is { } folder ? Path.GetFullPath(folder) : null;
+        var code = settings["code"] ?? MailFactory.SetupCode;
         var data = Path.Combine(Path.GetTempPath(), "runova-mail-tests", "stand-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(data);
 
@@ -39,9 +45,10 @@ internal static class Stand
             DataDirectory = data,
             Time = time,
             WebFolder = web,
+            Code = code,
             Cloudflared = await TunnelAsync(data),
         };
-        factory.UseKestrel(0);
+        factory.UseKestrel(int.Parse(settings["port"] ?? "0", CultureInfo.InvariantCulture));
         factory.StartServer();
         factory.PublicSide = new BackHome(factory.RealAddress);
         using var clock = new Timer(_ => time.Advance(_tick), null, _tick, _tick);
@@ -53,7 +60,7 @@ internal static class Stand
         {
             url = $"http://localhost:{factory.RealAddress.Port}",
             control = control.Urls.First(),
-            setupCode = MailFactory.SetupCode,
+            setupCode = code,
             password = MailFactory.Password,
             cloudflareToken = FakeCloudflare.Token,
             resendKey = FakeSenders.ResendKey,
@@ -80,6 +87,7 @@ internal static class Stand
             var zone = factory.Cloudflare.Zones.Single(one => one.Name == name);
             factory.Cloudflare.AddRecord(zone, record.Type, name, record.Content, record.Priority);
         });
+        app.MapPut("/cloudflare-token", (TextOf token) => factory.Cloudflare.OtherToken = token.Text);
         app.MapGet("/zones/{name}", (string name) => FakeCloudflare.Lines(factory.Cloudflare.Zones.Single(one => one.Name == name)));
         app.MapPost("/people", async (NewPerson person) =>
         {

@@ -2,6 +2,8 @@
 /* Inter and Vazirmatn are imported as JS modules in main.tsx, see the note
    there about Vite/Tailwind v4 not rebasing these packages' font url()s. */
 @import "./components/boards/boards.css";
+/* The panel of a mail server, which the web app of Runova Mail draws too (E161). */
+@source "../../../../../packages/mail-ui/src";
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:where(.dark, .dark *));

@@ -45,6 +45,8 @@ export async function startFakeCloudflare(
     grants?: FakeToken['grants'];
     /** The zones and their records; the recorded example.com with none when left out. */
     zones?: FakeZoneSeed[];
+    /** Hears of a token the app made, before the app does. */
+    onToken?: (value: string) => Promise<void>;
   } = {},
 ): Promise<FakeCloudflareServer> {
   const fake = createFakeCloudflare({
@@ -80,8 +82,11 @@ export async function startFakeCloudflare(
         headers,
         ...(body ? { body } : {}),
       });
+      const text = await answer.text();
+      if (answer.ok && request.method === 'POST' && request.url?.endsWith('/user/tokens'))
+        await options.onToken?.(JSON.parse(text).result.value);
       response.writeHead(answer.status, { 'content-type': 'application/json' });
-      response.end(await answer.text());
+      response.end(text);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

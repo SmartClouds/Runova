@@ -39,10 +39,16 @@ export type AppStoreStacks = Pick<
 export interface DeployAppStoreDeps {
   stacks: AppStoreStacks;
   releases: Pick<CatalogReleaseSource, 'get'>;
+  /** Where an app is looked up, when that is not the catalog alone. */
+  find?: (id: string) => AnyCatalogTemplate | null;
 }
 
 export class DeployAppStore {
-  constructor(private readonly deps: DeployAppStoreDeps) {}
+  private readonly find: (id: string) => AnyCatalogTemplate | null;
+
+  constructor(private readonly deps: DeployAppStoreDeps) {
+    this.find = deps.find ?? findCatalogTemplate;
+  }
 
   /** What the registries say about the catalog's images, for the store and the update check. */
   releases(options: { refresh?: boolean } = {}): Promise<DeployAppReleases> {
@@ -65,7 +71,7 @@ export class DeployAppStore {
   }
 
   async install(input: DeployAppInstallInput): Promise<DeployAppInstallResult> {
-    const found = findCatalogTemplate(input.templateId);
+    const found = this.find(input.templateId);
     if (!found) throw new Error(`The App Store has no app called ${input.templateId}.`);
     const template = await this.atRelease(found, input.version, input.release);
     const result = renderCatalogApp(template, {
@@ -116,7 +122,7 @@ export class DeployAppStore {
       details.revisions[0];
     if (!base) throw new Error(`${details.stack.name} has no revision to update from.`);
     const files = await this.deps.stacks.files(input.serverId, input.stackId, base.number);
-    const read = readCatalogInstall(files.compose);
+    const read = readCatalogInstall(files.compose, this.find);
     if (!read.ok) throw new Error(read.reason);
     const template = await this.atRelease(read.install.template, input.version, input.release);
     const update = renderCatalogUpdate({ ...read.install, template }, input.version);

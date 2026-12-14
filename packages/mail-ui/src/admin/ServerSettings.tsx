@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from 'react';
-import { Bell, CloudDownload, ExternalLink } from '@/components/icons';
+import { Bell, CloudDownload, ExternalLink, Spinner } from '@/components/icons';
 import { Chip, Notice, SectionCard } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -8,7 +8,15 @@ import { confirmDialog } from '@/stores/confirmStore';
 import type { PushStatusDto, UpdateDto } from '../api/types';
 import { Field } from '../parts/Field';
 import { ago, count } from '../parts/format';
-import { fieldErrors, isOwner, useChange, useMail, useRead } from '../parts/mail';
+import {
+  fieldErrors,
+  isOwner,
+  type MailHost,
+  type UpdateStep,
+  useChange,
+  useMail,
+  useRead,
+} from '../parts/mail';
 import { Loaded, Page } from '../parts/Page';
 
 /** Notifications, and the version that runs. */
@@ -127,7 +135,35 @@ function Push({ status }: { status: PushStatusDto }) {
 const UPDATE = '/admin/update';
 const COMMAND = 'sudo runova-mail update';
 
+const UPDATE_STEPS: Record<UpdateStep, string> = {
+  backup: 'Making a backup',
+  update: 'Putting the new version there',
+  back: 'It did not start. Going back to the version before',
+};
+
+/** One press, where the screens are in the Runova app. */
+function UpdateHere({
+  version,
+  step,
+  start,
+}: NonNullable<MailHost['update']> & { version: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="min-w-0 flex-1 basis-64" role="status">
+        {step
+          ? `${UPDATE_STEPS[step]}. Mail that comes in meanwhile is not lost.`
+          : 'It makes a backup first, and goes back by itself when the new version does not start.'}
+      </p>
+      <Button size="sm" onClick={start} disabled={step !== null}>
+        {step ? <Spinner className="motion-safe:animate-spin" /> : null}
+        {step ? 'Updating' : `Update to ${version}`}
+      </Button>
+    </div>
+  );
+}
+
 export function Updates() {
+  const host = useMail();
   const update = useRead<UpdateDto>(UPDATE);
   const check = useChange((client) => client.post<UpdateDto>(`${UPDATE}/check`), {
     refresh: [UPDATE],
@@ -163,7 +199,9 @@ export function Updates() {
               {problem ? <Notice tone="warning">{problem}</Notice> : null}
               {isNewer ? (
                 <>
-                  {installedBy === 'runova' ? (
+                  {installedBy === 'runova' && host.update ? (
+                    <UpdateHere version={latest ?? ''} {...host.update} />
+                  ) : installedBy === 'runova' ? (
                     <p>
                       Update it in the Runova app, under Mail. It makes a backup first, and goes
                       back by itself when the new version does not start.

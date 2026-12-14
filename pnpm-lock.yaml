@@ -275,6 +275,9 @@ importers:
       '@runova/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@runova/mail-ui':
+        specifier: workspace:*
+        version: link:../../packages/mail-ui
       '@runova/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

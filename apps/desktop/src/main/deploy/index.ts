@@ -34,6 +34,7 @@ import { registerDeployTrafficHandlers } from '../ipc/deployTraffic';
 import { dockerHubSignIn, registerDockerHubHandlers } from '../ipc/dockerHub';
 import { resolveProjectEnvironment } from '../ipc/environments';
 import { broadcastToWindows, sendToWindow } from '../ipc/send';
+import { registerMailIpc } from '../mail';
 import { getMainWindow } from '../mainWindow';
 import { showOsNotification } from '../notifications/osNotification';
 import { detectLatestChatId } from '../notifications/telegramApi';
@@ -455,6 +456,8 @@ export function registerDeployIpc(): void {
   registerDeployHardeningIpc(service, guard);
   registerDeployServerBackupsIpc(service, guard);
   registerDeployDockerIpc(service, guard, registries);
+  // Runova Mail (E161) is an app like those of the store, with a page of its own.
+  registerMailIpc({ guard, service, stacks, docker: liveDeployService('docker'), releases });
   registerRecaptchaIpc();
   registerCloudflareIpc({
     call: (serverId, work) => service.links.call(serverId, work),

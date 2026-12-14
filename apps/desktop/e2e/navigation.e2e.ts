@@ -34,6 +34,13 @@ const DESTINATIONS: Destination[] = [
     landmark: (page) => page.getByText('Put a team on it'),
   },
   {
+    label: 'Mail',
+    hash: '#/mail/new',
+    // A build without a released mail server has none to install, only others to connect to.
+    landmark: (page) =>
+      page.getByText('Connect to a mail server').or(page.getByText('Your own email server')),
+  },
+  {
     label: 'Token Usage',
     hash: '#/usage',
     landmark: (page) => page.getByRole('button', { name: 'Edit card order' }),

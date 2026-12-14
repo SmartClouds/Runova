@@ -331,7 +331,9 @@ export class DeployState {
 }
 
 /** A JSON file written to a temporary name and renamed over, readable only by the user. */
-export function jsonFilePort(path: string): DeployStatePort {
+export function jsonFilePort<T = Parameters<DeployStatePort['write']>[0]>(
+  path: string,
+): { read: () => Promise<unknown>; write: (value: T) => Promise<void> } {
   return {
     async read() {
       let raw: string;

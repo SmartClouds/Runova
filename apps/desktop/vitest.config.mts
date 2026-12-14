@@ -69,6 +69,7 @@ export default defineConfig({
       '@shared': path('./src/shared'),
       '@boards-kit': path('./src/renderer/src/components/boards/kit/index.ts'),
     },
+    dedupe: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query', 'sonner'],
   },
   test: {
     // Builds core, protocol and studio first if their dist is out of date.

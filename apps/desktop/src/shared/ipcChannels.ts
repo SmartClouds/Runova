@@ -2369,6 +2369,22 @@ export const IPC = {
     /** main -> every renderer: a board changed, or the live connection came or went. */
     onLive: 'boards:onLive',
   },
+  /** Runova Mail (E161): mail servers this computer is connected to, and putting one on a server. */
+  mail: {
+    canInstall: 'mail:canInstall',
+    servers: 'mail:servers',
+    request: 'mail:request',
+    signIn: 'mail:signIn',
+    remove: 'mail:remove',
+    install: 'mail:install',
+    update: 'mail:update',
+    /** main -> renderer: a server came, went, got an address or wants a new sign-in. */
+    onChanged: 'mail:onChanged',
+    /** main -> renderer: a step of an install began or ended. */
+    onInstall: 'mail:onInstall',
+    /** main -> renderer: an update went on to its next step. */
+    onUpdate: 'mail:onUpdate',
+  },
   /** Git worktrees: a folder and branch per task, each with a workspace of its own. */
   worktrees: {
     list: 'worktrees:list',

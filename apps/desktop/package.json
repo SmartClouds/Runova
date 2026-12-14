@@ -91,6 +91,7 @@
     "@radix-ui/react-tabs": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.4.4",
     "@runova/core": "workspace:*",
+    "@runova/mail-ui": "workspace:*",
     "@runova/protocol": "workspace:*",
     "@runova/studio": "workspace:*",
     "@tanstack/react-query": "^5.108.7",

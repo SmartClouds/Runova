@@ -75,6 +75,17 @@ describe('the Boards article (E143)', () => {
   });
 });
 
+describe('the Mail article (E161)', () => {
+  it('opens the page and is found by what people call it', () => {
+    const article = getHelpArticle('mail');
+    expect(article?.category).toBe('Ship');
+    expect(article?.route).toBe('/mail');
+    const search = createHelpSearch(HELP_ARTICLES);
+    for (const words of ['email server', 'own domain email', 'mailbox', 'dkim'])
+      expect(search(words)[0]?.slug, words).toBe('mail');
+  });
+});
+
 describe('the Orchestrator article (E152)', () => {
   it('opens the page and covers teams, runs, questions, landing and history', () => {
     const article = getHelpArticle('orchestrator');

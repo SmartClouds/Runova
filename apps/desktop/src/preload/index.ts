@@ -624,6 +624,7 @@ import { createDeployWordPress } from './deployWordPress';
 import { createErrorTracking } from './errorTracking';
 import { createFileSend } from './fileSend';
 import { createHealth } from './health';
+import { createMail } from './mail';
 import { createNews } from './news';
 import { createOrchestrator } from './orchestrator';
 import { createPhrase } from './phrase';
@@ -2264,6 +2265,7 @@ const health = createHealth();
 const news = createNews();
 const account = createAccount();
 const boards = createBoards();
+const mail = createMail(subscribe);
 const sync = createSync();
 const phrase = createPhrase();
 const teams = createTeams();
@@ -3505,6 +3507,7 @@ const runovaApi = {
   packages,
   dependencyAlerts,
   boards,
+  mail,
   anywhere,
   remote,
   usage,

@@ -487,6 +487,9 @@ export const queryKeys = {
   projectWordPressRemoteFile: (projectId: string, itemKey: string, path: string) =>
     ['deploy', 'wordpress', 'project', projectId, 'remote-file', itemKey, path] as const,
   /** Whether a Cloudflare token is saved, and what its last check found. */
+  /** The mail servers this computer is connected to (E161). What is on them has a cache of its own. */
+  mailServers: ['mail', 'servers'] as const,
+  mailCanInstall: ['mail', 'canInstall'] as const,
   cloudflareStatus: ['cloudflare', 'status'] as const,
   /** Prefix of everything read with the Cloudflare token, dropped when the token changes. */
   cloudflareData: ['cloudflare', 'data'] as const,

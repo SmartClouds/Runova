@@ -13,6 +13,9 @@ internal sealed class MailPaths(IConfiguration configuration)
 
     public string Backups => Path.Combine(DataDirectory, "backups");
 
+    /// <summary>Holds the database from before an update, until the new version runs.</summary>
+    public string UnfinishedUpdate => Path.Combine(DataDirectory, "unfinished-update");
+
     public string Keys => Path.Combine(DataDirectory, "keys");
 
     private static string Resolve(IConfiguration configuration)

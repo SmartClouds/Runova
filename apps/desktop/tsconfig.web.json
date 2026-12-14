@@ -20,6 +20,7 @@
     "src/test/renderer/**/*",
     "src/preload/index.d.ts",
     "src/preload/boards.ts",
+    "src/preload/mail.ts",
     "src/preload/deployDocker.ts",
     "src/preload/deployRegistry.ts",
     "src/preload/cloudflareServer.ts",

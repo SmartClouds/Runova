@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PushStatusDto, UpdateDto } from '../api/types';
 import { FakeMail, person, Refusal, show } from '../testing/mail';
 import { ServerSettings } from './ServerSettings';
@@ -82,6 +82,24 @@ describe('the server', () => {
     expect(await screen.findByText(words)).toBeVisible();
     expect(screen.getByText('1.1.0 is there')).toBeVisible();
     expect(screen.getByText(/Faster/)).toBeInTheDocument();
+  });
+
+  it('updates by itself where the host can, and says what it is doing', async () => {
+    const answers = {
+      'GET /admin/push': push(),
+      'GET /admin/update': update({ installedBy: 'runova', latest: '1.1.0', isNewer: true }),
+    };
+    const start = vi.fn();
+    const first = show(<ServerSettings />, new FakeMail(answers), {
+      update: { step: null, start },
+    });
+    await first.user.click(await screen.findByRole('button', { name: 'Update to 1.1.0' }));
+    expect(start).toHaveBeenCalledOnce();
+    first.unmount();
+
+    show(<ServerSettings />, new FakeMail(answers), { update: { step: 'backup', start } });
+    expect(await screen.findByText(/Making a backup/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Updating' })).toBeDisabled();
   });
 
   it('lets an admin only look', async () => {

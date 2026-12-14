@@ -134,6 +134,8 @@ export default defineConfig({
         // What the shared board files (src/shared/boards/ui) take from the app they are in.
         '@boards-kit': resolve(__dirname, 'src/renderer/src/components/boards/kit/index.ts'),
       },
+      // packages/mail-ui finds these in a folder of its own, and two copies of React do not mix.
+      dedupe: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query', 'sonner'],
     },
     plugins: [react()],
   },

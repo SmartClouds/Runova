@@ -34,7 +34,7 @@ export function Guide() {
   const known = cloudflare.data && domains.data && providers.data;
   const first = missing.indexOf(true);
   // Somebody who comes back goes on where something is still missing.
-  const step = at?.step ?? (first < 0 ? STEPS.length - 1 : first);
+  const step = at?.step ?? (known ? (first < 0 ? STEPS.length - 1 : first) : -1);
 
   const open = (index: number) => setAt({ step: index, waits: missing[index] === true });
   const next = () => open(step + 1);

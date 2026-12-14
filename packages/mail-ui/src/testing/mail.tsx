@@ -9,7 +9,7 @@ import { ConfirmDialogHost } from '@/components/ConfirmDialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MailClient, type MailRequest } from '../api/client';
 import type { AccountDto } from '../api/types';
-import { MailProvider, newQueryClient } from '../parts/mail';
+import { type MailHost, MailProvider, newQueryClient } from '../parts/mail';
 import { PasswordQuestion } from '../parts/PasswordQuestion';
 
 type Answer = unknown | ((request: MailRequest) => unknown);
@@ -76,7 +76,12 @@ export const person = (change: Partial<AccountDto> = {}): AccountDto => ({
 export function show(
   screen: ReactNode,
   mail: FakeMail,
-  { at = '/admin', me = person(), hostname = 'mail.example.com' as string | null } = {},
+  {
+    at = '/admin',
+    me = person(),
+    hostname = 'mail.example.com' as string | null,
+    update = undefined as MailHost['update'],
+  } = {},
 ) {
   const openExternal = vi.fn();
   const place = { current: at };
@@ -91,7 +96,7 @@ export function show(
         <MemoryRouter initialEntries={[at]}>
           <MailProvider
             me={me}
-            host={{ client: mail.client, base: '/admin', openExternal, hostname }}
+            host={{ client: mail.client, base: '/admin', openExternal, hostname, update }}
           >
             {screen}
           </MailProvider>

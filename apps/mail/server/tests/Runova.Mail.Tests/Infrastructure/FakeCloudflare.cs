@@ -67,6 +67,9 @@ internal sealed class FakeCloudflare(TimeProvider time) : HttpMessageHandler
 
     public bool TokenWorks { get; set; } = true;
 
+    /// <summary>Another token that works, such as one the desktop app made.</summary>
+    public string? OtherToken { get; set; }
+
     public int Writes => Requests.Count(request => request.Method != "GET");
 
     public Zone AddZone(string name, string status = "active", string account = Account)
@@ -133,7 +136,7 @@ internal sealed class FakeCloudflare(TimeProvider time) : HttpMessageHandler
                 return next ?? throw new HttpRequestException("The connection was closed.");
             }
 
-            var answer = request.Headers.Authorization?.Parameter != Token || !TokenWorks
+            var answer = request.Headers.Authorization?.Parameter is not { } token || (token != Token && token != OtherToken) || !TokenWorks
                 ? Error(HttpStatusCode.Forbidden, 9109, "Invalid access token")
                 : Forbidden.Any(part => path.Contains(part, StringComparison.Ordinal))
                     ? Error(HttpStatusCode.Forbidden, 10000, "Authentication error")

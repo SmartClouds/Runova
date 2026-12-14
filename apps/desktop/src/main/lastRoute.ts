@@ -24,6 +24,7 @@ const SHELL_PAGES = new Set([
   'prompt-history',
   'projects',
   'boards',
+  'mail',
   'workspace',
   'api-client',
   'pipelines',

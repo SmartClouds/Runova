@@ -186,6 +186,27 @@ export const permissionGroups = [
     name: 'API Tokens Write',
     scopes: ['com.cloudflare.api.user'],
   },
+  // What a mail server's own token gets (E161).
+  {
+    id: '79b3ec0d10ce4148a8f8bdc0cc5f97f2',
+    name: 'Email Routing Rules Write',
+    scopes: ['com.cloudflare.api.account.zone'],
+  },
+  {
+    id: '3030687196b94b638145a3953da2b699',
+    name: 'Zone Settings Write',
+    scopes: ['com.cloudflare.api.account.zone'],
+  },
+  {
+    id: 'e086da7e2179491d91ee5f35b3ca210a',
+    name: 'Workers Scripts Write',
+    scopes: ['com.cloudflare.api.account'],
+  },
+  {
+    id: 'c07321b023e944ff818fec44d8203567',
+    name: 'Cloudflare Tunnel Write',
+    scopes: ['com.cloudflare.api.account'],
+  },
 ];
 
 /** POST /user/tokens: the token's value is only ever in this answer. */

@@ -25,6 +25,8 @@ const BUILD_LOCK_STALE_MS = 10 * 60_000;
 
 export interface DevHost {
   port: number;
+  /** Its data folder, for what a server would only show to somebody on it. */
+  data: string;
   stop: () => void;
 }
 
@@ -120,7 +122,7 @@ export async function startDevHost(options: { args?: string[] } = {}): Promise<D
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`The DevHost exited with code ${child.exitCode}.`);
     if (await healthy(port)) {
-      if (existsSync(join(data, 'core.db'))) return { port, stop };
+      if (existsSync(join(data, 'core.db'))) return { port, data, stop };
       stop();
       throw new Error(`The DevHost did not keep its data in ${data}.`);
     }

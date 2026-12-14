@@ -22,7 +22,11 @@ export interface MailHost {
   openExternal: (url: string) => void;
   /** The name in the address bar, or null where there is none. */
   hostname: string | null;
+  /** Puts a newer version on the server, where the host can. `step` is what it does right now. */
+  update?: { step: UpdateStep | null; start: () => void };
 }
+
+export type UpdateStep = 'backup' | 'update' | 'back';
 
 interface Mail extends MailHost {
   me: AccountDto;

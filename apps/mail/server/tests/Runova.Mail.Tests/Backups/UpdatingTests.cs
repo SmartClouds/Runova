@@ -1,7 +1,11 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Runova.Mail.Backups;
 using Runova.Mail.Data;
+using Runova.Mail.Hosting;
 using Runova.Mail.Tests.Infrastructure;
 
 namespace Runova.Mail.Tests.Backups;
@@ -66,5 +70,65 @@ public sealed class UpdatingTests
 
         Assert.Contains("newer version", refused.Message, StringComparison.Ordinal);
         Assert.Contains("runova-mail restore", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever did the update puts the old version back, and needs nothing else.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_update_that_never_started_is_undone_by_the_old_version(bool stoppedWhileUndoing)
+    {
+        await using var next = await StoppedAsync("INSERT INTO __EFMigrationsHistory VALUES ('29990101000000_Later', '99')");
+        var paths = new MailPaths(new ConfigurationBuilder().AddInMemoryCollection([new(MailPaths.DataDirectoryKey, next.DataDirectory)]).Build());
+        var before = Path.Combine(Directory.CreateDirectory(paths.UnfinishedUpdate).FullName, "mail.db");
+        MailDatabase.ReleasePool(paths.Database);
+        File.Copy(paths.Database, before);
+        await ChangeAsync(before, "DELETE FROM __EFMigrationsHistory WHERE MigrationId LIKE '2999%'; UPDATE Users SET DisplayName = 'Before'");
+        if (stoppedWhileUndoing)
+        {
+            File.Delete(paths.Database);
+        }
+
+        next.CreateClient();
+
+        Assert.Equal("Before", await next.WithDbAsync(db => db.Users.Select(user => user.DisplayName).SingleAsync(Cancel)));
+        Assert.False(Directory.Exists(paths.UnfinishedUpdate));
+        Assert.Equal(stoppedWhileUndoing ? 0 : 1, Directory.GetDirectories(next.DataDirectory, "failed-update-*").Length);
+        await next.SignInAsync(MailFactory.OwnerEmail);
+    }
+
+    [Fact]
+    public async Task Once_a_new_version_runs_there_is_no_silent_way_back()
+    {
+        await using var next = await StoppedAsync(string.Empty);
+        var seen = false;
+        next.More = services => services.AddHostedService(provider => new Look(() =>
+            seen = File.Exists(Path.Combine(provider.GetRequiredService<MailPaths>().UnfinishedUpdate, "mail.db"))));
+
+        next.CreateClient();
+
+        Assert.True(seen, "It has to be there while the new version starts.");
+        Assert.False(Directory.Exists(next.Services.GetRequiredService<MailPaths>().UnfinishedUpdate));
+    }
+
+    private static async Task ChangeAsync(string database, string change)
+    {
+        await using var connection = new SqliteConnection($"Data Source={database};Pooling=False");
+        await connection.OpenAsync(Cancel);
+        await using var command = connection.CreateCommand();
+        // The words are this file's own.
+        command.CommandText = change;
+        await command.ExecuteNonQueryAsync(Cancel);
+    }
+
+    private sealed class Look(Action look) : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            look();
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

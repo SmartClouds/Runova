@@ -82,6 +82,7 @@ import {
   faDownload,
   faEllipsis,
   faEllipsisVertical,
+  faEnvelope,
   faExpand,
   faEye,
   faEyeSlash,
@@ -587,6 +588,7 @@ export const TextCursor = makeIcon(faICursor);
 export const FileSignature = makeIcon(faFileSignature);
 export const Shapes = makeIcon(faShapes);
 export const AtSign = makeIcon(faAt);
+export const Mail = makeIcon(faEnvelope);
 export const AlignLeft = makeIcon(faAlignLeft);
 export const Indent = makeIcon(faIndent);
 

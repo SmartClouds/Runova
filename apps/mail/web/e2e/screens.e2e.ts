@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, type Stand, setUp, signIn, test } from './stand';
+import type { Stand } from './server';
+import { expect, setUp, signIn, test } from './stand';
 
 // Every screen, with something in it: in both themes, and as narrow as a phone. Set SHOTS to a folder
 // to keep a picture of each.

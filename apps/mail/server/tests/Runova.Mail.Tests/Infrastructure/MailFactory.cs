@@ -69,6 +69,9 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     /// <summary>A program that stands in for cloudflared. Null runs the server without a tunnel.</summary>
     public string? Cloudflared { get; init; }
 
+    /// <summary>What lets the first person in.</summary>
+    public string Code { get; init; } = SetupCode;
+
     /// <summary>Set to leave the data folder for the next server.</summary>
     public bool KeepsData { get; set; }
 
@@ -89,7 +92,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         builder.UseSetting("Mail:DataDirectory", DataDirectory);
         // Any free one. Only a server on a real port listens at all.
         builder.UseSetting("Mail:Port", "0");
-        builder.UseSetting("Mail:SetupCode", SetupCode);
+        builder.UseSetting("Mail:SetupCode", Code);
         // Not there, so no test starts a real one that happens to be installed.
         builder.UseSetting("Mail:Cloudflared", Cloudflared ?? Path.Combine(DataDirectory, "no-cloudflared"));
         builder.UseSetting(Mail.Hosting.WebApp.FolderKey, WebFolder ?? Path.Combine(DataDirectory, "no-web"));

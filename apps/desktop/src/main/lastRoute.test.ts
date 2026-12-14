@@ -33,6 +33,7 @@ describe('normalizeRoute', () => {
     '/workspace/p1~wt-1',
     '/projects/p1?tab=git',
     '/boards/3?view=table',
+    '/mail/11111111-1111-4111-8111-111111111111/domains',
     '/settings?tab=general',
     '/prompt-history',
     '/remote-files',
