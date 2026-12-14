@@ -17,11 +17,13 @@ final class MailKeychain: SecureStore {
 @MainActor
 final class MailModel: ObservableObject {
     @Published private(set) var view: MailView?
+    /// Nil until `start`, and after it only when the phone has no room for the mail.
+    @Published private(set) var core: MailCore?
+    @Published private(set) var hasFailed = false
 
     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     private let secure: SecureStore
     private let data: URL
-    private var core: MailCore?
 
     init(secure: SecureStore = MailKeychain(), data: URL = MailModel.mailFolder()) {
         self.secure = secure
@@ -47,6 +49,7 @@ final class MailModel: ObservableObject {
                 platform: "ios", appVersion: version, deviceName: UIDevice.current.name, dataDir: data.path),
             secure: secure,
             listener: Listener(model: self))
+        hasFailed = core == nil
     }
 
     func resume() { core?.resume() }
@@ -54,23 +57,6 @@ final class MailModel: ObservableObject {
     func pause() { core?.pause() }
 
     fileprivate func show(_ view: MailView) { self.view = view }
-
-    func intents(lock: AppLock) -> MailIntents {
-        let core = core
-        return MailIntents(
-            startSignIn: { core?.startSignIn() },
-            signInAgain: { core?.signInAgain(account: $0) },
-            cancelSignIn: { core?.cancelSignIn() },
-            back: { core?.back() },
-            submitEmail: { core?.submitEmail(email: $0) },
-            submitServer: { core?.submitServer(address: $0) },
-            submitPassword: { core?.submitPassword(password: $0) },
-            submitCode: { core?.submitCode(code: $0) },
-            submitNewPassword: { core?.submitNewPassword(password: $0) },
-            switchAccount: { core?.switchAccount(account: $0) },
-            signOut: { core?.signOut(account: $0) },
-            lock: LockIntents(unlock: { lock.askToUnlock() }, turn: { lock.askToTurn(on: $0) }))
-    }
 }
 
 /// The core calls this from its own thread.

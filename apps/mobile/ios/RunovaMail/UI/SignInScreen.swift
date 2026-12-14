@@ -14,7 +14,7 @@ private struct StepText {
     var secure = false
     let send: (String) -> Void
 
-    init(_ view: SignInView, _ intents: MailIntents) {
+    init(_ view: SignInView, _ core: any MailCoreProtocol) {
         switch view.step {
         case .email:
             title = "Sign in to your mail"
@@ -26,7 +26,7 @@ private struct StepText {
             icon = RunovaIcons.envelope
             keyboard = .emailAddress
             content = .username
-            send = intents.submitEmail
+            send = { core.submitEmail(email: $0) }
         case .server:
             title = "Where is your mail server?"
             detail =
@@ -38,7 +38,7 @@ private struct StepText {
             icon = RunovaIcons.server
             keyboard = .URL
             content = .URL
-            send = intents.submitServer
+            send = { core.submitServer(address: $0) }
         case .password:
             title = "Enter your password"
             field = "Password"
@@ -48,7 +48,7 @@ private struct StepText {
             icon = RunovaIcons.lock
             content = .password
             secure = true
-            send = intents.submitPassword
+            send = { core.submitPassword(password: $0) }
         case .code:
             title = "Enter your code"
             detail = "From your authenticator app. One of your recovery codes works too."
@@ -58,7 +58,7 @@ private struct StepText {
             busy = "Checking the code…"
             icon = RunovaIcons.shield
             content = .oneTimeCode
-            send = intents.submitCode
+            send = { core.submitCode(code: $0) }
         case .newPassword:
             title = "Choose your own password"
             detail = "Somebody else picked the one you signed in with. Yours needs at least 12 characters."
@@ -69,16 +69,16 @@ private struct StepText {
             icon = RunovaIcons.key
             content = .newPassword
             secure = true
-            send = intents.submitNewPassword
+            send = { core.submitNewPassword(password: $0) }
         }
     }
 }
 
 struct SignInScreen: View {
     let view: SignInView
-    let intents: MailIntents
 
     @State private var goesBack = false
+    @Environment(\.core) private var core
 
     private var isFirst: Bool { view.step == .email }
 
@@ -86,10 +86,10 @@ struct SignInScreen: View {
         if !isFirst {
             return {
                 goesBack = true
-                intents.back()
+                core.back()
             }
         }
-        return view.canCancel ? intents.cancelSignIn : nil
+        return view.canCancel ? { core.cancelSignIn() } : nil
     }
 
     private var slide: AnyTransition {
@@ -111,7 +111,7 @@ struct SignInScreen: View {
                     VStack(spacing: 12) {
                         MailLogo(size: 104)
                         ZStack {
-                            StepView(view: view, text: StepText(view, intents)) { goesBack = false }
+                            StepView(view: view, text: StepText(view, core)) { goesBack = false }
                                 .id(view.step)
                                 .transition(slide)
                         }

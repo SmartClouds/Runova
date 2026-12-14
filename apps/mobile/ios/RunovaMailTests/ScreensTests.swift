@@ -1,79 +1,220 @@
-import SwiftUI
 import XCTest
 
 @testable import RunovaMail
 
-let sam = AccountView(
-    id: "1", email: "sam@example.com", name: "Sam Reed", server: "mail.example.com", initials: "SR", tone: 0,
-    isActive: true, isSignedOut: false, unread: 3)
-let kim = AccountView(
-    id: "2", email: "kim@example.com", name: "Kim Vos", server: "mail.example.com", initials: "KV", tone: 2,
-    isActive: false, isSignedOut: true, unread: 0)
-
-func mailView(accounts: [AccountView], signIn: SignInView?, mailbox: MailboxView? = nil) -> MailView {
-    MailView(
-        accounts: accounts, mailbox: mailbox, search: nil, reader: nil, composer: nil, notice: nil,
-        preferences: PreferencesView(undoSeconds: 10, loadsPictures: false, picturesFrom: []), signIn: signIn)
-}
-
-func signIn(
-    _ step: SignInStep, server: String = "mail.example.com", busy: Bool = false, problem: String? = nil
-) -> MailView {
-    mailView(
-        accounts: [],
-        signIn: SignInView(
-            step: step, email: step == .email ? "" : "sam@example.com", server: server, busy: busy, problem: problem,
-            canCancel: false))
-}
-
-/// The same states and file names as the screen tests on Android.
-@MainActor
-final class ScreensTests: XCTestCase {
-    private func render(_ view: MailView, _ name: String, lock: LockState = LockState(), dark: Bool = true) throws {
-        let root = RunovaTheme(dark: dark) {
-            MailRoot(view: view, lock: lock, intents: MailIntents(), version: "4.9.0")
-        }
-        let controller = UIHostingController(rootView: root.ignoresSafeArea())
-        let bounds = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let window = UIWindow(frame: bounds)
-        window.rootViewController = controller
-        window.isHidden = false
-        controller.view.frame = bounds
-        controller.view.layoutIfNeeded()
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
-            controller.view.drawHierarchy(in: bounds, afterScreenUpdates: true)
-        }
-        let folder = ProcessInfo.processInfo.environment["SNAPSHOT_OUTPUT"] ?? NSTemporaryDirectory() + "mail"
-        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
-        let attachment = XCTAttachment(image: image)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
+/// Signing in, the list, the menu and the search. Their names and pictures are those of the Android tests.
+final class ScreensTests: StageCase {
     func testSignIn() throws {
-        try render(signIn(.email), "sign-in-email")
-        try render(signIn(.password), "sign-in-password")
-        try render(
-            signIn(.server, server: "nowhere.org", problem: "There is no Runova Mail server at nowhere.org."),
-            "sign-in-server-light", dark: false)
-        try render(signIn(.code, busy: true), "sign-in-code-busy")
-        try render(signIn(.newPassword), "sign-in-new-password")
+        func first(_ view: SignInView) -> MailView { mailView(accounts: [], signIn: view) }
+        try show(first(signIn(.email))).snapshot("sign-in-email")
+        try show(first(signIn(.password))).snapshot("sign-in-password")
+        try show(
+            first(signIn(.server, server: "nowhere.org", problem: "There is no Runova Mail server at nowhere.org.")),
+            dark: false
+        ).snapshot("sign-in-server-light")
+        try show(first(signIn(.code, busy: true))).snapshot("sign-in-code-busy")
+        try show(first(signIn(.newPassword))).snapshot("sign-in-new-password")
     }
 
-    func testAccounts() throws {
-        try render(mailView(accounts: [sam, kim], signIn: nil), "accounts")
-        try render(mailView(accounts: [sam], signIn: nil), "locked", lock: LockState(isOn: true, isLocked: true))
+    func testTheFirstStepSendsTheAddressAndTheNextOneCanBeLeft() {
+        let stage = show(mailView(accounts: [], signIn: signIn(.email)))
+        stage.type("sam@example.com", into: "Email address")
+        stage.tap("Continue")
+        stage.assertAsked("submitEmail sam@example.com")
+        stage.view = mailView(accounts: [], signIn: signIn(.password))
+        stage.tap("Back")
+        stage.assertAsked("back")
+    }
+
+    func testNothingBehindTheLockIsDrawn() throws {
+        let stage = show(mailView(), lock: LockState(isOn: true, isLocked: true))
+        try stage.snapshot("locked")
+        XCTAssertFalse(stage.has("Noor Haddad"))
+        stage.assertAsked("unlock")
+        stage.tap("Unlock")
+        stage.assertAsked("unlock")
+    }
+
+    func testTheInboxShowsWhatIsThere() throws {
+        let stage = show(mailView())
+        try stage.snapshot("inbox")
+        stage.tap("Noor Haddad")
+        stage.assertAsked("openThread 1/a")
+        try show(mailView(), dark: false).snapshot("inbox-light")
+    }
+
+    func testSeveralAreSelectedAndMoved() throws {
+        let stage = show(mailView())
+        stage.act("Select", on: "Noor Haddad")
+        stage.tap("Example Power")
+        XCTAssertTrue(stage.has("2 selected"))
+        try stage.snapshot("inbox-selected")
+        stage.tap("More")
+        try stage.snapshot("inbox-more")
+        stage.tap("Move to a folder")
+        try stage.snapshot("inbox-move")
+        stage.tap("Garden")
+        stage.assertAsked("act move [1/a,1/b] f8 nil")
+        XCTAssertFalse(stage.has("2 selected"))
+    }
+
+    func testLabelsArePutOnAllThatAreSelected() throws {
+        let stage = show(mailView(), dark: false)
+        stage.act("Select", on: "Noor Haddad")
+        stage.tap("More")
+        stage.tap("Labels")
+        try stage.snapshot("inbox-labels-light")
+        stage.tap("Invoices")
+        stage.tap("Trips")
+        stage.assertAsked("act label [1/a] nil l2", "act unlabel [1/a] nil l1")
+    }
+
+    func testANewFolderIsMadeWhereItIsNeeded() throws {
+        let stage = show(mailView())
+        stage.act("Select", on: "Noor Haddad")
+        stage.tap("More")
+        stage.tap("Move to a folder")
+        stage.tap("New folder")
+        stage.core.refuses("addFolder", "There is a folder Trips already.")
+        stage.type("Trips")
+        stage.tap("Make it")
+        XCTAssertTrue(stage.has("There is a folder Trips already."))
+        try stage.snapshot("folder-form")
+        stage.core.answers["addFolder"] = nil
+        stage.tap("Make it")
+        XCTAssertFalse(stage.has("Make it"))
+        stage.assertAsked("addFolder 1 Trips nil", "addFolder 1 Trips nil")
+    }
+
+    func testUnreadMailAloneIsShownOnDemand() throws {
+        let stage = show(mailView())
+        stage.tap("Show unread mail only")
+        stage.assertAsked("showUnreadOnly true")
+        stage.view = mailView(mailbox: mailbox([]) { $0.isUnreadOnly = true })
+        try stage.snapshot("inbox-all-read")
+        stage.tap("Show all mail")
+        stage.assertAsked("showUnreadOnly false")
+    }
+
+    func testWhatIsNotThereIsSaid() throws {
+        try show(mailView(mailbox: mailbox([])), dark: false).snapshot("inbox-empty-light")
+        try show(mailView(mailbox: mailbox([]) { $0.isLoading = true })).snapshot("inbox-loading")
+        let stage = show(mailView(mailbox: mailbox { $0.isOffline = true }))
+        try stage.snapshot("inbox-offline")
+        stage.view = mailView(accounts: [changed(sam) { $0.isSignedOut = true }])
+        stage.tap("Sign in")
+        stage.assertAsked("signInAgain 1")
+    }
+
+    func testTheTrashIsEmptiedAfterAQuestion() throws {
+        let stage = show(mailView(mailbox: mailbox(place: "trash", can: awayCan)))
+        try stage.snapshot("trash")
+        stage.tap("Empty")
+        try stage.snapshot("trash-empty-question")
+        stage.assertAsked()
+        stage.tap("Delete it all")
+        stage.assertAsked("emptyFolder 1 trash")
+    }
+
+    func testADraftIsWrittenOn() throws {
+        let drafts = [
+            row("d1", "To Noor", "N", 2, "The garden", "I was thinking that we", "2026-12-14T07:00") {
+                ($0.going, $0.draft) = (.draft, "m9")
+            },
+            row("d2", "To Lee", "L", 3, "Tickets", "Here they are.", "2026-12-13T07:00") { $0.going = .scheduled },
+            row("d3", "To Kim", "K", 1, "Photos", "From last week.", "2026-12-12T07:00") { $0.going = .failed },
+        ]
+        let stage = show(mailView(mailbox: mailbox(drafts, place: "drafts")))
+        try stage.snapshot("drafts")
+        stage.tap("The garden")
+        stage.assertAsked("editDraft 1 m9")
+    }
+
+    func testWhatWasDoneCanBeTakenBack() throws {
+        let notice = NoticeView(id: 4, text: "Moved to the trash.", canUndo: true, isProblem: false, seconds: 60)
+        let stage = show(mailView { $0.notice = notice })
+        try stage.snapshot("notice-undo")
+        stage.tap("Undo")
+        stage.tap("Hide")
+        stage.assertAsked("undo", "dismissNotice 4")
+        let problem = NoticeView(
+            id: 5, text: "That did not reach your mail server. It is tried again.", canUndo: false, isProblem: true,
+            seconds: 60)
+        try show(mailView { $0.notice = problem }, dark: false).snapshot("notice-problem-light")
+    }
+
+    func testANoticeGoesWhenItsTimeIsUp() {
+        let stage = show(mailView { $0.notice = .init(id: 4, text: "Done.", canUndo: true, isProblem: false, seconds: 1) })
+        stage.settle(1)
+        stage.assertAsked("dismissNotice 4")
+    }
+
+    func testTheMenuLeadsToEveryPlace() throws {
+        let stage = show(mailView())
+        stage.tap("Menu")
+        try stage.snapshot("menu")
+        XCTAssertFalse(stage.has("Noor Haddad"))
+        stage.tap("Garden")
+        stage.assertAsked("openPlace folder:f8")
+        XCTAssertTrue(stage.has("Noor Haddad"))
+    }
+
+    func testTheMenuSwitchesAccounts() throws {
+        let stage = show(mailView(), dark: false)
+        stage.tap("Menu")
+        stage.tap("Sam Reed")
+        try stage.snapshot("menu-accounts-light")
+        stage.tap("Kim Vos")
+        stage.assertAsked("switchAccount 2")
+    }
+
+    func testWritingAndSearchingStartHere() {
+        let stage = show(mailView())
+        stage.tap("Write")
+        stage.tap("Search")
+        stage.assertAsked("write []  ", "search ")
+    }
+
+    func testItSearchesWhileSomebodyTypes() throws {
+        func search(_ text: String, _ rows: [RowView] = [], _ change: (inout SearchView) -> Void = { _ in }) -> MailView {
+            let found = changed(
+                SearchView(text: text, rows: rows, hasMore: false, isSearching: false, isPhoneOnly: false), change)
+            return mailView { $0.search = found }
+        }
+        let stage = show(search(""))
+        try stage.snapshot("search")
+        stage.type("ke")
+        stage.assertAsked("search k", "search ke")
+        stage.tap("Unread")
+        stage.assertAsked("search ke is:unread ")
+        stage.view = search("ke is:unread ", [rows[0]]) { $0.isSearching = true }
+        stage.tap("Noor Haddad")
+        stage.tap("Back")
+        stage.assertAsked("openThread 1/a", "closeSearch")
+        try show(search("key", [rows[0], rows[3]]) { $0.isPhoneOnly = true }, dark: false).snapshot("search-found-light")
+        try show(search("zebra")).snapshot("search-nothing")
+    }
+
+    func testThereIsMoreRoomOnATablet() throws {
+        let answers = ["letter": letter { $0.files = [pdf, picture] }]
+        let stage = show(mailView { $0.reader = reader() }, size: Stage.tablet, answers: answers)
+        try stage.snapshot("tablet")
+        XCTAssertTrue(stage.has("Garden"))
+        XCTAssertTrue(stage.has("Example Power"))
+        XCTAssertFalse(stage.has("Menu"))
+        stage.view = mailView()
+        XCTAssertTrue(stage.has("Nothing open"))
+        let turned = show(mailView { $0.reader = reader() }, dark: false, size: CGSize(width: 844, height: 390))
+        try turned.snapshot("turned-light")
+        XCTAssertTrue(turned.has("Menu"))
     }
 
     func testTheLogoAndTheFontsAreInTheApp() {
         for name in ["mail_logo", "mail_logo_light"] {
             XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "mail"))
         }
-        XCTAssertNotNil(UIFont(name: "Inter-Regular", size: 14))
-        XCTAssertNotNil(UIFont(name: "FontAwesome7Free-Solid", size: 16))
+        for name in ["Inter-Regular", "JetBrainsMono-Regular", "FontAwesome7Free-Solid"] {
+            XCTAssertNotNil(UIFont(name: name, size: 14), name)
+        }
     }
 }

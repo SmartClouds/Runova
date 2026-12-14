@@ -333,7 +333,7 @@ jobs:
           # What is in each app, and what its signature has to keep.
           if [ "$APP" = RunovaMail ]; then
             bundle_id=com.runovahq.mail
-            extensions=()
+            extensions=(RunovaMailShare)
           else
             bundle_id=com.runovahq.app
             extensions=(RunovaNotifications)
@@ -373,7 +373,7 @@ jobs:
             fi
             codesign --force --sign - --timestamp=none --entitlements "$resolved" "$1"
           }
-          for extension in ${extensions[@]+"${extensions[@]}"}; do
+          for extension in "${extensions[@]}"; do
             adhoc "$app/PlugIns/$extension.appex" "$extension/$extension.entitlements"
           done
           adhoc "$app" "$APP/$APP.entitlements"
@@ -420,8 +420,15 @@ jobs:
             check "$signed" "com.apple.developer.applesignin" "$(capability "Sign in with Apple")"
           fi
           bundles=("$signed")
-          for extension in ${extensions[@]+"${extensions[@]}"}; do
-            bundles+=("$signed/PlugIns/$extension.appex")
+          for extension in "${extensions[@]}"; do
+            # The one that takes what other apps share has no keychain group, and is not to get one.
+            if [ "$extension" = RunovaMailShare ]; then
+              for bundle in "$signed" "$signed/PlugIns/$extension.appex"; do
+                check "$bundle" "group.com.runovahq.mail" "$(capability "App Groups")"
+              done
+            else
+              bundles+=("$signed/PlugIns/$extension.appex")
+            fi
           done
           for bundle in "${bundles[@]}"; do
             check "$bundle" "$group" "The ad-hoc signing above did not carry the keychain group."

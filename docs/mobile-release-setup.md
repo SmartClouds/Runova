@@ -22,7 +22,16 @@ App IDs, then App, and register these as Explicit:
 |---|---|---|
 | Runova | `com.runovahq.app` | Push Notifications, Associated Domains, Sign in with Apple |
 | Runova Notifications | `com.runovahq.app.notifications` | none |
-| Runova Mail | `com.runovahq.mail` | Push Notifications |
+| Runova Mail | `com.runovahq.mail` | Push Notifications, App Groups |
+| Runova Mail Share | `com.runovahq.mail.share` | App Groups |
+
+Runova Mail and its share extension hand files to each other through an app group. On Identifiers, press
++, choose App Groups and register `group.com.runovahq.mail`. Then open both Runova Mail App IDs, press
+Configure next to App Groups and tick it. CD stops with a clear error when a signature lacks it.
+
+iOS only offers Runova Mail as the phone's default mail app once Apple has granted the team the
+`com.apple.developer.mail-client` entitlement for it. That is asked for by email to
+default-browser-mail-requests@apple.com, and the app works without it.
 
 The shared keychain group (`$(AppIdentifierPrefix)com.runovahq.app.shared`) needs no registration. It
 works because both App IDs belong to the same team.

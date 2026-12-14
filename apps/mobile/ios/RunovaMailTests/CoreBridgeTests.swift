@@ -47,7 +47,7 @@ final class CoreBridgeTests: XCTestCase {
         model.start()
         _ = try await until(model) { $0.signIn != nil }
 
-        model.intents(lock: AppLock()).submitEmail("nobody")
+        try XCTUnwrap(model.core).submitEmail(email: "nobody")
 
         let view = try await until(model) { $0.signIn?.problem != nil }
         XCTAssertEqual(view.signIn?.step, .email)

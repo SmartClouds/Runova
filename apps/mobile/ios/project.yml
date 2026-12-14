@@ -129,6 +129,7 @@ targets:
     platform: iOS
     sources:
       - RunovaMail
+      - MailShared
       - Runova/Design
       - Platform
       - GeneratedMail
@@ -144,9 +145,13 @@ targets:
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.runovahq.mail
           - $(AppIdentifierPrefix)com.runovahq.mail.shared
+        # Where the share extension leaves what somebody shared.
+        com.apple.security.application-groups:
+          - group.com.runovahq.mail
     dependencies:
       - framework: Frameworks/RunovaMailCore.xcframework
         embed: false
+      - target: RunovaMailShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.runovahq.mail
@@ -160,7 +165,16 @@ targets:
       path: RunovaMail/Info.plist
       properties:
         NSFaceIDUsageDescription: Unlocks Runova Mail when app lock is on.
+        NSCameraUsageDescription: Takes a photo to put in a message you write.
         RunovaKeychainGroup: $(AppIdentifierPrefix)com.runovahq.mail.shared
+        RunovaAppGroup: group.com.runovahq.mail
+        CFBundleURLTypes:
+          - CFBundleURLName: com.runovahq.mail
+            CFBundleURLSchemes:
+              - com.runovahq.mail
+          - CFBundleURLName: com.runovahq.mail.mailto
+            CFBundleURLSchemes:
+              - mailto
         UIAppFonts:
           - fonts/Inter.ttf
           - fonts/JetBrainsMono.ttf
@@ -175,6 +189,39 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+  # Takes what other apps share. It has no mail core and no keychain group, so it can read no mail.
+  RunovaMailShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - RunovaMailShare
+      - MailShared
+      - Runova/Design/Tokens.swift
+    entitlements:
+      path: RunovaMailShare/RunovaMailShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.runovahq.mail
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.runovahq.mail.share
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Runova Mail
+    info:
+      path: RunovaMailShare/Info.plist
+      properties:
+        CFBundleDisplayName: Runova Mail
+        RunovaAppGroup: group.com.runovahq.mail
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 100
+              NSExtensionActivationSupportsImageWithMaxCount: 100
+              NSExtensionActivationSupportsMovieWithMaxCount: 100
   RunovaMailTests:
     type: bundle.unit-test
     platform: iOS
