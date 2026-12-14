@@ -50,9 +50,9 @@ function TypeForm({
       {(control) => (
         <Input
           {...control}
-          {...extra}
           value={form[name] as string}
           onChange={(event) => onChange({ [name]: event.target.value })}
+          {...extra}
         />
       )}
     </Field>
@@ -111,9 +111,19 @@ function TypeForm({
       </Field>
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-2 font-semibold text-sm">Limits</legend>
-        {text('maxCloudMonitors', 'Online monitors', 'Empty for unlimited.', {
-          inputMode: 'numeric',
-        })}
+        <div className="grid content-start gap-3">
+          {text('maxCloudMonitors', 'Online monitors', undefined, {
+            inputMode: 'numeric',
+            disabled: form.unlimitedMonitors,
+            ...(form.unlimitedMonitors && { value: '', placeholder: 'No limit' }),
+          })}
+          <Switch
+            checked={form.unlimitedMonitors}
+            onChange={(on) => onChange({ unlimitedMonitors: on })}
+          >
+            Unlimited
+          </Switch>
+        </div>
         {text('minIntervalSec', 'Shortest interval (seconds)', 'At least 30.', {
           inputMode: 'numeric',
         })}
@@ -132,7 +142,7 @@ function TypeForm({
         <div className="grid content-end gap-3 sm:col-span-2">
           {!isFree && (
             <Switch checked={form.isActive} onChange={(on) => onChange({ isActive: on })}>
-              Offered (an archived type stays with the accounts that have it)
+              Offered for sale (an archived type can still be given to a user)
             </Switch>
           )}
           <Switch checked={form.highlight} onChange={(on) => onChange({ highlight: on })}>

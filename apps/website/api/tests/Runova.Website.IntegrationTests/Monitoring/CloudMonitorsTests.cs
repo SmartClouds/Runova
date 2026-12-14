@@ -4,6 +4,7 @@ using Google.Protobuf;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using Runova.Monitoring.Contracts.Link;
+using Runova.Website.Core.Identity;
 using Runova.Website.IntegrationTests.Infrastructure;
 using static Runova.Website.IntegrationTests.Infrastructure.TestCloudMonitors;
 using static Runova.Website.IntegrationTests.Infrastructure.TestDependencies;
@@ -147,6 +148,33 @@ public sealed class CloudMonitorsTests(PostgresFixture postgres) : IAsyncLifetim
         Assert.Equal("ultra", personal.GetProperty("accountTypeKey").GetString());
         Assert.Equal(JsonValueKind.Null, personal.GetProperty("maxMonitors").ValueKind);
         Assert.Equal(30, personal.GetProperty("minIntervalSec").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_admin_gives_one_account_a_private_type_with_no_limit()
+    {
+        var admin = await TestUsers.SignedInClientAsync(_factory, await TestUsers.CreateAsync(_factory.Services, Roles.Admin));
+        var type = await ApiClient.ReadJsonAsync(
+            await admin.SendAsync(HttpMethod.Post, "/api/v1/account-types", new { key = "partner", name = "Partner", isActive = false, maxCloudMonitors = (int?)null }),
+            HttpStatusCode.Created);
+        Assert.Equal(JsonValueKind.Null, type.GetProperty("maxCloudMonitors").ValueKind);
+        var (user, client) = await AccountAsync(_factory);
+        var (_, other) = await AccountAsync(_factory);
+
+        await GrantAsync(_factory, user.Id, type.GetProperty("id").GetInt64());
+
+        var scope = await PersonalScopeAsync(client);
+        for (var i = 0; i < 12; i++)
+        {
+            await CreatedAsync(client, Monitor(scope, $"partner-{i}"));
+        }
+
+        // Nobody else gets it: it is not on offer, and another account is still held to Free.
+        var offered = await ApiClient.ReadJsonAsync(await other.GetAsync("/api/v1/account-types"), HttpStatusCode.OK);
+        Assert.DoesNotContain(offered.EnumerateArray(), t => t.GetProperty("key").GetString() == "partner");
+        var otherScope = await PersonalScopeAsync(other);
+        await CreatedAsync(other, Monitor(otherScope, "other-1"));
+        await ProblemAssert.IsAsync(await CreateAsync(other, Monitor(otherScope, "other-2")), HttpStatusCode.Conflict);
     }
 
     [Fact]

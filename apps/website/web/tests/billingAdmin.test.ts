@@ -61,12 +61,27 @@ describe('account type form', () => {
     });
   });
 
-  it('sends the key only when making a type, and empty monitors as unlimited', () => {
-    const form = { ...emptyAccountTypeForm(), key: ' team ', name: 'Team', maxCloudMonitors: '' };
-    const body = accountTypeBody(form, true, false);
-    expect(body.key).toBe('team');
-    expect(body.maxCloudMonitors).toBeNull();
+  it('sends the key only when making a type', () => {
+    const form = { ...emptyAccountTypeForm(), key: ' team ', name: 'Team' };
+    expect(accountTypeBody(form, true, false).key).toBe('team');
     expect(accountTypeBody(form, false, false)).not.toHaveProperty('key');
+  });
+
+  it('has no monitor limit only when it was asked for', () => {
+    const form = emptyAccountTypeForm();
+    expect(form.unlimitedMonitors).toBe(false);
+    const unlimited = accountTypeBody({ ...form, unlimitedMonitors: true }, true, false);
+    expect(unlimited.maxCloudMonitors).toBeNull();
+    // A cleared number is a mistake for the API to name, not a plan without a limit.
+    const cleared = accountTypeBody({ ...form, maxCloudMonitors: ' ' }, true, false);
+    expect(cleared.maxCloudMonitors).toBe('');
+  });
+
+  it('opens a type without a limit as unlimited', () => {
+    const form = fromAccountType({ ...pro, maxCloudMonitors: null });
+    expect(form.unlimitedMonitors).toBe(true);
+    expect(accountTypeBody(form, false, false).maxCloudMonitors).toBeNull();
+    expect(fromAccountType(pro).unlimitedMonitors).toBe(false);
   });
 
   it('never sends a price or archiving for the free type', () => {

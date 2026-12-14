@@ -105,6 +105,10 @@ pays for a team, and a team never gets more than its owner bought.
 - **Stripe API version.** Stripe.net 53 reads the period end from the subscription item (Stripe's
   2025 API), so our copy takes `items.data[0].current_period_end`. Events are read with
   `throwOnApiVersionMismatch: false`, so an account on another API version still works.
+- **No limit for one user.** An Admin makes a type with the Unlimited switch on (archived, so the
+  pricing page does not show it), or uses Ultra, and gives it on the user's page with no end date.
+  Clearing the number is refused, so a type never becomes unlimited by mistake. Someone who pays by
+  card has to cancel in Stripe first, like for any other grant.
 - **Stripe prices** are made the first time a type is bought at a price, not when an Admin saves it,
   so a type can be edited while Stripe is not set up. The amount a price was made with is kept, and
   a new amount makes a new price and archives the old one.

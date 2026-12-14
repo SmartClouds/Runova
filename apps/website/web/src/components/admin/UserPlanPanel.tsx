@@ -5,7 +5,13 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { apiRequest, type Problem } from '@/lib/admin/api';
 import { errorsFor } from '@/lib/admin/problems';
-import { type AccountType, PROVIDER_LABELS, planEnds, type Subscription } from '@/lib/billing';
+import {
+  type AccountType,
+  monitorsLabel,
+  PROVIDER_LABELS,
+  planEnds,
+  type Subscription,
+} from '@/lib/billing';
 import { ConfirmButton } from './ConfirmButton';
 import { Field } from './Field';
 
@@ -76,6 +82,7 @@ export function UserPlanPanel({ userId }: { userId: number }) {
   const subscription = plan?.subscription ?? null;
   const ends = planEnds(subscription);
   const card = subscription?.provider === 'stripe';
+  const chosen = types.find((type) => String(type.id) === typeId);
 
   return (
     <section className="grid gap-4 rounded-box border p-5" aria-labelledby="plan-heading">
@@ -85,7 +92,7 @@ export function UserPlanPanel({ userId }: { userId: number }) {
         </h2>
         <p className="mt-1 text-muted-foreground text-sm">
           {plan
-            ? `${plan.accountType.name}${subscription ? ` · ${PROVIDER_LABELS[subscription.provider]}${ends ? ` · ${ends.label}` : ''}` : ''}`
+            ? `${plan.accountType.name} · ${monitorsLabel(plan.accountType.maxCloudMonitors)}${subscription ? ` · ${PROVIDER_LABELS[subscription.provider]}${ends ? ` · ${ends.label}` : ''}` : ''}`
             : 'Loading…'}
         </p>
       </div>
@@ -95,7 +102,7 @@ export function UserPlanPanel({ userId }: { userId: number }) {
         </p>
       ) : (
         <form
-          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start"
           onSubmit={(event) => {
             event.preventDefault();
             void grant();
@@ -104,6 +111,7 @@ export function UserPlanPanel({ userId }: { userId: number }) {
           <Field
             id={`plan-type-${userId}`}
             label="Give them"
+            hint={chosen && monitorsLabel(chosen.maxCloudMonitors)}
             errors={errorsFor(problem?.errors ?? {}, 'accountTypeId')}
           >
             {(control) => (
@@ -136,7 +144,7 @@ export function UserPlanPanel({ userId }: { userId: number }) {
               />
             )}
           </Field>
-          <Button type="submit" variant="outline" disabled={!typeId}>
+          <Button type="submit" variant="outline" className="sm:mt-5.5" disabled={!typeId}>
             Give plan
           </Button>
         </form>

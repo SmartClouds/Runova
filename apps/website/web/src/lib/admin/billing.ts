@@ -10,7 +10,8 @@ export interface AccountTypeForm {
   sortOrder: string;
   isActive: boolean;
   highlight: boolean;
-  /** Empty is unlimited. */
+  /** On, the type has no limit and the number is not sent. */
+  unlimitedMonitors: boolean;
   maxCloudMonitors: string;
   minIntervalSec: string;
   historyDays: string;
@@ -29,6 +30,7 @@ export const emptyAccountTypeForm = (): AccountTypeForm => ({
   sortOrder: '10',
   isActive: true,
   highlight: false,
+  unlimitedMonitors: false,
   maxCloudMonitors: '10',
   minIntervalSec: '300',
   historyDays: '30',
@@ -49,6 +51,7 @@ export const fromAccountType = (type: AccountType): AccountTypeForm => ({
   sortOrder: String(type.sortOrder),
   isActive: type.isActive,
   highlight: type.highlight,
+  unlimitedMonitors: type.maxCloudMonitors === null,
   maxCloudMonitors: type.maxCloudMonitors === null ? '' : String(type.maxCloudMonitors),
   minIntervalSec: String(type.minIntervalSec),
   historyDays: String(type.historyDays),
@@ -75,7 +78,6 @@ export function toCents(value: string): number | string | null {
 
 /** The body of a create or a patch. The key goes only on create, since it never changes. */
 export function accountTypeBody(form: AccountTypeForm, creating: boolean, isFree: boolean) {
-  const max = form.maxCloudMonitors.trim();
   return {
     ...(creating && { key: form.key.trim() }),
     name: form.name.trim(),
@@ -87,7 +89,7 @@ export function accountTypeBody(form: AccountTypeForm, creating: boolean, isFree
     sortOrder: whole(form.sortOrder),
     ...(!isFree && { isActive: form.isActive }),
     highlight: form.highlight,
-    maxCloudMonitors: max === '' ? null : whole(max),
+    maxCloudMonitors: form.unlimitedMonitors ? null : whole(form.maxCloudMonitors),
     minIntervalSec: whole(form.minIntervalSec),
     historyDays: whole(form.historyDays),
     encryptedItems: form.encryptedItems,

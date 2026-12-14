@@ -110,6 +110,17 @@ public sealed class AccountTypesTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_empty_monitor_limit_is_refused_and_not_read_as_unlimited()
+    {
+        var admin = await AdminAsync();
+
+        var response = await admin.SendAsync(HttpMethod.Post, Path, new { key = "blank", name = "Blank", maxCloudMonitors = "" });
+
+        var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, ProblemAssert.Type("validation-failed"), Path);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("maxCloudMonitors", out _));
+    }
+
+    [Fact]
     public async Task An_admin_changes_a_type_with_its_version()
     {
         var admin = await AdminAsync();
