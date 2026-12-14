@@ -40,7 +40,7 @@ public sealed class PostgresFixtureTests(PostgresFixture postgres)
         Assert.True(await ExistsAsync(third));
     }
 
-    [Fact]
+    [Fact(Timeout = 30_000)]
     public async Task A_database_still_in_use_stays_until_its_connections_close()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -53,8 +53,17 @@ public sealed class PostgresFixtureTests(PostgresFixture postgres)
             Assert.True(await ExistsAsync(NameIn(connectionString)));
         }
 
-        // The closed connection is idle in its pool, which must not keep the database either.
-        await postgres.CreateDatabaseAsync(migrate: false);
-        Assert.False(await ExistsAsync(NameIn(connectionString)));
+        // The closed connection is idle in its pool, which must not keep the database either. Postgres ends
+        // its side a moment later, and until then the database waits for the next call.
+        while (true)
+        {
+            await postgres.CreateDatabaseAsync(migrate: false);
+            if (!await ExistsAsync(NameIn(connectionString)))
+            {
+                break;
+            }
+
+            await Task.Delay(50, cancel);
+        }
     }
 }
