@@ -41,11 +41,19 @@ const glow = (at: string, color: string, size = '65%'): string =>
 
 const tint = (from: string, to: string): string => `linear-gradient(155deg, ${from}, ${to})`;
 
-/** Plain colors first, then the ones with light in them. */
+/** A new board's background: Runova's own green, lit by the accent. */
+export const DEFAULT_BACKGROUND = 'runova';
+
+/** A new board's first, then the plain colors, then the ones with light in them. */
 export const BACKGROUNDS: readonly BoardBackground[] = [
+  {
+    name: DEFAULT_BACKGROUND,
+    label: 'Runova',
+    image: `${glow('85% 0%', '#00e67333')}, ${tint('#0b3d29', '#07130e')}`,
+    base: '#07130e',
+  },
   { name: 'slate', label: 'Slate', image: tint('#262b36', '#15181f'), base: '#15181f' },
   { name: 'ocean', label: 'Ocean', image: tint('#154a7d', '#0b2745'), base: '#0b2745' },
-  { name: 'forest', label: 'Forest', image: tint('#1d5640', '#0c2c20'), base: '#0c2c20' },
   { name: 'plum', label: 'Plum', image: tint('#543073', '#29163d'), base: '#29163d' },
   { name: 'ember', label: 'Ember', image: tint('#7d3222', '#3b1510'), base: '#3b1510' },
   { name: 'sand', label: 'Sand', image: tint('#6b5331', '#342817'), base: '#342817' },

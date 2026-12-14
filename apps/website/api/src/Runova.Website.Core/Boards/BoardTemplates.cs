@@ -11,7 +11,7 @@ public static class BoardTemplates
         new("kanban", "Work that flows from an idea to done, with a limit on what is in progress.", new BoardBlueprint
         {
             Name = "Kanban",
-            Background = "ocean",
+            Background = "runova",
             Labels = [new("Bug", "red"), new("Feature", "green"), new("Chore", "gray"), new("Urgent", "orange")],
             Lists =
             [
@@ -119,7 +119,7 @@ public static class BoardTemplates
         new("sales", "Deals from the first call to the signature.", new BoardBlueprint
         {
             Name = "Sales pipeline",
-            Background = "forest",
+            Background = "runova",
             Labels = [new("Hot", "red"), new("Warm", "orange"), new("Cold", "sky")],
             Fields = [new("Value", BoardFieldTypes.Number, true, []), new("Contact", BoardFieldTypes.Text, false, [])],
             Lists =

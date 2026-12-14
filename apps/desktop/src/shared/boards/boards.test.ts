@@ -267,7 +267,11 @@ describe('colors', () => {
 
   it('have something for a name they do not know', () => {
     expect(labelColor('mauve').name).toBe('gray');
-    expect(background('mauve').name).toBe('slate');
+    expect(background('mauve').name).toBe('runova');
+  });
+
+  it('draw a new board in the Runova green, offered first', () => {
+    expect(BACKGROUNDS[0]).toMatchObject({ name: 'runova', label: 'Runova' });
   });
 
   it('give a person their initials and always the same color', () => {

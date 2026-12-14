@@ -107,6 +107,7 @@ describe('BoardsHome', () => {
       name: 'Website',
       teamId: 7,
       visibility: 'private',
+      background: 'runova',
     });
   });
 

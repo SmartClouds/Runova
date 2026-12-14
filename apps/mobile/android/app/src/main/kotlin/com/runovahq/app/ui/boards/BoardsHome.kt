@@ -385,7 +385,7 @@ private fun NewBoardSheet(screen: BoardsScreen, intents: BoardIntents, onClose: 
     var name by remember { mutableStateOf("") }
     var team by remember { mutableStateOf(screen.teams.first().id) }
     var private by remember { mutableStateOf(false) }
-    var background by remember { mutableStateOf("slate") }
+    var background by remember { mutableStateOf("runova") }
     var template by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { intents.act(BoardIntent.LoadTemplates) }
     Sheet("New board", onClose) {

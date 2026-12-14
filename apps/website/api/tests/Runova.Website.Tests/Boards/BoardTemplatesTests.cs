@@ -28,4 +28,10 @@ public sealed class BoardTemplatesTests
         Assert.Null(BoardTemplates.Find("KANBAN "));
         Assert.Null(BoardTemplates.Find(null));
     }
+
+    [Fact]
+    public void The_first_template_is_drawn_in_the_Runova_green()
+    {
+        Assert.Equal(("kanban", "runova"), (BoardTemplates.All[0].Key, BoardTemplates.All[0].Board.Background));
+    }
 }

@@ -66,9 +66,9 @@ public sealed class BoardCopiesTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task A_template_can_be_renamed_completes_cards_in_its_last_list_and_brings_its_own_lists()
     {
         var team = await TestBoards.TeamAsync(_factory);
-        var id = (await team.Member.PostAsync("/boards", new { teamId = team.Id, template = "kanban", name = "Ours", background = "forest" })).GetProperty("id").GetInt64();
+        var id = (await team.Member.PostAsync("/boards", new { teamId = team.Id, template = "kanban", name = "Ours", background = "plum" })).GetProperty("id").GetInt64();
         var board = await team.Member.ReadAsync($"/boards/{id}");
-        Assert.Equal(("Ours", "forest"), (board.GetProperty("board").GetProperty("name").GetString(), board.GetProperty("board").GetProperty("background").GetString()));
+        Assert.Equal(("Ours", "plum"), (board.GetProperty("board").GetProperty("name").GetString(), board.GetProperty("board").GetProperty("background").GetString()));
         var lists = Ids(board.GetProperty("lists"));
 
         var card = await TestBoards.CardAsync(team.Member, lists[0]);

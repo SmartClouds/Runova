@@ -277,7 +277,7 @@ impl BoardServer {
                 team_id,
                 team_name: team.to_owned(),
                 name: name.to_owned(),
-                background: "slate".to_owned(),
+                background: "runova".to_owned(),
                 visibility: "team".to_owned(),
                 access: Access::Manage,
                 created_at: now(),
@@ -1425,7 +1425,7 @@ fn templates() -> Value {
         })
     };
     json!({ "items": [
-        template("kanban", "Kanban", "Work that flows from an idea to done.", "ocean",
+        template("kanban", "Kanban", "Work that flows from an idea to done.", "runova",
             &["Ideas", "Ready", "Doing", "Done"]),
         template("sprint", "Sprint", "Two weeks of work for a software team.", "dawn",
             &["Backlog", "Sprint", "Review", "Done"]),
@@ -1740,7 +1740,7 @@ pub fn demo_boards(at: Timestamp) -> BoardServer {
         &["New", "Answering", "Solved"],
     );
     server.board(support, |content| {
-        content.board.background = "forest".to_owned()
+        content.board.background = "runova".to_owned()
     });
     let lists = server.list_ids(support);
     for (list, title) in [

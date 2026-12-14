@@ -19,7 +19,8 @@ public class BoardColorsTests
     [Fact]
     public void A_background_is_one_from_the_list()
     {
-        Assert.Contains(BoardColors.DefaultBackground, BoardColors.Backgrounds);
+        Assert.Equal("runova", BoardColors.DefaultBackground);
+        Assert.Equal(BoardColors.DefaultBackground, BoardColors.Backgrounds[0]);
         Assert.Equal(BoardColors.Backgrounds.Count, BoardColors.Backgrounds.Distinct().Count());
         Assert.False(BoardColors.IsBackground("url(https://example.com)"));
     }

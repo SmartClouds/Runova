@@ -134,9 +134,9 @@ private class Glow(val x: Float, val y: Float, val color: Color)
 private class Surface(val from: Color, val to: Color, vararg val glows: Glow)
 
 private val Surfaces = mapOf(
+    "runova" to Surface(Color(0xFF0B3D29), Color(0xFF07130E), Glow(0.85f, 0f, Color(0x3300E673))),
     "slate" to Surface(Color(0xFF262B36), Color(0xFF15181F)),
     "ocean" to Surface(Color(0xFF154A7D), Color(0xFF0B2745)),
-    "forest" to Surface(Color(0xFF1D5640), Color(0xFF0C2C20)),
     "plum" to Surface(Color(0xFF543073), Color(0xFF29163D)),
     "ember" to Surface(Color(0xFF7D3222), Color(0xFF3B1510)),
     "sand" to Surface(Color(0xFF6B5331), Color(0xFF342817)),
@@ -150,7 +150,7 @@ private val Surfaces = mapOf(
 
 /** The background of a board. Dark enough for white text in either theme. */
 internal fun Modifier.boardBackground(name: String): Modifier = drawBehind {
-    val surface = Surfaces[name] ?: Surfaces.getValue("slate")
+    val surface = Surfaces[name] ?: Surfaces.getValue("runova")
     drawRect(Brush.linearGradient(listOf(surface.from, surface.to), Offset.Zero, Offset(size.width * 0.5f, size.height)))
     for (glow in surface.glows) {
         val center = Offset(size.width * glow.x, size.height * glow.y)

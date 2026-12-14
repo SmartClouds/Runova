@@ -9,12 +9,12 @@ public static class BoardColors
     public static readonly IReadOnlyList<string> Labels =
         ["green", "yellow", "orange", "red", "purple", "blue", "sky", "lime", "pink", "gray"];
 
-    public const string DefaultBackground = "slate";
+    public const string DefaultBackground = "runova";
 
-    /// <summary>Plain colors first, then the gradients.</summary>
+    /// <summary>The default first, then the plain colors, then the gradients.</summary>
     public static readonly IReadOnlyList<string> Backgrounds =
     [
-        DefaultBackground, "ocean", "forest", "plum", "ember", "sand",
+        DefaultBackground, "slate", "ocean", "plum", "ember", "sand",
         "dawn", "aurora", "dusk", "lagoon", "meadow", "nebula",
     ];
 

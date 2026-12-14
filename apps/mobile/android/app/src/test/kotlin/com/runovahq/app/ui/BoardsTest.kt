@@ -90,7 +90,7 @@ class BoardsTest {
         compose.onNodeWithContentDescription("Name of the board").performTextInput("Autumn")
         snapshot("boards-new")
         compose.onNodeWithText("Create board").performScrollTo().performClick()
-        assertEquals(BoardIntent.CreateBoard(-21, "Autumn", false, "slate", null), asked.last())
+        assertEquals(BoardIntent.CreateBoard(-21, "Autumn", false, "runova", null), asked.last())
     }
 
     @Test

@@ -128,7 +128,7 @@ export function demoBoard(me: { id: number; displayName: string }) {
     board: aBoard({
       teamName: 'Northwind',
       name: 'New storefront',
-      background: 'ocean',
+      background: 'runova',
       starred: true,
     }),
     lists: [

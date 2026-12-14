@@ -170,6 +170,17 @@ public sealed class BoardImportTests
         Assert.NotNull(notes);
     }
 
+    [Theory]
+    [InlineData("green", "runova")]
+    [InlineData("blue", "ocean")]
+    [InlineData("rainbow", "runova")]
+    public void A_Trello_color_becomes_the_nearest_one_here(string trello, string background)
+    {
+        var board = Read($$"""{"name":"x","prefs":{"background":"{{trello}}"},"lists":[],"cards":[]}""", out _);
+
+        Assert.Equal(background, board.Background);
+    }
+
     [Fact]
     public void Too_many_rows_are_left_out_and_said_so()
     {

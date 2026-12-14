@@ -710,9 +710,9 @@ pub const COLORS: [(&str, &str); 10] = [
 ];
 
 pub const BACKGROUNDS: [(&str, &str); 12] = [
+    ("runova", "Runova"),
     ("slate", "Slate"),
     ("ocean", "Ocean"),
-    ("forest", "Forest"),
     ("plum", "Plum"),
     ("ember", "Ember"),
     ("sand", "Sand"),

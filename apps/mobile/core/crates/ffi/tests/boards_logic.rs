@@ -77,6 +77,11 @@ impl Vectors {
 }
 
 #[test]
+fn a_new_board_is_drawn_in_the_runova_green() {
+    assert_eq!(logic::BACKGROUNDS[0], ("runova", "Runova"));
+}
+
+#[test]
 fn dates_read_as_they_do_on_the_website() {
     let v = vectors();
     for each in v.each("/dates/each") {

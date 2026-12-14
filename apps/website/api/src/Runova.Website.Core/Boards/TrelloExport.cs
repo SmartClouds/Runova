@@ -13,7 +13,7 @@ internal static class TrelloExport
     {
         ["blue"] = "ocean",
         ["sky"] = "lagoon",
-        ["green"] = "forest",
+        ["green"] = "runova",
         ["lime"] = "meadow",
         ["purple"] = "plum",
         ["pink"] = "dusk",

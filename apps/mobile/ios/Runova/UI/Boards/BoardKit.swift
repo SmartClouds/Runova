@@ -73,9 +73,11 @@ private struct BoardSurface {
     var glows: [BoardGlow] = []
 
     static let all: [String: BoardSurface] = [
+        "runova": BoardSurface(
+            from: 0x0B3D29, to: 0x07130E,
+            glows: [BoardGlow(x: 0.85, y: 0, color: 0x00E673, opacity: 0.2)]),
         "slate": BoardSurface(from: 0x262B36, to: 0x15181F),
         "ocean": BoardSurface(from: 0x154A7D, to: 0x0B2745),
-        "forest": BoardSurface(from: 0x1D5640, to: 0x0C2C20),
         "plum": BoardSurface(from: 0x543073, to: 0x29163D),
         "ember": BoardSurface(from: 0x7D3222, to: 0x3B1510),
         "sand": BoardSurface(from: 0x6B5331, to: 0x342817),
@@ -124,7 +126,7 @@ struct BoardBackground: View {
     var picture: String?
 
     var body: some View {
-        let surface = BoardSurface.all[name] ?? BoardSurface(from: 0x262B36, to: 0x15181F)
+        let surface = BoardSurface.all[name] ?? BoardSurface.all["runova"]!
         GeometryReader { geometry in
             let reach = max(geometry.size.width, geometry.size.height) * 0.65
             ZStack {

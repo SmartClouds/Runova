@@ -1054,7 +1054,7 @@ the times it was made, changed and archived. `SharedCardDetailDto`: `{ "card": S
 "previewWidth", "previewHeight" }], "links": [{ "name", "url" }] }`.
 
 Colors of labels, covers and lists: `green`, `yellow`, `orange`, `red`, `purple`, `blue`, `sky`,
-`lime`, `pink`, `gray`. Backgrounds: `slate` (the default), `ocean`, `forest`, `plum`, `ember`, `sand`, `dawn`, `aurora`,
+`lime`, `pink`, `gray`. Backgrounds: `runova` (the default), `slate`, `ocean`, `plum`, `ember`, `sand`, `dawn`, `aurora`,
 `dusk`, `lagoon`, `meadow`, `nebula`.
 
 ### Dependency alerts

@@ -402,7 +402,7 @@ private struct NewBoardSheet: View {
     @State private var name = ""
     @State private var team: Int64 = 0
     @State private var isPrivate = false
-    @State private var background = "slate"
+    @State private var background = "runova"
     @State private var template: String?
     @Environment(\.palette) private var palette
 

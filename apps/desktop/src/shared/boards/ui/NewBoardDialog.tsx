@@ -24,7 +24,7 @@ import {
   type BoardVisibility,
   problemText,
 } from '../model';
-import { background } from '../palette';
+import { background, DEFAULT_BACKGROUND } from '../palette';
 import { BackgroundPicker } from './BackgroundPicker';
 import { PartLabel } from './parts';
 
@@ -106,7 +106,7 @@ export function NewBoardDialog({
   const [name, setName] = useState('');
   const [team, setTeam] = useState<number | null>(teamId);
   const [visibility, setVisibility] = useState<BoardVisibility>('team');
-  const [look, setLook] = useState('slate');
+  const [look, setLook] = useState(DEFAULT_BACKGROUND);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -116,7 +116,7 @@ export function NewBoardDialog({
     setName('');
     setTemplate(null);
     setVisibility('team');
-    setLook('slate');
+    setLook(DEFAULT_BACKGROUND);
     setProblem(null);
     void transport.request<{ items: BoardTemplate[] }>('/board-templates').then((answer) => {
       // Without them a blank board can still be made.
@@ -180,11 +180,11 @@ export function NewBoardDialog({
                   name="Blank board"
                   about="To do, Doing and Done, ready to change."
                   lists={BLANK}
-                  look="slate"
+                  look={DEFAULT_BACKGROUND}
                   picked={template === null}
                   onPick={() => {
                     setTemplate(null);
-                    setLook('slate');
+                    setLook(DEFAULT_BACKGROUND);
                   }}
                 />
                 {templates.map((each) => (
