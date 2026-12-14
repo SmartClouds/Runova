@@ -21,6 +21,21 @@ const HOOK_EVENTS = [
   'SessionEnd',
 ] as const;
 
+/**
+ * Seconds Claude Code gives a status hook. The script's own limit only starts once node is
+ * running, and on a busy machine starting the shell and node alone can take longer than 5 seconds.
+ * Claude Code then showed a timeout error and the tab missed the event. SessionEnd stays short
+ * because it holds up closing the session, and the tab notices the exit by itself anyway.
+ */
+function statusHookTimeout(event: (typeof HOOK_EVENTS)[number]): number {
+  return event === 'SessionEnd' ? 5 : 30;
+}
+
+/** The settings entry that runs the status script on one event. */
+function statusHook(event: (typeof HOOK_EVENTS)[number], command: string) {
+  return { hooks: [{ type: 'command', command, timeout: statusHookTimeout(event) }] };
+}
+
 function hooksDir(): string {
   return join(app.getPath('userData'), 'agent-hooks');
 }
@@ -123,8 +138,9 @@ export function claudeHookSettingsPath(): Promise<string | null> {
     const settingsPath = join(dir, 'claude-settings.json');
     // Forward slashes survive every shell Claude Code may run a hook through, Git Bash included.
     const command = `node "${scriptPath.replaceAll('\\', '/')}"`;
-    const hook = { type: 'command', command, timeout: 5 };
-    const hooks = Object.fromEntries(HOOK_EVENTS.map((event) => [event, [{ hooks: [hook] }]]));
+    const hooks = Object.fromEntries(
+      HOOK_EVENTS.map((event) => [event, [statusHook(event, command)]]),
+    );
     await writeIfChanged(scriptPath, scriptContent(portFilePath()));
     await writeIfChanged(settingsPath, `${JSON.stringify({ hooks }, null, 2)}\n`);
     return settingsPath;
@@ -168,12 +184,11 @@ export function claudeRelaySettingsPath(): Promise<string | null> {
     const gateScript = join(dir, 'relay-gate.cjs');
     const settingsPath = join(dir, 'claude-relay-settings.json');
     const command = (path: string) => `node "${path.replaceAll('\\', '/')}"`;
-    const status = { type: 'command', command: command(statusScript), timeout: 5 };
     const gate = { type: 'command', command: command(gateScript), timeout: 10 };
     const hooks: Record<string, unknown[]> = Object.fromEntries(
       HOOK_EVENTS.filter((event) => event !== 'Stop').map((event) => [
         event,
-        [{ hooks: [status] }],
+        [statusHook(event, command(statusScript))],
       ]),
     );
     hooks.Stop = [{ hooks: [gate] }];
