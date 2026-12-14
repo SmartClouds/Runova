@@ -3302,7 +3302,8 @@ function ApplyVersionDialog({
   }
 
   // Shown after every run, not just a failed one: a run can also finish and still get it
-  // wrong (a missed file, an edit in the wrong place), and the user wants a second go.
+  // wrong (a missed file, an edit in the wrong place), and the user wants a second go. It sits
+  // in the footer only: the messages above it say what happened and leave the action to it.
   const retryLabel = failed || result?.cancelled || didNothing ? 'Try again' : 'Run again';
   const retryDisabled = undoingRun || commitMutation.isPending;
   const cliOutput = result?.output ? displayCliOutput(result.output) : '';
@@ -3342,14 +3343,9 @@ function ApplyVersionDialog({
           )}
 
           {result?.cancelled && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-                Cancelled. Any edits already written are listed below.
-              </p>
-              <Button variant="soft" size="sm" onClick={() => void handleRetry()}>
-                <RefreshCw className="h-3.5 w-3.5" /> Try again
-              </Button>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              Cancelled. Any edits already written are listed below.
+            </p>
           )}
 
           {failed && (
@@ -3357,19 +3353,9 @@ function ApplyVersionDialog({
               role="alert"
               className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3"
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-destructive">
-                  <TriangleAlert className="h-3.5 w-3.5 shrink-0" /> The run failed
-                </p>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => void handleRetry()}
-                  className="shrink-0 self-start sm:self-auto"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Try again
-                </Button>
-              </div>
+              <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+                <TriangleAlert className="h-3.5 w-3.5 shrink-0" /> The run failed
+              </p>
               {/* CLI failures can dump a whole transcript, so the message gets its
                   own scroll box instead of pushing the rest of the dialog around. */}
               <pre className="max-h-40 overflow-y-auto overscroll-contain text-xs break-words whitespace-pre-wrap text-muted-foreground">
@@ -3382,20 +3368,10 @@ function ApplyVersionDialog({
               only part of what the version touched. */}
           {warningText && (
             <div className="space-y-1.5 rounded-xl border border-warning/30 bg-warning/10 p-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
-                  <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-warning" /> The CLI stopped
-                  early
-                </p>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => void handleRetry()}
-                  className="shrink-0 self-start sm:self-auto"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Run again
-                </Button>
-              </div>
+              <p className="flex items-center gap-1.5 text-sm font-medium">
+                <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-warning" /> The CLI stopped
+                early
+              </p>
               <p className="text-xs text-muted-foreground">
                 {warningText} The files below were already updated, so check whether anything is
                 missing before you commit.
@@ -3499,15 +3475,10 @@ function ApplyVersionDialog({
           )}
 
           {didNothing && (
-            <div className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 sm:flex-row sm:items-center">
-              <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-                The run finished without changing any files. The version may already be set, or the
-                CLI could not find where it lives.
-              </p>
-              <Button variant="soft" size="sm" onClick={() => void handleRetry()}>
-                <RefreshCw className="h-3.5 w-3.5" /> Try again
-              </Button>
-            </div>
+            <p className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm text-muted-foreground">
+              The run finished without changing any files. The version may already be set, or the
+              CLI could not find where it lives.
+            </p>
           )}
 
           {!isApplying && <RunLogPanel log={runLog} live={false} />}

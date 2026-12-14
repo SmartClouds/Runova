@@ -84,9 +84,9 @@ function messageInput(): HTMLTextAreaElement {
   return screen.getByLabelText('Tag message (optional)') as HTMLTextAreaElement;
 }
 
-/** Both the failure banner and the footer offer one, and either is the same retry. */
+/** The footer holds the only one, so a second copy in a banner fails here. */
 function retryButton(): HTMLElement {
-  return screen.getAllByRole('button', { name: /Try again/ })[0] as HTMLElement;
+  return screen.getByRole('button', { name: /Try again/ });
 }
 
 beforeEach(() => {
@@ -141,6 +141,32 @@ describe('ProjectVersionDialogs', () => {
     );
     // The run is over, so it stops listening.
     expect(bridge.$listenerCount('git.onApplyVersionLog')).toBe(0);
+  });
+
+  it.each([
+    ['cancelled', { ok: false, cancelled: true, output: '', changes: [] }, /^Cancelled\./],
+    ['failed', failedRun, /The run failed/],
+    ['changed nothing', { ok: true, output: '', changes: [] }, /without changing any files/],
+    [
+      'stopped early',
+      { ok: true, output: '', changes: [], committedByCli: true, warning: 'Out of credit.' },
+      /The CLI stopped/,
+    ],
+  ])('offers one retry, next to Back to tag, when the run %s', async (_name, result, message) => {
+    // The message and the footer each used to have their own, for the same action.
+    const applyVersion = vi.fn(async () => result);
+    const { user } = renderDialogs({ 'git.applyVersion': applyVersion });
+
+    await user.type(await screen.findByLabelText('Version'), '1.1.0');
+    await user.click(screen.getByRole('button', { name: /Update version in files/ }));
+    await screen.findByText(message);
+
+    const retry = screen.getByRole('button', { name: /Try again|Run again/ });
+    expect(retry.parentElement).toBe(
+      screen.getByRole('button', { name: /Back to tag/ }).parentElement,
+    );
+    await user.click(retry);
+    await waitFor(() => expect(applyVersion).toHaveBeenCalledTimes(2));
   });
 
   it('keeps the version and message when a failed run is retried and the user goes back', async () => {
