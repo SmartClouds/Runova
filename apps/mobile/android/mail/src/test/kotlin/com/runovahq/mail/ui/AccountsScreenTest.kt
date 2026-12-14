@@ -1,76 +1,72 @@
 package com.runovahq.mail.ui
 
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
 
 class AccountsScreenTest : ScreenTest() {
-    private val asked = mutableListOf<String>()
-    private val intents = MailIntents(
-        startSignIn = { asked += "add" },
-        signInAgain = { asked += "again $it" },
-        switchAccount = { asked += "switch $it" },
-        signOut = { asked += "out $it" },
-        lock = LockIntents(unlock = { asked += "unlock" }, turn = { asked += "lock $it" }),
-    )
+    private fun open(dark: Boolean = true, isSignedOut: Boolean = false) {
+        show(mailView(listOf(sam, kim.copy(isSignedOut = isSignedOut))), dark = dark)
+        press("Accounts")
+    }
 
     @Test
     fun anAccountIsSwitchedToOrSignedInToAgain() {
-        show(mailView(listOf(sam, kim.copy(isSignedOut = true)), null), intents)
+        open(isSignedOut = true)
         snapshot("accounts")
 
-        compose.onNodeWithText("Sam Reed").assertIsSelected().performClick()
-        compose.onNodeWithText("Kim Vos").performClick()
-        compose.onNodeWithContentDescription("Add an account").performClick()
+        compose.onNodeWithText("Sam Reed").assertIsSelected()
+        tap("Sam Reed")
+        tap("Kim Vos")
+        press("Add an account")
 
-        assertEquals(listOf("switch 1", "again 2", "add"), asked)
+        assertAsked("switchAccount 1", "signInAgain 2", "startSignIn")
     }
 
     @Test
     fun signingOutAsksFirst() {
-        show(mailView(listOf(sam, kim), null), intents, dark = false)
+        open(dark = false)
 
-        compose.onNodeWithContentDescription("Sign out of kim@example.com").performClick()
+        press("Sign out of kim@example.com")
         snapshot("accounts-sign-out-light")
-        compose.onNodeWithText("Cancel").performClick()
+        tap("Cancel")
         compose.waitForIdle()
         compose.onNodeWithText("Cancel").assertDoesNotExist()
-        assertEquals(emptyList<String>(), asked)
+        assertAsked()
 
-        compose.onNodeWithContentDescription("Sign out of kim@example.com").performClick()
-        compose.onNodeWithText("Sign out").performClick()
-        assertEquals(listOf("out 2"), asked)
+        press("Sign out of kim@example.com")
+        tap("Sign out")
+        assertAsked("signOut 2")
     }
 
     @Test
-    fun theLockIsTurnedOnHere() {
-        show(mailView(listOf(sam), null), intents, LockState(problem = "Set a screen lock on this phone first."))
+    fun theLockIsTurnedOnInTheSettings() {
+        show(mailView(listOf(sam)), LockState(problem = "Set a screen lock on this phone first."))
+        press("Menu")
+        tap("Settings")
 
-        compose.onNodeWithContentDescription("App lock").performClick()
+        press("App lock")
 
-        assertEquals(listOf("lock true"), asked)
+        assertAsked("lock true")
         compose.onNodeWithText("Set a screen lock on this phone first.").assertExists()
     }
 
     @Test
     fun nothingBehindTheLockIsDrawn() {
-        show(mailView(listOf(sam), null), intents, LockState(isOn = true, isLocked = true))
-        compose.waitForIdle()
+        show(mailView(), LockState(isOn = true, isLocked = true))
         snapshot("locked")
 
-        compose.onNodeWithText("Sam Reed").assertDoesNotExist()
-        compose.onNodeWithText("Unlock").performClick()
-        assertEquals(listOf("unlock", "unlock"), asked)
+        compose.onNodeWithText("Noor Haddad").assertDoesNotExist()
+        tap("Unlock")
+        assertAsked("unlock", "unlock")
     }
 
     @Test
     @Config(qualifiers = "w1024dp-h768dp-xhdpi")
     fun aTabletKeepsItsLinesShort() {
-        show(mailView(listOf(sam, kim), null), intents)
+        show(mailView())
+        press("Accounts")
         snapshot("accounts-tablet")
     }
 }

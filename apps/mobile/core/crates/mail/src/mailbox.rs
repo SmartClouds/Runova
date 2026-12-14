@@ -753,7 +753,9 @@ impl Runner {
             .iter()
             .filter_map(|head| {
                 let messages = self.db.thread(frame.key, &head.thread).ok()?;
-                self.row(frame, &messages, kind)
+                let row = self.row(frame, &messages, kind)?;
+                // The time it is sorted by, which an answer of one's own does not change.
+                Some(RowView { at: head.at, ..row })
             })
             .collect()
     }
@@ -835,6 +837,8 @@ impl Runner {
         }
         match message.state()? {
             send_state::DRAFT => Some(Going::Draft),
+            // Those few seconds are nothing somebody chose a time for.
+            send_state::SCHEDULED if self.leaving.contains(&message.id) => Some(Going::Sending),
             send_state::SCHEDULED => Some(Going::Scheduled),
             send_state::SENDING => Some(Going::Sending),
             send_state::FAILED => Some(Going::Failed),

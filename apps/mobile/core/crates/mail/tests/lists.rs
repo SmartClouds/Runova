@@ -349,6 +349,25 @@ async fn a_conversation_is_one_row() {
 }
 
 #[tokio::test]
+async fn a_row_has_the_time_it_is_sorted_by() {
+    let server = FakeServer::start();
+    server.edit(|s| {
+        let sam = s.sam();
+        let first = sam.add(mail("kim@x.org", "Plans"));
+        sam.add(mail("lee@x.org", "News"));
+        let mine = mail("sam@example.com", "Re: Plans").answering(&first);
+        sam.add(mine.in_folder(SENT).read());
+    });
+    let app = App::signed_in(&server).await;
+
+    // An answer of one's own moves nothing up. With its time the list would jump back and forth.
+    let view = app.view();
+    assert_eq!(subjects(&view), ["News", "Re: Plans"]);
+    let rows = &mailbox(&view).rows;
+    assert!(rows[0].at > rows[1].at);
+}
+
+#[tokio::test]
 async fn the_inboxes_of_all_accounts_are_one_list() {
     let server = FakeServer::start();
     server.edit(|s| {

@@ -53,6 +53,7 @@ import com.runovahq.app.design.RunovaTextField
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaTopBar
 import com.runovahq.app.design.RunovaType
+import uniffi.runova_mail.MailCoreInterface
 import uniffi.runova_mail.SignInStep
 import uniffi.runova_mail.SignInView
 
@@ -70,42 +71,43 @@ private class StepText(
     val send: (String) -> Unit,
 )
 
-private fun textOf(view: SignInView, intents: MailIntents): StepText = when (view.step) {
+private fun textOf(view: SignInView, core: MailCoreInterface): StepText = when (view.step) {
     SignInStep.EMAIL -> StepText(
         "Sign in to your mail",
         "Your mail stays on your own server. This app talks to it directly.",
         "Email address", "you@example.com", "Continue", "Looking for your server…",
-        RunovaIcons.Envelope, KeyboardType.Email, ContentType.EmailAddress, intents.submitEmail,
+        RunovaIcons.Envelope, KeyboardType.Email, ContentType.EmailAddress, core::submitEmail,
     )
     SignInStep.SERVER -> StepText(
         "Where is your mail server?",
         "There is none at the usual address for ${view.email}. Enter the address you open your mail at in a browser.",
         "Server address", "mail.example.com", "Continue", "Looking for your server…",
-        RunovaIcons.Server, KeyboardType.Uri, null, intents.submitServer,
+        RunovaIcons.Server, KeyboardType.Uri, null, core::submitServer,
     )
     SignInStep.PASSWORD -> StepText(
         "Enter your password", "",
         "Password", "Password", "Sign in", "Signing in…",
-        RunovaIcons.Lock, KeyboardType.Password, ContentType.Password, intents.submitPassword,
+        RunovaIcons.Lock, KeyboardType.Password, ContentType.Password, core::submitPassword,
     )
     SignInStep.CODE -> StepText(
         "Enter your code",
         "From your authenticator app. One of your recovery codes works too.",
         "Code", "123 456", "Sign in", "Checking the code…",
-        RunovaIcons.Shield, KeyboardType.Text, ContentType.SmsOtpCode, intents.submitCode,
+        RunovaIcons.Shield, KeyboardType.Text, ContentType.SmsOtpCode, core::submitCode,
     )
     SignInStep.NEW_PASSWORD -> StepText(
         "Choose your own password",
         "Somebody else picked the one you signed in with. Yours needs at least 12 characters.",
         "New password", "New password", "Save and go on", "Saving…",
-        RunovaIcons.Key, KeyboardType.Password, ContentType.NewPassword, intents.submitNewPassword,
+        RunovaIcons.Key, KeyboardType.Password, ContentType.NewPassword, core::submitNewPassword,
     )
 }
 
 @Composable
-fun SignInScreen(view: SignInView, intents: MailIntents) {
+fun SignInScreen(view: SignInView) {
+    val core = LocalCore.current
     val isFirst = view.step == SignInStep.EMAIL
-    val leave = if (isFirst) intents.cancelSignIn else intents.back
+    val leave = { if (isFirst) core.cancelSignIn() else core.back() }
     val canLeave = !isFirst || view.canCancel
     BackHandler(canLeave, leave)
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
@@ -127,16 +129,16 @@ fun SignInScreen(view: SignInView, intents: MailIntents) {
                         (fadeOut(tween(140)) + slideOutHorizontally(tween(300)) { -way * it / 5 })
                 },
                 label = "step",
-            ) { Step(it, intents) }
+            ) { Step(it) }
             Spacer(Modifier.height(48.dp))
         }
     }
 }
 
 @Composable
-private fun Step(view: SignInView, intents: MailIntents) {
+private fun Step(view: SignInView) {
     val colors = RunovaTheme.colors
-    val text = textOf(view, intents)
+    val text = textOf(view, LocalCore.current)
     var value by remember { mutableStateOf(if (view.step == SignInStep.EMAIL) view.email else "") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }

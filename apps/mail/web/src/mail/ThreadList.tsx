@@ -184,7 +184,7 @@ const EMPTY: Record<string, [title: string, words: string]> = {
   sent: ['Nothing sent yet', 'Mail you send is kept here.'],
   archive: ['Nothing archived', 'Archive what you are done with, and it stays findable.'],
   spam: ['No spam', 'Mail that looks like spam goes here.'],
-  trash: ['The trash is empty', 'Mail you throw away stays here until you delete it.'],
+  trash: ['The trash is empty', 'What you throw away stays here for 30 days.'],
   starred: ['No starred mail', 'Star what you want to come back to.'],
   search: ['Nothing found', 'Try fewer words, or look at what the search understands.'],
 };

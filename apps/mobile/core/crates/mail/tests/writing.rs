@@ -409,6 +409,24 @@ async fn what_looks_forgotten_is_asked_about() {
 }
 
 #[tokio::test]
+async fn a_letter_that_can_still_be_taken_back_is_on_its_way() {
+    let server = FakeServer::start();
+    let mut app = App::signed_in(&server).await;
+    written(&server, &mut app).await;
+    app.core.send(None);
+    app.until("it went", |v| v.notice.is_some()).await;
+
+    // The server calls it scheduled for these seconds. Nobody chose a time for it.
+    app.core.open_place("drafts".to_owned());
+    app.until("on its way", |v| {
+        let rows = &v.mailbox.as_ref().unwrap().rows;
+        rows.first()
+            .is_some_and(|r| r.going == Some(Going::Sending))
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_letter_can_wait_for_its_time() {
     let server = FakeServer::start();
     let mut app = App::signed_in(&server).await;

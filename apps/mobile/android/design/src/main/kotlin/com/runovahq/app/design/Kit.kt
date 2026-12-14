@@ -54,11 +54,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -444,9 +446,16 @@ fun RunovaTextField(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (icon != null) RunovaIcon(icon, size = 14.dp, color = colors.mutedForeground)
+        // Starts behind what is there already, where somebody goes on. A plain text starts before it.
+        var kept by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+        val shown = if (kept.text == value) kept else TextFieldValue(value, TextRange(value.length))
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = shown,
+            onValueChange = {
+                val isNew = it.text != shown.text
+                kept = it
+                if (isNew) onValueChange(it.text)
+            },
             singleLine = true,
             visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(

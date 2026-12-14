@@ -378,7 +378,7 @@ pub fn draw(
     let document = format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">\
 <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src {pictures}\">\
-<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=5\">\
+<meta name=\"viewport\" content=\"width=device-width,maximum-scale=5\">\
 <style>{STYLE_START}\
 :root{{color-scheme:{scheme}}}\
 body{{padding:{padding};color:{};background:{background}}}a{{color:{}}}</style></head><body>{body}</body></html>",
@@ -575,6 +575,21 @@ Or (<a href=\"https://www.y.test\">www.y.test</a>), &lt;b&gt;</div>"
         assert!(!none.is_white);
         assert!(none.document.contains("color-scheme:dark"));
         assert!(none.document.contains("color:#eee"));
+    }
+
+    #[test]
+    fn a_wide_letter_is_not_held_at_full_size() {
+        // With a scale of its own the phone would cut it off instead of drawing all of it smaller.
+        let document = draw(
+            "a1",
+            &letter("<table width=900></table>"),
+            &dark(),
+            false,
+            false,
+        )
+        .document;
+        assert!(document.contains("width=device-width"));
+        assert!(!document.contains("initial-scale"));
     }
 
     #[test]

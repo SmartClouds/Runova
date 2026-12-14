@@ -96,6 +96,8 @@ pub(crate) struct Runner {
     pub posting: HashSet<String>,
     /// Drafts that go out as soon as they can.
     pub waiting: HashSet<String>,
+    /// Letters that go out as soon as it is too late to take them back.
+    pub leaving: HashSet<String>,
     /// Drafts to open again when the server is done with them.
     pub reopen: HashSet<String>,
     pub drafts_tries: usize,
@@ -129,6 +131,7 @@ impl Runner {
             composer: None,
             posting: HashSet::new(),
             waiting: HashSet::new(),
+            leaving: HashSet::new(),
             reopen: HashSet::new(),
             drafts_tries: 0,
         }

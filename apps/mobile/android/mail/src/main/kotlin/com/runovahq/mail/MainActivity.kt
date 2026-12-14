@@ -1,6 +1,7 @@
 package com.runovahq.mail
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -14,14 +15,14 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import com.runovahq.app.design.RunovaTheme
-import com.runovahq.mail.ui.LockIntents
 import com.runovahq.mail.ui.LockState
-import com.runovahq.mail.ui.MailIntents
 import com.runovahq.mail.ui.MailRoot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 private const val ALLOWED = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
@@ -30,18 +31,34 @@ class MainActivity : FragmentActivity() {
     private val appLock get() = sharedLock(this)
     private var lockProblem by mutableStateOf<String?>(null)
     private var isAsking = false
+    private lateinit var phone: AndroidPhone
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        val intents = mailIntents()
+        phone = AndroidPhone(
+            this,
+            engine.core,
+            savedInstanceState,
+            engine.view.value,
+            onUnlock = { confirm("Unlock Runova Mail") { appLock.unlocked() } },
+            onTurnLock = { on ->
+                confirm(if (on) "Turn on app lock" else "Turn off app lock") {
+                    appLock.turn(on)
+                    hideFromRecents()
+                }
+            },
+        )
         hideFromRecents()
+        // Made anew, it would write the same letter again.
+        if (savedInstanceState == null) write(intent)
+        lifecycleScope.launch(Dispatchers.IO) { tidyCopies(cacheDir, System.currentTimeMillis()) }
         setContent {
             val view by engine.view.collectAsState()
             RunovaTheme {
                 val lock = LockState(appLock.isOn, appLock.isLocked, lockProblem)
-                MailRoot(view, lock, remember { intents }, BuildConfig.VERSION_NAME)
+                MailRoot(view, lock, engine.core, phone, BuildConfig.VERSION_NAME)
             }
         }
     }
@@ -59,30 +76,26 @@ class MainActivity : FragmentActivity() {
         engine.core.pause()
     }
 
-    private fun mailIntents(): MailIntents {
-        val core = engine.core
-        return MailIntents(
-            startSignIn = core::startSignIn,
-            signInAgain = core::signInAgain,
-            cancelSignIn = core::cancelSignIn,
-            back = core::back,
-            submitEmail = core::submitEmail,
-            submitServer = core::submitServer,
-            submitPassword = core::submitPassword,
-            submitCode = core::submitCode,
-            submitNewPassword = core::submitNewPassword,
-            switchAccount = core::switchAccount,
-            signOut = core::signOut,
-            lock = LockIntents(
-                unlock = { confirm("Unlock Runova Mail") { appLock.unlocked() } },
-                turn = { on ->
-                    confirm(if (on) "Turn on app lock" else "Turn off app lock") {
-                        appLock.turn(on)
-                        hideFromRecents()
-                    }
-                },
-            ),
-        )
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        write(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        phone.keep(outState, engine.view.value?.composer)
+    }
+
+    /** Opens the letter another app wants written. The lock, when it is on, stays before it. */
+    private fun write(intent: Intent) {
+        when (val wanted = wantedBy(intent, lentBy(this))) {
+            is Wanted.Link -> engine.core.writeToLink(wanted.address)
+            is Wanted.Letter -> {
+                engine.core.write(wanted.to, wanted.subject, wanted.text)
+                phone.attach(wanted.files)
+            }
+            null -> Unit
+        }
     }
 
     /** A locked app shows nothing of itself among the recent apps either. */

@@ -3,5 +3,7 @@
     <color name="chrome">#1C1C1C</color>
     <style name="Theme.RunovaMail.Base" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/chrome</item>
+        <!-- The cursor and its handles in the editor, which is the platform's own. -->
+        <item name="android:colorAccent">#00E673</item>
     </style>
 </resources>

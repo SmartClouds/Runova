@@ -20,8 +20,7 @@ class SignInScreenTest : ScreenTest() {
 
     @Test
     fun theFirstStepSendsTheAddress() {
-        val sent = mutableListOf<String>()
-        show(mailView(emptyList(), signIn(SignInStep.EMAIL)), MailIntents(submitEmail = { sent += it }))
+        show(mailView(emptyList(), signIn(SignInStep.EMAIL)))
         snapshot("sign-in-email")
 
         compose.onNodeWithText("Continue").assertIsNotEnabled()
@@ -29,14 +28,13 @@ class SignInScreenTest : ScreenTest() {
         compose.onNodeWithText("Continue").performClick()
         field.performImeAction()
 
-        assertEquals(listOf("sam@example.com", "sam@example.com"), sent)
+        assertAsked("submitEmail sam@example.com", "submitEmail sam@example.com")
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
     @Test
     fun thePasswordStepSaysWhichServerGetsIt() {
-        val sent = mutableListOf<String>()
-        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(submitPassword = { sent += it }))
+        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)))
         snapshot("sign-in-password")
 
         compose.onNodeWithText("sam@example.com").assertExists()
@@ -45,7 +43,7 @@ class SignInScreenTest : ScreenTest() {
         assertEquals("•".repeat(11), shown.replace('\uFFFD', '•'))
         compose.onNodeWithText("Sign in").performClick()
 
-        assertEquals(listOf("my password"), sent)
+        assertAsked("submitPassword my password")
     }
 
     @Test
@@ -64,8 +62,7 @@ class SignInScreenTest : ScreenTest() {
 
     @Test
     fun nothingIsSentTwice() {
-        var sent = 0
-        show(mailView(emptyList(), signIn(SignInStep.CODE)), MailIntents(submitCode = { sent++ }))
+        show(mailView(emptyList(), signIn(SignInStep.CODE)))
         field.performTextInput("123456")
         view = mailView(emptyList(), signIn(SignInStep.CODE, busy = true))
         compose.waitForIdle()
@@ -74,13 +71,12 @@ class SignInScreenTest : ScreenTest() {
         compose.onNodeWithText("Checking the code…").assertIsNotEnabled()
         field.performImeAction()
 
-        assertEquals(0, sent)
+        assertAsked()
     }
 
     @Test
     fun theNextStepStartsEmptyAndTheWayBackWorks() {
-        var back = 0
-        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)), MailIntents(back = { back++ }))
+        show(mailView(emptyList(), signIn(SignInStep.PASSWORD)))
         field.performTextInput("the old one")
         view = mailView(emptyList(), signIn(SignInStep.NEW_PASSWORD))
         compose.waitForIdle()
@@ -88,21 +84,17 @@ class SignInScreenTest : ScreenTest() {
 
         assertEquals("", shown)
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        goBack()
 
-        assertEquals(2, back)
+        assertAsked("back", "back")
     }
 
     @Test
     fun addingAnAccountCanBeLeft() {
-        var left = 0
-        show(
-            mailView(listOf(sam), signIn(SignInStep.EMAIL, canCancel = true)),
-            MailIntents(cancelSignIn = { left++ }),
-        )
+        show(mailView(listOf(sam), signIn(SignInStep.EMAIL, canCancel = true)))
 
         compose.onNodeWithContentDescription("Back").performClick()
 
-        assertEquals(1, left)
+        assertAsked("cancelSignIn")
     }
 }

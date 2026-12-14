@@ -1,53 +1,39 @@
 package com.runovahq.mail.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import uniffi.runova_mail.AccountView
 import uniffi.runova_mail.MailView
-import uniffi.runova_mail.MailboxView
-import uniffi.runova_mail.PreferencesView
-import uniffi.runova_mail.SignInStep
-import uniffi.runova_mail.SignInView
 
 @OptIn(ExperimentalRoborazziApi::class)
 private val SCREENSHOTS = RoborazziOptions(
     compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
 )
-
-val sam = AccountView("1", "sam@example.com", "Sam Reed", "mail.example.com", "SR", 0u, true, false, 3u)
-val kim = AccountView("2", "kim@example.com", "Kim Vos", "mail.example.com", "KV", 2u, false, false, 0u)
-
-fun mailView(accounts: List<AccountView>, signIn: SignInView?, mailbox: MailboxView? = null) = MailView(
-    accounts = accounts,
-    mailbox = mailbox,
-    search = null,
-    reader = null,
-    composer = null,
-    notice = null,
-    preferences = PreferencesView(10u, false, emptyList()),
-    signIn = signIn,
-)
-
-fun signIn(
-    step: SignInStep,
-    server: String = "mail.example.com",
-    busy: Boolean = false,
-    problem: String? = null,
-    canCancel: Boolean = false,
-) = SignInView(step, if (step == SignInStep.EMAIL) "" else "sam@example.com", server, busy, problem, canCancel)
 
 /** A screen in the whole app, as the core's view makes it. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,20 +42,57 @@ fun signIn(
 abstract class ScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    protected val fake = FakeCore()
+
+    /** What the core and the phone were asked, in order. */
+    protected val asked get() = fake.asked
+
     /** Change it to see what the app does when the core pushes another view. */
     protected var view by mutableStateOf<MailView?>(null)
 
-    protected fun show(
-        start: MailView?,
-        intents: MailIntents = MailIntents(),
-        lock: LockState = LockState(),
-        dark: Boolean = true,
-    ) {
+    /** What the letter that is drawn was given. There is no web view in a test. */
+    protected var page: LetterPage? = null
+
+    protected fun show(start: MailView?, lock: LockState = LockState(), dark: Boolean = true) {
         view = start
-        compose.setContent { RunovaTheme(dark) { MailRoot(view, lock, intents, "4.9.0") } }
+        val phone = FakePhone(asked)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalLetterPage provides { shown ->
+                    page = shown
+                    val ink = if (dark) Color(0xFFE6E6EA) else Color(0xFF1B1B1F)
+                    RunovaText(shown.document, Modifier.fillMaxWidth().padding(8.dp), color = ink)
+                },
+            ) { RunovaTheme(dark) { MailRoot(view, lock, fake.core, phone, "4.9.0", times) } }
+        }
+        compose.waitForIdle()
     }
 
     protected fun snapshot(name: String) {
+        compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/snapshots/$name.png", SCREENSHOTS)
     }
+
+    protected fun tap(text: String) {
+        compose.onNodeWithText(text).performClick()
+    }
+
+    protected fun press(label: String) {
+        compose.onNodeWithContentDescription(label).performClick()
+    }
+
+    protected fun goBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** What was asked since the last time, so each step of a test is about itself. */
+    protected fun assertAsked(vararg what: String) {
+        compose.waitForIdle()
+        assertEquals(what.toList(), asked.toList())
+        asked.clear()
+    }
 }
+
+/** Puts words into a field, as somebody types them. */
+fun SemanticsNodeInteraction.write(text: String) = performTextInput(text)

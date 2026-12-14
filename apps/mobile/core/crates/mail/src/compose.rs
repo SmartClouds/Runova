@@ -1316,6 +1316,11 @@ impl Runner {
             account: account.to_owned(),
             draft: id.to_owned(),
         };
+        if wish.at.is_none() {
+            self.leaving.insert(id.to_owned());
+        } else {
+            self.leaving.remove(id);
+        }
         match (wish.at, wish.undo_seconds) {
             (Some(_), _) => self.say("Scheduled.".to_owned(), Some(undo()), NOTICE_SECONDS),
             (None, 0) => self.say("Sent.".to_owned(), None, NOTICE_SECONDS),
