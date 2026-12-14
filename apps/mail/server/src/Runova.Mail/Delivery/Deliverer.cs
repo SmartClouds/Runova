@@ -5,6 +5,7 @@ using Runova.Mail.Data;
 using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
 using Runova.Mail.Messages;
+using Runova.Mail.Push;
 using Runova.Mail.Security;
 using Runova.Mail.Spam;
 using Runova.Mail.Storage;
@@ -37,7 +38,7 @@ internal sealed record StoredBody(string? Text, string? Html);
 /// them, so a crash leaves a file nobody points at (the daily sweep takes it) and never a message
 /// nobody can open. Anything that fails is thrown, which makes the sender try again.
 /// </summary>
-internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFiles files, MailboxWriter writer, TimeProvider time)
+internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFiles files, MailboxWriter writer, PushRunner push, TimeProvider time)
 {
     /// <summary>Cloudflare takes 25 MiB. A little more leaves room for the headers it adds.</summary>
     public const int MaxMessageBytes = 26 * 1024 * 1024;
@@ -122,6 +123,7 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
             await AddAsync(mailbox, message, stored, new SpamVerdict(false, 0, []), new Placement(inbox, null, IsRead: false, IsStarred: false), [], cancellationToken);
             return true;
         }, cancellationToken);
+        push.Wake();
     }
 
     private async Task<StoredForm> SaveAsync(byte[] content, byte[] hash, ReadMessage message, CancellationToken cancellationToken) => new(
@@ -137,6 +139,11 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
         var thread = await Threads.FindAsync(db, mailbox.Id, message, writer.Now, mailbox.Revision, cancellationToken);
         var row = MessageMapper.ToRow(new IncomingMessage(message, verdict, stored, placement), mailbox.Id, thread, mailbox.Revision, writer.Now, writer.Now);
         await writer.AddAsync(row, message, labels, cancellationToken);
+        // What a rule puts away or marks as read, and spam, is nothing to ring for.
+        if (!placement.IsRead && await db.Folders.AnyAsync(f => f.Id == placement.FolderId && f.Kind == FolderKinds.Inbox, cancellationToken))
+        {
+            await PushRunner.NoteAsync(db, mailbox.UserId, row.Id, writer.Now, cancellationToken);
+        }
     }
 
     /// <summary>The whole message, or null as soon as it is past the limit.</summary>
@@ -188,6 +195,7 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
             await AddAsync(mailbox, message, stored, verdict, placement, labels, cancellationToken);
             return mailbox;
         }, cancellationToken);
+        push.Wake();
         return stays.IsRefused ? refused : verdict.IsSpam ? DeliveryResult.Spam : DeliveryResult.Delivered;
     }
 

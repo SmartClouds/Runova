@@ -16,7 +16,7 @@ internal sealed class SignInThrottle(TimeProvider time)
     public static readonly TimeSpan CallerWindow = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan AddressWindow = TimeSpan.FromHours(1);
 
-    /// <summary>The most counts held at once, so a flood of made-up addresses can not fill the memory.</summary>
+    /// <summary>The most counts held at once, so a flood of made-up addresses cannot fill the memory.</summary>
     public const int MaxEntries = 20_000;
 
     private readonly Lock _gate = new();

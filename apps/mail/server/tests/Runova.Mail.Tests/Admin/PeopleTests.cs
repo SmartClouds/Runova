@@ -313,7 +313,7 @@ public sealed class PeopleTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/v1/me", Cancel)).StatusCode);
     }
 
-    /// <summary>AC3, over every table there is, so a new one can not be forgotten.</summary>
+    /// <summary>AC3, over every table there is, so a new one cannot be forgotten.</summary>
     [Fact]
     public async Task Nothing_is_left_of_somebody_who_is_removed()
     {

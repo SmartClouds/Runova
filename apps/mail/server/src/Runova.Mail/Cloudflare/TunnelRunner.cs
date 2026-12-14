@@ -115,7 +115,7 @@ internal sealed partial class TunnelRunner(ServerSecrets secrets, Cloudflared cl
             else if (time.GetElapsedTime(lastGood) > _patience)
             {
                 // It keeps trying by itself. Where outgoing traffic is blocked, that can go on for ever.
-                _status = new TunnelStatus(TunnelStates.Failed, "cloudflared can not reach Cloudflare. " + (_lastWords ?? "The server may not allow outgoing connections to port 7844."));
+                _status = new TunnelStatus(TunnelStates.Failed, "cloudflared cannot reach Cloudflare. " + (_lastWords ?? "The server may not allow outgoing connections to port 7844."));
             }
             else if (_status.State == TunnelStates.Connected)
             {

@@ -219,6 +219,22 @@ public class PushSenderTests
         Assert.DoesNotContain(logger.Entries, entry => entry.Contains("abcdef", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_push_for_the_mail_app_goes_to_its_own_topic_under_its_own_name()
+    {
+        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var options = new PushOptions { Apns = new ApnsOptions { KeyId = "K", TeamId = "T", PrivateKey = ec.ExportPkcs8PrivateKeyPem() } };
+        var http = new StubFactory(HttpStatusCode.OK, "{}");
+        var sender = new ApnsPushSender(http, Options.Create(options), TimeProvider.System, new CapturingLogger<ApnsPushSender>());
+        var delivery = _delivery with { Platform = PushPlatforms.Ios, Token = "abcdef", App = PushApps.Mail };
+
+        await sender.SendAsync(delivery, TestContext.Current.CancellationToken);
+
+        Assert.Equal("com.runovahq.mail", Assert.Single(http.Requests).Headers.GetValues("apns-topic").Single());
+        Assert.Equal("Runova Mail", ApnsPushSender.Body(delivery)["aps"]!["alert"]!["title"]!.GetValue<string>());
+        Assert.Equal("Runova Mail", FcmPushSender.Body(delivery)["message"]!["notification"]!["title"]!.GetValue<string>());
+    }
+
     private static string ToBase64(string base64Url)
     {
         var text = base64Url.Replace('-', '+').Replace('_', '/');

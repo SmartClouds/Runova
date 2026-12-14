@@ -58,3 +58,31 @@ test('what comes from the network is tried three times', () => {
   assert.match(again(2), /slept 5\n[\s\S]*slept 20\ntried 3\n$/);
   assert.match(again(9), /slept 20\ngave up\ntried 3\n$/);
 });
+
+/** What the installer does about the account, with these options and a command that ends like this. */
+function connect(options, code = 0) {
+  const part = (name) => new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?^\\}$`, 'm').exec(script)?.[0];
+  const run = `set -eu
+PORT= KEY= YES= ONLY_UPDATE=
+say() { echo "$*"; }
+step() { echo "> $*"; }
+fail() { echo "failed: $*"; exit 1; }
+stub() { echo "ran:$(printf ' [%s]' "$@")"; return ${code}; }
+COMMAND=stub
+${part('read_options')}
+${part('connect')}
+read_options "$@"
+connect
+echo done`;
+  return spawnSync('sh', ['-s', '--', ...options], { input: run, encoding: 'utf8' }).stdout;
+}
+
+test('a key connects the server to an account, and a bad one stops nothing', () => {
+  assert.equal(connect(['--yes']), 'done\n');
+  assert.match(connect(['--key', 'rmk1.a b']), /ran: \[connect\] \[rmk1\.a b\]\ndone\n$/);
+  assert.match(
+    connect(['--key', 'old'], 1),
+    /\[old\]\nSo the mail app shows no notifications yet\.[\s\S]*done\n$/,
+  );
+  assert.match(connect(['--key']), /^failed: --key needs a key/);
+});

@@ -27,7 +27,7 @@ internal sealed partial class TemporaryAddress(
 
     private string FilePath => FileIn(paths.DataDirectory);
 
-    /// <summary>Where the server can be reached, as somebody on the server itself asks. Null when it can not.</summary>
+    /// <summary>Where the server can be reached, as somebody on the server itself asks. Null when it cannot.</summary>
     public static async Task<string?> ReadAsync(MailDbContext db, MailPaths paths, CancellationToken cancellationToken) =>
         await db.CloudflareSetups.AsNoTracking().Select(s => s.Hostname).SingleOrDefaultAsync(cancellationToken) is { } name ? "https://" + name
         : File.Exists(FileIn(paths.DataDirectory)) ? await File.ReadAllTextAsync(FileIn(paths.DataDirectory), cancellationToken)

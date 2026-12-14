@@ -62,6 +62,11 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
 
     public DbSet<BackupLeftover> BackupLeftovers => Set<BackupLeftover>();
 
+    // Waking phones (E159).
+    public DbSet<PushServer> PushServers => Set<PushServer>();
+
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public DbSet<AuditAnchor> AuditAnchors => Set<AuditAnchor>();
@@ -112,6 +117,14 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
         ConfigureSending(builder);
         builder.Entity<BackupSetup>().Property(b => b.Id).ValueGeneratedNever();
         builder.Entity<BackupLeftover>().HasKey(l => l.Name);
+        builder.Entity<PushServer>().Property(s => s.Id).ValueGeneratedNever();
+        builder.Entity<PushSubscription>(phone =>
+        {
+            phone.HasKey(p => p.SessionId);
+            phone.Property(p => p.SessionId).ValueGeneratedNever();
+            phone.HasIndex(p => p.WaitingSince);
+            phone.HasOne<UserSession>().WithOne().HasForeignKey<PushSubscription>(p => p.SessionId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<MailLogLine>(line =>
         {
             line.HasIndex(l => l.At);

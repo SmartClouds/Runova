@@ -296,8 +296,12 @@ describe.runIf(enabled)('the installer of Runova Mail', () => {
     const draft = writeDraft(mail, 'The first');
 
     // AC3. Again, and to a newer version.
-    const again = mail.install('two');
+    // With a key that is none, which must not stop it.
+    const again = mail.install('two', '--yes --key nonsense');
     expect(again.code, again.out).toBe(0);
+    expect(again.out).toContain('That is not a key.');
+    expect(again.out).toContain('So the mail app shows no notifications yet.');
+    expect(mail.run('runova-mail connect nonsense').code).toBe(1);
     expect(mail.ok('cat /opt/runova-mail/.env')).toBe(settings.replace('mail:one', 'mail:two'));
     expect(readsBack(mail, draft)).toBe(true);
     expect(mail.ok('runova-mail status')).toContain('runova-mail:two');

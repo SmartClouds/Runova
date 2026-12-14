@@ -19,6 +19,8 @@ internal static class MailCommands
 
           runova-mail                              run the server
           runova-mail address                      print where the server can be reached
+          runova-mail connect <key>                connect the server to a Runova account, for
+                                                   notifications on phones
           runova-mail health                       exit with 0 when the server answers
           runova-mail reset-password <email>       set a new password, read from standard input
           runova-mail backup                       make a backup of the database and the keys
@@ -48,6 +50,8 @@ internal static class MailCommands
                 return 0;
             case ["reset-password", var email]:
                 return await ResetPasswordAsync(Configuration(), email, input, output, errors, cancellationToken);
+            case ["connect", var key]:
+                return await PushCommands.ConnectAsync(Configuration(), key, output, errors, cancellationToken);
             case ["address"]:
                 return await AddressAsync(Configuration(), output, errors, cancellationToken);
             case ["backup"] or ["backups"] or ["recovery-key"] or ["restore", _]:

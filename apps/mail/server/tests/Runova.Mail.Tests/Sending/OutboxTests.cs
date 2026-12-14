@@ -275,7 +275,7 @@ public sealed class OutboxTests
 
         var draft = await world.SendsAsync(await world.WritesAsync());
         Assert.Equal("sending", (await world.RowAsync(draft.Id)).SendState);
-        // It may be out, so it can not be taken back.
+        // It may be out, so it cannot be taken back.
         Assert.Equal("already-sent", await (await world.TakeBackAsync(draft)).ProblemAsync());
         await world.LaterAsync(TimeSpan.FromMinutes(2));
         await world.LaterAsync(TimeSpan.FromMinutes(5));
@@ -284,7 +284,7 @@ public sealed class OutboxTests
         Assert.Equal("sent", (await world.RowAsync(draft.Id)).SendState);
     }
 
-    /// <summary>SendGrid can not tell a second try from a second message, so there is none.</summary>
+    /// <summary>SendGrid cannot tell a second try from a second message, so there is none.</summary>
     [Fact]
     public async Task Where_a_second_try_could_send_twice_the_person_decides()
     {

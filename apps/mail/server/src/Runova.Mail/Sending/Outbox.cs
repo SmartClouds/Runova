@@ -280,13 +280,13 @@ internal sealed partial class Outbox(
             ? null
             : Problems.Of(
                 Problems.SendingNotSetUp,
-                $"The server can not send from {DomainOf(message.FromAddress)} to other servers yet. An admin has to finish setting that up.");
+                $"The server cannot send from {DomainOf(message.FromAddress)} to other servers yet. An admin has to finish setting that up.");
     }
 
     private async Task<bool> LivesHereAsync(string address, CancellationToken cancellationToken) =>
         EmailAddress.Parse(address) is { } parsed && (await addresses.ResolveAsync(parsed, cancellationToken)).Count > 0;
 
-    /// <summary>The message, if it is still due. From here on it can not be taken back.</summary>
+    /// <summary>The message, if it is still due. From here on it cannot be taken back.</summary>
     private async Task<(OutgoingMail Mail, MailMessage Message)?> ClaimAsync(Guid id, CancellationToken cancellationToken)
     {
         if (await db.Outgoing.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } known)

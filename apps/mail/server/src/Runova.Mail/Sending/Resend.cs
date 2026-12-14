@@ -27,7 +27,7 @@ internal sealed class Resend(HttpClient http, string key, Uri? api = null) : IMa
 
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
-        // A key that may only send can not list domains.
+        // A key that may only send cannot list domains.
         foreach (var path in new[] { "domains", "webhooks" })
         {
             var answer = await _http.CallAsync(HttpMethod.Get, path, null, cancellationToken);

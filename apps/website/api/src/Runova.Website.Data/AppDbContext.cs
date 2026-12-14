@@ -16,6 +16,7 @@ using Runova.Website.Data.Boards;
 using Runova.Website.Data.Dependencies;
 using Runova.Website.Data.Email;
 using Runova.Website.Data.Identity;
+using Runova.Website.Data.Mail;
 using Runova.Website.Data.Monitoring;
 using Runova.Website.Data.News;
 using Runova.Website.Data.Notifications;
@@ -148,6 +149,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<RemoteSessionRecord> RemoteSessionRecords => Set<RemoteSessionRecord>();
 
+    public DbSet<MailServer> MailServers => Set<MailServer>();
+
+    public DbSet<MailSubscription> MailSubscriptions => Set<MailSubscription>();
+
+    public DbSet<MailPush> MailPushes => Set<MailPush>();
+
     public DbSet<Board> Boards => Set<Board>();
 
     public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
@@ -246,6 +253,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.ConfigureCloudMonitors();
         builder.ConfigureAnalytics();
         builder.ConfigureRemote();
+        builder.ConfigureMail();
         builder.ConfigureBoards();
 
         // Identity gives claims an int key, and Data Protection its keys; widen them so every key in the database is bigint.

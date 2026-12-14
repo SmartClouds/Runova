@@ -127,13 +127,16 @@ Three ways in, named in the **Auth** column of every table below:
 - **Demo token (phone app).** `Authorization: Bearer rdm1...` for the phone's
   [demo account](#demo-account). It works on `/api/v1` only, never on the hubs or the relay, passes
   `Account` and nothing above it, and needs no antiforgery header.
+- **Mail server secret.** `Authorization: Bearer rms1...` from somebody's own Runova Mail server
+  ([Runova Mail](#runova-mail)). It carries no account, reaches only the rows marked `Mail server`,
+  and needs no antiforgery header.
 - **Signed request (API client).** For other systems that publish. See
   [Signed requests](#signed-requests). Scopes are `news:write` and `posts:write`. A signed request
   never uses cookies or antiforgery.
 
 Auth column values: `Anonymous`, `Account` (any signed-in user, staff included), `Staff` (Editor or Admin session), `Admin` (Admin session),
 `Editor or news:write` (an Editor or Admin session, or a client with that scope), `Editor or
-posts:write` (likewise). Anything not marked `Anonymous` answers 401 when no credentials come with
+posts:write` (likewise), `Mail server` (a registered mail server's own secret). Anything not marked `Anonymous` answers 401 when no credentials come with
 it (the fallback policy denies by default).
 
 ## Enums
@@ -632,13 +635,16 @@ string, "codeVerifier": string }`. `QrSignInPollDto`: `{ "status": "waiting" | "
 "declined", "code": string | null }`, where `code` is an ordinary one-time code for
 `POST /device-tokens` with the redirect URI `com.runovahq.app:/auth/callback`, handed over once.
 
-`DeviceAuthorizationRequest`: `{ "clientId": "runova-desktop" | "runova-mobile", "redirectUri":
+`DeviceAuthorizationRequest`: `{ "clientId": "runova-desktop" | "runova-mobile" | "runova-mail", "redirectUri":
 string (for the desktop only http://127.0.0.1:<port>/callback or http://[::1]:<port>/callback, port
-1024 to 65535; for the phone only com.runovahq.app:/auth/callback), "codeChallenge": string
+1024 to 65535; for the phone only com.runovahq.app:/auth/callback; for the mail app only
+com.runovahq.mail:/auth/callback), "codeChallenge": string
 (base64url SHA-256), "codeChallengeMethod": "S256", "state": string, "deviceName": string (1 to
-100), "platform": "windows" | "macos" | "linux", or "android" | "ios" for the phone, "appVersion":
+100), "platform": "windows" | "macos" | "linux", or "android" | "ios" for the phone and the mail app, "appVersion":
 string | null, "deviceId": uuid | null }`. A phone's session has kind `mobile`, is named
-`Runova app` and has the platform `Phone`, whatever the app sent. The code is 32 random bytes, kept only as its SHA-256, good for two
+`Runova app` and has the platform `Phone`, whatever the app sent. The Runova Mail app's has kind
+`mail` and is named `Runova Mail app`; it signs in through the browser only, and its token reaches
+only the rows that [Runova Mail](#runova-mail) lists. The code is 32 random bytes, kept only as its SHA-256, good for two
 minutes and one use.
 
 `DeviceTokenRequest`: `{ "grantType": "authorization_code" | "refresh_token" | "passkey" |
@@ -670,8 +676,8 @@ later, and the name Apple gives the app only the first time. `DeviceTokenDto`:
 The access token lasts 15 minutes and names its session, which must still be live. The refresh
 token lasts 60 days from its last use and is replaced by every refresh; only its SHA-256 is kept. A
 refresh token used again more than 30 seconds after it was replaced ends its session (it was
-copied), and earlier than that it is only refused (a lost answer). A computer that signs in again
-with the same `deviceId` replaces its old session. Each new computer is in the activity
+copied), and earlier than that it is only refused (a lost answer). A computer or an app that signs in
+again with the same `deviceId` replaces its old session of that kind. Each new computer is in the activity
 (`device-sign-in`) and sends the owner a "new sign-in" email. Disabling a user ends all their
 sessions at once.
 
@@ -1136,7 +1142,7 @@ off, nothing is stored and `notificationId` is null.
 |---|---|---|---|---|
 | GET | `/api/v1/accounts/me/notification-preferences` | Account | none | 200 `{ "items": NotificationPreferenceDto[] }`, one per category in display order; 401 |
 | PUT | `/api/v1/accounts/me/notification-preferences/{category}` | Account | `{ "enabled": bool }` | 200 `NotificationPreferenceDto`; 400; 401; 404 unknown category |
-| PUT | `/api/v1/accounts/me/push-devices/current` | Account, `mobile` session | `{ "platform": "android" \| "ios", "pushToken": string, "sealKeyId": string \| null, "accountTag": string \| null }` | 200 `PushDeviceDto`; 400; 401; 403 |
+| PUT | `/api/v1/accounts/me/push-devices/current` | Account, `mobile` or `mail` session | `{ "platform": "android" \| "ios", "pushToken": string, "sealKeyId": string \| null, "accountTag": string \| null }` | 200 `PushDeviceDto`; 400; 401; 403 |
 | DELETE | `/api/v1/accounts/me/push-devices/current` | Account | none | 204; 401 |
 | GET | `/api/v1/accounts/me/notification-listeners` | Account | none | 200 `{ "count": int, "sealing": bool }` (signed-in phones; a computer forwards nothing at 0; `sealing` is whether notifications are to be end-to-end encrypted); 401 |
 | GET | `/api/v1/accounts/me/encryption-preferences` | Account | none | 200 `EncryptionDto`; 401 |
@@ -1177,8 +1183,57 @@ On FCM such a push is data only (no `notification` block, the line goes in `data
 level next to `category`, and `aps.mutable-content` is 1 so the app's extension runs. A device with
 no tag gets the same push as before. The push services read `Push__Fcm__ProjectId`, `Push__Fcm__ClientEmail`,
 `Push__Fcm__PrivateKey`, `Push__Apns__KeyId`, `Push__Apns__TeamId`, `Push__Apns__PrivateKey` and
-`Push__Apns__BundleId` (default `com.runovahq.app`); without them that service is off and logs it
+`Push__Apns__BundleId` (default `com.runovahq.app`, and `Push__Apns__MailBundleId`, default
+`com.runovahq.mail`, for the mail app); without them that service is off and logs it
 once.
+
+### Runova Mail
+
+A Runova Mail server belongs to whoever installed it. This website never sees its mail, its
+addresses or its people. All it does is wake the phones that asked for that (E159).
+
+| Method | Path | Auth | Request | Responses |
+|---|---|---|---|---|
+| GET | `/api/v1/mail-servers` | Account | none | 200 `{ "items": MailServerDto[], "limit": int }`; 401 |
+| POST | `/api/v1/mail-servers` | Account | `{ "name": string (1 to 100) }` | 201 `MailServerKeyDto`; 400; 401; 409 (the account has `limit` servers) |
+| PATCH | `/api/v1/mail-servers/{id}` | Account (owner) | merge patch of `name` | 200 `MailServerDto`; 400; 401; 404 |
+| DELETE | `/api/v1/mail-servers/{id}` | Account (owner) | none | 204 (its secret and its phones' subscriptions stop working); 401; 404 |
+| POST | `/api/v1/mail-servers/{id}/keys` | Account (owner) | none | 201 `MailServerKeyDto` (the secret in use works until the new key is used); 401; 404 |
+| POST | `/api/v1/mail-server-registrations` | Anonymous (no cookie, no antiforgery) | `{ "key": string }` | 201 `{ "serverId": uuid, "secret": string }`; 401 (a key nobody made, or used, or older than a day); 429 |
+| DELETE | `/api/v1/mail-servers/current` | Mail server | none | 204 (it is forgotten, with its subscriptions); 401 |
+| POST | `/api/v1/mail-events` | Mail server | `{ "events": [{ "subscription": uuid, "message": string }] }` (1 to 100) | 200 `{ "gone": uuid[] }`; 400; 401; 429 (60 requests a minute for each server) |
+| POST | `/api/v1/mail-subscriptions` | Account, `mail` session | `{ "serverId": uuid, "accountTag": string }` | 200 `{ "id": uuid, "serverId": uuid }`; 400; 401; 403; 404 (no such registered server); 409 (the server has 500) |
+| DELETE | `/api/v1/mail-subscriptions/{id}` | Account, `mail` session | none | 204; 401 |
+
+`MailServerDto`: `{ "id": number, "serverId": uuid, "name": string, "registered": bool,
+"keyExpiresAt": time | null, "phones": int, "createdAt": time, "lastEventAt": time | null }`.
+`MailServerKeyDto`: `{ "server": MailServerDto, "key": string }`.
+
+**Connecting a server.** The owner makes a key (`rmk1.` and 32 random bytes), which is shown once, and
+gives it to the server. The server trades it within a day for its secret (`rms1.`, its id and 32
+random bytes). The key works once, and only the SHA-256 of either is kept. An account has at most 5
+servers, and one whose key ran out unused makes room by itself. Disabling an account shuts its
+servers out.
+
+**Listening.** Anyone with a mailbox on the server can listen, with their own Runova account: the mail
+app signs in (session kind `mail`), registers its push token, asks its own mail server for the
+`serverId`, and gives that server the subscription's `id`. `accountTag` is an opaque name the phone
+picks for the mailbox, 8 to 32 letters, digits, dashes or underscores, and comes back in its pushes.
+Asking again with the same tag gives the same subscription. A subscription ends with its sign-in.
+
+**Events.** `message` is the server's own id of the message, 1 to 40 letters, digits, dashes or
+underscores. Any other field is a 400, so there is no place for an address, a sender, a subject or a
+word of the text. `gone` names the subscriptions that ended or never were this server's, for the
+server to forget. The events wait in the database, one row for each subscription: mail that arrives
+within 10 seconds of a push waits and shares the next one, and a push service that does not answer
+is tried again for an hour.
+
+**The push** reads "New mail" under the app's name, with `category` `mail`, `itemId` the message's id,
+`notificationId` 0 and `account` the tag: data only on FCM, and `aps.mutable-content` 1 on APNs. The
+app fetches the sender and the subject from its own server and shows those.
+
+**What a `mail` session reaches:** `GET /accounts/me`, `DELETE /sessions/current`, its push device and
+its subscriptions. Everything else answers 403, the hubs included.
 
 ### Telegram
 
@@ -1519,7 +1574,7 @@ the owner a "new sign-in" email (not for the very first session).
 | DELETE | `/api/v1/sessions/{id}` | Account | none | 204; 401; 404 not this account's, or ended already |
 | GET | `/api/v1/activities` | Account | query `page`, `pageSize`, `action` | 200 `Page<ActivityDto>`, newest first; 400; 401 |
 
-`SessionDto`: `{ "id": number, "kind": "web" | "desktop" | "mobile", "deviceName": string, "platform": string,
+`SessionDto`: `{ "id": number, "kind": "web" | "desktop" | "mobile" | "mail", "deviceName": string, "platform": string,
 "appVersion": string | null, "ip": string | null, "createdAt": time, "lastSeenAt": time,
 "current": bool }`. `ip` is the address last seen; `lastSeenAt` is kept to within 5 minutes.
 
@@ -1530,7 +1585,8 @@ the owner a "new sign-in" email (not for the very first session).
 `two-factor-off`, `login-linked`, `login-unlinked`, `passkey-added`, `passkey-removed`, `account-updated`, `key-set`, `key-changed`,
 `key-reset`, `sync-reset`, `sync-policy-changed`, `team-created`, `team-updated`, `team-deleted`, `member-invited`,
 `member-joined`, `member-removed`, `member-role-changed`, `team-left`, `board-created`, `board-deleted`,
-`board-claimed`, `board-visibility-changed` (a private board without its name). No entry holds a password,
+`board-claimed`, `board-visibility-changed` (a private board without its name), `mail-server-added`,
+`mail-server-removed`. No entry holds a password,
 code, token or key.
 
 `StepUpRequest`: `{ "password": string | null, "code": string | null, "passkeyChallengeId": string

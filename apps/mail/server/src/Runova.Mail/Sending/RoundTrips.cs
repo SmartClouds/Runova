@@ -54,7 +54,7 @@ internal sealed class RoundTrip(MailDbContext db, SendingAccounts accounts, Roun
 
         if (await accounts.ForAsync(domain, mustBeReady: true, cancellationToken) is not var (_, provider))
         {
-            return new CheckDto("roundTrip", domain, MailDoctor.Failed, "The domain can not send yet.", false);
+            return new CheckDto("roundTrip", domain, MailDoctor.Failed, "The domain cannot send yet.", false);
         }
 
         var (address, back) = watch.Expect(domain);

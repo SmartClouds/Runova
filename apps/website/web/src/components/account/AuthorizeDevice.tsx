@@ -6,8 +6,19 @@ import { cn } from '@/lib/utils';
 import { Notice } from './ui';
 
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|\[::1\]):(\d{1,5})\/callback$/;
-const APP_CLIENT = 'runova-mobile';
-const APP_REDIRECT = 'com.runovahq.app:/auth/callback';
+const APPS: Record<string, { redirect: string; name: string; reaches: string }> = {
+  'runova-mobile': {
+    redirect: 'com.runovahq.app:/auth/callback',
+    name: 'Runova app',
+    reaches: 'It will reach the computers on your account after you approve it on each one.',
+  },
+  'runova-mail': {
+    redirect: 'com.runovahq.mail:/auth/callback',
+    name: 'Runova Mail app',
+    reaches:
+      'It gets notifications of new mail through it, and reaches nothing else on your account.',
+  },
+};
 const PLATFORM_NAMES: Record<string, string> = {
   windows: 'Windows',
   macos: 'macOS',
@@ -27,7 +38,7 @@ export interface AuthorizeRequest {
 }
 
 function isOurRedirect(clientId: string, redirectUri: string): boolean {
-  if (clientId === APP_CLIENT) return redirectUri === APP_REDIRECT;
+  if (Object.hasOwn(APPS, clientId)) return redirectUri === APPS[clientId]?.redirect;
   return clientId === 'runova-desktop' && LOOPBACK.test(redirectUri);
 }
 
@@ -84,8 +95,8 @@ export default function AuthorizeDevice({
     );
   }
 
-  const isApp = request.clientId === APP_CLIENT;
-  const platform = isApp ? 'Runova app' : (PLATFORM_NAMES[request.platform] ?? 'a computer');
+  const app = APPS[request.clientId];
+  const platform = app ? app.name : (PLATFORM_NAMES[request.platform] ?? 'a computer');
 
   const approve = async () => {
     setState('working');
@@ -151,10 +162,10 @@ export default function AuthorizeDevice({
       {state === 'approved' ? (
         <div className="text-center">
           <h1 className="font-display font-bold text-2xl tracking-tight">
-            {isApp ? 'The Runova app' : request.deviceName || 'Your computer'} is signed in
+            {app ? `The ${app.name}` : request.deviceName || 'Your computer'} is signed in
           </h1>
           <p className="mt-2 text-muted-foreground text-sm">
-            {isApp
+            {app
               ? 'You can close this tab and go back to the app.'
               : 'You can close this tab and go back to Runova. It starts syncing right away.'}
           </p>
@@ -163,7 +174,7 @@ export default function AuthorizeDevice({
         <div className="text-center">
           <h1 className="font-display font-bold text-2xl tracking-tight">Not signed in</h1>
           <p className="mt-2 text-muted-foreground text-sm">
-            {isApp ? 'The Runova app' : 'Runova on that computer'} stays signed out. You can close
+            {app ? `The ${app.name}` : 'Runova on that computer'} stays signed out. You can close
             this tab.
           </p>
         </div>
@@ -171,15 +182,14 @@ export default function AuthorizeDevice({
         <>
           <div className="text-center">
             <h1 className="font-display font-bold text-2xl tracking-tight">
-              {isApp
-                ? 'Sign in the Runova app?'
+              {app
+                ? `Sign in the ${app.name}?`
                 : `Sign in Runova on ${request.deviceName || 'this computer'}?`}
             </h1>
-            {isApp ? (
+            {app ? (
               <p className="mt-2 text-muted-foreground text-sm leading-relaxed">
-                The Runova app asks to use the account{' '}
-                <span className="font-medium text-foreground">{email}</span>. It will reach the
-                computers on your account after you approve it on each one.
+                The {app.name} asks to use the account{' '}
+                <span className="font-medium text-foreground">{email}</span>. {app.reaches}
               </p>
             ) : (
               <p className="mt-2 text-muted-foreground text-sm leading-relaxed">
@@ -202,7 +212,7 @@ export default function AuthorizeDevice({
               <ShieldCheck />
               {state === 'working'
                 ? 'Signing in…'
-                : isApp
+                : app
                   ? 'Sign in the app'
                   : 'Sign in this computer'}
             </Button>

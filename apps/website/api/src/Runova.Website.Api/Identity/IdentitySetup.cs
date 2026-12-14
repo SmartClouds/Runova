@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Runova.Website.Api.Accounts;
 using Runova.Website.Api.ApiClients;
+using Runova.Website.Api.Mail;
 using Runova.Website.Core.ApiClients;
 using Runova.Website.Core.Identity;
 using Runova.Website.Data;
@@ -28,6 +29,9 @@ internal static class Policies
 
     /// <summary>Writing posts and media: Editors, Admins, and API clients with the <c>posts:write</c> scope.</summary>
     public const string PostsWrite = "PostsWrite";
+
+    /// <summary>A registered mail server (E159), which is no account.</summary>
+    public const string MailServer = "MailServer";
 }
 
 internal static class IdentitySetup
@@ -124,6 +128,7 @@ internal static class IdentitySetup
             .SetDefaultPolicy(staff)
             .SetFallbackPolicy(staff)
             .AddPolicy(Policies.Account, signedInUser)
+            .AddPolicy(Policies.MailServer, policy => policy.RequireClaim(MailServerAuthenticationHandler.ServerClaim))
             .AddPolicy(Policies.Staff, policy => policy.RequireRole(Roles.Admin, Roles.Editor))
             .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin))
             .AddPolicy(Policies.NewsWrite, policy => policy.RequireAssertion(context => IsStaffOrHasScope(context.User, ApiScopes.NewsWrite)))
@@ -142,6 +147,7 @@ internal static class IdentitySetup
     public static WebApplication UseWebsiteIdentity(this WebApplication app)
     {
         app.UseAuthentication();
+        app.UseMailAppRoutes();
         app.UseSignatureRefusals();
         app.UseRateLimiter();
         app.UseWebsiteAntiforgery();

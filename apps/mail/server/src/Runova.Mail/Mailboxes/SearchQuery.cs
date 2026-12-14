@@ -42,7 +42,7 @@ internal sealed record SearchQuery
     /// <summary>Until the start of this day, in UTC.</summary>
     public long? Before { get; private init; }
 
-    /// <summary>An operator asks for something that can not be, such as <c>after:someday</c>.</summary>
+    /// <summary>An operator asks for something that cannot be, such as <c>after:someday</c>.</summary>
     public bool FindsNothing { get; private init; }
 
     public static SearchQuery Parse(string text)

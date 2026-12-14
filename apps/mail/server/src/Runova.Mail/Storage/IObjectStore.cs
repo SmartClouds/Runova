@@ -24,6 +24,6 @@ internal interface IObjectStore
     /// <summary>Every object whose name starts with <paramref name="prefix"/>, in order.</summary>
     IAsyncEnumerable<StoredObject> ListAsync(string prefix, CancellationToken cancellationToken);
 
-    /// <summary>Throws <see cref="ObjectStoreUnavailableException"/> when the store can not be used.</summary>
+    /// <summary>Throws <see cref="ObjectStoreUnavailableException"/> when the store cannot be used.</summary>
     Task CheckAsync(CancellationToken cancellationToken);
 }

@@ -9,7 +9,7 @@ using Runova.Mail.Tests.Infrastructure;
 
 namespace Runova.Mail.Tests.Accounts;
 
-/// <summary>What people change about their own account, and what a client can not talk its way past.</summary>
+/// <summary>What people change about their own account, and what a client cannot talk its way past.</summary>
 public sealed class AccountTests : IDisposable
 {
     private readonly MailFactory _factory = new();

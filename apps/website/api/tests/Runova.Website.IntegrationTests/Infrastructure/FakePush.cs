@@ -15,6 +15,9 @@ internal sealed class FakePush
 
     public PushSendResult Result { get; set; } = PushSendResult.Sent;
 
+    /// <summary>Happens once, while a push is on its way.</summary>
+    public Func<Task>? During { get; set; }
+
     public IReadOnlyList<PushDelivery> Received => [.. _received];
 
     public void Register(IServiceCollection services)
@@ -45,10 +48,16 @@ internal sealed class FakePush
     {
         public string Platform => platform;
 
-        public Task<PushSendResult> SendAsync(PushDelivery delivery, CancellationToken cancellationToken)
+        public async Task<PushSendResult> SendAsync(PushDelivery delivery, CancellationToken cancellationToken)
         {
             fake._received.Enqueue(delivery);
-            return Task.FromResult(fake.Result);
+            if (fake.During is { } during)
+            {
+                fake.During = null;
+                await during();
+            }
+
+            return fake.Result;
         }
     }
 }
@@ -60,7 +69,7 @@ internal static class TestPhones
 
     public sealed record Phone(string AccessToken, long SessionId, HttpClient Client);
 
-    public static async Task<Phone> SignInAsync(WebsiteApiFactory factory, ApiClient browser, string platform = "android")
+    public static async Task<Phone> SignInAsync(WebsiteApiFactory factory, ApiClient browser, string platform = "android", string clientId = "runova-mobile", string redirect = Redirect, Guid? deviceId = null)
     {
         static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
@@ -68,22 +77,22 @@ internal static class TestPhones
         var approval = await ApiClient.ReadJsonAsync(
             await browser.SendAsync(HttpMethod.Post, "/api/v1/device-authorizations", new
             {
-                clientId = "runova-mobile",
-                redirectUri = Redirect,
+                clientId,
+                redirectUri = redirect,
                 codeChallenge = challenge,
                 codeChallengeMethod = "S256",
                 state = "state-1234567890",
                 deviceName = "Sam's phone",
                 platform,
                 appVersion = "1.0.0",
-                deviceId = Guid.NewGuid(),
+                deviceId = deviceId ?? Guid.NewGuid(),
             }),
             System.Net.HttpStatusCode.Created);
         var code = System.Web.HttpUtility.ParseQueryString(new Uri(approval.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
         var tokens = await ApiClient.ReadJsonAsync(
             await factory.CreateClient().PostAsJsonAsync(
                 "/api/v1/device-tokens",
-                new { grantType = "authorization_code", code, codeVerifier = verifier, redirectUri = Redirect, refreshToken = (string?)null },
+                new { grantType = "authorization_code", code, codeVerifier = verifier, redirectUri = redirect, refreshToken = (string?)null },
                 TestContext.Current.CancellationToken),
             System.Net.HttpStatusCode.OK);
         var accessToken = tokens.GetProperty("accessToken").GetString()!;

@@ -39,6 +39,8 @@ public static class ActivityActions
     public const string BoardVisibilityChanged = "board-visibility-changed";
     public const string BoardShared = "board-shared";
     public const string BoardUnshared = "board-unshared";
+    public const string MailServerAdded = "mail-server-added";
+    public const string MailServerRemoved = "mail-server-removed";
 }
 
 public sealed record SessionDto(

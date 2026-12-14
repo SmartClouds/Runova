@@ -231,6 +231,9 @@ internal static partial class PushContent
     /// <summary>A fixed heading: the line says everything, so a push has no other title.</summary>
     public const string Title = "Runova";
 
+    /// <summary>The name of the app a push is for, as the phone shows it.</summary>
+    public static string TitleOf(string app) => app == PushApps.Mail ? "Runova Mail" : Title;
+
     private static void Check(string field, string? value, int max, IDictionary<string, string[]> errors)
     {
         if (value is null)

@@ -106,6 +106,7 @@ fn kind_label(kind: &str) -> &'static str {
         "web" => "Browser",
         "desktop" => "Runova desktop app",
         "mobile" => "Runova app",
+        "mail" => "Runova Mail app",
         _ => "Session",
     }
 }

@@ -7,7 +7,7 @@ namespace Runova.Mail.Storage;
 
 /// <summary>
 /// The server's mail files: sealed on the way into the object store and opened on the way out. The
-/// names are random, so the store can not tell whose a file is or what it holds.
+/// names are random, so the store cannot tell whose a file is or what it holds.
 /// </summary>
 internal sealed class MailFiles(IObjectStore store, IDbContextFactory<MailDbContext> contexts, IDataProtectionProvider protection) : IDisposable
 {

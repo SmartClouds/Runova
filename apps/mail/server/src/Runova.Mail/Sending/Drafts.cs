@@ -56,7 +56,7 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
             return Identities.NotYours();
         }
 
-        // Looked at first without the lock, so a save that can not work does not store a file.
+        // Looked at first without the lock, so a save that cannot work does not store a file.
         var before = await FindAsync(mailboxId, id, cancellationToken);
         if (await RefusalAsync(id, before, request.Version, cancellationToken) is { } refused)
         {

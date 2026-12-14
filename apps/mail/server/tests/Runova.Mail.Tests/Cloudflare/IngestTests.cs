@@ -130,7 +130,7 @@ public sealed class IngestTests : IAsyncLifetime
 
     /// <summary>
     /// Cloudflare sends a message in chunks, with no length in front. The web server counts the headers
-    /// of the chunks as part of the body, so its limit can not be the size of the message.
+    /// of the chunks as part of the body, so its limit cannot be the size of the message.
     /// </summary>
     [Theory]
     [InlineData(1, 0, HttpStatusCode.NoContent)]
@@ -153,7 +153,7 @@ public sealed class IngestTests : IAsyncLifetime
         Assert.Equal(expected is HttpStatusCode.NoContent ? "taken" : null, Says(response));
     }
 
-    /// <summary>Somebody without the secret can not make the server read more than it reads for anybody.</summary>
+    /// <summary>Somebody without the secret cannot make the server read more than it reads for anybody.</summary>
     [Fact]
     public async Task Without_a_good_signature_nothing_of_the_body_is_read()
     {

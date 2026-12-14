@@ -212,7 +212,7 @@ public sealed class BackupTests
         Assert.Equal(state.LastRunAt, state.LastCompleteAt);
     }
 
-    /// <summary>It can not be helped any more, but an owner has to know, and the rest is still worth keeping.</summary>
+    /// <summary>It cannot be helped any more, but an owner has to know, and the rest is still worth keeping.</summary>
     [Fact]
     public async Task A_mail_file_that_is_lost_is_said_and_holds_nothing_up()
     {

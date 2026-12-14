@@ -213,7 +213,7 @@ public sealed class ReadingTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// AC3. Every route that takes an id is asked for somebody else's, so a new one can not forget to
+    /// AC3. Every route that takes an id is asked for somebody else's, so a new one cannot forget to
     /// check whose it is: it is either in this list or the test fails.
     /// </summary>
     [Fact]

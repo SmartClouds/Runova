@@ -62,6 +62,9 @@ public sealed class AuthorizationTests(PostgresFixture postgres) : IDisposable
                 ("POST", "/api/v1/device-tokens", false),
                 ("POST", "/api/v1/email-verifications", true),
 
+                // A mail server trades its one-time install key for its own secret; it has no cookie (E159).
+                ("POST", "/api/v1/mail-server-registrations", false),
+
                 // A monitoring node trades its one-time token and a CSR for a certificate; it has no cookie (E54).
                 ("POST", "/api/v1/monitoring-node-enrollments", false),
 
@@ -157,6 +160,7 @@ public sealed class AuthorizationTests(PostgresFixture postgres) : IDisposable
         {
             Microsoft.AspNetCore.Routing.Patterns.RoutePatternLiteralPart literal => literal.Content,
             Microsoft.AspNetCore.Routing.Patterns.RoutePatternSeparatorPart separator => separator.Content,
+            Microsoft.AspNetCore.Routing.Patterns.RoutePatternParameterPart parameter when parameter.ParameterPolicies.Any(p => p.Content == "guid") => Guid.Empty.ToString(),
             _ => "1",
         }))));
 }

@@ -100,7 +100,7 @@ internal sealed class MailDomains(
 
         if (await client.ZoneAsync(name, cancellationToken) is not { } zone)
         {
-            return Problems.Invalid("name", $"{name} is not in your Cloudflare account, or the token can not see it. Add it at Cloudflare first.");
+            return Problems.Invalid("name", $"{name} is not in your Cloudflare account, or the token cannot see it. Add it at Cloudflare first.");
         }
 
         var found = await LookAsync(client, zone, setup, cancellationToken);
@@ -156,7 +156,7 @@ internal sealed class MailDomains(
     }
 
     /// <summary>Takes a provider out, after putting back what was changed for it in every domain.</summary>
-    /// <param name="onlyHere">Leaves the domains' records as they are, for when Cloudflare can not be reached.</param>
+    /// <param name="onlyHere">Leaves the domains' records as they are, for when Cloudflare cannot be reached.</param>
     public async Task<string?> RemoveProviderAsync(Guid id, bool onlyHere, CancellationToken cancellationToken)
     {
         using var place = await gate.EnterAsync(cancellationToken);
@@ -194,7 +194,7 @@ internal sealed class MailDomains(
             && (await LookAsync(client, zone, await db.CloudflareSetupAsync(cancellationToken), cancellationToken)).Conflicts().Count == 0;
     }
 
-    /// <param name="onlyHere">Leaves Cloudflare as it is, for when it can not be reached or the token is gone.</param>
+    /// <param name="onlyHere">Leaves Cloudflare as it is, for when it cannot be reached or the token is gone.</param>
     /// <returns>The domain's name, or null when there was none.</returns>
     public async Task<string?> RemoveAsync(Guid id, bool onlyHere, CancellationToken cancellationToken)
     {

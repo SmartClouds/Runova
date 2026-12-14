@@ -74,7 +74,7 @@ internal sealed class CommonPasswordValidator : IPasswordValidator<MailUser>
             errors.Add(new IdentityError
             {
                 Code = "PasswordContainsUserName",
-                Description = "The password can not contain the name in your email address.",
+                Description = "The password cannot contain the name in your email address.",
             });
         }
 

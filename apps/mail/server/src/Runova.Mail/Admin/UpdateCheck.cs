@@ -13,7 +13,7 @@ namespace Runova.Mail.Admin;
 internal sealed record UpdateDto(string Current, string? Latest, string? Notes, bool IsNewer, long? CheckedAt, string? Problem, string? InstalledBy);
 
 /// <summary>
-/// Looks for a newer version once a day. The server can not replace itself, as it has no right over
+/// Looks for a newer version once a day. The server cannot replace itself, as it has no right over
 /// Docker, so this is only a notice. The request says nothing about the server.
 /// </summary>
 internal sealed partial class UpdateCheck(IHttpClientFactory clients, IConfiguration configuration, TimeProvider time, ILogger<UpdateCheck> logger) : BackgroundService

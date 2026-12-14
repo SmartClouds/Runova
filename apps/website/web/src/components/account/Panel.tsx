@@ -10,9 +10,11 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Mail,
   MonitorSmartphone,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   SquareKanban,
   UserRound,
   Users,
@@ -134,6 +136,10 @@ export function describeActivity(entry: Activity): string {
       return `Made a public link to ${boardIn(d)}`;
     case 'board-unshared':
       return `Turned off the public link to ${boardIn(d)}`;
+    case 'mail-server-added':
+      return `Added the mail server ${String(d.name ?? '')}`;
+    case 'mail-server-removed':
+      return `Removed the mail server ${String(d.name ?? '')}`;
     default:
       return entry.action;
   }
@@ -161,12 +167,15 @@ function ActivityKindIcon({ action }: { action: string }) {
   if (action.startsWith('key') || action.startsWith('sync')) return <Lock />;
   if (action.startsWith('team') || action.startsWith('member')) return <Users />;
   if (action.startsWith('board')) return <SquareKanban />;
+  if (action.startsWith('mail')) return <Mail />;
   if (action === 'account-updated' || action === 'email-verified') return <UserRound />;
   return <ActivityIcon />;
 }
 
 function SessionIcon({ session }: { session: Pick<Session, 'kind'> }) {
-  return session.kind === 'web' ? <Globe /> : <Laptop />;
+  if (session.kind === 'web') return <Globe />;
+  if (session.kind === 'mail') return <Mail />;
+  return session.kind === 'mobile' ? <Smartphone /> : <Laptop />;
 }
 
 export function Overview() {
@@ -176,7 +185,9 @@ export function Overview() {
   const scopes = useLoad<{ items: SyncScope[] }>('/sync-scopes');
   const teams = useLoad<{ items: Team[] }>('/teams');
   const me = account.value;
-  const computers = sessions.value?.items.filter((s) => s.kind !== 'web') ?? [];
+  // The mail app is on a phone and syncs nothing, so it is no computer of theirs.
+  const computers =
+    sessions.value?.items.filter((s) => s.kind !== 'web' && s.kind !== 'mail') ?? [];
   const browsers = sessions.value?.items.filter((s) => s.kind === 'web') ?? [];
   const protections = me
     ? [me.twoFactorEnabled, me.hasPassword || me.logins.length > 0, me.emailConfirmed]

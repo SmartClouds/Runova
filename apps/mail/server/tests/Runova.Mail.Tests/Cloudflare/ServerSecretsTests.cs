@@ -40,7 +40,7 @@ public sealed class ServerSecretsTests : IAsyncDisposable
         Assert.DoesNotContain("cf-very-secret", stored.Value, StringComparison.Ordinal);
     }
 
-    /// <summary>Somebody who can write to the database can not pass one secret off as another.</summary>
+    /// <summary>Somebody who can write to the database cannot pass one secret off as another.</summary>
     [Fact]
     public async Task A_secret_works_only_under_its_own_name()
     {

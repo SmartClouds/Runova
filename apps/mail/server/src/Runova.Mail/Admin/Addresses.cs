@@ -50,7 +50,7 @@ internal sealed class Addresses(MailDbContext db, AddressBook book, Notices noti
 
         if (address.LocalPart.Contains('+', StringComparison.Ordinal))
         {
-            return Problems.Invalid("address", "An address can not have a plus sign. Mail to info+news@example.com goes to info@example.com by itself.");
+            return Problems.Invalid("address", "An address cannot have a plus sign. Mail to info+news@example.com goes to info@example.com by itself.");
         }
 
         if (!caller.Runs(address.Domain))
@@ -125,7 +125,7 @@ internal sealed class Addresses(MailDbContext db, AddressBook book, Notices noti
             await notices.TellAsync(
                 person.Id,
                 $"Others now get mail for {before.Address} too",
-                $"{caller.Email} also gave {before.Address} to {string.Join(", ", more)}. New mail for it goes to them as well as to you. They can not see what came before.",
+                $"{caller.Email} also gave {before.Address} to {string.Join(", ", more)}. New mail for it goes to them as well as to you. They cannot see what came before.",
                 cancellationToken);
         }
 

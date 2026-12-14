@@ -47,6 +47,9 @@ internal sealed class ApnsOptions
 
     public string BundleId { get; set; } = "com.runovahq.app";
 
+    /// <summary>The topic of the Runova Mail app (E159).</summary>
+    public string MailBundleId { get; set; } = "com.runovahq.mail";
+
     /// <summary>The sandbox endpoint, for development builds of the app.</summary>
     public bool Sandbox { get; set; }
 
@@ -155,7 +158,7 @@ internal sealed partial class FcmPushSender(
         var message = new JsonObject { ["token"] = delivery.Token };
         if (delivery.Sealed is null && delivery.AccountTag is null)
         {
-            message["notification"] = new JsonObject { ["title"] = PushContent.Title, ["body"] = delivery.Line };
+            message["notification"] = new JsonObject { ["title"] = PushContent.TitleOf(delivery.App), ["body"] = delivery.Line };
         }
         else
         {
@@ -298,7 +301,7 @@ internal sealed partial class ApnsPushSender(
             Content = new StringContent(Body(delivery).ToJsonString(), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("bearer", jwt);
-        request.Headers.TryAddWithoutValidation("apns-topic", apns.BundleId);
+        request.Headers.TryAddWithoutValidation("apns-topic", delivery.App == PushApps.Mail ? apns.MailBundleId : apns.BundleId);
         request.Headers.TryAddWithoutValidation("apns-push-type", "alert");
         request.Headers.TryAddWithoutValidation("apns-priority", "10");
         try
@@ -336,7 +339,7 @@ internal sealed partial class ApnsPushSender(
         {
             ["aps"] = new JsonObject
             {
-                ["alert"] = new JsonObject { ["title"] = PushContent.Title, ["body"] = delivery.Line },
+                ["alert"] = new JsonObject { ["title"] = PushContent.TitleOf(delivery.App), ["body"] = delivery.Line },
                 ["sound"] = "default",
                 ["thread-id"] = delivery.Category,
             },

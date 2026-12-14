@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 using Runova.Website.Api.Email;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Problems;
 using Runova.Website.Core.Accounts;
 using Runova.Website.Core.Email;
@@ -80,6 +81,12 @@ internal static partial class DeviceTokenEndpoints
     /// <summary>The phone app's private-use redirect (RFC 8252 section 7.1); PKCE protects the code.</summary>
     public const string PhoneRedirect = "com.runovahq.app:/auth/callback";
 
+    /// <summary>The Runova Mail app (E159). It signs in through the browser only.</summary>
+    public const string MailClientId = "runova-mail";
+
+    public const string MailRedirect = "com.runovahq.mail:/auth/callback";
+    public const string MailDeviceName = "Runova Mail app";
+
     /// <summary>A phone's name in the session list, and the only one the website shows for it.</summary>
     public const string PhoneDeviceName = "Runova app";
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
@@ -132,15 +139,17 @@ internal static partial class DeviceTokenEndpoints
         }
 
         var errors = new Dictionary<string, string[]>();
-        var isPhone = request.ClientId == PhoneClientId;
+        var isMail = request.ClientId == MailClientId;
+        var isPhone = isMail || request.ClientId == PhoneClientId;
+        var phoneRedirect = isMail ? MailRedirect : PhoneRedirect;
         if (!isPhone && request.ClientId != ClientId)
         {
             errors["clientId"] = ["Only the Runova apps can be signed in here."];
         }
 
-        if (isPhone ? request.RedirectUri != PhoneRedirect : !IsLoopbackRedirect(request.RedirectUri))
+        if (isPhone ? request.RedirectUri != phoneRedirect : !IsLoopbackRedirect(request.RedirectUri))
         {
-            errors["redirectUri"] = [isPhone ? $"The app listens on {PhoneRedirect}." : "The app listens on http://127.0.0.1:<port>/callback."];
+            errors["redirectUri"] = [isPhone ? $"The app listens on {phoneRedirect}." : "The app listens on http://127.0.0.1:<port>/callback."];
         }
 
         if (request.CodeChallengeMethod != "S256" || request.CodeChallenge is null || !Base64UrlToken().IsMatch(request.CodeChallenge))
@@ -183,7 +192,7 @@ internal static partial class DeviceTokenEndpoints
             CodeHash = Hash(code),
             CodeChallenge = request.CodeChallenge!,
             RedirectUri = request.RedirectUri!,
-            DeviceName = isPhone ? PhoneDeviceName : deviceName,
+            DeviceName = isMail ? MailDeviceName : isPhone ? PhoneDeviceName : deviceName,
             Platform = platforms[request.Platform!],
             AppVersion = request.AppVersion,
             DeviceId = request.DeviceId,
@@ -250,7 +259,12 @@ internal static partial class DeviceTokenEndpoints
                         return Refused();
                     }
 
-                    var kind = approval.RedirectUri == PhoneRedirect ? AccountSessionKinds.Mobile : AccountSessionKinds.Desktop;
+                    var kind = approval.RedirectUri switch
+                    {
+                        PhoneRedirect => AccountSessionKinds.Mobile,
+                        MailRedirect => AccountSessionKinds.Mail,
+                        _ => AccountSessionKinds.Desktop,
+                    };
                     return TypedResults.Ok(await StartSessionAsync(start, user, kind, approval.DeviceName, approval.Platform, approval.AppVersion, approval.DeviceId));
                 }
 
@@ -435,7 +449,7 @@ internal static partial class DeviceTokenEndpoints
         if (deviceId is { } device)
         {
             var previous = await db.AccountSessions
-                .Where(s => s.UserId == user.Id && s.DeviceId == device && s.RevokedAt == null)
+                .Where(s => s.UserId == user.Id && s.DeviceId == device && s.Kind == kind && s.RevokedAt == null)
                 .Select(s => s.Id)
                 .ToListAsync();
             foreach (var id in previous)
@@ -569,6 +583,12 @@ internal sealed class DeviceTokenAuthenticationHandler(
         }
 
         Context.Items[ActivityLog.DeviceItem] = session.DeviceName;
-        return AuthenticateResult.Success(new AuthenticationTicket(DeviceTokens.Principal(read.UserId, read.SessionId), SchemeName));
+        var principal = DeviceTokens.Principal(read.UserId, read.SessionId);
+        if (session.Kind == AccountSessionKinds.Mail)
+        {
+            ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(MailAppRoutes.Claim, "1"));
+        }
+
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName));
     }
 }

@@ -1,0 +1,13 @@
+---
+import { MailServers } from '../../components/account/MailServers';
+import IslandLoading from '../../components/IslandLoading.astro';
+import AccountLayout from '../../layouts/AccountLayout.astro';
+
+export const prerender = false;
+---
+
+<AccountLayout title="Mail servers">
+  <MailServers client:only="react">
+    <IslandLoading slot="fallback" />
+  </MailServers>
+</AccountLayout>

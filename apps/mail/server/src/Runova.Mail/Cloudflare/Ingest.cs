@@ -51,7 +51,7 @@ internal static partial class Ingest
 
     public static void MapIngest(this IEndpointRouteBuilder app)
     {
-        // It remembers when the server started, so it can not wait for the first message to be made.
+        // It remembers when the server started, so it cannot wait for the first message to be made.
         app.ServiceProvider.GetRequiredService<IngestGate>();
         app.MapPost(Path, TakeAsync).AllowAnonymous().ExcludeFromDescription();
         app.MapGet(CheckPath, ProveAsync).AllowAnonymous().ExcludeFromDescription();
@@ -60,7 +60,7 @@ internal static partial class Ingest
     private static async Task<IResult> TakeAsync(
         HttpContext http, IngestSecret secret, IngestGate gate, RoundTripWatch trips, Deliverer deliverer, MailLog log, CancellationToken cancellationToken)
     {
-        // Nothing of the body is read for anybody who can not sign.
+        // Nothing of the body is read for anybody who cannot sign.
         if (IngestSignature.Read(http.Request.Headers, await secret.ReadOrMakeAsync(cancellationToken)) is not { } envelope
             || !gate.IsNew(envelope))
         {

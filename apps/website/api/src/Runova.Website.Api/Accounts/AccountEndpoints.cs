@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Runova.Website.Api.Email;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Problems;
 using Runova.Website.Api.Users;
 using Runova.Website.Core.Accounts;
@@ -34,7 +35,7 @@ internal static class AccountEndpoints
         api.MapPost("/password-resets", RequestResetAsync).AllowAnonymous().WithMetadata(RequiresAntiforgery.Instance).RequireRateLimiting(AuthRateLimits.Policy).RequireCaptcha(CaptchaActions.PasswordReset);
 
         var me = api.MapGroup("/accounts/me").RequireAuthorization(Policies.Account);
-        me.MapGet("", GetAsync);
+        me.MapGet("", GetAsync).OpenToMailApp();
         me.MapPatch("", UpdateAsync).Accepts<AccountPatch>("application/merge-patch+json");
         return api;
     }

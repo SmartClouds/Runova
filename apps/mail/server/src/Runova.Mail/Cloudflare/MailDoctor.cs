@@ -121,7 +121,7 @@ internal sealed class MailDoctor(
         }
         catch (ObjectStoreUnavailableException error)
         {
-            return new CheckDto("files", null, Failed, $"Mail files can not be stored, so new mail waits at its senders. {error.Message}", false);
+            return new CheckDto("files", null, Failed, $"Mail files cannot be stored, so new mail waits at its senders. {error.Message}", false);
         }
     }
 
@@ -192,7 +192,7 @@ internal sealed class MailDoctor(
         }
         catch (Exception error) when (error is HttpRequestException || (error is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return new CheckDto("publicAddress", null, Failed, $"{url} can not be reached. A new name can take a few minutes to work.", false);
+            return new CheckDto("publicAddress", null, Failed, $"{url} cannot be reached. A new name can take a few minutes to work.", false);
         }
     }
 
@@ -249,8 +249,8 @@ internal sealed class MailDoctor(
         return domain.Sending switch
         {
             DomainSendingStates.Ready => new CheckDto("sending", domain.Name, Ok, "It can send mail.", false),
-            DomainSendingStates.Broken => new CheckDto("sending", domain.Name, Failed, domain.SendingProblem ?? "It can not send mail.", true),
-            DomainSendingStates.NotSetUp => new CheckDto("sending", domain.Name, Warning, "It can not send mail to other servers, because no sending service is set up for it.", false),
+            DomainSendingStates.Broken => new CheckDto("sending", domain.Name, Failed, domain.SendingProblem ?? "It cannot send mail.", true),
+            DomainSendingStates.NotSetUp => new CheckDto("sending", domain.Name, Warning, "It cannot send mail to other servers, because no sending service is set up for it.", false),
             _ => new CheckDto("sending", domain.Name, Warning, domain.SendingProblem ?? "It is being set up.", false),
         };
     }

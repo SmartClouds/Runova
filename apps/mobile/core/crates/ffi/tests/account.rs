@@ -21,6 +21,7 @@ fn answer_all(world: &World) {
         json!({"items": [
             {"id": 4, "kind": "mobile", "deviceName": "Pixel", "platform": "android", "ip": "1.1.1.1", "current": true},
             {"id": 9, "kind": "desktop", "deviceName": "Sam's desk", "platform": "windows", "ip": null, "current": false},
+            {"id": 11, "kind": "mail", "deviceName": "Runova Mail app", "platform": "ios", "ip": null, "current": false},
         ]}),
     );
     world.backend.answer(
@@ -109,6 +110,7 @@ async fn sessions_mark_this_phone_and_say_what_they_are() {
     assert!(sessions[0].current);
     assert_eq!(sessions[0].title, "Pixel");
     assert_eq!(sessions[1].detail, "Runova desktop app, windows");
+    assert_eq!(sessions[2].detail, "Runova Mail app, ios");
     assert!(!sessions[1].current);
 }
 

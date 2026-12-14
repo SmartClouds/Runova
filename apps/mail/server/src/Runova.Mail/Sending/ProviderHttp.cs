@@ -54,7 +54,7 @@ internal sealed class ProviderHttp(HttpClient http, string name, Uri api, string
 
     private static readonly JsonSerializerOptions _json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    /// <summary>Printable and without spaces, so it can not break out of its header.</summary>
+    /// <summary>Printable and without spaces, so it cannot break out of its header.</summary>
     public static bool LooksLikeKey(string? key) => key is { Length: >= 16 and <= 512 } && key.All(c => c is > ' ' and <= '~');
 
     /// <summary>The answer, whatever it is, unless the provider could not or would not look at the request.</summary>
@@ -85,7 +85,7 @@ internal sealed class ProviderHttp(HttpClient http, string name, Uri api, string
         catch (HttpRequestException error) when (error.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError or HttpRequestError.SecureConnectionError)
         {
             // It never got the request.
-            throw new ProviderException(ProviderFault.Passing, $"{name} can not be reached from this server right now.");
+            throw new ProviderException(ProviderFault.Passing, $"{name} cannot be reached from this server right now.");
         }
         catch (Exception error) when (error is HttpRequestException or IOException
             || (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))

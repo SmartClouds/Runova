@@ -41,7 +41,7 @@ export interface Account {
 
 export interface Session {
   id: number;
-  kind: 'web' | 'desktop';
+  kind: 'web' | 'desktop' | 'mobile' | 'mail';
   deviceName: string;
   platform: string;
   appVersion: string | null;
@@ -49,6 +49,20 @@ export interface Session {
   createdAt: string;
   lastSeenAt: string;
   current: boolean;
+}
+
+/** A Runova Mail server of the account, which may wake the phones that listen to it (E159). */
+export interface MailServer {
+  id: number;
+  serverId: string;
+  name: string;
+  /** Whether the server has traded its key. */
+  registered: boolean;
+  /** Of a key that was not used yet. */
+  keyExpiresAt: string | null;
+  phones: number;
+  createdAt: string;
+  lastEventAt: string | null;
 }
 
 export interface Activity {

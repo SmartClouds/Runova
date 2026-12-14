@@ -20,6 +20,7 @@ using Runova.Mail.Delivery;
 using Runova.Mail.Hosting;
 using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
+using Runova.Mail.Push;
 using Runova.Mail.Security;
 using Runova.Mail.Sending;
 using Runova.Mail.Setup;
@@ -108,6 +109,7 @@ internal static class MailApplication
         api.MapBackups();
         api.MapSetupRestore();
         api.MapUpdates();
+        api.MapPush();
         app.MapIngest();
         app.MapHooks();
         app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
@@ -147,6 +149,7 @@ internal static class MailApplication
         services.AddScoped<SignIn>();
         services.AddSingleton<Redactor>();
         services.AddSingleton<AuditLog>();
+        PushConnection.Add(services);
         return services;
     }
 
@@ -166,6 +169,8 @@ internal static class MailApplication
         services.AddSending();
         services.AddAdmin();
         services.AddBackupRuns();
+        services.AddSingleton<PushRunner>();
+        services.AddHostedService(provider => provider.GetRequiredService<PushRunner>());
         UpdateCheck.Add(services);
         services.AddScoped<MailReading>();
         services.AddScoped<MailChanges>();

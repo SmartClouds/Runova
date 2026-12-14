@@ -142,6 +142,7 @@ internal sealed class AccountSessions(
         cache.Remove(CacheKey(sessionId));
         remoteConnections.Close(sessionId);
         await db.PushDevices.Where(d => d.SessionId == sessionId).ExecuteDeleteAsync();
+        await db.MailSubscriptions.Where(s => s.SessionId == sessionId).ExecuteDeleteAsync();
         return ended == 1;
     }
 
@@ -160,6 +161,7 @@ internal sealed class AccountSessions(
 
         await db.AccountSessions.Where(s => ids.Contains(s.Id)).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now));
         await db.PushDevices.Where(d => ids.Contains(d.SessionId)).ExecuteDeleteAsync();
+        await db.MailSubscriptions.Where(s => ids.Contains(s.SessionId)).ExecuteDeleteAsync();
         foreach (var id in ids)
         {
             cache.Remove(CacheKey(id));

@@ -56,7 +56,7 @@ public sealed class UpdatingTests
         Assert.Empty(next.Services.GetRequiredService<Snapshots>().List());
     }
 
-    /// <summary>An old version would read the new tables wrong, or write what the new one can not read.</summary>
+    /// <summary>An old version would read the new tables wrong, or write what the new one cannot read.</summary>
     [Fact]
     public async Task An_old_version_does_not_start_on_newer_data()
     {

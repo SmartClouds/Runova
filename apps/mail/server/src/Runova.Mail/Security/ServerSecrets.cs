@@ -7,7 +7,7 @@ namespace Runova.Mail.Security;
 
 /// <summary>
 /// The secrets the server itself needs, such as its Cloudflare token. They are sealed in the database
-/// under their own names, so one can not be passed off as another, and no route gives them back.
+/// under their own names, so one cannot be passed off as another, and no route gives them back.
 /// </summary>
 internal sealed class ServerSecrets(IDbContextFactory<MailDbContext> contexts, IDataProtectionProvider protection)
 {

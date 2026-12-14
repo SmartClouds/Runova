@@ -13,7 +13,7 @@ const pin = {
   day: '2027-01-02',
 };
 
-test('in the repository there is no image yet, so nobody is offered one that can not be fetched', () => {
+test('in the repository there is no image yet, so nobody is offered one that cannot be fetched', () => {
   assert.match(source, /export const MAIL_IMAGE: PinnedImage \| null = null;\n$/);
 });
 

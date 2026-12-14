@@ -15,7 +15,7 @@ internal sealed record WithPassword(PersonDto Person, string Password);
 
 /// <summary>
 /// The people on the server. Who may change whom is decided here, under the write lock, so two admins
-/// at the same moment can not leave the server without an owner.
+/// at the same moment cannot leave the server without an owner.
 /// </summary>
 internal sealed class People(
     MailDbContext db, UserManager<MailUser> users, AddressBook addresses, Sessions sessions, MailSweep sweep, MailLog log, Notices notices, TimeProvider time)
@@ -118,7 +118,7 @@ internal sealed class People(
         var loses = request.Disabled || role != user.Role;
         if (caller.Id == id && loses)
         {
-            return (Outcome<PersonDto>)Problems.Of(Problems.Conflict, "You can not take your own rights away. Another owner can.");
+            return (Outcome<PersonDto>)Problems.Of(Problems.Conflict, "You cannot take your own rights away. Another owner can.");
         }
 
         if (loses && await IsLastOwnerAsync(user, cancellationToken))
@@ -260,7 +260,7 @@ internal sealed class People(
                 return null;
             }
 
-            if ((refused ?? NotYourself(caller, id, "You can not remove yourself. Another owner can.")) is { } wrong)
+            if ((refused ?? NotYourself(caller, id, "You cannot remove yourself. Another owner can.")) is { } wrong)
             {
                 return (Outcome<MailUser>)wrong;
             }
@@ -297,7 +297,7 @@ internal sealed class People(
 
     private static ProblemHttpResult? Check(Caller caller, string role, long? quotaBytes) =>
         !MailRoles.All.Contains(role) ? Problems.Invalid("role", "Choose owner, admin, domainAdmin or user.")
-        : !caller.IsAbove(role) ? Problems.Of(Problems.Forbidden, "You can not give somebody this role.")
+        : !caller.IsAbove(role) ? Problems.Of(Problems.Forbidden, "You cannot give somebody this role.")
         : quotaBytes is < 0 or > MaxQuotaBytes ? Problems.Invalid("quotaBytes", "Choose how much room there is for mail.")
         : null;
 
@@ -322,7 +322,7 @@ internal sealed class People(
         }
 
         return (await db.Users.SingleAsync(u => u.Id == id, cancellationToken),
-            seen.CanChange ? null : Problems.Of(Problems.Forbidden, "You can not change this account."));
+            seen.CanChange ? null : Problems.Of(Problems.Forbidden, "You cannot change this account."));
     }
 
     private async Task<IReadOnlyList<PersonDto>> DescribeAsync(Caller caller, IReadOnlyList<MailUser> page, CancellationToken cancellationToken)
@@ -372,7 +372,7 @@ internal sealed class People(
 
         if (email.LocalPart.Contains('+', StringComparison.Ordinal))
         {
-            return Problems.Invalid("email", "An address can not have a plus sign. Mail to sam+news@example.com goes to sam@example.com by itself.");
+            return Problems.Invalid("email", "An address cannot have a plus sign. Mail to sam+news@example.com goes to sam@example.com by itself.");
         }
 
         var known = await db.Addresses.AsNoTracking().Include(a => a.Targets)

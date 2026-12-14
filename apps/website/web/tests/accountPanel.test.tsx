@@ -448,6 +448,36 @@ describe('AuthorizeDevice', () => {
     expect(readAuthorizeRequest(AUTHORIZE.replace('runova-desktop', 'runova-mobile'))).toBeNull();
   });
 
+  it('lets the mail app in with its own redirect, and says how little it reaches', async () => {
+    const link = PHONE_AUTHORIZE.replace('runova-mobile', 'runova-mail');
+    expect(readAuthorizeRequest(link)).toBeNull();
+    const mail = link.replace('com.runovahq.app', 'com.runovahq.mail');
+    expect(readAuthorizeRequest(mail)?.clientId).toBe('runova-mail');
+    expect(
+      readAuthorizeRequest(PHONE_AUTHORIZE.replace('runova-mobile', 'constructor')),
+    ).toBeNull();
+    window.history.replaceState(null, '', `/account/authorize${mail}`);
+    const redirectUrl = 'com.runovahq.mail:/auth/callback?code=c&state=state-12345';
+    const api = fakeFetch({
+      'POST /api/v1/device-authorizations': json({ redirectUrl, expiresAt: '' }, { status: 201 }),
+    });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    render(<AuthorizeDevice email="sam@example.com" navigate={navigate} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Sign in the Runova Mail app?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reaches nothing else on your account/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Sign in the app/ }));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(redirectUrl));
+    expect(api.calls('POST /api/v1/device-authorizations')[0]?.json()).toMatchObject({
+      clientId: 'runova-mail',
+      redirectUri: 'com.runovahq.mail:/auth/callback',
+    });
+  });
+
   it('asks about the Runova app in generic words and sends the browser back to it', async () => {
     window.history.replaceState(null, '', `/account/authorize${PHONE_AUTHORIZE}`);
     const redirectUrl = 'com.runovahq.app:/auth/callback?code=c&state=state-12345';

@@ -109,7 +109,7 @@ test('no nonce is used twice', async () => {
   assert.equal(nonces.size, 20);
 });
 
-test('an address in another script, or with a line break, can not break the request or the signature', async () => {
+test('an address in another script, or with a line break, cannot break the request or the signature', async () => {
   const from = 'سارا\r\nX-Mail-To: evil@example.com';
   const { calls } = await run(incoming({ from }), taken());
 
@@ -140,7 +140,7 @@ for (const [status, reason] of [
 // AC1. Each of these is something between the Worker and the mail server, or the server in trouble.
 // The sender has to keep the message and try again.
 for (const [name, answer] of [
-  ['the server can not be reached', new TypeError('connection refused')],
+  ['the server cannot be reached', new TypeError('connection refused')],
   ['the tunnel is down', new Response('error code: 1033', { status: 530 })],
   ['another site answers 404 on the address', new Response('Not found', { status: 404 })],
   ['Cloudflare says 413 itself', new Response('', { status: 413 })],

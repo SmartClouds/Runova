@@ -10,7 +10,7 @@ internal sealed record WordCounts(int Spam, int Ham, IReadOnlyDictionary<long, (
 
 /// <summary>
 /// The words of a message as numbers. The database keeps counts per number, so what somebody's mail
-/// is about can not be read out of it at a glance.
+/// is about cannot be read out of it at a glance.
 /// </summary>
 internal static class SpamWords
 {

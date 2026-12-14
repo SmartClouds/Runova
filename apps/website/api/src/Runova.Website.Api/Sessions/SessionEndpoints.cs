@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Runova.Website.Api.Accounts;
 using Runova.Website.Api.Identity;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Problems;
 using Runova.Website.Core.Accounts;
 using Runova.Website.Core.Problems;
@@ -27,7 +28,7 @@ internal static class SessionEndpoints
     {
         api.MapGet("/csrf-tokens/current", GetCsrfToken).AllowAnonymous();
         api.MapPost("/sessions", SignInAsync).AllowAnonymous().WithMetadata(RequiresAntiforgery.Instance).RequireRateLimiting(AuthRateLimits.Policy).RequireCaptcha(CaptchaActions.SignIn);
-        api.MapDelete("/sessions/current", SignOutAsync).RequireAuthorization(Policies.Account);
+        api.MapDelete("/sessions/current", SignOutAsync).RequireAuthorization(Policies.Account).OpenToMailApp();
         return api;
     }
 

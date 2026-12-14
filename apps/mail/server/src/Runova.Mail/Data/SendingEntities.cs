@@ -45,7 +45,7 @@ internal sealed class MailDraft
 
     public Guid MailboxId { get; set; }
 
-    /// <summary>Goes up with every save, so two devices can not write over each other unseen.</summary>
+    /// <summary>Goes up with every save, so two devices cannot write over each other unseen.</summary>
     public int Version { get; set; }
 
     /// <summary>The message it answers or passes on, if that is still there.</summary>

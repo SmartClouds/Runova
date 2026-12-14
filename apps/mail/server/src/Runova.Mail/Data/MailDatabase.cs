@@ -7,7 +7,7 @@ namespace Runova.Mail.Data;
 /// <summary>
 /// Where the database lives and how it is opened. Write-ahead logging lets readers carry on while
 /// one writer works, and a write transaction takes SQLite's write lock as it begins, so a read and
-/// the write that depends on it can not be split.
+/// the write that depends on it cannot be split.
 /// </summary>
 internal static class MailDatabase
 {

@@ -34,7 +34,7 @@ internal static class Problems
     /// <summary>The answer lists what is there in <c>conflicts</c>. The same request with their kinds in <c>replace</c> goes on.</summary>
     public static readonly ProblemType InUse = new("in-use", 409, "Something is there already.");
 
-    /// <summary>The message is out, or about to be, so it can not be changed.</summary>
+    /// <summary>The message is out, or about to be, so it cannot be changed.</summary>
     public static readonly ProblemType AlreadySent = new("already-sent", 409, "The message is on its way already.");
 
     /// <summary>Nothing sends for the domain yet. An admin has to set that up.</summary>
@@ -45,8 +45,11 @@ internal static class Problems
     /// <summary>Not a 502: Cloudflare's own edge would put its error page in place of the answer.</summary>
     public static readonly ProblemType CloudflareFailed = new("cloudflare-failed", 424, "Cloudflare did not do it.");
 
-    /// <summary>The sending service did not do it, or can not be reached.</summary>
+    /// <summary>The sending service did not do it, or cannot be reached.</summary>
     public static readonly ProblemType ProviderFailed = new("provider-failed", 424, "The sending service did not do it.");
+
+    /// <summary>runovahq.com did not do it, or cannot be reached.</summary>
+    public static readonly ProblemType RunovaFailed = new("runova-failed", 424, "Runova did not do it.");
     public static readonly ProblemType ResyncRequired = new("resync-required", 410, "Start over and read everything again.");
     public static readonly ProblemType PayloadTooLarge = new("payload-too-large", 413, "The request body is too large.");
     public static readonly ProblemType SignInBlocked = new("sign-in-blocked", 423, "Too many wrong tries.");
@@ -113,7 +116,7 @@ internal sealed class UnavailableHandler : Microsoft.AspNetCore.Diagnostics.IExc
             return false;
         }
 
-        await Problems.WriteAsync(httpContext, Problems.Unavailable, "The mail files can not be reached right now. Try again in a moment.");
+        await Problems.WriteAsync(httpContext, Problems.Unavailable, "The mail files cannot be reached right now. Try again in a moment.");
         return true;
     }
 }

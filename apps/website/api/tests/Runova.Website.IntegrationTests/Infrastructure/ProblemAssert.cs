@@ -51,4 +51,11 @@ internal static class ProblemAssert
         Assert.Equal(Type(slug), problem.GetProperty("type").GetString());
         return problem;
     }
+
+    /// <summary>A 400 that names this field.</summary>
+    public static async Task ValidationAsync(HttpResponseMessage response, string field)
+    {
+        var problem = await IsAsync(response, HttpStatusCode.BadRequest);
+        Assert.Equal([field], problem.GetProperty("errors").EnumerateObject().Select(e => e.Name));
+    }
 }

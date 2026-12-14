@@ -5,7 +5,7 @@ using Runova.Mail.Messages;
 namespace Runova.Mail.Mailboxes;
 
 /// <summary>
-/// The full text index: SQLite's FTS5 without a copy of the text, so it finds messages and can not
+/// The full text index: SQLite's FTS5 without a copy of the text, so it finds messages and cannot
 /// give one back. A trigger takes a message out when its row goes, whichever way it goes.
 /// </summary>
 internal static class SearchIndex

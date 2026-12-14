@@ -7,6 +7,8 @@
 #
 #   --yes            ask nothing, and install Docker when it is missing
 #   --port <number>  the port on this server itself (8480), which only this server can reach
+#   --key <key>      connect it to a Runova account, so the mail app can show notifications. Make the
+#                    key at runovahq.com/account/mail-servers
 #   --update         only for a server that has it already
 #
 # Made from apps/mail/install in the Runova repository by scripts/mail-install.mjs.
@@ -18,6 +20,7 @@ GARAGE_IMAGE=${RUNOVA_GARAGE_IMAGE:-'@GARAGE_IMAGE@'}
 DIR=${RUNOVA_MAIL_DIR:-/opt/runova-mail}
 COMMAND=/usr/local/bin/runova-mail
 PORT=
+KEY=
 YES=
 ONLY_UPDATE=
 
@@ -61,6 +64,11 @@ read_options() {
       --port)
         [ $# -ge 2 ] || fail '--port needs a number.'
         PORT=$2
+        shift
+        ;;
+      --key)
+        [ $# -ge 2 ] || fail '--key needs a key from runovahq.com/account/mail-servers.'
+        KEY=$2
         shift
         ;;
       *) fail "There is no option $1." ;;
@@ -147,7 +155,7 @@ write_files() {
   (
     umask 077
     cat >"$DIR/.env.new" <<SETTINGS
-# The keys of this mail server. Without them the stored mail can not be opened.
+# The keys of this mail server. Without them the stored mail cannot be opened.
 MAIL_IMAGE="$MAIL_IMAGE"
 GARAGE_IMAGE="$GARAGE_IMAGE"
 MAIL_PORT="${port:-8480}"
@@ -205,12 +213,19 @@ update_old() {
   cp -p "$DIR/previous/.env" "$DIR/previous/compose.yaml" "$DIR/"
   cp -p "$DIR/previous/runova-mail" "$COMMAND"
   if ! "$COMMAND" start; then
-    # The new version changed the database before it failed, and the old one can not read it.
+    # The new version changed the database before it failed, and the old one cannot read it.
     [ -n "$backup" ] || fail 'The old version does not start either. "runova-mail backups" lists what can be restored.'
     "$COMMAND" restore "$backup" || fail 'The old version does not start either. See "runova-mail logs".'
   fi
   say "Runova Mail is back at the version before." >&2
   exit 1
+}
+
+# The mail works without it, so a key that is too old does not stop anything.
+connect() {
+  [ -n "$KEY" ] || return 0
+  step 'Connecting it to your Runova account'
+  "$COMMAND" connect "$KEY" || say 'So the mail app shows no notifications yet. Try "sudo runova-mail connect <key>" with a new key.'
 }
 
 main() {
@@ -222,6 +237,7 @@ main() {
   else
     install_new
   fi
+  connect
 }
 
 # Only now, so half a download does nothing.

@@ -13,6 +13,13 @@ internal static class PushPlatforms
     public static bool IsKnown(string? platform) => platform is Android or Ios;
 }
 
+/// <summary>Which of Runova's apps a push is for. Each has its own name and, at Apple, its own topic.</summary>
+internal static class PushApps
+{
+    public const string Runova = "runova";
+    public const string Mail = "mail";
+}
+
 /// <summary>
 /// One line to one phone. It holds a push token, so it is never logged. <c>Sealed</c> is this
 /// phone's own copy of a sealed notification; <c>Line</c> is then the generic line.
@@ -28,7 +35,8 @@ internal sealed record PushDelivery(
     long NotificationId,
     string? ItemId,
     string? Sealed = null,
-    string? AccountTag = null);
+    string? AccountTag = null,
+    string App = PushApps.Runova);
 
 internal enum PushSendResult
 {

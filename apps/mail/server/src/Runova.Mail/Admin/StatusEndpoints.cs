@@ -43,7 +43,7 @@ internal static class StatusEndpoints
 
     public static void MapStatus(this RouteGroupBuilder api)
     {
-        // It remembers when it was made, so it can not wait for the first one to ask.
+        // It remembers when it was made, so it cannot wait for the first one to ask.
         ((IEndpointRouteBuilder)api).ServiceProvider.GetRequiredService<ServerStart>();
         var admin = api.MapGroup("/admin").WithTags("Status");
         admin.MapGet("/status", ShowAsync).RequireAuthorization(MailPolicies.Admin);

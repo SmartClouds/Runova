@@ -6,6 +6,7 @@ using Runova.Website.Api.Billing;
 using Runova.Website.Api.Dependencies;
 using Runova.Website.Api.Http;
 using Runova.Website.Api.Identity;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Problems;
 using Runova.Website.Core.Problems;
 using Runova.Website.Data;
@@ -45,8 +46,8 @@ internal static partial class NotificationSettingsEndpoints
         var me = api.MapGroup("/accounts/me").RequireAuthorization(Policies.Account);
         me.MapGet("/notification-preferences", ListPreferencesAsync);
         me.MapPut("/notification-preferences/{category}", SetPreferenceAsync);
-        me.MapPut("/push-devices/current", RegisterAsync);
-        me.MapDelete("/push-devices/current", UnregisterAsync);
+        me.MapPut("/push-devices/current", RegisterAsync).OpenToMailApp();
+        me.MapDelete("/push-devices/current", UnregisterAsync).OpenToMailApp();
         me.MapGet("/notification-listeners", ListenersAsync);
         api.MapPost("/notification-events", ForwardAsync).RequireAuthorization(Policies.Account);
         return api;
@@ -80,7 +81,7 @@ internal static partial class NotificationSettingsEndpoints
         PushDeviceWrite request, HttpContext http, AppDbContext db, AccountSessions sessions, TimeProvider time)
     {
         var userId = CurrentAccount.Id(http);
-        if (await SessionKindAsync(http, userId, sessions) != AccountSessionKinds.Mobile)
+        if (await SessionKindAsync(http, userId, sessions) is not (AccountSessionKinds.Mobile or AccountSessionKinds.Mail))
         {
             return ApiProblems.Of(ProblemTypes.Forbidden, "Only the phone's own sign-in can register a push token.");
         }

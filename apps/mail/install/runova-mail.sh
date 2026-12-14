@@ -26,6 +26,8 @@ Runova Mail
   runova-mail restore <name or file>   put a backup in the place of what is there
   runova-mail recovery-key             print the key that opens the backups
   runova-mail reset-password <email>   set a new password, read from standard input
+  runova-mail connect <key>            connect it to a Runova account, for notifications on
+                                       phones. The key is from runovahq.com/account/mail-servers
   runova-mail version
   runova-mail remove [--with-data]     stop and remove it, with all mail when you say so
 USAGE
@@ -156,7 +158,7 @@ case $command in
   update) update "$@" ;;
   restore) restore "$@" ;;
   remove) remove "$@" ;;
-  backup | backups | recovery-key | reset-password | version)
+  backup | backups | connect | recovery-key | reset-password | version)
     need_running
     server "$command" "$@"
     ;;

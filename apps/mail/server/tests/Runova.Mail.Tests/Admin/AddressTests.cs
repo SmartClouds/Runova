@@ -69,7 +69,7 @@ public sealed class AddressTests : IAsyncLifetime
         Assert.Equal("conflict", await (await _world.SetAddressAsync("sam@example.com", sam.Id)).ProblemAsync());
     }
 
-    /// <summary>An admin can not read mail, and must not get at it this way without the person knowing.</summary>
+    /// <summary>An admin cannot read mail, and must not get at it this way without the person knowing.</summary>
     [Fact]
     public async Task Somebody_hears_when_others_get_their_mail_too()
     {

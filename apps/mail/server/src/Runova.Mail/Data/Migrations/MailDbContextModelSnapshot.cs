@@ -15,7 +15,7 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213193224_Operations";
+    public override string LastMigrationId => "20261213221109_Push";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -989,6 +989,55 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Outgoing");
             });
 
+        modelBuilder.Entity("Runova.Mail.Data.PushServer", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("ConnectedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Problem")
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("SentAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("ServerId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("PushServers");
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.PushSubscription", b =>
+            {
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("MessageId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SubscriptionId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Turn")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("WaitingSince")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("SessionId");
+
+                b.HasIndex("WaitingSince");
+
+                b.ToTable("PushSubscriptions");
+            });
+
         modelBuilder.Entity("Runova.Mail.Data.SenderIdentity", b =>
             {
                 b.Property<Guid>("MailboxId")
@@ -1312,6 +1361,15 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Runova.Mail.Data.Mailbox", null)
                     .WithMany()
                     .HasForeignKey("MailboxId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Runova.Mail.Data.PushSubscription", b =>
+            {
+                b.HasOne("Runova.Mail.Data.UserSession", null)
+                    .WithOne()
+                    .HasForeignKey("Runova.Mail.Data.PushSubscription", "SessionId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

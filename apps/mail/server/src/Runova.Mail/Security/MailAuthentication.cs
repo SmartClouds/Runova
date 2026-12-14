@@ -116,7 +116,7 @@ internal static class MailAuthentication
 
     /// <summary>
     /// A bearer access token from an app, or the session cookie from a browser. A request with an
-    /// Authorization header is never signed in by its cookie, so the two can not be mixed up.
+    /// Authorization header is never signed in by its cookie, so the two cannot be mixed up.
     /// </summary>
     private sealed class SessionHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,

@@ -14,7 +14,7 @@ using Runova.Mail.Storage;
 
 namespace Runova.Mail.Backups;
 
-/// <summary>A backup can not be restored, in words for whoever tries.</summary>
+/// <summary>A backup cannot be restored, in words for whoever tries.</summary>
 internal sealed class RestoreException(string message, int missing = 0, Exception? inner = null) : Exception(message, inner)
 {
     /// <summary>How many of its mail files are nowhere to be found.</summary>
@@ -73,7 +73,7 @@ internal sealed partial class Restores(MailPaths paths, IObjectStore store, Open
 
         if (missing > 0 && !allowMissing)
         {
-            throw new RestoreException($"{missing} mail {(missing == 1 ? "file" : "files")} of this backup can not be found or are damaged. You can restore it without them.", missing);
+            throw new RestoreException($"{missing} mail {(missing == 1 ? "file" : "files")} of this backup cannot be found or are damaged. You can restore it without them.", missing);
         }
 
         MailDatabase.ReleasePool(work.Database);
@@ -143,7 +143,7 @@ internal sealed partial class Restores(MailPaths paths, IObjectStore store, Open
     }
 
     /// <summary>
-    /// Changes what can not simply go on where the backup stopped: phones start over, everybody signs in
+    /// Changes what cannot simply go on where the backup stopped: phones start over, everybody signs in
     /// again, and mail that was about to go out waits for a person, as it may have gone since.
     /// </summary>
     internal static async Task FitInAsync(MailDbContext db, DateTimeOffset now, CancellationToken cancellationToken)

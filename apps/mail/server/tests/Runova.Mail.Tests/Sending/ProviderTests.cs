@@ -149,7 +149,7 @@ public sealed class ProviderTests : IDisposable
         Assert.Equal(ProviderFault.Passing, (await TryAsync(Says(HttpStatusCode.ServiceUnavailable))).Fault);
         Assert.Equal(ProviderFault.Unclear, (await TryAsync(Says(HttpStatusCode.InternalServerError))).Fault);
         Assert.Equal(ProviderFault.Unclear, (await TryAsync(Says(HttpStatusCode.GatewayTimeout))).Fault);
-        // Never reached, so it can not have gone out.
+        // Never reached, so it cannot have gone out.
         Assert.Equal(ProviderFault.Passing, (await TryAsync(Breaks(HttpRequestError.ConnectionError))).Fault);
         Assert.Equal(ProviderFault.Passing, (await TryAsync(Breaks(HttpRequestError.NameResolutionError))).Fault);
         Assert.Equal(ProviderFault.Unclear, (await TryAsync(Breaks(HttpRequestError.ResponseEnded))).Fault);

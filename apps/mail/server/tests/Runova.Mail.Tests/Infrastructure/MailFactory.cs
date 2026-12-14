@@ -66,6 +66,9 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     /// <summary>What answers for the sending services.</summary>
     internal FakeSenders Senders { get; } = new();
 
+    /// <summary>What answers for runovahq.com.</summary>
+    internal FakeRunova Runova { get; } = new();
+
     /// <summary>What answers on the server's public address, when it is not the server itself.</summary>
     internal HttpMessageHandler? PublicSide { get; set; }
 
@@ -91,6 +94,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Cloudflare", "Error");
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Sending", "Error");
         builder.UseSetting("Logging:LogLevel:Runova.Mail.Backups", "Error");
+        builder.UseSetting("Logging:LogLevel:Runova.Mail.Push", "Error");
         // The in-memory server has no limits to set, and says so each time.
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.Routing", "Error");
         builder.ConfigureTestServices(services =>
@@ -105,6 +109,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
 
             services.AddHttpClient(Mail.Cloudflare.CloudflareAccess.HttpName).ConfigurePrimaryHttpMessageHandler(() => Cloudflare);
             services.AddHttpClient(Mail.Sending.SendingAccounts.HttpName).ConfigurePrimaryHttpMessageHandler(() => Senders);
+            services.AddHttpClient(Mail.Push.PushConnection.HttpName).ConfigurePrimaryHttpMessageHandler(() => Runova);
             if (Updates is not null)
             {
                 services.AddHttpClient(Mail.Admin.UpdateCheck.HttpName).ConfigurePrimaryHttpMessageHandler(() => Updates);

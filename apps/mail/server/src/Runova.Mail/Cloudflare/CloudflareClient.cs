@@ -61,7 +61,7 @@ internal sealed class CloudflareClient(HttpClient http, string token, TimeProvid
     public Task<IReadOnlyList<CloudflareZone>> ZonesAsync(CancellationToken cancellationToken) =>
         ListAsync<CloudflareZone>("zones", CloudflareRights.Zones, cancellationToken);
 
-    /// <summary>The zone with exactly this name, or null when the token can not see one.</summary>
+    /// <summary>The zone with exactly this name, or null when the token cannot see one.</summary>
     public async Task<CloudflareZone?> ZoneAsync(string name, CancellationToken cancellationToken) =>
         (await ListAsync<CloudflareZone>($"zones?name={Uri.EscapeDataString(name)}", CloudflareRights.Zones, cancellationToken))
             .SingleOrDefault(zone => zone.Name == name);
@@ -159,7 +159,7 @@ internal sealed class CloudflareClient(HttpClient http, string token, TimeProvid
     public async Task RemoveTunnelAsync(string account, string id, CancellationToken cancellationToken)
     {
         var tunnel = $"{Account(account)}/cfd_tunnel/{Uri.EscapeDataString(id)}";
-        // One that still has connections can not be deleted, and Cloudflare notices late that they ended.
+        // One that still has connections cannot be deleted, and Cloudflare notices late that they ended.
         await GoneAsync(SendAsync<JsonElement>(HttpMethod.Delete, $"{tunnel}/connections", CloudflareRights.Tunnel, null, cancellationToken));
         await GoneAsync(SendAsync<JsonElement>(HttpMethod.Delete, tunnel, CloudflareRights.Tunnel, null, cancellationToken));
     }
@@ -199,7 +199,7 @@ internal sealed class CloudflareClient(HttpClient http, string token, TimeProvid
         GoneAsync(SendAsync<JsonElement>(
             HttpMethod.Delete, $"{Account(account)}/workers/scripts/{Uri.EscapeDataString(name)}", CloudflareRights.Workers, null, cancellationToken));
 
-    /// <summary>Printable and without spaces, so it can not break out of its header.</summary>
+    /// <summary>Printable and without spaces, so it cannot break out of its header.</summary>
     public static bool LooksLikeToken(string? token) => token is { Length: >= 20 and <= 512 } && token.All(c => c is > ' ' and <= '~');
 
     private static string Zone(string id) => "zones/" + Uri.EscapeDataString(id);
@@ -287,7 +287,7 @@ internal sealed class CloudflareClient(HttpClient http, string token, TimeProvid
             }
             catch (HttpRequestException)
             {
-                failed = new CloudflareException(CloudflareFault.Unreachable, "Cloudflare can not be reached from this server right now.");
+                failed = new CloudflareException(CloudflareFault.Unreachable, "Cloudflare cannot be reached from this server right now.");
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

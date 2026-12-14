@@ -29,7 +29,7 @@ internal sealed partial class DatabaseStartup(
         if (applied.Except(known).Any())
         {
             throw new InvalidOperationException(
-                "A newer version of Runova Mail has used this data, and this version can not read it. Install the newer version again, "
+                "A newer version of Runova Mail has used this data, and this version cannot read it. Install the newer version again, "
                 + "or go back to the backup from before the update with \"runova-mail restore\". \"runova-mail backups\" lists them.");
         }
 

@@ -112,7 +112,7 @@ internal sealed class MailOrganizing(MailDbContext db, MailboxWriter writer)
 
             if (folder.Kind != FolderKinds.Custom)
             {
-                return Problems.Of(Problems.Conflict, "The built-in folders can not be deleted.");
+                return Problems.Of(Problems.Conflict, "The built-in folders cannot be deleted.");
             }
 
             var going = folders.Where(f => f.Id == id || f.ParentId == id).Select(f => f.Id).ToList();
@@ -222,7 +222,7 @@ internal sealed class MailOrganizing(MailDbContext db, MailboxWriter writer)
                     f => f.Id == folderId && f.MailboxId == mailboxId && f.Kind != FolderKinds.Drafts && f.Kind != FolderKinds.Sent && f.Kind != FolderKinds.Spam,
                     cancellationToken))
             {
-                return Problems.Of(Problems.NotFound, "A rule can not move mail there.");
+                return Problems.Of(Problems.NotFound, "A rule cannot move mail there.");
             }
 
             if (request.AddLabelId is { } labelId && !await db.Labels.AnyAsync(l => l.Id == labelId && l.MailboxId == mailboxId, cancellationToken))

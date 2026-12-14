@@ -13,9 +13,9 @@ internal sealed class ObjectDamagedException(string message, Exception? inner = 
 /// <remarks>
 /// <para>An object is <c>RMO1</c>, 16 random bytes, then chunks of up to 64 KB, each AES-256-GCM with
 /// its tag behind it. The key is derived (HKDF-SHA256) from the server's master key, the random bytes
-/// and the object's name, so every object has its own and one can not stand in for another.</para>
+/// and the object's name, so every object has its own and one cannot stand in for another.</para>
 /// <para>A chunk's nonce is its number and whether it is the last one (the STREAM construction), so
-/// chunks can not be moved, repeated, dropped or added. Reading gives out a chunk only once its tag
+/// chunks cannot be moved, repeated, dropped or added. Reading gives out a chunk only once its tag
 /// is checked, and fails at the end when the last one is missing.</para>
 /// </remarks>
 internal sealed class ObjectCipher

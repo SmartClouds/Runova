@@ -88,12 +88,12 @@ internal static class AntiforgeryCheck
     }
 
     /// <summary>
-    /// A signed request and a desktop, demo or agent bearer token carry no cookie a page could ride
+    /// A signed request and a desktop, demo, agent or mail server bearer token carry no cookie a page could ride
     /// on, so they neither need an antiforgery token nor have a page to hand a new one to.
     /// </summary>
     public static bool IsBearer(ClaimsPrincipal user) =>
         ApiClientPrincipal.IsApiClient(user)
         || DeviceTokenAuthenticationHandler.IsDevice(user)
         || DemoAccount.IsDemo(user)
-        || user.Identity?.AuthenticationType == Remote.RemoteAgentAuthenticationHandler.SchemeName;
+        || user.Identity?.AuthenticationType is Remote.RemoteAgentAuthenticationHandler.SchemeName or Mail.MailServerAuthenticationHandler.SchemeName;
 }

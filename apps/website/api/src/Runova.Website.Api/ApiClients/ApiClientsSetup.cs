@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Runova.Website.Api.Accounts;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Remote;
 using Runova.Website.Data;
 
@@ -34,6 +35,7 @@ internal static class ApiClientsSetup
                 : DeviceTokenAuthenticationHandler.HasToken(http) ? DeviceTokenAuthenticationHandler.SchemeName
                 : DemoTokenAuthenticationHandler.HasToken(http) ? DemoTokenAuthenticationHandler.SchemeName
                 : RemoteAgentAuthenticationHandler.HasToken(http) ? RemoteAgentAuthenticationHandler.SchemeName
+                : MailServerAuthenticationHandler.HasToken(http) ? MailServerAuthenticationHandler.SchemeName
                 : IdentityConstants.ApplicationScheme)
             .AddScheme<AuthenticationSchemeOptions, SignatureAuthenticationHandler>(SignatureAuthenticationHandler.SchemeName, null);
 
