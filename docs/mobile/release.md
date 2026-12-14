@@ -104,5 +104,6 @@ also needs the project's public values:
 |---|---|
 | `RUNOVA_FIREBASE_API_KEY` | from the Firebase Android app |
 | `RUNOVA_FIREBASE_APP_ID` | from the Firebase Android app |
+| `RUNOVA_MAIL_FIREBASE_APP_ID` | from the Firebase Android app of Runova Mail, in the same project |
 | `RUNOVA_FIREBASE_PROJECT_ID` | the project id |
 | `RUNOVA_FIREBASE_SENDER_ID` | the project number |

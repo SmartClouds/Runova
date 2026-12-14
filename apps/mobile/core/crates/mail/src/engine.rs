@@ -4,12 +4,13 @@
 use crate::CoreError;
 use crate::accounts::{Index, Saved, Tokens, initials, load_tokens, remove_tokens, tone};
 use crate::acts::Action;
-use crate::compose::Composer;
+use crate::compose::{Composer, Fate};
 use crate::db::Db;
 use crate::find::name_of;
 use crate::http::{ApiError, Http, Payload};
 use crate::letters::MailError;
 use crate::mailbox::{Made, Notice, PAGE, Place, Reader, ThreadRef};
+use crate::push::Push;
 use crate::search::Search;
 use crate::secure::SecureStore;
 use crate::session::{Account, Session};
@@ -31,6 +32,7 @@ use tokio::sync::oneshot;
 const WORKERS: usize = 2;
 /// Signing out never waits longer than this for the server.
 const GOODBYE: Duration = Duration::from_secs(10);
+const RUNOVA: &str = "https://runovahq.com";
 
 pub type Reach = Arc<dyn Fn(&str) -> String + Send + Sync>;
 
@@ -44,6 +46,8 @@ pub struct Dependencies {
     pub data: PathBuf,
     /// How long a pause takes, where 1 is as long as it says. A test has no time to wait.
     pub pace: f64,
+    /// The website that wakes the phone.
+    pub runova: String,
     pub secure: Arc<dyn SecureStore>,
     pub listener: Arc<dyn MailListener>,
     /// Where to really connect for a server's address. The same address, except in a test.
@@ -101,10 +105,14 @@ pub(crate) struct Runner {
     /// Drafts to open again when the server is done with them.
     pub reopen: HashSet<String>,
     pub drafts_tries: usize,
+    /// What became of the answers from a notification, which nobody sees a screen for.
+    pub fates: HashMap<String, Fate>,
+
+    pub push: Push,
 }
 
 impl Runner {
-    fn new(deps: Dependencies, http: Http, door: Door, db: Db) -> Self {
+    fn new(deps: Dependencies, http: Http, door: Door, db: Db, push: Push) -> Self {
         let index = Index::read(&*deps.secure);
         Self {
             sign_in: index.items.is_empty().then(SignIn::default),
@@ -134,6 +142,8 @@ impl Runner {
             leaving: HashSet::new(),
             reopen: HashSet::new(),
             drafts_tries: 0,
+            fates: HashMap::new(),
+            push,
         }
     }
 
@@ -203,11 +213,13 @@ impl Runner {
             );
         }
         self.read_what_is_open();
+        self.settle_push();
     }
 
     /// The app left the screen, and may be stopped at any moment.
     fn pause(&mut self) {
         self.save_open();
+        self.keep_counts();
         self.fall_asleep();
     }
 
@@ -243,6 +255,7 @@ impl Runner {
             self.index.active = Some(id.to_owned());
             self.save_accounts();
             self.open_place("inbox");
+            self.have_seen(id);
         }
     }
 
@@ -253,12 +266,15 @@ impl Runner {
         if let Some(tokens) = load_tokens(&*self.deps.secure, id) {
             self.say_goodbye(&server, tokens);
         }
+        self.stop_listening(id);
         remove_tokens(&*self.deps.secure, id);
         self.forget_mail_of(id);
         self.sessions.remove(id);
         self.index.remove(id);
         self.save_accounts();
+        self.keep_counts();
         if self.index.items.is_empty() {
+            self.stop_push();
             self.sign_in = Some(SignIn::default());
         }
     }
@@ -309,6 +325,7 @@ impl Runner {
             composer: self.composer_view(),
             notice: self.notice_view(),
             preferences: self.preferences.view(),
+            push: self.push_view(),
             sign_in: self
                 .sign_in
                 .as_ref()
@@ -329,6 +346,8 @@ impl Runner {
 #[derive(uniffi::Object)]
 pub struct MailCore {
     door: Door,
+    /// Held while somebody looks for news, so two pushes never tell the same letter.
+    pub(crate) telling: tokio::sync::Mutex<()>,
     /// Only empty once it is on its way out.
     runtime: Option<Runtime>,
 }
@@ -352,9 +371,11 @@ impl MailCore {
         let http = Http::new().ok_or(CoreError::StartFailed)?;
         std::fs::create_dir_all(&deps.data).map_err(|_| CoreError::StartFailed)?;
         let db = Db::open(&deps.data.join("mail.db")).map_err(|_| CoreError::StartFailed)?;
+        let push = Push::new(&db, http.clone(), &deps.runova, deps.secure.clone())
+            .ok_or(CoreError::StartFailed)?;
         let (sender, mut queue) = unbounded_channel::<Task>();
         let door = Door(sender);
-        let mut runner = Runner::new(deps, http, door.clone(), db);
+        let mut runner = Runner::new(deps, http, door.clone(), db, push);
         runtime.spawn(async move {
             runner.tidy_files();
             runner.show();
@@ -369,6 +390,7 @@ impl MailCore {
         });
         Ok(Arc::new(Self {
             door,
+            telling: tokio::sync::Mutex::new(()),
             runtime: Some(runtime),
         }))
     }
@@ -423,6 +445,7 @@ impl MailCore {
             device_name: config.device_name,
             data: config.data_dir.into(),
             pace: 1.0,
+            runova: RUNOVA.to_owned(),
             secure,
             listener,
             reach: Arc::new(str::to_owned),

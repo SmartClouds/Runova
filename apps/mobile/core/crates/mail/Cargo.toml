@@ -11,14 +11,18 @@ name = "runova_mail"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
+base64.workspace = true
 bytes = "1"
 getrandom.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 # Its own SQLite, with FTS5 in it, as the phones' own differ in version and in what they can do.
 rusqlite = { version = "0.37", features = ["bundled"] }
+# Only for the sign-in to runovahq.com that notifications need (E167).
+runova-api = { path = "../api" }
 runova-signalr.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync", "time"] }
 uniffi = "0.29"

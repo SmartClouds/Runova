@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 
 private const val SETTING = "app-lock"
 
+/** For what runs with no screen open. */
+fun isLockOn(settings: SharedPreferences): Boolean = settings.getBoolean(SETTING, false)
+
 /** How long somebody can be in another app before the mail locks, so picking a file does not lock it. */
 const val LOCK_AFTER_MS = 60_000L
 
@@ -15,7 +18,7 @@ const val LOCK_AFTER_MS = 60_000L
  * forward, so changing the phone's clock unlocks nothing.
  */
 class AppLock(private val settings: SharedPreferences, private val now: () -> Long) {
-    var isOn by mutableStateOf(settings.getBoolean(SETTING, false))
+    var isOn by mutableStateOf(isLockOn(settings))
         private set
     var isLocked by mutableStateOf(isOn)
         private set

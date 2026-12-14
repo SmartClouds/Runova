@@ -44,6 +44,16 @@ impl ApiError {
         matches!(self, Self::Refused(problem) if problem.slug == slug)
     }
 
+    /// The same may work in a moment.
+    pub fn is_temporary(&self) -> bool {
+        match self {
+            Self::Offline | Self::NotUnderstood => true,
+            // A full mailbox stays full.
+            Self::Refused(p) => (p.status >= 500 && p.status != 507) || p.status == 429,
+            Self::SignedOut => false,
+        }
+    }
+
     /// What to tell somebody when there is nothing better to say about it.
     pub fn text(&self) -> String {
         match self {

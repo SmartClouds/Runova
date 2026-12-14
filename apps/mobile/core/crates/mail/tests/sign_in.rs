@@ -2,8 +2,9 @@
 
 mod common;
 
-use common::{App, FakeServer, PASSWORD, SAM, Vault};
+use common::{App, FakeServer, PASSWORD, Phone, SAM, Vault};
 use runova_mail::http::Http;
+use runova_mail::secure::SecureStore;
 use runova_mail::session::Session;
 use runova_mail::view::{MailView, SignInStep, SignInView};
 use serde_json::{Value, json};
@@ -247,6 +248,39 @@ async fn several_accounts_and_one_in_use() {
     assert_eq!(view.accounts.len(), 2);
     has_sessions(&server, 2).await;
     server.assert_understood();
+}
+
+/// Whoever runs another server knows the ids of their own people, and maybe of somebody on this one.
+/// An account stays with the server it came from, with its tokens and what waits to be sent (E168).
+#[tokio::test]
+async fn another_server_cannot_take_an_account_over() {
+    let (server, stranger) = (FakeServer::start(), FakeServer::start());
+    stranger.edit(|s| s.people[0].email = "sam@evil.example".to_owned());
+    let names = [
+        ("mail.example.com", &server),
+        ("mail.evil.example", &stranger),
+    ];
+    let mut app = App::among(&names, "http://127.0.0.1:9", Phone::default());
+    app.sign_in("sam@example.com").await;
+    let tokens = format!("tokens:{SAM}");
+    let kept = app.vault.get(tokens.clone());
+
+    app.core.start_sign_in();
+    app.core.submit_email("sam@evil.example".to_owned());
+    app.step(SignInStep::Password).await;
+    app.core.submit_password(PASSWORD.to_owned());
+    let view = app.until("a refusal", complains).await;
+
+    assert_eq!(
+        complaint(&view),
+        "This account is on your phone already, from mail.example.com. Sign out of it there first."
+    );
+    assert_eq!(view.accounts.len(), 1);
+    assert_eq!(view.accounts[0].server, "mail.example.com");
+    assert_eq!(app.vault.get(tokens), kept);
+    // It never saw a token of the other one, and the sign-in it gave is not kept there either.
+    has_sessions(&stranger, 0).await;
+    has_sessions(&server, 1).await;
 }
 
 async fn has_sessions(server: &FakeServer, count: usize) {

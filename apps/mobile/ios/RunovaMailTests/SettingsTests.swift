@@ -63,6 +63,58 @@ final class SettingsTests: StageCase {
         stage.assertAsked("setUndoSeconds 30", "setLoadsPictures true", "setPicturesFrom noor@example.org false")
     }
 
+    func testNotificationsAreTurnedOnInTheBrowser() throws {
+        let stage = open("Notifications", answers: ["pushLink": "https://runovahq.com/account/authorize"])
+        try stage.snapshot("settings-notifications-off")
+
+        stage.owner.allows = false
+        stage.tap("Turn on")
+        stage.assertAsked("askToNotify")
+        XCTAssertTrue(stage.has("This phone does not let Runova Mail notify you."))
+        stage.tap("Phone settings")
+        stage.assertAsked("notificationSettings")
+
+        stage.owner.allows = true
+        stage.tap("Turn on")
+        stage.assertAsked("askToNotify", "pushLink", "link https://runovahq.com/account/authorize")
+
+        stage.core.refuses("pushLink", "Not now.")
+        stage.tap("Turn on")
+        XCTAssertTrue(stage.has("Not now."))
+
+        stage.view = mailView { $0.push = push(isBusy: true) }
+        XCTAssertTrue(stage.has("One moment…"))
+    }
+
+    func testEachAccountSaysWhetherItIsTold() throws {
+        let stage = open("Notifications", mailView { $0.push = push(true, [.on, .notConnected]) })
+        try stage.snapshot("settings-notifications-on")
+        XCTAssertTrue(stage.has("sam@runova.example"))
+        XCTAssertTrue(stage.has("You are told of new mail"))
+        XCTAssertTrue(
+            stage.has("Its server is not connected to Runova yet. An admin does that in the server's settings."))
+
+        stage.view = mailView {
+            $0.push = push(true, [.waiting, .failed], problem: "Runova could not be reached.", hasToken: false)
+        }
+        XCTAssertTrue(stage.has("Setting it up"))
+        XCTAssertTrue(stage.has("That is too many phones."))
+        XCTAssertTrue(stage.has("Runova could not be reached."))
+        try stage.snapshot("settings-notifications-trouble")
+
+        stage.tap("Sound and looks")
+        stage.assertAsked("notificationSettings")
+        stage.tap("Notifications")
+        stage.assertAsked("stopPush")
+    }
+
+    func testTheOverviewSaysWhetherSomebodyIsTold() {
+        XCTAssertEqual(pushLine(push(), mayNotify: true), "Off")
+        XCTAssertEqual(pushLine(push(true, [.on]), mayNotify: false), "Not allowed on this phone")
+        XCTAssertEqual(pushLine(push(true, [.on, .failed]), mayNotify: true), "Not on for every account")
+        XCTAssertEqual(pushLine(push(true, [.on, .waiting]), mayNotify: true), "On")
+    }
+
     func testANameIsChanged() throws {
         let stage = open("Name and space", answers: ["profile": profile])
         try stage.snapshot("settings-profile")

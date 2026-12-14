@@ -1,8 +1,6 @@
 import LocalAuthentication
 import SwiftUI
 
-private let setting = "app-lock"
-
 /// How long somebody can be in another app before the mail locks, so picking a file does not lock it.
 let lockAfter: TimeInterval = 60
 
@@ -23,17 +21,17 @@ final class AppLock: ObservableObject {
     private var leftAt: TimeInterval?
     private var isAsking = false
 
-    init(settings: UserDefaults = .standard, now: @escaping () -> TimeInterval = secondsRunning) {
+    init(settings: UserDefaults = MailGroup.settings, now: @escaping () -> TimeInterval = secondsRunning) {
         self.settings = settings
         self.now = now
-        isOn = settings.bool(forKey: setting)
-        isLocked = settings.bool(forKey: setting)
+        isOn = settings.bool(forKey: MailGroup.lock)
+        isLocked = settings.bool(forKey: MailGroup.lock)
     }
 
     var state: LockState { LockState(isOn: isOn, isLocked: isLocked, problem: problem) }
 
     func turn(on: Bool) {
-        settings.set(on, forKey: setting)
+        settings.set(on, forKey: MailGroup.lock)
         isOn = on
         isLocked = false
     }

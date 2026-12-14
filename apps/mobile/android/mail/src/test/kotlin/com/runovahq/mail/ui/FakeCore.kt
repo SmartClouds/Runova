@@ -44,7 +44,8 @@ class FakeCore {
                 COROUTINE_SUSPENDED
             }
             is Function1<*, *> -> @Suppress("UNCHECKED_CAST") (answer as (List<Any?>) -> Any?)(given)
-            null -> Unit
+            // Asked for something that may not be there, it is not.
+            null -> if (name == "news") null else Unit
             else -> answer
         }
     } as MailCoreInterface
@@ -55,6 +56,7 @@ class FakeCore {
 }
 
 private fun shortly(value: Any?): String = when (value) {
+    is uniffi.runova_mail.NewLetter -> "${value.account}/${value.thread}"
     is uniffi.runova_mail.ThreadRef -> "${value.account}/${value.thread}"
     is uniffi.runova_mail.PersonInput -> listOfNotNull(value.name, value.address).joinToString(":")
     is uniffi.runova_mail.RichText -> wordsOf(value)
@@ -101,6 +103,20 @@ class FakePhone(private val asked: MutableList<String>) : Phone {
     override fun pickPhotos() = note("pickPhotos")
 
     override fun takePhoto() = note("takePhoto")
+
+    override var canBeWoken = true
+    override var mayNotify = true
+
+    /** Whether somebody says yes when the phone asks. */
+    var allows = true
+
+    override fun askToNotify(then: (Boolean) -> Unit) {
+        note("askToNotify")
+        mayNotify = allows
+        then(allows)
+    }
+
+    override fun openNotificationSettings() = note("notificationSettings")
 
     private fun note(what: String) {
         asked += what

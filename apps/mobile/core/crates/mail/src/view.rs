@@ -25,8 +25,43 @@ pub struct MailView {
     /// Something to say at the bottom of the screen for a moment.
     pub notice: Option<NoticeView>,
     pub preferences: PreferencesView,
+    /// Being told of new mail.
+    pub push: PushView,
     /// Set while somebody signs in: on a new phone, or to add an account.
     pub sign_in: Option<SignInView>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct PushView {
+    /// The phone is signed in to Runova, which wakes it for new mail.
+    pub is_on: bool,
+    /// Who it is signed in as.
+    pub email: Option<String>,
+    pub is_busy: bool,
+    pub problem: Option<String>,
+    /// Google or Apple gave this phone a name to wake it by.
+    pub has_token: bool,
+    /// Empty while it is off.
+    pub accounts: Vec<PushAccountView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PushAccountView {
+    pub account: String,
+    pub email: String,
+    pub state: PushState,
+    /// What the server said, when it failed.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PushState {
+    On,
+    /// It is asked for, or tried again later.
+    Waiting,
+    /// The mail server is not connected to Runova. Only its admin can do that.
+    NotConnected,
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

@@ -15,6 +15,13 @@ protocol Phone: AnyObject {
     func pickFiles()
     func pickPhotos()
     func takePhoto()
+    /// Whether the phone lets the app notify anybody, which is for its owner to say.
+    func mayNotify() async -> Bool
+    /// Asks them, when they never said.
+    func askToNotify() async -> Bool
+    func openNotificationSettings()
+    /// Opens the page where somebody signs in to Runova. The core gets what it comes back with.
+    func signInToRunova(_ link: String)
 }
 
 extension Phone {

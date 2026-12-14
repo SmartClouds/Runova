@@ -49,6 +49,19 @@ class IncomingTest {
     }
 
     @Test
+    fun aSignInToRunovaComesBack() {
+        val link = "com.runovahq.mail:/auth/callback?code=c&state=s"
+        assertEquals(Wanted.SignedIn(link), wantedBy(Intent(Intent.ACTION_VIEW, Uri.parse(link)), OWN))
+        assertNull(wantedBy(Intent(Intent.ACTION_SENDTO, Uri.parse(link)), OWN))
+    }
+
+    @Test
+    fun aNotificationOpensItsConversation() {
+        assertEquals(Wanted.Conversation("1", "a"), wantedBy(conversation(context, "1", "a"), OWN))
+        assertEquals(Wanted.Conversation("1", null), wantedBy(conversation(context, "1", null), OWN))
+    }
+
+    @Test
     fun whatIsSharedBecomesALetter() {
         val photo = Uri.parse("content://media/external/images/1")
         val intent = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, photo)

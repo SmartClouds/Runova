@@ -105,8 +105,10 @@ impl Session {
         match granted {
             Ok(granted) => {
                 // Signed out while it was on its way.
-                if self.stored().is_none() {
-                    return Err(ApiError::SignedOut);
+                let now = self.stored().ok_or(ApiError::SignedOut)?;
+                if now.refresh != tokens.refresh && now.expires_at > granted.expires_at {
+                    // The other process asked too. Only the pair the server gave last is good.
+                    return Ok(now.access.clone());
                 }
                 save_tokens(&*self.store, &self.account, &granted.tokens());
                 Ok(granted.access_token)

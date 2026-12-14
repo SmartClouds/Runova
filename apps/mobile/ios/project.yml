@@ -130,6 +130,7 @@ targets:
     sources:
       - RunovaMail
       - MailShared
+      - MailNews
       - Runova/Design
       - Platform
       - GeneratedMail
@@ -142,16 +143,18 @@ targets:
     entitlements:
       path: RunovaMail/RunovaMail.entitlements
       properties:
+        aps-environment: development
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.runovahq.mail
           - $(AppIdentifierPrefix)com.runovahq.mail.shared
-        # Where the share extension leaves what somebody shared.
+        # Where the share extension leaves what somebody shared, and the notifications see whether app lock is on.
         com.apple.security.application-groups:
           - group.com.runovahq.mail
     dependencies:
       - framework: Frameworks/RunovaMailCore.xcframework
         embed: false
       - target: RunovaMailShare
+      - target: RunovaMailNotifications
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.runovahq.mail
@@ -222,6 +225,41 @@ targets:
               NSExtensionActivationSupportsFileWithMaxCount: 100
               NSExtensionActivationSupportsImageWithMaxCount: 100
               NSExtensionActivationSupportsMovieWithMaxCount: 100
+  # Asks the person's own mail server what is new when a push comes (E167). It opens no database.
+  RunovaMailNotifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - RunovaMailNotifications
+      - MailNews
+      - MailShared/MailGroup.swift
+      - Platform
+      - GeneratedMail
+    entitlements:
+      path: RunovaMailNotifications/RunovaMailNotifications.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.runovahq.mail.shared
+        com.apple.security.application-groups:
+          - group.com.runovahq.mail
+    dependencies:
+      - framework: Frameworks/RunovaMailCore.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.runovahq.mail.notifications
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Runova Mail Notifications
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/GeneratedMail
+        OTHER_SWIFT_FLAGS: -Xcc -fmodule-map-file=$(SRCROOT)/GeneratedMail/runova_mailFFI.modulemap
+    info:
+      path: RunovaMailNotifications/Info.plist
+      properties:
+        RunovaKeychainGroup: $(AppIdentifierPrefix)com.runovahq.mail.shared
+        RunovaAppGroup: group.com.runovahq.mail
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
   RunovaMailTests:
     type: bundle.unit-test
     platform: iOS

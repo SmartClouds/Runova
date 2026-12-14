@@ -43,6 +43,7 @@ abstract class ScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     protected val fake = FakeCore()
+    protected val phone = FakePhone(fake.asked)
 
     /** What the core and the phone were asked, in order. */
     protected val asked get() = fake.asked
@@ -55,7 +56,6 @@ abstract class ScreenTest {
 
     protected fun show(start: MailView?, lock: LockState = LockState(), dark: Boolean = true) {
         view = start
-        val phone = FakePhone(asked)
         compose.setContent {
             CompositionLocalProvider(
                 LocalLetterPage provides { shown ->

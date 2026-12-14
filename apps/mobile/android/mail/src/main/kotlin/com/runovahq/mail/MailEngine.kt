@@ -2,6 +2,7 @@ package com.runovahq.mail
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import com.runovahq.app.platform.SealedPreferences
 import java.io.File
@@ -45,7 +46,16 @@ class MailEngine(secure: SecureStore, version: String, deviceName: String, data:
     }
 }
 
+fun mailSettings(context: Context): SharedPreferences = context.getSharedPreferences("mail-settings", Context.MODE_PRIVATE)
+
 class MailApplication : Application() {
+    val board by lazy { NewsBoard(this) { isLockOn(mailSettings(this)) } }
+
+    override fun onCreate() {
+        super.onCreate()
+        Waking.prepare(this)
+    }
+
     val engine: MailEngine by lazy {
         MailEngine(
             KeystoreStore(this),

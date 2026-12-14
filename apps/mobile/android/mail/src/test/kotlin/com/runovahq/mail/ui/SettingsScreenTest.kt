@@ -19,6 +19,7 @@ import org.junit.Test
 import uniffi.runova_mail.MailView
 import uniffi.runova_mail.PreferencesView
 import uniffi.runova_mail.Profile
+import uniffi.runova_mail.PushState
 import uniffi.runova_mail.Rule
 import uniffi.runova_mail.Sender
 import uniffi.runova_mail.SignedIn
@@ -83,6 +84,61 @@ class SettingsScreenTest : ScreenTest() {
         press("Always load pictures")
         press("Ask again for noor@example.org")
         assertAsked("setUndoSeconds 30", "setLoadsPictures true", "setPicturesFrom noor@example.org false")
+    }
+
+    @Test
+    fun notificationsAreTurnedOnInTheBrowser() {
+        fake.answers["pushLink"] = "https://runovahq.com/account/authorize"
+        open("Notifications")
+        snapshot("settings-notifications-off")
+
+        phone.allows = false
+        tap("Turn on")
+        assertAsked("askToNotify")
+        compose.onNodeWithText("This phone does not let Runova Mail notify you.").assertExists()
+        tap("Phone settings")
+        assertAsked("notificationSettings")
+
+        phone.allows = true
+        tap("Turn on")
+        assertAsked("askToNotify", "pushLink", "link https://runovahq.com/account/authorize")
+
+        fake.refuses("pushLink", "Not now.")
+        tap("Turn on")
+        compose.onNodeWithText("Not now.").assertExists()
+        asked.clear()
+
+        view = mailView(push = push(isBusy = true))
+        compose.onNodeWithText("One moment…").assertIsNotEnabled()
+    }
+
+    @Test
+    fun eachAccountSaysWhetherItIsTold() {
+        val half = push(true, listOf(PushState.ON, PushState.NOT_CONNECTED))
+        open("Notifications", mailView(push = half))
+        snapshot("settings-notifications-on")
+        compose.onNodeWithText("sam@runova.example").assertExists()
+        compose.onNodeWithText("You are told of new mail").assertExists()
+        compose.onNodeWithText("Its server is not connected to Runova yet. An admin does that in the server's settings.").assertExists()
+
+        view = mailView(push = push(true, listOf(PushState.WAITING, PushState.FAILED), problem = "Runova could not be reached.", hasToken = false))
+        compose.onNodeWithText("Setting it up").assertExists()
+        compose.onNodeWithText("That is too many phones.").assertExists()
+        compose.onNodeWithText("Runova could not be reached.").assertExists()
+        snapshot("settings-notifications-trouble")
+
+        press("Sound and looks", isText = true)
+        assertAsked("notificationSettings")
+        press("Notifications")
+        assertAsked("stopPush")
+    }
+
+    @Test
+    fun aPhoneThatCanNotBeWokenSaysSo() {
+        phone.canBeWoken = false
+        open("Notifications")
+        compose.onNodeWithText("Turn on").assertDoesNotExist()
+        compose.onNodeWithText("This copy of the app was made without Google's notification service, so it can not be woken for new mail.").assertExists()
     }
 
     @Test

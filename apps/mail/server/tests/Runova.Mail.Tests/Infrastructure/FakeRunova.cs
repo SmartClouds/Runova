@@ -38,6 +38,8 @@ internal sealed class FakeRunova : HttpMessageHandler
     {
         Requests.Enqueue($"{request.Method} {request.RequestUri}");
         Assert.Equal("runova-mail", request.Headers.UserAgent.ToString());
+        var sent = request.Content is null ? (JsonElement?)null : await request.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        WebsiteContract.Takes(request.Method.Method, request.RequestUri!.AbsolutePath, sent);
         if (Instead is not null)
         {
             return Instead();
@@ -45,15 +47,16 @@ internal sealed class FakeRunova : HttpMessageHandler
 
         if (request.RequestUri!.AbsolutePath == "/api/v1/mail-server-registrations")
         {
-            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
-            if (body.GetProperty("key").GetString() != Key || KeyIsUsed)
+            if (sent!.Value.GetProperty("key").GetString() != Key || KeyIsUsed)
             {
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized);
             }
 
             KeyIsUsed = true;
             Secret = $"rms1.{ServerId:N}.{Guid.NewGuid():N}";
-            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { serverId = ServerId, secret = Secret }) };
+            var granted = JsonSerializer.SerializeToElement(new { serverId = ServerId, secret = Secret });
+            WebsiteContract.Gives("POST", "/api/v1/mail-server-registrations", 201, granted);
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(granted) };
         }
 
         if (Secret is null || request.Headers.Authorization?.ToString() != $"Bearer {Secret}")
@@ -68,7 +71,7 @@ internal sealed class FakeRunova : HttpMessageHandler
         }
 
         Assert.Equal("POST /api/v1/mail-events", $"{request.Method} {request.RequestUri.AbsolutePath}");
-        var events = (await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("events").EnumerateArray().ToList();
+        var events = sent!.Value.GetProperty("events").EnumerateArray().ToList();
         Assert.InRange(events.Count, 1, 100);
         var gone = new List<Guid>();
         foreach (var item in events)

@@ -22,6 +22,17 @@ android {
         targetSdk = 37
         versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("appVersionName") as String?) ?: "4.9.0"
+
+        // The same Firebase project as the Runova app, in which Runova Mail is an app of its own. Empty
+        // until there is one. The app then says that it can not be woken.
+        for ((field, variable) in listOf(
+            "FIREBASE_API_KEY" to "RUNOVA_FIREBASE_API_KEY",
+            "FIREBASE_APP_ID" to "RUNOVA_MAIL_FIREBASE_APP_ID",
+            "FIREBASE_PROJECT_ID" to "RUNOVA_FIREBASE_PROJECT_ID",
+            "FIREBASE_SENDER_ID" to "RUNOVA_FIREBASE_SENDER_ID",
+        )) {
+            buildConfigField("String", field, "\"${System.getenv(variable).orEmpty()}\"")
+        }
     }
 
     // Only a release build in CD has these, see docs/mobile/release.md.
@@ -82,6 +93,7 @@ dependencies {
     implementation("androidx.biometric:biometric:1.4.0")
     // MainActivity is a FragmentActivity, and the release lint wants 1.3.0 or newer.
     implementation("androidx.fragment:fragment:1.9.1")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
 
     testImplementation(composeBom)

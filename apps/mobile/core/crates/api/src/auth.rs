@@ -20,6 +20,24 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 pub const PHONE_CLIENT: &str = "runova-mobile";
 pub const PHONE_REDIRECT: &str = "com.runovahq.app:/auth/callback";
 
+/// An app that signs in to Runova: what the website calls it, and the link it comes back with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhoneApp {
+    pub client: &'static str,
+    pub redirect: &'static str,
+}
+
+pub const RUNOVA: PhoneApp = PhoneApp {
+    client: PHONE_CLIENT,
+    redirect: PHONE_REDIRECT,
+};
+
+/// Runova Mail signs in only for its notifications (E167).
+pub const RUNOVA_MAIL: PhoneApp = PhoneApp {
+    client: "runova-mail",
+    redirect: "com.runovahq.mail:/auth/callback",
+};
+
 /// What a sign-in QR code starts with, so a stray code is never sent to the server.
 const QR_PREFIX: &str = "rq1.";
 /// 32 random bytes in base64url.
@@ -151,12 +169,23 @@ pub fn begin_sign_in_with_provider(
     provider: Option<&str>,
     random: &mut dyn FnMut(usize) -> Vec<u8>,
 ) -> SignInRequest {
+    begin_sign_in_of(&RUNOVA, site, device, provider, random)
+}
+
+/// The same for any app of Runova's.
+pub fn begin_sign_in_of(
+    app: &PhoneApp,
+    site: &str,
+    device: &DeviceInfo,
+    provider: Option<&str>,
+    random: &mut dyn FnMut(usize) -> Vec<u8>,
+) -> SignInRequest {
     let verifier = URL_SAFE_NO_PAD.encode(random(32));
     let state = URL_SAFE_NO_PAD.encode(random(16));
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let query = [
-        ("client_id", PHONE_CLIENT),
-        ("redirect_uri", PHONE_REDIRECT),
+        ("client_id", app.client),
+        ("redirect_uri", app.redirect),
         ("response_type", "code"),
         ("code_challenge", &challenge),
         ("code_challenge_method", "S256"),
@@ -190,8 +219,17 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 
 /// The code from the link the browser came back with.
 pub fn read_callback(url: &str, expected_state: &str) -> Result<String, AuthError> {
+    read_callback_of(&RUNOVA, url, expected_state)
+}
+
+/// The same for any app of Runova's.
+pub fn read_callback_of(
+    app: &PhoneApp,
+    url: &str,
+    expected_state: &str,
+) -> Result<String, AuthError> {
     let query = url
-        .strip_prefix(PHONE_REDIRECT)
+        .strip_prefix(app.redirect)
         .and_then(|rest| rest.strip_prefix('?'))
         .ok_or(AuthError::BadCallback)?;
     if query_value(query, "state").as_deref() != Some(expected_state) {
@@ -285,6 +323,7 @@ struct State {
 }
 
 pub struct Session {
+    app: PhoneApp,
     site: String,
     token_url: String,
     http: Arc<dyn HttpTransport>,
@@ -303,6 +342,7 @@ impl Session {
     ) -> Self {
         let site = site.trim_end_matches('/').to_owned();
         Self {
+            app: RUNOVA,
             token_url: format!("{site}/api/v1/device-tokens"),
             site,
             http,
@@ -315,10 +355,17 @@ impl Session {
         }
     }
 
+    /// The session of another app than Runova's own.
+    pub fn of(mut self, app: PhoneApp) -> Self {
+        self.app = app;
+        self
+    }
+
     /// Another session on the same site, network and clock, keeping its tokens in `store`. Used to
     /// add an account, or to act as one that is not the phone's active account.
     pub fn sibling(&self, store: Arc<dyn TokenStore>) -> Session {
         Session {
+            app: self.app,
             site: self.site.clone(),
             token_url: self.token_url.clone(),
             http: self.http.clone(),
@@ -385,7 +432,7 @@ impl Session {
                     "grantType": "authorization_code",
                     "code": code,
                     "codeVerifier": verifier,
-                    "redirectUri": PHONE_REDIRECT,
+                    "redirectUri": self.app.redirect,
                     "refreshToken": null,
                 }),
             )

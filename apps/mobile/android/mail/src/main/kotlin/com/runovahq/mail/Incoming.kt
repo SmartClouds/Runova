@@ -16,8 +16,22 @@ import uniffi.runova_mail.PersonInput
 sealed interface Wanted {
     data class Link(val address: String) : Wanted
 
+    /** What the browser brought back from a sign-in to Runova. */
+    data class SignedIn(val link: String) : Wanted
+
+    /** A notification was tapped. Without a [thread] it was about more than one. */
+    data class Conversation(val account: String, val thread: String?) : Wanted
+
     data class Letter(val to: List<PersonInput>, val subject: String, val text: String, val files: List<Uri>) : Wanted
 }
+
+private const val OPEN = "com.runovahq.mail.OPEN"
+
+/** Opens the app at a conversation. The address makes it another one than that of the next conversation. */
+fun conversation(context: Context, account: String, thread: String?): Intent = Intent(context, MainActivity::class.java)
+    .setAction(OPEN)
+    .setData(Uri.Builder().scheme("runova-mail").authority("open").appendPath(account).apply { thread?.let(::appendPath) }.build())
+    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
 /** The authority of the files this app lends to others. */
 fun lentBy(context: Context): String = "${context.packageName}.files"
@@ -38,8 +52,12 @@ fun wantedBy(intent: Intent, own: String): Wanted? {
 }
 
 private fun read(intent: Intent, own: String): Wanted? = when (intent.action) {
-    Intent.ACTION_VIEW, Intent.ACTION_SENDTO ->
-        intent.data?.takeIf { it.scheme.equals("mailto", ignoreCase = true) }?.let { Wanted.Link(it.toString()) }
+    Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> when (intent.data?.scheme?.lowercase()) {
+        "mailto" -> Wanted.Link(intent.data.toString())
+        "com.runovahq.mail" -> if (intent.action == Intent.ACTION_VIEW) Wanted.SignedIn(intent.data.toString()) else null
+        else -> null
+    }
+    OPEN -> intent.data?.pathSegments?.takeIf { it.isNotEmpty() }?.let { Wanted.Conversation(it[0], it.getOrNull(1)) }
     Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
         val files = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))

@@ -436,11 +436,22 @@ impl Mailbox {
             let there = format!("{} {}", kept.about, kept.letter["html"]).to_lowercase();
             text.split_whitespace().all(|word| there.contains(word))
         };
+        let folder = parameter(target, "folder");
+        let is_listed = |kept: &&Kept| {
+            let is_there = folder
+                .as_ref()
+                .is_none_or(|id| kept.about["folderId"] == **id);
+            let is_unread = parameter(target, "view").as_deref() == Some("unread");
+            is_there && !(is_unread && kept.about["isRead"] == true)
+        };
+        let mut seen = std::collections::HashSet::new();
         let items: Vec<Value> = self
             .messages
             .iter()
             .rev()
             .filter(has_all)
+            .filter(is_listed)
+            .filter(|kept| folder.is_none() || seen.insert(kept.about["threadId"].to_string()))
             .map(|kept| {
                 let about = &kept.about;
                 json!({

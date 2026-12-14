@@ -2,7 +2,10 @@
 //! the platform's secure store, so a sign-out that removes it there leaves nothing.
 
 use crate::secure::SecureStore;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 const INDEX: &str = "accounts";
@@ -92,6 +95,13 @@ pub fn save_tokens(store: &dyn SecureStore, id: &str, tokens: &Tokens) {
 
 pub fn remove_tokens(store: &dyn SecureStore, id: &str) {
     store.remove(slot(id));
+}
+
+/// What runovahq.com and a push call the account, so neither learns the mail server's id for it.
+pub fn tag_of(id: &str) -> String {
+    let mut tag = URL_SAFE_NO_PAD.encode(Sha256::digest(id));
+    tag.truncate(22);
+    tag
 }
 
 /// One or two letters that stand for somebody.

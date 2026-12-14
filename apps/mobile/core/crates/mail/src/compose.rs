@@ -13,6 +13,7 @@ use crate::http::{ANSWER_TIMEOUT, ApiError, Payload, read};
 use crate::letter::{Paper, QUOTE_CLASS, draw};
 use crate::letters::{FILE_TIMEOUT, MailError, file_kind, safe_name};
 use crate::mailbox::{NOTICE_SECONDS, Undo};
+use crate::news::NewLetter;
 use crate::people::{is_address, unique, view_of, written, written_all};
 use crate::rich::{self, RichText};
 use crate::session::{Session, now_ms};
@@ -115,6 +116,16 @@ pub(crate) struct Composer {
     round: u64,
     doubt: Option<(Doubt, Option<i64>)>,
     wrong: Option<String>,
+}
+
+/// What became of an answer from a notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Fate {
+    Going,
+    /// Nobody can be reached. It goes out by itself when that changes.
+    Later,
+    Sent,
+    Refused(String),
 }
 
 /// One thing the server has to do for a draft.
@@ -739,6 +750,70 @@ impl Runner {
         }
     }
 
+    /// Sends an answer without a screen. `fate_of` says what came of it.
+    pub fn send_reply(&mut self, account: &str, letter: &Letter, text: &str) -> Option<String> {
+        let at = letter.summary.sent_at.unwrap_or(letter.summary.received_at);
+        let date = self.deps.listener.written_date(at);
+        let lane = self.lane(account)?;
+        let mut draft = answer_to(
+            letter,
+            AnswerKind::Reply,
+            &lane.identities,
+            &lane.own,
+            &date,
+        );
+        (draft.text, draft.at, draft.is_touched) = (lines_of(text), now_ms(), true);
+        draft.wish = Some(Wish {
+            at: None,
+            undo_seconds: 0,
+        });
+        let id = new_id();
+        self.fates.insert(id.clone(), Fate::Going);
+        self.keep(account, &id, draft);
+        self.post(account, &id);
+        Some(id)
+    }
+
+    /// `is_last` when nobody asks again, so whatever comes later is said in the app.
+    pub fn fate_of(&mut self, id: &str, is_last: bool) -> Fate {
+        let fate = self.fates.get(id).cloned().unwrap_or(Fate::Later);
+        if is_last || fate != Fate::Going {
+            self.fates.remove(id);
+        }
+        if is_last && fate == Fate::Going {
+            return Fate::Later;
+        }
+        fate
+    }
+
+    /// Keeps what somebody answered to a letter that could not be read. Without its text there is
+    /// nothing to quote, so it waits in the drafts until somebody looked at it.
+    pub fn draft_reply(&mut self, about: &NewLetter, text: &str) {
+        let Some(lane) = self.lane(&about.account) else {
+            return;
+        };
+        let identity = usual(&lane.identities).cloned();
+        let named = (about.sender != about.address).then(|| about.sender.clone());
+        let draft = LocalDraft {
+            thread: about.thread.clone(),
+            from: identity.as_ref().map(|one| one.address.clone()),
+            to: vec![Person {
+                name: named,
+                address: about.address.clone(),
+            }],
+            subject: prefixed(false, &about.subject),
+            text: lines_of(text),
+            kept: signature_of(identity.as_ref()),
+            answers: Some(about.message.clone()),
+            is_touched: true,
+            at: now_ms(),
+            ..LocalDraft::default()
+        };
+        let id = new_id();
+        self.keep(&about.account, &id, draft);
+        self.post(&about.account, &id);
+    }
+
     fn did_not_open(&mut self, id: &str, error: &ApiError) {
         if self.composer.as_ref().is_some_and(|open| open.id == id) {
             self.composer = None;
@@ -1321,6 +1396,10 @@ impl Runner {
         } else {
             self.leaving.remove(id);
         }
+        if let Some(fate) = self.fates.get_mut(id) {
+            *fate = Fate::Sent;
+            return;
+        }
         match (wish.at, wish.undo_seconds) {
             (Some(_), _) => self.say("Scheduled.".to_owned(), Some(undo()), NOTICE_SECONDS),
             (None, 0) => self.say("Sent.".to_owned(), None, NOTICE_SECONDS),
@@ -1336,14 +1415,16 @@ impl Runner {
         error: &ApiError,
         mut draft: LocalDraft,
     ) {
-        let is_temporary = match error {
-            ApiError::Offline | ApiError::NotUnderstood => true,
-            ApiError::Refused(problem) => {
-                (problem.status >= 500 && problem.status != 507) || problem.status == 429
+        if *error == ApiError::SignedOut {
+            if let Some(fate) = self.fates.get_mut(id) {
+                *fate = Fate::Later;
             }
-            ApiError::SignedOut => return self.signed_out(account),
-        };
-        if is_temporary {
+            return self.signed_out(account);
+        }
+        if error.is_temporary() {
+            if let Some(fate) = self.fates.get_mut(id) {
+                *fate = Fate::Later;
+            }
             // The lane finds out by itself when the server is there again.
             if self.lane(account).is_some_and(|lane| !lane.is_offline) {
                 self.look(account);
@@ -1383,7 +1464,9 @@ impl Runner {
         draft.problem = Some(what.clone());
         self.keep(account, id, draft);
         let is_open = self.composer.as_ref().is_some_and(|open| open.id == id);
-        if was_going {
+        if let Some(fate) = self.fates.get_mut(id) {
+            *fate = Fate::Refused(what);
+        } else if was_going {
             self.complain(format!("It was not sent. {what}"));
         } else if !is_open || matches!(step, Step::Upload(_) | Step::Copy) {
             self.complain(what);

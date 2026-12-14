@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Runova.Website.Api.Mail;
 using Runova.Website.Api.Notifications;
 
 namespace Runova.Website.Tests.Notifications;
@@ -31,6 +32,30 @@ public class PushSenderTests
         Assert.Equal("proj-1", message["data"]!["itemId"]!.GetValue<string>());
         Assert.Equal(["android", "data", "notification", "token"], message.AsObject().Select(p => p.Key).Order().ToArray());
     }
+
+    /// <summary>
+    /// The phones of Runova Mail read these bytes, and their tests read this file (E167). Run with
+    /// UPDATE_SNAPSHOTS=1 to accept a change, and then change the apps with it.
+    /// </summary>
+    [Fact]
+    public async Task The_mail_app_gets_what_its_own_tests_read()
+    {
+        var delivery = new PushDelivery(
+            1, PushPlatforms.Android, "device-token", MailPushDispatcher.Line, MailPushDispatcher.Category, NotificationId: 0, "0193-message",
+            AccountTag: "q1Rk2Zt7_-sT9uVwXyZ012", App: PushApps.Mail);
+        var bodies = new JsonObject { ["android"] = FcmPushSender.Body(delivery), ["ios"] = ApnsPushSender.Body(delivery with { Platform = PushPlatforms.Ios }) };
+        var now = bodies.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
+
+        var file = Path.Combine(Path.GetDirectoryName(Here())!, "mail-push.json");
+        if (Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1")
+        {
+            await File.WriteAllTextAsync(file, now, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal((await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n"), now);
+    }
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
     [Fact]
     public void The_apns_body_is_the_line_and_identifiers_only()

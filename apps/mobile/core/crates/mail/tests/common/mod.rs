@@ -6,6 +6,7 @@
 pub mod contract;
 mod front;
 pub mod mailbox;
+pub mod site;
 
 use contract::{Call, Fill, Website, serve};
 use mailbox::Mailbox;
@@ -84,6 +85,10 @@ pub struct State {
     pub issued: usize,
     pub refreshes: usize,
     pub setup_required: bool,
+    /// What runovahq.com calls this server, once it is connected.
+    pub runova_id: Option<String>,
+    /// The subscription of each person's phone.
+    pub listening: HashMap<String, String>,
     pub mail: HashMap<String, Mailbox>,
     /// Every call that was answered, as `GET /api/v1/mail/changes?since=0&limit=100`.
     pub calls: Vec<String>,
@@ -314,6 +319,24 @@ fn answer(state: &mut State, call: &Call) -> Option<(u16, Value)> {
             state.people.iter_mut().find(|p| p.id == id)?.name = text("displayName");
             (200, state.account(&id))
         }
+        ("GET", "/api/v1/push") => {
+            let person = &state.sessions[signed?].person;
+            let id = state.listening.get(person);
+            (
+                200,
+                json!({ "serverId": state.runova_id, "subscriptionId": id }),
+            )
+        }
+        ("PUT", "/api/v1/push/subscription") => {
+            let person = state.sessions[signed?].person.clone();
+            state.listening.insert(person, text("id"));
+            (204, Value::Null)
+        }
+        ("DELETE", "/api/v1/push/subscription") => {
+            let person = state.sessions[signed?].person.clone();
+            state.listening.remove(&person);
+            (204, Value::Null)
+        }
         _ => {
             let id = state.sessions[signed?].person.clone();
             return state.mail.get_mut(&id)?.answer(call);
@@ -403,20 +426,33 @@ impl App {
 
     /// The app as it starts on a phone that holds something already.
     pub fn on(server: &FakeServer, phone: Phone) -> Self {
+        // Nobody is there, so a test that does not ask for Runova finds out when the app does.
+        Self::with_runova(server, "http://127.0.0.1:9", phone)
+    }
+
+    pub fn with_runova(server: &FakeServer, runova: &str, phone: Phone) -> Self {
+        Self::among(&[("mail.example.com", server)], runova, phone)
+    }
+
+    /// The app where each of these names leads to its server. Every other name leads nowhere.
+    pub fn among(servers: &[(&str, &FakeServer)], runova: &str, phone: Phone) -> Self {
         let (sender, views) = watch::channel(None);
-        let url = server.url.clone();
+        let known: HashMap<String, String> = servers
+            .iter()
+            .map(|(name, server)| (format!("https://{name}"), server.url.clone()))
+            .collect();
         let core = MailCore::start(Dependencies {
             platform: "android".to_owned(),
             app_version: "4.9.0".to_owned(),
             device_name: "Sam's phone".to_owned(),
             data: phone.data.0.clone(),
             pace: 0.02,
+            runova: runova.to_owned(),
             secure: phone.vault.clone(),
             listener: Arc::new(Screen(sender)),
-            // mail.example.com is the server of the test. Every other name leads nowhere.
-            reach: Arc::new(move |address| match address {
-                "https://mail.example.com" => url.clone(),
-                _ => "http://127.0.0.1:9".to_owned(),
+            reach: Arc::new(move |address| {
+                let nowhere = || "http://127.0.0.1:9".to_owned();
+                known.get(address).cloned().unwrap_or_else(nowhere)
             }),
         })
         .unwrap();

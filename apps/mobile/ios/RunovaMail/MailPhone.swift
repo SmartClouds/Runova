@@ -1,8 +1,10 @@
 import AVFoundation
+import AuthenticationServices
 import PhotosUI
 import QuickLook
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 /// The phone's own pickers, viewers and sharing.
 @MainActor
@@ -13,6 +15,7 @@ final class MailPhone: NSObject, Phone {
     private let core: any MailCoreProtocol
     private let lock: AppLock
     private let copies: Copies
+    private var browser: ASWebAuthenticationSession?
     /// What the viewer shows. It asks for it whenever it likes.
     private var looked: URL?
 
@@ -40,6 +43,33 @@ final class MailPhone: NSObject, Phone {
             isSecret ? [.localOnly: true, .expirationDate: Date().addingTimeInterval(2 * 60)] : [:]
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: options)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    // Notifications
+
+    func mayNotify() async -> Bool {
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        return status != .denied && status != .notDetermined
+    }
+
+    func askToNotify() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
+    }
+
+    func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+    }
+
+    func signInToRunova(_ link: String) {
+        guard let url = URL(string: link) else { return }
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "com.runovahq.mail") { [weak self] callback, _ in
+            // Nil when somebody closed the page.
+            guard let callback else { return }
+            Task { @MainActor in self?.core.pushCallback(url: callback.absoluteString) }
+        }
+        session.presentationContextProvider = self
+        browser = session
+        session.start()
     }
 
     // Files of a letter
@@ -141,6 +171,12 @@ final class MailPhone: NSObject, Phone {
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         show(alert)
+    }
+}
+
+extension MailPhone: ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        front?.view.window ?? ASPresentationAnchor()
     }
 }
 

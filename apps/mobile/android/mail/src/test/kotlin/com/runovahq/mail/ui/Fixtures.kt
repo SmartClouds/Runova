@@ -22,6 +22,9 @@ import uniffi.runova_mail.PersonView
 import uniffi.runova_mail.PlaceKind
 import uniffi.runova_mail.PlaceView
 import uniffi.runova_mail.PreferencesView
+import uniffi.runova_mail.PushAccountView
+import uniffi.runova_mail.PushState
+import uniffi.runova_mail.PushView
 import uniffi.runova_mail.ReaderView
 import uniffi.runova_mail.RichText
 import uniffi.runova_mail.RowView
@@ -116,7 +119,21 @@ fun mailView(
     composer: ComposerView? = null,
     notice: NoticeView? = null,
     preferences: PreferencesView = PreferencesView(10u, false, emptyList()),
-) = MailView(accounts, mailbox, search, reader, composer, notice, preferences, signIn)
+    push: PushView = push(),
+) = MailView(accounts, mailbox, search, reader, composer, notice, preferences, push, signIn)
+
+fun push(
+    isOn: Boolean = false,
+    states: List<PushState> = emptyList(),
+    isBusy: Boolean = false,
+    problem: String? = null,
+    hasToken: Boolean = true,
+) = PushView(
+    isOn, if (isOn) "sam@runova.example" else null, isBusy, problem, hasToken,
+    listOf(sam, kim).zip(states) { who, state ->
+        PushAccountView(who.id, who.email, state, if (state == PushState.FAILED) "That is too many phones." else null)
+    },
+)
 
 fun signIn(
     step: SignInStep,

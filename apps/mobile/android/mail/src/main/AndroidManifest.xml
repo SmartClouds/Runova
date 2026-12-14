@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".MailApplication"
@@ -34,6 +35,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="mailto" />
             </intent-filter>
+            <!-- The browser brings a sign-in to Runova back, for notifications. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.runovahq.mail" android:path="/auth/callback" />
+            </intent-filter>
             <!-- Text and files somebody shares from another app. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -42,6 +50,19 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- Google does not hear of this phone until somebody turns notifications on. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".NewsReceiver"
+            android:exported="false" />
 
         <!-- Lends one file at a time to the app somebody opens or shares it with. -->
         <provider

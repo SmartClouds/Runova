@@ -76,6 +76,7 @@ jobs:
       RUNOVA_FIREBASE_APP_ID: ${{ secrets.RUNOVA_FIREBASE_APP_ID }}
       RUNOVA_FIREBASE_PROJECT_ID: ${{ secrets.RUNOVA_FIREBASE_PROJECT_ID }}
       RUNOVA_FIREBASE_SENDER_ID: ${{ secrets.RUNOVA_FIREBASE_SENDER_ID }}
+      RUNOVA_MAIL_FIREBASE_APP_ID: ${{ secrets.RUNOVA_MAIL_FIREBASE_APP_ID }}
     steps:
       - name: Are the signing secrets set?
         id: secrets
@@ -90,7 +91,7 @@ jobs:
           # app starts Firebase with the other values empty, and that throws at launch.
           firebase=$(printf '%s\n' "$RUNOVA_FIREBASE_API_KEY" "$RUNOVA_FIREBASE_APP_ID" "$RUNOVA_FIREBASE_PROJECT_ID" "$RUNOVA_FIREBASE_SENDER_ID" | grep -c . || true)
           case "$firebase" in
-            4) ;;
+            4) [ -n "$RUNOVA_MAIL_FIREBASE_APP_ID" ] || echo "::warning::RUNOVA_MAIL_FIREBASE_APP_ID is not set, so Runova Mail will not receive push notifications. See docs/mobile-release-setup.md." ;;
             0) echo "::warning::The RUNOVA_FIREBASE_* secrets are not set, so this build will not receive push notifications. See docs/mobile-release-setup.md." ;;
             *) echo "::error::Only $firebase of the 4 RUNOVA_FIREBASE_* secrets are set. See docs/mobile-release-setup.md."; exit 1 ;;
           esac
@@ -333,7 +334,7 @@ jobs:
           # What is in each app, and what its signature has to keep.
           if [ "$APP" = RunovaMail ]; then
             bundle_id=com.runovahq.mail
-            extensions=(RunovaMailShare)
+            extensions=(RunovaMailShare RunovaMailNotifications)
           else
             bundle_id=com.runovahq.app
             extensions=(RunovaNotifications)
@@ -414,22 +415,21 @@ jobs:
             fi
           }
           capability() { echo "Turn on $1 for $bundle_id in the Apple developer account (docs/mobile-release-setup.md), then run this again."; }
+          check "$signed" "<key>aps-environment</key>" "$(capability "Push Notifications")"
           if [ "$APP" = Runova ]; then
-            check "$signed" "<key>aps-environment</key>" "$(capability "Push Notifications")"
             check "$signed" "webcredentials:runovahq.com" "$(capability "Associated Domains")"
             check "$signed" "com.apple.developer.applesignin" "$(capability "Sign in with Apple")"
           fi
           bundles=("$signed")
           for extension in "${extensions[@]}"; do
             # The one that takes what other apps share has no keychain group, and is not to get one.
-            if [ "$extension" = RunovaMailShare ]; then
-              for bundle in "$signed" "$signed/PlugIns/$extension.appex"; do
-                check "$bundle" "group.com.runovahq.mail" "$(capability "App Groups")"
-              done
-            else
-              bundles+=("$signed/PlugIns/$extension.appex")
-            fi
+            if [ "$extension" != RunovaMailShare ]; then bundles+=("$signed/PlugIns/$extension.appex"); fi
           done
+          if [ "$APP" = RunovaMail ]; then
+            for bundle in "$signed" "$signed"/PlugIns/*.appex; do
+              check "$bundle" "<string>group.com.runovahq.mail</string>" "$(capability "App Groups")"
+            done
+          fi
           for bundle in "${bundles[@]}"; do
             check "$bundle" "$group" "The ad-hoc signing above did not carry the keychain group."
             read_group=$(plutil -extract RunovaKeychainGroup raw -o - "$bundle/Info.plist" || true)

@@ -105,7 +105,31 @@ func mailView(
         MailView(
             accounts: accounts, mailbox: accounts.isEmpty ? nil : box, search: nil, reader: nil, composer: nil,
             notice: nil, preferences: PreferencesView(undoSeconds: 10, loadsPictures: false, picturesFrom: []),
-            signIn: signIn), change)
+            push: push(), signIn: signIn), change)
+}
+
+func push(
+    _ isOn: Bool = false, _ states: [PushState] = [], isBusy: Bool = false, problem: String? = nil, hasToken: Bool = true
+) -> PushView {
+    PushView(
+        isOn: isOn, email: isOn ? "sam@runova.example" : nil, isBusy: isBusy, problem: problem, hasToken: hasToken,
+        accounts: zip([sam, kim], states).map { who, state in
+            PushAccountView(
+                account: who.id, email: who.email, state: state,
+                problem: state == .failed ? "That is too many phones." : nil)
+        })
+}
+
+func new(_ thread: String = "a", _ sender: String = "Noor Haddad", _ subject: String = "Keys for the house") -> NewLetter {
+    NewLetter(
+        account: "1", thread: thread, message: "m-\(thread)", sender: sender, address: "noor@example.org", initials: "NH",
+        tone: 2, subject: subject, preview: "They are in the box.", at: at("2026-12-14T09:41"))
+}
+
+func news(_ letters: NewLetter..., more: UInt32 = 0, isOnlyAccount: Bool = true, hasAnswer: Bool = true) -> News {
+    News(
+        account: "1", email: "sam@example.com", isOnlyAccount: isOnlyAccount, hasAnswer: hasAnswer, letters: letters,
+        more: more, badge: 3)
 }
 
 func signIn(

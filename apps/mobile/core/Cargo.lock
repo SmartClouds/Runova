@@ -1972,14 +1972,17 @@ dependencies = [
 name = "runova-mail"
 version = "4.9.0"
 dependencies = [
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "getrandom 0.4.4",
  "reqwest",
+ "runova-api",
  "runova-signalr",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "tokio-tungstenite",

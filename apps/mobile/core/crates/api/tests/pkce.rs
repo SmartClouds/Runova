@@ -1,8 +1,8 @@
 //! The browser half of signing in.
 
 use runova_api::auth::{
-    AuthError, DeviceInfo, PHONE_REDIRECT, begin_sign_in, begin_sign_in_with_provider,
-    read_callback,
+    AuthError, DeviceInfo, PHONE_REDIRECT, RUNOVA_MAIL, begin_sign_in, begin_sign_in_of,
+    begin_sign_in_with_provider, read_callback, read_callback_of,
 };
 
 fn device() -> DeviceInfo {
@@ -125,4 +125,35 @@ fn no_hint_is_the_plain_sign_in_link() {
 
     assert_eq!(plain.url, none.url);
     assert!(!plain.url.contains("provider="));
+}
+
+#[test]
+fn another_app_of_runova_signs_in_as_itself() {
+    let request = begin_sign_in_of(
+        &RUNOVA_MAIL,
+        "https://runovahq.com",
+        &device(),
+        None,
+        &mut rfc_bytes,
+    );
+
+    assert!(request.url.contains("client_id=runova-mail&"));
+    assert!(
+        request
+            .url
+            .contains("redirect_uri=com.runovahq.mail%3A%2Fauth%2Fcallback&")
+    );
+    let back = format!(
+        "com.runovahq.mail:/auth/callback?code=c&state={}",
+        request.state
+    );
+    assert_eq!(
+        read_callback_of(&RUNOVA_MAIL, &back, &request.state),
+        Ok("c".to_owned())
+    );
+    // A link to the Runova app is not for this one.
+    assert_eq!(
+        read_callback(&back, &request.state),
+        Err(AuthError::BadCallback)
+    );
 }

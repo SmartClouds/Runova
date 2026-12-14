@@ -321,6 +321,7 @@ impl Runner {
                     lane.wants |= changes.more;
                 }
                 self.over_it(id);
+                self.have_seen(id);
                 self.mail_came(id);
             }
             Err(error) if error.is("resync-required") => {

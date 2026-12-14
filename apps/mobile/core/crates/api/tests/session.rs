@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use runova_api::auth::{
-    AuthError, DeviceInfo, QrPoll, Session, StoredTokens, TokenStore, is_demo_code, is_demo_token,
-    read_qr_code,
+    AuthError, DeviceInfo, QrPoll, RUNOVA_MAIL, Session, StoredTokens, TokenStore, is_demo_code,
+    is_demo_token, read_qr_code,
 };
 use runova_api::http::{HttpError, HttpReply, HttpTransport};
 use serde_json::{Value, json};
@@ -787,4 +787,22 @@ async fn the_demo_refreshes_like_any_session() {
     let (_, body) = world.http.calls().remove(1);
     assert_eq!(body["grantType"], "refresh_token");
     assert_eq!(body["refreshToken"], "rrm1.refresh-1");
+}
+
+#[tokio::test]
+async fn another_app_trades_its_code_with_its_own_redirect() {
+    let world = world();
+    world.http.answer(200, tokens_body(1));
+    let session = Session::new(
+        "https://runovahq.com",
+        world.http.clone(),
+        world.store.clone(),
+        Box::new(|| 0),
+    )
+    .of(RUNOVA_MAIL);
+
+    session.complete_sign_in("code", "verifier").await.unwrap();
+
+    let (_, body) = &world.http.calls()[0];
+    assert_eq!(body["redirectUri"], "com.runovahq.mail:/auth/callback");
 }

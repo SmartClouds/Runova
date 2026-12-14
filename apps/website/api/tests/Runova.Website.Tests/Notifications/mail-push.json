@@ -1,0 +1,32 @@
+{
+  "android": {
+    "message": {
+      "token": "device-token",
+      "data": {
+        "category": "mail",
+        "notificationId": "0",
+        "itemId": "0193-message",
+        "account": "q1Rk2Zt7_-sT9uVwXyZ012",
+        "fallback": "New mail"
+      },
+      "android": {
+        "priority": "high"
+      }
+    }
+  },
+  "ios": {
+    "aps": {
+      "alert": {
+        "title": "Runova Mail",
+        "body": "New mail"
+      },
+      "sound": "default",
+      "thread-id": "mail",
+      "mutable-content": 1
+    },
+    "category": "mail",
+    "notificationId": "0",
+    "itemId": "0193-message",
+    "account": "q1Rk2Zt7_-sT9uVwXyZ012"
+  }
+}

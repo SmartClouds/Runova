@@ -1,18 +1,5 @@
 import SwiftUI
 
-/// Keeps sign-ins in the Keychain, where the notification extension can read them too.
-final class MailKeychain: SecureStore {
-    private let items = KeychainItems(
-        service: "com.runovahq.mail.secure",
-        group: Bundle.main.object(forInfoDictionaryKey: "RunovaKeychainGroup") as? String)
-
-    func get(key: String) -> String? { items.get(key) }
-
-    func set(key: String, value: String) { items.set(key, value) }
-
-    func remove(key: String) { items.remove(key) }
-}
-
 /// Holds the core and publishes what it says for SwiftUI.
 @MainActor
 final class MailModel: ObservableObject {
@@ -20,6 +7,8 @@ final class MailModel: ObservableObject {
     /// Nil until `start`, and after it only when the phone has no room for the mail.
     @Published private(set) var core: MailCore?
     @Published private(set) var hasFailed = false
+    /// A notification said what to show, so the letter that was open last time does not come over it.
+    private(set) var wasLed = false
 
     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     private let secure: SecureStore
@@ -55,6 +44,13 @@ final class MailModel: ObservableObject {
     func resume() { core?.resume() }
 
     func pause() { core?.pause() }
+
+    /// Somebody tapped a notification. Without a `thread` it was about more than one.
+    func open(account: String, thread: String?) {
+        wasLed = true
+        core?.switchAccount(account: account)
+        if let thread { core?.openThread(at: ThreadRef(account: account, thread: thread)) }
+    }
 
     fileprivate func show(_ view: MailView) { self.view = view }
 }

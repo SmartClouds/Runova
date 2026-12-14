@@ -299,18 +299,17 @@ fun RunovaIconTile(icon: String, tone: BadgeTone = BadgeTone.Primary, modifier: 
 }
 
 /** The six colours an account's avatar can take, one per `tone` the core gives it (E118), far apart in hue. */
-@Composable
-fun avatarInk(tone: Int): Color {
-    val colors = RunovaTheme.colors
-    return when (tone.mod(6)) {
-        0 -> colors.primary
-        1 -> colors.severityInfo
-        2 -> colors.severityMedium
-        3 -> colors.severityLow
-        4 -> colors.severityCritical
-        else -> colors.severityHigh
-    }
+fun RunovaPalette.avatarInk(tone: Int): Color = when (tone.mod(6)) {
+    0 -> primary
+    1 -> severityInfo
+    2 -> severityMedium
+    3 -> severityLow
+    4 -> severityCritical
+    else -> severityHigh
 }
+
+@Composable
+fun avatarInk(tone: Int): Color = RunovaTheme.colors.avatarInk(tone)
 
 /**
  * An account as its initials on a tinted disc. The account in use gets a ring in its colour,

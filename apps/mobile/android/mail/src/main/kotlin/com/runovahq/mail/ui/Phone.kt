@@ -27,6 +27,17 @@ interface Phone {
     fun pickPhotos()
 
     fun takePhoto()
+
+    /** The app was made with the service that wakes the phone. */
+    val canBeWoken: Boolean
+
+    /** The phone lets the app show notifications. */
+    val mayNotify: Boolean
+
+    /** Asks whether the app may show notifications, where the phone still asks. */
+    fun askToNotify(then: (Boolean) -> Unit)
+
+    fun openNotificationSettings()
 }
 
 val LocalCore = staticCompositionLocalOf<MailCoreInterface> { error("The core is given at the root.") }

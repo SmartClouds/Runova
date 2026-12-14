@@ -125,7 +125,7 @@ pub fn safe_name(name: &str) -> String {
 }
 
 /// Ids come from a server and become part of a path.
-fn is_plain_id(id: &str) -> bool {
+pub(crate) fn is_plain_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
@@ -245,7 +245,7 @@ fn view(
 }
 
 /// Everything there is to know before a letter is drawn.
-struct Asked {
+pub(crate) struct Asked {
     key: i64,
     session: Option<Arc<Session>>,
     letter: Option<Letter>,
@@ -334,7 +334,11 @@ fn on_phone(path: &Path, name: String, content_type: String) -> FileOnPhone {
 
 impl MailCore {
     /// The letter as the phone has it, or else from the server.
-    async fn letter_of(&self, account: &str, id: &str) -> Result<(Letter, Asked), MailError> {
+    pub(crate) async fn letter_of(
+        &self,
+        account: &str,
+        id: &str,
+    ) -> Result<(Letter, Asked), MailError> {
         let (of, message) = (account.to_owned(), id.to_owned());
         let mut asked = self
             .ask(move |runner| runner.ask_for_letter(&of, &message))

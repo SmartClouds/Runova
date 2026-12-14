@@ -22,12 +22,17 @@ import com.runovahq.app.design.RunovaTheme
 import com.runovahq.mail.ui.LockState
 import com.runovahq.mail.ui.MailRoot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import uniffi.runova_mail.ThreadRef
 
 private const val ALLOWED = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
 class MainActivity : FragmentActivity() {
     private val engine get() = (application as MailApplication).engine
+    private val board get() = (application as MailApplication).board
     private val appLock get() = sharedLock(this)
     private var lockProblem by mutableStateOf<String?>(null)
     private var isAsking = false
@@ -52,8 +57,15 @@ class MainActivity : FragmentActivity() {
         )
         hideFromRecents()
         // Made anew, it would write the same letter again.
-        if (savedInstanceState == null) write(intent)
+        if (savedInstanceState == null) follow(intent)
         lifecycleScope.launch(Dispatchers.IO) { tidyCopies(cacheDir, System.currentTimeMillis()) }
+        lifecycleScope.launch {
+            // Turned on here, or on before: the address Google gives this phone may be another one now.
+            engine.view.mapNotNull { it?.push?.isOn }.distinctUntilChanged().collect { Waking.turn(it, engine.core::pushToken) }
+        }
+        lifecycleScope.launch {
+            engine.view.mapNotNull { it?.accounts }.distinctUntilChangedBy { all -> all.map { it.id } }.collect(board::tidy)
+        }
         setContent {
             val view by engine.view.collectAsState()
             RunovaTheme {
@@ -66,6 +78,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         appLock.returned()
+        board.clear()
         engine.core.resume()
     }
 
@@ -78,7 +91,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        write(intent)
+        follow(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -86,13 +99,18 @@ class MainActivity : FragmentActivity() {
         phone.keep(outState, engine.view.value?.composer)
     }
 
-    /** Opens the letter another app wants written. The lock, when it is on, stays before it. */
-    private fun write(intent: Intent) {
+    /** Does what another app, the browser or a notification wants. The lock, when it is on, stays before it. */
+    private fun follow(intent: Intent) {
         when (val wanted = wantedBy(intent, lentBy(this))) {
             is Wanted.Link -> engine.core.writeToLink(wanted.address)
             is Wanted.Letter -> {
                 engine.core.write(wanted.to, wanted.subject, wanted.text)
                 phone.attach(wanted.files)
+            }
+            is Wanted.SignedIn -> engine.core.pushCallback(wanted.link)
+            is Wanted.Conversation -> {
+                engine.core.switchAccount(wanted.account)
+                wanted.thread?.let { engine.core.openThread(ThreadRef(wanted.account, it)) }
             }
             null -> Unit
         }
@@ -139,7 +157,7 @@ class MainActivity : FragmentActivity() {
 
         /** One for the process, so turning the phone does not lock or unlock anything. */
         fun sharedLock(context: Context): AppLock = lock ?: AppLock(
-            context.applicationContext.getSharedPreferences("mail-settings", Context.MODE_PRIVATE),
+            mailSettings(context.applicationContext),
             SystemClock::elapsedRealtime,
         ).also { lock = it }
     }

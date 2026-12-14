@@ -57,6 +57,9 @@ final class FakeCore: MailCoreProtocol {
     nonisolated func editDraft(account: String, draft: String) { note("editDraft", account, draft) }
     nonisolated func keepMine() { note("keepMine") }
     nonisolated func loadMore() {}
+    nonisolated func pushCallback(url: String) { note("pushCallback", url) }
+    nonisolated func pushToken(token: String) { note("pushToken", token) }
+    nonisolated func stopPush() { note("stopPush") }
     nonisolated func openPlace(place: String) { note("openPlace", place) }
     nonisolated func openThread(at: ThreadRef) { note("openThread", at) }
     nonisolated func pause() { note("pause") }
@@ -89,6 +92,12 @@ final class FakeCore: MailCoreProtocol {
     nonisolated func write(to: [PersonInput], subject: String, text: String) { note("write", to, subject, text) }
     nonisolated func writeToLink(link: String) { note("writeToLink", link) }
 
+    func news(tag: String) async -> News? { answers["news"] as? News }
+    func actOnNews(letter: NewLetter, action: Action) async throws { try await answer("actOnNews", letter, action) }
+    func replyToNews(letter: NewLetter, text: String) async throws -> ReplyState {
+        try await answer("replyToNews", letter, text)
+    }
+    func pushLink() async throws -> String { try await answer("pushLink") }
     func addFolder(account: String, name: String, parent: String?) async throws {
         try await answer("addFolder", account, name, parent)
     }
@@ -149,6 +158,7 @@ private func shortly(_ value: Any?) -> String {
     switch value {
     case nil: return "nil"
     case let one as ThreadRef: return "\(one.account)/\(one.thread)"
+    case let one as NewLetter: return "\(one.account)/\(one.thread)"
     case let one as PersonInput: return [one.name, one.address].compactMap { $0 }.joined(separator: ":")
     case let all as [ThreadRef]: return "[\(all.map(shortly).joined(separator: ","))]"
     case let all as [PersonInput]: return "[\(all.map(shortly).joined(separator: ","))]"
@@ -175,4 +185,17 @@ final class FakePhone: Phone {
     func pickFiles() { core.note("pickFiles") }
     func pickPhotos() { core.note("pickPhotos") }
     func takePhoto() { core.note("takePhoto") }
+
+    /// What the owner of the phone said, and what they say when they are asked.
+    var isAllowed = true
+    var allows = true
+
+    func mayNotify() async -> Bool { isAllowed }
+    func askToNotify() async -> Bool {
+        core.note("askToNotify")
+        isAllowed = allows
+        return allows
+    }
+    func openNotificationSettings() { core.note("notificationSettings") }
+    func signInToRunova(_ link: String) { core.note("link", link) }
 }

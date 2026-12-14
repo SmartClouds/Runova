@@ -46,6 +46,7 @@ final class Stage {
     static let tablet = CGSize(width: 1280, height: 800)
 
     let core = FakeCore()
+    let owner: FakePhone
     /// The letter that is drawn last. A web view would draw it in another process, which no picture shows.
     private(set) var page: LetterPage?
     private let window: UIWindow
@@ -59,10 +60,11 @@ final class Stage {
         _ = listens
         self.test = test
         shown = Shown(view)
+        owner = FakePhone(core)
         window = UIWindow(frame: CGRect(origin: .zero, size: size))
         core.answers.merge(answers) { $1 }
         window.overrideUserInterfaceStyle = dark ? .dark : .light
-        let root = StageRoot(shown: shown, lock: lock, dark: dark, core: core, phone: FakePhone(core)) { [weak self] page in
+        let root = StageRoot(shown: shown, lock: lock, dark: dark, core: core, phone: owner) { [weak self] page in
             self?.page = page
             return AnyView(
                 RunovaText(page.document, color: dark ? nil : .black).padding(6).frame(maxWidth: .infinity, alignment: .leading))

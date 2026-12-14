@@ -1,5 +1,6 @@
 package com.runovahq.mail
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -10,15 +11,23 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import com.runovahq.mail.ui.Phone
 import java.io.File
@@ -69,9 +78,21 @@ class AndroidPhone(
         activity.registerForActivityResult(OpenMultipleDocuments(), ::attach)
     private val photos = activity.registerForActivityResult(PickMultipleVisualMedia(), ::attach)
     private val camera = activity.registerForActivityResult(TakePicture(), ::tookPhoto)
+    private val asking = activity.registerForActivityResult(RequestPermission()) { isAllowed ->
+        lookAgain()
+        afterAsking?.invoke(isAllowed)
+        afterAsking = null
+    }
+    private var afterAsking: ((Boolean) -> Unit)? = null
     private val places = activity.registerForActivityResult(SaveFile(), ::saveTo)
 
+    override val canBeWoken get() = Waking.isThere
+    override var mayNotify by mutableStateOf(NotificationManagerCompat.from(activity).areNotificationsEnabled())
+        private set
+
     init {
+        // Somebody may come back from the phone's settings, where they changed it.
+        activity.lifecycle.addObserver(LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) lookAgain() })
         // The phone ends apps it needs the memory of, also while somebody takes a photo for a letter.
         val account = kept?.getString(ACCOUNT)
         if (account != null && view?.composer == null) {
@@ -138,6 +159,22 @@ class AndroidPhone(
         photo = file.path
         camera.launch(uriOf(file))
     }
+
+    private fun lookAgain() {
+        mayNotify = NotificationManagerCompat.from(activity).areNotificationsEnabled()
+    }
+
+    override fun askToNotify(then: (Boolean) -> Unit) {
+        lookAgain()
+        if (mayNotify || Build.VERSION.SDK_INT < 33) return then(mayNotify)
+        afterAsking = then
+        asking.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun openNotificationSettings() = start(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName),
+        "Open the settings of this phone, and look for Runova Mail under Apps.",
+    )
 
     private fun picking(launch: () -> Unit) = try {
         launch()

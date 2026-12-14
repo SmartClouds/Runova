@@ -11,6 +11,7 @@ enum Settings {
     static let senders = "settings/senders"
     static let rules = "settings/rules"
     static let reading = "settings/reading"
+    static let notifications = "settings/notifications"
 }
 
 /// The page `name` leads to. `onOpen` goes to another one, or with nil back to the mail.
@@ -33,8 +34,11 @@ struct SettingsPage: View {
             case Settings.senders: SendersPage(account: account, onBack: back).id(account.id)
             case Settings.rules: RulesPage(account: account, box: box, onBack: back).id(account.id)
             case Settings.reading: ReadingPage(set: view.preferences, onBack: back)
+            case Settings.notifications: NotificationsPage(push: view.push, lock: lock, onBack: back)
             case Settings.home:
-                Overview(account: account, set: view.preferences, lock: lock, version: version, onBack: back) { onOpen($0) }
+                Overview(
+                    account: account, set: view.preferences, push: view.push, lock: lock, version: version, onBack: back
+                ) { onOpen($0) }
             default: AccountsPage(accounts: view.accounts, onBack: back)
             }
         }
@@ -44,11 +48,13 @@ struct SettingsPage: View {
 private struct Overview: View {
     let account: AccountView
     let set: PreferencesView
+    let push: PushView
     let lock: LockState
     let version: String
     let onBack: () -> Void
     let onOpen: (String) -> Void
 
+    @State private var mayNotify = true
     @Environment(\.phone) private var phone
     @Environment(\.palette) private var palette
 
@@ -79,6 +85,7 @@ private struct Overview: View {
                 row("Rules", "Sort new mail when it comes in", RunovaIcons.filter, Settings.rules)
             }
             Panel(title: "This phone") {
+                row("Notifications", pushLine(push, mayNotify: mayNotify), RunovaIcons.notifications, Settings.notifications)
                 row(
                     "Reading and sending",
                     set.undoSeconds == 0 ? "Letters go out at once" : "\(set.undoSeconds) seconds to take a letter back",
@@ -92,6 +99,7 @@ private struct Overview: View {
             RunovaText("Runova Mail \(version)", style: RunovaType.small, color: palette.mutedForeground)
                 .frame(maxWidth: .infinity)
         }
+        .watchesPermission($mayNotify)
     }
 }
 

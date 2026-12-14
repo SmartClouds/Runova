@@ -29,6 +29,7 @@ private const val SORTING = "$SETTINGS/folders"
 private const val SENDERS = "$SETTINGS/senders"
 private const val RULES = "$SETTINGS/rules"
 private const val READING = "$SETTINGS/reading"
+private const val NOTIFICATIONS = "$SETTINGS/notifications"
 
 /** How deep in the settings a page is. Nothing open is 0. */
 internal fun depthOf(page: String?): Int = if (page == null) 0 else page.count { it == '/' } + 1
@@ -48,6 +49,7 @@ internal fun SettingsPage(name: String, view: MailView, lock: LockState, version
         SENDERS -> SendersPage(account, back)
         RULES -> RulesPage(account, box, back)
         READING -> ReadingPage(view, back)
+        NOTIFICATIONS -> NotificationsPage(view.push, lock, back)
         else -> Overview(view, lock, version, back, onOpen)
     }
 }
@@ -74,6 +76,7 @@ private fun Overview(view: MailView, lock: LockState, version: String, onBack: (
             SettingRow("Rules", "Sort new mail when it comes in", RunovaIcons.Filter) { onOpen(RULES) }
         }
         Group("This phone") {
+            SettingRow("Notifications", pushLine(view.push, phone.mayNotify), RunovaIcons.Notifications) { onOpen(NOTIFICATIONS) }
             val undo = view.preferences.undoSeconds
             SettingRow(
                 "Reading and sending",

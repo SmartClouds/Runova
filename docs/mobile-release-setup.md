@@ -24,9 +24,10 @@ App IDs, then App, and register these as Explicit:
 | Runova Notifications | `com.runovahq.app.notifications` | none |
 | Runova Mail | `com.runovahq.mail` | Push Notifications, App Groups |
 | Runova Mail Share | `com.runovahq.mail.share` | App Groups |
+| Runova Mail Notifications | `com.runovahq.mail.notifications` | App Groups |
 
 Runova Mail and its share extension hand files to each other through an app group. On Identifiers, press
-+, choose App Groups and register `group.com.runovahq.mail`. Then open both Runova Mail App IDs, press
++, choose App Groups and register `group.com.runovahq.mail`. Then open all three Runova Mail App IDs, press
 Configure next to App Groups and tick it. CD stops with a clear error when a signature lacks it.
 
 iOS only offers Runova Mail as the phone's default mail app once Apple has granted the team the
@@ -105,25 +106,30 @@ Mac user, since anything running as it can still reach the runner program and th
 ## 6. Firebase and the Android build
 
 In the [Firebase console](https://console.firebase.google.com), create a project called Runova. Open
-Project settings, General, Your apps, add an Android app with the package name `com.runovahq.app`, and
-download `google-services.json`. The build doesn't read that file and it shouldn't be committed. It's
-only where these four values come from:
+Project settings, General, Your apps, add an Android app with the package name `com.runovahq.app` and
+another one with `com.runovahq.mail`, and download `google-services.json`. It holds both. The build
+doesn't read that file and it shouldn't be committed. It's only where these five values come from:
 
 | Secret | Field in `google-services.json` |
 |---|---|
 | `RUNOVA_FIREBASE_API_KEY` | `client[0].api_key[0].current_key` |
-| `RUNOVA_FIREBASE_APP_ID` | `client[0].client_info.mobilesdk_app_id` |
+| `RUNOVA_FIREBASE_APP_ID` | `client_info.mobilesdk_app_id` of the client with `com.runovahq.app` |
+| `RUNOVA_MAIL_FIREBASE_APP_ID` | `client_info.mobilesdk_app_id` of the client with `com.runovahq.mail` |
 | `RUNOVA_FIREBASE_PROJECT_ID` | `project_info.project_id` |
 | `RUNOVA_FIREBASE_SENDER_ID` | `project_info.project_number` |
 
 ```
 gh secret set RUNOVA_FIREBASE_API_KEY --repo SmartClouds/Runova --body "<value>"
 gh secret set RUNOVA_FIREBASE_APP_ID --repo SmartClouds/Runova --body "<value>"
+gh secret set RUNOVA_MAIL_FIREBASE_APP_ID --repo SmartClouds/Runova --body "<value>"
 gh secret set RUNOVA_FIREBASE_PROJECT_ID --repo SmartClouds/Runova --body "<value>"
 gh secret set RUNOVA_FIREBASE_SENDER_ID --repo SmartClouds/Runova --body "<value>"
 ```
 
-Set all four or none. CD stops the build if only some are set, because the app would break at launch.
+Set all four `RUNOVA_FIREBASE_*` or none. CD stops the build if only some are set, because the app would
+break at launch. Without `RUNOVA_MAIL_FIREBASE_APP_ID` only Runova Mail gets no push, and says so.
+
+If you limited the API key to one package name in the Google Cloud console, allow both.
 
 ## 7. Firebase service account
 
@@ -183,11 +189,11 @@ and the inbox still works.
 gh secret list --repo SmartClouds/Runova
 ```
 
-You should see these 12 names: `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`,
+You should see these 13 names: `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`,
 `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_BASE64`, `RUNOVA_ANDROID_KEYSTORE_BASE64`,
 `RUNOVA_ANDROID_STORE_PASSWORD`, `RUNOVA_ANDROID_KEY_ALIAS`, `RUNOVA_ANDROID_KEY_PASSWORD`,
-`RUNOVA_FIREBASE_API_KEY`, `RUNOVA_FIREBASE_APP_ID`, `RUNOVA_FIREBASE_PROJECT_ID` and
-`RUNOVA_FIREBASE_SENDER_ID`.
+`RUNOVA_FIREBASE_API_KEY`, `RUNOVA_FIREBASE_APP_ID`, `RUNOVA_FIREBASE_PROJECT_ID`,
+`RUNOVA_FIREBASE_SENDER_ID` and `RUNOVA_MAIL_FIREBASE_APP_ID`.
 
 ## 11. Release, server first
 

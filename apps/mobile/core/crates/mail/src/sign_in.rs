@@ -5,6 +5,7 @@ use crate::accounts::{Saved, load_tokens, save_tokens};
 use crate::engine::Runner;
 use crate::find::{Found, domain_of, look, name_of, server_address, usual_address};
 use crate::http::{ApiError, Payload, Problem};
+use crate::letters::is_plain_id;
 use crate::session::{Account, Granted, now_ms};
 use crate::view::{SignInStep, SignInView};
 use reqwest::Method;
@@ -60,7 +61,6 @@ impl SignIn {
     }
 }
 
-/// Why a sign-in was refused.
 /// Six digits come from the authenticator app, maybe with a space. Anything else is a recovery code.
 pub(crate) fn code_or_recovery(typed: &str) -> (Option<String>, Option<String>) {
     let digits = typed.replace(' ', "");
@@ -71,6 +71,7 @@ pub(crate) fn code_or_recovery(typed: &str) -> (Option<String>, Option<String>) 
     (None, (!typed.is_empty()).then(|| typed.to_owned()))
 }
 
+/// Why a sign-in was refused.
 fn refusal(error: &ApiError, step: SignInStep) -> String {
     match error {
         ApiError::Refused(Problem { slug, retry_at, .. }) if slug == "sign-in-blocked" => {
@@ -86,6 +87,23 @@ fn refusal(error: &ApiError, step: SignInStep) -> String {
         },
         _ => error.text(),
     }
+}
+
+/// Why the account a server names cannot be one of its own. `known` is the server an account with
+/// this id came from.
+fn impostor(id: &str, server: &str, known: Option<&str>) -> Option<String> {
+    if !is_plain_id(id) {
+        // It becomes the name of a folder, which goes when somebody signs out.
+        return Some(format!(
+            "{} gave an answer that makes no sense.",
+            name_of(server)
+        ));
+    }
+    let other = known.filter(|known| *known != server)?;
+    Some(format!(
+        "This account is on your phone already, from {}. Sign out of it there first.",
+        name_of(other)
+    ))
 }
 
 impl Runner {
@@ -273,8 +291,18 @@ impl Runner {
         );
     }
 
-    /// The account is on the phone from here on.
+    /// The account is on the phone from here on, unless its id says otherwise: everything there is of
+    /// an account goes by it, and it is the server that says what it is.
     fn welcome(&mut self, granted: &Granted) {
+        let id = &granted.account.id;
+        let Some(server) = self.sign_in.as_ref().map(|s| s.server.clone()) else {
+            return;
+        };
+        let known = self.index.get(id).map(|a| a.server.as_str());
+        if let Some(problem) = impostor(id, &server, known) {
+            self.say_goodbye(&server, granted.tokens());
+            return self.refuse_sign_in(problem);
+        }
         let Some(sign_in) = self.sign_in.take() else {
             return;
         };
@@ -284,6 +312,7 @@ impl Runner {
             self.say_goodbye(&sign_in.server, before);
         }
         save_tokens(&*self.deps.secure, &account.id, &granted.tokens());
+        self.has_new_session(&account.id);
         self.index.put(Saved {
             id: account.id.clone(),
             server: sign_in.server.clone(),
@@ -294,5 +323,29 @@ impl Runner {
         self.save_accounts();
         self.open_place("inbox");
         self.wake(&account.id);
+        self.settle_push();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::impostor;
+
+    const HERE: &str = "https://mail.example.com";
+    const ID: &str = "11111111-0000-4000-8000-000000000001";
+
+    #[test]
+    fn an_account_is_taken_from_its_own_server_only() {
+        assert_eq!(impostor(ID, HERE, None), None);
+        assert_eq!(impostor(ID, HERE, Some(HERE)), None);
+        let other = impostor(ID, HERE, Some("https://mail.example.org")).unwrap();
+        assert!(other.contains("mail.example.org"), "{other}");
+    }
+
+    #[test]
+    fn an_id_that_is_a_path_is_no_account() {
+        for id in ["", ".", "..", "../../databases", "/data", "C:\\x", "a/b"] {
+            assert!(impostor(id, HERE, None).is_some(), "{id:?}");
+        }
     }
 }
