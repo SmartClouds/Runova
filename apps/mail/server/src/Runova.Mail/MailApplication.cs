@@ -20,6 +20,7 @@ using Runova.Mail.Delivery;
 using Runova.Mail.Hosting;
 using Runova.Mail.Http;
 using Runova.Mail.Mailboxes;
+using Runova.Mail.Messages;
 using Runova.Mail.Push;
 using Runova.Mail.Security;
 using Runova.Mail.Sending;
@@ -169,6 +170,7 @@ internal static class MailApplication
             options.MaximumReceiveMessageSize = 4 * 1024;
         });
         services.AddScoped<MailboxWriter>();
+        services.AddSingleton<HtmlReader>();
         services.AddScoped<Deliverer>();
         services.AddIngest();
         services.AddCloudflare();

@@ -9,8 +9,8 @@ using Runova.Mail.Security;
 namespace Runova.Mail.Admin;
 
 /// <summary>
-/// Addresses and whose they are. Somebody whose mail starts going to others as well is told, because
-/// an admin could get at it that way.
+/// Addresses and whose they are. Somebody whose mail starts going to others, or stops coming to them,
+/// is told, because an admin could get at it that way.
 /// </summary>
 internal sealed class Addresses(MailDbContext db, AddressBook book, Notices notices)
 {
@@ -125,8 +125,7 @@ internal sealed class Addresses(MailDbContext db, AddressBook book, Notices noti
             await notices.TellAsync(
                 person.Id,
                 $"Others now get mail for {before.Address} too",
-                $"{caller.Email} also gave {before.Address} to {string.Join(", ", more)}. New mail for it goes to them as well as to you. They cannot see what came before.",
-                cancellationToken);
+                $"{caller.Email} also gave {before.Address} to {string.Join(", ", more)}. New mail for it goes to them as well as to you. They cannot see what came before.");
         }
 
         return (Outcome<MailAddressDto>)after;
@@ -147,6 +146,14 @@ internal sealed class Addresses(MailDbContext db, AddressBook book, Notices noti
         }
 
         await db.Addresses.Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
+        foreach (var person in address.People.Where(p => p.Id != caller.Id))
+        {
+            await notices.TellAsync(
+                person.Id,
+                $"{address.Address} is no longer yours",
+                $"{caller.Email} removed the address {address.Address}. New mail for it does not come to you any more, and somebody else can get the address now. What came before is still here.");
+        }
+
         return (Outcome<MailAddressDto>)address;
     }
 

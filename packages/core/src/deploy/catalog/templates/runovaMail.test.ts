@@ -27,8 +27,8 @@ describe('Runova Mail', () => {
     expect(script.services.mail.environment.Mail__TemporaryAddress).toBe('true');
     delete script.services.mail.environment.Mail__TemporaryAddress;
     script.services.mail.environment.Mail__InstalledBy = 'runova';
-    expect(script.services.mail.ports).toEqual(['127.0.0.1:${MAIL_PORT:-8480}:8480']);
-    script.services.mail.ports = ['127.0.0.1:8480:8480'];
+    expect(script.services.mail.ports).toEqual(['127.0.0.1:${MAIL_PORT:-880}:8480']);
+    script.services.mail.ports = ['127.0.0.1:880:8480'];
     script.services.mail.image = store.services.mail.image;
     script.services.garage.image = store.services.garage.image;
     for (const service of Object.values<Record<string, Record<string, unknown>>>(script.services)) {
@@ -41,6 +41,18 @@ describe('Runova Mail', () => {
     expect(script.volumes).toEqual(store.volumes);
   });
 
+  /**
+   * Runova talks to this port over SSH, passwords and all. Anybody with a shell on the server can
+   * listen on one above 1023 while the mail server is down, and would be taken for it (E168).
+   */
+  it('takes only a port that nobody but root can listen on', () => {
+    for (const port of [1, 443, 1023])
+      expect(template.parameters.parse({ port })).toEqual({ port });
+    for (const port of [0, 1024, 8480, 70_000, 88.5])
+      expect(template.parameters.safeParse({ port }).success, String(port)).toBe(false);
+    expect(template.parameters.parse({})).toEqual({ port: 880 });
+  });
+
   it('brings the same Garage', () => {
     const text = readFileSync(resolve(install, 'garage-image.txt'), 'utf8').trim();
 
@@ -51,7 +63,7 @@ describe('Runova Mail', () => {
     const out = rendered();
 
     expect(out.ports).toEqual([
-      expect.objectContaining({ hostIp: '127.0.0.1', published: 8480, target: 8480 }),
+      expect.objectContaining({ hostIp: '127.0.0.1', published: 880, target: 8480 }),
     ]);
     expect(out.web).toBeNull();
     const code = out.facts.find((fact) => fact.id === 'setup-code');

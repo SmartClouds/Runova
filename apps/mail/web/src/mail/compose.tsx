@@ -23,7 +23,7 @@ import {
 import { toast } from 'sonner';
 import { type AnswerKind, answerTo, newLetter } from './answer';
 import { messageQuery } from './data';
-import { type Draft, draftOf, forgetUnsaved, unsavedOf } from './draftKeeper';
+import { type Draft, draftOf, unsavedOf } from './draftKeeper';
 
 // The editor is bigger than the rest of the webmail, so it comes when somebody writes.
 const Composer = lazy(() => import('./Composer'));
@@ -51,8 +51,6 @@ export interface Opening {
   identities: IdentityDto[];
   /** The letter whose files or pictures go along, once. */
   copy?: { messageId: string; picturesOnly: boolean };
-  /** It was never saved, so it has to be now. */
-  isUnsaved?: boolean;
 }
 
 /** One letter is written at a time. Opening another one saves the one before. */
@@ -122,13 +120,11 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
     hasLooked.current = true;
     const found = unsavedOf(me.id);
     if (!found) return;
-    forgetUnsaved();
     const { id, writing, version, files } = found;
     void start((identities) => ({
       id,
-      draft: { writing, version, files },
+      draft: { writing, version, files, isUnsaved: true },
       identities,
-      isUnsaved: true,
     }));
   }, [me.id, start]);
 
@@ -150,9 +146,8 @@ export function ComposeProvider({ children }: { children: ReactNode }) {
             onRestart={(writing) =>
               setOpening({
                 id: crypto.randomUUID(),
-                draft: { writing, version: 0, files: [] },
+                draft: { writing, version: 0, files: [], isUnsaved: true },
                 identities: opening.identities,
-                isUnsaved: true,
               })
             }
           />

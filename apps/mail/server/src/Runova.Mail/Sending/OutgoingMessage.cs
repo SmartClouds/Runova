@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using AngleSharp.Dom;
 using MimeKit;
 using MimeKit.Text;
 using Runova.Mail.Data;
@@ -59,17 +57,21 @@ internal sealed partial record OutgoingMessage(OutgoingDraft Draft, string Html,
         }
     }
 
-    public static OutgoingMessage Make(OutgoingDraft draft)
-    {
-        var clean = HtmlCleaner.Clean(draft.Html, remoteImages: true).Html;
-        var files = new List<OutgoingFile>(draft.Files.Select(file => file with
-        {
-            FileName = MessageReader.SafeFileName(file.FileName, 0),
-            ContentType = ContentType.TryParse(file.ContentType, out var type) ? type.MimeType : "application/octet-stream",
-        }));
-        var html = AttachPictures(clean, draft.Id, files);
-        return new OutgoingMessage(draft with { Recipients = Once(draft.Recipients) }, html, HtmlText.Of(html), files);
-    }
+    /// <summary>For HTML the server wrote itself. A person's goes through <see cref="HtmlReader"/> first.</summary>
+    public static OutgoingMessage Make(OutgoingDraft draft) => Make(draft, HtmlWork.Write(draft.Html, draft.Id));
+
+    public static OutgoingMessage Make(OutgoingDraft draft, WrittenHtml written) => new(
+        draft with { Recipients = Once(draft.Recipients) },
+        written.Html,
+        written.Text,
+        [
+            .. draft.Files.Select(file => file with
+            {
+                FileName = MessageReader.SafeFileName(file.FileName, 0),
+                ContentType = ContentType.TryParse(file.ContentType, out var type) ? type.MimeType : "application/octet-stream",
+            }),
+            .. written.Pictures.Select(picture => new OutgoingFile(picture.FileName, picture.ContentType, picture.Content, picture.ContentId, Inline: true)),
+        ]);
 
     /// <summary>Everybody once, where most people see them. SendGrid refuses an address that comes twice.</summary>
     private static Recipients Once(Recipients all)
@@ -165,46 +167,6 @@ internal sealed partial record OutgoingMessage(OutgoingDraft Draft, string Html,
 
     private static MailboxAddress Address(Person person) => new(person.Name is { } name ? OneLine(name) : null, person.Address);
 
-    /// <summary>Moves pictures that are written into the HTML to files next to it.</summary>
-    private static string AttachPictures(string html, Guid id, List<OutgoingFile> files)
-    {
-        if (!html.Contains("data:", StringComparison.Ordinal))
-        {
-            return html;
-        }
-
-        using var document = BoundedHtml.Parse(html);
-        var changed = false;
-        foreach (var picture in document.QuerySelectorAll("img[src]"))
-        {
-            if (DataPicture().Match(picture.GetAttribute("src")!) is not { Success: true } match)
-            {
-                continue;
-            }
-
-            changed = true;
-            var content = new byte[match.Groups["data"].Length];
-            if (!Convert.TryFromBase64String(match.Groups["data"].Value, content, out var length) || length == 0)
-            {
-                picture.RemoveAttribute("src");
-                continue;
-            }
-
-            // Named after what is in it, so the same picture is the same file every time.
-            var hash = Convert.ToHexStringLower(SHA256.HashData(content.AsSpan(0, length)))[..20];
-            var contentId = $"{hash}.{id:N}@runova-mail";
-            if (files.All(file => file.ContentId != contentId))
-            {
-                var kind = match.Groups["kind"].Value;
-                files.Add(new OutgoingFile($"picture-{hash[..8]}.{(kind == "jpeg" ? "jpg" : kind)}", "image/" + kind, content[..length], contentId, Inline: true));
-            }
-
-            picture.SetAttribute("src", "cid:" + contentId);
-        }
-
-        return changed ? document.Body!.InnerHtml : html;
-    }
-
     private static string OneLine(string text)
     {
         var line = LineBreaks().Replace(text, " ").Trim();
@@ -213,7 +175,4 @@ internal sealed partial record OutgoingMessage(OutgoingDraft Draft, string Html,
 
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant)]
     private static partial Regex LineBreaks();
-
-    [GeneratedRegex("^data:image/(?<kind>png|jpeg|gif|webp);base64,(?<data>.*)$", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
-    private static partial Regex DataPicture();
 }

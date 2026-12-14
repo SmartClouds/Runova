@@ -97,13 +97,21 @@ internal static class MailCommands
             }
         }
 
+        // While it was typed the account may have changed, and a change on top of an old copy is refused.
+        await scope.ServiceProvider.GetRequiredService<MailDbContext>().Entry(user).ReloadAsync(cancellationToken);
+
         // Somebody who lost the phone with their codes on it lost the password along with it often
         // enough, so both go at once.
         user.PasswordHash = users.PasswordHasher.HashPassword(user, password);
         user.TwoFactorEnabled = false;
         user.MustChangePassword = false;
         user.DisabledAt = null;
-        await users.UpdateAsync(user);
+        if (await users.UpdateAsync(user) is { Succeeded: false } refused)
+        {
+            await errors.WriteLineAsync($"Nothing was changed: {string.Join(' ', refused.Errors.Select(error => error.Description))} Try again.", cancellationToken);
+            return 1;
+        }
+
         await scope.ServiceProvider.GetRequiredService<Sessions>().EndAsync(user.Id, only: null, except: null, cancellationToken);
         await provider.GetRequiredService<AuditLog>().AppendAsync(
             new AuditEntry("console.resetPassword", AuditResults.Success, Target: user.Email), cancellationToken);

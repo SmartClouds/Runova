@@ -13,6 +13,7 @@ public sealed class SpamFilterTests
         Subject = subject,
         Text = text,
         Html = html,
+        HasMisleadingLink = html is not null && HtmlWork.Look(html).HasMisleadingLink,
         Checks = checks ?? _good,
         Attachments = [.. files.Select((file, i) => new ReadAttachment(i, file, "application/octet-stream", 10, null, false))],
     };

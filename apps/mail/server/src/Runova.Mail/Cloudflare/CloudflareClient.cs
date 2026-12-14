@@ -61,10 +61,13 @@ internal sealed class CloudflareClient(HttpClient http, string token, TimeProvid
     public Task<IReadOnlyList<CloudflareZone>> ZonesAsync(CancellationToken cancellationToken) =>
         ListAsync<CloudflareZone>("zones", CloudflareRights.Zones, cancellationToken);
 
-    /// <summary>The zone with exactly this name, or null when the token cannot see one.</summary>
+    /// <summary>
+    /// The zone with exactly this name, or null when the token cannot see one. A domain that moves from
+    /// one account to another is in both for a while, and the one that is active answers for it.
+    /// </summary>
     public async Task<CloudflareZone?> ZoneAsync(string name, CancellationToken cancellationToken) =>
         (await ListAsync<CloudflareZone>($"zones?name={Uri.EscapeDataString(name)}", CloudflareRights.Zones, cancellationToken))
-            .SingleOrDefault(zone => zone.Name == name);
+            .Where(zone => zone.Name == name).OrderByDescending(zone => zone.IsActive).FirstOrDefault();
 
     public async Task<IReadOnlyList<CloudflareRecord>> RecordsAsync(string zone, string name, string? type, CancellationToken cancellationToken)
     {

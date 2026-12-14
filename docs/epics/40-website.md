@@ -158,6 +158,8 @@ Captured by **T013** (with the DevHost, fake servers and seeded files):
 | `relay` | The Relay board with seeded task files |
 | `boards` | A team's board with cards in four lists |
 | `boards-card` | One card of it, open |
+| `mail` | Webmail with a conversation open (`apps/mail/web/e2e/website.e2e.ts`) |
+| `mail-domains` | The Domains page of a mail server, from the same file |
 | `usage` | Token Usage from seeded local logs |
 | `pipelines` | Pipelines against a fake GitHub |
 | `docker` | The Docker page |
@@ -188,6 +190,7 @@ The README's Account bullets have no group of their own and sit under `more`.
 | `build` | Build | Blueprint; Prompt Builder; Prompt History; Scheduled prompts; Writing check; Ask AI; API Client | `blueprint`, `prompt-builder`, `api-client` |
 | `agents` | Agents | Orchestrator; AI CLIs; CLI arguments and launch defaults; Skill Marketplace; Skill Security; MCP Marketplace; AI access; Dev Tools | `cli-manager`, `skills`, `skill-security`, `mcp`, `agent-tools` |
 | `ship` | Ship | Pipelines; Deploy; Monitoring; Docker; Android | `pipelines`, `deploy-overview`, `deploy-containers`, `deploy-app-store`, `deploy-websites`, `deploy-firewall`, `deploy-backups`, `monitoring-uptime`, `monitoring-errors`, `docker` |
+| `mail` | Runova Mail | Runova Mail | `mail`, `mail-domains` |
 | `connect` | Connect | Remote; Runova Anywhere; The phone app; Send files; SSH; RDP; Vault | `ssh`, `remote-desktop`, `vault` |
 | `studio` | Studio | Studio | `studio` |
 | `more` | Everything else | Sync; End-to-end encryption; Teams; Recovery phrases; Dashboard; Status bar; Notifications; Help center; AI Pet; Settings; Proxy; Also in the app | `dashboard`, `help`, `ai-pet`, `settings` |

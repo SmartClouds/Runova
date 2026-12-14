@@ -86,6 +86,20 @@ public sealed class AddressTests : IAsyncLifetime
         Assert.Empty(await SubjectsAsync(kimClient));
     }
 
+    /// <summary>Who takes an address away can give it to themselves next.</summary>
+    [Fact]
+    public async Task Somebody_hears_when_an_address_is_no_longer_theirs()
+    {
+        var (sam, client) = await _world.JoinsAsync("sam@example.com");
+        var sales = await AdminWorld.ReadAsync<MailAddressDto>(await _world.SetAddressAsync("sales@example.com", sam.Id));
+
+        (await _world.Owner.DeleteAsync($"/api/v1/admin/addresses/{sales.Id}", Cancel)).EnsureSuccessStatusCode();
+
+        var told = Assert.Single((await client.GetFromJsonAsync<ThreadPageDto>("/api/v1/mail/threads", Cancel))!.Items);
+        Assert.Contains("sales@example.com", told.Subject, StringComparison.Ordinal);
+        Assert.Contains("owner@example.com", told.Snippet, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_address_somebody_signs_in_with_stays_theirs()
     {

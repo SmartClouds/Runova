@@ -240,6 +240,9 @@ camera only for the sign-in QR code). Check them against each store's current fo
 When an app starts collecting something new, change the page (`apps/website/web/src/pages/privacy.astro`)
 and these answers in the same commit.
 
+The texts, the review notes and the privacy answers of Runova Mail are in
+[mobile/mail-store-listing.md](mobile/mail-store-listing.md).
+
 ## 13. Store review access
 
 Reviewers have no Runova account and no computer running Runova, so they use the demo (E119). It

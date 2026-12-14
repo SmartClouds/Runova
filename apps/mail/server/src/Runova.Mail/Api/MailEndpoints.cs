@@ -139,7 +139,7 @@ internal static class MailEndpoints
         TypedResults.Ok(await reading.ContactsAsync(own.Id, q.Length > 100 ? q[..100] : q, cancellationToken));
 
     private static async Task<Results<Ok<MessageDto>, ProblemHttpResult>> MessageAsync(
-        Guid id, OwnMailbox own, MailReading reading, MailFiles files, CancellationToken cancellationToken, bool images = false)
+        Guid id, OwnMailbox own, MailReading reading, MailFiles files, HtmlReader reader, CancellationToken cancellationToken, bool images = false)
     {
         if (await reading.FindAsync(own.Id, id, cancellationToken) is not { } message)
         {
@@ -148,7 +148,7 @@ internal static class MailEndpoints
 
         await using var stored = await files.OpenAsync(message.BodyObject, cancellationToken);
         var body = stored is null ? null : await JsonSerializer.DeserializeAsync<StoredBody>(stored, cancellationToken: cancellationToken);
-        var html = body?.Html is { } raw ? HtmlCleaner.Clean(raw, images) : null;
+        var html = body?.Html is { } raw ? await reader.CleanAsync(raw, images, cancellationToken) : null;
         var summary = (await reading.SummariesAsync([message], cancellationToken))[0];
         var deliveries = message.SendState is null ? [] : await reading.DeliveriesAsync(id, cancellationToken);
         return TypedResults.Ok(MailMapper.ToDto(message, summary, body?.Text, html?.Html, html is { HasRemoteImages: true } && !images, deliveries));

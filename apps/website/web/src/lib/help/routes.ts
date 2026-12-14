@@ -19,7 +19,7 @@ const ROUTE_FEATURES: Record<string, string> = {
   '/usage': 'token-usage',
   '/pipelines': 'ship',
   '/deploy': 'ship',
-  '/mail': 'ship',
+  '/mail': 'mail',
   '/monitoring': 'ship',
   '/docker': 'ship',
   '/android': 'ship',

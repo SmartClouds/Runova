@@ -35,9 +35,11 @@ internal sealed class CloudflareWorkerCopy
 }
 
 /// <summary>How a zone was before its domain was added, to leave it like that when the domain goes.</summary>
+/// <param name="Mx">Those of others. Cloudflare's own are <paramref name="HadRoutingMx"/>.</param>
 internal sealed record DomainBefore(
     bool RoutingOn,
     IReadOnlyList<CloudflareRecord> Mx,
     IReadOnlyList<string> Spf,
     RoutingRule CatchAll,
-    IReadOnlyList<RoutingRule> Rules);
+    IReadOnlyList<RoutingRule> Rules,
+    bool HadRoutingMx = false);

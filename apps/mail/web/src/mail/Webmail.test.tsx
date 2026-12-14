@@ -271,6 +271,24 @@ describe('a conversation', () => {
     expect(screen.queryByText(/not loaded/)).not.toBeInTheDocument();
   });
 
+  it('loads no pictures for a sender that only looks like one to always load them for', async () => {
+    localStorage.setItem(
+      'runova-mail-preferences',
+      JSON.stringify({ imagesFrom: ['kim@example.org'] }),
+    );
+    const forged = message(summary('m3'), { hasRemoteImages: true, senderCheck: 'fail' });
+    const mail = server({ 'GET /mail/messages/m3': forged });
+    const { user } = open(mail, '/mail/inbox/two');
+    expect(await screen.findByText(/Nothing proves/)).toBeVisible();
+    expect(await screen.findByText(/not loaded/)).toBeVisible();
+    const asked = () => mail.requests.filter(({ path }) => path.includes('images=true'));
+    expect(asked()).toEqual([]);
+    // It can still be asked for, this once.
+    expect(screen.queryByRole('button', { name: 'Always from this sender' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show them' }));
+    await waitFor(() => expect(asked()).toHaveLength(1));
+  });
+
   it('warns about a sender nothing proves, and blocks one', async () => {
     const mail = server({
       'GET /mail/messages/m3': message(summary('m3'), { senderCheck: 'fail' }),

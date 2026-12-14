@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
+import { RUNOVA_MAIL_PORT } from '@runova/core';
 import type { SecretEnvelope } from '../../shared/apiTypes';
 import type {
   MailBridgeAnswer,
@@ -198,7 +199,7 @@ export class MailConnections {
       id: before?.id ?? randomUUID(),
       url,
       serverId: before?.serverId ?? null,
-      port: before?.port ?? 8480,
+      port: before?.port ?? RUNOVA_MAIL_PORT,
       label: before?.label ?? (url ? new URL(url).host : ''),
       email: input.email.trim(),
       refresh: null,

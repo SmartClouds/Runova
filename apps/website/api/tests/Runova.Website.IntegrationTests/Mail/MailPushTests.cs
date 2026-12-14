@@ -243,12 +243,13 @@ public sealed class MailPushTests(PostgresFixture postgres) : IAsyncLifetime
         var (_, sam) = await AccountAsync(_factory);
         var server = await TestMail.RegisterAsync(_factory, sam);
         var phone = await TestMail.PhoneAsync(_factory, sam);
+        var others = await TestMail.PhoneAsync(_factory, (await AccountAsync(_factory)).Client);
         await ReadAsync(async db =>
         {
             db.MailSubscriptions.AddRange(Enumerable.Range(0, 499).Select(i => new MailSubscription
             {
                 MailServerId = server.Id,
-                SessionId = phone.SessionId,
+                SessionId = others.SessionId,
                 PublicId = Guid.NewGuid(),
                 AccountTag = $"mailbox-x{i}",
                 CreatedAt = _time.GetUtcNow(),
@@ -260,6 +261,30 @@ public sealed class MailPushTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Single(last, r => r.StatusCode == HttpStatusCode.OK);
         await ProblemAssert.IsAsync(last.First(r => r.StatusCode != HttpStatusCode.OK), HttpStatusCode.Conflict, "conflict");
+    }
+
+    /// <summary>Or one person could take every place there is, and nobody else's phone would hear of mail (E168).</summary>
+    [Fact]
+    public async Task Nobody_takes_the_places_of_everybody()
+    {
+        var (_, sam) = await AccountAsync(_factory);
+        var server = await TestMail.RegisterAsync(_factory, sam);
+        var (_, kim) = await AccountAsync(_factory);
+        var phones = new[] { await TestMail.PhoneAsync(_factory, kim, "kim-1"), await TestMail.PhoneAsync(_factory, kim, "kim-2") };
+
+        for (var i = 0; i < 20; i++)
+        {
+            await TestMail.SubscribeAsync(phones[i % 2], server, $"mailbox-{i}");
+        }
+
+        foreach (var phone in phones)
+        {
+            await ProblemAssert.IsAsync(await TestMail.TrySubscribeAsync(phone.Client, server.ServerId, "mailbox-more"), HttpStatusCode.Conflict, "conflict");
+        }
+
+        // What is there goes on, and so do the others.
+        await TestMail.SubscribeAsync(phones[0], server, "mailbox-0");
+        await TestMail.SubscribeAsync(await TestMail.PhoneAsync(_factory, sam, "sam-1"), server);
     }
 
     [Fact]

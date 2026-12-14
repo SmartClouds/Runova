@@ -1,0 +1,52 @@
+---
+title: Runova Mail
+description: Your own email server in one click. Mailboxes at your domains, webmail, native apps for Android and iOS, and backups, on a server you already have.
+summary: Run the email of your domains on a server of your own. One click installs it, one click adds a domain, and everyone gets webmail and a phone app.
+group: ship
+order: 11
+cover: mail
+covers:
+  - Runova Mail
+help:
+  - mail
+---
+
+## Mailboxes at your own domain, on your own server
+
+Give everyone an address at your domain without paying for each mailbox. Runova Mail runs on a Linux server of yours, next to what is already there, and takes about 1 GB of memory. There is no limit on domains, and it is free on every plan.
+
+<Screenshot name="mail" />
+
+## One click to install
+
+Pick a server you have in Runova, the domain, and the email address you want. **Install** does the rest: the mail server and its storage, your account, its own address with a certificate, and notifications for phones. No port is opened on the server, because mail comes in through a tunnel it makes itself. If a step fails, it says why and goes on from there.
+
+Without Runova on the server, one line in a terminal installs the same thing.
+
+## One click for each domain
+
+Every domain in your Cloudflare account is listed with an **Add** button. Runova turns on receiving, writes the SPF, DKIM and DMARC records that others check before they trust your mail, and waits until both ways work. A domain that gets its mail somewhere else is never taken over without asking.
+
+<Screenshot name="mail-domains" />
+
+## Mail in the browser and on the phone
+
+Webmail has conversations, labels, search, drafts that save themselves, undo after sending, sending at a later time, and shortcuts for the keyboard. The apps for Android and iOS are written for each system. They keep recent mail on the phone, so you can read, write and search without a connection, and they hold several accounts side by side.
+
+When a message arrives, runovahq.com only wakes the phone. Who wrote and what about, the phone asks your own server, so no word of your mail passes through us.
+
+## Letters that cannot do harm
+
+The HTML of every message is taken apart on the server and cleaned before anyone sees it. Scripts never run, and pictures from the web wait until you ask, so a sender cannot tell that you read it. A filter for spam learns from what you mark, for each person on their own.
+
+## Run it with other people
+
+Invite people, give one person several addresses, or let one address go to a whole group. A domain admin looks after their own domains only. Nobody can read the mail of others, not even the owner, and whatever an admin changes is in a log.
+
+## It looks after itself
+
+Every night there is an encrypted backup, on the server or in storage of your choice, and a restore that has been tried. Updates make a backup first and go back by themselves when the new version does not start. A check looks at every part between Cloudflare and your server, and repairs what it finds.
+
+## What to know before you start
+
+You need a domain on Cloudflare, and an account at SendGrid, Resend or Brevo to send. Messages can be up to 25 MB, which is what Cloudflare takes. Cloudflare passes your mail on and can technically read it on the way. People read mail in the webmail or the Runova Mail apps, as other mail programs (IMAP) cannot connect.

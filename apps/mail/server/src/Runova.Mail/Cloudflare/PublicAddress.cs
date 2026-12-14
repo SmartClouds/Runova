@@ -34,9 +34,8 @@ internal sealed class PublicAddress(
 
         using var place = await gate.EnterAsync(cancellationToken);
         var client = await access.OpenAsync(cancellationToken);
-        var zone = (await client.ZonesAsync(cancellationToken))
-            .Where(z => hostname == z.Name || hostname.EndsWith("." + z.Name, StringComparison.Ordinal))
-            .MaxBy(z => z.Name.Length);
+        var zones = await client.ZonesAsync(cancellationToken);
+        var zone = ZoneOf(zones, hostname);
         if (zone is not { IsActive: true })
         {
             return Problems.Invalid("hostname", zone is null
@@ -82,9 +81,10 @@ internal sealed class PublicAddress(
         }
 
         await worker.EnsureAllAsync(client, setup, "https://" + hostname, cancellationToken);
-        if (setup.Hostname is { } old && old != hostname)
+        // The last name, and any that a try stopped at before somebody chose this one.
+        foreach (var old in setup.Replaced.Select(r => r.Name).Append(setup.Hostname).OfType<string>().Distinct().Where(name => name != hostname).ToList())
         {
-            await CleanUpAsync(client, setup, old, cancellationToken);
+            await CleanUpAsync(client, setup, zones, old, [setup.TunnelId, existing.Id], cancellationToken);
         }
 
         if (setup.TunnelId is { } oldTunnel && setup.AccountId is { } oldAccount && oldAccount != account)
@@ -113,7 +113,7 @@ internal sealed class PublicAddress(
         }
 
         var client = await access.OpenAsync(cancellationToken);
-        await CleanUpAsync(client, setup, hostname, cancellationToken);
+        await CleanUpAsync(client, setup, await client.ZonesAsync(cancellationToken), hostname, [setup.TunnelId], cancellationToken);
         await secrets.ForgetAsync(TunnelRunner.TokenName, cancellationToken);
         tunnel.Restart();
         if (setup is { TunnelId: { } id, AccountId: { } account })
@@ -125,6 +125,10 @@ internal sealed class PublicAddress(
         await db.SaveChangesAsync(cancellationToken);
         return setup;
     }
+
+    private static CloudflareZone? ZoneOf(IReadOnlyList<CloudflareZone> zones, string hostname) => zones
+        .Where(z => hostname == z.Name || hostname.EndsWith("." + z.Name, StringComparison.Ordinal))
+        .OrderByDescending(z => z.Name.Length).ThenByDescending(z => z.IsActive).FirstOrDefault();
 
     public static string Target(string tunnelId) => tunnelId + ".cfargotunnel.com";
 
@@ -147,10 +151,14 @@ internal sealed class PublicAddress(
             .Where(r => _addressTypes.Contains(r.Type) && (tunnelId is null || r.Content != Target(tunnelId)))];
 
     /// <summary>Takes the server's record from a name and puts back what was there.</summary>
-    private static async Task CleanUpAsync(CloudflareClient client, CloudflareSetup setup, string hostname, CancellationToken cancellationToken)
+    /// <param name="tunnels">Those of this server, which its records point to.</param>
+    private static async Task CleanUpAsync(
+        CloudflareClient client, CloudflareSetup setup, IReadOnlyList<CloudflareZone> zones, string hostname, IReadOnlyList<string?> tunnels, CancellationToken cancellationToken)
     {
-        if (setup.ZoneId is not { } zone)
+        // Without its domain in the account, its records are gone too.
+        if (ZoneOf(zones, hostname)?.Id is not { } zone)
         {
+            setup.Replaced = [.. setup.Replaced.Where(r => r.Name != hostname)];
             return;
         }
 
@@ -158,7 +166,7 @@ internal sealed class PublicAddress(
         {
             foreach (var record in await client.RecordsAsync(zone, hostname, "CNAME", cancellationToken))
             {
-                if (setup.TunnelId is { } id && record.Content == Target(id))
+                if (tunnels.Any(id => id is not null && record.Content == Target(id)))
                 {
                     await client.RemoveRecordAsync(zone, record.Id, cancellationToken);
                 }

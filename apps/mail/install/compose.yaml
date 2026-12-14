@@ -16,7 +16,7 @@ services:
       Mail__Garage__Endpoint: http://garage:3900
       Mail__Garage__AccessKey: GK52756e6f76614d61696c31
       Mail__Garage__SecretKey: "${GARAGE_SECRET_KEY:?GARAGE_SECRET_KEY is missing from the .env file}"
-    ports: ["127.0.0.1:${MAIL_PORT:-8480}:8480"]
+    ports: ["127.0.0.1:${MAIL_PORT:-880}:8480"]
     volumes: ["mail:/data"]
     depends_on:
       garage: { condition: service_healthy }

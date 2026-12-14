@@ -32,6 +32,7 @@ export * from './installed.js';
 export * from './latest.js';
 export * from './render.js';
 export * from './secrets.js';
+export { RUNOVA_MAIL_PORT } from './templates/runovaMail.js';
 export type * from './types.js';
 export * from './updates.js';
 

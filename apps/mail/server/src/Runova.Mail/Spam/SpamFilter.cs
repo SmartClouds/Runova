@@ -82,7 +82,7 @@ internal static partial class SpamFilter
         Add(CheckPoints(message.Checks), SpamReasons.FailedChecks);
         Add(message.From.Address.Length == 0 ? 3 : 0, SpamReasons.NoSender);
         Add(ClaimsAnotherAddress(message.From) ? 3 : 0, SpamReasons.MisleadingName);
-        Add(HasMisleadingLink(message.Html) ? 3 : 0, SpamReasons.MisleadingLink);
+        Add(message.HasMisleadingLink ? 3 : 0, SpamReasons.MisleadingLink);
         Add(message.Attachments.Any(file => _runs.Contains(Path.GetExtension(file.FileName))) ? 3 : 0, SpamReasons.DangerousFile);
         Add(PointsOfWords(message, words), SpamReasons.Words);
         return new SpamVerdict(score >= Threshold, score, reasons);
@@ -109,14 +109,9 @@ internal static partial class SpamFilter
         && AddressInside().Match(name) is { Success: true } match
         && !IsSameSite(match.Groups["domain"].Value, from.Address[(from.Address.LastIndexOf('@') + 1)..]);
 
-    /// <summary>A link whose text is an address, and leads somewhere else.</summary>
-    private static bool HasMisleadingLink(string? html)
+    /// <summary>A link whose text is an address, and leads somewhere else. Asked through <see cref="HtmlReader"/>.</summary>
+    public static bool HasMisleadingLink(string html)
     {
-        if (string.IsNullOrEmpty(html))
-        {
-            return false;
-        }
-
         try
         {
             using var document = BoundedHtml.Parse(html);

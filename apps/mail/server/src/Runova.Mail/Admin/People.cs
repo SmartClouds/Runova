@@ -127,6 +127,7 @@ internal sealed class People(
         }
 
         var mailbox = await db.Mailboxes.SingleAsync(m => m.UserId == id, cancellationToken);
+        var signedInWith = user.Email;
         if (email.ToString() != user.Email)
         {
             if (await GiveAddressAsync(caller, email, mailbox.Id, cancellationToken) is { } taken)
@@ -158,6 +159,14 @@ internal sealed class People(
         }
 
         await transaction.CommitAsync(cancellationToken);
+        if (user.Email != signedInWith && caller.Id != id)
+        {
+            await notices.TellAsync(
+                id,
+                $"You sign in with {user.Email} now",
+                $"{caller.Email} changed the address you sign in with from {signedInWith} to {user.Email}. Your password is the same.");
+        }
+
         return (Outcome<PersonDto>)(await DescribeAsync(caller, [user], cancellationToken))[0];
     }
 
@@ -194,8 +203,7 @@ internal sealed class People(
         await notices.TellAsync(
             id,
             "Your password was reset",
-            $"{caller.Email} gave your account a new password and ended every place you were signed in. If you did not ask for that, talk to them.",
-            cancellationToken);
+            $"{caller.Email} gave your account a new password and ended every place you were signed in. If you did not ask for that, talk to them.");
         return (Outcome<WithPassword>)new WithPassword((await DescribeAsync(caller, [user], cancellationToken))[0], password);
     }
 
@@ -225,8 +233,7 @@ internal sealed class People(
         await notices.TellAsync(
             id,
             "Signing in no longer asks for a second step",
-            $"{caller.Email} turned off the codes from your authenticator app. Turn them on again in your settings. If you did not ask for that, talk to them.",
-            cancellationToken);
+            $"{caller.Email} turned off the codes from your authenticator app. Turn them on again in your settings. If you did not ask for that, talk to them.");
         return (Outcome<MailUser>)user;
     }
 

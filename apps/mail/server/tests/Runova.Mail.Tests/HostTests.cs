@@ -174,6 +174,34 @@ public sealed class HostTests(MailFactory factory) : IClassFixture<MailFactory>
         await factory.SignInAsync("locked-out@example.com", "a fine new phrase");
     }
 
+    /// <summary>Somebody who got in may be changing things in the account right then.</summary>
+    [Fact]
+    public async Task The_console_resets_a_password_whatever_changes_while_it_is_typed()
+    {
+        await factory.SignedInAsync("in-the-middle@example.com", MailRoles.Owner);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mail:DataDirectory"] = factory.DataDirectory }).Build();
+        using var typing = new SlowTyping("a fine new phrase", () => factory.WithDbAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.Email == "in-the-middle@example.com", Cancel);
+            (user.DisplayName, user.ConcurrencyStamp) = ("Somebody else", Guid.NewGuid().ToString());
+            return await db.SaveChangesAsync(Cancel);
+        }));
+
+        Assert.Equal(0, await MailCommands.ResetPasswordAsync(configuration, "in-the-middle@example.com", typing, TextWriter.Null, TextWriter.Null, Cancel));
+
+        await factory.SignInAsync("in-the-middle@example.com", "a fine new phrase");
+    }
+
+    private sealed class SlowTyping(string line, Func<Task> meanwhile) : StringReader(line)
+    {
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken)
+        {
+            await meanwhile();
+            return await base.ReadLineAsync(cancellationToken);
+        }
+    }
+
     [Fact]
     public void The_account_mapper_copies_what_people_see_and_no_secret()
     {

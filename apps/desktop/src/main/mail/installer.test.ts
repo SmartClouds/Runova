@@ -180,7 +180,7 @@ async function aServer(
     return result.render.compose;
   };
   const stacks: AStack[] = [];
-  const put = (stack: Partial<AStack>, port = 8480) =>
+  const put = (stack: Partial<AStack>, port = 880) =>
     stacks.push({
       id: 's1',
       name: 'runova-mail',
@@ -374,7 +374,7 @@ describe('installing a mail server', () => {
 
     expect(await installer.install(INPUT)).toMatchObject({ ok: true });
     expect(did).toEqual(['deploy 3', 'reveal']);
-    expect((await state.list())[0]).toMatchObject({ port: 8480, label: 'Web 1' });
+    expect((await state.list())[0]).toMatchObject({ port: 880, label: 'Web 1' });
   });
 
   it('leaves alone an app that only has the name', async () => {

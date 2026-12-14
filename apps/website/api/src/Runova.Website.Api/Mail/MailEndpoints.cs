@@ -27,6 +27,10 @@ internal static partial class MailEndpoints
 
     public const int MaxServers = 5;
     public const int MaxSubscriptions = 500;
+
+    /// <summary>Of one account at one server: a few phones with a few mailboxes each.</summary>
+    public const int MaxSubscriptionsOfAccount = 20;
+
     public const int MaxEvents = 100;
     public const int RequestsPerMinute = 60;
 
@@ -217,6 +221,16 @@ internal static partial class MailEndpoints
         var subscription = await db.MailSubscriptions.SingleOrDefaultAsync(s => s.SessionId == session && s.MailServerId == id && s.AccountTag == request.AccountTag);
         if (subscription is null)
         {
+            // Or somebody with one mailbox on it could take every place there is.
+            var user = CurrentAccount.Id(http);
+            if (await db.MailSubscriptions.CountAsync(s => s.MailServerId == id && db.AccountSessions.Any(a => a.Id == s.SessionId && a.UserId == user)) >= MaxSubscriptionsOfAccount)
+            {
+                return ApiProblems.Of(
+                    ProblemTypes.Conflict,
+                    $"Your account has {MaxSubscriptionsOfAccount} phones and mailboxes on this mail server already, which is the most there can be. Sign out on a phone you no longer use.",
+                    new Dictionary<string, object?> { ["limit"] = MaxSubscriptionsOfAccount });
+            }
+
             if (await db.MailSubscriptions.CountAsync(s => s.MailServerId == id) >= MaxSubscriptions)
             {
                 return ApiProblems.Of(

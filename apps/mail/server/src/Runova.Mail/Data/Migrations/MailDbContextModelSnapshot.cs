@@ -15,7 +15,7 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213221109_Push";
+    public override string LastMigrationId => "20261214140359_BigMailboxes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -682,11 +682,13 @@ partial class MailDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("MailboxId", "Revision");
 
+                b.HasIndex("MailboxId", "Seq");
+
                 b.HasIndex("MailboxId", "BaseSubject", "ReceivedAt");
 
-                b.HasIndex("MailboxId", "FolderId", "ReceivedAt");
+                b.HasIndex("MailboxId", "ThreadId", "FolderId");
 
-                b.HasIndex("MailboxId", "ThreadId", "ReceivedAt");
+                b.HasIndex("MailboxId", "FolderId", "ThreadId", "IsRead");
 
                 b.ToTable("Messages");
             });

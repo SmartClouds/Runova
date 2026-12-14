@@ -347,18 +347,47 @@ describe('writing a letter', () => {
   it('comes back by itself when it was never saved', async () => {
     localStorage.setItem(
       'runova-mail-unsaved',
-      JSON.stringify({
-        ...{ id: 'x', me: 'me', version: 2, files: [] },
-        writing: {
-          ...{ from: SAM.address, to: [KIM], cc: [], bcc: [], subject: 'Lost', html: '<p>Hi</p>' },
-          ...{ quote: null, answersId: null, isForward: false },
+      JSON.stringify([
+        {
+          ...{ id: 'x', me: 'me', version: 2, files: [] },
+          writing: {
+            ...{
+              from: SAM.address,
+              to: [KIM],
+              cc: [],
+              bcc: [],
+              subject: 'Lost',
+              html: '<p>Hi</p>',
+            },
+            ...{ quote: null, answersId: null, isForward: false },
+          },
         },
-      }),
+      ]),
     );
     const { mail, saves } = writing();
     open(mail);
     expect(await screen.findByRole('dialog', { name: 'Lost' })).toBeVisible();
     await waitFor(() => expect(saves()).toEqual([expect.objectContaining({ version: 2 })]));
+  });
+
+  it('stays in this browser while it can not be opened', async () => {
+    const kept = [
+      {
+        ...{ id: 'x', me: 'me', version: 2, files: [] },
+        writing: {
+          ...{ from: SAM.address, to: [KIM], cc: [], bcc: [], subject: 'Lost', html: '<p>Hi</p>' },
+          ...{ quote: null, answersId: null, isForward: false },
+        },
+      },
+    ];
+    localStorage.setItem('runova-mail-unsaved', JSON.stringify(kept));
+    const { mail } = writing({
+      'GET /mail/identities': () => new Refusal(503, 'unavailable', 'Not now.'),
+    });
+    open(mail);
+    await waitFor(() => expect(mail.sent('GET /mail/identities')).not.toEqual([]));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(JSON.parse(localStorage.getItem('runova-mail-unsaved') ?? '')).toEqual(kept);
   });
 
   it('can be small and big', async () => {

@@ -15,7 +15,7 @@ namespace Runova.Mail.Sending;
 /// What somebody is writing. A draft is a message in the Drafts folder, with its body in the store as
 /// any other, and its files next to it until it goes out as one message.
 /// </summary>
-internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles files, Identities identities)
+internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles files, Identities identities, HtmlReader reader)
 {
     /// <summary>Base64 makes it a third bigger, and SendGrid stops at 30 MB for all of it.</summary>
     public const long MaxFileBytes = 20 * 1024 * 1024;
@@ -63,8 +63,7 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
             return refused;
         }
 
-        var html = HtmlCleaner.Clean(request.Html ?? string.Empty, remoteImages: true).Html;
-        var text = HtmlText.Of(html);
+        var (html, text, _) = await reader.WriteAsync(request.Html ?? string.Empty, picturesOf: null, cancellationToken);
         var body = JsonSerializer.SerializeToUtf8Bytes(new StoredBody(text, html));
         var stored = await files.SaveAsync(body, cancellationToken);
         var saved = await writer.ChangeAsync<Outcome<MailDraft>>(mailboxId, async mailbox =>
@@ -328,7 +327,9 @@ internal sealed class Drafts(MailDbContext db, MailboxWriter writer, MailFiles f
     {
         if (found is not var (draft, message))
         {
-            return await db.Messages.AnyAsync(m => m.Id == id, cancellationToken) ? OnItsWay()
+            // Also one that went out and was deleted since. Starting over with its id would take it out
+            // of what was sent today.
+            return await db.Messages.AnyAsync(m => m.Id == id, cancellationToken) || await db.Outgoing.AnyAsync(o => o.Id == id, cancellationToken) ? OnItsWay()
                 : version == 0 ? null
                 : NotThere();
         }

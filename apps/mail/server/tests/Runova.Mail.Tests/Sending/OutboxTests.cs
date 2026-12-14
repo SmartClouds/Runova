@@ -52,6 +52,26 @@ public sealed class OutboxTests
         Assert.Equal(["Plans"], await world.Sam.SearchAsync("hello"));
     }
 
+    /// <summary>
+    /// A stolen password must not make a spammer of the server, so what went out counts for the day
+    /// whatever is done to the message afterwards (E168).
+    /// </summary>
+    [Fact]
+    public async Task A_message_that_went_out_counts_after_it_was_deleted()
+    {
+        await using var world = await SendingWorld.StartAsync();
+        var draft = await world.SendsAsync(await world.WritesAsync());
+        var sent = (await world.Sam.MessageAsync(draft.Id)).Summary;
+        await world.Sam.DoAsync("trash", sent);
+        await world.Sam.DoAsync("delete", sent);
+
+        var again = await world.Sam.Client.PutAsJsonAsync(
+            $"/api/v1/mail/drafts/{draft.Id}", new { version = 0, to = new[] { new { address = "lee@example.org" } }, subject = "More", html = "<p>x</p>" }, Cancel);
+
+        Assert.Equal("already-sent", await again.ProblemAsync());
+        Assert.Equal("kim@example.org", Assert.Single((await world.OutgoingAsync(draft.Id)).Recipients).Address);
+    }
+
     /// <summary>AC1: the phone did not get the answer and sends the request again.</summary>
     [Fact]
     public async Task Pressing_twice_sends_once()

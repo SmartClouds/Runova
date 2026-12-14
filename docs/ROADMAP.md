@@ -315,6 +315,22 @@ upload extraction, tunnel, installer verification, firewall guard) get coverage 
 | [E150](epics/150-orchestrator-page.md) | Orchestrator: the page | Standalone (Agents) | E149 |
 | [E151](epics/151-orchestrator-in-tasks.md) | Orchestrator: teams in Tasks | Standalone (Agents) | E150 |
 | [E152](epics/152-orchestrator-finish.md) | Orchestrator: proof and polish | Standalone (Agents) | E151 |
+| [E153](epics/153-mail-server-foundation.md) | Runova Mail: the server's foundation | Standalone (Runova Mail) | None |
+| [E154](epics/154-mail-messages.md) | Runova Mail: messages | Standalone (Runova Mail) | E153 |
+| [E155](epics/155-mail-cloudflare.md) | Runova Mail: Cloudflare | Standalone (Runova Mail) | E154 |
+| [E156](epics/156-mail-sending.md) | Runova Mail: sending | Standalone (Runova Mail) | E155 |
+| [E157](epics/157-mail-operations.md) | Runova Mail: people, addresses, logs, backups and updates | Standalone (Runova Mail) | E156 |
+| [E158](epics/158-mail-install.md) | Runova Mail: images, the App Store entry and the installer | Standalone (Runova Mail) | E157 |
+| [E159](epics/159-mail-push-relay.md) | Runova Mail: mail servers and push on runovahq.com | Standalone (Runova Mail) | E82, E153, E158 |
+| [E160](epics/160-mail-admin-panel.md) | Runova Mail: the admin panel | Standalone (Runova Mail) | E157 to E159 |
+| [E161](epics/161-mail-desktop.md) | Runova Mail: the Mail section of the desktop app | Standalone (Runova Mail) | E12, E14, E158 to E160 |
+| [E162](epics/162-mail-webmail.md) | Runova Mail: the webmail | Standalone (Runova Mail) | E154, E156, E160 |
+| [E163](epics/163-mail-mobile-groundwork.md) | Runova Mail: the phone apps' groundwork | Standalone (Runova Mail) | E153, E69 to E72 |
+| [E164](epics/164-mail-phone-core.md) | Runova Mail: the phones' mail core | Standalone (Runova Mail) | E154, E163 |
+| [E165](epics/165-mail-android.md) | Runova Mail: the Android app | Standalone (Runova Mail) | E163, E164 |
+| [E166](epics/166-mail-ios.md) | Runova Mail: the iPhone app | Standalone (Runova Mail) | E163 to E165 |
+| [E167](epics/167-mail-push.md) | Runova Mail: push from end to end | Standalone (Runova Mail) | E159, E164 to E166 |
+| [E168](epics/168-mail-finish.md) | Runova Mail: load, security and the texts | Standalone (Runova Mail) | E153 to E167 |
 | [E169](epics/169-teams-phone-computer-side.md) | Teams on the phone: the computer's side | Standalone (Agents, Mobile) | E152, E124, E82 |
 | [E170](epics/170-teams-phone-android.md) | Teams on the phone: following a run and acting on it | Standalone (Agents, Mobile) | E169, E144 |
 | [E171](epics/171-teams-phone-history-start.md) | Teams on the phone: who did what, and starting a team | Standalone (Agents, Mobile) | E170 |

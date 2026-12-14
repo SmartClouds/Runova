@@ -6,7 +6,7 @@
 # It can be run again at any time: it repairs or updates what is there and keeps every secret.
 #
 #   --yes            ask nothing, and install Docker when it is missing
-#   --port <number>  the port on this server itself (8480), which only this server can reach
+#   --port <number>  the port on this server itself (880), which only this server can reach
 #   --key <key>      connect it to a Runova account, so the mail app can show notifications. Make the
 #                    key at runovahq.com/account/mail-servers
 #   --update         only for a server that has it already
@@ -78,7 +78,8 @@ read_options() {
   case $PORT in
     *[!0-9]*) fail '--port needs a number.' ;;
     '') ;;
-    *) [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || fail '--port needs a number up to 65535.' ;;
+    # Anybody on the server can listen on a higher one, and be taken for the mail server.
+    *) [ "$PORT" -ge 1 ] && [ "$PORT" -le 1023 ] || fail '--port needs a number from 1 to 1023.' ;;
   esac
 }
 
@@ -158,7 +159,7 @@ write_files() {
 # The keys of this mail server. Without them the stored mail cannot be opened.
 MAIL_IMAGE="$MAIL_IMAGE"
 GARAGE_IMAGE="$GARAGE_IMAGE"
-MAIL_PORT="${port:-8480}"
+MAIL_PORT="${port:-880}"
 MAIL_SETUP_CODE="${code:-$(random_code)}"
 GARAGE_SECRET_KEY="${secret:-$(random_hex 32)}"
 GARAGE_RPC_SECRET="${rpc:-$(random_hex 32)}"

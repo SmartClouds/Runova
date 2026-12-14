@@ -39,6 +39,28 @@ public sealed class DeliveryTests : IAsyncDisposable
         Assert.Equal(raw, copy.ToArray());
     }
 
+    /// <summary>
+    /// One such letter used to end the server, and the sender's next tries ended it again (E168). It
+    /// is kept, and the words that are in it can be read.
+    /// </summary>
+    [Fact]
+    public async Task A_letter_built_to_crash_the_server_is_delivered_as_text()
+    {
+        var sam = await _world.PersonAsync("sam@example.com");
+        var html = "<style>" + string.Concat(Enumerable.Repeat("@media all{", 100_000)) + "</style><p>Open me</p>";
+        var raw = Encoding.UTF8.GetBytes($"From: kim@example.org\r\nSubject: Boom\r\nMessage-ID: <boom@x>\r\nContent-Type: text/html\r\n\r\n{html}");
+
+        Assert.Equal(DeliveryResult.Delivered, await _world.DeliverAsync(raw));
+        Assert.Equal(DeliveryResult.Delivered, await _world.DeliverAsync(MailWorld.Message("next@x", subject: "Next")));
+
+        var messages = await _world.MessagesAsync(sam.Id);
+        Assert.Equal([("Boom", "Open me"), ("Next", "Some words.")], messages.Select(m => (m.Subject, m.Snippet)));
+        var files = _world.Factory.Services.GetRequiredService<MailFiles>();
+        await using var stored = (await files.OpenAsync(messages[0].BodyObject, Cancel))!;
+        var body = await System.Text.Json.JsonSerializer.DeserializeAsync<StoredBody>(stored, cancellationToken: Cancel);
+        Assert.Equal(("Open me", null), (body!.Text, body.Html));
+    }
+
     [Fact]
     public async Task Nothing_readable_reaches_the_object_store()
     {

@@ -2,6 +2,12 @@ using Runova.Mail;
 using Runova.Mail.Backups;
 using Runova.Mail.Cli;
 using Runova.Mail.Hosting;
+using Runova.Mail.Messages;
+
+if (args is [HtmlReader.Command])
+{
+    return HtmlReader.Serve(Console.OpenStandardInput(), Console.OpenStandardOutput());
+}
 
 if (await MailCommands.RunAsync(args, Console.In, Console.Out, Console.Error) is { } exitCode)
 {

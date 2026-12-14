@@ -316,6 +316,40 @@ public sealed class DomainSendingTests
         Assert.Equal(HttpStatusCode.NotFound, (await SetSendingAsync(world, domain with { Id = Guid.NewGuid() })).StatusCode);
     }
 
+    /// <summary>A question, or a key that stopped working, is no reason to stop sending.</summary>
+    [Fact]
+    public async Task Until_the_move_can_be_made_the_domain_sends_as_before()
+    {
+        var (world, resend) = await ConnectedAsync(ProviderKinds.Resend);
+        await using var __ = world;
+        var zone = Zone(world);
+        var domain = await world.AddedAsync("example.com");
+        var sendGrid = await SendingWorld.ReadAsync<ProviderDto>(await ConnectAsync(world, ProviderKinds.SendGrid));
+        world.Fake.AddRecord(zone, "CNAME", "s1._domainkey.example.com", "s1.domainkey.u999.wl.sendgrid.net");
+        var before = FakeCloudflare.Lines(zone);
+
+        async Task SameAsync()
+        {
+            Assert.Equal(before, FakeCloudflare.Lines(zone));
+            var now = await world.DomainAsync("example.com");
+            Assert.Equal(("ready", resend.Id), (now.Sending, now.ProviderId));
+            Assert.Equal("resend", Assert.Single(world.Factory.Senders.Domains).Provider);
+        }
+
+        var conflicts = await CloudflareWorld.ConflictsAsync(await SetSendingAsync(world, domain, sendGrid.Id));
+        Assert.Equal(["CNAME s1._domainkey.example.com s1.domainkey.u999.wl.sendgrid.net"], conflicts["sendingRecord"]);
+        await SameAsync();
+
+        world.Factory.Senders.BadKeys.Add(FakeSenders.SendGridKey);
+        Assert.False((await SetSendingAsync(world, domain, sendGrid.Id, "sendingRecord")).IsSuccessStatusCode);
+        await SameAsync();
+
+        world.Factory.Senders.BadKeys.Clear();
+        var moved = await SendingWorld.ReadAsync<DomainDto>(await SetSendingAsync(world, domain, sendGrid.Id, "sendingRecord"));
+        Assert.Equal(("ready", sendGrid.Id), (moved.Sending, moved.ProviderId));
+        Assert.Equal("sendgrid", Assert.Single(world.Factory.Senders.Domains).Provider);
+    }
+
     [Fact]
     public async Task Removing_a_provider_undoes_its_domains_and_another_takes_over()
     {

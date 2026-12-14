@@ -38,7 +38,7 @@ internal sealed record StoredBody(string? Text, string? Html);
 /// them, so a crash leaves a file nobody points at (the daily sweep takes it) and never a message
 /// nobody can open. Anything that fails is thrown, which makes the sender try again.
 /// </summary>
-internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFiles files, MailboxWriter writer, PushRunner push, TimeProvider time)
+internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFiles files, MailboxWriter writer, HtmlReader reader, PushRunner push, TimeProvider time)
 {
     /// <summary>Cloudflare takes 25 MiB. A little more leaves room for the headers it adds.</summary>
     public const int MaxMessageBytes = 26 * 1024 * 1024;
@@ -87,6 +87,11 @@ internal sealed class Deliverer(MailDbContext db, AddressBook addresses, MailFil
         }
 
         var message = MessageReader.Read(new MemoryStream(content, writable: false));
+        if (message.Html is { } html)
+        {
+            message = MessageReader.With(message, await reader.LookAsync(html, cancellationToken));
+        }
+
         if (fromHere)
         {
             message = message with { Checks = SenderChecks.OwnServer };

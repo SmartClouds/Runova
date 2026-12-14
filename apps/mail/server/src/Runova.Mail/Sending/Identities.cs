@@ -14,7 +14,7 @@ internal sealed record SendingAddress(Guid AddressId, string Address, string Nam
 /// The addresses a person can write from: those that deliver to their mailbox and no others, so a
 /// group's people can all write as the group.
 /// </summary>
-internal sealed class Identities(MailDbContext db)
+internal sealed class Identities(MailDbContext db, HtmlReader reader)
 {
     private const int MaxName = 70;
     private const int MaxSignature = 100_000;
@@ -71,6 +71,8 @@ internal sealed class Identities(MailDbContext db)
             return Problems.Of(Problems.NotFound, "You do not have that address.");
         }
 
+        // Before the lock, as it can take a while.
+        var signature = await reader.CleanAsync(request.Signature ?? string.Empty, remoteImages: true, cancellationToken);
         await using (var transaction = await db.BeginWriteAsync(cancellationToken))
         {
             var identity = await db.Identities.SingleOrDefaultAsync(i => i.MailboxId == mailboxId && i.AddressId == addressId, cancellationToken);
@@ -87,7 +89,7 @@ internal sealed class Identities(MailDbContext db)
             }
 
             identity.Name = request.Name?.Trim() ?? string.Empty;
-            identity.Signature = HtmlCleaner.Clean(request.Signature ?? string.Empty, remoteImages: true).Html;
+            identity.Signature = signature.Html;
             identity.IsDefault = request.IsDefault;
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

@@ -55,7 +55,7 @@ internal sealed class MailDomains(
 
     /// <summary>What a zone does with mail right now.</summary>
     private sealed record Found(
-        CloudflareRouting Routing, IReadOnlyList<CloudflareRecord> ForeignMx, IReadOnlyList<CloudflareRecord> Spf, RoutingRule CatchAll, IReadOnlyList<RoutingRule> ForeignRules, string Worker)
+        CloudflareRouting Routing, bool HasRoutingMx, IReadOnlyList<CloudflareRecord> ForeignMx, IReadOnlyList<CloudflareRecord> Spf, RoutingRule CatchAll, IReadOnlyList<RoutingRule> ForeignRules, string Worker)
     {
         public bool CatchAllIsOurs => CatchAll.Worker == Worker;
 
@@ -146,9 +146,10 @@ internal sealed class MailDomains(
         }
 
         var client = await access.OpenAsync(cancellationToken);
-        if (providerId is not null && domain.ProviderId is not null && domain.ProviderId != providerId)
+        if (providerId is { } other && domain.ProviderId is not null && domain.ProviderId != other
+            && await sending.MoveAsync(client, domain, other, yes, cancellationToken) is { } before)
         {
-            await sending.UndoAsync(client, domain, cancellationToken);
+            return before;
         }
 
         domain.ProviderId = providerId ?? domain.ProviderId;
@@ -299,7 +300,7 @@ internal sealed class MailDomains(
     /// already, so what was written down then stays.
     /// </summary>
     private static DomainBefore Remember(DomainBefore? known, Found found) => known is null
-        ? new DomainBefore(found.Routing.Enabled, found.ForeignMx, [.. found.Spf.Select(r => r.Content)], found.CatchAll, found.ForeignRules)
+        ? new DomainBefore(found.Routing.Enabled, found.ForeignMx, [.. found.Spf.Select(r => r.Content)], found.CatchAll, found.ForeignRules, found.HasRoutingMx)
         : known with
         {
             Mx = [.. known.Mx, .. found.ForeignMx.Where(r => !known.Mx.Any(k => k.Content == r.Content))],
@@ -314,12 +315,15 @@ internal sealed class MailDomains(
         var rules = await client.RulesAsync(zone.Id, cancellationToken);
         return new Found(
             await client.RoutingAsync(zone.Id, cancellationToken),
-            [.. mx.Where(r => !r.Content.TrimEnd('.').EndsWith(CloudflareMx, StringComparison.OrdinalIgnoreCase))],
+            mx.Any(IsRoutingMx),
+            [.. mx.Where(r => !IsRoutingMx(r))],
             await SpfAsync(client, zone.Id, zone.Name, cancellationToken),
             await client.CatchAllAsync(zone.Id, cancellationToken),
             [.. rules.Where(r => r.DoesSomething && r.Worker != name)],
             name);
     }
+
+    private static bool IsRoutingMx(CloudflareRecord record) => record.Content.TrimEnd('.').EndsWith(CloudflareMx, StringComparison.OrdinalIgnoreCase);
 
     private static async Task<IReadOnlyList<CloudflareRecord>> SpfAsync(CloudflareClient client, string zone, string name, CancellationToken cancellationToken) =>
         [.. (await client.RecordsAsync(zone, name, "TXT", cancellationToken)).Where(r => SpfRecord.Is(r.Content))];
@@ -403,19 +407,28 @@ internal sealed class MailDomains(
             await client.SetCatchAllAsync(zone, before.CatchAll, cancellationToken);
         }
 
-        foreach (var rule in before.Rules)
+        // One that somebody changed or took out since is as they want it.
+        var rules = await client.RulesAsync(zone, cancellationToken);
+        foreach (var rule in before.Rules.Where(b => rules.Any(r => r.Id == b.Id && !r.Enabled && r.Summary == b.Summary && r.Addresses.SequenceEqual(b.Addresses))))
         {
             await client.SetRuleAsync(zone, rule, cancellationToken);
         }
 
-        if (before.RoutingOn)
+        await client.UnlockRoutingRecordsAsync(zone, cancellationToken);
+        if (!before.RoutingOn)
         {
-            return;
+            await client.TurnRoutingOffAsync(zone, cancellationToken);
         }
 
-        await client.UnlockRoutingRecordsAsync(zone, cancellationToken);
-        await client.TurnRoutingOffAsync(zone, cancellationToken);
         var there = await client.RecordsAsync(zone, domain.Name, "MX", cancellationToken);
+        if (before is { RoutingOn: true, HadRoutingMx: false })
+        {
+            foreach (var record in there.Where(IsRoutingMx))
+            {
+                await client.RemoveRecordAsync(zone, record.Id, cancellationToken);
+            }
+        }
+
         foreach (var record in before.Mx.Where(r => !there.Any(t => t.Content == r.Content)))
         {
             await client.AddRecordAsync(zone, record with { Id = null! }, cancellationToken);
@@ -424,7 +437,10 @@ internal sealed class MailDomains(
         await RestoreSpfAsync(client, domain, zone, before, cancellationToken);
     }
 
-    /// <summary>Only Cloudflare's part goes. Whatever else was added since stays.</summary>
+    /// <summary>
+    /// Only Cloudflare's part goes, and whatever else was added since stays. A record nobody touched
+    /// since is as it was to the letter again.
+    /// </summary>
     private static async Task RestoreSpfAsync(CloudflareClient client, MailDomain domain, string zone, DomainBefore before, CancellationToken cancellationToken)
     {
         if (before.Spf.Any(content => SpfRecord.With(content, CloudflareSpf) == content))
@@ -432,9 +448,14 @@ internal sealed class MailDomains(
             return;
         }
 
+        var written = before.Spf is [var only] ? SpfRecord.Without(SpfRecord.With(only, CloudflareSpf), CloudflareSpf) : null;
         foreach (var record in await SpfAsync(client, zone, domain.Name, cancellationToken))
         {
-            if (SpfRecord.Without(record.Content, CloudflareSpf) is not { } rest)
+            if (written is not null && SpfRecord.Without(record.Content, CloudflareSpf) == written)
+            {
+                await client.ChangeRecordAsync(zone, record.Id, before.Spf[0], cancellationToken);
+            }
+            else if (SpfRecord.Without(record.Content, CloudflareSpf) is not { } rest)
             {
                 await client.RemoveRecordAsync(zone, record.Id, cancellationToken);
             }
@@ -499,6 +520,11 @@ internal sealed partial class DomainWatch(IServiceScopeFactory scopes, TimeProvi
         {
             LogSkipped(logger, error.Message);
         }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // The next domain has nothing to do with it.
+            LogFailed(logger, error);
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -520,6 +546,6 @@ internal sealed partial class DomainWatch(IServiceScopeFactory scopes, TimeProvi
     [LoggerMessage(Level = LogLevel.Information, Message = "A domain could not be checked at Cloudflare: {Reason}")]
     private static partial void LogSkipped(ILogger logger, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Checking the domains failed. It is tried again in a minute.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Checking a domain failed. It is tried again later.")]
     private static partial void LogFailed(ILogger logger, Exception error);
 }

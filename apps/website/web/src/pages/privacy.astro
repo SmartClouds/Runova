@@ -12,6 +12,7 @@ import {
   Globe,
   Laptop,
   Mail,
+  MailCheck,
   Monitor,
   Server,
   ShieldCheck,
@@ -111,6 +112,12 @@ const collected: Fact[] = [
     },
   },
   {
+    icon: MailCheck,
+    title: 'Runova Mail',
+    text: `If you connect a mail server of your own: the name you gave it, when you added it and when it last had something new, and for each mailbox on a phone that wants notifications an opaque name that stands for it. We never learn an address, a sender, a subject or what a message says. <a href="#runova-mail" class="${link}">Runova Mail</a> has the whole story.`,
+    note: { label: 'Kept', value: 'Until you remove the server or sign out on the phone' },
+  },
+  {
     icon: CreditCard,
     title: 'Plan and payments',
     text: `Your plan, its dates and status, and the status and amount of each payment. Card payments are handled by Stripe, so we never see your card number. Crypto payments are handled by NOWPayments.`,
@@ -159,6 +166,27 @@ const permissions: Fact[] = [
   },
 ];
 
+const mailPermissions: Fact[] = [
+  {
+    icon: Bell,
+    title: 'Notifications',
+    text: `Shows new mail while the app is closed. The phone gets who wrote and the subject from your own server, not from us.`,
+    note: { label: 'If you say no', value: 'Mail comes in when you open the app' },
+  },
+  {
+    icon: Camera,
+    title: 'Camera, photos and files',
+    text: `Only when you attach something: the photo you take or the files you pick, and nothing else. They go to your own server with the message.`,
+    note: { label: 'If you say no', value: 'Everything else works' },
+  },
+  {
+    icon: Fingerprint,
+    title: 'Face ID, fingerprint or screen lock',
+    text: `Opens the app when you turn on its lock. Your phone does the check, and the app learns only that it was you.`,
+    note: { label: 'Stays', value: 'On the phone' },
+  },
+];
+
 const providers: Fact[] = [
   {
     icon: Mail,
@@ -178,7 +206,7 @@ const providers: Fact[] = [
   {
     icon: Smartphone,
     title: 'Google Firebase Cloud Messaging and Apple Push Notification service',
-    text: `Deliver notifications to Android and iOS phones. They receive the phone's push token and the short line we send.`,
+    text: `Deliver notifications to Android and iOS phones. They receive the phone's push token and the short line we send. For Runova Mail that line is always "New mail".`,
   },
   {
     icon: UserRound,
@@ -219,6 +247,7 @@ const kept: { what: string; how: string }[] = [
   { what: 'Records of remote access connections', how: '30 days' },
   { what: 'Notifications forwarded from your computers', how: '30 days' },
   { what: 'What the rules of a board did', how: '30 days' },
+  { what: 'A wake-up for new mail', how: 'Until it is sent, at most 1 hour' },
   { what: 'Raw results of online monitors', how: 'As many days as your plan keeps' },
   { what: "A phone's push token", how: 'Until that phone signs out' },
   { what: 'The text of an email after it is sent', how: 'Cleared at once' },
@@ -285,7 +314,7 @@ const jsonLd = [breadcrumbList(site, crumbs)];
       <div class="px-5 py-4">
         <dt class="text-muted-foreground uppercase tracking-[0.12em]">Covers</dt>
         <dd class="mt-1.5 text-balance text-foreground leading-[1.55]">
-          runovahq.com, the desktop app and the apps for Android and iOS
+          runovahq.com, the desktop app, the apps for Android and iOS, and Runova Mail
         </dd>
       </div>
       <div class="px-5 py-4">
@@ -328,7 +357,8 @@ const jsonLd = [breadcrumbList(site, crumbs)];
         <p class="lead">
           Runova is made by <a href="https://smartclouds.co" rel="noopener" class={link}>SmartClouds</a>.
           When this page says we, us or Runova, it means SmartClouds, the company behind runovahq.com,
-          the Runova desktop app for Windows, macOS and Linux, and the Runova apps for Android and iOS.
+          the Runova desktop app for Windows, macOS and Linux, and the Runova and Runova Mail apps for
+          Android and iOS.
         </p>
         <p>
           We decide why and how the personal data on this page is used, which makes us its controller.
@@ -395,6 +425,53 @@ const jsonLd = [breadcrumbList(site, crumbs)];
           </li>
           <li>We do not track you across other companies' apps or websites.</li>
         </ul>
+      </PolicySection>
+
+      <PolicySection id="runova-mail" title="Runova Mail">
+        <p class="lead">
+          Runova Mail is an email server you run yourself, with webmail and apps for Android and iOS.
+          Your mail is on your own server. We do not run that server and have no way into it.
+        </p>
+        <FactList items={mailPermissions} />
+        <ul class="dots">
+          <li>
+            <strong>Notifications pass through us, the mail does not.</strong> When something arrives,
+            your server tells ours which phone to wake, with a random number for the message. It sends
+            never an address, a sender, a subject or a word of a message, and our server refuses
+            anything more. The phone then asks your own server what is new.
+          </li>
+          <li>
+            <strong>Notifications need a Runova account.</strong> Each person signs in to theirs in the
+            mail app. Without one, mail works the same and the app looks for new mail when you open it.
+          </li>
+          <li>
+            <strong>Cloudflare brings the mail.</strong> It receives what is sent to your domains and
+            passes it on to your server, under your own Cloudflare account. The connection is encrypted
+            to Cloudflare and from there to you, so Cloudflare can technically read it on the way.
+          </li>
+          <li>
+            <strong>A service you choose sends it.</strong> SendGrid, Resend or Brevo gets every message
+            you send to somebody outside your server, under your own account there.
+          </li>
+          <li>
+            <strong>Your server checks for updates.</strong> Once a day it asks runovahq.com for the
+            newest version number, and says nothing about you or your domains.
+          </li>
+          <li>
+            <strong>On the server and on the phone.</strong> The server encrypts messages and files
+            before it stores them. Whoever runs it decides who has a mailbox, can reset a password and
+            holds the key to the backups, so they are the one to ask about your mailbox. The apps keep a
+            copy of recent mail on the phone, out of its backups, until you sign out. Pictures from the
+            web stay out of a message until you ask for them, because they tell the sender that you
+            read it.
+          </li>
+          <li>The mail apps contain no ads, no analytics and no crash reporting either.</li>
+        </ul>
+        <p>
+          <strong>Removing it:</strong> Delete the server on
+          <a href="/account/mail-servers" class={link}>Mail servers</a> and everything we hold about it is
+          gone at once. Uninstalling the mail server from your machine deletes the mail itself.
+        </p>
       </PolicySection>
 
       <PolicySection id="cookies" title="Cookies and analytics">
@@ -519,7 +596,7 @@ const jsonLd = [breadcrumbList(site, crumbs)];
         </p>
         <p>
           <strong>What is deleted:</strong> your profile, sessions, synced items, team memberships, push
-          tokens, online monitors and their results, and our records of your plan and payments. A team
+          tokens, online monitors and their results, the mail servers you connected, and our records of your plan and payments. A team
           you were the only member of is deleted too. If you are the only Owner of a team that has other
           members, make someone else an Owner or delete the team first.
         </p>

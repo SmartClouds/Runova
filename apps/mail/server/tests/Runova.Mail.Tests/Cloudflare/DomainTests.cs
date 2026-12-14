@@ -196,6 +196,83 @@ public sealed class DomainTests
         Assert.Equal("drop", (string?)zone.CatchAll["actions"]![0]!["type"]);
     }
 
+    /// <summary>
+    /// Email Routing was tried once and left on when the mail moved to Google, so Google's records are
+    /// what counts, and those come back.
+    /// </summary>
+    [Fact]
+    public async Task Mail_that_went_past_routing_goes_past_it_again()
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        var zone = world.Fake.Zones[0];
+        zone.RoutingOn = true;
+        world.Fake.AddRecord(zone, "MX", "example.com", "aspmx.l.google.com", 1);
+        world.Fake.AddRecord(zone, "TXT", "example.com", "v=spf1 include:_spf.google.com -all");
+        var before = Lines(zone);
+
+        var domain = await world.AddedAsync("example.com", "mx");
+        Assert.Contains(_routed[0], Lines(zone));
+        await CloudflareWorld.OkAsync(await world.RemoveAsync(domain));
+
+        Assert.Equal(before, Lines(zone));
+        Assert.True(zone.RoutingOn);
+    }
+
+    /// <summary>A redirect has to become an include to make room for Cloudflare, which is looser.</summary>
+    [Fact]
+    public async Task An_spf_record_that_points_elsewhere_comes_back_as_it_was()
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        var zone = world.Fake.Zones[0];
+        world.Fake.AddRecord(zone, "TXT", "example.com", "v=spf1 redirect=_spf.example.net");
+        var before = Lines(zone);
+
+        var domain = await world.AddedAsync("example.com");
+        Assert.Contains("TXT example.com v=spf1 include:_spf.example.net include:_spf.mx.cloudflare.net ~all", Lines(zone));
+        await CloudflareWorld.OkAsync(await world.RemoveAsync(domain));
+
+        Assert.Equal(before, Lines(zone));
+    }
+
+    /// <summary>Somebody who left should not get the mail of their address again.</summary>
+    [Fact]
+    public async Task An_address_rule_that_was_changed_or_removed_since_stays_that_way()
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        var zone = world.Fake.Zones[0];
+        zone.Rules.Add(FakeCloudflare.RuleOf("r1", "info@example.com", "left@elsewhere.example"));
+        zone.Rules.Add(FakeCloudflare.RuleOf("r2", "shop@example.com", "shop@elsewhere.example"));
+        zone.Rules.Add(FakeCloudflare.RuleOf("r3", "jobs@example.com", "jobs@elsewhere.example"));
+        zone.Rules.Add(FakeCloudflare.RuleOf("r4", "old@example.com", "old@elsewhere.example"));
+        var domain = await world.AddedAsync("example.com", "rules");
+        zone.Rules[0] = FakeCloudflare.RuleOf("r1", "info@example.com", "new@elsewhere.example");
+        zone.Rules[1] = FakeCloudflare.RuleOf("r2", "shop@example.com", "new@elsewhere.example");
+        zone.Rules[1]["enabled"] = false;
+        zone.Rules.RemoveAt(3);
+        var theirs = (Does(zone.Rules[0]), Does(zone.Rules[1]));
+
+        await CloudflareWorld.OkAsync(await world.RemoveAsync(domain));
+
+        Assert.Equal(theirs, (Does(zone.Rules[0]), Does(zone.Rules[1])));
+        Assert.True(zone.Rules[2]["enabled"]!.GetValue<bool>());
+        Assert.False(zone.RoutingOn);
+        Assert.Empty(world.Fake.Workers);
+    }
+
+    /// <summary>A domain on its way from one account to another is in both for a while.</summary>
+    [Fact]
+    public async Task A_domain_in_two_accounts_is_the_one_that_works()
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        world.Fake.AddZone("example.org", "pending", new string('b', 32));
+        var working = world.Fake.AddZone("example.org");
+
+        var domain = await world.AddedAsync("example.org");
+
+        Assert.Equal("ready", domain.Receiving);
+        Assert.Equal(_routed.Length, Lines(working).Length);
+    }
+
     [Fact]
     public async Task The_worker_goes_up_once_for_an_account_and_stays_for_the_others()
     {

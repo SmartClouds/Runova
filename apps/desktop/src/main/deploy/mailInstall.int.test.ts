@@ -133,7 +133,7 @@ class MailServer {
       body === undefined ? '' : `--header 'Content-Type: application/json' --data-binary @-`;
     const auth = token ? `--header 'Authorization: Bearer ${token}'` : '';
     const out = this.ok(
-      `curl -sS --request ${method} ${auth} ${json} --write-out '\\n%{http_code}' 'http://127.0.0.1:8480/api/v1${path}'`,
+      `curl -sS --request ${method} ${auth} ${json} --write-out '\\n%{http_code}' 'http://127.0.0.1:880/api/v1${path}'`,
       body === undefined ? '' : JSON.stringify(body),
     );
     const at = out.lastIndexOf('\n');
@@ -188,13 +188,15 @@ function writeDraft(mail: MailServer, subject: string): { id: string; file: stri
   const made = mail.api(
     'PUT',
     `/mail/drafts/${id}`,
-    { version: 0, subject, html: '<p>Hello</p>' },
+    { version: 0, subject, html: '<p onclick="x()">Hello <b>you</b></p>' },
     token,
   );
   expect(made.status, made.text).toBe(200);
+  // Cleaned by the helper process, which has to start in the image too.
+  expect(JSON.parse(made.text).html).toBe('<p>Hello <b>you</b></p>');
   const content = `The file of ${subject}`;
   mail.ok(
-    `curl -fsS --request POST --header 'Authorization: Bearer ${token}' --header 'Content-Type: application/octet-stream' --data-binary @- 'http://127.0.0.1:8480/api/v1/mail/drafts/${id}/files?name=a.txt'`,
+    `curl -fsS --request POST --header 'Authorization: Bearer ${token}' --header 'Content-Type: application/octet-stream' --data-binary @- 'http://127.0.0.1:880/api/v1/mail/drafts/${id}/files?name=a.txt'`,
     content,
   );
   return { id, file: content };
@@ -274,7 +276,7 @@ describe.runIf(enabled)('the installer of Runova Mail', () => {
 
     // AC2 and AC6. One port, for this server alone, and the secrets in one file only root reads.
     const ports = mail.ok("docker ps --format '{{.Ports}}'");
-    expect(ports.match(/[\d.:[\]]+->/g)).toEqual(['127.0.0.1:8480->']);
+    expect(ports.match(/[\d.:[\]]+->/g)).toEqual(['127.0.0.1:880->']);
     expect(mail.ok('stat -c %a /opt/runova-mail /opt/runova-mail/.env')).toBe('700\n600');
     const settings = mail.ok('cat /opt/runova-mail/.env');
     const secrets = [

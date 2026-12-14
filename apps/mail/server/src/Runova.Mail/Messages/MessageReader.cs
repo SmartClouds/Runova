@@ -9,6 +9,7 @@ namespace Runova.Mail.Messages;
 /// <summary>
 /// Reads raw messages. Whatever is in one, reading it ends with a <see cref="ReadMessage"/>: a field
 /// that makes no sense is left empty, because a message somebody can half read beats one that is lost.
+/// The HTML is only taken out here. What it says is added by <see cref="With"/>.
 /// </summary>
 internal static partial class MessageReader
 {
@@ -33,8 +34,7 @@ internal static partial class MessageReader
         }
 
         var (textPart, htmlPart, attachments) = Walk(message.Body);
-        var html = TextOf(htmlPart);
-        var text = TextOf(textPart) ?? (html is null ? null : HtmlText.Of(html));
+        var text = TextOf(textPart);
         return new ReadMessage
         {
             From = People(message.From).FirstOrDefault() ?? People(new InternetAddressList([message.Sender ?? new MailboxAddress(string.Empty, string.Empty)])).FirstOrDefault() ?? new Person(null, string.Empty),
@@ -49,10 +49,32 @@ internal static partial class MessageReader
             // The newest ones are at the end, and those are the ones a thread is found by.
             References = [.. message.References.Select(Id).OfType<string>().Distinct(StringComparer.Ordinal).TakeLast(MaxReferences)],
             Text = text,
-            Html = html,
+            Html = TextOf(htmlPart),
             Snippet = SnippetOf(text ?? string.Empty),
             Attachments = [.. attachments.Select(Describe)],
             Checks = ChecksOf(message.Headers),
+        };
+    }
+
+    /// <summary>
+    /// The message with what its HTML says. One whose HTML is too much to read is kept as its text
+    /// alone, so that nobody who opens it later has that trouble again.
+    /// </summary>
+    /// <param name="look">Null when the HTML was given up on.</param>
+    public static ReadMessage With(ReadMessage message, HtmlLook? look)
+    {
+        if (message.Html is not { } html)
+        {
+            return message;
+        }
+
+        var text = message.Text ?? look?.Text ?? BoundedHtml.TextWithoutParsing(html);
+        return message with
+        {
+            Text = text,
+            Html = look is null ? null : html,
+            Snippet = SnippetOf(text),
+            HasMisleadingLink = look is { HasMisleadingLink: true },
         };
     }
 
@@ -121,7 +143,7 @@ internal static partial class MessageReader
     {
         try
         {
-            return MimeMessage.Load(_options, raw);
+            return MimeMessage.Load(_options, MimeBounds.Cut(raw, _options));
         }
         // What the parser gives up on: no headers at all, or ones past its limits.
         catch (Exception error) when (error is FormatException or ParseException or ArgumentException or InvalidOperationException)

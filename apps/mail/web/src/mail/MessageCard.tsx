@@ -44,7 +44,7 @@ import { useDesk } from './desk';
 import { Files } from './Files';
 import { MessageFrame } from './MessageFrame';
 import { nameOf, written } from './people';
-import { mayLoadImages, setPreferences, usePreferences } from './preferences';
+import { isWelcome, setPreferences, usePreferences } from './preferences';
 import { fullDate, when } from './when';
 
 /** Why the server thinks so, for a person. Reasons that only repeat the verdict are left out. */
@@ -218,7 +218,13 @@ function Body({ about }: { about: MessageSummaryDto }) {
   const { place } = useDesk();
   const isSpam = place.folder?.kind === 'spam';
   // Pictures in spam tell the sender that somebody reads here, whatever the usual choice is.
-  const hasImages = isAsked || (!isSpam && mayLoadImages(preferences, about.from.address));
+  const isPlainYes = isAsked || (!isSpam && preferences.images === 'always');
+  const first = useMessage(about.id, isPlainYes);
+  // Nor does a letter get them that only says it is from somebody whose pictures are welcome.
+  const isForged = first.data?.senderCheck === 'fail';
+  const hasImages =
+    isPlainYes ||
+    (!isSpam && !!first.data && !isForged && isWelcome(preferences, about.from.address));
   const message = useMessage(about.id, hasImages);
   const { data } = message;
   const letter = useMemo(() => data && { ...data, id: about.id }, [data, about.id]);
@@ -250,7 +256,7 @@ function Body({ about }: { about: MessageSummaryDto }) {
               <Button variant="soft" size="xs" onClick={() => setIsAsked(true)}>
                 Show them
               </Button>
-              {isSpam ? null : (
+              {isSpam || isForged ? null : (
                 <Button
                   variant="soft"
                   size="xs"

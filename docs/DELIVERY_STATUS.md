@@ -165,6 +165,22 @@ Plan: docs/ROADMAP.md
 | E150 | Orchestrator: the page | Complete | see git log | Runs, teams and history: a team builder, the start flow, a run drawn as a score with a line per agent, what waits on the user, the story of each task, talking to the head, and a search over everything any team did |
 | E151 | Orchestrator: teams in Tasks | Complete | see git log | Run with a team from the Tasks section, with a switch that lets the head decide what runs in parallel. Cards and stations show the agent and its stage, a task has a History tab, and the status bar shows a team at work |
 | E152 | Orchestrator: proof and polish | Complete | see git log | E2E with a fake team: a goal to landed work with two tasks at once, questions, a review sent back, a restart, and a start from Tasks. One run with real models, Opus leading and Sonnet building, from a goal to landed work. Help article, README and website |
+| E153 | Runova Mail: the server's foundation | Complete | see git log | A .NET server of its own with a SQLite database: sign-in with two steps, roles, sessions, an audit log, rate limits and an OpenAPI snapshot the clients are made from |
+| E154 | Runova Mail: messages | Complete | see git log | Messages stored encrypted in Garage, read with MimeKit and cleaned, threads, folders, labels, full text search, a spam filter for each person, quotas, a change feed and live updates |
+| E155 | Runova Mail: Cloudflare | In progress | see git log | The Worker, the tunnel, DNS and Email Routing set up with one click, and a check that repairs. Owed: a run against a real Cloudflare account |
+| E156 | Runova Mail: sending | In progress | see git log | SendGrid, Resend and Brevo, drafts, undo, sending later, bounces, and the SPF, DKIM and DMARC records. Owed: a message through each real service |
+| E157 | Runova Mail: people, addresses, logs, backups and updates | Complete | see git log | People, addresses, logs, health, encrypted backups with a tested restore, and updates |
+| E158 | Runova Mail: images, the App Store entry and the installer | Complete | see git log | The image, the App Store entry, `install.sh` and the `runova-mail` command, with system tests on Ubuntu, Debian and Rocky. The arm64 image is built and not run |
+| E159 | Runova Mail: mail servers and push on runovahq.com | Complete | see git log | runovahq.com registers mail servers and wakes phones, and refuses anything that says what a message is about |
+| E160 | Runova Mail: the admin panel | Complete | see git log | Every admin screen once, for the web panel and the desktop app, with the setup guide |
+| E161 | Runova Mail: the Mail section of the desktop app | Complete | see git log | The Mail section of the desktop app: one click to install on a server in Runova, one for each domain, and the help article |
+| E162 | Runova Mail: the webmail | Complete | see git log | Webmail with conversations, search, labels, a composer, shortcuts and settings |
+| E163 | Runova Mail: the phone apps' groundwork | In progress | see git log | The shared parts of the phone apps and signing in to a mail server. iOS is written and not compiled yet |
+| E164 | Runova Mail: the phones' mail core | Complete | see git log | The Rust mail core: a local database, sync, an outbox, search without a connection |
+| E165 | Runova Mail: the Android app | Complete | see git log | The Android app, with screenshots of every screen. Not tried on a real phone yet |
+| E166 | Runova Mail: the iPhone app | In progress | see git log | The iPhone app with its share extension. Written, never compiled: the Mac runner has to build and test it, which needs a push |
+| E167 | Runova Mail: push from end to end | In progress | see git log | Notifications that the phone fills in from its own server, with buttons and answers. Tried on an emulator with the push handed over by hand. Owed: the keys of Google and Apple, a real phone of each kind, and the iOS build |
+| E168 | Runova Mail: load, security and the texts | Complete | see git log | Big mailboxes measured and kept fast by tests on the query plans, HTML of strangers read in a process of its own, three security reviews with their fixes, the website page, the privacy policy and the README |
 | E169 | Teams on the phone: the computer's side | Complete | see git log | Seventeen methods to follow a team, act on it, search its history and start one, behind the phone's permission for tasks and plans. One set of words and checks for the window and the phone. Notifications that say a team needs you, with nothing of what it asked. The website has to be deployed first |
 | E170 | Teams on the phone: following a run and acting on it | Complete | see git log | The Teams section in the core and on Android: runs, a run with its timeline, tasks and talk, and answering, approving, pausing, stopping and landing. Words are kept when the connection drops. Not tried from a real phone yet |
 | E171 | Teams on the phone: who did what, and starting a team | Complete | see git log | A task's story, the log of a run, a search over every run, and starting a team from a goal or open tasks, in the core and on Android |
@@ -173,6 +189,14 @@ Plan: docs/ROADMAP.md
 Status values: Not started, In progress, Blocked, Complete.
 
 ## Unverified criteria
+
+**E153 to E168 Runova Mail**
+
+- Never run against real Cloudflare, SendGrid, Resend or Brevo. The tests use stand-ins written from their documentation. Worth checking first: that a sender tries again when the Worker throws (Cloudflare does not document it), and whether each service keeps our `Message-ID`.
+- No push has gone through Google or Apple, and no real phone has had either app.
+- iOS (E163, E166, E167) is written and has never been compiled. The Mobile iOS CI job is the first to do it.
+- The arm64 image has been built and not run. Backups went to Garage and a stand-in, never to a commercial S3 service. The webmail was tried in Chromium only.
+- Before a release: a Firebase app and store entries for `com.runovahq.mail`, the app group and the two extension ids at Apple, and the package `runova-mail` on GHCR made public.
 
 **E137 GitLab in source control**
 

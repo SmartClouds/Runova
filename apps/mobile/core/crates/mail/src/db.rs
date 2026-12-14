@@ -5,14 +5,16 @@
 
 use crate::api::{Act, Changes, Folder, Label, Letter, Message, Person, send_state};
 use crate::query::Query;
-use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Params, Row, Transaction, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 pub type Result<T> = rusqlite::Result<T>;
 
-/// Goes up when a table changes. The phone then reads its mailboxes again from the server.
+/// Goes up when a table changes. The phone then reads its mailboxes again from the server. The tables
+/// of `OWN` stay as they are, because nobody else has what is in them: a change to one of those needs
+/// its own step in `prepare`.
 const VERSION: i64 = 1;
 
 /// Letters that were read stay until there is more than this of them.
@@ -20,7 +22,8 @@ const MAX_LETTERS: i64 = 80 * 1024 * 1024;
 /// Past this much a letter adds size and no finds.
 const MAX_INDEXED: usize = 100_000;
 
-const SCHEMA: &str = r#"
+/// What was done or written on the phone and may not have reached a server yet.
+const OWN: &str = r#"
 CREATE TABLE account(
     key INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
@@ -28,6 +31,14 @@ CREATE TABLE account(
     is_whole INTEGER NOT NULL DEFAULT 0,
     pass INTEGER NOT NULL DEFAULT 0,
     identities TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE pending(seq INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL, act TEXT NOT NULL);
+CREATE TABLE draft(
+    account INTEGER NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(account, id)) WITHOUT ROWID;
+CREATE TABLE setting(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+"#;
+
+/// A copy of what the servers have.
+const SCHEMA: &str = r#"
 CREATE TABLE folder(
     account INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, parent TEXT,
     position INTEGER NOT NULL, total INTEGER NOT NULL, unread INTEGER NOT NULL, pass INTEGER NOT NULL,
@@ -55,10 +66,6 @@ CREATE INDEX letter_used ON letter(used);
 CREATE TABLE person(
     account INTEGER NOT NULL, address TEXT NOT NULL, name TEXT, written INTEGER NOT NULL, at INTEGER NOT NULL,
     PRIMARY KEY(account, address)) WITHOUT ROWID;
-CREATE TABLE pending(seq INTEGER PRIMARY KEY AUTOINCREMENT, account INTEGER NOT NULL, act TEXT NOT NULL);
-CREATE TABLE draft(
-    account INTEGER NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(account, id)) WITHOUT ROWID;
-CREATE TABLE setting(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 CREATE VIRTUAL TABLE words USING fts5(
     subject, sender, recipients, body, files,
     content='', contentless_delete=1, tokenize="unicode61 remove_diacritics 2");
@@ -68,6 +75,18 @@ BEGIN
     DELETE FROM letter WHERE message = old.seq;
     DELETE FROM label_of WHERE message = old.seq;
 END;
+"#;
+
+/// Back to no copy at all.
+const NO_COPY: &str = r#"
+DROP TABLE IF EXISTS words;
+DROP TABLE IF EXISTS message;
+DROP TABLE IF EXISTS label_of;
+DROP TABLE IF EXISTS letter;
+DROP TABLE IF EXISTS person;
+DROP TABLE IF EXISTS folder;
+DROP TABLE IF EXISTS label;
+UPDATE account SET cursor = '0', is_whole = 0;
 "#;
 
 /// What of a message nothing is looked up by.
@@ -168,17 +187,25 @@ pub struct Head {
     pub at: i64,
 }
 
+fn is_damaged(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
+    )
+}
+
 pub struct Db {
     conn: Connection,
 }
 
 impl Db {
-    /// Opens the database of the app, or a new one when there is none that can be read.
+    /// Opens the database of the app, or a new one in place of a file that is none or is damaged.
+    /// Anything else, such as a full phone, is an error: letters that wait to go out may be in there.
     pub fn open(path: &Path) -> Result<Self> {
-        if let Ok(db) = Self::prepare(Connection::open(path)?) {
-            return Ok(db);
+        match Self::prepare(Connection::open(path)?) {
+            Err(error) if is_damaged(&error) => {}
+            opened => return opened,
         }
-        // Only a copy of what the servers have is lost with it.
         for ending in ["", "-wal", "-shm"] {
             let mut name = path.as_os_str().to_owned();
             name.push(ending);
@@ -197,14 +224,12 @@ impl Db {
         )?;
         conn.set_prepared_statement_cache_capacity(64);
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-        match version {
-            VERSION => {}
-            0 => {
-                conn.execute_batch("BEGIN IMMEDIATE;")?;
-                conn.execute_batch(SCHEMA)?;
-                conn.execute_batch("PRAGMA user_version = 1; COMMIT;")?;
-            }
-            _ => return Err(rusqlite::Error::InvalidQuery),
+        if version != VERSION {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(if version == 0 { OWN } else { NO_COPY })?;
+            tx.execute_batch(SCHEMA)?;
+            tx.pragma_update(None, "user_version", VERSION)?;
+            tx.commit()?;
         }
         Ok(Self { conn })
     }
@@ -1309,6 +1334,68 @@ mod tests {
         drop(db);
         assert_eq!(Db::open(&path).unwrap().account("a1").unwrap(), key);
 
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// A database with a message of the server, and words of the person that no server has.
+    fn with_unsent(name: &str) -> (std::path::PathBuf, i64) {
+        let folder = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut db = Db::open(&folder.join("mail.db")).unwrap();
+        let key = db.account("a1").unwrap();
+        db.put(key, &[message("m1", 1)]).unwrap();
+        db.keep_draft(key, "d1", &"words of mine").unwrap();
+        db.set_setting("undo", &20).unwrap();
+        (folder, key)
+    }
+
+    #[test]
+    fn what_only_the_phone_has_outlives_a_change_of_the_tables() {
+        let (folder, key) = with_unsent("runova-mail-version");
+        let path = folder.join("mail.db");
+        for version in [
+            "PRAGMA user_version = 99",
+            "PRAGMA user_version = 7; DROP TABLE words",
+        ] {
+            Connection::open(&path)
+                .unwrap()
+                .execute_batch(version)
+                .unwrap();
+
+            let db = Db::open(&path).unwrap();
+
+            assert_eq!(db.account("a1").unwrap(), key);
+            assert_eq!(
+                db.draft::<String>(key, "d1").unwrap().unwrap(),
+                "words of mine"
+            );
+            assert_eq!(db.setting::<i64>("undo").unwrap(), Some(20));
+            // The rest is read again from the server.
+            assert_eq!(db.message(key, "m1").unwrap(), None);
+            assert_eq!(db.cursor(key).unwrap().next, "0");
+            assert!(!db.cursor(key).unwrap().is_whole);
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_database_that_is_in_use_is_not_thrown_away() {
+        let (folder, key) = with_unsent("runova-mail-busy");
+        let path = folder.join("mail.db");
+        let other = Connection::open(&path).unwrap();
+        other
+            .execute_batch(
+                "PRAGMA user_version = 99; PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE",
+            )
+            .unwrap();
+
+        assert!(Db::open(&path).is_err());
+        drop(other);
+
+        let db = Db::open(&path).unwrap();
+        assert!(db.draft::<String>(key, "d1").unwrap().is_some());
+        drop(db);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

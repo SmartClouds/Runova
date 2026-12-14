@@ -210,6 +210,27 @@ public sealed class ConnectionTests
         Assert.Contains(worker.Metadata["bindings"]!.AsArray(), b => (string?)b!["text"] == "https://post.example.com");
     }
 
+    /// <summary>Whoever picks another name after one that did not work gets the first one back as it was.</summary>
+    [Theory]
+    [InlineData("POST zones")]
+    [InlineData("PUT accounts")]
+    public async Task A_name_that_was_given_up_on_is_put_back(string breaks)
+    {
+        await using var world = await CloudflareWorld.StartAsync();
+        await world.AddedAsync("example.com");
+        var other = world.Fake.AddZone("example.org");
+        world.Fake.AddRecord(other, "A", "www.example.org", "192.0.2.7");
+        world.Fake.FailOnce = breaks;
+        // With the second, the name points here already and only the Worker does not know.
+        world.Fake.FailAfter = breaks.StartsWith("PUT", StringComparison.Ordinal) ? 1 : 0;
+        Assert.Equal("cloudflare-failed", await (await world.SetAddressAsync("www.example.org", "record")).ProblemAsync());
+        Assert.NotEqual(["A www.example.org 192.0.2.7"], FakeCloudflare.Lines(other));
+
+        await CloudflareWorld.OkAsync(await world.SetAddressAsync("post.example.com"));
+
+        Assert.Equal(["A www.example.org 192.0.2.7"], FakeCloudflare.Lines(other));
+    }
+
     /// <summary>The tunnel belongs to an account, so a name in another one needs another tunnel.</summary>
     [Fact]
     public async Task Moving_to_another_account_moves_the_tunnel_too()

@@ -49,14 +49,12 @@ internal sealed class DomainSending(MailDbContext db, SendingAccounts accounts, 
             }
 
             var steps = await PlanAsync(client, domain, there.Records, cancellationToken);
-            var foreign = steps.SelectMany(step => step.InTheWay).DistinctBy(record => record.Id).ToList();
+            var foreign = InTheWay(steps);
             if (foreign.Count > 0 && !yes.Contains(Conflict.SendingRecord))
             {
                 await SayAsync(
                     domain, DomainSendingStates.Broken, $"Other records are under names that {provider.Name} needs: {string.Join(", ", foreign.Select(r => r.Name).Distinct())}.", cancellationToken);
-                return Conflict.Ask(
-                    $"{domain.Name} has other records under names that {provider.Name} needs.",
-                    new Conflict(Conflict.SendingRecord, [.. foreign.Select(r => $"{r.Type} {r.Name} {r.Content}")]));
+                return Ask(domain, provider, foreign);
             }
 
             await WriteAsync(client, domain, steps, cancellationToken);
@@ -70,6 +68,65 @@ internal sealed class DomainSending(MailDbContext db, SendingAccounts accounts, 
 
         return null;
     }
+
+    /// <summary>
+    /// Leaves one provider for another. Everything that can be asked or go wrong comes first, as the
+    /// domain sends through the old one until then.
+    /// </summary>
+    /// <returns>A question, when something else is under a name that the new one needs.</returns>
+    public async Task<ProblemHttpResult?> MoveAsync(
+        CloudflareClient client, MailDomain domain, Guid to, IReadOnlyCollection<string> yes, CancellationToken cancellationToken)
+    {
+        var account = await db.Providers.AsNoTracking().SingleAsync(p => p.Id == to, cancellationToken);
+        if (await accounts.OpenAsync(account, cancellationToken) is not { } provider)
+        {
+            throw new ProviderException(ProviderFault.BadKey, $"The key of {account.Kind} cannot be read any more. Connect it again.");
+        }
+
+        var there = await provider.AddDomainAsync(domain.Name, cancellationToken);
+        try
+        {
+            var foreign = InTheWay(await PlanAsync(client, domain, there.Records, cancellationToken, isMoving: true));
+            if (foreign.Count > 0 && !yes.Contains(Conflict.SendingRecord))
+            {
+                await ForgetAsync(provider, there, cancellationToken);
+                return Ask(domain, provider, foreign);
+            }
+        }
+        catch (CloudflareException)
+        {
+            await ForgetAsync(provider, there, cancellationToken);
+            throw;
+        }
+
+        await UndoAsync(client, domain, cancellationToken);
+        (domain.ProviderId, domain.ProviderDomainId, domain.ProviderDomainIsOurs) = (to, there.Id, there.IsOurs);
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    private static async Task ForgetAsync(IMailProvider provider, ProviderDomain domain, CancellationToken cancellationToken)
+    {
+        if (!domain.IsOurs)
+        {
+            return;
+        }
+
+        try
+        {
+            await provider.RemoveDomainAsync(domain.Id, cancellationToken);
+        }
+        catch (ProviderException)
+        {
+            // It stays in the account there, without its records, and can do no harm.
+        }
+    }
+
+    private static List<CloudflareRecord> InTheWay(IEnumerable<Step> steps) => [.. steps.SelectMany(step => step.InTheWay).DistinctBy(record => record.Id)];
+
+    private static ProblemHttpResult Ask(MailDomain domain, IMailProvider provider, IEnumerable<CloudflareRecord> foreign) => Conflict.Ask(
+        $"{domain.Name} has other records under names that {provider.Name} needs.",
+        new Conflict(Conflict.SendingRecord, [.. foreign.Select(r => $"{r.Type} {r.Name} {r.Content}")]));
 
     /// <summary>Goes on with a domain that is on its way, and looks whether one that worked still does.</summary>
     public async Task CheckAsync(CloudflareClient client, MailDomain domain, CancellationToken cancellationToken)
@@ -119,14 +176,7 @@ internal sealed class DomainSending(MailDbContext db, SendingAccounts accounts, 
             && await db.Providers.AsNoTracking().SingleOrDefaultAsync(p => p.Id == domain.ProviderId, cancellationToken) is { } account
             && await accounts.OpenAsync(account, cancellationToken) is { } provider)
         {
-            try
-            {
-                await provider.RemoveDomainAsync(id, cancellationToken);
-            }
-            catch (ProviderException)
-            {
-                // It stays in the account there, without its records, and can do no harm.
-            }
+            await ForgetAsync(provider, new ProviderDomain(id, IsVerified: false, [], null, IsOurs: true), cancellationToken);
         }
 
         (domain.ProviderId, domain.ProviderDomainId, domain.ProviderDomainIsOurs, domain.SendingRecords) = (null, null, false, []);
@@ -150,14 +200,25 @@ internal sealed class DomainSending(MailDbContext db, SendingAccounts accounts, 
         return true;
     }
 
+    /// <param name="isMoving">Plans for the zone as it is once the changes for the last provider are taken back.</param>
     private static async Task<IReadOnlyList<Step>> PlanAsync(
-        CloudflareClient client, MailDomain domain, IReadOnlyList<ProviderRecord> wanted, CancellationToken cancellationToken)
+        CloudflareClient client, MailDomain domain, IReadOnlyList<ProviderRecord> wanted, CancellationToken cancellationToken, bool isMoving = false)
     {
         var steps = new List<Step>();
         // MX records of the domain itself are where its mail comes in, and those are not the provider's business.
         foreach (var record in wanted.Where(r => r.Type is "TXT" or "CNAME" or "MX" && !(r.Type == "MX" && r.Name == domain.Name)))
         {
             var there = await client.RecordsAsync(domain.ZoneId!, record.Name, null, cancellationToken);
+            if (isMoving)
+            {
+                var changes = domain.SendingRecords.Where(c => string.Equals(c.Record.Name, record.Name, StringComparison.OrdinalIgnoreCase)).ToLookup(c => c.Kind, c => c.Record);
+                there =
+                [
+                    .. there.Where(r => !changes[SendingChange.Added].Any(ours => IsSame(r, ours.Type, ours.Content))),
+                    .. changes[SendingChange.Replaced].Where(old => !there.Any(r => IsSame(r, old.Type, old.Content))),
+                ];
+            }
+
             if (StepFor(record, there) is { } step)
             {
                 steps.Add(step);
@@ -210,7 +271,7 @@ internal sealed class DomainSending(MailDbContext db, SendingAccounts accounts, 
             if (step.Merge is var (spf, merged))
             {
                 // Only what is new is written down, as only that has to go again.
-                var added = SpfRecord.Merge([merged]).Split(' ').Except(spf.Content.Split(' '), StringComparer.OrdinalIgnoreCase);
+                var added = SpfRecord.Merge([merged]).Split(' ').Except(SpfRecord.Merge([spf.Content]).Split(' '), StringComparer.OrdinalIgnoreCase);
                 await RememberAsync(domain, new SendingChange(SendingChange.Spf, Made("TXT", spf.Name, string.Join(' ', added), null)), cancellationToken);
                 await client.ChangeRecordAsync(zone, spf.Id, merged, cancellationToken);
             }

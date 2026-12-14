@@ -113,12 +113,12 @@ export default function Composer({
     };
   }, [keeper]);
 
-  const { copy, isUnsaved } = opening;
+  const { copy, draft } = opening;
   const hasBegun = useRef(false);
   useEffect(() => {
     if (hasBegun.current) return;
     hasBegun.current = true;
-    if (isUnsaved) void keeper.save(true).catch(() => undefined);
+    if (draft.isUnsaved) void keeper.save().catch(() => undefined);
     if (!copy) return;
     const name = copy.picturesOnly ? 'the pictures' : 'the files';
     setLoading((before) => [...before, name]);
@@ -126,7 +126,7 @@ export default function Composer({
       .copyFiles(copy.messageId, copy.picturesOnly)
       .catch((error: unknown) => toast.error(wordsOf(error)))
       .finally(() => setLoading((before) => before.filter((one) => one !== name)));
-  }, [keeper, copy, isUnsaved]);
+  }, [keeper, copy, draft]);
 
   /** Closes it when everything is safe. What cannot be saved stays open, with the reason. */
   const close = useCallback(async (): Promise<boolean> => {
@@ -328,7 +328,10 @@ export default function Composer({
             setWriting(theirs);
             text.current?.replace(theirs.html);
           }}
-          onRestart={() => onRestart(writing)}
+          onRestart={() => {
+            keeper.forgetHere();
+            onRestart(writing);
+          }}
         />
         <div className="shrink-0">
           {identities.length > 1 ? (

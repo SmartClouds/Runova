@@ -6,8 +6,11 @@ namespace Runova.Mail.Tests.Messages;
 /// <summary>What a raw message says, and that no message can stop the reader (AC8).</summary>
 public sealed class MessageReaderTests
 {
-    private static ReadMessage Read(string raw, Encoding? encoding = null) =>
-        MessageReader.Read(new MemoryStream((encoding ?? Encoding.UTF8).GetBytes(raw.ReplaceLineEndings("\r\n"))));
+    private static ReadMessage Read(string raw, Encoding? encoding = null)
+    {
+        var message = MessageReader.Read(new MemoryStream((encoding ?? Encoding.UTF8).GetBytes(raw.ReplaceLineEndings("\r\n"))));
+        return MessageReader.With(message, message.Html is { } html ? HtmlWork.Look(html) : null);
+    }
 
     private const string WithAttachments = """
         From: =?utf-8?B?2LPYp9ix2Kc=?= <Sara@Example.com>
@@ -186,6 +189,44 @@ public sealed class MessageReaderTests
         var message = Read("From: a@example.com\nTo: " + string.Join(",\n ", Enumerable.Range(0, 100_000).Select(i => $"p{i}@example.com")) + "\n\nhi");
 
         Assert.Equal(MessageReader.MaxPeople, message.To.Count);
+    }
+
+    /// <summary>Each part is an object, and 25 MB have room for five million of them.</summary>
+    [Fact]
+    public void Only_the_first_of_a_million_parts_are_read()
+    {
+        var raw = Encoding.UTF8.GetBytes("From: a@example.com\nSubject: Many\nContent-Type: multipart/mixed; boundary=a\n\n--a\n\nfirst\n" + string.Concat(Enumerable.Repeat("--a\n\n", 1_000_000)));
+        var before = GC.GetTotalMemory(forceFullCollection: true);
+
+        var message = MessageReader.Read(new MemoryStream(raw));
+
+        Assert.Equal(("Many", "a@example.com", "first"), (message.Subject, message.From.Address, message.Text?.Trim()));
+        Assert.InRange(message.Attachments.Count, 1, 500);
+        Assert.Equal("attachment-2", MessageReader.OpenAttachment(new MemoryStream(raw), 1)?.Attachment.FileName);
+        Assert.True(GC.GetTotalMemory(forceFullCollection: true) - before < 50_000_000);
+    }
+
+    [Fact]
+    public void Only_the_first_of_a_million_headers_are_read()
+    {
+        var raw = Encoding.UTF8.GetBytes("From: a@example.com\nSubject: Many\n" + string.Concat(Enumerable.Repeat("a:\n", 1_000_000)) + "\nwords");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var message = MessageReader.Read(new MemoryStream(raw));
+
+        Assert.Equal(("Many", "a@example.com"), (message.Subject, message.From.Address));
+        // All of them would be about 200 MB that stay until the message is read.
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 60_000_000);
+    }
+
+    [Fact]
+    public void A_message_whose_HTML_nobody_could_read_is_kept_as_text()
+    {
+        var message = MessageReader.Read(new MemoryStream("From: a@example.com\nContent-Type: text/html\n\n<p>Hello <b>you</b></p>"u8.ToArray()));
+
+        var kept = MessageReader.With(message, look: null);
+
+        Assert.Equal(("Hello  you", null, "Hello you"), (kept.Text, kept.Html, kept.Snippet));
     }
 
     [Theory]

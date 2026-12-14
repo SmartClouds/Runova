@@ -1,5 +1,5 @@
 import type { AnyCatalogTemplate } from '@runova/core';
-import { generateCatalogSecrets, readCatalogInstall } from '@runova/core';
+import { generateCatalogSecrets, RUNOVA_MAIL_PORT, readCatalogInstall } from '@runova/core';
 import type { DeployAppStore } from '../deploy/appStore/service';
 import type { JobFeedEvents } from '../deploy/live/feeds';
 import type { DeployStacks } from '../deploy/stacks/service';
@@ -7,7 +7,6 @@ import type { DeployStacks } from '../deploy/stacks/service';
 /** The mail server as an app on a server: found, put there, and the jobs that change it (E161). */
 
 export const MAIL_TEMPLATE = 'runova-mail';
-const PORT = 8480;
 const JOB_MS = 30 * 60_000;
 
 export interface MailAppDeps {
@@ -41,7 +40,7 @@ export class MailApps {
       const { port } = read.install.params as { port?: unknown };
       return {
         stackId: stack.id,
-        port: typeof port === 'number' ? port : PORT,
+        port: typeof port === 'number' ? port : RUNOVA_MAIL_PORT,
         liveRevision: stack.liveRevision ?? null,
         lastRevision: last,
         running: stack.liveRevision !== undefined && stack.runningContainers === stack.containers,
@@ -69,7 +68,7 @@ export class MailApps {
       templateId: MAIL_TEMPLATE,
       version: template.defaultVersion,
       name: MAIL_TEMPLATE,
-      params: { port: PORT },
+      params: { port: RUNOVA_MAIL_PORT },
       secrets,
       domain: null,
     });
@@ -77,7 +76,7 @@ export class MailApps {
     await this.finish(serverId, job.id);
     const app = {
       stackId: stack.id,
-      port: PORT,
+      port: RUNOVA_MAIL_PORT,
       liveRevision: revision.number,
       lastRevision: revision.number,
       running: true,

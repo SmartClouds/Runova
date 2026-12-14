@@ -3,11 +3,11 @@ import type { HelpTocItem } from './help/articles';
 
 /**
  * The privacy policy page (/privacy). The Apple App Store and Google Play ask for a public address
- * for it, so this one page covers the website, the desktop app and the phone apps.
+ * for it, so this one page covers the website, the desktop app, the phone apps and Runova Mail.
  */
 
 /** The day this text took effect, as ISO. Change it whenever the policy changes. */
-export const PRIVACY_EFFECTIVE = '2026-12-13';
+export const PRIVACY_EFFECTIVE = '2026-12-14';
 
 /** Where privacy questions and requests go. */
 export const PRIVACY_EMAIL = 'info@smartclouds.co';
@@ -20,6 +20,7 @@ export const PRIVACY_SECTIONS: HelpTocItem[] = [
   { id: 'what-we-collect', heading: 'What we collect', level: 2 },
   { id: 'desktop-app', heading: 'The desktop app', level: 2 },
   { id: 'phone-apps', heading: 'The apps for Android and iOS', level: 2 },
+  { id: 'runova-mail', heading: 'Runova Mail', level: 2 },
   { id: 'cookies', heading: 'Cookies and analytics', level: 2 },
   { id: 'who-receives-it', heading: 'Who receives your data', level: 2 },
   { id: 'how-long', heading: 'How long we keep it', level: 2 },

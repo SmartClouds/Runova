@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineCatalogTemplate, portParam } from '../define.js';
+import { defineCatalogTemplate } from '../define.js';
 import { CATALOG_IMAGES } from '../images.js';
 import type { PinnedImage } from '../types.js';
 import { appUrl, fact } from './shared.js';
@@ -20,6 +20,14 @@ s3_region = "garage"
 api_bind_addr = "[::]:3900"
 `;
 
+/**
+ * Below 1024, where only root can listen. Runova reaches the mail server through this port over SSH,
+ * so somebody else on the server who took it while the mail server is down would be told its passwords.
+ */
+export const RUNOVA_MAIL_PORT = 880;
+
+const LOW_PORT = 'Use a port from 1 to 1023, which nobody but root can take on the server.';
+
 /** Only a name, so it is the same everywhere: "RunovaMail1" in hex after the GK that Garage wants. */
 const GARAGE_KEY_NAME = 'GK52756e6f76614d61696c31';
 
@@ -39,7 +47,14 @@ export const runovaMail = (image: PinnedImage) =>
       },
     ],
     defaultVersion: image.tag.split('.')[0],
-    parameters: z.object({ port: portParam(8480) }),
+    parameters: z.object({
+      port: z
+        .number({ error: 'Enter a port number.' })
+        .int('A port is a whole number.')
+        .min(1, LOW_PORT)
+        .max(1023, LOW_PORT)
+        .default(RUNOVA_MAIL_PORT),
+    }),
     fields: {
       port: {
         label: 'Port',

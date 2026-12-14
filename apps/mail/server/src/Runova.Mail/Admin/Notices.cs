@@ -13,8 +13,13 @@ namespace Runova.Mail.Admin;
 /// </summary>
 internal sealed class Notices(MailDbContext db, Deliverer deliverer, TimeProvider time)
 {
-    public async Task TellAsync(Guid userId, string subject, string text, CancellationToken cancellationToken)
+    /// <remarks>
+    /// Nobody can call it off: what it is about has happened by now, and whoever did it must not get
+    /// out of saying so by hanging up.
+    /// </remarks>
+    public async Task TellAsync(Guid userId, string subject, string text)
     {
+        var cancellationToken = CancellationToken.None;
         var to = await db.Mailboxes.AsNoTracking()
             .Where(m => m.UserId == userId)
             .Join(db.Users, m => m.UserId, u => u.Id, (m, u) => new { MailboxId = m.Id, u.DisplayName, Email = u.Email! })

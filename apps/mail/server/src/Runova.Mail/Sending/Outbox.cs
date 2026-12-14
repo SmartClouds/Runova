@@ -23,6 +23,7 @@ internal sealed partial class Outbox(
     Drafts drafts,
     Identities identities,
     MailFiles files,
+    HtmlReader reader,
     Deliverer deliverer,
     AddressBook addresses,
     SendingAccounts accounts,
@@ -410,7 +411,7 @@ internal sealed partial class Outbox(
         var date = DateTimeOffset.FromUnixTimeMilliseconds(mail.FirstTriedAt ?? writer.Now);
         if (await drafts.LoadAsync(mail.MailboxId, mail.Id, mail.HeaderId, date, cancellationToken) is { } draft)
         {
-            return OutgoingMessage.Make(draft);
+            return OutgoingMessage.Make(draft, await reader.WriteAsync(draft.Html, draft.Id, cancellationToken));
         }
 
         await SetAsync(mail.Id, o => o.DueAt = null, cancellationToken);

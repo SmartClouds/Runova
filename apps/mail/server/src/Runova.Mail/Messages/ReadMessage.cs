@@ -40,11 +40,14 @@ internal sealed record ReadMessage
 
     public IReadOnlyList<string> References { get; init; } = [];
 
-    /// <summary>The plain text, or what the HTML says when there is none.</summary>
+    /// <summary>The plain text, or what the HTML says when there is none. <see cref="MessageReader.With"/> adds that.</summary>
     public string? Text { get; init; }
 
     /// <summary>The HTML as it came. Never shown before it is cleaned.</summary>
     public string? Html { get; init; }
+
+    /// <summary>A link in the HTML says one place and leads to another.</summary>
+    public bool HasMisleadingLink { get; init; }
 
     public string Snippet { get; init; } = string.Empty;
 

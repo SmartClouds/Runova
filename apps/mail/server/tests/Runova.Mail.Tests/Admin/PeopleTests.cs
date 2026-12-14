@@ -267,6 +267,19 @@ public sealed class PeopleTests : IAsyncLifetime
         Assert.DoesNotContain(reset.Password, told.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>They need it for the next time, and it may not have been their idea.</summary>
+    [Fact]
+    public async Task Somebody_hears_that_they_sign_in_with_another_address()
+    {
+        var (sam, client) = await _world.JoinsAsync("sam@example.com");
+
+        await _world.ChangeAsync(sam with { Email = "samuel@example.com" });
+
+        var told = await NewestAsync(client);
+        Assert.Contains("samuel@example.com", told.Summary.Subject, StringComparison.Ordinal);
+        Assert.Contains("owner@example.com", told.Text, StringComparison.Ordinal);
+    }
+
     /// <summary>It is about their safety, so a full mailbox or a rule does not keep it away.</summary>
     [Fact]
     public async Task What_the_server_says_always_gets_through()

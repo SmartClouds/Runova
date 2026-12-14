@@ -48,5 +48,6 @@ export const usePreferences = (): Preferences =>
     };
   }, preferences);
 
-export const mayLoadImages = ({ images, imagesFrom }: Preferences, sender: string): boolean =>
-  images === 'always' || imagesFrom.includes(sender.toLowerCase());
+/** Pictures of this sender are always loaded. */
+export const isWelcome = ({ imagesFrom }: Preferences, sender: string): boolean =>
+  imagesFrom.includes(sender.toLowerCase());

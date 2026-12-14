@@ -95,6 +95,6 @@ internal static partial class BoundedHtml
     [GeneratedRegex("<(script|style)\\b.*?(</\\1\\s*>|\\z)", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex CodeElements();
 
-    [GeneratedRegex("<[^>]*(>|\\z)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("<(?=[a-z/!?])[^>]*(>|\\z)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Tags();
 }

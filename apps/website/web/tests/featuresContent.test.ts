@@ -23,7 +23,7 @@ const entries = featureEntryFiles();
 const entry = (slug: string) => entries.find((file) => file.slug === slug);
 
 describe('feature coverage', () => {
-  it('reads the thirteen feature groups from the spec', () => {
+  it('reads the fourteen feature groups from the spec', () => {
     expect(rows.map((row) => row.slug)).toEqual([
       'workspace',
       'git-and-review',
@@ -35,6 +35,7 @@ describe('feature coverage', () => {
       'build',
       'agents',
       'ship',
+      'mail',
       'connect',
       'studio',
       'more',

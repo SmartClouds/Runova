@@ -11,7 +11,7 @@ same two containers, and both can go back when an update goes wrong.
 ## Decisions
 
 - **Two containers**: the mail server with cloudflared inside, and Garage. Garage has no port outside the
-  app's own network. The mail server listens on 127.0.0.1:8480 and nowhere else, as the world reaches it
+  app's own network. The mail server listens on 127.0.0.1:880 and nowhere else, as the world reaches it
   through the Cloudflare tunnel it opens itself.
 - **The mail image** is built on the chiseled ASP.NET image: no shell, no package manager, not root. It is
   built for amd64 and arm64 without emulation, because nothing runs in its last stage.

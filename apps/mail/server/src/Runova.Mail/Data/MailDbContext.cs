@@ -238,9 +238,12 @@ internal sealed class MailDbContext(DbContextOptions<MailDbContext> options)
             message.HasIndex(m => m.Id).IsUnique();
             message.Property(m => m.Recipients).AsJson();
             message.Property(m => m.Attachments).AsJson();
+            // The newest first without sorting: the first sync of a client, and the people somebody wrote to.
+            message.HasIndex(m => new { m.MailboxId, m.Seq });
+            // These two hold all that counting folders and listing conversations needs, so neither opens a letter.
+            message.HasIndex(m => new { m.MailboxId, m.FolderId, m.ThreadId, m.IsRead });
+            message.HasIndex(m => new { m.MailboxId, m.ThreadId, m.FolderId });
             message.HasIndex(m => new { m.MailboxId, m.Revision });
-            message.HasIndex(m => new { m.MailboxId, m.FolderId, m.ReceivedAt });
-            message.HasIndex(m => new { m.MailboxId, m.ThreadId, m.ReceivedAt });
             message.HasIndex(m => new { m.MailboxId, m.HeaderId });
             message.HasIndex(m => new { m.MailboxId, m.OtherHeaderId });
             message.Property(m => m.SendState).HasMaxLength(20);

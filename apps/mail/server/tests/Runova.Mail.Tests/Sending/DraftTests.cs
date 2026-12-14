@@ -324,6 +324,23 @@ public sealed class DraftTests : IAsyncLifetime
         Assert.Equal(2, _world.Store.Names.Count);
     }
 
+    /// <summary>Somebody with an account must not be able to end the server either.</summary>
+    [Fact]
+    public async Task HTML_built_to_crash_the_server_is_saved_as_text()
+    {
+        var html = "<style>" + string.Concat(Enumerable.Repeat("@media all{", 40_000)) + "</style>Hello";
+        var id = Guid.CreateVersion7();
+
+        var draft = await SaveAsync(id, Draft(html: html));
+
+        Assert.Equal("<pre>Hello</pre>", draft.Html);
+        Assert.Equal("Hello", (await _sam.MessageAsync(id)).Text);
+        var mine = (await _sam.GetAsync<IdentityDto[]>("/identities"))[0];
+        var signed = await ReadAsync<IdentityDto>(await _sam.Client.PutAsJsonAsync(
+            $"/api/v1/mail/identities/{mine.AddressId}", new { name = "Sam", signature = html[..90_000], isDefault = true }, Cancel));
+        Assert.StartsWith("<pre>", signed.Signature, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Names_and_signatures_belong_to_an_address()
     {

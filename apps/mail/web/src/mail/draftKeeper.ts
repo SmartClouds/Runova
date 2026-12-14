@@ -17,6 +17,8 @@ export interface Draft {
   writing: Writing;
   version: number;
   files: DraftFileDto[];
+  /** The server does not have it like this yet. */
+  isUnsaved?: boolean;
 }
 
 const PAUSE_MS = 1_200;
@@ -29,17 +31,31 @@ interface Unsaved extends Draft {
   me: string;
 }
 
-/** What somebody wrote that never reached the server, from before a reload. */
-export function unsavedOf(me: string): Unsaved | null {
+function allUnsaved(): Unsaved[] {
   try {
-    const found = JSON.parse(localStorage.getItem(UNSAVED) ?? 'null') as Unsaved | null;
-    return found?.me === me ? found : null;
+    const found = JSON.parse(localStorage.getItem(UNSAVED) ?? '[]');
+    return Array.isArray(found) ? found : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export const forgetUnsaved = (): void => localStorage.removeItem(UNSAVED);
+/** The last letter somebody wrote that never reached the server, from before a reload. */
+export const unsavedOf = (me: string): Unsaved | null =>
+  allUnsaved()
+    .filter((letter) => letter.me === me)
+    .at(-1) ?? null;
+
+const unsavedBut = (id: string): Unsaved[] => allUnsaved().filter((letter) => letter.id !== id);
+
+function keepUnsaved(letters: Unsaved[]): void {
+  try {
+    if (letters.length === 0) localStorage.removeItem(UNSAVED);
+    else localStorage.setItem(UNSAVED, JSON.stringify(letters));
+  } catch {
+    // A browser that keeps nothing still has the copy on the server a moment later.
+  }
+}
 
 /** A saved draft as the editor has it. */
 export function draftOf(saved: DraftDto): Draft {
@@ -78,8 +94,9 @@ export class DraftKeeper {
     this.writing = draft.writing;
     this.version = draft.version;
     this.files = draft.files;
-    this.saved = JSON.stringify(this.writing);
-    this.untouched = this.isNew ? this.saved : null;
+    this.saved = draft.isUnsaved ? '' : JSON.stringify(this.writing);
+    this.untouched = this.isNew && !draft.isUnsaved ? this.saved : null;
+    if (draft.isUnsaved) this.keepHere();
   }
 
   get isNew(): boolean {
@@ -252,14 +269,11 @@ export class DraftKeeper {
 
   private keepHere(): void {
     const { id, me, writing, version, files } = this;
-    try {
-      localStorage.setItem(UNSAVED, JSON.stringify({ id, me, writing, version, files }));
-    } catch {
-      // A browser that keeps nothing still has the copy on the server a moment later.
-    }
+    keepUnsaved([...unsavedBut(id), { id, me, writing, version, files }]);
   }
 
-  private forgetHere(): void {
-    if (unsavedOf(this.me)?.id === this.id) forgetUnsaved();
+  /** Takes it out of this browser, once its words are safe somewhere else. */
+  forgetHere(): void {
+    keepUnsaved(unsavedBut(this.id));
   }
 }

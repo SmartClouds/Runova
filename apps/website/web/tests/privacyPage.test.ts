@@ -160,6 +160,23 @@ describe('privacy page content', () => {
     expect(words).toContain(`What the rules of a board did ${days} days`);
   });
 
+  it('says what passes through Runova for a mail server, what does not, and who else sees mail', () => {
+    const section = html.slice(html.indexOf('id="runova-mail"'), html.indexOf('id="cookies"'));
+    const words = section.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const part of [
+      'Your mail is on your own server',
+      'never an address, a sender, a subject or a word of a message',
+      'Cloudflare can technically read it on the way',
+      'SendGrid, Resend or Brevo',
+      'Delete the server on Mail servers',
+    ])
+      expect(words, part).toContain(part);
+    expect(section).toContain('href="/account/mail-servers"');
+    const push = read('../../api/src/Runova.Website.Api/Mail/MailPushDispatcher.cs');
+    expect(push).toContain('GiveUpAfter = TimeSpan.FromHours(1)');
+    expect(text().replace(/\s+/g, ' ')).toContain('A wake-up for new mail Until it is sent, at most 1 hour');
+  });
+
   it('names every outside service that receives data', () => {
     const words = text();
     for (const name of [

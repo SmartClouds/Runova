@@ -29,7 +29,7 @@ for a phone, and nothing about who wrote or what.
   pushed changes the row instead of adding one, so twenty mails in a minute are one or two pushes. A row
   is tried again for an hour when Google or Apple do not answer. It is its own queue, so a busy mail
   server delays nobody's other notifications.
-- **Caps**: 5 servers for an account, 500 subscriptions for a server, 60 requests a minute for a server.
+- **Caps**: 5 servers for an account, 500 subscriptions for a server (20 of them of one account, since E168), 60 requests a minute for a server.
 - **The mail server knows nothing new about phones** but the subscription of a session, which goes with it.
 
 ## Tasks

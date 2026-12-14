@@ -34,6 +34,26 @@ test('a shell can read it', () => {
   assert.equal(read.status, 0);
 });
 
+/** What reading these options ends with: the port, or why it refuses. */
+function portOf(...options) {
+  const reader = /^read_options\(\) \{\n[\s\S]*?^\}$/m.exec(script)?.[0];
+  const run = `set -eu
+fail() { echo "no: $1"; exit 1; }
+PORT=''
+${reader}
+read_options ${options.join(' ')}
+echo "port \${PORT:-usual}"`;
+  return spawnSync('sh', [], { input: run, encoding: 'utf8' }).stdout.trim();
+}
+
+test('it takes only a port that nobody but root can listen on', () => {
+  assert.equal(portOf(), 'port usual');
+  assert.equal(portOf('--port', '881'), 'port 881');
+  for (const port of ['0', '1024', '8480', '99999', 'x', '-5'])
+    assert.match(portOf('--port', port), /^no: --port/, port);
+  assert.match(script, /^MAIL_PORT="\$\{port:-880\}"$/m);
+});
+
 test('only a version goes into it', () => {
   for (const version of ['', 'latest', '4.9', "4.9.0'; rm -rf /; '", '4.9.0\n']) {
     assert.throws(() => installerFor(version), /not a version/);

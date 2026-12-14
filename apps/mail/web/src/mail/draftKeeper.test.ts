@@ -1,7 +1,7 @@
 import { MailClient, type MailRequest } from '@runova/mail-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Writing } from './answer';
-import { DraftKeeper, forgetUnsaved, unsavedOf } from './draftKeeper';
+import { DraftKeeper, unsavedOf } from './draftKeeper';
 import { fileUrl } from './letter';
 
 const writing = (change: Partial<Writing> = {}): Writing => ({
@@ -221,10 +221,44 @@ describe('a draft', () => {
     expect(server.sent('PUT')).toHaveLength(1);
   });
 
-  it('is forgotten on this computer by whoever signs out', () => {
+  it('is kept on this computer next to another one, which does not take its place', async () => {
+    server.refuse = [0, 0, 0, 0];
     keep().change(writing({ subject: 'Lunch' }));
-    forgetUnsaved();
+    const other = new DraftKeeper(
+      server.client,
+      'e',
+      { writing: writing(), version: 0, files: [] },
+      'sam',
+    );
+    other.change(writing({ subject: 'Dinner' }));
+    expect(unsavedOf('sam')?.writing.subject).toBe('Dinner');
+
+    await other.discard();
+
+    expect(unsavedOf('sam')?.writing.subject).toBe('Lunch');
+  });
+
+  it('that came back unsaved is tried until it is saved, and kept here until then', async () => {
+    server.refuse = [0];
+    const draft = new DraftKeeper(
+      server.client,
+      'd',
+      { writing: writing({ subject: 'Lost' }), version: 0, files: [], isUnsaved: true },
+      'sam',
+    );
+    expect(unsavedOf('sam')?.writing.subject).toBe('Lost');
+    await expect(draft.save()).rejects.toThrow();
+    server.refuse = [0];
+    await expect(draft.close()).rejects.toThrow();
+    expect(unsavedOf('sam')?.writing.subject).toBe('Lost');
+
+    await draft.save();
+
+    expect(draft.state).toBe('saved');
     expect(unsavedOf('sam')).toBeNull();
+  });
+
+  it('is none when what the browser kept makes no sense', () => {
     localStorage.setItem('runova-mail-unsaved', '{broken');
     expect(unsavedOf('sam')).toBeNull();
   });

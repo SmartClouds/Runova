@@ -226,5 +226,17 @@
     "route": "/boards/1?card=106",
     "theme": "dark",
     "alt": "The card \"Checkout in one page\" open on the board: its people, dates and labels, a description, its priority, and a checklist that is half done with a person on every step."
+  },
+  {
+    "name": "mail-domains",
+    "route": "/mail",
+    "theme": "dark",
+    "alt": "The Domains page of Runova Mail: two of Northwind's domains receive and send, and a third one waits with an Add button next to it."
+  },
+  {
+    "name": "mail",
+    "route": "/mail",
+    "theme": "dark",
+    "alt": "An inbox in Runova Mail in the browser, with a conversation about packaging open next to the list of letters."
   }
 ]
