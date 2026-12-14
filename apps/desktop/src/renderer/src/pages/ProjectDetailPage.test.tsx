@@ -1,9 +1,11 @@
 import type { Project } from '@runova/core';
 import { AGENT_TYPE_LABELS } from '@runova/core';
 import type { CloneJob } from '@shared/apiTypes';
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { type NavigateFunction, Route, Routes, useNavigate } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCloneJobsStore } from '@/stores/cloneJobsStore';
+import { useVersionDialogStore } from '@/stores/versionDialogStore';
 import { renderWithProviders } from '../../../test/renderer/renderWithProviders';
 
 /**
@@ -53,7 +55,7 @@ vi.mock('@/components/editor/MonacoDiffEditor', () => ({
   languageFor: () => 'plaintext',
 }));
 
-const { default: ProjectDetailPage } = await import('./ProjectDetailPage');
+const { default: ProjectDetailPage, ProjectVersionDialogs } = await import('./ProjectDetailPage');
 
 function project(overrides: Partial<Project> = {}): Project {
   return {
@@ -1245,5 +1247,141 @@ describe('ProjectDetailPage coming back to it', () => {
     expect(
       within(nav).getByRole('button', { name: /^Overview/, current: 'page', hidden: true }),
     ).toBeTruthy();
+  });
+});
+
+describe('ProjectDetailPage version bump left running', () => {
+  // The Git tab kept the tag being written in its own state. Going to another project or page
+  // during "Update version in files" threw it away while the CLI went on editing: coming back
+  // showed no run, the form already said "Files updated", a tag could be cut halfway through
+  // the edits, and Review on the finished toast opened the form instead of the review.
+
+  const status = {
+    isRepo: true,
+    branch: 'master',
+    defaultBranch: 'master',
+    hasRemote: false,
+    ahead: 0,
+    behind: 0,
+    files: [],
+    branches: [],
+  };
+  const tags = {
+    latestTag: 'v1.0.0',
+    commitsSinceLatestTag: 3,
+    recentTags: ['v1.0.0'],
+    prefixes: ['v'],
+    hasRemote: false,
+  };
+
+  beforeEach(() => {
+    useVersionDialogStore.setState({ openProjectId: null, applyTags: {}, drafts: {} });
+  });
+
+  /** The page in a router the test can drive, the way the sidebar and shortcuts do. */
+  function renderApp() {
+    let navigate: NavigateFunction = () => undefined;
+    let finish: (result: unknown) => void = () => undefined;
+    const applyVersion = vi.fn(
+      (_input: { projectId: string; tag: string; requestId: string }) =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    function App(): React.JSX.Element {
+      navigate = useNavigate();
+      return (
+        <Routes>
+          <Route path="projects/:projectId" element={<ProjectDetailPage />} />
+          {/* What the Workspace header mounts for the project on screen. */}
+          <Route
+            path="workspace/p1"
+            element={
+              <ProjectVersionDialogs
+                projectId="p1"
+                open={useVersionDialogStore((s) => s.openProjectId) === 'p1'}
+                onOpenChange={() => undefined}
+              />
+            }
+          />
+          <Route path="*" element={<p>Somewhere else</p>} />
+        </Routes>
+      );
+    }
+
+    const view = renderWithProviders(<App />, {
+      route: '/projects/p1?tab=git',
+      bridge: {
+        ...backgroundTabs,
+        'projects.list': [project(), project({ id: 'p2', name: 'Gemini' })],
+        'git.status': status,
+        'git.tags': tags,
+        'git.applyVersion': applyVersion,
+      },
+    });
+    return {
+      ...view,
+      applyVersion,
+      go: (to: string) => act(async () => navigate(to)),
+      finish: (result: unknown) => act(async () => finish(result)),
+    };
+  }
+
+  async function startBump(user: ReturnType<typeof renderApp>['user']): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'Tag a version' }));
+    await user.type(await screen.findByLabelText('Version'), '1.1.0');
+    await user.click(screen.getByRole('button', { name: /Update version in files/ }));
+    await screen.findByRole('dialog', { name: 'Update version in files' });
+  }
+
+  it.each([
+    ['another project', '/projects/p2?tab=git', 'Gemini'],
+    ['another page', '/dashboard', 'Somewhere else'],
+  ])('is still there, with its log, after a quick trip to %s', async (_name, to, landmark) => {
+    const { user, bridge, applyVersion, go } = renderApp();
+    await startBump(user);
+    const requestId = applyVersion.mock.calls[0]?.[0].requestId;
+
+    await go(to);
+    expect((await screen.findAllByText(landmark)).length).toBeGreaterThan(0);
+    // One project's run never shows up in another's Git tab.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    bridge.$emit('git.onApplyVersionLog', { requestId, lines: ['› Edit package.json'] });
+
+    await go('/projects/p1?tab=git');
+    const dialog = await screen.findByRole('dialog', { name: 'Update version in files' });
+    expect(within(dialog).getByText('Live output')).toBeTruthy();
+    expect(within(dialog).getByRole('log').textContent).toContain('Edit package.json');
+    expect(applyVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes back to the run, not to a form that says it is done, after being closed', async () => {
+    const { user, applyVersion, go } = renderApp();
+    await startBump(user);
+    await user.click(screen.getByRole('button', { name: 'Close, keep it running' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await go('/dashboard');
+    await go('/projects/p1?tab=git');
+    await user.click(await screen.findByRole('button', { name: 'Tag a version' }));
+
+    expect(await screen.findByText('Live output')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Create tag/ })).toBeNull();
+    expect(applyVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the finished run from the Review button on its toast', async () => {
+    const { user, go, finish } = renderApp();
+    await startBump(user);
+    await go('/dashboard');
+    await finish({ ok: false, output: '', changes: [], error: 'The CLI exited with code 1.' });
+
+    const options = toast.error.mock.calls.at(-1)?.[1] as { action: { onClick: () => void } };
+    act(() => options.action.onClick());
+    await go('/workspace/p1');
+
+    expect(await screen.findByRole('dialog', { name: 'Update version in files' })).toBeTruthy();
+    expect(screen.getByText('The CLI exited with code 1.')).toBeTruthy();
   });
 });

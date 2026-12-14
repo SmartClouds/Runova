@@ -277,6 +277,51 @@ describe('ProjectVersionDialogs', () => {
     expect(createTag).not.toHaveBeenCalled();
   });
 
+  it('still shows the commit running, then how it failed, when the dialogs are remounted', async () => {
+    // Leaving mid-commit used to bring back a live Commit button, so a second commit could start
+    // on top of the first, and a failure was gone once its toast was.
+    const bump = {
+      path: 'package.json',
+      kind: 'modified',
+      beforeId: 'a'.repeat(40),
+      afterId: 'b'.repeat(40),
+      beforeRawId: null,
+      afterRawId: null,
+      additions: 1,
+      deletions: 1,
+      diff: '@@ -1 +1 @@\n-{ "version": "1.0.0" }\n+{ "version": "1.1.0" }',
+    };
+    let finishCommit: (result: { ok: boolean; message: string }) => void = () => undefined;
+    const commit = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finishCommit = resolve;
+        }),
+    );
+    const bridge = {
+      'git.applyVersion': async () => ({ ok: true, output: '', changes: [bump] }),
+      'git.commit': commit,
+    };
+    const first = renderDialogs(bridge);
+
+    await first.user.type(await screen.findByLabelText('Version'), '1.1.0');
+    await first.user.click(screen.getByRole('button', { name: /Update version in files/ }));
+    const decision = await screen.findByRole('group', { name: 'Decision for package.json' });
+    await first.user.click(within(decision).getByRole('button', { name: /Keep/ }));
+    await first.user.click(await screen.findByRole('button', { name: /Commit 1 kept file/ }));
+    await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    renderDialogs(bridge, first.queryClient);
+    const pending = await screen.findByRole('button', { name: /Committing/ });
+    expect(pending.hasAttribute('disabled')).toBe(true);
+
+    finishCommit({ ok: false, message: 'A hook said no.' });
+    expect(await screen.findByText(/The commit failed/)).toBeTruthy();
+    expect(screen.getByText('A hook said no.')).toBeTruthy();
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
   it('runs a finished bump again after putting its edits back the way they were', async () => {
     // A run can finish fine and still get the version wrong, and the dialog used to offer a
     // second go only when the run failed. The new run has to start from the files as they were,

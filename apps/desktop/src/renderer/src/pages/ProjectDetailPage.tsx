@@ -2067,9 +2067,11 @@ function GitTab({
   const [suggestingBranch, setSuggestingBranch] = useState(false);
   const [suggestingCommit, setSuggestingCommit] = useState(false);
   const [prOpen, setPrOpen] = useState(false);
-  const [tagOpen, setTagOpen] = useState(false);
-  // The tag being written into the project's files.
-  const [applyVersionTag, setApplyVersionTag] = useState<string | null>(null);
+  // In the store, like the Workspace header's copy: a version bump outlives this tab, so leaving
+  // the page and coming back (or following the run's toast) has to find it where it was.
+  const tagOpen = useVersionDialogStore((s) => s.openProjectId === projectId);
+  const openVersionDialog = useVersionDialogStore((s) => s.open);
+  const closeVersionDialog = useVersionDialogStore((s) => s.close);
   const [historyBranch, setHistoryBranch] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<GitBranchInfo | null>(null);
   const [renameTo, setRenameTo] = useState('');
@@ -2805,7 +2807,11 @@ function GitTab({
               ))}
             </div>
           )}
-          <Button variant="soft" className="mt-auto self-start" onClick={() => setTagOpen(true)}>
+          <Button
+            variant="soft"
+            className="mt-auto self-start"
+            onClick={() => openVersionDialog(projectId)}
+          >
             <Tag className="h-3.5 w-3.5" /> Tag a version
           </Button>
         </div>
@@ -2854,30 +2860,12 @@ function GitTab({
         onOpenChange={setSetupOpen}
       />
 
-      <TagVersionDialog
+      <ProjectVersionDialogs
         projectId={projectId}
-        tagInfo={tagsQuery.data ?? null}
-        status={status}
         open={tagOpen}
-        onOpenChange={setTagOpen}
-        onApplyVersion={(nextTag) => {
-          // Swap dialogs rather than stacking them; the tag dialog keeps its fields for after.
-          setTagOpen(false);
-          setApplyVersionTag(nextTag);
-        }}
-      />
-
-      <ApplyVersionDialog
-        projectId={projectId}
-        tag={applyVersionTag}
-        open={applyVersionTag !== null}
-        onOpenChange={(next) => {
-          if (!next) setApplyVersionTag(null);
-        }}
-        onBackToTag={() => {
-          setApplyVersionTag(null);
-          setTagOpen(true);
-        }}
+        onOpenChange={(next) =>
+          next ? openVersionDialog(projectId) : closeVersionDialog(projectId)
+        }
       />
 
       <CreatePrDialog
@@ -3013,6 +3001,15 @@ function GitTab({
   );
 }
 
+/** What the review's commit button works from, all of it belonging to the run `requestId`. */
+interface FinishReviewInput {
+  requestId: string;
+  message: string;
+  changes: VersionFileChange[];
+  reviews: VersionReviews;
+  paths: string[];
+}
+
 /** How the review's commit button ended: `stage` says whether a revert or the commit failed. */
 interface FinishReviewResult {
   ok: boolean;
@@ -3056,6 +3053,7 @@ function ApplyVersionDialog({
   const queryClient = useQueryClient();
   const startedForRef = useRef<string | null>(null);
   const mutationKey = ['applyVersion', projectId] as const;
+  const commitKey = ['finishVersionReview', projectId] as const;
 
   const applyMutation = useMutation({
     mutationKey,
@@ -3127,13 +3125,10 @@ function ApplyVersionDialog({
   // back to how they were) and then commits the kept ones, so nothing else lying around the tree
   // gets swept up. With nothing kept, putting the reverted files back is the whole job.
   const commitMutation = useMutation({
-    mutationFn: async (input: {
-      requestId: string;
-      message: string;
-      changes: VersionFileChange[];
-      reviews: VersionReviews;
-      paths: string[];
-    }): Promise<FinishReviewResult> => {
+    mutationKey: commitKey,
+    // As long as the run's own result, which its review is drawn from.
+    gcTime: 30 * 60 * 1000,
+    mutationFn: async (input: FinishReviewInput): Promise<FinishReviewResult> => {
       const { requestId } = input;
       const written = await writeVersionReview({
         projectId,
@@ -3168,6 +3163,22 @@ function ApplyVersionDialog({
     },
     meta: GIT_OP_META,
   });
+
+  // Read from the cache for the same reason as the run: the commit carries on when the dialog is
+  // unmounted, and one that came back with a live Commit button could start a second on top.
+  const commits = useMutationState({
+    filters: { mutationKey: commitKey, exact: true },
+    select: (m) => ({
+      status: m.state.status,
+      requestId: (m.state.variables as FinishReviewInput | undefined)?.requestId,
+      data: m.state.data as FinishReviewResult | undefined,
+      error: m.state.error,
+    }),
+  });
+  const currentCommit = runRequestId
+    ? [...commits].reverse().find((commit) => commit.requestId === runRequestId)
+    : undefined;
+  const isCommitting = currentCommit?.status === 'pending';
 
   const { mutate } = applyMutation;
 
@@ -3223,10 +3234,10 @@ function ApplyVersionDialog({
   // A failed commit stays on screen until the next try. As a toast alone it was easy to miss,
   // and then "Back to tag" led straight into tagging a commit without the new version.
   const commitError: Omit<FinishReviewResult, 'ok'> | null =
-    commitMutation.isSuccess && !commitMutation.data.ok
-      ? commitMutation.data
-      : commitMutation.isError
-        ? { stage: 'commit', message: commitMutation.error.message }
+    currentCommit?.data && !currentCommit.data.ok
+      ? currentCommit.data
+      : currentCommit?.error
+        ? { stage: 'commit', message: currentCommit.error.message }
         : null;
 
   function handleFinish(): void {
@@ -3297,7 +3308,6 @@ function ApplyVersionDialog({
       if (!undone) return;
     }
     startedForRef.current = tag;
-    commitMutation.reset();
     mutate({ tag, requestId: crypto.randomUUID() });
   }
 
@@ -3305,7 +3315,7 @@ function ApplyVersionDialog({
   // wrong (a missed file, an edit in the wrong place), and the user wants a second go. It sits
   // in the footer only: the messages above it say what happened and leave the action to it.
   const retryLabel = failed || result?.cancelled || didNothing ? 'Try again' : 'Run again';
-  const retryDisabled = undoingRun || commitMutation.isPending;
+  const retryDisabled = undoingRun || isCommitting;
   const cliOutput = result?.output ? displayCliOutput(result.output) : '';
   const warningText = result?.warning ? displayCliOutput(result.warning) : '';
   const errorText = displayCliOutput(
@@ -3403,9 +3413,9 @@ function ApplyVersionDialog({
                 onReviewsChange={(update) => {
                   if (runRequestId) setRunReviews(runRequestId, update);
                 }}
-                locked={committed || commitMutation.isPending}
+                locked={committed || isCommitting}
               />
-              {commitError && !commitMutation.isPending && (
+              {commitError && !isCommitting && (
                 <div
                   role="alert"
                   className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2.5"
@@ -3454,7 +3464,7 @@ function ApplyVersionDialog({
                           : `Revert ${changes.length} file${changes.length === 1 ? '' : 's'}`
                       }
                       pendingLabel={keptPaths.length > 0 ? 'Committing…' : 'Reverting…'}
-                      pending={commitMutation.isPending}
+                      pending={isCommitting}
                       disabled={undecidedCount > 0}
                       onClick={handleFinish}
                     />
@@ -4753,9 +4763,8 @@ function NotificationHookCard({
 }
 
 /**
- * The Tag a version flow on its own, for opening it away from the Git tab (the Workspace
- * header). Same dialogs, same checks: tagging needs a clean tree, and a version can be written
- * into the project's files first.
+ * The Tag a version flow, shared by the Git tab and the Workspace header: the tag form, and the
+ * version bump that can be written into the project's files before tagging.
  */
 export function ProjectVersionDialogs({
   projectId,
@@ -4766,7 +4775,7 @@ export function ProjectVersionDialogs({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
-  // Lives in the store, per project: the Workspace header remounts this for each project,
+  // Lives in the store, per project: this is remounted for each project and each page visit,
   // and a run left going for project A has to be found again when the user comes back to it.
   const applyVersionTag = useVersionDialogStore((s) => s.applyTags[projectId] ?? null);
   const setApplyTag = useVersionDialogStore((s) => s.setApplyTag);

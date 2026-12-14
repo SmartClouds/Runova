@@ -55,6 +55,24 @@ test('the version bump shows its steps live, keeps them when reopened, and folds
   await expect(output).toContainText('Edit package.json');
   await expect(output).toContainText('Looking for every file that carries a version.');
 
+  // The project's Git tab picks up the same run, also after a quick trip to another page. It used
+  // to lose it on the way, with the CLI still editing files.
+  const go = (hash: string): Promise<void> =>
+    page.evaluate((to) => {
+      window.location.hash = to;
+    }, hash);
+  const workspace = await page.evaluate(() => window.location.hash);
+  const projectId = workspace.match(/workspace\/([^/?]+)/)?.[1];
+  await go(`#/projects/${projectId}?tab=git`);
+  await expect(output).toContainText('Edit package.json');
+  await go('#/projects');
+  await expect(dialog).toBeHidden();
+  await go(`#/projects/${projectId}?tab=git`);
+  await expect(dialog.getByText('Live output')).toBeVisible();
+  await expect(output).toContainText('Edit package.json');
+  await go(workspace);
+  await expect(output).toContainText('Edit package.json');
+
   writeFileSync(join(launched.root, 'bump-gate'), '');
 
   const toggle = dialog.getByRole('button', { name: 'Run log', exact: true });
