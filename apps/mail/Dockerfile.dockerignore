@@ -1,12 +1,29 @@
-# The mail image builds from the repository root (see Dockerfile). Send only the server, its Worker and
-# the two files it shares with the server core.
+# The mail image builds from the repository root (see Dockerfile). Send only the server, its Worker, the
+# two files it shares with the server core, and the web app with the desktop's components it draws with.
 *
 !apps/mail/server
 !apps/mail/worker/worker.mjs
 !apps/server-core/src/Runova.ServerCore/Security/CommonPasswords/common-passwords.txt
 !apps/server-core/src/Runova.ServerCore/Security/Redactor.cs
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches
+!tsconfig.base.json
+!apps/desktop/tsconfig*.json
+!packages/mail-ui
+!apps/mail/web
+!apps/desktop/package.json
+!apps/desktop/src/renderer/src
 
 apps/mail/server/tests
 apps/mail/server/TestResults
 **/bin
 **/obj
+**/node_modules
+**/*.test.ts
+**/*.test.tsx
+apps/mail/web/dist
+apps/mail/web/e2e
+**/test-results
+**/coverage

@@ -80,20 +80,22 @@ internal sealed class CloudflareWorld : IAsyncDisposable
     }
 
     /// <summary>Hands a message over as the Worker does.</summary>
-    public async Task<HttpResponseMessage> IngestAsync(byte[] raw, string to)
+    public Task<HttpResponseMessage> IngestAsync(byte[] raw, string to) => IngestAsync(Factory, Factory.App(), raw, "kim@example.org", to);
+
+    public static async Task<HttpResponseMessage> IngestAsync(MailFactory factory, HttpClient client, byte[] raw, string from, string to)
     {
-        var secret = await Factory.Services.GetRequiredService<IngestSecret>().ReadOrMakeAsync(Cancel);
-        var time = Factory.Time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        var secret = await factory.Services.GetRequiredService<IngestSecret>().ReadOrMakeAsync(Cancel);
+        var time = factory.Time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
         var (nonce, size) = (Guid.NewGuid().ToString("N"), raw.Length.ToString(CultureInfo.InvariantCulture));
-        var text = string.Join('\n', "v1", time, nonce, size, "kim@example.org", to);
+        var text = string.Join('\n', "v1", time, nonce, size, from, to);
         var request = new HttpRequestMessage(HttpMethod.Post, "/ingest") { Content = new ByteArrayContent(raw) };
         request.Headers.Add("X-Mail-Time", time);
         request.Headers.Add("X-Mail-Nonce", nonce);
         request.Headers.Add("X-Mail-Size", size);
-        request.Headers.Add("X-Mail-From", Uri.EscapeDataString("kim@example.org"));
+        request.Headers.Add("X-Mail-From", Uri.EscapeDataString(from));
         request.Headers.Add("X-Mail-To", Uri.EscapeDataString(to));
         request.Headers.Add("X-Mail-Signature", Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(text))));
-        return await Factory.App().SendAsync(request, Cancel);
+        return await client.SendAsync(request, Cancel);
     }
 
     public ValueTask DisposeAsync() => Mail.DisposeAsync();

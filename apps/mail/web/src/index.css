@@ -1,0 +1,5 @@
+/* The desktop app's own styles, so the panel and the app look the same (E160). */
+@import "../../../desktop/src/renderer/src/index.css";
+@source "../../../../packages/mail-ui/src";
+@source "../../../desktop/src/renderer/src/components/ui";
+@source "../../../desktop/src/renderer/src/components/pageKit";

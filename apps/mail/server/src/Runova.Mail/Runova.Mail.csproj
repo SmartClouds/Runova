@@ -33,5 +33,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Runova.Mail.Tests" />
+    <InternalsVisibleTo Include="Runova.Mail.Stand" />
   </ItemGroup>
 </Project>

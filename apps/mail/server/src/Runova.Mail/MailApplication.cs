@@ -89,6 +89,7 @@ internal static class MailApplication
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseWebFiles();
         app.UseCallerAddress();
         app.UseCrossSiteGuard();
         app.UseRouting();
@@ -115,7 +116,12 @@ internal static class MailApplication
         app.MapHub<MailHub>(MailHub.Path, options => options.CloseOnAuthenticationExpiration = true)
             .RequireAuthorization(MailPolicies.SignedIn);
         // Without this the fallback policy would answer 401 to a mistyped path, and send somebody to sign in.
-        app.MapFallback("/api/{**path}", () => Problems.Of(Problems.NotFound, "The mail server has no such address.")).AllowAnonymous();
+        foreach (var rest in (string[])["/api/{**path}", "{**path}"])
+        {
+            app.MapFallback(rest, () => Problems.Of(Problems.NotFound, "The mail server has no such address.")).AllowAnonymous();
+        }
+
+        app.MapWebPage();
         app.MapOpenApi().AllowAnonymous();
         return app;
     }

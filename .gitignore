@@ -55,3 +55,4 @@ apps/mail/server/**/bin/
 apps/mail/server/**/obj/
 apps/mail/server/**/TestResults/
 apps/mail/server/artifacts/
+apps/mail/web/test-results/

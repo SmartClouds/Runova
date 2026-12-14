@@ -4,6 +4,25 @@
 #   docker build -f apps/mail/Dockerfile -t runova-mail .
 # Nothing runs in the last stage, so an image for another processor needs no emulation.
 
+# The web app (E160). It is the same for every processor.
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
+WORKDIR /src
+ENV CI=true
+RUN npm install --global --no-audit --no-fund pnpm@12.29.0
+# The panel draws with the desktop app's components, which find their packages in its folder. Nothing
+# of those packages is run.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches/ patches/
+COPY packages/mail-ui/package.json packages/mail-ui/
+COPY apps/mail/web/package.json apps/mail/web/
+COPY apps/desktop/package.json apps/desktop/
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @runova/mail-web... --filter @runova/desktop
+COPY tsconfig.base.json ./
+COPY apps/desktop/ apps/desktop/
+COPY packages/mail-ui/ packages/mail-ui/
+COPY apps/mail/web/ apps/mail/web/
+RUN pnpm --filter @runova/mail-web build
+
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 ARG VERSION=4.9.0
@@ -36,6 +55,7 @@ COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
 # Owned by the user the server runs as, so a new volume mounted there starts with that owner.
 COPY --from=build --chown=1654:1654 /data /data
 COPY --from=build /app ./
+COPY --from=web /src/apps/mail/web/dist wwwroot
 ENV Mail__DataDirectory=/data \
     Mail__Cloudflared=/usr/local/bin/cloudflared \
     DOTNET_EnableDiagnostics=0

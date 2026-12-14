@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+  - "apps/mail/web"
 allowBuilds:
   '@parcel/watcher': false
   better-sqlite3: true

@@ -516,7 +516,7 @@ jobs:
   mail-server:
     name: Mail server
     runs-on: ${{ inputs.github-hosted && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -546,6 +546,15 @@ jobs:
         with:
           node-version: "26"
 
+      # Its own store, as in the unit job above.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        env:
+          pnpm_config_store_dir: ${{ runner.environment == 'self-hosted' && format('{0}/setup-pnpm/store', runner.tool_cache) || '' }}
+        with:
+          dest: ${{ runner.tool_cache }}/setup-pnpm
+          cache: ${{ inputs.github-hosted }}
+
       # The run steps from here on run in a container that is removed when the job ends (see
       # .github/ci-container). Checkout, the setup actions and the caches stay on the runner.
       - name: Start the job container
@@ -571,8 +580,43 @@ jobs:
       # Builds, runs every test and fails under the line floor in scripts/mail-server.mjs.
       - name: Tests and coverage
         run: |
-          node --test scripts/mail-server-coverage.test.mjs scripts/mail-install.test.mjs scripts/mail-image-pin.test.mjs apps/mail/worker/worker.test.mjs
+          node --test scripts/mail-api-types.test.mjs scripts/mail-server-coverage.test.mjs scripts/mail-install.test.mjs scripts/mail-image-pin.test.mjs apps/mail/worker/worker.test.mjs
           MAIL_WORKER_RUNTIME="$RUNNER_TEMP/worker-runtime" node scripts/mail-server.mjs coverage
+
+      # The admin panel and the webmail (E160, E162). They draw with the desktop app's components, so
+      # its packages are installed too, without running any of their scripts.
+      - name: Install the web app's packages
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @runova/mail-web... --filter @runova/desktop
+
+      - name: Web tests
+        if: ${{ !cancelled() }}
+        run: pnpm --workspace-concurrency=1 --filter @runova/mail-ui --filter @runova/mail-web test:coverage
+
+      - name: Build the web app
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @runova/mail-web build
+
+      # The job container has what Chromium needs, so this only downloads the browser.
+      - name: End-to-end tests
+        if: ${{ !cancelled() }}
+        run: |
+          dotnet build apps/mail/server/tests/Runova.Mail.Stand --no-restore
+          pnpm --filter @runova/mail-web exec playwright install chromium
+          pnpm --filter @runova/mail-web test:e2e
+
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage-summary.mjs packages/mail-ui apps/mail/web >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the end-to-end reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mail-web-e2e
+          retention-days: 14
+          path: apps/mail/web/test-results
+          if-no-files-found: ignore
 
       - name: Remove the job container
         if: ${{ always() && env.CI_CONTAINER != '' }}

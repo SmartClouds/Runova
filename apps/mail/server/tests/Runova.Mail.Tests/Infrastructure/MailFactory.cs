@@ -57,8 +57,17 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     /// <summary>Set to let backups go to a real S3 server.</summary>
     public bool RealPlaces { get; init; }
 
+    /// <summary>Services a test wants besides.</summary>
+    internal Action<IServiceCollection>? More { get; set; }
+
     /// <summary>The setting for that place. Null leaves it out.</summary>
     public string? UpdateFeed { get; init; }
+
+    /// <summary>Where the web app is. Null runs the server without it.</summary>
+    public string? WebFolder { get; init; }
+
+    /// <summary>A program that stands in for cloudflared. Null runs the server without a tunnel.</summary>
+    public string? Cloudflared { get; init; }
 
     /// <summary>Set to leave the data folder for the next server.</summary>
     public bool KeepsData { get; set; }
@@ -75,12 +84,15 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Looking for the project's folder only works from the tests themselves, and the server reads nothing there.
+        builder.UseContentRoot(AppContext.BaseDirectory);
         builder.UseSetting("Mail:DataDirectory", DataDirectory);
         // Any free one. Only a server on a real port listens at all.
         builder.UseSetting("Mail:Port", "0");
         builder.UseSetting("Mail:SetupCode", SetupCode);
         // Not there, so no test starts a real one that happens to be installed.
-        builder.UseSetting("Mail:Cloudflared", Path.Combine(DataDirectory, "no-cloudflared"));
+        builder.UseSetting("Mail:Cloudflared", Cloudflared ?? Path.Combine(DataDirectory, "no-cloudflared"));
+        builder.UseSetting(Mail.Hosting.WebApp.FolderKey, WebFolder ?? Path.Combine(DataDirectory, "no-web"));
         // Moving the clock a month ahead would make a month of them in every test.
         builder.UseSetting("Mail:NightlyBackups", "false");
         if ((Updates is null ? string.Empty : UpdateFeed) is { } feed)
@@ -102,6 +114,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestCaller>();
             services.AddSingleton<IObjectStore>(Store);
+            More?.Invoke(services);
             if (!RealPlaces)
             {
                 services.AddSingleton<OpenPlace>(Places.Open);

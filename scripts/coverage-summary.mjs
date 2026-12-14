@@ -6,7 +6,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const DEFAULT_PACKAGES = ['packages/core', 'packages/protocol', 'packages/studio', 'apps/desktop'];
+const DEFAULT_PACKAGES = [
+  'packages/core',
+  'packages/protocol',
+  'packages/studio',
+  'packages/mail-ui',
+  'apps/mail/web',
+  'apps/desktop',
+];
 
 const packages = process.argv.slice(2).length > 0 ? process.argv.slice(2) : DEFAULT_PACKAGES;
 
