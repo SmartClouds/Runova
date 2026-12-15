@@ -282,7 +282,7 @@ describe('barText', () => {
 describe('scoreTimes', () => {
   it('picks round times that do not touch, starting where the run does', () => {
     const start = Date.UTC(2026, 11, 13, 10, 3);
-    const score = { start, end: start + 50 * MIN, rows: [] };
+    const score = { start, end: start + 50 * MIN };
     const at = (time: number) => (time - start) / (50 * MIN);
     const times = scoreTimes(score, at);
     expect(times[0]).toBe(start);
@@ -295,8 +295,8 @@ describe('scoreTimes', () => {
   });
 
   it('copes with a run that has no length and one of many days', () => {
-    expect(scoreTimes({ start: 5, end: 5, rows: [] }, () => 0)).toEqual([5]);
+    expect(scoreTimes({ start: 5, end: 5 }, () => 0)).toEqual([5]);
     const week = 7 * 24 * 60 * MIN;
-    expect(scoreTimes({ start: 0, end: week, rows: [] }, (t) => t / week).length).toBeLessThan(10);
+    expect(scoreTimes({ start: 0, end: week }, (t) => t / week).length).toBeLessThan(10);
   });
 });

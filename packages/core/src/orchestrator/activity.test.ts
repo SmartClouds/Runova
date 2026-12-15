@@ -129,7 +129,7 @@ describe('renderActivityMarkdown', () => {
 describe('the filters of the log', () => {
   it('cover every kind but the run itself, each once', () => {
     const covered = Object.values(ACTIVITY_FILTERS).flatMap((filter) => [...filter.kinds]);
-    expect(covered.toSorted()).toEqual(ACTIVITY_KINDS.filter((kind) => kind !== 'run').toSorted());
+    expect([...covered].sort()).toEqual(ACTIVITY_KINDS.filter((kind) => kind !== 'run').sort());
     expect(filterKinds('all')).toEqual([]);
     expect(filterKinds('questions')).toContain('correction');
   });
