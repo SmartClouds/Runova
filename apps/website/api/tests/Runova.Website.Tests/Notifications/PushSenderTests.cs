@@ -46,7 +46,7 @@ public class PushSenderTests
         var bodies = new JsonObject { ["android"] = FcmPushSender.Body(delivery), ["ios"] = ApnsPushSender.Body(delivery with { Platform = PushPlatforms.Ios }) };
         var now = bodies.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n";
 
-        var file = Path.Combine(Path.GetDirectoryName(Here())!, "mail-push.json");
+        var file = MailPushFile();
         if (Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1")
         {
             await File.WriteAllTextAsync(file, now, TestContext.Current.CancellationToken);
@@ -55,7 +55,23 @@ public class PushSenderTests
         Assert.Equal((await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n"), now);
     }
 
-    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+    /// <summary>
+    /// The snapshot next to this file in the source tree, found above the test binary. CallerFilePath
+    /// will not do: CI builds with deterministic paths, so it reads /_/apps/... there.
+    /// </summary>
+    private static string MailPushFile()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "apps", "website", "api", "tests", "Runova.Website.Tests", "Notifications", "mail-push.json");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new FileNotFoundException("Notifications/mail-push.json was not found above the test binary.");
+    }
 
     [Fact]
     public void The_apns_body_is_the_line_and_identifiers_only()

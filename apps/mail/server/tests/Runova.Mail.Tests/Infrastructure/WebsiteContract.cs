@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 namespace Runova.Mail.Tests.Infrastructure;
@@ -8,11 +7,23 @@ internal static class WebsiteContract
 {
     private static readonly JsonElement _snapshot = Read();
 
-    private static JsonElement Read([CallerFilePath] string here = "")
+    /// <summary>
+    /// The snapshot is found above the test binary. CallerFilePath will not do: CI builds with
+    /// deterministic paths, so it reads /_/apps/... there.
+    /// </summary>
+    private static JsonElement Read()
     {
-        var path = Path.Combine(
-            Path.GetDirectoryName(here)!, "../../../../../website/api/tests/Runova.Website.IntegrationTests/Snapshots/openapi-v1.verified.json");
-        return JsonElement.Parse(File.ReadAllText(path));
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var path = Path.Combine(
+                dir.FullName, "apps", "website", "api", "tests", "Runova.Website.IntegrationTests", "Snapshots", "openapi-v1.verified.json");
+            if (File.Exists(path))
+            {
+                return JsonElement.Parse(File.ReadAllText(path));
+            }
+        }
+
+        throw new FileNotFoundException("The website API snapshot was not found above the test binary.");
     }
 
     /// <summary>Fails when the website has no such route, or would not take <paramref name="body"/>.</summary>
