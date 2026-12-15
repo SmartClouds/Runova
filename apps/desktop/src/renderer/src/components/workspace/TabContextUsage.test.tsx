@@ -98,6 +98,14 @@ describe('TabContextUsage', () => {
     expect(container.firstChild).toHaveAttribute('data-level', 'unknown');
   });
 
+  it('names the agent that has not replied yet', async () => {
+    answer(null);
+    useUiStore.getState().setTabContextOpen(true);
+    render(<TabContextUsage sessionId="tab-1" agent="Codex" />);
+
+    expect(await screen.findByText('Appears once Codex replies')).toBeInTheDocument();
+  });
+
   it('keeps its clicks to itself, so the tab keeps focus and the card stays open', async () => {
     answer(usage(84_100));
     const outside = vi.fn();

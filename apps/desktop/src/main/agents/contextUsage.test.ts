@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,9 @@ import { contextUsageFor, readSessionContextUsage } from './contextUsage';
 const tracker = vi.hoisted(() => ({
   transcriptPath: vi.fn((_id: string): string | null => null),
   model: vi.fn((_id: string): string | undefined => undefined),
+  conversationTab: vi.fn(
+    (_id: string): { cliId?: string; cwd?: string; conversationId?: string } | null => null,
+  ),
 }));
 vi.mock('./statusTracker', () => ({ agentStatus: tracker }));
 
@@ -57,6 +60,7 @@ describe('readSessionContextUsage', () => {
     dir = mkdtempSync(join(tmpdir(), 'runova-context-usage-'));
     tracker.transcriptPath.mockReset().mockReturnValue(null);
     tracker.model.mockReset().mockReturnValue(undefined);
+    tracker.conversationTab.mockReset().mockReturnValue(null);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -78,5 +82,76 @@ describe('readSessionContextUsage', () => {
     tracker.model.mockImplementation((id) => (id === 'tab-1' ? 'claude-opus-5-5[1m]' : undefined));
     expect(await readSessionContextUsage('tab-1')).toEqual({ tokens: 84_100, window: 1_000_000 });
     expect(await readSessionContextUsage('tab-2')).toBeNull();
+  });
+});
+
+describe('readSessionContextUsage for a Codex tab', () => {
+  const ID = '01a27a9b-1d3f-7613-a3cc-908fcd062e00';
+  let home: string;
+  let before: string | undefined;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'runova-codex-context-'));
+    before = process.env.CODEX_HOME;
+    process.env.CODEX_HOME = home;
+    tracker.transcriptPath.mockReset().mockReturnValue(null);
+    tracker.model.mockReset().mockReturnValue(undefined);
+    tracker.conversationTab.mockReset().mockReturnValue(null);
+  });
+  afterEach(() => {
+    if (before === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = before;
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  function rollout(id: string, ...lines: string[]): void {
+    const dir = join(home, 'sessions', '2026', '12', '15');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `rollout-2026-12-15T20-18-35-${id}.jsonl`), `${lines.join('\n')}\n`);
+  }
+  const count = (last: number, window: number): string =>
+    JSON.stringify({
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: { last_token_usage: { total_tokens: last }, model_context_window: window },
+      },
+    });
+
+  it('reads the rollout of the conversation the tab is in', async () => {
+    rollout(ID, count(20_000, 475_000), count(129_874, 475_000));
+    rollout('other-conversation', count(1_000, 258_400));
+    tracker.conversationTab.mockReturnValue({
+      cliId: 'codex-cli',
+      cwd: 'E:\\Runova',
+      conversationId: ID,
+    });
+    expect(await readSessionContextUsage('tab-1')).toEqual({ tokens: 129_874, window: 475_000 });
+  });
+
+  it('is null until the tab has found its conversation', async () => {
+    rollout(ID, count(129_874, 475_000));
+    tracker.conversationTab.mockReturnValue({ cliId: 'codex-cli', cwd: 'E:\\Runova' });
+    expect(await readSessionContextUsage('tab-1')).toBeNull();
+  });
+
+  it('is null when the conversation has no rollout yet or no reply in it', async () => {
+    tracker.conversationTab.mockReturnValue({ cliId: 'codex-cli', conversationId: ID });
+    expect(await readSessionContextUsage('tab-1')).toBeNull();
+    rollout(ID, JSON.stringify({ type: 'session_meta', payload: { id: ID } }));
+    expect(await readSessionContextUsage('tab-1')).toBeNull();
+  });
+
+  it('never takes an id that is not a conversation id as a path', async () => {
+    tracker.conversationTab.mockReturnValue({
+      cliId: 'codex-cli',
+      conversationId: '../../../etc/passwd',
+    });
+    expect(await readSessionContextUsage('tab-1')).toBeNull();
+  });
+
+  it('leaves other agents without a transcript unmeasured', async () => {
+    rollout(ID, count(129_874, 475_000));
+    tracker.conversationTab.mockReturnValue({ cliId: 'gemini-cli', conversationId: ID });
+    expect(await readSessionContextUsage('tab-1')).toBeNull();
   });
 });

@@ -371,9 +371,10 @@ describe('PaneGroup tab hover card context', () => {
   const contextBridge = {
     'agents.contextUsage': async (id: string) => {
       const tab = useWorkspaceStore.getState().workspaces.p1?.tabs[id];
-      return tab?.kind === 'terminal' && tab.cliId === 'claude-code'
-        ? { tokens: 84_100, window: 200_000 }
-        : null;
+      if (tab?.kind !== 'terminal') return null;
+      if (tab.cliId === 'claude-code') return { tokens: 84_100, window: 200_000 };
+      if (tab.cliId === 'codex-cli') return { tokens: 129_874, window: 475_000 };
+      return null;
     },
   };
 
@@ -410,9 +411,26 @@ describe('PaneGroup tab hover card context', () => {
     expect(bridge.$fn('agents.contextUsage')).toHaveBeenCalledWith(tab.getAttribute('data-tab-id'));
   });
 
+  it("shows how full a Codex tab's context is, the same way", async () => {
+    useWorkspaceStore
+      .getState()
+      .addTerminal('p1', { title: 'Codex', cwd: 'C:\\work\\app', cliId: 'codex-cli' });
+    const { user, bridge } = renderWithProviders(<Harness />, { bridge: contextBridge });
+    const tab = screen.getByRole('tab', { name: /Codex/ });
+
+    await user.hover(tab);
+
+    expect(await screen.findByText('27%', {}, { timeout: 2_000 })).toBeInTheDocument();
+    expect(screen.getByText('Context window')).toBeInTheDocument();
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(
+      /Codex.*Context 27% used/,
+    );
+    expect(bridge.$fn('agents.contextUsage')).toHaveBeenCalledWith(tab.getAttribute('data-tab-id'));
+  });
+
   it.each([
     { title: 'PowerShell', cliId: undefined },
-    { title: 'Codex', cliId: 'codex-cli' },
+    { title: 'Gemini', cliId: 'gemini-cli' },
   ])(
     'leaves the context out of the $title tab, which cannot be measured',
     async ({ title, cliId }) => {

@@ -51,8 +51,8 @@ export function contextTokensFromLines(lines: readonly string[]): number | null 
   return null;
 }
 
-/** Reads the end of a transcript and measures it. Null when it cannot be read or has no reply. */
-export async function readContextTokens(path: string): Promise<number | null> {
+/** The last bytes of a transcript as lines, or null when it cannot be read. */
+async function readTailLines(path: string): Promise<string[] | null> {
   if (!isAbsolute(path) || !path.endsWith('.jsonl')) return null;
   let handle: Awaited<ReturnType<typeof open>> | null = null;
   try {
@@ -61,12 +61,66 @@ export async function readContextTokens(path: string): Promise<number | null> {
     const length = Math.min(size, TAIL_BYTES);
     const buffer = Buffer.alloc(length);
     await handle.read(buffer, 0, length, size - length);
-    return contextTokensFromLines(buffer.toString('utf8').split('\n'));
+    return buffer.toString('utf8').split('\n');
   } catch {
     return null;
   } finally {
     await handle?.close().catch(() => undefined);
   }
+}
+
+/** Reads the end of a transcript and measures it. Null when it cannot be read or has no reply. */
+export async function readContextTokens(path: string): Promise<number | null> {
+  const lines = await readTailLines(path);
+  return lines ? contextTokensFromLines(lines) : null;
+}
+
+interface CodexTokenLine {
+  type?: unknown;
+  payload?: {
+    type?: unknown;
+    info?: {
+      last_token_usage?: { total_tokens?: unknown };
+      model_context_window?: unknown;
+    } | null;
+  };
+}
+
+/**
+ * How full a Codex session's context is, from the lines of its rollout: the latest `token_count`
+ * event's last request (what Codex sent the model, input and output together) against the
+ * window Codex says the model has. Events before the first reply carry no info and are skipped,
+ * as are lines cut in half at the start of a tail.
+ */
+export function codexContextFromLines(
+  lines: readonly string[],
+): { tokens: number; window: number } | null {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index];
+    if (!line.includes('"token_count"')) continue;
+    let entry: CodexTokenLine;
+    try {
+      entry = JSON.parse(line) as CodexTokenLine;
+    } catch {
+      continue;
+    }
+    if (entry.type !== 'event_msg' || entry.payload?.type !== 'token_count') continue;
+    const info = entry.payload.info;
+    const window = info?.model_context_window;
+    const tokens = info?.last_token_usage?.total_tokens;
+    if (typeof window !== 'number' || !Number.isFinite(window) || window <= 0) continue;
+    if (typeof tokens !== 'number' || !Number.isFinite(tokens) || tokens < 0) continue;
+    return { tokens, window };
+  }
+  return null;
+}
+
+/** Reads the end of a Codex rollout and measures it. Null when it cannot be read or has no reply. */
+export async function readCodexContext(
+  path: string,
+): Promise<{ tokens: number; window: number } | null> {
+  const lines = await readTailLines(path);
+  return lines ? codexContextFromLines(lines) : null;
 }
 
 /** The context window a Claude model id implies: 1M for the `[1m]` variants, else 200K. */

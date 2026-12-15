@@ -1042,6 +1042,40 @@ async function freebuffSession(
 
 // --- All ---------------------------------------------------------------------
 
+/** How many of each agent's newest conversations are read whatever the others have written. */
+const RESERVED_PER_AGENT = 15;
+
+/**
+ * The candidates to read, from a list already sorted newest first. The modified time cannot be
+ * trusted for every agent (Windows leaves a file an agent holds open at the time it was opened),
+ * so a busy folder of Claude Code transcripts must not push every Codex conversation out of the
+ * cap. Each agent first gets its newest few, round by round, and what is left of the cap goes to
+ * whoever is newest overall. The result keeps the order it was given.
+ */
+export function pickNewest<T extends { provider: string }>(
+  sorted: readonly T[],
+  limit: number,
+): T[] {
+  const chosen = new Set<T>();
+  const byAgent = new Map<string, T[]>();
+  for (const item of sorted) {
+    const list = byAgent.get(item.provider);
+    if (list) list.push(item);
+    else byAgent.set(item.provider, [item]);
+  }
+  for (let round = 0; round < RESERVED_PER_AGENT && chosen.size < limit; round += 1) {
+    for (const list of byAgent.values()) {
+      if (chosen.size >= limit) break;
+      if (round < list.length) chosen.add(list[round]);
+    }
+  }
+  for (const item of sorted) {
+    if (chosen.size >= limit) break;
+    chosen.add(item);
+  }
+  return sorted.filter((item) => chosen.has(item));
+}
+
 /**
  * Past conversations from every supported CLI on the target, newest first.
  * Candidate files are capped to the newest `limit` before any transcript is
@@ -1117,7 +1151,7 @@ export async function collectHistory(
     codexMetaCache.get(cacheKey(fs, item.file.path))?.background
       ? 1
       : 0;
-  const picked: Picked[] = [
+  const everyCandidate: Picked[] = [
     ...claudeCandidates.map((file) => ({ provider: 'claude-code' as const, file })),
     ...openclaudeCandidates.map((file) => ({ provider: 'openclaude' as const, file })),
     ...codexCandidates.map((file) => ({ provider: 'codex' as const, file })),
@@ -1129,9 +1163,11 @@ export async function collectHistory(
     ...clineCandidates.map((file) => ({ provider: 'cline-cli' as const, file })),
     ...opencodeSessions.map((candidate) => ({ provider: 'opencode' as const, ...candidate })),
     ...freebuffCandidates.map((file) => ({ provider: 'freebuff-cli' as const, file })),
-  ]
-    .sort((a, b) => last(a) - last(b) || b.file.mtimeMs - a.file.mtimeMs)
-    .slice(0, settings.limit);
+  ];
+  const picked = pickNewest(
+    everyCandidate.sort((a, b) => last(a) - last(b) || b.file.mtimeMs - a.file.mtimeMs),
+    settings.limit,
+  );
 
   const read = await mapLimit(picked, settings.concurrency, (item) => {
     switch (item.provider) {
@@ -1310,6 +1346,24 @@ export async function liveTranscriptCandidates(
     path: file.path,
     startedAt: startOf(await readFirstLine(fs, file).catch(() => '')),
   }));
+}
+
+/**
+ * The rollout file of a Codex conversation, found by the id in its name. Null when Codex has not
+ * written one (it does so with the first prompt) or the id could not be part of a file name.
+ */
+export async function codexRolloutPath(fs: HistoryFs, id: string): Promise<string | null> {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return null;
+  const settings: Settings = {
+    folder: undefined,
+    limit: MAX_SESSIONS,
+    headBytes: HEAD_BYTES,
+    tailBytes: TAIL_BYTES,
+    concurrency: CONCURRENCY,
+    providers: undefined,
+  };
+  const rollouts = await codexRollouts(fs, await codexHome(fs, await fs.home()), settings);
+  return rollouts.find((file) => file.name.endsWith(`-${id}.jsonl`))?.path ?? null;
 }
 
 /** How far from a turn's start its tab may have reported it, either way. */

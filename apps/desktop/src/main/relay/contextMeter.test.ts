@@ -2,7 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { contextTokensFromLines, contextWindowFor, readContextTokens } from './contextMeter';
+import {
+  codexContextFromLines,
+  contextTokensFromLines,
+  contextWindowFor,
+  readContextTokens,
+} from './contextMeter';
 
 /** Lines shaped like the T0 spike's real Claude Code 2.1.305 transcript. */
 function assistant(id: string, input: number, read: number, create: number, sidechain = false) {
@@ -75,5 +80,46 @@ describe('contextWindowFor', () => {
     expect(contextWindowFor('claude-opus-5-5[1m]')).toBe(1_000_000);
     expect(contextWindowFor('claude-sonnet-5-5')).toBe(200_000);
     expect(contextWindowFor(undefined)).toBeNull();
+  });
+});
+
+/** A Codex rollout line, shaped like the `token_count` events of Codex 0.177. */
+function tokenCount(lastTotal: number, window: number | null, total = lastTotal * 5): string {
+  return JSON.stringify({
+    timestamp: '2026-12-15T16:50:00.000Z',
+    type: 'event_msg',
+    payload: {
+      type: 'token_count',
+      info:
+        window === null
+          ? null
+          : {
+              total_token_usage: { total_tokens: total },
+              last_token_usage: { input_tokens: lastTotal - 25, total_tokens: lastTotal },
+              model_context_window: window,
+            },
+    },
+  });
+}
+
+describe('codexContextFromLines', () => {
+  it('reads the latest reply against the window Codex reports', () => {
+    const lines = [
+      JSON.stringify({ type: 'session_meta', payload: { id: 'x' } }),
+      tokenCount(50_000, 475_000),
+      tokenCount(129_874, 475_000),
+    ];
+    expect(codexContextFromLines(lines)).toEqual({ tokens: 129_874, window: 475_000 });
+  });
+
+  it('skips events without a reading and lines cut in half', () => {
+    const lines = ['{"type":"event_msg","payl', tokenCount(7_000, 258_400), tokenCount(0, null)];
+    expect(codexContextFromLines(lines)).toEqual({ tokens: 7_000, window: 258_400 });
+  });
+
+  it('is null before Codex has replied, or when it reports no window', () => {
+    expect(codexContextFromLines([tokenCount(0, null)])).toBeNull();
+    expect(codexContextFromLines([])).toBeNull();
+    expect(codexContextFromLines([tokenCount(5_000, 0)])).toBeNull();
   });
 });

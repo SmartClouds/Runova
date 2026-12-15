@@ -34,12 +34,19 @@ function stopHere(event: React.SyntheticEvent): void {
 }
 
 /**
- * The context section at the bottom of a Claude Code tab's hover card. Closed, it peeks at how
+ * The context section at the bottom of a Claude Code or Codex tab's hover card. Closed, it peeks at how
  * full the window is; open, it adds a bar and the token counts. Open or closed is one choice for
  * every tab, kept across restarts. It reads the session while it is mounted, which is exactly as
  * long as the card is showing, so the numbers are fresh every time it is looked at.
  */
-export function TabContextUsage({ sessionId }: { sessionId: string }): React.JSX.Element {
+export function TabContextUsage({
+  sessionId,
+  agent = 'Claude',
+}: {
+  sessionId: string;
+  /** Who replies in the tab, for the line shown before the first reply. */
+  agent?: string;
+}): React.JSX.Element {
   const usage = useLiveContextUsage(sessionId);
   const open = useUiStore((s) => s.tabContextOpen);
   const setOpen = useUiStore((s) => s.setTabContextOpen);
@@ -125,7 +132,7 @@ export function TabContextUsage({ sessionId }: { sessionId: string }): React.JSX
               <p className="tabular-nums text-muted-foreground">{contextLeftLabel(usage)}</p>
             </>
           ) : usage === null ? (
-            <p className="text-muted-foreground">Appears once Claude replies</p>
+            <p className="text-muted-foreground">{`Appears once ${agent} replies`}</p>
           ) : (
             <div
               aria-hidden

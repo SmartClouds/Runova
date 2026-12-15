@@ -412,8 +412,17 @@ function PaneTab({
     tab.kind === 'terminal' && liveTitle && liveTitle !== label && liveTitle !== tab.title
       ? liveTitle
       : null;
-  // Only Claude Code reports its transcript through hooks, so only its tabs can be measured.
-  const showsContext = tab.kind === 'terminal' && tab.cliId === 'claude-code' && !ended;
+  // Claude Code reports its transcript through hooks and Codex's rollout is found by its
+  // conversation id, so only those two can be measured.
+  const contextAgent =
+    tab.kind === 'terminal' && !ended
+      ? tab.cliId === 'claude-code'
+        ? 'Claude'
+        : tab.cliId === 'codex-cli'
+          ? 'Codex'
+          : null
+      : null;
+  const showsContext = contextAgent !== null;
   // The context section has a control in it, so screen readers get these words instead of a
   // second copy of the card.
   const tooltipSummary =
@@ -441,7 +450,7 @@ function PaneTab({
         {otherLiveTitle ? <span className="text-muted-foreground">{otherLiveTitle}</span> : null}
         <AgentStatusChip status={attention} className="mt-0.5 self-start" />
         <span className="font-mono text-[10px] text-muted-foreground">{tab.cwd}</span>
-        {showsContext ? <TabContextUsage sessionId={tab.id} /> : null}
+        {contextAgent ? <TabContextUsage sessionId={tab.id} agent={contextAgent} /> : null}
       </span>
     ) : tab.kind === 'browser' ? (
       <span className="flex flex-col gap-0.5">

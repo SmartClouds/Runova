@@ -1365,6 +1365,21 @@ describe('Codex rollouts with paged history', () => {
     expect(sessions.map((s) => s.id)).toContain('mine');
   });
 
+  it('keeps a Codex conversation whose file looks old among many newer Claude ones', async () => {
+    // A rollout Codex still holds open keeps its old modified time on Windows, so by that time
+    // alone it ranks below every Claude transcript of a busy folder and would never be read.
+    const fs = tree({ mine: [meta('mine', T0), prompt('My question', T0 + 1_000)] }, 1);
+    for (const n of [1, 2, 3, 4]) {
+      fs.files.set(`${claudeDir}/-work-app/c${n}.jsonl`, {
+        content: claudeTranscript(folder, `Claude ${n}`),
+        mtimeMs: 1_000 * n,
+      });
+    }
+    const sessions = await collectHistory(fs, { folder, limit: 3 });
+    expect(sessions.map((s) => s.provider)).toContain('codex');
+    expect(sessions).toHaveLength(3);
+  });
+
   it('sorts by the last line, since an open file keeps an old modified time on Windows', async () => {
     const fs = tree({
       used: [meta('used', T0), prompt('One', T0), turn(T0 + 7_200_000)],

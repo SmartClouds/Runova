@@ -219,6 +219,22 @@ describe('HistoryRow usage menu', () => {
     expect(bridge.$fn('agents.sessionUsage')).toHaveBeenCalledWith('claude-code', 'aaaaaaaa-0001');
   });
 
+  it('shows a Codex conversation the same way, asking for the Codex log', async () => {
+    const { bridge } = renderRow(
+      usage({ models: [{ model: 'gpt-6.2-sol', tokens, costUsd: 1.06 }], costUsd: 1.06 }),
+      { provider: 'codex', id: '01a27a9b-1d3f-7613-a3cc-908fcd062e00' },
+    );
+
+    fireEvent.contextMenu(screen.getByText('Costly one'));
+
+    expect(await screen.findByText('2.58M')).toBeInTheDocument();
+    expect(screen.getByText('$1.06')).toBeInTheDocument();
+    expect(bridge.$fn('agents.sessionUsage')).toHaveBeenCalledWith(
+      'codex',
+      '01a27a9b-1d3f-7613-a3cc-908fcd062e00',
+    );
+  });
+
   it('describes the split for screen readers and draws only the kinds that were used', async () => {
     const onlyCache = { input: 0, output: 0, cacheRead: 900, cacheWrite: 100, total: 1_000 };
     renderRow(usage({ tokens: onlyCache }));
