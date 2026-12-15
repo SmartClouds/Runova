@@ -207,9 +207,7 @@ function AddCard({
         description="It gets a key that works once, within a day."
       />
       <form onSubmit={add} className="grid gap-4 border-foreground/[0.07] border-t p-4 sm:p-5">
-        {problem && !errors && (
-          <Notice tone="danger">{problem.detail || problem.title}</Notice>
-        )}
+        {problem && !errors && <Notice tone="danger">{problem.detail || problem.title}</Notice>}
         <Field
           id={id}
           label="Name"

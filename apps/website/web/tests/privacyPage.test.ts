@@ -154,7 +154,9 @@ describe('privacy page content', () => {
     const words = text().replace(/\s+/g, ' ');
     expect(words).toContain('Boards are not end-to-end encrypted');
     expect(words).toContain('Anyone with a share link can read that board without an account');
-    expect(words).toContain('What you wrote on a board of a team stays there, under "Deleted account"');
+    expect(words).toContain(
+      'What you wrote on a board of a team stays there, under "Deleted account"',
+    );
     const runs = read('../../api/src/Runova.Website.Api/Boards/BoardRuleJobs.cs');
     const days = Number(/Kept = TimeSpan\.FromDays\((\d+)\)/.exec(runs)?.[1]);
     expect(words).toContain(`What the rules of a board did ${days} days`);
@@ -174,7 +176,9 @@ describe('privacy page content', () => {
     expect(section).toContain('href="/account/mail-servers"');
     const push = read('../../api/src/Runova.Website.Api/Mail/MailPushDispatcher.cs');
     expect(push).toContain('GiveUpAfter = TimeSpan.FromHours(1)');
-    expect(text().replace(/\s+/g, ' ')).toContain('A wake-up for new mail Until it is sent, at most 1 hour');
+    expect(text().replace(/\s+/g, ' ')).toContain(
+      'A wake-up for new mail Until it is sent, at most 1 hour',
+    );
   });
 
   it('names every outside service that receives data', () => {
