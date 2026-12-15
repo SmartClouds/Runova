@@ -242,6 +242,9 @@ export function ContainersPanel({ server }: { server: DeployServer }): React.JSX
       />
     );
   }
+  // Both returns below are a fragment with the job's log second, so React keeps that dialog when
+  // the install card turns into the lists. A new one would start over from the job as it began
+  // ("Running", no log) just as the install ends.
   if (!ready) {
     return (
       <>
@@ -265,114 +268,116 @@ export function ContainersPanel({ server }: { server: DeployServer }): React.JSX
 
   const engine = status.data;
   return (
-    // While the connection is tried again everything dims together, toolbar and lists alike.
-    <div className={cn('transition-opacity', stale && 'opacity-60')}>
-      <Tabs
-        value={tab}
-        onValueChange={(next) => setTab(next as ResourceTab)}
-        className="flex flex-col gap-2"
-      >
-        <div className={cn(GLASS_CARD, 'flex flex-wrap items-center gap-2 px-2.5 py-2')}>
-          <TabsList
-            aria-label="Docker resources"
-            className="mb-0 h-auto w-auto gap-0.5 p-0.5"
-            containerClassName="search-pill min-w-0 max-w-full rounded-full border-b-0"
-          >
-            {RESOURCE_TABS.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value} className={RESOURCE_TAB}>
-                {entry.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <p
-            className="ml-auto min-w-0 truncate text-xs text-muted-foreground"
-            aria-label="Docker version"
-          >
-            Docker {engine.engineVersion ?? 'unknown version'}
-            {engine.composeVersion ? `, Compose ${engine.composeVersion}` : ', no Compose'}
-            {engine.cgroupVersion ? `, cgroup v${engine.cgroupVersion}` : ''}
-            {engine.storageDriver ? `, ${engine.storageDriver}` : ''}
-          </p>
-        </div>
-        <TabsContent value="containers" className="mt-0">
-          {containers.isPending ? (
-            <ListSkeleton />
-          ) : containers.error ? (
-            <LoadFailure
-              message={`Could not list the containers: ${coreErrorMessage(containers.error)}`}
-              retry={() => void containers.refetch()}
+    <>
+      {/* While the connection is tried again everything dims together, toolbar and lists alike. */}
+      <div className={cn('transition-opacity', stale && 'opacity-60')}>
+        <Tabs
+          value={tab}
+          onValueChange={(next) => setTab(next as ResourceTab)}
+          className="flex flex-col gap-2"
+        >
+          <div className={cn(GLASS_CARD, 'flex flex-wrap items-center gap-2 px-2.5 py-2')}>
+            <TabsList
+              aria-label="Docker resources"
+              className="mb-0 h-auto w-auto gap-0.5 p-0.5"
+              containerClassName="search-pill min-w-0 max-w-full rounded-full border-b-0"
+            >
+              {RESOURCE_TABS.map((entry) => (
+                <TabsTrigger key={entry.value} value={entry.value} className={RESOURCE_TAB}>
+                  {entry.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <p
+              className="ml-auto min-w-0 truncate text-xs text-muted-foreground"
+              aria-label="Docker version"
+            >
+              Docker {engine.engineVersion ?? 'unknown version'}
+              {engine.composeVersion ? `, Compose ${engine.composeVersion}` : ', no Compose'}
+              {engine.cgroupVersion ? `, cgroup v${engine.cgroupVersion}` : ''}
+              {engine.storageDriver ? `, ${engine.storageDriver}` : ''}
+            </p>
+          </div>
+          <TabsContent value="containers" className="mt-0">
+            {containers.isPending ? (
+              <ListSkeleton />
+            ) : containers.error ? (
+              <LoadFailure
+                message={`Could not list the containers: ${coreErrorMessage(containers.error)}`}
+                retry={() => void containers.refetch()}
+              />
+            ) : (
+              <ContainerList
+                list={containers.data}
+                history={stats.history}
+                actions={actions}
+                notice={
+                  stats.error ? (
+                    <p role="status" className="text-xs text-warning">
+                      Live figures are not coming in right now: {stats.error}
+                    </p>
+                  ) : null
+                }
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="images" className="mt-0">
+            <ImagesTab serverId={serverId} roles={{ canOperate, canAdmin }} onJob={setJob} />
+          </TabsContent>
+          <TabsContent value="volumes" className="mt-0">
+            <VolumesTab serverId={serverId} roles={{ canOperate, canAdmin }} />
+          </TabsContent>
+          <TabsContent value="networks" className="mt-0">
+            <NetworksTab serverId={serverId} roles={{ canOperate, canAdmin }} />
+          </TabsContent>
+          <TabsContent value="disk" className="mt-0">
+            <DiskUsageTab
+              serverId={serverId}
+              serverName={server.nickname}
+              roles={{ canOperate, canAdmin }}
             />
-          ) : (
-            <ContainerList
-              list={containers.data}
-              history={stats.history}
-              actions={actions}
-              notice={
-                stats.error ? (
-                  <p role="status" className="text-xs text-warning">
-                    Live figures are not coming in right now: {stats.error}
-                  </p>
-                ) : null
-              }
-            />
-          )}
-        </TabsContent>
-        <TabsContent value="images" className="mt-0">
-          <ImagesTab serverId={serverId} roles={{ canOperate, canAdmin }} onJob={setJob} />
-        </TabsContent>
-        <TabsContent value="volumes" className="mt-0">
-          <VolumesTab serverId={serverId} roles={{ canOperate, canAdmin }} />
-        </TabsContent>
-        <TabsContent value="networks" className="mt-0">
-          <NetworksTab serverId={serverId} roles={{ canOperate, canAdmin }} />
-        </TabsContent>
-        <TabsContent value="disk" className="mt-0">
-          <DiskUsageTab
-            serverId={serverId}
-            serverName={server.nickname}
-            roles={{ canOperate, canAdmin }}
-          />
-        </TabsContent>
-      </Tabs>
+          </TabsContent>
+        </Tabs>
 
-      <ContainerDrawer
-        serverId={serverId}
-        container={open}
-        tab={drawerTab}
-        onTab={setDrawerTab}
-        history={stats.history}
-        statsReady={stats.ready}
-        statsError={stats.error}
-        actions={actions}
-        canAdmin={canAdmin}
-        stepUp={stepUp}
-        onSendToCli={(container, revealed) => setSending({ container, revealed })}
-        onClose={() => setOpenId(null)}
-      />
-      <StackToolsSheet
-        serverId={serverId}
-        project={stackLogs ?? ''}
-        containers={all.filter((container) => container.composeProject === stackLogs)}
-        canAdmin={canAdmin}
-        request={stackLogs ? { tab: 'logs' } : null}
-        onClose={() => setStackLogs(null)}
-      />
-      <RemoveContainerDialog
-        container={removing}
-        canRemoveVolumes={canAdmin}
-        onCancel={() => setRemoving(null)}
-        onRemove={remove}
-      />
-      <SendLogsDialog
-        key={sending?.container.id ?? 'none'}
-        serverId={serverId}
-        serverName={server.nickname}
-        container={sending?.container ?? null}
-        revealed={sending?.revealed}
-        onClose={() => setSending(null)}
-      />
+        <ContainerDrawer
+          serverId={serverId}
+          container={open}
+          tab={drawerTab}
+          onTab={setDrawerTab}
+          history={stats.history}
+          statsReady={stats.ready}
+          statsError={stats.error}
+          actions={actions}
+          canAdmin={canAdmin}
+          stepUp={stepUp}
+          onSendToCli={(container, revealed) => setSending({ container, revealed })}
+          onClose={() => setOpenId(null)}
+        />
+        <StackToolsSheet
+          serverId={serverId}
+          project={stackLogs ?? ''}
+          containers={all.filter((container) => container.composeProject === stackLogs)}
+          canAdmin={canAdmin}
+          request={stackLogs ? { tab: 'logs' } : null}
+          onClose={() => setStackLogs(null)}
+        />
+        <RemoveContainerDialog
+          container={removing}
+          canRemoveVolumes={canAdmin}
+          onCancel={() => setRemoving(null)}
+          onRemove={remove}
+        />
+        <SendLogsDialog
+          key={sending?.container.id ?? 'none'}
+          serverId={serverId}
+          serverName={server.nickname}
+          container={sending?.container ?? null}
+          revealed={sending?.revealed}
+          onClose={() => setSending(null)}
+        />
+        {stepUp.dialog}
+      </div>
       {jobDialog}
-      {stepUp.dialog}
-    </div>
+    </>
   );
 }

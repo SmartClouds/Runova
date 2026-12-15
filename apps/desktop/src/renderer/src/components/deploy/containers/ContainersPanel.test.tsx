@@ -118,6 +118,39 @@ describe('ContainersPanel install', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent('Install Docker');
   });
 
+  it('keeps the finished install log on screen once Docker is ready', async () => {
+    // Ending the job reads Docker's status again, which swaps the install card for the lists. The
+    // log must not start over as "Running" then, which is what the full-stack e2e once read.
+    const job = sampleJob({ kind: 'dockerInstall', title: 'Install Docker' });
+    let installed = false;
+    const { user, bridge } = renderPanel({
+      'deployDocker.status': async () =>
+        installed ? sampleDockerStatus() : sampleDockerStatus({ installed: false, running: false }),
+      'deployDocker.install': async () => job,
+      'deployDocker.listContainers': { groups: [] },
+    });
+    const card = await screen.findByRole('region', { name: 'Docker' });
+    await user.click(within(card).getByRole('button', { name: /Install Docker/ }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(bridge.$listenerCount('deployJobs.onLog')).toBe(1));
+
+    installed = true;
+    act(() =>
+      bridge.$emit('deployJobs.onLog', {
+        subscriptionId: 'job-1',
+        serverId: SERVER.id,
+        jobId: job.id,
+        lines: [{ seq: 1, source: 'out', text: 'Docker is installed.', atUnixMs: T0 }],
+        job: { ...job, state: 'succeeded' },
+        ended: {},
+      }),
+    );
+    expect(await screen.findByText(/No containers on this server yet/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Done');
+    expect(within(dialog).getByText('Docker is installed.')).toBeInTheDocument();
+  });
+
   it('says what went wrong when the install is refused', async () => {
     const { user } = renderPanel({
       'deployDocker.status': sampleDockerStatus({ installed: false, running: false }),
