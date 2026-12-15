@@ -1,2854 +1,2822 @@
 {
- "teams.runs": {
-  "result": {
-   "runs": [
-    {
-     "id": "pay-by-card",
-     "projectId": "northwind-shop",
-     "projectName": "northwind-shop",
-     "title": "Let customers pay by card",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Working",
-      "tone": "primary",
-      "live": true
-     },
-     "over": false,
-     "waiting": 1,
-     "done": 2,
-     "total": 5,
-     "tokens": "1.1M tokens",
-     "createdAt": 1779996160000,
-     "endedAt": null
-    },
-    {
-     "id": "search-filters",
-     "projectId": "northwind-shop",
-     "projectName": "northwind-shop",
-     "title": "Search products by colour and size",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Finished",
-      "tone": "success",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 3,
-     "total": 3,
-     "tokens": "1.8M tokens",
-     "createdAt": 1779910000000,
-     "endedAt": 1779914440000
-    },
-    {
-     "id": "image-service",
-     "projectId": "northwind-shop",
-     "projectName": "northwind-shop",
-     "title": "Move to the new image service",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Stopped",
-      "tone": "neutral",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 1,
-     "total": 2,
-     "tokens": "410K tokens",
-     "createdAt": 1779742000000,
-     "endedAt": 1779743320000
-    },
-    {
-     "id": "faster-api",
-     "projectId": "northwind-api",
-     "projectName": "northwind-api",
-     "title": "Faster product pages",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Finished",
-      "tone": "success",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 3,
-     "total": 3,
-     "tokens": "3.2M tokens",
-     "createdAt": 1779460000000,
-     "endedAt": 1779467680000
+  "teams.runs": {
+    "result": {
+      "runs": [
+        {
+          "id": "pay-by-card",
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "title": "Let customers pay by card",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Working",
+            "tone": "primary",
+            "live": true
+          },
+          "over": false,
+          "waiting": 1,
+          "done": 2,
+          "total": 5,
+          "tokens": "1.1M tokens",
+          "createdAt": 1779996160000,
+          "endedAt": null
+        },
+        {
+          "id": "search-filters",
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "title": "Search products by colour and size",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Finished",
+            "tone": "success",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 3,
+          "total": 3,
+          "tokens": "1.8M tokens",
+          "createdAt": 1779910000000,
+          "endedAt": 1779914440000
+        },
+        {
+          "id": "image-service",
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "title": "Move to the new image service",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Stopped",
+            "tone": "neutral",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 1,
+          "total": 2,
+          "tokens": "410K tokens",
+          "createdAt": 1779742000000,
+          "endedAt": 1779743320000
+        },
+        {
+          "id": "faster-api",
+          "projectId": "northwind-api",
+          "projectName": "northwind-api",
+          "title": "Faster product pages",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Finished",
+            "tone": "success",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 3,
+          "total": 3,
+          "tokens": "3.2M tokens",
+          "createdAt": 1779460000000,
+          "endedAt": 1779467680000
+        }
+      ]
     }
-   ]
-  }
- },
- "teams.run": {
-  "result": {
-   "run": {
-    "id": "pay-by-card",
-    "projectId": "northwind-shop",
-    "projectName": "northwind-shop",
-    "title": "Let customers pay by card",
-    "team": "Opus and 5 agents",
-    "status": {
-     "label": "Working",
-     "tone": "primary",
-     "live": true
-    },
-    "over": false,
-    "waiting": 1,
-    "done": 2,
-    "total": 5,
-    "tokens": "1.1M tokens",
-    "createdAt": 1779996160000,
-    "endedAt": null
-   },
-   "goal": "Let customers pay by card, keep their cart when they sign in, and send them a receipt.",
-   "key": "1evdmwhv1nx8b",
-   "cards": [
-    {
-     "id": "Q2",
-     "taskId": "T014",
-     "tone": "warning",
-     "title": "Sonnet 1 asks about T014",
-     "description": "Opus passed this on: Only you know which address customers should see.",
-     "detail": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
-     "kind": "question",
-     "asker": "Sonnet 1",
-     "options": [
-      "orders@northwind.example",
-      "hello@northwind.example"
-     ]
-    }
-   ],
-   "tasks": [
-    {
-     "id": "T012",
-     "title": "Keep the cart when a customer signs in",
-     "who": "Sonnet builds, Reviewer reviews",
-     "status": {
-      "label": "Done",
-      "tone": "success",
-      "live": false
-     },
-     "steps": [
-      "done",
-      "done",
-      "done",
-      "done"
-     ]
-    },
-    {
-     "id": "T013",
-     "title": "Take card payments",
-     "who": "Sonnet builds, Reviewer reviews",
-     "status": {
-      "label": "Done",
-      "tone": "success",
-      "live": false
-     },
-     "steps": [
-      "done",
-      "done",
-      "done",
-      "done"
-     ]
-    },
-    {
-     "id": "T016",
-     "title": "Write the help page about payments",
-     "who": "Sonnet builds, Reviewer reviews",
-     "status": {
-      "label": "Waiting",
-      "tone": "neutral",
-      "live": false
-     },
-     "steps": [
-      "skipped",
-      "next",
-      "next",
-      "next"
-     ]
-    },
-    {
-     "id": "T014",
-     "title": "Send a receipt by email",
-     "who": "Sonnet builds, Reviewer reviews",
-     "status": {
-      "label": "Asks you",
-      "tone": "warning",
-      "live": false
-     },
-     "steps": [
-      "done",
-      "now",
-      "next",
-      "next"
-     ]
-    },
-    {
-     "id": "T015",
-     "title": "Show the order on the account page",
-     "who": "Sonnet builds, Reviewer reviews",
-     "status": {
-      "label": "Building",
-      "tone": "primary",
-      "live": true
-     },
-     "steps": [
-      "done",
-      "now",
-      "next",
-      "next"
-     ]
-    }
-   ],
-   "timeline": {
-    "live": true,
-    "rests": [],
-    "times": [
-     {
-      "at": 0,
-      "time": 1779996160000
-     },
-     {
-      "at": 1146,
-      "time": 1779996600000
-     },
-     {
-      "at": 3490,
-      "time": 1779997500000
-     },
-     {
-      "at": 5833,
-      "time": 1779998400000
-     },
-     {
-      "at": 8177,
-      "time": 1779999300000
-     }
-    ],
-    "rows": [
-     {
-      "id": "you",
-      "name": "You",
-      "pick": null,
-      "status": {
-       "label": "1 thing waits for you",
-       "tone": "warning",
-       "live": false
+  },
+  "teams.run": {
+    "result": {
+      "run": {
+        "id": "pay-by-card",
+        "projectId": "northwind-shop",
+        "projectName": "northwind-shop",
+        "title": "Let customers pay by card",
+        "team": "Opus and 5 agents",
+        "status": {
+          "label": "Working",
+          "tone": "primary",
+          "live": true
+        },
+        "over": false,
+        "waiting": 1,
+        "done": 2,
+        "total": 5,
+        "tokens": "1.1M tokens",
+        "createdAt": 1779996160000,
+        "endedAt": null
       },
-      "tabId": null,
-      "bars": [],
-      "marks": [
-       {
-        "at": 781,
-        "kind": "plan",
-        "taskId": null,
-        "time": 1779996460000,
-        "label": "Approved the plan."
-       },
-       {
-        "at": 8594,
-        "kind": "message",
-        "taskId": null,
-        "time": 1779999460000,
-        "label": "Keep the receipt plain, no pictures."
-       }
-      ]
-     },
-     {
-      "id": "head",
-      "name": "Opus",
-      "pick": "Claude Code, Opus 5.5, High",
-      "status": {
-       "label": "Listening",
-       "tone": "neutral",
-       "live": false
-      },
-      "tabId": null,
-      "bars": [],
-      "marks": [
-       {
-        "at": 313,
-        "kind": "plan",
-        "taskId": null,
-        "time": 1779996280000,
-        "label": "Split the goal into five tasks."
-       },
-       {
-        "at": 328,
-        "kind": "plan",
-        "taskId": null,
-        "time": 1779996286000,
-        "label": "Up to 3 tasks may run at once."
-       },
-       {
-        "at": 344,
-        "kind": "plan",
-        "taskId": "T012",
-        "time": 1779996292000,
-        "label": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews."
-       },
-       {
-        "at": 359,
-        "kind": "plan",
-        "taskId": "T013",
-        "time": 1779996298000,
-        "label": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews."
-       },
-       {
-        "at": 2813,
-        "kind": "answer",
-        "taskId": "T013",
-        "time": 1779997240000,
-        "label": "Keep it as unpaid for a day, so the customer can try another card."
-       },
-       {
-        "at": 6563,
-        "kind": "plan",
-        "taskId": "T014",
-        "time": 1779998680000,
-        "label": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews."
-       },
-       {
-        "at": 6578,
-        "kind": "plan",
-        "taskId": "T016",
-        "time": 1779998686000,
-        "label": "T016 has nothing to test, so it goes straight to writing."
-       }
-      ]
-     },
-     {
-      "id": "tester#1",
-      "name": "Tester 1",
-      "pick": "Claude Code, Sonnet 5.5, High",
-      "status": {
-       "label": "Free",
-       "tone": "neutral",
-       "live": false
-      },
-      "tabId": null,
-      "bars": [
-       {
-        "taskId": "T013",
-        "stage": "tests",
-        "from": 813,
-        "to": 1875,
-        "live": false,
-        "label": "Tester 1, tests T013, 7 min"
-       },
-       {
-        "taskId": "T014",
-        "stage": "tests",
-        "from": 6594,
-        "to": 7500,
-        "live": false,
-        "label": "Tester 1, tests T014, 6 min"
-       }
+      "goal": "Let customers pay by card, keep their cart when they sign in, and send them a receipt.",
+      "key": "1evdmwhv1nx8b",
+      "cards": [
+        {
+          "id": "Q2",
+          "taskId": "T014",
+          "tone": "warning",
+          "title": "Sonnet 1 asks about T014",
+          "description": "Opus passed this on: Only you know which address customers should see.",
+          "detail": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
+          "kind": "question",
+          "asker": "Sonnet 1",
+          "options": ["orders@northwind.example", "hello@northwind.example"]
+        }
       ],
-      "marks": [
-       {
-        "at": 1984,
-        "kind": "red",
-        "taskId": "T013",
-        "time": 1779996922000,
-        "label": "Saw the new tests of T013 fail, as they should."
-       },
-       {
-        "at": 7594,
-        "kind": "red",
-        "taskId": "T014",
-        "time": 1779999076000,
-        "label": "Saw the new tests of T014 fail, as they should."
-       }
-      ]
-     },
-     {
-      "id": "tester#2",
-      "name": "Tester 2",
-      "pick": "Claude Code, Sonnet 5.5, High",
-      "status": {
-       "label": "Free",
-       "tone": "neutral",
-       "live": false
-      },
-      "tabId": null,
-      "bars": [
-       {
-        "taskId": "T012",
-        "stage": "tests",
-        "from": 844,
-        "to": 1563,
-        "live": false,
-        "label": "Tester 2, tests T012, 5 min"
-       },
-       {
-        "taskId": "T015",
-        "stage": "tests",
-        "from": 6625,
-        "to": 7656,
-        "live": false,
-        "label": "Tester 2, tests T015, 7 min"
-       }
+      "tasks": [
+        {
+          "id": "T012",
+          "title": "Keep the cart when a customer signs in",
+          "who": "Sonnet builds, Reviewer reviews",
+          "status": {
+            "label": "Done",
+            "tone": "success",
+            "live": false
+          },
+          "steps": ["done", "done", "done", "done"]
+        },
+        {
+          "id": "T013",
+          "title": "Take card payments",
+          "who": "Sonnet builds, Reviewer reviews",
+          "status": {
+            "label": "Done",
+            "tone": "success",
+            "live": false
+          },
+          "steps": ["done", "done", "done", "done"]
+        },
+        {
+          "id": "T016",
+          "title": "Write the help page about payments",
+          "who": "Sonnet builds, Reviewer reviews",
+          "status": {
+            "label": "Waiting",
+            "tone": "neutral",
+            "live": false
+          },
+          "steps": ["skipped", "next", "next", "next"]
+        },
+        {
+          "id": "T014",
+          "title": "Send a receipt by email",
+          "who": "Sonnet builds, Reviewer reviews",
+          "status": {
+            "label": "Asks you",
+            "tone": "warning",
+            "live": false
+          },
+          "steps": ["done", "now", "next", "next"]
+        },
+        {
+          "id": "T015",
+          "title": "Show the order on the account page",
+          "who": "Sonnet builds, Reviewer reviews",
+          "status": {
+            "label": "Building",
+            "tone": "primary",
+            "live": true
+          },
+          "steps": ["done", "now", "next", "next"]
+        }
       ],
-      "marks": [
-       {
-        "at": 1656,
-        "kind": "red",
-        "taskId": "T012",
-        "time": 1779996796000,
-        "label": "Saw the new tests of T012 fail, as they should."
-       },
-       {
-        "at": 7734,
-        "kind": "red",
-        "taskId": "T015",
-        "time": 1779999130000,
-        "label": "Saw the new tests of T015 fail, as they should."
-       }
-      ]
-     },
-     {
-      "id": "builder#1",
-      "name": "Sonnet 1",
-      "pick": "Claude Code, Sonnet 5.5, Medium",
-      "status": {
-       "label": "Waits for an answer",
-       "tone": "neutral",
-       "live": false
-      },
-      "tabId": "term-shop-claude",
-      "bars": [
-       {
-        "taskId": "T013",
-        "stage": "build",
-        "from": 2031,
-        "to": 2656,
-        "live": false,
-        "label": "Sonnet 1, build T013, 4 min"
-       },
-       {
-        "taskId": "T013",
-        "stage": "build",
-        "from": 2844,
-        "to": 5156,
-        "live": false,
-        "label": "Sonnet 1, build T013, 15 min"
-       },
-       {
-        "taskId": "T014",
-        "stage": "build",
-        "from": 7656,
-        "to": 9219,
-        "live": false,
-        "label": "Sonnet 1, build T014, 10 min"
-       }
-      ],
-      "marks": [
-       {
-        "at": 2656,
-        "kind": "question",
-        "taskId": "T013",
-        "time": 1779997180000,
-        "label": "Should a declined card keep the order or drop it?"
-       },
-       {
-        "at": 5281,
-        "kind": "green",
-        "taskId": "T013",
-        "time": 1779998188000,
-        "label": "The tests of T013 pass."
-       },
-       {
-        "at": 6484,
-        "kind": "merged",
-        "taskId": "T013",
-        "time": 1779998650000,
-        "label": "Merged T013 into the run."
-       },
-       {
-        "at": 9219,
-        "kind": "question",
-        "taskId": "T014",
-        "time": 1779999700000,
-        "label": "Which address should receipts come from? The bank only sends from a domain that is confirmed."
-       }
-      ]
-     },
-     {
-      "id": "builder#2",
-      "name": "Sonnet 2",
-      "pick": "Claude Code, Sonnet 5.5, Medium",
-      "status": {
-       "label": "Building T015",
-       "tone": "primary",
-       "live": true
-      },
-      "tabId": "term-shop-claude",
-      "bars": [
-       {
-        "taskId": "T012",
-        "stage": "build",
-        "from": 1688,
-        "to": 3125,
-        "live": false,
-        "label": "Sonnet 2, build T012, 9 min"
-       },
-       {
-        "taskId": "T012",
-        "stage": "build",
-        "from": 3984,
-        "to": 4844,
-        "live": false,
-        "label": "Sonnet 2, build T012, 6 min"
-       },
-       {
-        "taskId": "T015",
-        "stage": "build",
-        "from": 7781,
-        "to": 10000,
+      "timeline": {
         "live": true,
-        "label": "Sonnet 2, build T015, 14 min so far"
-       }
-      ],
-      "marks": [
-       {
-        "at": 3141,
-        "kind": "plan",
-        "taskId": "T012",
-        "time": 1779997366000,
-        "label": "Keep the higher count of each product"
-       },
-       {
-        "at": 3234,
-        "kind": "green",
-        "taskId": "T012",
-        "time": 1779997402000,
-        "label": "The tests of T012 pass."
-       },
-       {
-        "at": 4953,
-        "kind": "green",
-        "taskId": "T012",
-        "time": 1779998062000,
-        "label": "The tests of T012 pass."
-       },
-       {
-        "at": 5531,
-        "kind": "merged",
-        "taskId": "T012",
-        "time": 1779998284000,
-        "label": "Merged T012 into the run."
-       }
-      ]
-     },
-     {
-      "id": "reviewer#1",
-      "name": "Reviewer",
-      "pick": "Claude Code, Opus 5.5, Medium",
-      "status": {
-       "label": "Free",
-       "tone": "neutral",
-       "live": false
+        "rests": [],
+        "times": [
+          {
+            "at": 0,
+            "time": 1779996160000
+          },
+          {
+            "at": 1146,
+            "time": 1779996600000
+          },
+          {
+            "at": 3490,
+            "time": 1779997500000
+          },
+          {
+            "at": 5833,
+            "time": 1779998400000
+          },
+          {
+            "at": 8177,
+            "time": 1779999300000
+          }
+        ],
+        "rows": [
+          {
+            "id": "you",
+            "name": "You",
+            "pick": null,
+            "status": {
+              "label": "1 thing waits for you",
+              "tone": "warning",
+              "live": false
+            },
+            "tabId": null,
+            "bars": [],
+            "marks": [
+              {
+                "at": 781,
+                "kind": "plan",
+                "taskId": null,
+                "time": 1779996460000,
+                "label": "Approved the plan."
+              },
+              {
+                "at": 8594,
+                "kind": "message",
+                "taskId": null,
+                "time": 1779999460000,
+                "label": "Keep the receipt plain, no pictures."
+              }
+            ]
+          },
+          {
+            "id": "head",
+            "name": "Opus",
+            "pick": "Claude Code, Opus 5.5, High",
+            "status": {
+              "label": "Listening",
+              "tone": "neutral",
+              "live": false
+            },
+            "tabId": null,
+            "bars": [],
+            "marks": [
+              {
+                "at": 313,
+                "kind": "plan",
+                "taskId": null,
+                "time": 1779996280000,
+                "label": "Split the goal into five tasks."
+              },
+              {
+                "at": 328,
+                "kind": "plan",
+                "taskId": null,
+                "time": 1779996286000,
+                "label": "Up to 3 tasks may run at once."
+              },
+              {
+                "at": 344,
+                "kind": "plan",
+                "taskId": "T012",
+                "time": 1779996292000,
+                "label": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews."
+              },
+              {
+                "at": 359,
+                "kind": "plan",
+                "taskId": "T013",
+                "time": 1779996298000,
+                "label": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews."
+              },
+              {
+                "at": 2813,
+                "kind": "answer",
+                "taskId": "T013",
+                "time": 1779997240000,
+                "label": "Keep it as unpaid for a day, so the customer can try another card."
+              },
+              {
+                "at": 6563,
+                "kind": "plan",
+                "taskId": "T014",
+                "time": 1779998680000,
+                "label": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews."
+              },
+              {
+                "at": 6578,
+                "kind": "plan",
+                "taskId": "T016",
+                "time": 1779998686000,
+                "label": "T016 has nothing to test, so it goes straight to writing."
+              }
+            ]
+          },
+          {
+            "id": "tester#1",
+            "name": "Tester 1",
+            "pick": "Claude Code, Sonnet 5.5, High",
+            "status": {
+              "label": "Free",
+              "tone": "neutral",
+              "live": false
+            },
+            "tabId": null,
+            "bars": [
+              {
+                "taskId": "T013",
+                "stage": "tests",
+                "from": 813,
+                "to": 1875,
+                "live": false,
+                "label": "Tester 1, tests T013, 7 min"
+              },
+              {
+                "taskId": "T014",
+                "stage": "tests",
+                "from": 6594,
+                "to": 7500,
+                "live": false,
+                "label": "Tester 1, tests T014, 6 min"
+              }
+            ],
+            "marks": [
+              {
+                "at": 1984,
+                "kind": "red",
+                "taskId": "T013",
+                "time": 1779996922000,
+                "label": "Saw the new tests of T013 fail, as they should."
+              },
+              {
+                "at": 7594,
+                "kind": "red",
+                "taskId": "T014",
+                "time": 1779999076000,
+                "label": "Saw the new tests of T014 fail, as they should."
+              }
+            ]
+          },
+          {
+            "id": "tester#2",
+            "name": "Tester 2",
+            "pick": "Claude Code, Sonnet 5.5, High",
+            "status": {
+              "label": "Free",
+              "tone": "neutral",
+              "live": false
+            },
+            "tabId": null,
+            "bars": [
+              {
+                "taskId": "T012",
+                "stage": "tests",
+                "from": 844,
+                "to": 1563,
+                "live": false,
+                "label": "Tester 2, tests T012, 5 min"
+              },
+              {
+                "taskId": "T015",
+                "stage": "tests",
+                "from": 6625,
+                "to": 7656,
+                "live": false,
+                "label": "Tester 2, tests T015, 7 min"
+              }
+            ],
+            "marks": [
+              {
+                "at": 1656,
+                "kind": "red",
+                "taskId": "T012",
+                "time": 1779996796000,
+                "label": "Saw the new tests of T012 fail, as they should."
+              },
+              {
+                "at": 7734,
+                "kind": "red",
+                "taskId": "T015",
+                "time": 1779999130000,
+                "label": "Saw the new tests of T015 fail, as they should."
+              }
+            ]
+          },
+          {
+            "id": "builder#1",
+            "name": "Sonnet 1",
+            "pick": "Claude Code, Sonnet 5.5, Medium",
+            "status": {
+              "label": "Waits for an answer",
+              "tone": "neutral",
+              "live": false
+            },
+            "tabId": "term-shop-claude",
+            "bars": [
+              {
+                "taskId": "T013",
+                "stage": "build",
+                "from": 2031,
+                "to": 2656,
+                "live": false,
+                "label": "Sonnet 1, build T013, 4 min"
+              },
+              {
+                "taskId": "T013",
+                "stage": "build",
+                "from": 2844,
+                "to": 5156,
+                "live": false,
+                "label": "Sonnet 1, build T013, 15 min"
+              },
+              {
+                "taskId": "T014",
+                "stage": "build",
+                "from": 7656,
+                "to": 9219,
+                "live": false,
+                "label": "Sonnet 1, build T014, 10 min"
+              }
+            ],
+            "marks": [
+              {
+                "at": 2656,
+                "kind": "question",
+                "taskId": "T013",
+                "time": 1779997180000,
+                "label": "Should a declined card keep the order or drop it?"
+              },
+              {
+                "at": 5281,
+                "kind": "green",
+                "taskId": "T013",
+                "time": 1779998188000,
+                "label": "The tests of T013 pass."
+              },
+              {
+                "at": 6484,
+                "kind": "merged",
+                "taskId": "T013",
+                "time": 1779998650000,
+                "label": "Merged T013 into the run."
+              },
+              {
+                "at": 9219,
+                "kind": "question",
+                "taskId": "T014",
+                "time": 1779999700000,
+                "label": "Which address should receipts come from? The bank only sends from a domain that is confirmed."
+              }
+            ]
+          },
+          {
+            "id": "builder#2",
+            "name": "Sonnet 2",
+            "pick": "Claude Code, Sonnet 5.5, Medium",
+            "status": {
+              "label": "Building T015",
+              "tone": "primary",
+              "live": true
+            },
+            "tabId": "term-shop-claude",
+            "bars": [
+              {
+                "taskId": "T012",
+                "stage": "build",
+                "from": 1688,
+                "to": 3125,
+                "live": false,
+                "label": "Sonnet 2, build T012, 9 min"
+              },
+              {
+                "taskId": "T012",
+                "stage": "build",
+                "from": 3984,
+                "to": 4844,
+                "live": false,
+                "label": "Sonnet 2, build T012, 6 min"
+              },
+              {
+                "taskId": "T015",
+                "stage": "build",
+                "from": 7781,
+                "to": 10000,
+                "live": true,
+                "label": "Sonnet 2, build T015, 14 min so far"
+              }
+            ],
+            "marks": [
+              {
+                "at": 3141,
+                "kind": "plan",
+                "taskId": "T012",
+                "time": 1779997366000,
+                "label": "Keep the higher count of each product"
+              },
+              {
+                "at": 3234,
+                "kind": "green",
+                "taskId": "T012",
+                "time": 1779997402000,
+                "label": "The tests of T012 pass."
+              },
+              {
+                "at": 4953,
+                "kind": "green",
+                "taskId": "T012",
+                "time": 1779998062000,
+                "label": "The tests of T012 pass."
+              },
+              {
+                "at": 5531,
+                "kind": "merged",
+                "taskId": "T012",
+                "time": 1779998284000,
+                "label": "Merged T012 into the run."
+              }
+            ]
+          },
+          {
+            "id": "reviewer#1",
+            "name": "Reviewer",
+            "pick": "Claude Code, Opus 5.5, Medium",
+            "status": {
+              "label": "Free",
+              "tone": "neutral",
+              "live": false
+            },
+            "tabId": null,
+            "bars": [
+              {
+                "taskId": "T012",
+                "stage": "review",
+                "from": 3281,
+                "to": 3906,
+                "live": false,
+                "label": "Reviewer, reviewing T012, 4 min"
+              },
+              {
+                "taskId": "T012",
+                "stage": "review",
+                "from": 5000,
+                "to": 5469,
+                "live": false,
+                "label": "Reviewer, reviewing T012, 3 min"
+              },
+              {
+                "taskId": "T013",
+                "stage": "review",
+                "from": 5563,
+                "to": 6406,
+                "live": false,
+                "label": "Reviewer, reviewing T013, 5 min"
+              }
+            ],
+            "marks": [
+              {
+                "at": 3906,
+                "kind": "setback",
+                "taskId": "T012",
+                "time": 1779997660000,
+                "label": "Signing in on two tabs at once merges the cart twice. Add a test for it."
+              }
+            ]
+          }
+        ]
       },
+      "head": {
+        "name": "Opus",
+        "status": "Listening",
+        "live": false,
+        "summary": "Payments and the cart are in. The receipt waits for the address you want to send it from, and the order page is being built.",
+        "talk": [
+          {
+            "id": "Q1",
+            "at": 1779997240000,
+            "mine": false,
+            "by": "Opus",
+            "text": "Sonnet 1 asked: Should a declined card keep the order or drop it?\n\nKeep it as unpaid for a day, so the customer can try another card.",
+            "waiting": false
+          },
+          {
+            "id": "M1",
+            "at": 1779999460000,
+            "mine": true,
+            "by": "You",
+            "text": "Keep the receipt plain, no pictures.",
+            "waiting": false
+          },
+          {
+            "id": "M1-reply",
+            "at": 1779999460000,
+            "mine": false,
+            "by": "Opus",
+            "text": "Noted. I told Sonnet 1, and the tests check for plain text only.",
+            "waiting": false
+          }
+        ]
+      },
+      "feed": [
+        {
+          "source": "Opus",
+          "line": "Reading docs/tasks/T014.md"
+        },
+        {
+          "source": "T015",
+          "line": "Edit src/account/OrderPage.tsx"
+        },
+        {
+          "source": "T015",
+          "line": "$ pnpm vitest run src/account"
+        }
+      ],
+      "can": {
+        "pause": true,
+        "resume": false,
+        "stop": true,
+        "write": true
+      }
+    },
+    "by": "runId",
+    "cases": {
+      "search-filters": {
+        "run": {
+          "id": "search-filters",
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "title": "Search products by colour and size",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Finished",
+            "tone": "success",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 3,
+          "total": 3,
+          "tokens": "1.8M tokens",
+          "createdAt": 1779910000000,
+          "endedAt": 1779914440000
+        },
+        "goal": null,
+        "key": null,
+        "cards": [],
+        "tasks": [
+          {
+            "id": "T001",
+            "title": "Store colours and sizes",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          },
+          {
+            "id": "T002",
+            "title": "Filter the search",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          },
+          {
+            "id": "T003",
+            "title": "Show the filters",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          }
+        ],
+        "timeline": {
+          "live": false,
+          "rests": [
+            {
+              "from": 0,
+              "to": 400
+            }
+          ],
+          "times": [
+            {
+              "at": 0,
+              "time": 1779910000000
+            }
+          ],
+          "rows": [
+            {
+              "id": "head",
+              "name": "Opus",
+              "pick": "Claude Code, Opus 5.5, High",
+              "status": {
+                "label": "Head",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#1",
+              "name": "Tester 1",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#2",
+              "name": "Tester 2",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#1",
+              "name": "Sonnet 1",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#2",
+              "name": "Sonnet 2",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "reviewer#1",
+              "name": "Reviewer",
+              "pick": "Claude Code, Opus 5.5, Medium",
+              "status": {
+                "label": "Code reviewer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            }
+          ]
+        },
+        "head": {
+          "name": "Opus",
+          "status": "The run is over",
+          "live": false,
+          "summary": null,
+          "talk": []
+        },
+        "feed": [],
+        "can": {
+          "pause": false,
+          "resume": false,
+          "stop": false,
+          "write": false
+        }
+      },
+      "image-service": {
+        "run": {
+          "id": "image-service",
+          "projectId": "northwind-shop",
+          "projectName": "northwind-shop",
+          "title": "Move to the new image service",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Stopped",
+            "tone": "neutral",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 1,
+          "total": 2,
+          "tokens": "410K tokens",
+          "createdAt": 1779742000000,
+          "endedAt": 1779743320000
+        },
+        "goal": null,
+        "key": null,
+        "cards": [],
+        "tasks": [
+          {
+            "id": "T004",
+            "title": "Upload to the new service",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          },
+          {
+            "id": "T005",
+            "title": "Move the old pictures",
+            "who": "",
+            "status": {
+              "label": "Not finished",
+              "tone": "neutral",
+              "live": false
+            },
+            "steps": []
+          }
+        ],
+        "timeline": {
+          "live": false,
+          "rests": [
+            {
+              "from": 0,
+              "to": 400
+            }
+          ],
+          "times": [
+            {
+              "at": 0,
+              "time": 1779742000000
+            }
+          ],
+          "rows": [
+            {
+              "id": "head",
+              "name": "Opus",
+              "pick": "Claude Code, Opus 5.5, High",
+              "status": {
+                "label": "Head",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#1",
+              "name": "Tester 1",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#2",
+              "name": "Tester 2",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#1",
+              "name": "Sonnet 1",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#2",
+              "name": "Sonnet 2",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "reviewer#1",
+              "name": "Reviewer",
+              "pick": "Claude Code, Opus 5.5, Medium",
+              "status": {
+                "label": "Code reviewer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            }
+          ]
+        },
+        "head": {
+          "name": "Opus",
+          "status": "The run is over",
+          "live": false,
+          "summary": null,
+          "talk": []
+        },
+        "feed": [],
+        "can": {
+          "pause": false,
+          "resume": false,
+          "stop": false,
+          "write": false
+        }
+      },
+      "faster-api": {
+        "run": {
+          "id": "faster-api",
+          "projectId": "northwind-api",
+          "projectName": "northwind-api",
+          "title": "Faster product pages",
+          "team": "Opus and 5 agents",
+          "status": {
+            "label": "Finished",
+            "tone": "success",
+            "live": false
+          },
+          "over": true,
+          "waiting": 0,
+          "done": 3,
+          "total": 3,
+          "tokens": "3.2M tokens",
+          "createdAt": 1779460000000,
+          "endedAt": 1779467680000
+        },
+        "goal": null,
+        "key": null,
+        "cards": [],
+        "tasks": [
+          {
+            "id": "T006",
+            "title": "Find the slow queries",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          },
+          {
+            "id": "T007",
+            "title": "Add the indexes",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          },
+          {
+            "id": "T008",
+            "title": "Cache the prices",
+            "who": "",
+            "status": {
+              "label": "Done",
+              "tone": "success",
+              "live": false
+            },
+            "steps": []
+          }
+        ],
+        "timeline": {
+          "live": false,
+          "rests": [
+            {
+              "from": 0,
+              "to": 400
+            }
+          ],
+          "times": [
+            {
+              "at": 0,
+              "time": 1779460000000
+            }
+          ],
+          "rows": [
+            {
+              "id": "head",
+              "name": "Opus",
+              "pick": "Claude Code, Opus 5.5, High",
+              "status": {
+                "label": "Head",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#1",
+              "name": "Tester 1",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "tester#2",
+              "name": "Tester 2",
+              "pick": "Claude Code, Sonnet 5.5, High",
+              "status": {
+                "label": "Test engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#1",
+              "name": "Sonnet 1",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "builder#2",
+              "name": "Sonnet 2",
+              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "status": {
+                "label": "Software engineer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            },
+            {
+              "id": "reviewer#1",
+              "name": "Reviewer",
+              "pick": "Claude Code, Opus 5.5, Medium",
+              "status": {
+                "label": "Code reviewer",
+                "tone": "neutral",
+                "live": false
+              },
+              "tabId": null,
+              "bars": [],
+              "marks": []
+            }
+          ]
+        },
+        "head": {
+          "name": "Opus",
+          "status": "The run is over",
+          "live": false,
+          "summary": null,
+          "talk": []
+        },
+        "feed": [],
+        "can": {
+          "pause": false,
+          "resume": false,
+          "stop": false,
+          "write": false
+        }
+      }
+    }
+  },
+  "teams.task": {
+    "result": {
+      "id": "T012",
+      "title": "Keep the cart when a customer signs in",
+      "status": {
+        "label": "Done",
+        "tone": "success",
+        "live": false
+      },
+      "why": "It stays inside src/cart.",
+      "stuck": null,
+      "noTests": false,
+      "plannedBy": {
+        "name": "Opus",
+        "pick": "Claude Code, Opus 5.5, High"
+      },
+      "testsBy": [
+        {
+          "name": "Tester 2",
+          "pick": "Claude Code, Sonnet 5.5, High"
+        }
+      ],
+      "builtBy": [
+        {
+          "name": "Sonnet 2",
+          "pick": "Claude Code, Sonnet 5.5, Medium"
+        }
+      ],
+      "reviews": [
+        {
+          "by": "Reviewer",
+          "pick": "Claude Code, Opus 5.5, Medium",
+          "accepted": false,
+          "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
+          "at": 1779997660000
+        },
+        {
+          "by": "Reviewer",
+          "pick": "Claude Code, Opus 5.5, Medium",
+          "accepted": true,
+          "summary": "The new test fails without the fix, and the code is easy to follow.",
+          "at": 1779998260000
+        }
+      ],
+      "mergedAt": 1779998284000,
+      "questions": [],
+      "decisions": [
+        {
+          "by": "Sonnet 2",
+          "text": "Keep the higher count of each product",
+          "why": "A customer who added something twice would rather see it twice than not at all."
+        }
+      ],
       "tabId": null,
-      "bars": [
-       {
-        "taskId": "T012",
-        "stage": "review",
-        "from": 3281,
-        "to": 3906,
-        "live": false,
-        "label": "Reviewer, reviewing T012, 4 min"
-       },
-       {
-        "taskId": "T012",
-        "stage": "review",
-        "from": 5000,
-        "to": 5469,
-        "live": false,
-        "label": "Reviewer, reviewing T012, 3 min"
-       },
-       {
-        "taskId": "T013",
-        "stage": "review",
-        "from": 5563,
-        "to": 6406,
-        "live": false,
-        "label": "Reviewer, reviewing T013, 5 min"
-       }
+      "can": {
+        "retry": false,
+        "reopen": true,
+        "skip": false,
+        "correct": true
+      }
+    },
+    "by": "taskId",
+    "cases": {
+      "T012": {
+        "id": "T012",
+        "title": "Keep the cart when a customer signs in",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": "It stays inside src/cart.",
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": {
+          "name": "Opus",
+          "pick": "Claude Code, Opus 5.5, High"
+        },
+        "testsBy": [
+          {
+            "name": "Tester 2",
+            "pick": "Claude Code, Sonnet 5.5, High"
+          }
+        ],
+        "builtBy": [
+          {
+            "name": "Sonnet 2",
+            "pick": "Claude Code, Sonnet 5.5, Medium"
+          }
+        ],
+        "reviews": [
+          {
+            "by": "Reviewer",
+            "pick": "Claude Code, Opus 5.5, Medium",
+            "accepted": false,
+            "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
+            "at": 1779997660000
+          },
+          {
+            "by": "Reviewer",
+            "pick": "Claude Code, Opus 5.5, Medium",
+            "accepted": true,
+            "summary": "The new test fails without the fix, and the code is easy to follow.",
+            "at": 1779998260000
+          }
+        ],
+        "mergedAt": 1779998284000,
+        "questions": [],
+        "decisions": [
+          {
+            "by": "Sonnet 2",
+            "text": "Keep the higher count of each product",
+            "why": "A customer who added something twice would rather see it twice than not at all."
+          }
+        ],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": true,
+          "skip": false,
+          "correct": true
+        }
+      },
+      "T013": {
+        "id": "T013",
+        "title": "Take card payments",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": "The largest one, so it starts first.",
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": {
+          "name": "Opus",
+          "pick": "Claude Code, Opus 5.5, High"
+        },
+        "testsBy": [
+          {
+            "name": "Tester 1",
+            "pick": "Claude Code, Sonnet 5.5, High"
+          }
+        ],
+        "builtBy": [
+          {
+            "name": "Sonnet 1",
+            "pick": "Claude Code, Sonnet 5.5, Medium"
+          }
+        ],
+        "reviews": [
+          {
+            "by": "Reviewer",
+            "pick": "Claude Code, Opus 5.5, Medium",
+            "accepted": true,
+            "summary": "Good error handling. One name could be clearer, noted for later.",
+            "at": 1779998620000
+          }
+        ],
+        "mergedAt": 1779998650000,
+        "questions": [
+          {
+            "id": "Q1",
+            "by": "Sonnet 1",
+            "text": "Should a declined card keep the order or drop it?",
+            "answers": [
+              {
+                "by": "Opus",
+                "text": "Keep it as unpaid for a day, so the customer can try another card.",
+                "correction": false
+              }
+            ]
+          }
+        ],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": true,
+          "skip": false,
+          "correct": true
+        }
+      },
+      "T014": {
+        "id": "T014",
+        "title": "Send a receipt by email",
+        "status": {
+          "label": "Asks you",
+          "tone": "warning",
+          "live": false
+        },
+        "why": "Reads the payment, so it waits for T013.",
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": {
+          "name": "Opus",
+          "pick": "Claude Code, Opus 5.5, High"
+        },
+        "testsBy": [
+          {
+            "name": "Tester 1",
+            "pick": "Claude Code, Sonnet 5.5, High"
+          }
+        ],
+        "builtBy": [
+          {
+            "name": "Sonnet 1",
+            "pick": "Claude Code, Sonnet 5.5, Medium"
+          }
+        ],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [
+          {
+            "id": "Q2",
+            "by": "Sonnet 1",
+            "text": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
+            "answers": []
+          }
+        ],
+        "decisions": [],
+        "tabId": "term-shop-claude",
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": true,
+          "correct": true
+        }
+      },
+      "T015": {
+        "id": "T015",
+        "title": "Show the order on the account page",
+        "status": {
+          "label": "Building",
+          "tone": "primary",
+          "live": true
+        },
+        "why": "Reads the payment, so it waits for T013.",
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": {
+          "name": "Opus",
+          "pick": "Claude Code, Opus 5.5, High"
+        },
+        "testsBy": [
+          {
+            "name": "Tester 2",
+            "pick": "Claude Code, Sonnet 5.5, High"
+          }
+        ],
+        "builtBy": [
+          {
+            "name": "Sonnet 2",
+            "pick": "Claude Code, Sonnet 5.5, Medium"
+          }
+        ],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": "term-shop-claude",
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": true,
+          "correct": true
+        }
+      },
+      "T016": {
+        "id": "T016",
+        "title": "Write the help page about payments",
+        "status": {
+          "label": "Waiting",
+          "tone": "neutral",
+          "live": false
+        },
+        "why": "Only words, nothing to test.",
+        "stuck": null,
+        "noTests": true,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [
+          {
+            "by": "Opus",
+            "text": "T016 has nothing to test, so it goes straight to writing.",
+            "why": ""
+          }
+        ],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": true,
+          "correct": true
+        }
+      },
+      "T001": {
+        "id": "T001",
+        "title": "Store colours and sizes",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T002": {
+        "id": "T002",
+        "title": "Filter the search",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T003": {
+        "id": "T003",
+        "title": "Show the filters",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T004": {
+        "id": "T004",
+        "title": "Upload to the new service",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T005": {
+        "id": "T005",
+        "title": "Move the old pictures",
+        "status": {
+          "label": "Not finished",
+          "tone": "neutral",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T006": {
+        "id": "T006",
+        "title": "Find the slow queries",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T007": {
+        "id": "T007",
+        "title": "Add the indexes",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      },
+      "T008": {
+        "id": "T008",
+        "title": "Cache the prices",
+        "status": {
+          "label": "Done",
+          "tone": "success",
+          "live": false
+        },
+        "why": null,
+        "stuck": null,
+        "noTests": false,
+        "plannedBy": null,
+        "testsBy": [],
+        "builtBy": [],
+        "reviews": [],
+        "mergedAt": null,
+        "questions": [],
+        "decisions": [],
+        "tabId": null,
+        "can": {
+          "retry": false,
+          "reopen": false,
+          "skip": false,
+          "correct": false
+        }
+      }
+    }
+  },
+  "teams.log": {
+    "result": {
+      "entries": [
+        {
+          "id": "pay-by-card:46",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779999700000,
+          "by": "Sonnet 1",
+          "kind": "Question",
+          "summary": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:45",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": null,
+          "at": 1779999460000,
+          "by": "You",
+          "kind": "Message",
+          "summary": "Keep the receipt plain, no pictures.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:44",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T015",
+          "at": 1779999148000,
+          "by": "Sonnet 2",
+          "kind": "Work",
+          "summary": "Started on T015.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:43",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T015",
+          "at": 1779999130000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "Saw the new tests of T015 fail, as they should.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:42",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T015",
+          "at": 1779999100000,
+          "by": "Tester 2",
+          "kind": "Work",
+          "summary": "Wrote 6 tests for the order page.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:41",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779999100000,
+          "by": "Sonnet 1",
+          "kind": "Work",
+          "summary": "Started on T014.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:40",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779999076000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "Saw the new tests of T014 fail, as they should.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:39",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779999040000,
+          "by": "Tester 1",
+          "kind": "Work",
+          "summary": "Wrote 5 tests for the receipt.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:38",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T015",
+          "at": 1779998704000,
+          "by": "Tester 2",
+          "kind": "Work",
+          "summary": "Started on T015.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:37",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779998692000,
+          "by": "Tester 1",
+          "kind": "Work",
+          "summary": "Started on T014.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:36",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T016",
+          "at": 1779998686000,
+          "by": "Opus",
+          "kind": "Decision",
+          "summary": "T016 has nothing to test, so it goes straight to writing.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:35",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T015",
+          "at": 1779998680000,
+          "by": "Opus",
+          "kind": "Assignment",
+          "summary": "T015: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:34",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T014",
+          "at": 1779998680000,
+          "by": "Opus",
+          "kind": "Assignment",
+          "summary": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:33",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779998650000,
+          "by": "Runova",
+          "kind": "Merge",
+          "summary": "Merged T013 into the run.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:32",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779998620000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "Good error handling. One name could be clearer, noted for later.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:31",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779998296000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "Started on T013.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:30",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779998284000,
+          "by": "Runova",
+          "kind": "Merge",
+          "summary": "Merged T012 into the run.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:29",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779998260000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "The new test fails without the fix, and the code is easy to follow.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:28",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779998188000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "The tests of T013 pass.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:27",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779998140000,
+          "by": "Sonnet 1",
+          "kind": "Work",
+          "summary": "Card payments work, and can be tried again.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:26",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779998080000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "Started on T012.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:25",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779998062000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "The tests of T012 pass.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:24",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779998020000,
+          "by": "Sonnet 2",
+          "kind": "Work",
+          "summary": "The merge now happens once.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:23",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997690000,
+          "by": "Sonnet 2",
+          "kind": "Work",
+          "summary": "Started on T012.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:22",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997660000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:21",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997420000,
+          "by": "Reviewer",
+          "kind": "Review",
+          "summary": "Started on T012.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:20",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997402000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "The tests of T012 pass.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:19",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997366000,
+          "by": "Sonnet 2",
+          "kind": "Decision",
+          "summary": "Keep the higher count of each product",
+          "detail": "A customer who added something twice would rather see it twice than not at all."
+        },
+        {
+          "id": "pay-by-card:18",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779997360000,
+          "by": "Sonnet 2",
+          "kind": "Work",
+          "summary": "The cart moves to the account on sign-in.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:17",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779997252000,
+          "by": "Sonnet 1",
+          "kind": "Work",
+          "summary": "Went on with T013.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:16",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779997240000,
+          "by": "Opus",
+          "kind": "Answer",
+          "summary": "Keep it as unpaid for a day, so the customer can try another card.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:15",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779997180000,
+          "by": "Sonnet 1",
+          "kind": "Question",
+          "summary": "Should a declined card keep the order or drop it?",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:14",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779996940000,
+          "by": "Sonnet 1",
+          "kind": "Work",
+          "summary": "Started on T013.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:13",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779996922000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "Saw the new tests of T013 fail, as they should.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:12",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779996880000,
+          "by": "Tester 1",
+          "kind": "Work",
+          "summary": "Wrote 9 tests for card payments.",
+          "detail": "They cover a good card, a declined card, and a payment sent twice."
+        },
+        {
+          "id": "pay-by-card:11",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779996808000,
+          "by": "Sonnet 2",
+          "kind": "Work",
+          "summary": "Started on T012.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:10",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779996796000,
+          "by": "Runova",
+          "kind": "Tests",
+          "summary": "Saw the new tests of T012 fail, as they should.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:9",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779996760000,
+          "by": "Tester 2",
+          "kind": "Work",
+          "summary": "Wrote 4 tests for the cart.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:8",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779996484000,
+          "by": "Tester 2",
+          "kind": "Work",
+          "summary": "Started on T012.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:7",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779996472000,
+          "by": "Tester 1",
+          "kind": "Work",
+          "summary": "Started on T013.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:6",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": null,
+          "at": 1779996460000,
+          "by": "You",
+          "kind": "Plan",
+          "summary": "Approved the plan.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:5",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T013",
+          "at": 1779996298000,
+          "by": "Opus",
+          "kind": "Assignment",
+          "summary": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:4",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": "T012",
+          "at": 1779996292000,
+          "by": "Opus",
+          "kind": "Assignment",
+          "summary": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:3",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": null,
+          "at": 1779996286000,
+          "by": "Opus",
+          "kind": "Parallel work",
+          "summary": "Up to 3 tasks may run at once.",
+          "detail": "T012, T013 and T016 share no files. The receipt and the order page wait for payments."
+        },
+        {
+          "id": "pay-by-card:2",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": null,
+          "at": 1779996280000,
+          "by": "Opus",
+          "kind": "Plan",
+          "summary": "Split the goal into five tasks.",
+          "detail": null
+        },
+        {
+          "id": "pay-by-card:1",
+          "runId": "pay-by-card",
+          "projectName": "northwind-shop",
+          "taskId": null,
+          "at": 1779996160000,
+          "by": "You",
+          "kind": "Run",
+          "summary": "Started the team on a goal.",
+          "detail": "Let customers pay by card, keep their cart when they sign in, and send them a receipt."
+        }
       ],
-      "marks": [
-       {
-        "at": 3906,
-        "kind": "setback",
-        "taskId": "T012",
-        "time": 1779997660000,
-        "label": "Signing in on two tabs at once merges the cart twice. Add a test for it."
-       }
-      ]
-     }
+      "next": null
+    },
+    "by": "filter",
+    "cases": {
+      "decisions": {
+        "entries": [
+          {
+            "id": "pay-by-card:36",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T016",
+            "at": 1779998686000,
+            "by": "Opus",
+            "kind": "Decision",
+            "summary": "T016 has nothing to test, so it goes straight to writing.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:35",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T015",
+            "at": 1779998680000,
+            "by": "Opus",
+            "kind": "Assignment",
+            "summary": "T015: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:34",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779998680000,
+            "by": "Opus",
+            "kind": "Assignment",
+            "summary": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:19",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997366000,
+            "by": "Sonnet 2",
+            "kind": "Decision",
+            "summary": "Keep the higher count of each product",
+            "detail": "A customer who added something twice would rather see it twice than not at all."
+          },
+          {
+            "id": "pay-by-card:6",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": null,
+            "at": 1779996460000,
+            "by": "You",
+            "kind": "Plan",
+            "summary": "Approved the plan.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:5",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779996298000,
+            "by": "Opus",
+            "kind": "Assignment",
+            "summary": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:4",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779996292000,
+            "by": "Opus",
+            "kind": "Assignment",
+            "summary": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:3",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": null,
+            "at": 1779996286000,
+            "by": "Opus",
+            "kind": "Parallel work",
+            "summary": "Up to 3 tasks may run at once.",
+            "detail": "T012, T013 and T016 share no files. The receipt and the order page wait for payments."
+          },
+          {
+            "id": "pay-by-card:2",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": null,
+            "at": 1779996280000,
+            "by": "Opus",
+            "kind": "Plan",
+            "summary": "Split the goal into five tasks.",
+            "detail": null
+          }
+        ],
+        "next": null
+      },
+      "questions": {
+        "entries": [
+          {
+            "id": "pay-by-card:46",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779999700000,
+            "by": "Sonnet 1",
+            "kind": "Question",
+            "summary": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:45",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": null,
+            "at": 1779999460000,
+            "by": "You",
+            "kind": "Message",
+            "summary": "Keep the receipt plain, no pictures.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:16",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779997240000,
+            "by": "Opus",
+            "kind": "Answer",
+            "summary": "Keep it as unpaid for a day, so the customer can try another card.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:15",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779997180000,
+            "by": "Sonnet 1",
+            "kind": "Question",
+            "summary": "Should a declined card keep the order or drop it?",
+            "detail": null
+          }
+        ],
+        "next": null
+      },
+      "work": {
+        "entries": [
+          {
+            "id": "pay-by-card:44",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T015",
+            "at": 1779999148000,
+            "by": "Sonnet 2",
+            "kind": "Work",
+            "summary": "Started on T015.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:42",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T015",
+            "at": 1779999100000,
+            "by": "Tester 2",
+            "kind": "Work",
+            "summary": "Wrote 6 tests for the order page.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:41",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779999100000,
+            "by": "Sonnet 1",
+            "kind": "Work",
+            "summary": "Started on T014.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:39",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779999040000,
+            "by": "Tester 1",
+            "kind": "Work",
+            "summary": "Wrote 5 tests for the receipt.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:38",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T015",
+            "at": 1779998704000,
+            "by": "Tester 2",
+            "kind": "Work",
+            "summary": "Started on T015.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:37",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779998692000,
+            "by": "Tester 1",
+            "kind": "Work",
+            "summary": "Started on T014.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:33",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779998650000,
+            "by": "Runova",
+            "kind": "Merge",
+            "summary": "Merged T013 into the run.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:30",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779998284000,
+            "by": "Runova",
+            "kind": "Merge",
+            "summary": "Merged T012 into the run.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:27",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779998140000,
+            "by": "Sonnet 1",
+            "kind": "Work",
+            "summary": "Card payments work, and can be tried again.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:24",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779998020000,
+            "by": "Sonnet 2",
+            "kind": "Work",
+            "summary": "The merge now happens once.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:23",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997690000,
+            "by": "Sonnet 2",
+            "kind": "Work",
+            "summary": "Started on T012.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:18",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997360000,
+            "by": "Sonnet 2",
+            "kind": "Work",
+            "summary": "The cart moves to the account on sign-in.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:17",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779997252000,
+            "by": "Sonnet 1",
+            "kind": "Work",
+            "summary": "Went on with T013.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:14",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779996940000,
+            "by": "Sonnet 1",
+            "kind": "Work",
+            "summary": "Started on T013.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:12",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779996880000,
+            "by": "Tester 1",
+            "kind": "Work",
+            "summary": "Wrote 9 tests for card payments.",
+            "detail": "They cover a good card, a declined card, and a payment sent twice."
+          },
+          {
+            "id": "pay-by-card:11",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779996808000,
+            "by": "Sonnet 2",
+            "kind": "Work",
+            "summary": "Started on T012.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:9",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779996760000,
+            "by": "Tester 2",
+            "kind": "Work",
+            "summary": "Wrote 4 tests for the cart.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:8",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779996484000,
+            "by": "Tester 2",
+            "kind": "Work",
+            "summary": "Started on T012.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:7",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779996472000,
+            "by": "Tester 1",
+            "kind": "Work",
+            "summary": "Started on T013.",
+            "detail": null
+          }
+        ],
+        "next": null
+      },
+      "tests": {
+        "entries": [
+          {
+            "id": "pay-by-card:43",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T015",
+            "at": 1779999130000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "Saw the new tests of T015 fail, as they should.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:40",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T014",
+            "at": 1779999076000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "Saw the new tests of T014 fail, as they should.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:28",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779998188000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "The tests of T013 pass.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:25",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779998062000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "The tests of T012 pass.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:20",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997402000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "The tests of T012 pass.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:13",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779996922000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "Saw the new tests of T013 fail, as they should.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:10",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779996796000,
+            "by": "Runova",
+            "kind": "Tests",
+            "summary": "Saw the new tests of T012 fail, as they should.",
+            "detail": null
+          }
+        ],
+        "next": null
+      },
+      "reviews": {
+        "entries": [
+          {
+            "id": "pay-by-card:32",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779998620000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "Good error handling. One name could be clearer, noted for later.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:31",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T013",
+            "at": 1779998296000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "Started on T013.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:29",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779998260000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "The new test fails without the fix, and the code is easy to follow.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:26",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779998080000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "Started on T012.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:22",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997660000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
+            "detail": null
+          },
+          {
+            "id": "pay-by-card:21",
+            "runId": "pay-by-card",
+            "projectName": "northwind-shop",
+            "taskId": "T012",
+            "at": 1779997420000,
+            "by": "Reviewer",
+            "kind": "Review",
+            "summary": "Started on T012.",
+            "detail": null
+          }
+        ],
+        "next": null
+      },
+      "problems": {
+        "entries": [],
+        "next": null
+      }
+    }
+  },
+  "teams.people": {
+    "result": [
+      {
+        "name": "Opus",
+        "kind": "head"
+      },
+      {
+        "name": "Sonnet 1",
+        "kind": "agent"
+      },
+      {
+        "name": "Sonnet 2",
+        "kind": "agent"
+      },
+      {
+        "name": "Tester 1",
+        "kind": "agent"
+      },
+      {
+        "name": "Tester 2",
+        "kind": "agent"
+      },
+      {
+        "name": "Reviewer",
+        "kind": "agent"
+      }
     ]
-   },
-   "head": {
-    "name": "Opus",
-    "status": "Listening",
-    "live": false,
-    "summary": "Payments and the cart are in. The receipt waits for the address you want to send it from, and the order page is being built.",
-    "talk": [
-     {
-      "id": "Q1",
-      "at": 1779997240000,
-      "mine": false,
-      "by": "Opus",
-      "text": "Sonnet 1 asked: Should a declined card keep the order or drop it?\n\nKeep it as unpaid for a day, so the customer can try another card.",
-      "waiting": false
-     },
-     {
-      "id": "M1",
-      "at": 1779999460000,
-      "mine": true,
-      "by": "You",
-      "text": "Keep the receipt plain, no pictures.",
-      "waiting": false
-     },
-     {
-      "id": "M1-reply",
-      "at": 1779999460000,
-      "mine": false,
-      "by": "Opus",
-      "text": "Noted. I told Sonnet 1, and the tests check for plain text only.",
-      "waiting": false
-     }
-    ]
-   },
-   "feed": [
-    {
-     "source": "Opus",
-     "line": "Reading docs/tasks/T014.md"
-    },
-    {
-     "source": "T015",
-     "line": "Edit src/account/OrderPage.tsx"
-    },
-    {
-     "source": "T015",
-     "line": "$ pnpm vitest run src/account"
-    }
-   ],
-   "can": {
-    "pause": true,
-    "resume": false,
-    "stop": true,
-    "write": true
-   }
   },
-  "by": "runId",
-  "cases": {
-   "search-filters": {
-    "run": {
-     "id": "search-filters",
-     "projectId": "northwind-shop",
-     "projectName": "northwind-shop",
-     "title": "Search products by colour and size",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Finished",
-      "tone": "success",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 3,
-     "total": 3,
-     "tokens": "1.8M tokens",
-     "createdAt": 1779910000000,
-     "endedAt": 1779914440000
-    },
-    "goal": null,
-    "key": null,
-    "cards": [],
-    "tasks": [
-     {
-      "id": "T001",
-      "title": "Store colours and sizes",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     },
-     {
-      "id": "T002",
-      "title": "Filter the search",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     },
-     {
-      "id": "T003",
-      "title": "Show the filters",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     }
-    ],
-    "timeline": {
-     "live": false,
-     "rests": [
-      {
-       "from": 0,
-       "to": 400
+  "teams.setup": {
+    "result": {
+      "teamId": "shop-crew",
+      "teams": [
+        {
+          "id": "shop-crew",
+          "name": "Shop crew",
+          "description": "Two agents write the tests, two others build, and one reviews.",
+          "members": "Opus leads Tester ×2, Sonnet ×2, Reviewer",
+          "notes": []
+        },
+        {
+          "id": "preset-lead-and-builders",
+          "name": "Opus leads, Sonnet builds",
+          "description": "Opus plans, answers questions and reviews. Two Sonnets write tests and code.",
+          "members": "Opus leads Sonnet ×2",
+          "notes": []
+        },
+        {
+          "id": "preset-builder-and-reviewer",
+          "name": "One builder, one reviewer",
+          "description": "A small team for one task at a time, with a second pair of eyes on each.",
+          "members": "Head leads Builder, Reviewer",
+          "notes": []
+        },
+        {
+          "id": "preset-full-team",
+          "name": "Full team",
+          "description": "Two agents write the tests, two others build, and one reviews.",
+          "members": "Head leads Tester ×2, Builder ×2, Reviewer",
+          "notes": []
+        }
+      ],
+      "tasks": [
+        {
+          "id": "T014",
+          "title": "Send a receipt by email",
+          "depends": ["T013"]
+        },
+        {
+          "id": "T015",
+          "title": "Show the order on the account page",
+          "depends": ["T013"]
+        },
+        {
+          "id": "T016",
+          "title": "Write the help page about payments",
+          "depends": []
+        }
+      ],
+      "testCommand": "pnpm test",
+      "parallelBlocker": null,
+      "options": {
+        "headDecidesParallel": true,
+        "maxParallel": 3,
+        "approvePlan": true,
+        "testFirst": true,
+        "autoLand": false
       }
-     ],
-     "times": [
-      {
-       "at": 0,
-       "time": 1779910000000
-      }
-     ],
-     "rows": [
-      {
-       "id": "head",
-       "name": "Opus",
-       "pick": "Claude Code, Opus 5.5, High",
-       "status": {
-        "label": "Head",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#1",
-       "name": "Tester 1",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#2",
-       "name": "Tester 2",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#1",
-       "name": "Sonnet 1",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#2",
-       "name": "Sonnet 2",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "reviewer#1",
-       "name": "Reviewer",
-       "pick": "Claude Code, Opus 5.5, Medium",
-       "status": {
-        "label": "Code reviewer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      }
-     ]
-    },
-    "head": {
-     "name": "Opus",
-     "status": "The run is over",
-     "live": false,
-     "summary": null,
-     "talk": []
-    },
-    "feed": [],
-    "can": {
-     "pause": false,
-     "resume": false,
-     "stop": false,
-     "write": false
     }
-   },
-   "image-service": {
-    "run": {
-     "id": "image-service",
-     "projectId": "northwind-shop",
-     "projectName": "northwind-shop",
-     "title": "Move to the new image service",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Stopped",
-      "tone": "neutral",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 1,
-     "total": 2,
-     "tokens": "410K tokens",
-     "createdAt": 1779742000000,
-     "endedAt": 1779743320000
-    },
-    "goal": null,
-    "key": null,
-    "cards": [],
-    "tasks": [
-     {
-      "id": "T004",
-      "title": "Upload to the new service",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     },
-     {
-      "id": "T005",
-      "title": "Move the old pictures",
-      "who": "",
-      "status": {
-       "label": "Not finished",
-       "tone": "neutral",
-       "live": false
-      },
-      "steps": []
-     }
-    ],
-    "timeline": {
-     "live": false,
-     "rests": [
-      {
-       "from": 0,
-       "to": 400
-      }
-     ],
-     "times": [
-      {
-       "at": 0,
-       "time": 1779742000000
-      }
-     ],
-     "rows": [
-      {
-       "id": "head",
-       "name": "Opus",
-       "pick": "Claude Code, Opus 5.5, High",
-       "status": {
-        "label": "Head",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#1",
-       "name": "Tester 1",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#2",
-       "name": "Tester 2",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#1",
-       "name": "Sonnet 1",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#2",
-       "name": "Sonnet 2",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "reviewer#1",
-       "name": "Reviewer",
-       "pick": "Claude Code, Opus 5.5, Medium",
-       "status": {
-        "label": "Code reviewer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      }
-     ]
-    },
-    "head": {
-     "name": "Opus",
-     "status": "The run is over",
-     "live": false,
-     "summary": null,
-     "talk": []
-    },
-    "feed": [],
-    "can": {
-     "pause": false,
-     "resume": false,
-     "stop": false,
-     "write": false
-    }
-   },
-   "faster-api": {
-    "run": {
-     "id": "faster-api",
-     "projectId": "northwind-api",
-     "projectName": "northwind-api",
-     "title": "Faster product pages",
-     "team": "Opus and 5 agents",
-     "status": {
-      "label": "Finished",
-      "tone": "success",
-      "live": false
-     },
-     "over": true,
-     "waiting": 0,
-     "done": 3,
-     "total": 3,
-     "tokens": "3.2M tokens",
-     "createdAt": 1779460000000,
-     "endedAt": 1779467680000
-    },
-    "goal": null,
-    "key": null,
-    "cards": [],
-    "tasks": [
-     {
-      "id": "T006",
-      "title": "Find the slow queries",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     },
-     {
-      "id": "T007",
-      "title": "Add the indexes",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     },
-     {
-      "id": "T008",
-      "title": "Cache the prices",
-      "who": "",
-      "status": {
-       "label": "Done",
-       "tone": "success",
-       "live": false
-      },
-      "steps": []
-     }
-    ],
-    "timeline": {
-     "live": false,
-     "rests": [
-      {
-       "from": 0,
-       "to": 400
-      }
-     ],
-     "times": [
-      {
-       "at": 0,
-       "time": 1779460000000
-      }
-     ],
-     "rows": [
-      {
-       "id": "head",
-       "name": "Opus",
-       "pick": "Claude Code, Opus 5.5, High",
-       "status": {
-        "label": "Head",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#1",
-       "name": "Tester 1",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "tester#2",
-       "name": "Tester 2",
-       "pick": "Claude Code, Sonnet 5.5, High",
-       "status": {
-        "label": "Test engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#1",
-       "name": "Sonnet 1",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "builder#2",
-       "name": "Sonnet 2",
-       "pick": "Claude Code, Sonnet 5.5, Medium",
-       "status": {
-        "label": "Software engineer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      },
-      {
-       "id": "reviewer#1",
-       "name": "Reviewer",
-       "pick": "Claude Code, Opus 5.5, Medium",
-       "status": {
-        "label": "Code reviewer",
-        "tone": "neutral",
-        "live": false
-       },
-       "tabId": null,
-       "bars": [],
-       "marks": []
-      }
-     ]
-    },
-    "head": {
-     "name": "Opus",
-     "status": "The run is over",
-     "live": false,
-     "summary": null,
-     "talk": []
-    },
-    "feed": [],
-    "can": {
-     "pause": false,
-     "resume": false,
-     "stop": false,
-     "write": false
-    }
-   }
-  }
- },
- "teams.task": {
-  "result": {
-   "id": "T012",
-   "title": "Keep the cart when a customer signs in",
-   "status": {
-    "label": "Done",
-    "tone": "success",
-    "live": false
-   },
-   "why": "It stays inside src/cart.",
-   "stuck": null,
-   "noTests": false,
-   "plannedBy": {
-    "name": "Opus",
-    "pick": "Claude Code, Opus 5.5, High"
-   },
-   "testsBy": [
-    {
-     "name": "Tester 2",
-     "pick": "Claude Code, Sonnet 5.5, High"
-    }
-   ],
-   "builtBy": [
-    {
-     "name": "Sonnet 2",
-     "pick": "Claude Code, Sonnet 5.5, Medium"
-    }
-   ],
-   "reviews": [
-    {
-     "by": "Reviewer",
-     "pick": "Claude Code, Opus 5.5, Medium",
-     "accepted": false,
-     "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
-     "at": 1779997660000
-    },
-    {
-     "by": "Reviewer",
-     "pick": "Claude Code, Opus 5.5, Medium",
-     "accepted": true,
-     "summary": "The new test fails without the fix, and the code is easy to follow.",
-     "at": 1779998260000
-    }
-   ],
-   "mergedAt": 1779998284000,
-   "questions": [],
-   "decisions": [
-    {
-     "by": "Sonnet 2",
-     "text": "Keep the higher count of each product",
-     "why": "A customer who added something twice would rather see it twice than not at all."
-    }
-   ],
-   "tabId": null,
-   "can": {
-    "retry": false,
-    "reopen": true,
-    "skip": false,
-    "correct": true
-   }
   },
-  "by": "taskId",
-  "cases": {
-   "T012": {
-    "id": "T012",
-    "title": "Keep the cart when a customer signs in",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": "It stays inside src/cart.",
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": {
-     "name": "Opus",
-     "pick": "Claude Code, Opus 5.5, High"
-    },
-    "testsBy": [
-     {
-      "name": "Tester 2",
-      "pick": "Claude Code, Sonnet 5.5, High"
-     }
-    ],
-    "builtBy": [
-     {
-      "name": "Sonnet 2",
-      "pick": "Claude Code, Sonnet 5.5, Medium"
-     }
-    ],
-    "reviews": [
-     {
-      "by": "Reviewer",
-      "pick": "Claude Code, Opus 5.5, Medium",
-      "accepted": false,
-      "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
-      "at": 1779997660000
-     },
-     {
-      "by": "Reviewer",
-      "pick": "Claude Code, Opus 5.5, Medium",
-      "accepted": true,
-      "summary": "The new test fails without the fix, and the code is easy to follow.",
-      "at": 1779998260000
-     }
-    ],
-    "mergedAt": 1779998284000,
-    "questions": [],
-    "decisions": [
-     {
-      "by": "Sonnet 2",
-      "text": "Keep the higher count of each product",
-      "why": "A customer who added something twice would rather see it twice than not at all."
-     }
-    ],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": true,
-     "skip": false,
-     "correct": true
+  "teams.answer": {
+    "result": {
+      "ok": true,
+      "message": "Your answer is on its way."
     }
-   },
-   "T013": {
-    "id": "T013",
-    "title": "Take card payments",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": "The largest one, so it starts first.",
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": {
-     "name": "Opus",
-     "pick": "Claude Code, Opus 5.5, High"
-    },
-    "testsBy": [
-     {
-      "name": "Tester 1",
-      "pick": "Claude Code, Sonnet 5.5, High"
-     }
-    ],
-    "builtBy": [
-     {
-      "name": "Sonnet 1",
-      "pick": "Claude Code, Sonnet 5.5, Medium"
-     }
-    ],
-    "reviews": [
-     {
-      "by": "Reviewer",
-      "pick": "Claude Code, Opus 5.5, Medium",
-      "accepted": true,
-      "summary": "Good error handling. One name could be clearer, noted for later.",
-      "at": 1779998620000
-     }
-    ],
-    "mergedAt": 1779998650000,
-    "questions": [
-     {
-      "id": "Q1",
-      "by": "Sonnet 1",
-      "text": "Should a declined card keep the order or drop it?",
-      "answers": [
-       {
-        "by": "Opus",
-        "text": "Keep it as unpaid for a day, so the customer can try another card.",
-        "correction": false
-       }
-      ]
-     }
-    ],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": true,
-     "skip": false,
-     "correct": true
-    }
-   },
-   "T014": {
-    "id": "T014",
-    "title": "Send a receipt by email",
-    "status": {
-     "label": "Asks you",
-     "tone": "warning",
-     "live": false
-    },
-    "why": "Reads the payment, so it waits for T013.",
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": {
-     "name": "Opus",
-     "pick": "Claude Code, Opus 5.5, High"
-    },
-    "testsBy": [
-     {
-      "name": "Tester 1",
-      "pick": "Claude Code, Sonnet 5.5, High"
-     }
-    ],
-    "builtBy": [
-     {
-      "name": "Sonnet 1",
-      "pick": "Claude Code, Sonnet 5.5, Medium"
-     }
-    ],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [
-     {
-      "id": "Q2",
-      "by": "Sonnet 1",
-      "text": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
-      "answers": []
-     }
-    ],
-    "decisions": [],
-    "tabId": "term-shop-claude",
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": true,
-     "correct": true
-    }
-   },
-   "T015": {
-    "id": "T015",
-    "title": "Show the order on the account page",
-    "status": {
-     "label": "Building",
-     "tone": "primary",
-     "live": true
-    },
-    "why": "Reads the payment, so it waits for T013.",
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": {
-     "name": "Opus",
-     "pick": "Claude Code, Opus 5.5, High"
-    },
-    "testsBy": [
-     {
-      "name": "Tester 2",
-      "pick": "Claude Code, Sonnet 5.5, High"
-     }
-    ],
-    "builtBy": [
-     {
-      "name": "Sonnet 2",
-      "pick": "Claude Code, Sonnet 5.5, Medium"
-     }
-    ],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": "term-shop-claude",
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": true,
-     "correct": true
-    }
-   },
-   "T016": {
-    "id": "T016",
-    "title": "Write the help page about payments",
-    "status": {
-     "label": "Waiting",
-     "tone": "neutral",
-     "live": false
-    },
-    "why": "Only words, nothing to test.",
-    "stuck": null,
-    "noTests": true,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [
-     {
-      "by": "Opus",
-      "text": "T016 has nothing to test, so it goes straight to writing.",
-      "why": ""
-     }
-    ],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": true,
-     "correct": true
-    }
-   },
-   "T001": {
-    "id": "T001",
-    "title": "Store colours and sizes",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T002": {
-    "id": "T002",
-    "title": "Filter the search",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T003": {
-    "id": "T003",
-    "title": "Show the filters",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T004": {
-    "id": "T004",
-    "title": "Upload to the new service",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T005": {
-    "id": "T005",
-    "title": "Move the old pictures",
-    "status": {
-     "label": "Not finished",
-     "tone": "neutral",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T006": {
-    "id": "T006",
-    "title": "Find the slow queries",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T007": {
-    "id": "T007",
-    "title": "Add the indexes",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   },
-   "T008": {
-    "id": "T008",
-    "title": "Cache the prices",
-    "status": {
-     "label": "Done",
-     "tone": "success",
-     "live": false
-    },
-    "why": null,
-    "stuck": null,
-    "noTests": false,
-    "plannedBy": null,
-    "testsBy": [],
-    "builtBy": [],
-    "reviews": [],
-    "mergedAt": null,
-    "questions": [],
-    "decisions": [],
-    "tabId": null,
-    "can": {
-     "retry": false,
-     "reopen": false,
-     "skip": false,
-     "correct": false
-    }
-   }
-  }
- },
- "teams.log": {
-  "result": {
-   "entries": [
-    {
-     "id": "pay-by-card:46",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779999700000,
-     "by": "Sonnet 1",
-     "kind": "Question",
-     "summary": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:45",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": null,
-     "at": 1779999460000,
-     "by": "You",
-     "kind": "Message",
-     "summary": "Keep the receipt plain, no pictures.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:44",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T015",
-     "at": 1779999148000,
-     "by": "Sonnet 2",
-     "kind": "Work",
-     "summary": "Started on T015.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:43",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T015",
-     "at": 1779999130000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "Saw the new tests of T015 fail, as they should.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:42",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T015",
-     "at": 1779999100000,
-     "by": "Tester 2",
-     "kind": "Work",
-     "summary": "Wrote 6 tests for the order page.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:41",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779999100000,
-     "by": "Sonnet 1",
-     "kind": "Work",
-     "summary": "Started on T014.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:40",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779999076000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "Saw the new tests of T014 fail, as they should.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:39",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779999040000,
-     "by": "Tester 1",
-     "kind": "Work",
-     "summary": "Wrote 5 tests for the receipt.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:38",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T015",
-     "at": 1779998704000,
-     "by": "Tester 2",
-     "kind": "Work",
-     "summary": "Started on T015.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:37",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779998692000,
-     "by": "Tester 1",
-     "kind": "Work",
-     "summary": "Started on T014.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:36",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T016",
-     "at": 1779998686000,
-     "by": "Opus",
-     "kind": "Decision",
-     "summary": "T016 has nothing to test, so it goes straight to writing.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:35",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T015",
-     "at": 1779998680000,
-     "by": "Opus",
-     "kind": "Assignment",
-     "summary": "T015: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:34",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T014",
-     "at": 1779998680000,
-     "by": "Opus",
-     "kind": "Assignment",
-     "summary": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:33",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779998650000,
-     "by": "Runova",
-     "kind": "Merge",
-     "summary": "Merged T013 into the run.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:32",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779998620000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "Good error handling. One name could be clearer, noted for later.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:31",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779998296000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "Started on T013.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:30",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779998284000,
-     "by": "Runova",
-     "kind": "Merge",
-     "summary": "Merged T012 into the run.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:29",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779998260000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "The new test fails without the fix, and the code is easy to follow.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:28",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779998188000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "The tests of T013 pass.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:27",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779998140000,
-     "by": "Sonnet 1",
-     "kind": "Work",
-     "summary": "Card payments work, and can be tried again.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:26",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779998080000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "Started on T012.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:25",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779998062000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "The tests of T012 pass.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:24",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779998020000,
-     "by": "Sonnet 2",
-     "kind": "Work",
-     "summary": "The merge now happens once.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:23",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997690000,
-     "by": "Sonnet 2",
-     "kind": "Work",
-     "summary": "Started on T012.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:22",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997660000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:21",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997420000,
-     "by": "Reviewer",
-     "kind": "Review",
-     "summary": "Started on T012.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:20",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997402000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "The tests of T012 pass.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:19",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997366000,
-     "by": "Sonnet 2",
-     "kind": "Decision",
-     "summary": "Keep the higher count of each product",
-     "detail": "A customer who added something twice would rather see it twice than not at all."
-    },
-    {
-     "id": "pay-by-card:18",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779997360000,
-     "by": "Sonnet 2",
-     "kind": "Work",
-     "summary": "The cart moves to the account on sign-in.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:17",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779997252000,
-     "by": "Sonnet 1",
-     "kind": "Work",
-     "summary": "Went on with T013.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:16",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779997240000,
-     "by": "Opus",
-     "kind": "Answer",
-     "summary": "Keep it as unpaid for a day, so the customer can try another card.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:15",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779997180000,
-     "by": "Sonnet 1",
-     "kind": "Question",
-     "summary": "Should a declined card keep the order or drop it?",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:14",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779996940000,
-     "by": "Sonnet 1",
-     "kind": "Work",
-     "summary": "Started on T013.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:13",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779996922000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "Saw the new tests of T013 fail, as they should.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:12",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779996880000,
-     "by": "Tester 1",
-     "kind": "Work",
-     "summary": "Wrote 9 tests for card payments.",
-     "detail": "They cover a good card, a declined card, and a payment sent twice."
-    },
-    {
-     "id": "pay-by-card:11",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779996808000,
-     "by": "Sonnet 2",
-     "kind": "Work",
-     "summary": "Started on T012.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:10",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779996796000,
-     "by": "Runova",
-     "kind": "Tests",
-     "summary": "Saw the new tests of T012 fail, as they should.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:9",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779996760000,
-     "by": "Tester 2",
-     "kind": "Work",
-     "summary": "Wrote 4 tests for the cart.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:8",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779996484000,
-     "by": "Tester 2",
-     "kind": "Work",
-     "summary": "Started on T012.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:7",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779996472000,
-     "by": "Tester 1",
-     "kind": "Work",
-     "summary": "Started on T013.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:6",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": null,
-     "at": 1779996460000,
-     "by": "You",
-     "kind": "Plan",
-     "summary": "Approved the plan.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:5",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T013",
-     "at": 1779996298000,
-     "by": "Opus",
-     "kind": "Assignment",
-     "summary": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:4",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": "T012",
-     "at": 1779996292000,
-     "by": "Opus",
-     "kind": "Assignment",
-     "summary": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:3",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": null,
-     "at": 1779996286000,
-     "by": "Opus",
-     "kind": "Parallel work",
-     "summary": "Up to 3 tasks may run at once.",
-     "detail": "T012, T013 and T016 share no files. The receipt and the order page wait for payments."
-    },
-    {
-     "id": "pay-by-card:2",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": null,
-     "at": 1779996280000,
-     "by": "Opus",
-     "kind": "Plan",
-     "summary": "Split the goal into five tasks.",
-     "detail": null
-    },
-    {
-     "id": "pay-by-card:1",
-     "runId": "pay-by-card",
-     "projectName": "northwind-shop",
-     "taskId": null,
-     "at": 1779996160000,
-     "by": "You",
-     "kind": "Run",
-     "summary": "Started the team on a goal.",
-     "detail": "Let customers pay by card, keep their cart when they sign in, and send them a receipt."
-    }
-   ],
-   "next": null
   },
-  "by": "filter",
-  "cases": {
-   "decisions": {
-    "entries": [
-     {
-      "id": "pay-by-card:36",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T016",
-      "at": 1779998686000,
-      "by": "Opus",
-      "kind": "Decision",
-      "summary": "T016 has nothing to test, so it goes straight to writing.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:35",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T015",
-      "at": 1779998680000,
-      "by": "Opus",
-      "kind": "Assignment",
-      "summary": "T015: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:34",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779998680000,
-      "by": "Opus",
-      "kind": "Assignment",
-      "summary": "T014: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:19",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997366000,
-      "by": "Sonnet 2",
-      "kind": "Decision",
-      "summary": "Keep the higher count of each product",
-      "detail": "A customer who added something twice would rather see it twice than not at all."
-     },
-     {
-      "id": "pay-by-card:6",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": null,
-      "at": 1779996460000,
-      "by": "You",
-      "kind": "Plan",
-      "summary": "Approved the plan.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:5",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779996298000,
-      "by": "Opus",
-      "kind": "Assignment",
-      "summary": "T013: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:4",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779996292000,
-      "by": "Opus",
-      "kind": "Assignment",
-      "summary": "T012: Tester writes the tests, Sonnet builds, Reviewer reviews.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:3",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": null,
-      "at": 1779996286000,
-      "by": "Opus",
-      "kind": "Parallel work",
-      "summary": "Up to 3 tasks may run at once.",
-      "detail": "T012, T013 and T016 share no files. The receipt and the order page wait for payments."
-     },
-     {
-      "id": "pay-by-card:2",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": null,
-      "at": 1779996280000,
-      "by": "Opus",
-      "kind": "Plan",
-      "summary": "Split the goal into five tasks.",
-      "detail": null
-     }
-    ],
-    "next": null
-   },
-   "questions": {
-    "entries": [
-     {
-      "id": "pay-by-card:46",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779999700000,
-      "by": "Sonnet 1",
-      "kind": "Question",
-      "summary": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:45",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": null,
-      "at": 1779999460000,
-      "by": "You",
-      "kind": "Message",
-      "summary": "Keep the receipt plain, no pictures.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:16",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779997240000,
-      "by": "Opus",
-      "kind": "Answer",
-      "summary": "Keep it as unpaid for a day, so the customer can try another card.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:15",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779997180000,
-      "by": "Sonnet 1",
-      "kind": "Question",
-      "summary": "Should a declined card keep the order or drop it?",
-      "detail": null
-     }
-    ],
-    "next": null
-   },
-   "work": {
-    "entries": [
-     {
-      "id": "pay-by-card:44",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T015",
-      "at": 1779999148000,
-      "by": "Sonnet 2",
-      "kind": "Work",
-      "summary": "Started on T015.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:42",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T015",
-      "at": 1779999100000,
-      "by": "Tester 2",
-      "kind": "Work",
-      "summary": "Wrote 6 tests for the order page.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:41",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779999100000,
-      "by": "Sonnet 1",
-      "kind": "Work",
-      "summary": "Started on T014.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:39",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779999040000,
-      "by": "Tester 1",
-      "kind": "Work",
-      "summary": "Wrote 5 tests for the receipt.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:38",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T015",
-      "at": 1779998704000,
-      "by": "Tester 2",
-      "kind": "Work",
-      "summary": "Started on T015.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:37",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779998692000,
-      "by": "Tester 1",
-      "kind": "Work",
-      "summary": "Started on T014.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:33",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779998650000,
-      "by": "Runova",
-      "kind": "Merge",
-      "summary": "Merged T013 into the run.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:30",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779998284000,
-      "by": "Runova",
-      "kind": "Merge",
-      "summary": "Merged T012 into the run.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:27",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779998140000,
-      "by": "Sonnet 1",
-      "kind": "Work",
-      "summary": "Card payments work, and can be tried again.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:24",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779998020000,
-      "by": "Sonnet 2",
-      "kind": "Work",
-      "summary": "The merge now happens once.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:23",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997690000,
-      "by": "Sonnet 2",
-      "kind": "Work",
-      "summary": "Started on T012.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:18",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997360000,
-      "by": "Sonnet 2",
-      "kind": "Work",
-      "summary": "The cart moves to the account on sign-in.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:17",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779997252000,
-      "by": "Sonnet 1",
-      "kind": "Work",
-      "summary": "Went on with T013.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:14",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779996940000,
-      "by": "Sonnet 1",
-      "kind": "Work",
-      "summary": "Started on T013.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:12",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779996880000,
-      "by": "Tester 1",
-      "kind": "Work",
-      "summary": "Wrote 9 tests for card payments.",
-      "detail": "They cover a good card, a declined card, and a payment sent twice."
-     },
-     {
-      "id": "pay-by-card:11",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779996808000,
-      "by": "Sonnet 2",
-      "kind": "Work",
-      "summary": "Started on T012.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:9",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779996760000,
-      "by": "Tester 2",
-      "kind": "Work",
-      "summary": "Wrote 4 tests for the cart.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:8",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779996484000,
-      "by": "Tester 2",
-      "kind": "Work",
-      "summary": "Started on T012.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:7",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779996472000,
-      "by": "Tester 1",
-      "kind": "Work",
-      "summary": "Started on T013.",
-      "detail": null
-     }
-    ],
-    "next": null
-   },
-   "tests": {
-    "entries": [
-     {
-      "id": "pay-by-card:43",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T015",
-      "at": 1779999130000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "Saw the new tests of T015 fail, as they should.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:40",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T014",
-      "at": 1779999076000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "Saw the new tests of T014 fail, as they should.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:28",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779998188000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "The tests of T013 pass.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:25",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779998062000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "The tests of T012 pass.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:20",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997402000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "The tests of T012 pass.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:13",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779996922000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "Saw the new tests of T013 fail, as they should.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:10",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779996796000,
-      "by": "Runova",
-      "kind": "Tests",
-      "summary": "Saw the new tests of T012 fail, as they should.",
-      "detail": null
-     }
-    ],
-    "next": null
-   },
-   "reviews": {
-    "entries": [
-     {
-      "id": "pay-by-card:32",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779998620000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "Good error handling. One name could be clearer, noted for later.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:31",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T013",
-      "at": 1779998296000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "Started on T013.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:29",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779998260000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "The new test fails without the fix, and the code is easy to follow.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:26",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779998080000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "Started on T012.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:22",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997660000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
-      "detail": null
-     },
-     {
-      "id": "pay-by-card:21",
-      "runId": "pay-by-card",
-      "projectName": "northwind-shop",
-      "taskId": "T012",
-      "at": 1779997420000,
-      "by": "Reviewer",
-      "kind": "Review",
-      "summary": "Started on T012.",
-      "detail": null
-     }
-    ],
-    "next": null
-   },
-   "problems": {
-    "entries": [],
-    "next": null
-   }
-  }
- },
- "teams.people": {
-  "result": [
-   {
-    "name": "Opus",
-    "kind": "head"
-   },
-   {
-    "name": "Sonnet 1",
-    "kind": "agent"
-   },
-   {
-    "name": "Sonnet 2",
-    "kind": "agent"
-   },
-   {
-    "name": "Tester 1",
-    "kind": "agent"
-   },
-   {
-    "name": "Tester 2",
-    "kind": "agent"
-   },
-   {
-    "name": "Reviewer",
-    "kind": "agent"
-   }
-  ]
- },
- "teams.setup": {
-  "result": {
-   "teamId": "shop-crew",
-   "teams": [
-    {
-     "id": "shop-crew",
-     "name": "Shop crew",
-     "description": "Two agents write the tests, two others build, and one reviews.",
-     "members": "Opus leads Tester ×2, Sonnet ×2, Reviewer",
-     "notes": []
-    },
-    {
-     "id": "preset-lead-and-builders",
-     "name": "Opus leads, Sonnet builds",
-     "description": "Opus plans, answers questions and reviews. Two Sonnets write tests and code.",
-     "members": "Opus leads Sonnet ×2",
-     "notes": []
-    },
-    {
-     "id": "preset-builder-and-reviewer",
-     "name": "One builder, one reviewer",
-     "description": "A small team for one task at a time, with a second pair of eyes on each.",
-     "members": "Head leads Builder, Reviewer",
-     "notes": []
-    },
-    {
-     "id": "preset-full-team",
-     "name": "Full team",
-     "description": "Two agents write the tests, two others build, and one reviews.",
-     "members": "Head leads Tester ×2, Builder ×2, Reviewer",
-     "notes": []
+  "teams.message": {
+    "result": {
+      "ok": true,
+      "message": "Sent."
     }
-   ],
-   "tasks": [
-    {
-     "id": "T014",
-     "title": "Send a receipt by email",
-     "depends": [
-      "T013"
-     ]
-    },
-    {
-     "id": "T015",
-     "title": "Show the order on the account page",
-     "depends": [
-      "T013"
-     ]
-    },
-    {
-     "id": "T016",
-     "title": "Write the help page about payments",
-     "depends": []
+  },
+  "teams.rejectPlan": {
+    "result": {
+      "ok": true,
+      "message": "The plan is being changed."
     }
-   ],
-   "testCommand": "pnpm test",
-   "parallelBlocker": null,
-   "options": {
-    "headDecidesParallel": true,
-    "maxParallel": 3,
-    "approvePlan": true,
-    "testFirst": true,
-    "autoLand": false
-   }
+  },
+  "teams.pause": {
+    "result": {
+      "ok": true,
+      "message": "The team starts nothing new until you go on."
+    }
+  },
+  "teams.skip": {
+    "result": {
+      "ok": true,
+      "message": "The task is set aside."
+    }
+  },
+  "teams.start": {
+    "result": {
+      "ok": true,
+      "message": "The team started.",
+      "runId": "pay-by-card"
+    }
+  },
+  "teams.approve": {
+    "result": {
+      "ok": true,
+      "message": "The team starts working."
+    }
+  },
+  "teams.resume": {
+    "result": {
+      "ok": true,
+      "message": "The team goes on."
+    }
+  },
+  "teams.retry": {
+    "result": {
+      "ok": true,
+      "message": "The task is tried again."
+    }
+  },
+  "teams.stop": {
+    "result": {
+      "ok": true,
+      "message": "The run is stopped."
+    }
+  },
+  "teams.land": {
+    "result": {
+      "ok": true,
+      "message": "The work is being landed."
+    }
   }
- },
- "teams.answer": {
-  "result": {
-   "ok": true,
-   "message": "Your answer is on its way."
-  }
- },
- "teams.message": {
-  "result": {
-   "ok": true,
-   "message": "Sent."
-  }
- },
- "teams.rejectPlan": {
-  "result": {
-   "ok": true,
-   "message": "The plan is being changed."
-  }
- },
- "teams.pause": {
-  "result": {
-   "ok": true,
-   "message": "The team starts nothing new until you go on."
-  }
- },
- "teams.skip": {
-  "result": {
-   "ok": true,
-   "message": "The task is set aside."
-  }
- },
- "teams.start": {
-  "result": {
-   "ok": true,
-   "message": "The team started.",
-   "runId": "pay-by-card"
-  }
- },
- "teams.approve": {
-  "result": {
-   "ok": true,
-   "message": "The team starts working."
-  }
- },
- "teams.resume": {
-  "result": {
-   "ok": true,
-   "message": "The team goes on."
-  }
- },
- "teams.retry": {
-  "result": {
-   "ok": true,
-   "message": "The task is tried again."
-  }
- },
- "teams.stop": {
-  "result": {
-   "ok": true,
-   "message": "The run is stopped."
-  }
- },
- "teams.land": {
-  "result": {
-   "ok": true,
-   "message": "The work is being landed."
-  }
- }
 }
