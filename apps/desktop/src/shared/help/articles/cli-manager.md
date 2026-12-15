@@ -21,14 +21,14 @@ Runova knows these 16 CLIs. Each one has a card on the page.
 | --- | --- |
 | Claude Code CLI | Anthropic's agentic coding CLI. |
 | Codex CLI | OpenAI's local coding agent. |
+| Grok CLI | xAI's Grok coding agent. |
 | Gemini CLI | Google's command-line agent. |
 | Cursor CLI | Cursor's agent for the terminal. |
 | GitHub Copilot CLI | GitHub's Copilot agent in the terminal. |
 | OpenCode | Open-source terminal coding agent. |
 | OpenClaude | Open-source agent that runs against any model provider. |
-| Grok CLI | xAI's Grok coding agent. |
-| Qwen CLI | Alibaba's Qwen Code agent. |
 | FreeBuff CLI | Free, ad-supported coding agent. |
+| Qwen CLI | Alibaba's Qwen Code agent. |
 | Aider | AI pair programming in your local git repo. |
 | Goose | Block's on-machine agent. |
 | Cline CLI | Autonomous coding agent from the Cline team. |

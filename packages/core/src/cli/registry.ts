@@ -161,106 +161,6 @@ export const CLI_REGISTRY: CliDefinition[] = [
     supportedOS: ['win32', 'darwin', 'linux'],
   },
   {
-    id: 'gemini-cli',
-    name: 'Gemini CLI',
-    label: 'Gemini',
-    description: "Google's Gemini command-line AI agent.",
-    homepageUrl: 'https://github.com/google-gemini/gemini-cli',
-    executableNames: ['gemini'],
-    detectCommand: { command: 'gemini', args: ['--version'] },
-    versionCommand: { command: 'gemini', args: ['--version'] },
-    // -p takes a value and appends it to the prompt that comes on stdin; a bare -p fails with
-    // "Not enough arguments following: p" before the model sees anything.
-    promptCommand: { command: 'gemini', args: ['-p', 'Answer the prompt above.'] },
-    promptInputMode: 'stdin',
-    promptTrustEnv: { GEMINI_CLI_TRUST_WORKSPACE: 'true' },
-    // auto_edit approves its edit tools only; a headless run denies anything else (a shell
-    // command a repository's text asks for, say) instead of --yolo's approving it.
-    promptWriteArgs: ['--approval-mode', 'auto_edit'],
-    promptImageInput: 'mention',
-    // Headless gemini refuses to read from a folder it doesn't trust, and a per-run temp folder
-    // never is.
-    promptImageEnv: { GEMINI_CLI_TRUST_WORKSPACE: 'true' },
-    promptImageDirFlag: '--include-directories',
-    argsExample: `-m ${CLI_MODEL_EXAMPLES['gemini-cli']}`,
-    // Google publishes no native installer, so npm (Node 20+) it is.
-    installCommand: {
-      win32: 'npm install -g @google/gemini-cli',
-      darwin: 'npm install -g @google/gemini-cli',
-      linux: 'npm install -g @google/gemini-cli',
-    },
-    updateCommand: {
-      win32: 'npm install -g @google/gemini-cli@latest',
-      darwin: 'npm install -g @google/gemini-cli@latest',
-      linux: 'npm install -g @google/gemini-cli@latest',
-    },
-    updateCheck: { type: 'npm', package: '@google/gemini-cli' },
-    supportedOS: ['win32', 'darwin', 'linux'],
-  },
-  {
-    id: 'opencode',
-    name: 'OpenCode',
-    label: 'OpenCode',
-    description: 'Open-source AI coding agent for the terminal.',
-    homepageUrl: 'https://opencode.ai',
-    executableNames: ['opencode'],
-    detectCommand: { command: 'opencode', args: ['--version'] },
-    versionCommand: { command: 'opencode', args: ['--version'] },
-    // `opencode run` reads a piped prompt; stdin avoids Windows cmd.exe's ~8191-char limit.
-    promptCommand: { command: 'opencode', args: ['run'] },
-    promptInputMode: 'stdin',
-    // `--auto` is a `run` flag, so it must follow `run` in argv (see headlessPrompt write-arg order).
-    promptWriteArgs: ['--auto'],
-    argsExample: `--model ${CLI_MODEL_EXAMPLES['opencode']}`,
-    // There is no PowerShell installer (install.ps1 is a 404), so Windows stays on npm.
-    installCommand: {
-      win32: 'npm install -g opencode-ai@latest',
-      darwin: 'curl -fsSL https://opencode.ai/install | bash',
-      linux: 'curl -fsSL https://opencode.ai/install | bash',
-    },
-    // `opencode upgrade` works out on its own whether it came from the script, npm or brew.
-    updateCommand: {
-      win32: 'opencode upgrade',
-      darwin: 'opencode upgrade',
-      linux: 'opencode upgrade',
-    },
-    updateCheck: { type: 'npm', package: 'opencode-ai' },
-    supportedOS: ['win32', 'darwin', 'linux'],
-  },
-  {
-    id: 'openclaude',
-    name: 'OpenClaude',
-    label: 'OpenClaude',
-    description: 'Open-source coding agent CLI that runs against any model provider.',
-    homepageUrl: 'https://openclaude.gitlawb.com',
-    docsUrl: 'https://openclaude.gitlawb.com/docs/cli-reference/',
-    executableNames: ['openclaude'],
-    detectCommand: { command: 'openclaude', args: ['--version'] },
-    versionCommand: { command: 'openclaude', args: ['--version'] },
-    // `-p/--print` is a boolean flag that answers and exits, and it reads a piped prompt,
-    // which keeps diff-heavy prompts off Windows' ~8191-char cmd.exe line.
-    promptCommand: { command: 'openclaude', args: ['-p'] },
-    promptInputMode: 'stdin',
-    promptWriteArgs: ['--permission-mode', 'acceptEdits'],
-    argsExample: `--model ${CLI_MODEL_EXAMPLES['openclaude']}`,
-    // @gitlawb/openclaude is deprecated ("Moved to @twigpine/openclaude"). Node 22+.
-    installCommand: {
-      win32: 'npm install -g @twigpine/openclaude@latest',
-      darwin: 'npm install -g @twigpine/openclaude@latest',
-      linux: 'npm install -g @twigpine/openclaude@latest',
-    },
-    // Both packages own the `openclaude` bin, so the old one has to go first or npm refuses to
-    // link the new one. Uninstalling a package that isn't there is a no-op. `;` rather than `&&`
-    // so the same line runs in Windows PowerShell 5.1.
-    updateCommand: {
-      win32: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
-      darwin: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
-      linux: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
-    },
-    updateCheck: { type: 'npm', package: '@twigpine/openclaude' },
-    supportedOS: ['win32', 'darwin', 'linux'],
-  },
-  {
     id: 'codex-cli',
     name: 'Codex CLI',
     label: 'Codex',
@@ -334,6 +234,43 @@ export const CLI_REGISTRY: CliDefinition[] = [
     supportedOS: ['win32', 'darwin', 'linux'],
   },
   {
+    id: 'gemini-cli',
+    name: 'Gemini CLI',
+    label: 'Gemini',
+    description: "Google's Gemini command-line AI agent.",
+    homepageUrl: 'https://github.com/google-gemini/gemini-cli',
+    executableNames: ['gemini'],
+    detectCommand: { command: 'gemini', args: ['--version'] },
+    versionCommand: { command: 'gemini', args: ['--version'] },
+    // -p takes a value and appends it to the prompt that comes on stdin; a bare -p fails with
+    // "Not enough arguments following: p" before the model sees anything.
+    promptCommand: { command: 'gemini', args: ['-p', 'Answer the prompt above.'] },
+    promptInputMode: 'stdin',
+    promptTrustEnv: { GEMINI_CLI_TRUST_WORKSPACE: 'true' },
+    // auto_edit approves its edit tools only; a headless run denies anything else (a shell
+    // command a repository's text asks for, say) instead of --yolo's approving it.
+    promptWriteArgs: ['--approval-mode', 'auto_edit'],
+    promptImageInput: 'mention',
+    // Headless gemini refuses to read from a folder it doesn't trust, and a per-run temp folder
+    // never is.
+    promptImageEnv: { GEMINI_CLI_TRUST_WORKSPACE: 'true' },
+    promptImageDirFlag: '--include-directories',
+    argsExample: `-m ${CLI_MODEL_EXAMPLES['gemini-cli']}`,
+    // Google publishes no native installer, so npm (Node 20+) it is.
+    installCommand: {
+      win32: 'npm install -g @google/gemini-cli',
+      darwin: 'npm install -g @google/gemini-cli',
+      linux: 'npm install -g @google/gemini-cli',
+    },
+    updateCommand: {
+      win32: 'npm install -g @google/gemini-cli@latest',
+      darwin: 'npm install -g @google/gemini-cli@latest',
+      linux: 'npm install -g @google/gemini-cli@latest',
+    },
+    updateCheck: { type: 'npm', package: '@google/gemini-cli' },
+    supportedOS: ['win32', 'darwin', 'linux'],
+  },
+  {
     id: 'cursor-cli',
     name: 'Cursor CLI',
     label: 'Cursor',
@@ -394,6 +331,69 @@ export const CLI_REGISTRY: CliDefinition[] = [
       linux: 'copilot update',
     },
     updateCheck: { type: 'npm', package: '@github/copilot' },
+    supportedOS: ['win32', 'darwin', 'linux'],
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    label: 'OpenCode',
+    description: 'Open-source AI coding agent for the terminal.',
+    homepageUrl: 'https://opencode.ai',
+    executableNames: ['opencode'],
+    detectCommand: { command: 'opencode', args: ['--version'] },
+    versionCommand: { command: 'opencode', args: ['--version'] },
+    // `opencode run` reads a piped prompt; stdin avoids Windows cmd.exe's ~8191-char limit.
+    promptCommand: { command: 'opencode', args: ['run'] },
+    promptInputMode: 'stdin',
+    // `--auto` is a `run` flag, so it must follow `run` in argv (see headlessPrompt write-arg order).
+    promptWriteArgs: ['--auto'],
+    argsExample: `--model ${CLI_MODEL_EXAMPLES['opencode']}`,
+    // There is no PowerShell installer (install.ps1 is a 404), so Windows stays on npm.
+    installCommand: {
+      win32: 'npm install -g opencode-ai@latest',
+      darwin: 'curl -fsSL https://opencode.ai/install | bash',
+      linux: 'curl -fsSL https://opencode.ai/install | bash',
+    },
+    // `opencode upgrade` works out on its own whether it came from the script, npm or brew.
+    updateCommand: {
+      win32: 'opencode upgrade',
+      darwin: 'opencode upgrade',
+      linux: 'opencode upgrade',
+    },
+    updateCheck: { type: 'npm', package: 'opencode-ai' },
+    supportedOS: ['win32', 'darwin', 'linux'],
+  },
+  {
+    id: 'openclaude',
+    name: 'OpenClaude',
+    label: 'OpenClaude',
+    description: 'Open-source coding agent CLI that runs against any model provider.',
+    homepageUrl: 'https://openclaude.gitlawb.com',
+    docsUrl: 'https://openclaude.gitlawb.com/docs/cli-reference/',
+    executableNames: ['openclaude'],
+    detectCommand: { command: 'openclaude', args: ['--version'] },
+    versionCommand: { command: 'openclaude', args: ['--version'] },
+    // `-p/--print` is a boolean flag that answers and exits, and it reads a piped prompt,
+    // which keeps diff-heavy prompts off Windows' ~8191-char cmd.exe line.
+    promptCommand: { command: 'openclaude', args: ['-p'] },
+    promptInputMode: 'stdin',
+    promptWriteArgs: ['--permission-mode', 'acceptEdits'],
+    argsExample: `--model ${CLI_MODEL_EXAMPLES['openclaude']}`,
+    // @gitlawb/openclaude is deprecated ("Moved to @twigpine/openclaude"). Node 22+.
+    installCommand: {
+      win32: 'npm install -g @twigpine/openclaude@latest',
+      darwin: 'npm install -g @twigpine/openclaude@latest',
+      linux: 'npm install -g @twigpine/openclaude@latest',
+    },
+    // Both packages own the `openclaude` bin, so the old one has to go first or npm refuses to
+    // link the new one. Uninstalling a package that isn't there is a no-op. `;` rather than `&&`
+    // so the same line runs in Windows PowerShell 5.1.
+    updateCommand: {
+      win32: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
+      darwin: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
+      linux: 'npm uninstall -g @gitlawb/openclaude; npm install -g @twigpine/openclaude@latest',
+    },
+    updateCheck: { type: 'npm', package: '@twigpine/openclaude' },
     supportedOS: ['win32', 'darwin', 'linux'],
   },
   {

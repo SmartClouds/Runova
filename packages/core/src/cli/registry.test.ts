@@ -36,6 +36,18 @@ describe('CLI_REGISTRY invariants', () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
+  it('lists the most used CLIs first, in the order every list shows them', () => {
+    expect(CLI_REGISTRY.slice(0, 7).map((cli) => cli.id)).toEqual([
+      'claude-code',
+      'codex-cli',
+      'grok-cli',
+      'gemini-cli',
+      'cursor-cli',
+      'copilot-cli',
+      'opencode',
+    ]);
+  });
+
   it('uses kebab-case ids so they are safe as settings keys and file names', () => {
     for (const cli of CLI_REGISTRY) {
       expect(cli.id, cli.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
