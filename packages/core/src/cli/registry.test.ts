@@ -37,13 +37,14 @@ describe('CLI_REGISTRY invariants', () => {
   });
 
   it('lists the most used CLIs first, in the order every list shows them', () => {
-    expect(CLI_REGISTRY.slice(0, 7).map((cli) => cli.id)).toEqual([
+    expect(CLI_REGISTRY.slice(0, 8).map((cli) => cli.id)).toEqual([
       'claude-code',
       'codex-cli',
       'grok-cli',
       'gemini-cli',
       'cursor-cli',
       'copilot-cli',
+      'muse-code',
       'opencode',
     ]);
   });
