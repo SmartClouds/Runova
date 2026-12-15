@@ -2761,7 +2761,7 @@ export default function SettingsPage(): React.JSX.Element {
                       </Label>
                     </div>
                     <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                      When this is off, click the Recommended run chip in the Build Prompt dialog to
+                      When this is off, click the Model & effort chip in the Build Prompt dialog to
                       size the prompt. The Prompt Builder page always sizes after Generate or
                       Translate.
                     </p>

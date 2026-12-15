@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import type { RunAssessment } from '@runova/core';
-import { recommendationFromAssessment, runProfileForTargetAI } from '@runova/core';
-import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  defaultEffortFor,
+  recommendationFromAssessment,
+  runChoiceArgs,
+  runProfileForTargetAI,
+} from '@runova/core';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePromptJobsStore } from '@/stores/promptJobsStore';
 import {
   renderHookWithProviders,
   renderWithProviders,
@@ -38,7 +44,9 @@ function stateWith(overrides: Partial<RunRecommendationState> = {}): RunRecommen
   return {
     status: 'idle',
     targetAI: TARGET,
+    profile,
     recommendation: null,
+    recommended: null,
     choice: null,
     isCustom: false,
     isStale: false,
@@ -56,7 +64,11 @@ function stateWith(overrides: Partial<RunRecommendationState> = {}): RunRecommen
 }
 
 /** The fields of a state that holds a sizing for the current prompt. */
-const sized = { recommendation, choice: recommendation.recommended };
+const sized = {
+  recommendation,
+  recommended: recommendation.recommended,
+  choice: recommendation.recommended,
+};
 
 describe('shouldSizeOnOpen', () => {
   it.each([
@@ -75,6 +87,11 @@ describe('shouldSizeOnOpen', () => {
       false,
     ],
     ['no prompt to size yet', stateWith({ canAnalyze: false }), false],
+    [
+      'a model the user picked by hand',
+      stateWith({ choice: { model: profile.models[1]!, effort: 'medium' }, isCustom: true }),
+      false,
+    ],
   ])('for %s', (_label, state, expected) => {
     expect(shouldSizeOnOpen(state)).toBe(expected);
   });
@@ -156,7 +173,7 @@ describe('Recommended run chip with the switch on (the default)', () => {
     await user.click(screen.getByRole('button'));
 
     expect(state.analyze).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Size this prompt/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Suggest for this prompt/ })).toBeInTheDocument();
   });
 
   it('keeps the original empty-state copy when there is no prompt yet', async () => {
@@ -255,6 +272,7 @@ describe('Recommended run panel effort and reset', () => {
     const state = stateWith({
       status: 'ready',
       recommendation: sonnetRecommendation,
+      recommended: sonnetRecommendation.recommended,
       choice: { model: haikuModel, effort: 'low' },
       isCustom: true,
     });
@@ -269,6 +287,7 @@ describe('Recommended run panel effort and reset', () => {
     const state = stateWith({
       status: 'ready',
       recommendation: sonnetRecommendation,
+      recommended: sonnetRecommendation.recommended,
       choice: { model: sonnetModel, effort: 'high' },
       isCustom: true,
     });
@@ -284,6 +303,7 @@ describe('Recommended run panel effort and reset', () => {
     const state = stateWith({
       status: 'ready',
       recommendation: sonnetRecommendation,
+      recommended: sonnetRecommendation.recommended,
       choice: { model: haikuModel, effort: 'low' },
       isCustom: true,
     });
@@ -299,6 +319,7 @@ describe('Recommended run panel effort and reset', () => {
     const state = stateWith({
       status: 'ready',
       recommendation: sonnetRecommendation,
+      recommended: sonnetRecommendation.recommended,
       choice: sonnetRecommendation.recommended,
     });
     renderWithProviders(<RunRecommendationPanel state={state} />);
@@ -306,3 +327,261 @@ describe('Recommended run panel effort and reset', () => {
     expect(screen.queryByRole('button', { name: /Use recommended/ })).toBeNull();
   });
 });
+
+const sonnet = profile.models.find((m) => m.id === 'sonnet')!;
+const haiku = profile.models.find((m) => m.id === 'haiku')!;
+const opus = profile.models.find((m) => m.id === 'opus')!;
+
+/** A sizing answer the test releases by hand, so a pick can land while the CLI is still working. */
+function deferredAssessRun() {
+  type Answer = { ok: true; assessment: RunAssessment; cliName: string };
+  const releases: ((answer: Answer) => void)[] = [];
+  const assessRun = vi.fn(
+    () =>
+      new Promise<Answer>((resolve) => {
+        releases.push(resolve);
+      }),
+  );
+  return {
+    assessRun,
+    finish: (modelId: string) =>
+      releases.at(-1)?.({
+        ok: true,
+        cliName: 'Claude Code',
+        assessment: { ...assessment, score: 80, complexity: 'complex', modelId, effort: 'high' },
+      }),
+  };
+}
+
+function renderRun(bridge: Record<string, unknown> = {}) {
+  return renderHookWithProviders(
+    () =>
+      useRunRecommendation({
+        jobKey: 'project:pick',
+        generated: 'Build the login form.',
+        promptType: 'Frontend',
+        targetAI: TARGET,
+      }),
+    { bridge: { 'ai.cancelAssessRun': vi.fn(async () => undefined), ...bridge } },
+  );
+}
+
+describe('picking a model and effort without waiting for the AI', () => {
+  beforeEach(() => {
+    usePromptJobsStore.setState({ tasks: {}, runs: {}, visible: {} });
+  });
+
+  it('lets the user pick before anything has been sized', () => {
+    const { result } = renderRun();
+    expect(result.current.choice).toBeNull();
+    expect(result.current.args).toEqual([]);
+
+    act(() => result.current.selectModel('sonnet'));
+
+    const effort = defaultEffortFor(sonnet);
+    expect(result.current.choice).toEqual({ model: sonnet, effort });
+    expect(result.current.isCustom).toBe(true);
+    expect(result.current.recommended).toBeNull();
+    expect(result.current.args).toEqual(runChoiceArgs(profile, { model: sonnet, effort }));
+    expect(result.current.args.length).toBeGreaterThan(0);
+  });
+
+  it('lets the user change the effort of that pick', () => {
+    const { result } = renderRun();
+    act(() => result.current.selectModel('sonnet'));
+
+    act(() => result.current.selectEffort('high'));
+
+    expect(result.current.choice).toEqual({ model: sonnet, effort: 'high' });
+    expect(result.current.args).toEqual(runChoiceArgs(profile, { model: sonnet, effort: 'high' }));
+  });
+
+  it('puts the pick back to the CLI default on reset', () => {
+    const { result } = renderRun();
+    act(() => result.current.selectModel('sonnet'));
+
+    act(() => result.current.reset());
+
+    expect(result.current.choice).toBeNull();
+    expect(result.current.args).toEqual([]);
+  });
+
+  it('keeps a pick made while the AI is still sizing, and still offers its suggestion', async () => {
+    const { assessRun, finish } = deferredAssessRun();
+    const { result } = renderRun({ 'ai.assessRun': assessRun });
+    act(() => result.current.analyze());
+    expect(result.current.status).toBe('analyzing');
+
+    act(() => result.current.selectModel('haiku'));
+    expect(result.current.choice?.model).toEqual(haiku);
+
+    await act(async () => finish('opus'));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.recommended?.model).toEqual(opus);
+    expect(result.current.choice?.model).toEqual(haiku);
+    expect(result.current.isCustom).toBe(true);
+
+    act(() => result.current.reset());
+    expect(result.current.choice?.model).toEqual(opus);
+  });
+
+  it('adopts the suggestion when nothing was picked while it ran', async () => {
+    const { assessRun, finish } = deferredAssessRun();
+    const { result } = renderRun({ 'ai.assessRun': assessRun });
+    act(() => result.current.analyze());
+
+    await act(async () => finish('opus'));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.choice?.model).toEqual(opus);
+    expect(result.current.isCustom).toBe(false);
+  });
+
+  it('replaces an older pick when the user asks for a fresh suggestion', async () => {
+    const { assessRun, finish } = deferredAssessRun();
+    const { result } = renderRun({ 'ai.assessRun': assessRun });
+    act(() => result.current.selectModel('haiku'));
+
+    act(() => result.current.analyze());
+    await act(async () => finish('opus'));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.choice?.model).toEqual(opus);
+  });
+
+  it('keeps using a hand-picked model after the prompt changed, but not a stale suggestion', async () => {
+    const { assessRun, finish } = deferredAssessRun();
+    let prompt = 'Build the login form.';
+    const { result, rerender } = renderHookWithProviders(
+      () =>
+        useRunRecommendation({
+          jobKey: 'project:pick',
+          generated: prompt,
+          promptType: 'Frontend',
+          targetAI: TARGET,
+        }),
+      { bridge: { 'ai.assessRun': assessRun, 'ai.cancelAssessRun': vi.fn(async () => undefined) } },
+    );
+    act(() => result.current.analyze());
+    await act(async () => finish('opus'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    prompt = 'A different prompt.';
+    rerender();
+    expect(result.current.isStale).toBe(true);
+    expect(result.current.args).toEqual([]);
+
+    act(() => result.current.selectModel('haiku'));
+    expect(result.current.args.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Recommended run panel while the AI works', () => {
+  it('keeps the model and effort pickable while sizing runs', async () => {
+    const state = stateWith({ status: 'analyzing', choice: { model: sonnet, effort: 'medium' } });
+    const { user } = renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    const models = screen.getByRole('radiogroup', { name: 'Model' });
+    expect(within(models).getAllByRole('radio')).toHaveLength(profile.models.length);
+    await user.click(within(models).getByRole('radio', { name: /Haiku/ }));
+    expect(state.selectModel).toHaveBeenCalledWith('haiku');
+
+    const efforts = screen.getByRole('radiogroup', { name: 'Effort' });
+    await user.click(within(efforts).getByRole('radio', { name: 'High' }));
+    expect(state.selectEffort).toHaveBeenCalledWith('high');
+
+    expect(screen.getByRole('button', { name: /Stop/ })).toBeInTheDocument();
+    expect(screen.getByText(/Sizing the prompt with/)).toBeVisible();
+  });
+
+  it('shows the models before anything is sized, with a way to ask the AI', async () => {
+    const state = stateWith();
+    const { user } = renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Model' })).getAllByRole('radio'),
+    ).toHaveLength(profile.models.length);
+    expect(screen.getByText(/Pick a model to set its effort/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /Suggest for this prompt/ }));
+    expect(state.analyze).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the models when sizing failed', () => {
+    const state = stateWith({ status: 'error', error: 'No AI CLI found' });
+    renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    expect(screen.getByText('No AI CLI found')).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Model' })).toBeVisible();
+  });
+
+  it('cannot ask for a suggestion without a prompt, but can still pick', () => {
+    const state = stateWith({ canAnalyze: false });
+    renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    expect(screen.getByRole('button', { name: /Suggest for this prompt/ })).toBeDisabled();
+    expect(screen.getByRole('radiogroup', { name: 'Model' })).toBeVisible();
+  });
+
+  it('offers the CLI default back when a pick has no suggestion to return to', async () => {
+    const state = stateWith({
+      choice: { model: sonnet, effort: 'medium' },
+      isCustom: true,
+    });
+    const { user } = renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    await user.click(screen.getByRole('button', { name: /Use CLI default/ }));
+
+    expect(state.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the suggested model once the AI answers, whatever the user picked', () => {
+    const state = stateWith({
+      status: 'ready',
+      recommendation: sonnetRecommendation(),
+      recommended: sonnetRecommendation().recommended,
+      choice: { model: haiku, effort: 'low' },
+      isCustom: true,
+    });
+    renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    expect(screen.getAllByRole('button', { name: /Use recommended/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Use CLI default/ })).toBeNull();
+  });
+});
+
+describe('Recommended run chip with a pick', () => {
+  it('shows the picked model before anything is sized', () => {
+    const state = stateWith({ choice: { model: sonnet, effort: 'medium' }, isCustom: true });
+    renderWithProviders(<RunRecommendationChip state={state} />);
+
+    expect(screen.getByRole('button', { name: new RegExp(sonnet.label) })).toBeInTheDocument();
+  });
+
+  it('shows the picked model while sizing runs instead of hiding it', () => {
+    const state = stateWith({
+      status: 'analyzing',
+      choice: { model: sonnet, effort: 'medium' },
+      isCustom: true,
+    });
+    renderWithProviders(<RunRecommendationChip state={state} />);
+
+    expect(screen.getByRole('button', { name: new RegExp(sonnet.label) })).toBeInTheDocument();
+  });
+
+  it('invites a pick when nothing is chosen', () => {
+    renderWithProviders(<RunRecommendationChip state={stateWith()} />);
+
+    expect(screen.getByRole('button', { name: 'Model & effort' })).toBeInTheDocument();
+  });
+});
+
+function sonnetRecommendation() {
+  return recommendationFromAssessment(TARGET, {
+    ...assessment,
+    score: 45,
+    complexity: 'moderate',
+    modelId: 'sonnet',
+    effort: 'medium',
+  });
+}

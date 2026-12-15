@@ -145,13 +145,13 @@ describe('Speak prompt', () => {
   // the text box down. Now the strip takes the chip's place and the mic stays one icon wide.
   it('shows the recording where the size chip was, and the mic stays an icon', async () => {
     const { user } = renderDialog(baseSettings());
-    const idleChip = await screen.findByRole('button', { name: 'Size run' });
+    const idleChip = await screen.findByRole('button', { name: 'Model & effort' });
     const label = screen.getByText('Generated prompt', { selector: 'label' });
     expect(label.parentElement).toContainElement(idleChip);
 
     await user.click(speakButton());
 
-    expect(screen.queryByRole('button', { name: 'Size run' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Model & effort' })).not.toBeInTheDocument();
     const strip = screen.getByRole('group', { name: 'Recording' });
     expect(label.parentElement).toContainElement(strip);
     expect(within(strip).getByRole('timer')).toHaveTextContent('0:00');
@@ -163,7 +163,7 @@ describe('Speak prompt', () => {
     await user.click(stopButton());
     await waitFor(() => expect(output()).toHaveValue(SPOKEN));
     expect(screen.queryByRole('group', { name: 'Recording' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Size run' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Model & effort' })).toBeInTheDocument();
   });
 
   it('shows the clock and can be thrown away with Escape without closing the dialog', async () => {
@@ -264,7 +264,7 @@ describe('sizing a spoken prompt', () => {
     await waitFor(() => expect(output()).toHaveValue(SPOKEN));
     expect(assessRun).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Size run' }));
+    await user.click(screen.getByRole('button', { name: 'Model & effort' }));
 
     await waitFor(() => expect(assessRun).toHaveBeenCalledTimes(1));
     expect(assessRun.mock.calls[0]?.[0].promptType).toBeUndefined();

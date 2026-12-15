@@ -495,9 +495,7 @@ export default function PromptBuilderPage(): React.JSX.Element {
     const filePath = await window.runova.fs.writeScratchFile(`prompt-${Date.now()}.md`, generated);
     // Model and effort flags only mean something to the CLI they were picked for.
     const runArgs =
-      cliForSendTo.id === runRecommendation.recommendation?.profile.cliId
-        ? runRecommendation.args
-        : [];
+      cliForSendTo.id === runRecommendation.profile.cliId ? runRecommendation.args : [];
     const launch = cliLaunchCommand(cliForSendTo.id, runArgs) ?? cliForSendTo.executableNames[0];
     const command =
       window.runova.platform === 'win32'

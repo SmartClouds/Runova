@@ -95,11 +95,10 @@ export function FixWithAiDialog({
     analyze({ prompt });
   }, [open, prompt, analyze, jobKey]);
 
-  // The model and effort are the user's to change in the panel below, and editing the prompt
-  // afterwards must not quietly drop what they picked, so the flags come from the current choice
-  // rather than from the (by then stale) sizing.
-  const profile = recommendation.recommendation?.profile ?? null;
-  const choice = recommendation.choice;
+  // The model and effort are the user's to change in the panel below at any time, also while the
+  // sizing still runs. Editing the prompt afterwards must not quietly drop what they picked, so
+  // the flags come from the current choice rather than from the (by then stale) sizing.
+  const { profile, choice } = recommendation;
   const runArgs = profile && choice ? runChoiceArgs(profile, choice) : [];
   const suggestion =
     profile?.cliId && choice && runArgs.length > 0

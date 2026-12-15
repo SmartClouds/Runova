@@ -75,24 +75,28 @@ The **Status** picker under **Project** controls what the left half offers below
 
 See [Projects](projects.md) and [Scheduled tasks](scheduled-tasks.md) for where saved drafts and series show up.
 
-## Recommended run
+## Model and effort
 
-Under the generated prompt, the **Recommended run** panel tells you how heavy the task is and which model and effort level to use, so you do not overspend on a small job. After **Generate Prompt** or **Translate** finishes, Runova automatically asks your default AI CLI to read the prompt and size it. This uses a CLI, not your API provider, so one must be installed and signed in (see [AI CLIs](cli-manager.md)). Sizing can take a short while and is stopped after 2 minutes. In the Build Prompt dialog this can be switched off, see the dialog section below.
+Under the generated prompt, the **Model and effort** panel lets you choose which model and effort level the agent runs with, and can suggest them for you so you do not overspend on a small job. You can pick a model and effort at any time: before anything is sized, while a sizing is still running, and after one failed. You never have to wait for the AI. A pick you make while it is sizing stays, and the suggestion shows up next to it. After **Generate Prompt** or **Translate** finishes, Runova automatically asks your default AI CLI to read the prompt and size it. This uses a CLI, not your API provider, so one must be installed and signed in (see [AI CLIs](cli-manager.md)). Sizing can take a short while and is stopped after 2 minutes. In the Build Prompt dialog this can be switched off, see the dialog section below.
 
-When a result is ready the panel shows:
+The panel always shows:
+
+- **Model**: cards for the target agent's models, each with its tier and a cost meter. Click a card to choose it. With nothing picked, the CLI uses its own default and no flags are added. **Use CLI default** clears your pick again.
+- **Effort**: a switch of effort levels for the picked model. Some agents have no effort setting, and then the panel says so.
+- A cost line (**Lowest cost** to **Highest cost**), the model's price per million tokens when known, and a ready-made command such as the CLI name with `--model` and `--effort` flags. Click the copy button next to it to copy the command.
+
+When the AI has sized the prompt, the panel adds:
 
 - A one-line summary and a task label, **Light task**, **Moderate task** or **Complex task**, with a small meter.
-- **Model**: cards for the target agent's models, each with its tier and a cost meter. A check mark badge shows the recommended one. Click a card to choose a different model. **Use recommended** puts the model and the effort back to the suggestion. It shows beside **Model** or **Effort**, whichever you changed.
-- **Effort**: a switch of effort levels for the model, with a dot on the recommended one. Some agents have no effort setting, and then the panel says so.
+- A check mark badge on the suggested model and a dot on the suggested effort. **Use recommended** puts the model and the effort back to the suggestion. It shows beside **Model** or **Effort**, whichever you changed.
 - **Why**: small up and down arrows with reasons that made the task heavier or lighter.
-- A cost line (**Lowest cost** to **Highest cost**), the model's price per million tokens when known, and a ready-made command such as the CLI name with `--model` and `--effort` flags. Click the copy button next to it to copy the command.
 
 Other controls:
 
-- **Size this prompt** starts sizing when it has not run yet. The refresh button (**Size the prompt again**) re-runs it.
-- **Stop** cancels a sizing in progress.
-- If you edit the prompt or change **Target AI** afterwards, a banner says it changed since sizing, with a **Size again** link. The old advice is greyed out and its model flags are not used by **Send to CLI** until you size again.
-- If sizing fails, the panel shows the error and a **Try again** link.
+- **Suggest for this prompt** asks the AI to size the prompt when it has not run yet. The refresh button (**Size the prompt again**) re-runs it, and a new suggestion replaces a pick you made earlier.
+- **Stop** cancels a sizing in progress. Your pick is kept.
+- If you edit the prompt or change **Target AI** afterwards, a banner says it changed since sizing, with a **Size again** link. The old suggestion is greyed out and its model flags are not used by **Send to CLI** until you size again. A model you picked yourself keeps working.
+- If sizing fails, the panel shows the error and a **Try again** link. The model and effort controls stay usable.
 - The chevron button (**Hide details** / **Show details**) folds the panel to one line, and the page remembers that.
 
 ## Voice input
@@ -143,9 +147,9 @@ The dialog remembers each project's request, type, target and result separately.
 
 Closing the dialog does not stop a running Generate, Translate or sizing. It carries on in the background and a message such as "Prompt for <project> is ready." tells you when it is done.
 
-The **Recommended run** advice shows here as a small chip above the result. Click the chip to open the full panel.
+The model and effort show here as a small chip above the result, named **Model & effort** until something is picked. Click the chip to open the full panel and pick a model and effort right away, also while a sizing is running.
 
-By default the dialog sizes the prompt on its own as soon as **Generate prompt**, **Translate** or **Speak prompt** finishes, and the chip shows the result. To wait until you ask instead, switch off **Build Prompt sizing** under **Settings**, **AI**. With it off, a new prompt is not sized until you click the chip, which opens the panel and starts sizing right away. If you change the prompt or the target after a sizing, the chip keeps the old advice with a warning, and clicking it sizes the new text. The Prompt Builder page is not affected by this switch and always sizes after Generate or Translate.
+By default the dialog sizes the prompt on its own as soon as **Generate prompt**, **Translate** or **Speak prompt** finishes, and the chip shows the result. To wait until you ask instead, switch off **Build Prompt sizing** under **Settings**, **AI**. With it off, a new prompt is not sized until you click the chip, which opens the panel and starts sizing right away. If you already picked a model by hand, opening the chip does not size again, use **Suggest for this prompt** or the refresh button for that. If you change the prompt or the target after a sizing, the chip keeps the old advice with a warning, and clicking it sizes the new text. The Prompt Builder page is not affected by this switch and always sizes after Generate or Translate.
 
 ### Footer actions
 
@@ -177,7 +181,7 @@ In the normal (not maximized) dialog, the pin button (**Add to desktop**, toolti
 
 - Short, concrete requests work best. Mention the file, screen or error you care about.
 - Let Prompt Builder translate for you. You can write in your own language and still hand the agent an English prompt.
-- Use the **Recommended run** advice before starting a long agent task, to avoid paying for the biggest model when a smaller one is enough.
+- Use the **Model and effort** suggestion before starting a long agent task, to avoid paying for the biggest model when a smaller one is enough.
 - A project's **Blueprint** tab is a separate feature of the project page, see [Projects](projects.md).
 
 ## Related

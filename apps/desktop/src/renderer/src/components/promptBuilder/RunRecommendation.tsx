@@ -1,5 +1,5 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import type { EffortLevel, RunChoice, RunRecommendation } from '@runova/core';
+import type { EffortLevel, RunChoice, RunRecommendation, TargetRunProfile } from '@runova/core';
 import {
   defaultEffortFor,
   EFFORT_LABELS,
@@ -9,7 +9,7 @@ import {
   runChoiceArgs,
   runProfileForTargetAI,
 } from '@runova/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CostMeter } from '@/components/cli/CostMeter';
 import { CliLogo } from '@/components/cliLogos';
 import {
@@ -29,7 +29,6 @@ import {
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { OVERLAY_MOTION, OVERLAY_SURFACE } from '@/components/ui/overlay';
-import { Skeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useCliStore } from '@/stores/cliStore';
@@ -53,10 +52,15 @@ export interface AnalyzeRunOptions {
 export interface RunRecommendationState {
   status: RunAnalysisStatus;
   targetAI: string;
+  /** The models and efforts this target's CLI offers. Known before anything is sized. */
+  profile: TargetRunProfile;
   /** Last successful analysis; kept while a re-analysis runs or after it fails. */
   recommendation: RunRecommendation | null;
+  /** The AI's suggestion, when it was made for the current target. */
+  recommended: RunChoice | null;
+  /** What a run would use: the user's pick, else the suggestion, else nothing (CLI default). */
   choice: RunChoice | null;
-  /** True when the user picked something other than the recommendation. */
+  /** True when the user picked something other than the suggestion (or there is none yet). */
   isCustom: boolean;
   /** True when the generated prompt or the target changed after the last analysis. */
   isStale: boolean;
@@ -69,14 +73,18 @@ export interface RunRecommendationState {
   selectModel: (modelId: string) => void;
   selectEffort: (effort: EffortLevel) => void;
   reset: () => void;
-  /** CLI args for the current choice when it's fresh, e.g. `--model sonnet --effort medium`. */
+  /**
+   * CLI args for the current choice, e.g. `--model sonnet --effort medium`. A suggestion for an
+   * older prompt is withheld; a model the user picked stays in force whatever the prompt did.
+   */
   args: string[];
 }
 
 /**
- * Sizes the generated prompt with the default AI CLI and keeps the resulting model/effort
- * suggestion. Nothing runs on its own: callers trigger analyze() once Generate or Translate
- * has produced text, or the user asks for it from the panel.
+ * Holds the model and effort for a run. The user can pick them at any time, before the AI has
+ * sized anything and while it is still working. Sizing the generated prompt with the default AI
+ * CLI only adds a suggestion on top. Nothing runs on its own: callers trigger analyze() once
+ * Generate or Translate has produced text, or the user asks for it from the panel.
  *
  * The run and its result live in the prompt jobs store under `jobKey`, so closing the form or
  * leaving the page doesn't stop a sizing that's already running.
@@ -110,26 +118,29 @@ export function useRunRecommendation(input: {
   );
 
   const recommendation = analysis?.recommendation ?? null;
-  const overrideModel = override
-    ? recommendation?.profile.models.find((m) => m.id === override.modelId)
-    : undefined;
-  const choice: RunChoice | null = recommendation
-    ? overrideModel
-      ? {
-          model: overrideModel,
-          effort:
-            override?.effort && overrideModel.efforts?.includes(override.effort)
-              ? override.effort
-              : defaultEffortFor(overrideModel),
-        }
-      : recommendation.recommended
+  // A suggestion made for another target names models this CLI may not have.
+  const forThisTarget = !!recommendation && recommendation.targetAI === targetAI;
+  const recommended = forThisTarget ? recommendation.recommended : null;
+  const fallbackProfile = useMemo(() => runProfileForTargetAI(targetAI), [targetAI]);
+  const profile = forThisTarget ? recommendation.profile : fallbackProfile;
+
+  const pickedModel = override ? profile.models.find((m) => m.id === override.modelId) : undefined;
+  const picked: RunChoice | null = pickedModel
+    ? {
+        model: pickedModel,
+        effort:
+          override?.effort && pickedModel.efforts?.includes(override.effort)
+            ? override.effort
+            : defaultEffortFor(pickedModel),
+      }
     : null;
+  const choice = picked ?? recommended;
 
   const isCustom =
-    !!recommendation &&
-    !!choice &&
-    (choice.model.id !== recommendation.recommended.model.id ||
-      choice.effort !== recommendation.recommended.effort);
+    !!picked &&
+    (!recommended ||
+      picked.model.id !== recommended.model.id ||
+      picked.effort !== recommended.effort);
   const isStale =
     !!analysis &&
     (analysis.prompt !== generated.trim() || analysis.recommendation.targetAI !== targetAI);
@@ -139,7 +150,9 @@ export function useRunRecommendation(input: {
   return {
     status,
     targetAI,
+    profile,
     recommendation,
+    recommended,
     choice,
     isCustom,
     isStale,
@@ -149,11 +162,11 @@ export function useRunRecommendation(input: {
     analyze,
     cancel,
     selectModel: (modelId) => {
-      const model = recommendation?.profile.models.find((m) => m.id === modelId);
-      if (!model || !recommendation) return;
+      const model = profile.models.find((m) => m.id === modelId);
+      if (!model) return;
       const effort =
-        modelId === recommendation.recommended.model.id
-          ? recommendation.recommended.effort
+        recommended && modelId === recommended.model.id
+          ? recommended.effort
           : defaultEffortFor(model);
       setOverride({ modelId, effort });
     },
@@ -161,19 +174,27 @@ export function useRunRecommendation(input: {
       if (choice) setOverride({ modelId: choice.model.id, effort });
     },
     reset: () => setOverride(null),
-    args: recommendation && choice && !isStale ? runChoiceArgs(recommendation.profile, choice) : [],
+    args: choice && (picked || !isStale) ? runChoiceArgs(profile, choice) : [],
   };
 }
 
 /**
  * Whether opening the chip should start a sizing: there is text to size, nothing is being sized
- * right now, and the last result is missing or was made for an older prompt or target.
+ * right now, the user has not already picked a model by hand, and the last result is missing or
+ * was made for an older prompt or target. A hand pick is never replaced by opening the chip, the
+ * panel's own button asks for a suggestion instead.
  */
 export function shouldSizeOnOpen(
-  state: Pick<RunRecommendationState, 'canAnalyze' | 'status' | 'recommendation' | 'isStale'>,
+  state: Pick<
+    RunRecommendationState,
+    'canAnalyze' | 'status' | 'recommendation' | 'isStale' | 'isCustom'
+  >,
 ): boolean {
   return (
-    state.canAnalyze && state.status !== 'analyzing' && (!state.recommendation || state.isStale)
+    state.canAnalyze &&
+    state.status !== 'analyzing' &&
+    !state.isCustom &&
+    (!state.recommendation || state.isStale)
   );
 }
 
@@ -218,7 +239,7 @@ export function RunRecommendationPanel({
   /** The chip sizes on open, so the empty state should not promise sizing on Generate. */
   sizeOnOpen?: boolean;
 }): React.JSX.Element {
-  const { status, recommendation, targetAI, cliName, canAnalyze, isStale, choice } = state;
+  const { status, recommendation, targetAI, cliName, canAnalyze, isStale, choice, profile } = state;
   const [collapsed, setCollapsed] = useState(() => readCollapsed(collapsibleKey));
 
   function toggleCollapsed(): void {
@@ -233,24 +254,24 @@ export function RunRecommendationPanel({
     });
   }
 
-  const profile = recommendation?.profile ?? runProfileForTargetAI(targetAI);
   const cliLabel = cliName ?? 'your default AI CLI';
   const analyzing = status === 'analyzing';
   const complexity = recommendation ? COMPLEXITY_COPY[recommendation.assessment.complexity] : null;
 
   let subtitle: string;
-  if (analyzing) subtitle = `Sizing the generated prompt with ${cliLabel}…`;
-  else if (recommendation && collapsed && choice)
+  if (collapsed && choice)
     subtitle = [
       choice.model.label,
       choice.effort && `${EFFORT_LABELS[choice.effort]} effort`,
-      isStale && 'prompt changed since',
+      analyzing && 'sizing…',
+      !analyzing && isStale && !state.isCustom && 'prompt changed since',
     ]
       .filter(Boolean)
       .join(' · ');
+  else if (analyzing) subtitle = `Pick a model for ${targetAI} while it sizes`;
   else if (recommendation) subtitle = `Sized by ${cliLabel} for ${recommendation.targetAI}`;
   else if (status === 'error' && collapsed) subtitle = 'Sizing failed. Expand to retry.';
-  else subtitle = `Model and effort for ${targetAI}, sized by ${cliLabel}`;
+  else subtitle = `Pick a model and effort for ${targetAI}, or ask ${cliLabel}`;
 
   return (
     <div className={cn('space-y-3', className)}>
@@ -264,7 +285,7 @@ export function RunRecommendationPanel({
             )}
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-medium leading-tight">Recommended run</div>
+            <div className="text-sm font-medium leading-tight">Model and effort</div>
             <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
           </div>
         </div>
@@ -331,14 +352,15 @@ export function RunRecommendationPanel({
         )}
       </div>
 
-      {collapsed ? null : analyzing ? (
-        <RunSkeleton columns={profile.models.length} />
-      ) : status === 'error' && !recommendation ? (
-        <RunError state={state} />
-      ) : recommendation ? (
+      {collapsed ? null : (
         <>
-          {status === 'error' && <RunError state={state} compact />}
-          {isStale && status !== 'error' && (
+          {analyzing ? (
+            <RunWorking cliLabel={cliLabel} />
+          ) : status === 'error' ? (
+            <RunError state={state} compact={!!recommendation} />
+          ) : !recommendation ? (
+            <RunAsk state={state} sizeOnOpen={sizeOnOpen} />
+          ) : isStale ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-2 py-1.5 text-[11px] text-warning">
               <span className="flex min-w-0 items-center gap-1.5">
                 <TriangleAlert className="h-3 w-3 shrink-0" />
@@ -357,17 +379,31 @@ export function RunRecommendationPanel({
                 Size again
               </button>
             </div>
-          )}
-          <RunResult state={state} recommendation={recommendation} />
+          ) : null}
+          <RunPicker state={state} />
         </>
-      ) : (
-        <RunEmpty state={state} sizeOnOpen={sizeOnOpen} />
       )}
     </div>
   );
 }
 
-function RunEmpty({
+/** Shown while the AI sizes the prompt. The picker below stays live, so this only says why. */
+function RunWorking({ cliLabel }: { cliLabel: string }): React.JSX.Element {
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+    >
+      <Spinner className="h-3 w-3 shrink-0 animate-spin text-primary" />
+      <span className="min-w-0">
+        Sizing the prompt with {cliLabel}. Choose a model below if you do not want to wait.
+      </span>
+    </div>
+  );
+}
+
+/** Offers a suggestion on request. Picking a model never needs it. */
+function RunAsk({
   state,
   sizeOnOpen = false,
 }: {
@@ -376,11 +412,10 @@ function RunEmpty({
 }): React.JSX.Element {
   const cliLabel = state.cliName ?? 'your default AI CLI';
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-3 py-4 text-center">
-      <Sparkles className="h-4 w-4 text-primary" />
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-center">
       <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground">
         {state.canAnalyze
-          ? `Ask ${cliLabel} how big this prompt is and which model and effort will do it without overspending.`
+          ? `Not sure which to pick? Ask ${cliLabel} how big this prompt is and which model and effort will do it without overspending.`
           : sizeOnOpen
             ? `Generate or translate a prompt first. Then ${cliLabel} sizes it when you open this.`
             : `Generate or translate a prompt first. ${cliLabel[0]?.toUpperCase()}${cliLabel.slice(1)} then sizes it and suggests a model and effort.`}
@@ -392,7 +427,7 @@ function RunEmpty({
         disabled={!state.canAnalyze}
         onClick={() => state.analyze()}
       >
-        <Bolt className="h-3 w-3" /> Size this prompt
+        <Sparkles className="h-3 w-3" /> Suggest for this prompt
       </Button>
     </div>
   );
@@ -428,39 +463,13 @@ function RunError({
   );
 }
 
-function RunSkeleton({ columns }: { columns: number }): React.JSX.Element {
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Skeleton className="h-3 w-12" />
-        <div
-          className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-        >
-          {Array.from({ length: columns }, (_, i) => (
-            <Skeleton key={i} className="h-[3.9rem] rounded-lg" />
-          ))}
-        </div>
-        <Skeleton className="h-3 w-40" />
-      </div>
-      <div className="space-y-1.5">
-        <Skeleton className="h-3 w-12" />
-        <Skeleton className="h-7 rounded-lg" />
-      </div>
-      <Skeleton className="h-[3.6rem] rounded-lg" />
-    </div>
-  );
-}
-
-function RunResult({
-  state,
-  recommendation,
-}: {
-  state: RunRecommendationState;
-  recommendation: RunRecommendation;
-}): React.JSX.Element | null {
-  const { choice, isStale, selectModel, selectEffort, reset, args } = state;
-  const { profile, assessment, recommended } = recommendation;
+/**
+ * The model and effort controls. They work in every state: before anything is sized, while the
+ * AI is working, after it failed. A suggestion, when there is one, only adds marks and a way back.
+ */
+function RunPicker({ state }: { state: RunRecommendationState }): React.JSX.Element {
+  const { choice, recommendation, recommended, profile, isStale, isCustom } = state;
+  const { selectModel, selectEffort, reset, args } = state;
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -470,16 +479,15 @@ function RunResult({
     };
   }, []);
 
-  if (!choice) return null;
-
-  // Each section offers the reset when its own pick differs. Reset always puts back both.
-  const modelChanged = choice.model.id !== recommended.model.id;
-  const effortChanged = choice.effort !== recommended.effort;
-  const costLevel = relativeCostLevel(profile, choice);
-  const price = choice.model.pricingId ? getModelPrice(choice.model.pricingId) : null;
-  // While stale the hook withholds args (so Send to CLI won't use them), but the command
-  // stays readable here for reference.
-  const commandArgs = args.length > 0 ? args : runChoiceArgs(profile, choice);
+  // Each section offers the way back when its own pick differs. Reset always puts back both.
+  const modelChanged = !!choice && !!recommended && choice.model.id !== recommended.model.id;
+  const effortChanged = !!choice && !!recommended && choice.effort !== recommended.effort;
+  const canUseDefault = !!choice && !recommended && isCustom;
+  const costLevel = choice ? relativeCostLevel(profile, choice) : null;
+  const price = choice?.model.pricingId ? getModelPrice(choice.model.pricingId) : null;
+  // While the suggestion is stale the hook withholds args (so Send to CLI won't use them), but
+  // the command stays readable here for reference.
+  const commandArgs = choice ? (args.length > 0 ? args : runChoiceArgs(profile, choice)) : [];
   const command = [profile.executable, ...commandArgs].filter(Boolean).join(' ');
 
   async function copyCommand(): Promise<void> {
@@ -490,9 +498,16 @@ function RunResult({
   }
 
   return (
-    <div className={cn('space-y-3 transition-opacity', isStale && 'opacity-60')}>
-      {assessment.summary && (
-        <p className="text-xs leading-relaxed text-foreground/90">{assessment.summary}</p>
+    <div className="space-y-3">
+      {recommendation?.assessment.summary && (
+        <p
+          className={cn(
+            'text-xs leading-relaxed text-foreground/90 transition-opacity',
+            isStale && 'opacity-60',
+          )}
+        >
+          {recommendation.assessment.summary}
+        </p>
       )}
 
       <div className="space-y-1.5">
@@ -503,6 +518,11 @@ function RunResult({
               <Undo className="h-2.5 w-2.5" /> Use recommended
             </button>
           )}
+          {canUseDefault && (
+            <button type="button" onClick={reset} className={quietButtonClass}>
+              <Undo className="h-2.5 w-2.5" /> Use CLI default
+            </button>
+          )}
         </div>
         <div
           role="radiogroup"
@@ -511,11 +531,11 @@ function RunResult({
           style={{ gridTemplateColumns: `repeat(${profile.models.length}, minmax(0, 1fr))` }}
         >
           {profile.models.map((model) => {
-            const selected = model.id === choice.model.id;
-            const isRecommended = model.id === recommended.model.id;
+            const selected = model.id === choice?.model.id;
+            const isRecommended = model.id === recommended?.model.id;
             const level = relativeCostLevel(profile, {
               model,
-              effort: isRecommended ? recommended.effort : defaultEffortFor(model),
+              effort: isRecommended ? recommended?.effort : defaultEffortFor(model),
             });
             return (
               <button
@@ -549,7 +569,11 @@ function RunResult({
             );
           })}
         </div>
-        <p className="text-[11px] text-muted-foreground">{choice.model.bestFor}.</p>
+        <p className="text-[11px] text-muted-foreground">
+          {choice
+            ? `${choice.model.bestFor}.`
+            : 'Nothing picked yet, so the CLI uses its own default.'}
+        </p>
       </div>
 
       <div className="space-y-1.5">
@@ -561,7 +585,12 @@ function RunResult({
             </button>
           )}
         </div>
-        {choice.model.efforts?.length ? (
+        {!choice ? (
+          <p className="flex items-start gap-1.5 rounded-lg border border-dashed border-border px-2 py-1.5 text-[11px] text-muted-foreground">
+            <CircleInfo className="mt-px h-3 w-3 shrink-0" />
+            Pick a model to set its effort.
+          </p>
+        ) : choice.model.efforts?.length ? (
           <div
             role="radiogroup"
             aria-label="Effort"
@@ -570,7 +599,7 @@ function RunResult({
             {choice.model.efforts.map((level) => {
               const selected = level === choice.effort;
               const isRecommended =
-                choice.model.id === recommended.model.id && level === recommended.effort;
+                choice.model.id === recommended?.model.id && level === recommended.effort;
               return (
                 <button
                   key={level}
@@ -601,10 +630,10 @@ function RunResult({
         )}
       </div>
 
-      {assessment.signals.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
+      {recommendation && recommendation.assessment.signals.length > 0 && (
+        <div className={cn('flex flex-wrap items-center gap-1', isStale && 'opacity-60')}>
           <span className="mr-0.5 text-[11px] text-muted-foreground">Why</span>
-          {assessment.signals.map((signal) => (
+          {recommendation.assessment.signals.map((signal) => (
             <span
               key={signal.label}
               className={cn(
@@ -625,40 +654,48 @@ function RunResult({
         </div>
       )}
 
-      <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="flex items-center gap-1.5">
-            <CostMeter level={costLevel} />
-            <span className="font-medium">{COST_COPY[costLevel - 1]}</span>
-            <span className="text-muted-foreground">for {recommendation.targetAI}</span>
-          </span>
-          {price && (
-            <span className="tabular-nums text-muted-foreground">
-              {formatPrice(price.input)} in · {formatPrice(price.output)} out / 1M
+      {choice && costLevel ? (
+        <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="flex items-center gap-1.5">
+              <CostMeter level={costLevel} />
+              <span className="font-medium">{COST_COPY[costLevel - 1]}</span>
+              <span className="text-muted-foreground">for {state.targetAI}</span>
             </span>
-          )}
-        </div>
-        {commandArgs.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2 py-1 font-mono text-[11px]">
-              {command}
-            </code>
-            <SimpleTooltip label={copied ? 'Copied' : 'Copy command'}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => void copyCommand()}
-                className="shrink-0"
-              >
-                {copied ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
-                <span className="sr-only">Copy command</span>
-              </Button>
-            </SimpleTooltip>
+            {price && (
+              <span className="tabular-nums text-muted-foreground">
+                {formatPrice(price.input)} in · {formatPrice(price.output)} out / 1M
+              </span>
+            )}
           </div>
-        )}
-        {profile.note && <p className="text-[11px] text-muted-foreground">{profile.note}</p>}
-      </div>
+          {commandArgs.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <code className="min-w-0 flex-1 truncate rounded-md bg-background/70 px-2 py-1 font-mono text-[11px]">
+                {command}
+              </code>
+              <SimpleTooltip label={copied ? 'Copied' : 'Copy command'}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => void copyCommand()}
+                  className="shrink-0"
+                >
+                  {copied ? (
+                    <Check className="h-3 w-3 text-primary" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                  <span className="sr-only">Copy command</span>
+                </Button>
+              </SimpleTooltip>
+            </div>
+          )}
+          {profile.note && <p className="text-[11px] text-muted-foreground">{profile.note}</p>}
+        </div>
+      ) : profile.note ? (
+        <p className="text-[11px] text-muted-foreground">{profile.note}</p>
+      ) : null}
     </div>
   );
 }
@@ -677,22 +714,18 @@ export function RunRecommendationChip({
    */
   sizeOnOpen?: boolean;
 }): React.JSX.Element {
-  const { status, recommendation, choice, isCustom, isStale } = state;
+  const { status, choice, isCustom, isStale } = state;
 
+  const sizing = status === 'analyzing';
   let body: React.ReactNode;
   let tooltip: string;
-  if (status === 'analyzing') {
+  if (choice) {
+    // A pick shows at once, also while the AI is still sizing, so nothing waits on it.
     body = (
       <>
-        <Spinner className="h-3 w-3 shrink-0 animate-spin text-primary" />
-        <span className="truncate text-muted-foreground">Sizing…</span>
-      </>
-    );
-    tooltip = `Sizing the prompt with ${state.cliName ?? 'your default AI CLI'}`;
-  } else if (recommendation && choice) {
-    body = (
-      <>
-        {isStale ? (
+        {sizing ? (
+          <Spinner className="h-3 w-3 shrink-0 animate-spin text-primary" />
+        ) : isStale && !isCustom ? (
           <TriangleAlert className="h-3 w-3 shrink-0 text-warning" />
         ) : (
           <Bolt
@@ -707,12 +740,22 @@ export function RunRecommendationChip({
             {EFFORT_LABELS[choice.effort]}
           </span>
         )}
-        <CostMeter level={relativeCostLevel(recommendation.profile, choice)} className="shrink-0" />
+        <CostMeter level={relativeCostLevel(state.profile, choice)} className="shrink-0" />
       </>
     );
-    tooltip = isStale
-      ? 'The prompt changed since it was sized'
-      : 'Which model and effort to run this with';
+    tooltip = sizing
+      ? `Sizing the prompt with ${state.cliName ?? 'your default AI CLI'}. You can change this meanwhile.`
+      : isStale && !isCustom
+        ? 'The prompt changed since it was sized'
+        : 'Which model and effort to run this with';
+  } else if (sizing) {
+    body = (
+      <>
+        <Spinner className="h-3 w-3 shrink-0 animate-spin text-primary" />
+        <span className="truncate text-muted-foreground">Sizing…</span>
+      </>
+    );
+    tooltip = `Sizing the prompt with ${state.cliName ?? 'your default AI CLI'}. You can pick a model meanwhile.`;
   } else if (status === 'error') {
     body = (
       <>
@@ -725,14 +768,14 @@ export function RunRecommendationChip({
     body = (
       <>
         <Bolt className="h-3 w-3 shrink-0 text-muted-foreground" />
-        <span className="truncate text-muted-foreground">Size run</span>
+        <span className="truncate text-muted-foreground">Model & effort</span>
       </>
     );
     tooltip = state.canAnalyze
-      ? 'Ask your default AI CLI which model and effort this needs'
+      ? 'Pick a model and effort, or ask your default AI CLI to suggest them'
       : sizeOnOpen
         ? 'Generate or translate a prompt, then open this to size it'
-        : 'Generate or translate a prompt, then it gets sized';
+        : 'Pick a model and effort for this run';
   }
 
   return (

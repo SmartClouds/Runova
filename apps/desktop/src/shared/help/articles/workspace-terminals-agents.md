@@ -189,8 +189,8 @@ An agent tab whose shell did not survive Runova closing (a reboot or a crash) re
 Many places in the app have a **Fix with AI** button: failed pipeline runs, failing tests, merge conflicts and pull request review comments. They all open the same dialog.
 
 1. The left side shows the **Prompt** the agent will get, already written from the failure. It is editable.
-2. The right side, **Recommended run**, sizes the prompt (**Light task**, **Moderate task** or **Complex task**) and suggests a model and effort. You can change both. **Why** explains the pick, **Copy command** copies the launch command, and **Size the prompt again** re-runs the sizing after you edit the prompt.
-3. Click the main button at the bottom right: **Run on {model · effort}**, or **Open in {CLI}** when there is no suggestion (it reads **Open in {CLI} (sizing…)** while the sizing runs). A second button, **Open in {your default CLI}**, appears when the suggested CLI differs from your default.
+2. The right side, **Model and effort**, sizes the prompt (**Light task**, **Moderate task** or **Complex task**) and suggests a model and effort. You can change both at any time, also while the sizing is still running. **Why** explains the pick, **Copy command** copies the launch command, and **Size the prompt again** re-runs the sizing after you edit the prompt.
+3. Click the main button at the bottom right: **Run on {model · effort}**, or **Open in {CLI}** when no model is picked and nothing is suggested (it reads **Open in {CLI} (sizing…)** while the sizing runs). A second button, **Open in {your default CLI}**, appears when the suggested CLI differs from your default.
 4. Runova opens a tab in the focused pane, starts the CLI on those settings, and types the prompt for you to send with `Enter`. A message says **Starting {CLI}**.
 
 **Copy prompt** at the bottom left copies the text without starting anything. While the failure is still being fetched, the dialog shows a loading line, and if it cannot be read you get **Try again**.

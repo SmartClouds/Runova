@@ -92,7 +92,7 @@ AI providers are plain model calls with an API key or a local server. They answe
 Some features use a CLI and never touch these providers:
 
 - Commit message suggestions use the CLI you choose in **Settings**, **Agents**, **Commit messages**.
-- The **Recommended run** panel in Prompt Builder asks your default AI CLI (**Settings**, **Agents**, **Default CLI**, or the first installed one) to size a prompt.
+- The **Model and effort** panel in Prompt Builder can ask your default AI CLI (**Settings**, **Agents**, **Default CLI**, or the first installed one) to size a prompt.
 - Agents you open in the Workspace are CLIs.
 
 If a feature says it needs a CLI, install and sign in to one in [AI CLIs](cli-manager.md). If it says it needs a provider, set one up on this page.

@@ -267,15 +267,12 @@ export function ProjectPromptBuildDialog({
 
   const defaultCliId = project ? projectCliId(project) : null;
   const defaultCli = defaultCliId ? getCliDefinition(defaultCliId) : undefined;
-  // A fresh sizing names a model and effort for the target's own CLI.
+  // A model and effort, picked by hand or from a fresh sizing, for the target's own CLI. The hook
+  // withholds the args of a sizing that has gone stale.
   const suggestion =
-    runRecommendation.recommendation &&
-    runRecommendation.choice &&
-    !runRecommendation.isStale &&
-    runRecommendation.recommendation.profile.cliId &&
-    runRecommendation.args.length > 0
+    runRecommendation.choice && runRecommendation.profile.cliId && runRecommendation.args.length > 0
       ? {
-          cliId: runRecommendation.recommendation.profile.cliId,
+          cliId: runRecommendation.profile.cliId,
           args: runRecommendation.args,
           label: [
             runRecommendation.choice.model.label,
@@ -821,7 +818,7 @@ export function ProjectPromptBuildDialog({
                     <>
                       <DropdownMenuSeparator />
                       <p className="px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground">
-                        Size the prompt with the chip above to get a suggested model and effort.
+                        Pick a model and effort in the chip above, or let it size the prompt.
                       </p>
                     </>
                   ) : null}

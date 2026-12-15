@@ -78,7 +78,7 @@ const output = () => screen.getByLabelText<HTMLTextAreaElement>('Generated promp
 const generateButton = () => screen.getByRole('button', { name: /^Generate prompt/ });
 const translateButton = () => screen.getByRole('button', { name: /^Translate/ });
 /** The chip while nothing has been sized yet. */
-const idleChip = () => screen.getByRole('button', { name: 'Size run' });
+const idleChip = () => screen.getByRole('button', { name: 'Model & effort' });
 /** The chip once a sizing has landed, named after the model it picked. */
 const sizedChip = () => screen.getByRole('button', { name: (name) => name.startsWith(modelLabel) });
 

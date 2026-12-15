@@ -134,6 +134,9 @@ export function startRunAssessment(key: string, input: StartRunAssessmentInput):
   if (previous) void window.runova.ai.cancelAssessRun(previous);
   const requestId = crypto.randomUUID();
   const target = input.targetAI;
+  // The pick in place when sizing starts. A pick made after that, while the CLI is still working,
+  // is the user's latest word and has to survive the answer; an older one gives way to it.
+  const pickAtStart = getRun(key).override;
   patchRun(key, { status: 'analyzing', error: null, requestId });
 
   const isCurrent = () => getRun(key).requestId === requestId;
@@ -148,7 +151,7 @@ export function startRunAssessment(key: string, input: StartRunAssessmentInput):
             prompt,
             cliName: result.cliName,
           },
-          override: null,
+          override: getRun(key).override === pickAtStart ? null : getRun(key).override,
           status: 'ready',
           requestId: null,
         });
