@@ -24,8 +24,9 @@ final class FakeCore: MailCoreProtocol {
         MainActor.assumeIsolated { asked.append(said) }
     }
 
-    /// Also writes down what is asked, unless screens ask it by themselves.
-    private func answer<Value>(_ name: String, _ given: Any?..., isQuiet: Bool = false) async throws -> Value {
+    /// Also writes down what is asked, unless screens ask it by themselves. Not called `answer`, which the
+    /// core has too: Swift would try that one for every call and fail.
+    private func stub<Value>(_ name: String, _ given: Any?..., isQuiet: Bool = false) async throws -> Value {
         if !isQuiet { asked.append(([name] + given.map(shortly)).joined(separator: " ")) }
         if let error = answers[name] as? MailError { throw error }
         if Value.self == Void.self, answers[name] == nil { return () as! Value }
@@ -93,65 +94,65 @@ final class FakeCore: MailCoreProtocol {
     nonisolated func writeToLink(link: String) { note("writeToLink", link) }
 
     func news(tag: String) async -> News? { answers["news"] as? News }
-    func actOnNews(letter: NewLetter, action: Action) async throws { try await answer("actOnNews", letter, action) }
+    func actOnNews(letter: NewLetter, action: Action) async throws { try await stub("actOnNews", letter, action) }
     func replyToNews(letter: NewLetter, text: String) async throws -> ReplyState {
-        try await answer("replyToNews", letter, text)
+        try await stub("replyToNews", letter, text)
     }
-    func pushLink() async throws -> String { try await answer("pushLink") }
+    func pushLink() async throws -> String { try await stub("pushLink") }
     func addFolder(account: String, name: String, parent: String?) async throws {
-        try await answer("addFolder", account, name, parent)
+        try await stub("addFolder", account, name, parent)
     }
-    func below(paper: Paper) async throws -> Below { try await answer("below", isQuiet: true) }
+    func below(paper: Paper) async throws -> Below { try await stub("below", isQuiet: true) }
     func changePassword(account: String, current: String, new: String) async throws {
-        try await answer("changePassword", account, current, new)
+        try await stub("changePassword", account, current, new)
     }
     func confirmTwoFactor(account: String, code: String) async throws -> [String] {
-        try await answer("confirmTwoFactor", account, code)
+        try await stub("confirmTwoFactor", account, code)
     }
-    func deleteFolder(account: String, id: String) async throws { try await answer("deleteFolder", account, id) }
-    func deleteLabel(account: String, id: String) async throws { try await answer("deleteLabel", account, id) }
-    func deleteRule(account: String, id: String) async throws { try await answer("deleteRule", account, id) }
-    func deleteSender(account: String, id: String) async throws { try await answer("deleteSender", account, id) }
-    func emptyFolder(account: String, kind: String) async throws { try await answer("emptyFolder", account, kind) }
-    func endOtherSignIns(account: String) async throws { try await answer("endOtherSignIns", account) }
-    func endSignIn(account: String, id: String) async throws { try await answer("endSignIn", account, id) }
+    func deleteFolder(account: String, id: String) async throws { try await stub("deleteFolder", account, id) }
+    func deleteLabel(account: String, id: String) async throws { try await stub("deleteLabel", account, id) }
+    func deleteRule(account: String, id: String) async throws { try await stub("deleteRule", account, id) }
+    func deleteSender(account: String, id: String) async throws { try await stub("deleteSender", account, id) }
+    func emptyFolder(account: String, kind: String) async throws { try await stub("emptyFolder", account, kind) }
+    func endOtherSignIns(account: String) async throws { try await stub("endOtherSignIns", account) }
+    func endSignIn(account: String, id: String) async throws { try await stub("endSignIn", account, id) }
     func file(account: String, message: String, index: Int32) async throws -> FileOnPhone {
-        try await answer("file", account, message, index)
+        try await stub("file", account, message, index)
     }
-    func identities(account: String) async throws -> [IdentityView] { try await answer("identities", isQuiet: true) }
+    func identities(account: String) async throws -> [IdentityView] { try await stub("identities", isQuiet: true) }
     func letter(account: String, message: String, paper: Paper, showsPictures: Bool) async throws -> LetterView {
-        let letter: LetterView = try await answer("letter", isQuiet: true)
+        let letter: LetterView = try await stub("letter", isQuiet: true)
         return showsPictures ? changed(letter) { $0.hasHiddenPictures = false } : letter
     }
     func original(account: String, message: String) async throws -> FileOnPhone {
-        try await answer("original", account, message)
+        try await stub("original", account, message)
     }
-    func profile(account: String) async throws -> Profile { try await answer("profile", isQuiet: true) }
+    func profile(account: String) async throws -> Profile { try await stub("profile", isQuiet: true) }
     func renameFolder(account: String, id: String, name: String) async throws {
-        try await answer("renameFolder", account, id, name)
+        try await stub("renameFolder", account, id, name)
     }
-    func rules(account: String) async throws -> [Rule] { try await answer("rules", isQuiet: true) }
+    func rules(account: String) async throws -> [Rule] { try await stub("rules", isQuiet: true) }
     func saveLabel(account: String, id: String, name: String, color: String) async throws {
-        try await answer("saveLabel", account, id, name, color)
+        try await stub("saveLabel", account, id, name, color)
     }
-    func saveRule(account: String, rule: Rule) async throws { try await answer("saveRule", account, rule.id, rule.name) }
+    func saveRule(account: String, rule: Rule) async throws { try await stub("saveRule", account, rule.id, rule.name) }
     func saveSender(account: String, sender: String, allow: Bool) async throws {
-        try await answer("saveSender", account, sender, allow)
+        try await stub("saveSender", account, sender, allow)
     }
-    func senders(account: String) async throws -> [Sender] { try await answer("senders", isQuiet: true) }
+    func senders(account: String) async throws -> [Sender] { try await stub("senders", isQuiet: true) }
     func setIdentity(
         account: String, id: String, name: String, signature: RichText, keepsRest: Bool, isDefault: Bool
     ) async throws -> [IdentityView] {
-        try await answer("setIdentity", account, id, name, wordsOf(signature), keepsRest, isDefault)
+        try await stub("setIdentity", account, id, name, wordsOf(signature), keepsRest, isDefault)
     }
-    func setName(account: String, name: String) async throws { try await answer("setName", account, name) }
-    func signIns(account: String) async throws -> [SignedIn] { try await answer("signIns", isQuiet: true) }
-    func startTwoFactor(account: String) async throws -> TwoFactorKey { try await answer("startTwoFactor", account) }
+    func setName(account: String, name: String) async throws { try await stub("setName", account, name) }
+    func signIns(account: String) async throws -> [SignedIn] { try await stub("signIns", isQuiet: true) }
+    func startTwoFactor(account: String) async throws -> TwoFactorKey { try await stub("startTwoFactor", account) }
     func stepUp(account: String, password: String, code: String) async throws {
-        try await answer("stepUp", account, password, code)
+        try await stub("stepUp", account, password, code)
     }
-    func stopTwoFactor(account: String) async throws { try await answer("stopTwoFactor", account) }
-    func suggest(words: String) async throws -> [PersonView] { try await answer("suggest", isQuiet: true) }
+    func stopTwoFactor(account: String) async throws { try await stub("stopTwoFactor", account) }
+    func suggest(words: String) async throws -> [PersonView] { try await stub("suggest", isQuiet: true) }
 }
 
 private func shortly(_ value: Any?) -> String {
