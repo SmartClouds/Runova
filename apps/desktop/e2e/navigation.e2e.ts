@@ -37,8 +37,11 @@ const DESTINATIONS: Destination[] = [
     label: 'Mail',
     hash: '#/mail/new',
     // A build without a released mail server has none to install, only others to connect to.
+    // Headings only: the page header's subtitle starts with "Your own email server" too.
     landmark: (page) =>
-      page.getByText('Connect to a mail server').or(page.getByText('Your own email server')),
+      page
+        .getByRole('heading', { name: 'Connect to a mail server', exact: true })
+        .or(page.getByRole('heading', { name: 'Your own email server', exact: true })),
   },
   {
     label: 'Token Usage',

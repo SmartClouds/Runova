@@ -13,12 +13,16 @@ test.afterEach(async () => {
   launched = undefined;
 });
 
-/** Runs in the main window's page, through the main process: a lost page cuts Playwright's own link. */
+/**
+ * Runs in the main window's page, through the main process: a lost page cuts Playwright's own link.
+ * The reload can swap the frame out while the script runs, which rejects with "Render frame was
+ * disposed". That only means the page is not up yet, so it answers null and the poll asks again.
+ */
 function askPage(current: LaunchedApp, script: string): Promise<unknown> {
   return current.app.evaluate(async ({ BrowserWindow }, code) => {
     const win = BrowserWindow.getAllWindows().find((one) => one.getMinimumSize()[0] === 960);
     if (!win || win.webContents.isCrashed() || win.webContents.isLoading()) return null;
-    return win.webContents.executeJavaScript(code);
+    return win.webContents.executeJavaScript(code).catch(() => null);
   }, script);
 }
 
