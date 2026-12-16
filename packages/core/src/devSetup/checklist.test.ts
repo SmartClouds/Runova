@@ -27,9 +27,11 @@ describe('buildChecklist', () => {
       'node',
       'npm',
       'gh',
+      'glab',
       'pnpm',
       'bun',
       'gh-auth',
+      'glab-auth',
     ]);
     expect(new Set(checklist.rows.map((row) => row.state.kind))).toEqual(new Set(['checking']));
     expect(checklist.summary).toMatchObject({ total: 4, ready: 0, checking: 4, missing: 0 });

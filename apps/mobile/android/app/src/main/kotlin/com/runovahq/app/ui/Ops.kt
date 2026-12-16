@@ -394,7 +394,7 @@ private fun IssueActions(detail: ErrorDetailView, intents: MonitoringIntents) {
 @Composable
 fun PipelineOverlay(view: AppView, intents: PipelineIntents): Boolean {
     view.pipelines.dispatchForm?.let {
-        DispatchForm(it, intents)
+        DispatchForm(it, view.pipelines.status?.dispatchLabel ?: "Run workflow", intents)
         return true
     }
     val log = view.pipelines.log
@@ -442,8 +442,8 @@ private fun PipelinesOverview(view: AppView, intents: PipelineIntents) {
         overview.problem != null -> RunovaEmptyState(RunovaIcons.Warning, overview.problem!!, "")
         overview.projects.isEmpty() -> RunovaEmptyState(
             RunovaIcons.Pipelines,
-            "No projects on GitHub",
-            "Projects whose code is on GitHub show their pipelines here.",
+            "No projects on GitHub or GitLab",
+            "Projects whose code is on GitHub or GitLab show their pipelines here.",
         )
         else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(overview.projects, key = { it.projectId }) { project ->
@@ -494,8 +494,8 @@ private fun ProjectPipelines(view: AppView, intents: PipelineIntents) {
         status.problem != null -> RunovaEmptyState(RunovaIcons.Warning, status.problem!!, "")
         status.workflows.isEmpty() -> RunovaEmptyState(
             RunovaIcons.Pipelines,
-            "No workflows",
-            "This repository has no GitHub Actions workflows.",
+            status.emptyTitle,
+            status.emptyBody,
         )
         else -> WorkflowList(status, view.autoFix, view.prompts.options, intents)
     }
@@ -558,7 +558,7 @@ private fun WorkflowCard(
 }
 
 @Composable
-private fun DispatchForm(form: DispatchFormView, intents: PipelineIntents) {
+private fun DispatchForm(form: DispatchFormView, runLabel: String, intents: PipelineIntents) {
     val colors = RunovaTheme.colors
     val values = remember(form.workflowId) {
         mutableStateMapOf<String, String>().apply {
@@ -603,7 +603,7 @@ private fun DispatchForm(form: DispatchFormView, intents: PipelineIntents) {
         }
         form.error?.let { RunovaText(it, Modifier.padding(horizontal = 16.dp), RunovaType.small, colors.destructive) }
         RunovaButton(
-            "Run workflow",
+            runLabel,
             onClick = { intents.submitDispatch(values.toMap()) },
             Modifier.fillMaxWidth().padding(16.dp),
             icon = RunovaIcons.Play,

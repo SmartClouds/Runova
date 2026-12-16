@@ -30,6 +30,7 @@ import type {
   ErrorStatusChange,
 } from '../../../shared/errorTrackingTypes';
 import type { HealthTargetSummary } from '../../../shared/healthTypes';
+import { hostKindOf, hostProblemOf } from './forgeWords';
 import { ManageError, type ManageMethods } from './session';
 
 export interface ManageMonitoringDeps {
@@ -200,10 +201,9 @@ function runOf(run: GithubWorkflowRunInfo): ManagePipelineRun {
 }
 
 function statusProblem(status: ProjectPipelineStatus): string | null {
+  const hostProblem = hostProblemOf(status);
+  if (hostProblem) return hostProblem;
   if (!status.cliAvailable) return "GitHub CLI isn't installed on this computer.";
-  if (!status.authenticated && status.forge) {
-    return status.error ?? "This project's GitLab server isn't connected on this computer.";
-  }
   if (!status.authenticated) return "GitHub CLI isn't signed in on this computer.";
   if (!status.github && !status.forge) return "This project isn't on GitHub or GitLab.";
   return status.error ?? null;
@@ -267,6 +267,7 @@ export function opsMethods(
       const status = await pipelines.status(project(params));
       return {
         problem: statusProblem(status),
+        host: hostKindOf(status),
         workflows: status.workflows.map((workflow) => {
           const run = status.runsByWorkflowId[workflow.id];
           return {
@@ -287,6 +288,7 @@ export function opsMethods(
           projectId: one.projectId,
           projectName: one.projectName,
           problem: one.error === undefined ? null : shorten(one.error, MAX_FAILURE),
+          host: one.host ?? 'github',
           runs: one.runs
             .slice(0, MAX_OVERVIEW_RUNS)
             .map((run) => ({ ...runOf(run), workflowName: run.name })),

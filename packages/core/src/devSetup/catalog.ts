@@ -177,6 +177,35 @@ export const DEV_ITEMS: readonly DevItem[] = [
     manualUrl: 'https://cli.github.com',
   },
   {
+    id: 'glab',
+    name: 'GitLab CLI',
+    description:
+      'Opens merge requests, reads issues and pipelines and signs in to GitLab, gitlab.com or your own server, from the terminal.',
+    stack: 'essentials',
+    optional: true,
+    minVersion: '1.36.0',
+    detect: {
+      kind: 'command',
+      command: 'glab',
+      args: ['--version'],
+      fallbackPaths: ['%ProgramFiles%\\glab\\glab{exe}'],
+    },
+    recipes: {
+      win32: [{ kind: 'winget', id: 'GLab.GLab' }],
+      darwin: [{ kind: 'brew', formula: 'glab' }],
+      linux: [
+        {
+          kind: 'pkg',
+          apt: ['glab'],
+          dnf: ['glab'],
+          pacman: ['glab'],
+          note: 'Older distributions do not ship glab. If yours has no package, use the releases page.',
+        },
+      ],
+    },
+    manualUrl: 'https://gitlab.com/gitlab-org/cli#installation',
+  },
+  {
     id: 'pnpm',
     name: 'pnpm',
     description: 'A faster package manager. The Runova repository itself is built with it.',
@@ -223,6 +252,20 @@ export const DEV_ITEMS: readonly DevItem[] = [
       kind: 'terminal-only',
       command: 'gh auth login --web',
       note: 'Sign-in opens your browser and asks for a code, so it runs in a terminal.',
+    }),
+  },
+  {
+    id: 'glab-auth',
+    name: 'GitLab sign-in',
+    description: 'Signs the GitLab CLI in to gitlab.com or your own GitLab server.',
+    stack: 'essentials',
+    optional: true,
+    dependsOn: ['glab'],
+    detect: { kind: 'command', command: 'glab', args: ['auth', 'status'], noVersion: true },
+    recipes: everyOs({
+      kind: 'terminal-only',
+      command: 'glab auth login',
+      note: 'It asks for the server and a token, so it runs in a terminal. For your own server, add --hostname and its address.',
     }),
   },
 

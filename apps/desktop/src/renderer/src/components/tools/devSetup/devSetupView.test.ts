@@ -244,7 +244,13 @@ describe('describeRow: missing and outdated', () => {
       inApp,
     );
 
+    const gitlab = describeRow(
+      rowFor('glab-auth', { glab: found('1.53.0'), 'glab-auth': absent }),
+      inApp,
+    );
+
     expect(signIn.action?.label).toBe('Sign in to GitHub');
+    expect(gitlab.action?.label).toBe('Sign in to GitLab');
     expect(licenses.action?.label).toBe('Accept Android SDK licenses');
     expect(docker.action?.label).toBe('Start Docker');
   });

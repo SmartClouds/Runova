@@ -48,7 +48,7 @@ private fun run(state: PipelineRunState) =
     PipelineRunView(41, "Fix login", "main", 41u, state, "Failed", false)
 
 private fun pipelines(state: PipelineRunState) = PipelinesScreen(
-    PipelinesStatusView(null, listOf(WorkflowView(7, "CI", true, run(state), emptyList()))),
+    PipelinesStatusView(null, listOf(WorkflowView(7, "CI", true, run(state), emptyList())), "GitHub", "Run workflow", "No workflows", "This repository has no GitHub Actions workflows."),
     false, null, null, null, null, false, false,
 )
 

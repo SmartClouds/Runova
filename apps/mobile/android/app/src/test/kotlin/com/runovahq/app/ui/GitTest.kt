@@ -52,7 +52,7 @@ private val files = listOf(
 )
 
 private fun state(list: List<GitFileView> = files, operation: String? = null, isRepo: Boolean = true) =
-    GitStateView(isRepo, "master", false, "origin/master", 1u, 2u, true, operation, list, false)
+    GitStateView(isRepo, "master", false, "origin/master", 1u, 2u, true, operation, list, false, "GitHub", "Pull request")
 
 private fun view(
     git: GitScreen = GitScreen(state(), false, null, false, emptyList(), emptyList()),

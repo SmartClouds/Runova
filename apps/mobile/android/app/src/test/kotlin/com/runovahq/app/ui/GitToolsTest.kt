@@ -53,7 +53,7 @@ private fun file(path: String, group: GitGroup, conflict: String? = null) =
     GitFileView(path, null, group, "M", conflict, 3u, 1u, false)
 
 private fun gitWith(files: List<GitFileView>) = GitScreen(
-    GitStateView(true, "main", false, "origin/main", 0u, 0u, true, null, files, false),
+    GitStateView(true, "main", false, "origin/main", 0u, 0u, true, null, files, false, "GitHub", "Pull request"),
     false, null, false, emptyList(), emptyList(),
 )
 
@@ -95,12 +95,12 @@ class GitToolsTest {
     ) = appView(connection = computer, projects = listOf(project), selected = "p1", git = gitWith(files), gitTools = tools, gitMore = more)
 
     private val noPr = GitPrView(
-        false, "fix/login", "main", "2 commits to send", false, true, null, null, false, null, false, null, null, null, null,
+        false, "Pull request", "Open on GitHub", "Open pull request", "Finish on GitHub", "fix/login", "main", "2 commits to send", false, true, null, null, false, null, false, null, null, null, null,
     )
 
     private val openPr = noPr.copy(
         canCreate = false,
-        pr = GitPrInfoView(12u, "Fix login", "https://x/12", "Open", "Approved", "+10 -2, 3 checks passed", "1 open review thread", false),
+        pr = GitPrInfoView(12u, "#12", "Fix login", "https://x/12", "Open", "Approved", "+10 -2, 3 checks passed", "1 open review thread", false),
     )
 
     private fun snapshot(name: String) {
@@ -248,6 +248,24 @@ class GitToolsTest {
         compose.onNodeWithText("Post as a comment").performClick()
 
         assertEquals("Looks fine", posted)
+    }
+
+    @Test
+    fun aMergeRequestOnGitlabIsShownInGitlabWords() {
+        val onGitlab = openPr.copy(
+            title = "Merge request",
+            openLabel = "Open on GitLab",
+            createLabel = "Open merge request",
+            finishLabel = "Finish on GitLab",
+            pr = openPr.pr!!.copy(numberLabel = "!12"),
+        )
+        show(view(emptyList(), more = GitMoreScreen(onGitlab, null)), GitIntents())
+
+        compose.onNodeWithText("Merge request").assertExists()
+        compose.onNodeWithText("!12").assertExists()
+        compose.onNodeWithText("Open on GitLab").assertExists()
+        compose.onNodeWithText("Open on GitHub").assertDoesNotExist()
+        compose.onNodeWithText("#12").assertDoesNotExist()
     }
 
     @Test

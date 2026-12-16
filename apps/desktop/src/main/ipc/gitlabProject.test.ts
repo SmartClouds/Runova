@@ -99,15 +99,22 @@ describe.skipIf(!hasGit())('a project on GitLab', () => {
     });
   });
 
-  it('says to connect the server once the connection is gone', async () => {
+  it('still knows the server is a GitLab once its connection is gone, and asks to connect it', async () => {
     const [connection] = await invoke<{ id: string }[]>(IPC.gitlab.list);
     await invoke(IPC.gitlab.remove, connection.id);
-    // A loopback address has no "gitlab" in it, so without a connection it is just some host.
-    expect(await status()).toMatchObject({ unknownServer: gitlab.url, pr: null });
+    // A loopback address has no "gitlab" in it, but the server answers like one, so it is still
+    // known as a GitLab after its connection is gone, and asks to be connected again.
+    const host = gitlab.url.replace('http://', '');
+    expect(await status()).toMatchObject({
+      authenticated: false,
+      access: 'connect',
+      forge: { kind: 'gitlab', host },
+      pr: null,
+    });
     expect(await invoke(IPC.github.overview, PROJECT_ID)).toMatchObject({
       ok: false,
-      onGithub: false,
-      unknownServer: gitlab.url,
+      access: 'connect',
+      error: `Connect ${host} with an access token to use it here.`,
     });
   });
 

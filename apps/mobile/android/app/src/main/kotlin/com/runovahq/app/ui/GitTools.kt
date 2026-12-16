@@ -291,7 +291,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
             intents.prReviewTaken()
         }
     }
-    RunovaScreen("Pull request", subtitle = pr.branchLabel.ifEmpty { null }, onBack = intents.closePr) {
+    RunovaScreen(pr.title, subtitle = pr.branchLabel.ifEmpty { null }, onBack = intents.closePr) {
         if (pr.loading) {
             Box(Modifier.weight(1f)) { LoadingRows() }
         } else {
@@ -306,7 +306,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             RunovaBadge(info.stateLabel, BadgeTone.Primary, dot = true)
                             info.reviewLabel?.let { RunovaBadge(it, BadgeTone.Success) }
-                            RunovaText("#${info.number}", style = RunovaType.small, color = colors.mutedForeground)
+                            RunovaText(info.numberLabel, style = RunovaType.small, color = colors.mutedForeground)
                         }
                         RunovaText(info.title, style = RunovaType.title)
                         RunovaText(
@@ -315,7 +315,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
                             color = if (info.checksFailed) colors.destructive else colors.mutedForeground,
                         )
                         info.unresolvedLabel?.let { RunovaText(it, style = RunovaType.small, color = colors.warning) }
-                        RunovaChip("Open on GitHub", { links.openUri(info.url) }, icon = RunovaIcons.External)
+                        RunovaChip(pr.openLabel, { links.openUri(info.url) }, icon = RunovaIcons.External)
                     }
                     RunovaButton(
                         if (pr.reviewing) "Stop" else "Review with AI",
@@ -357,7 +357,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
                         RunovaToggle(draft, { draft = it }, "Open as a draft")
                     }
                     RunovaButton(
-                        "Open pull request",
+                        pr.createLabel,
                         onClick = { intents.createPr(title.trim(), body, draft) },
                         Modifier.fillMaxWidth(),
                         enabled = title.isNotBlank() && !pr.suggesting,
@@ -365,7 +365,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
                     )
                 }
                 pr.fallbackUrl?.let { url ->
-                    RunovaChip("Finish on GitHub", { links.openUri(url) }, icon = RunovaIcons.External, tone = ChipTone.Primary)
+                    RunovaChip(pr.finishLabel, { links.openUri(url) }, icon = RunovaIcons.External, tone = ChipTone.Primary)
                 }
             }
         }

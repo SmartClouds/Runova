@@ -25,6 +25,21 @@ language: merge requests with `!12`, CI/CD pipelines, the To-Do list.
   the arguments, in `.git/config` or in a log.
 - **Pipelines:** GitLab has no list of workflows, so a project has one row for its CI
   configuration. Jobs are grouped by stage and log sections become log groups.
+- **Recognising a server nobody connected yet:** an address on an unknown host is asked, without
+  a token, whether it is a GitLab. `GET /api/v4/version` answers 401 with GitLab's own body (or
+  200 with a version, or an `x-gitlab-meta` header), then `GET /api/v4/projects/<path>` answers
+  GitLab's 404 or the project. Redirects are not followed and nothing secret is sent. The verdict
+  is kept for a day (a "no" for ten minutes, an unreachable host for one). From then on the clone
+  shows the GitLab mark, the project offers to connect the server, and the panel, the Pipelines
+  button and the dashboard card speak GitLab's words.
+- **The phone:** the bridge sends the host with the git state, the merge request, pipelines and
+  the status list, and the phone's core turns it into words ("Merge request", `!12`, "Run
+  pipeline", "Open on GitLab"). A GitLab server that is not connected, is locked or needs a new
+  token says so, never "GitHub CLI isn't signed in". Connected servers get their own row in the
+  phone's list of what the computer has.
+- **Dev Tools:** the GitLab CLI (`glab`, winget `GLab.GLab`) and its sign-in sit next to the
+  GitHub CLI, both optional. Runova itself talks to GitLab with the server's token and does not
+  need `glab`.
 
 ## Acceptance criteria
 
@@ -43,4 +58,3 @@ language: merge requests with `!12`, CI/CD pipelines, the To-Do list.
 - GitHub billing, installing or cleaning runners, and the contribution chart stay GitHub only.
 - Deploy's release picker and registries stay as they are.
 - GitLab connections are kept on this computer and are not synced.
-- The phone shows GitLab projects' data, with the labels it already has.
