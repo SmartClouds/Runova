@@ -622,6 +622,19 @@ impl Runner {
         }
     }
 
+    /// The server put a new letter in a conversation of its own, and the row in the lists goes
+    /// there now. Otherwise it moves when the server's copy comes in, and an action on the row
+    /// as it was shown finds nothing.
+    fn rethread(&mut self, account: &str, id: &str, thread: &str) {
+        let Some(key) = self.lane(account).map(|lane| lane.key) else {
+            return;
+        };
+        if let Ok(Some(mut message)) = self.db.message(key, id) {
+            message.thread_id = thread.to_owned();
+            let _ = self.db.put(key, &[message]);
+        }
+    }
+
     /// After a page of changes: what the phone has is newer.
     pub fn put_drafts(&mut self, account: &str) {
         let Some(key) = self.lane(account).map(|lane| lane.key) else {
@@ -1342,6 +1355,9 @@ impl Runner {
             Step::Save(edits) => {
                 let saved: Draft = read(body)?;
                 draft.version = saved.version;
+                if draft.thread != saved.thread_id {
+                    self.rethread(account, id, &saved.thread_id);
+                }
                 draft.thread = saved.thread_id;
                 if draft.removed.is_empty() {
                     draft.files = saved.files;

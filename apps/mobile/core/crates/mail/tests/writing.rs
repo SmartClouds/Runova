@@ -679,6 +679,13 @@ async fn drafts_can_be_thrown_away_from_the_list() {
         account: row.account.clone(),
         thread: row.thread.clone(),
     };
+    // The server's copy comes in before the tap on the row as it was shown.
+    app.core.refresh();
+    app.until("the server's copy", |v| {
+        !v.mailbox.as_ref().unwrap().is_refreshing
+            && v.mailbox.as_ref().unwrap().rows[0].thread == id
+    })
+    .await;
     app.core.act(Action::Trash, vec![at], None, None);
 
     app.until("no draft", |v| mailbox_subjects(v).is_empty())
