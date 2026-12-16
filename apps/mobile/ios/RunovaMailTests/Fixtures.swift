@@ -120,7 +120,9 @@ func push(
         })
 }
 
-func new(_ thread: String = "a", _ sender: String = "Noor Haddad", _ subject: String = "Keys for the house") -> NewLetter {
+func newLetter(
+    _ thread: String = "a", _ sender: String = "Noor Haddad", _ subject: String = "Keys for the house"
+) -> NewLetter {
     NewLetter(
         account: "1", thread: thread, message: "m-\(thread)", sender: sender, address: "noor@example.org", initials: "NH",
         tone: 2, subject: subject, preview: "They are in the box.", at: at("2026-12-14T09:41"))
