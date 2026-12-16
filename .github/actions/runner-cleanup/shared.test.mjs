@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   busiestProcessesIn,
   etimeSeconds,
+  leftoverContainersIn,
   replacedWebsiteImages,
   strayProcessesIn,
 } from './shared.mjs';
@@ -76,4 +77,50 @@ test('replacedWebsiteImages picks every website image but the newest of each', (
     'runova-website-api:4.8.0',
     'runova-website-web:4.7.1',
   ]);
+});
+
+test('leftoverContainersIn picks test containers and network orphans, only old ones when busy', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const server = 'a'.repeat(64);
+  const line = (id, name, image, mode, created) =>
+    [id.repeat(64), `/${name}`, image, mode, created].join('\t');
+  const lines = [
+    // A test server that is still running: young.
+    `${server}\t/runova-test-debian-13-1-2\trunova-test-server:debian-13\tbridge\t2026-12-16T11:00:00.123456789Z`,
+    // Its registry, by name: a test's, and its network's owner is there.
+    line(
+      'b',
+      'runova-test-debian-13-1-2-registry',
+      'registry:3',
+      `container:${server}`,
+      '2026-12-16T11:00:01Z',
+    ),
+    // A registry whose server is gone, from a run two days ago.
+    line('c', 'elated_turing', 'registry:3', `container:${'f'.repeat(64)}`, '2026-12-14T03:00:00Z'),
+    // A test server a cancelled job left a day ago, found by its image.
+    line('d', 'nice_name', 'runova-test-server:rocky-9', 'bridge', '2026-12-15T10:00:00Z'),
+    // Joined by name, owner still there: stays.
+    line(
+      'e',
+      'sidecar',
+      'busybox:1.37',
+      'container:runova-test-debian-13-1-2',
+      '2026-12-01T00:00:00Z',
+    ),
+    // Someone else's, old: stays.
+    line('9', 'curalink-postgres-1', 'postgres:17', 'curalink_default', '2026-11-01T00:00:00Z'),
+    // A creation time that does not parse.
+    line('8', 'runova-e2e-ftp-1', 'ftp', 'bridge', 'yesterday'),
+    '',
+  ];
+
+  assert.deepEqual(leftoverContainersIn(lines, { now }), {
+    tests: [server, 'b'.repeat(64), 'd'.repeat(64), '8'.repeat(64)],
+    orphans: ['c'.repeat(64)],
+  });
+  assert.deepEqual(leftoverContainersIn(lines, { now, minAgeMs: 12 * 60 * 60 * 1000 }), {
+    tests: ['d'.repeat(64)],
+    orphans: ['c'.repeat(64)],
+  });
+  assert.deepEqual(leftoverContainersIn([]), { tests: [], orphans: [] });
 });

@@ -216,6 +216,51 @@ export function replacedWebsiteImages(lines) {
   });
 }
 
+/** Container, network and volume names the tests give the Docker objects they make on the host. */
+export const TEST_NAMES = /^(runova-(test|e2e|pebble|challtestsrv|wpc|acme|nginx|files)-|e28-)/;
+/** Images the tests build. A container of one of these is a test's, whatever its name. */
+export const TEST_IMAGES = /^runova-(test-server|backup-targets|nginx-harness|nginx-upstream)(:|$)/;
+
+/** The format `docker inspect` gets for leftoverContainersIn. */
+export const CONTAINER_FORMAT =
+  '{{.Id}}\t{{.Name}}\t{{.Config.Image}}\t{{.HostConfig.NetworkMode}}\t{{.Created}}';
+
+/**
+ * The containers an earlier job left, out of `docker inspect` lines in CONTAINER_FORMAT for every
+ * container there is, and created at least `minAgeMs` before `now`:
+ *
+ * - `tests`: the tests' own, by name or image.
+ * - `orphans`: any that share the network of a container that is gone. A test that ran a helper
+ *   inside a test server's network (the mail installer's registry) and crashed before it stopped
+ *   it leaves one: it keeps running after the server is removed, with no network at all, and holds
+ *   on to its volume, so no prune ever frees that.
+ *
+ * With another job running on the machine, only old ones may go (a running job's are young).
+ */
+export function leftoverContainersIn(lines, { now = Date.now(), minAgeMs = 0 } = {}) {
+  const containers = lines
+    .map((line) => line.trim().split('\t'))
+    .filter((fields) => fields.length === 5)
+    .map(([id, name, image, mode, created]) => ({
+      id,
+      name: name.replace(/^\//, ''),
+      image,
+      mode,
+      created: Date.parse(created),
+    }));
+  const known = new Set(containers.flatMap(({ id, name }) => [id, name]));
+  // A creation time that does not parse only counts as old when age does not matter.
+  const old = containers.filter(({ created }) => minAgeMs === 0 || now - created >= minAgeMs);
+  return {
+    tests: old
+      .filter(({ name, image }) => TEST_NAMES.test(name) || TEST_IMAGES.test(image))
+      .map(({ id }) => id),
+    orphans: old
+      .filter(({ mode }) => mode.startsWith('container:') && !known.has(mode.slice(10)))
+      .map(({ id }) => id),
+  };
+}
+
 /**
  * Removes the images and build cache that newer ones replaced. Other tagged images stay, they are
  * what the next job uses, and Docker itself keeps whatever is in use.
@@ -233,6 +278,13 @@ export function dockerImages() {
   const age = diskIsShort() ? '24h' : '168h';
   const cache = run('docker', ['builder', 'prune', '--force', '--filter', `until=${age}`]);
   console.log(`Build cache unused for ${age}: ${cache.stdout.trim().split('\n').at(-1) ?? ''}`);
+  // Anonymous volumes no container uses any more (named ones stay, a prune leaves them alone since
+  // Docker 23). A forced `docker rm` without -v leaves the container's anonymous volumes behind,
+  // and the mail installer's test left a registry full of images that way on every run.
+  const volumes = run('docker', ['volume', 'prune', '--force']);
+  console.log(`Unused anonymous volumes: ${volumes.stdout.trim().split('\n').at(-1) ?? ''}`);
+  // So a log of a short disk says what Docker holds.
+  if (diskIsShort()) console.log(run('docker', ['system', 'df']).stdout.trim());
 }
 
 /**

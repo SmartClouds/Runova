@@ -11,14 +11,15 @@
 //
 // Once a day, since these take longer and only grow slowly: packages nothing uses any more in
 // the pnpm store, NuGet's packages folder and the native-module header caches, the .NET and Node
-// versions setup-dotnet and setup-node have replaced in the tool cache, and replaced Docker images
-// and old build cache. What is still in use stays, so the next job does not download it again. The
+// versions setup-dotnet and setup-node have replaced in the tool cache, replaced Docker images, old
+// build cache and anonymous volumes no container uses. What is still in use stays, so the next job does not download it again. The
 // Docker part does not wait for the day to pass when the disk is short, here or in main.mjs.
 //
 // A machine can have more than one runner (smartvpn has two). The test containers carry no mark
-// of the job that made them, so they are only removed when no other job is running there: one
-// job's cleanup used to delete the containers another job's tests were still using. What a busy
-// machine leaves goes with the next job that ends alone. The daily steps are safe either way: each
+// of the job that made them, so while another job is running there only those older than any job
+// runs are removed: one job's cleanup used to delete the containers another job's tests were still
+// using. The rest of what a busy machine leaves goes with the next job that ends alone, or once it
+// is old enough. The daily steps are safe either way: each
 // runner has its own pnpm store and tool cache, and Docker's prune leaves what is in use.
 //
 // Nothing here fails the job. A step that goes wrong prints a warning and the rest still run.
@@ -37,6 +38,7 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
+  CONTAINER_FORMAT,
   cleanWorkspace,
   diskIsShort,
   dockerImages,
@@ -44,12 +46,15 @@ import {
   freeBytes,
   gigabytes,
   keepsDependencies,
+  leftoverContainersIn,
   otherJobs,
   removeTree,
   run,
+  STRAY_AFTER_SECONDS,
   skipReason,
   TEMP_PREFIX,
   TEMP_ROOT,
+  TEST_NAMES,
   warn,
 } from './shared.mjs';
 
@@ -60,10 +65,6 @@ const UNUSED_AFTER_MS = 30 * DAY_MS;
 const workspace = process.env.GITHUB_WORKSPACE;
 const toolCache = process.env.RUNNER_TOOL_CACHE;
 
-// Container, network and volume names the tests give the Docker objects they make on the host.
-const TEST_NAMES = /^(runova-(test|e2e|pebble|challtestsrv|wpc|acme|nginx|files)-|e28-)/;
-// Images the tests build. A container of one of these is a test's, whatever its name.
-const TEST_IMAGES = /^runova-(test-server|backup-targets|nginx-harness|nginx-upstream)(:|$)/;
 // Kept on purpose: Composer's download cache for the WordPress connector jobs.
 const KEEP_VOLUMES = new Set(['runova-wpc-composer-cache']);
 
@@ -87,13 +88,30 @@ function dockerLines(args) {
     .filter(Boolean);
 }
 
-function dockerLeftovers() {
-  const containers = dockerLines(['ps', '-a', '--format', '{{.ID}}\t{{.Names}}\t{{.Image}}'])
-    .map((line) => line.split('\t'))
-    .filter(([, name, image]) => TEST_NAMES.test(name) || TEST_IMAGES.test(image));
-  if (containers.length > 0) {
+/**
+ * Removes the test containers, networks and volumes earlier jobs left. With other jobs running on
+ * the machine (`alone` false), only containers older than any job runs go: both of smartvpn's
+ * runners are busy most of the time, so waiting for a quiet moment let a cancelled job's test
+ * servers, each with a Docker of its own full of images, pile up until the disk was full.
+ */
+function dockerLeftovers(alone) {
+  const all = dockerLines(['ps', '-a', '--quiet']);
+  const { tests, orphans } =
+    all.length === 0
+      ? { tests: [], orphans: [] }
+      : leftoverContainersIn(dockerLines(['inspect', '--format', CONTAINER_FORMAT, ...all]), {
+          minAgeMs: alone ? 0 : STRAY_AFTER_SECONDS * 1000,
+        });
+  const doomed = [...new Set([...tests, ...orphans])];
+  if (doomed.length > 0) {
     // -v takes their anonymous volumes along (the test servers keep Docker's layers in one).
-    run('docker', ['rm', '--force', '--volumes', ...containers.map(([id]) => id)]);
+    run('docker', ['rm', '--force', '--volumes', ...doomed]);
+  }
+  const removed = `${tests.length} test containers and ${orphans.length} left without a network`;
+  if (!alone) {
+    const hours = STRAY_AFTER_SECONDS / 3600;
+    console.log(`Removed ${removed}, older than ${hours} hours since other jobs are running.`);
+    return;
   }
   const networks = dockerLines(['network', 'ls', '--format', '{{.Name}}']).filter((name) =>
     TEST_NAMES.test(name),
@@ -103,9 +121,7 @@ function dockerLeftovers() {
     (name) => TEST_NAMES.test(name) && !KEEP_VOLUMES.has(name),
   );
   if (volumes.length > 0) run('docker', ['volume', 'rm', '--force', ...volumes]);
-  console.log(
-    `Removed ${containers.length} containers, ${networks.length} networks and ${volumes.length} volumes.`,
-  );
+  console.log(`Removed ${removed}, ${networks.length} networks and ${volumes.length} volumes.`);
 }
 
 /**
@@ -363,13 +379,12 @@ if (skip) {
     step('Test containers, networks and volumes', () => {
       const others = otherJobs();
       if (others === null) {
-        console.log('Could not tell whether other jobs are running here, so test containers stay.');
+        console.log('Could not tell whether other jobs are running here, so only old ones go.');
       } else if (others > 0) {
         const who = others === 1 ? 'Another job is' : `${others} other jobs are`;
-        console.log(`${who} running on this machine, so test containers stay.`);
-      } else {
-        dockerLeftovers();
+        console.log(`${who} running on this machine, so only old ones go.`);
       }
+      dockerLeftovers(others === 0);
     });
   }
   if (dailyDue()) {

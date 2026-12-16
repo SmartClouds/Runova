@@ -64,32 +64,53 @@ class MailServer {
   static async start(image: (typeof DISTRO_IMAGES)[number]): Promise<MailServer> {
     const port = 20_000 + Math.floor(Math.random() * 20_000);
     const server = await startTestServer(image, { publish: [port] });
-    const registry = docker([
-      'run',
-      '--detach',
-      '--rm',
-      `--network=container:${server.name}`,
-      '--env',
-      `REGISTRY_HTTP_ADDR=0.0.0.0:${port}`,
-      'registry:3',
-    ]);
+    // Named like the test server, so the CI runner's cleanup removes one a crashed run left.
+    const registry = `${server.name}-registry`;
     const mail = new MailServer(server, registry, port);
-    for (const [name, tag] of [
-      [IMAGE, 'runova-mail:one'],
-      [IMAGE, 'runova-mail:two'],
-      [BAD, 'runova-mail:bad'],
-      [CHANGED, 'runova-mail:changed'],
-      [garage, 'garage:one'],
-    ]) {
-      docker(['tag', name, `127.0.0.1:${port}/${tag}`]);
-      docker(['push', '--quiet', `127.0.0.1:${port}/${tag}`]);
-      docker(['rmi', `127.0.0.1:${port}/${tag}`]);
+    try {
+      docker([
+        'run',
+        '--detach',
+        '--rm',
+        '--name',
+        registry,
+        `--network=container:${server.name}`,
+        '--env',
+        `REGISTRY_HTTP_ADDR=0.0.0.0:${port}`,
+        'registry:3',
+      ]);
+      for (const [name, tag] of [
+        [IMAGE, 'runova-mail:one'],
+        [IMAGE, 'runova-mail:two'],
+        [BAD, 'runova-mail:bad'],
+        [CHANGED, 'runova-mail:changed'],
+        [garage, 'garage:one'],
+      ]) {
+        docker(['tag', name, `127.0.0.1:${port}/${tag}`]);
+        try {
+          docker(['push', '--quiet', `127.0.0.1:${port}/${tag}`]);
+        } finally {
+          docker(['rmi', `127.0.0.1:${port}/${tag}`]);
+        }
+      }
+    } catch (error) {
+      // The caller never gets this server, so nothing else would stop it. A registry left running
+      // outlives the server it shares a network with, and keeps every image pushed to it.
+      mail.stop();
+      throw error;
     }
     return mail;
   }
 
   stop(): void {
-    docker(['rm', '--force', this.registry]);
+    try {
+      // -v: registry:3 keeps the pushed images in an anonymous volume, which a forced remove leaves
+      // behind (--rm only takes it along when the container exits by itself). Each run left a few
+      // hundred MB that way, and the CI runner's disk filled up.
+      docker(['rm', '--force', '--volumes', this.registry]);
+    } catch {
+      // Never started, or already gone.
+    }
     this.server.stop();
   }
 
