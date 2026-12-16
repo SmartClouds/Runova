@@ -1,4 +1,4 @@
-import { isGitlabKey, repoKeyKind, repoKeyLabel } from '@runova/core';
+import { repoKeyKind, repoKeyLabel } from '@runova/core';
 import type { GithubActionsHistoryItem } from '@shared/apiTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -6,8 +6,9 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SparklineChart } from '@/components/dashboard/SparklineChart';
 import { ForgeIcon } from '@/components/forge/ForgeIcon';
+import { openConnectGitlab } from '@/components/forge/gitlabDialogsStore';
 import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
-import { ExternalLink, Github, History, RefreshCw, X } from '@/components/icons';
+import { DiagramProject, ExternalLink, History, RefreshCw, X } from '@/components/icons';
 import { Chip, TileHeader } from '@/components/pageKit';
 import { CopyRunErrorButton } from '@/components/pipelines/CopyRunErrorButton';
 import { RunStatusIcon, runTone } from '@/components/pipelines/runStatus';
@@ -64,7 +65,15 @@ function GhSetupHint({
         <button type="button" className="underline underline-offset-2" onClick={onInstall}>
           GitHub CLI
         </button>{' '}
-        to chart Actions.
+        or{' '}
+        <button
+          type="button"
+          className="underline underline-offset-2"
+          onClick={() => openConnectGitlab({})}
+        >
+          connect a GitLab server
+        </button>{' '}
+        to chart pipelines.
       </p>
     );
   }
@@ -176,6 +185,8 @@ export function GithubActionsCard({
   const activity = activityQuery.data;
   const days = activity?.days ?? [];
   const runs = activity?.runs ?? [];
+  // The hosts the runs come from: one names the card after it, a mix keeps it plain.
+  const hosts = [...new Set(runs.map((run) => repoKeyKind(run.repo)))];
   const loading = activityQuery.isPending;
   const refreshing = activityQuery.isFetching;
   const connected = activity?.ok === true && activity.cliAvailable && activity.authenticated;
@@ -227,24 +238,31 @@ export function GithubActionsCard({
         <div className="flex h-full flex-col p-4">
           <TileHeader
             className="mb-2"
-            icon={<Github />}
-            title={runs.some((run) => isGitlabKey(run.repo)) ? 'Pipelines' : 'GitHub Actions'}
+            icon={hosts.length === 1 ? <ForgeIcon kind={hosts[0]} plain /> : <DiagramProject />}
+            title={
+              hosts.length === 1
+                ? hosts[0] === 'gitlab'
+                  ? 'GitLab pipelines'
+                  : 'GitHub Actions'
+                : 'Pipelines'
+            }
             actions={
               <>
-                <SimpleTooltip label="Actions history">
+                <SimpleTooltip label="Pipeline history">
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => setHistoryOpen(true)}
-                    aria-label="Actions history"
+                    aria-label="Pipeline history"
                   >
                     <History className="h-3.5 w-3.5" />
                   </Button>
                 </SimpleTooltip>
-                <SimpleTooltip label="Refresh GitHub Actions">
+                <SimpleTooltip label="Refresh pipelines">
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    aria-label="Refresh pipelines"
                     onClick={() => {
                       void queryClient.invalidateQueries({
                         queryKey: queryKeys.githubActionsActivity,
@@ -354,8 +372,8 @@ export function GithubActionsCard({
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <DialogHeader className="px-6 pb-3 pt-6">
-            <DialogTitle>Actions history</DialogTitle>
-            <DialogDescription>Recent workflow runs across your GitHub projects.</DialogDescription>
+            <DialogTitle>Pipeline history</DialogTitle>
+            <DialogDescription>Recent pipeline runs across your projects.</DialogDescription>
           </DialogHeader>
           <OverflowScroll className="max-h-[min(24rem,50vh)] px-3">
             {activityQuery.isPending ? (

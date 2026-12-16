@@ -13,6 +13,7 @@ function job(overrides: Partial<CloneJob> = {}): CloneJob {
     projectName: 'My app',
     repoUrl: 'https://github.com/acme/my-app',
     repoLabel: 'acme/my-app',
+    host: 'github',
     folderPath: 'C:/code/my-app',
     attach: false,
     status: 'running',

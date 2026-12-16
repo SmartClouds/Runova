@@ -58,4 +58,22 @@ describe('RunDetailsDialog', () => {
     await user.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("wears the GitLab mark and the project's path for a GitLab pipeline", () => {
+    const gitlab = {
+      ...ITEM,
+      repo: 'gitlab:git.acme.dev/team/app',
+      workflowName: 'Pipeline',
+      htmlUrl: 'https://git.acme.dev/team/app/-/pipelines/2',
+    };
+    renderWithProviders(
+      <RunDetailsDialog item={gitlab} project={project} open onOpenChange={vi.fn()} />,
+      { bridge: { 'pipelines.runDetails': { ok: true, jobs: [] } } },
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Pipeline #42' });
+    expect(dialog).toHaveTextContent('team/app');
+    expect(dialog).not.toHaveTextContent('gitlab:');
+    expect(dialog.querySelector('[data-mark="gitlab"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-mark="github"]')).toBeNull();
+  });
 });

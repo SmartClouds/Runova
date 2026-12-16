@@ -2,6 +2,7 @@ import { isGitlabKey, repoKeyLabel } from '@runova/core';
 import { useNavigate } from 'react-router-dom';
 import { useForge } from '@/components/forge/ForgeProvider';
 import { GitlabSetupNotice } from '@/components/forge/GitlabSetupNotice';
+import { GitBranch } from '@/components/icons';
 import { DEV_SETUP_ROUTE } from '@/components/tools/routes';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -62,6 +63,7 @@ export function PipelinesNotice({
     case 'no-remote':
       return (
         <PanelNotice
+          icon={GitBranch}
           title="No pipelines here"
           body="This repository is not hosted on GitHub or GitLab."
         />

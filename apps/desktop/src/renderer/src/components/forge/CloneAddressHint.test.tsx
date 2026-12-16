@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../test/renderer/renderWithProviders';
 import { CloneAddressHint } from './CloneAddressHint';
 import { useGitlabDialogs } from './gitlabDialogsStore';
@@ -34,6 +34,22 @@ describe('CloneAddressHint', () => {
     show('gitlab.com/team/app');
     expect(await screen.findByRole('button', { name: 'Connect gitlab.com' })).toBeInTheDocument();
     expect(screen.getByText(/private/)).toBeInTheDocument();
+  });
+
+  it('takes a self-hosted GitLab under a plain name for one, once the server says so', async () => {
+    const whereIs = vi.fn(async () => ({
+      kind: 'gitlab',
+      connected: false,
+      repo: { kind: 'gitlab', baseUrl: 'https://git.acme.dev', path: 'team/app' },
+    }));
+    const { container } = renderWithProviders(
+      <CloneAddressHint address="https://git.acme.dev/team/app" />,
+      { bridge: { 'gitlab.list': [], 'gitlab.whereIs': whereIs } },
+    );
+    expect(await screen.findByText('team/app')).toBeInTheDocument();
+    expect(whereIs).toHaveBeenCalledWith('https://git.acme.dev/team/app');
+    expect(container.querySelector('[data-mark="gitlab"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Connect git.acme.dev' })).toBeInTheDocument();
   });
 
   it('says what an address should look like, and nothing about an empty field', async () => {

@@ -70,6 +70,7 @@ function cloneJob(overrides: Partial<CloneJob> = {}): CloneJob {
     projectName: 'Apollo',
     repoUrl: 'https://github.com/me/my-app',
     repoLabel: 'me/my-app',
+    host: 'github',
     folderPath: 'C:\\code\\apollo',
     attach: false,
     status: 'running',
@@ -512,6 +513,44 @@ describe('ProjectsPage GitHub auto-clone', () => {
     );
     expect(bridge.$fn('projects.create')).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('clones from a self-hosted GitLab under a plain name, once the server says it is one', async () => {
+    const created = project({ id: 'p12', name: 'apollo' });
+    const address = 'https://git.acme.dev/team/app';
+    const { user, bridge } = renderWithProviders(<ProjectsPage />, {
+      bridge: {
+        'projects.pickFolder': async () => 'C:\\code\\apollo',
+        'projects.create': async () => created,
+        'gitlab.whereIs': async () => ({
+          kind: 'gitlab',
+          connected: false,
+          repo: { kind: 'gitlab', baseUrl: 'https://git.acme.dev', path: 'team/app' },
+        }),
+        'git.startClone': async () => ({
+          ok: true,
+          message: 'Cloning.',
+          job: cloneJob({ projectId: 'p12', host: 'gitlab', repoLabel: 'team/app' }),
+        }),
+      },
+    });
+    await screen.findByText('No projects yet');
+    await user.click(screen.getAllByRole('button', { name: /New Project/ })[0]);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Browse/ }));
+    await waitFor(() =>
+      expect((within(dialog).getByLabelText(/^Name/) as HTMLInputElement).value).toBe('apollo'),
+    );
+    await user.type(within(dialog).getByLabelText(/Git repository/), address);
+    expect(await within(dialog).findByText(/Will clone into/)).toBeTruthy();
+    await user.click(createButton(dialog));
+
+    await waitFor(() =>
+      expect(bridge.$fn('git.startClone')).toHaveBeenCalledWith({
+        projectId: 'p12',
+        repoUrl: address,
+      }),
+    );
   });
 
   it('just creates a project that has no GitHub address', async () => {

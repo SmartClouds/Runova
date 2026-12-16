@@ -29,6 +29,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CliLogo, cliOptionIcon } from '@/components/cliLogos';
+import { useProjectHost } from '@/components/forge/useGitlabConnections';
 import {
   ArrowDown,
   ArrowLeft,
@@ -1134,17 +1135,7 @@ export function DiffrayReviewWizard({
                 </span>
               </span>
             </label>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40"
-              onClick={() => void window.runova.shell.openExternal(DIFFRAY_GITHUB_APP_URL)}
-            >
-              <span className="flex items-center gap-2">
-                <Github className="h-3.5 w-3.5 shrink-0" />
-                Want automatic PR comments? Install the GitHub App instead.
-              </span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-            </button>
+            <GithubAppOffer projectId={projectId} />
           </div>
         )}
       </div>
@@ -1308,6 +1299,28 @@ function ScopeCard({
           {children}
         </span>
       </span>
+    </button>
+  );
+}
+
+/**
+ * Diffray's GitHub App comments on pull requests by itself. It only works on GitHub, so a project
+ * on GitLab or elsewhere is never offered it.
+ */
+export function GithubAppOffer({ projectId }: { projectId: string }): React.JSX.Element | null {
+  const host = useProjectHost(projectId);
+  if (host.data?.forge?.kind !== 'github') return null;
+  return (
+    <button
+      type="button"
+      className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40"
+      onClick={() => void window.runova.shell.openExternal(DIFFRAY_GITHUB_APP_URL)}
+    >
+      <span className="flex items-center gap-2">
+        <Github className="h-3.5 w-3.5 shrink-0" />
+        Want automatic PR comments? Install the GitHub App instead.
+      </span>
+      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
     </button>
   );
 }

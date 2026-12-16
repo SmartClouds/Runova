@@ -995,6 +995,7 @@ describe('ProjectDetailPage Git tab without a repository', () => {
       projectName: 'Apollo',
       repoUrl: 'https://github.com/me/my-app',
       repoLabel: 'me/my-app',
+      host: 'github',
       folderPath: 'C:/code/apollo',
       attach: false,
       status: 'running',

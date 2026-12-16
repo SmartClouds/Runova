@@ -105,6 +105,34 @@ describe('GitPanel GitHub view', () => {
     await waitFor(() => expect(pipelineStatus).toHaveBeenCalled());
   });
 
+  it('speaks GitLab as soon as the remote says so, before the merge request is read', async () => {
+    renderWithProviders(<GitPanel project={project} visible />, {
+      bridge: {
+        'git.workspaceState': gitState(),
+        'git.fetch': { ok: true, message: '' },
+        'git.status': { branches: [], defaultBranch: 'master' },
+        // Never answers, the way a slow server leaves it.
+        'pullRequests.status': () => new Promise(() => undefined),
+        'gitlab.projectHost': {
+          forge: {
+            kind: 'gitlab',
+            key: 'gitlab:git.acme.dev/team/app',
+            label: 'team/app',
+            url: 'https://git.acme.dev/team/app',
+            host: 'git.acme.dev',
+            baseUrl: 'https://git.acme.dev',
+          },
+        },
+        'settings.get': { reviewCommands: [] },
+        'pipelines.status': pipelineStatus,
+      },
+    });
+    const open = await screen.findByRole('button', { name: 'Open the GitLab view' });
+    expect(open.querySelector('[data-mark="gitlab"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the GitHub view' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Merge request/i })).toBeInTheDocument();
+  });
+
   it('has no button when there is no remote to go to', async () => {
     renderPanel(gitState({ hasRemote: false, upstream: null }));
     await screen.findByRole('button', { name: 'feature' });

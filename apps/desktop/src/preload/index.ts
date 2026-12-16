@@ -52,6 +52,7 @@ import type {
   PromptTemplate,
   ProviderUsage,
   ProxySettings,
+  RemoteHome,
   ResourceActivitySnapshot,
   ResourceRef,
   ResourceStopOutcome,
@@ -282,6 +283,7 @@ import type {
   PrActionResult,
   PrCommentInput,
   ProjectEnvironment,
+  ProjectForgeHome,
   ProjectPipelineStatus,
   ProjectUsageReport,
   PromptHistoryEntry,
@@ -2602,6 +2604,12 @@ const gitlab = {
     ipcRenderer.invoke(IPC.gitlab.lookupProject, input),
   createProject: (input: GitlabCreateProjectInput): Promise<CreateGithubRepoResult> =>
     ipcRenderer.invoke(IPC.gitlab.createProject, input),
+  /** Where a typed address leads. A self-hosted GitLab is recognised before it is connected. */
+  whereIs: (address: string): Promise<RemoteHome> =>
+    ipcRenderer.invoke(IPC.gitlab.whereIs, address),
+  /** The host of a project's remote: GitHub, a GitLab project, or an unknown server. */
+  projectHost: (projectId: string): Promise<ProjectForgeHome> =>
+    ipcRenderer.invoke(IPC.gitlab.projectHost, projectId),
   onChanged: (callback: () => void): (() => void) => {
     const listener = (): void => callback();
     ipcRenderer.on(IPC.gitlab.onChanged, listener);

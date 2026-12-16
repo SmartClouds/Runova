@@ -1,14 +1,22 @@
+import { cloneAddressHome, forgeRefOf, type RemoteHome } from '@runova/core';
 import { ipcMain } from 'electron';
 import { z } from 'zod';
-import type { CreateGithubRepoResult, GithubRepoLookup } from '../../shared/apiTypes';
+import type {
+  CreateGithubRepoResult,
+  GithubRepoLookup,
+  ProjectForgeHome,
+} from '../../shared/apiTypes';
 import type { GitlabNamespace } from '../../shared/gitlabTypes';
 import { IPC } from '../../shared/ipcChannels';
+import { knownServers, whereIs } from '../forge/resolve';
 import { gitlabGitCredentials } from '../git/gitlabCredentials';
 import { setNetworkCredentials } from '../git/networkCredentials';
 import { createGitlabProject, listGitlabNamespaces, lookupGitlabProject } from '../gitlab/projects';
+import { getGitlabRecogniser } from '../gitlab/recognise';
 import { type GitlabService, getGitlabService } from '../gitlab/service';
 import { gitlabSealedKeys, gitlabServers } from '../gitlab/store';
 import { onVaultUnlocked, registerSealedSecretStore } from '../ssh/vault';
+import { findProjectScope } from '../worktrees/resolve';
 import { broadcastToWindows } from './send';
 
 /** GitLab connections, and publishing a project to one of them (E137). */
@@ -31,6 +39,16 @@ const createSchema = lookupSchema.extend({
   visibility: z.enum(['private', 'internal', 'public']),
   description: z.string().max(2000).optional(),
 });
+
+const addressSchema = z.string().max(2048);
+
+/** Where an address someone typed leads, asking an unknown host whether it runs GitLab. */
+async function homeOfAddress(address: string): Promise<RemoteHome> {
+  const home = cloneAddressHome(address, await knownServers());
+  if (home.kind !== 'unknown') return home;
+  if (!(await getGitlabRecogniser().isGitlab(home.baseUrl, home.path))) return home;
+  return cloneAddressHome(address, await knownServers());
+}
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
   const parsed = schema.safeParse(value);
@@ -82,6 +100,23 @@ export function registerGitlabHandlers(options: { service?: GitlabService } = {}
       } catch (error) {
         return { ok: false, exists: false, error: (error as Error).message };
       }
+    },
+  );
+
+  ipcMain.handle(IPC.gitlab.whereIs, (_event, value: unknown) =>
+    homeOfAddress(parse(addressSchema, value, 'address')),
+  );
+
+  ipcMain.handle(
+    IPC.gitlab.projectHost,
+    async (_event, value: unknown): Promise<ProjectForgeHome> => {
+      const project = await findProjectScope(parse(id, value, 'project id'));
+      if (!project) return { forge: null };
+      const home = await whereIs(project.folderPath);
+      if (home.kind === 'github' || home.kind === 'gitlab') return { forge: forgeRefOf(home.repo) };
+      return home.kind === 'unknown'
+        ? { forge: null, unknownServer: home.baseUrl }
+        : { forge: null };
     },
   );
 

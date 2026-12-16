@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ForgeProvider } from '@/components/forge/ForgeProvider';
 import { useTerminalStore } from '@/stores/terminalStore';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
 import { PipelinesNotice } from './PipelinesNotice';
@@ -94,5 +95,31 @@ describe('PipelinesNotice', () => {
 
     await user.click(busy);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it("wears the mark of the project's host, and none for a project on neither", () => {
+    const gitlab = {
+      kind: 'gitlab' as const,
+      key: 'gitlab:git.acme.dev/team/app',
+      label: 'team/app',
+      url: 'https://git.acme.dev/team/app',
+      host: 'git.acme.dev',
+      baseUrl: 'https://git.acme.dev',
+    };
+    const { container, unmount } = renderWithProviders(
+      <ForgeProvider forge={gitlab}>
+        <PipelinesNotice
+          notice={{ kind: 'no-workflows', repo: gitlab.key }}
+          retrying={false}
+          onRetry={onRetry}
+        />
+      </ForgeProvider>,
+    );
+    expect(screen.getByText('No pipelines yet')).toBeInTheDocument();
+    expect(container.querySelector('[data-mark="gitlab"]')).not.toBeNull();
+    expect(container.querySelector('[data-mark="github"]')).toBeNull();
+    unmount();
+    const other = renderNotice({ kind: 'no-remote' });
+    expect(other.container.querySelector('[data-mark]')).toBeNull();
   });
 });

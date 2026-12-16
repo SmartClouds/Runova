@@ -13,6 +13,8 @@ const FORGE_QUERIES = new Set([
   'forge-notifications',
   queryKeys.githubActionsActivity[0],
   queryKeys.gitlabConnections[0],
+  queryKeys.forgeAddress('')[0],
+  queryKeys.projectHost('')[0],
 ]);
 
 /**
