@@ -18,6 +18,8 @@ export type InstallManager =
   | { kind: 'brew'; name: string }
   | { kind: 'npm'; pkg: string }
   | { kind: 'pip' }
+  /** `installArgs` is what follows `cargo install`: the crate name, or `--git <url> <name>`. */
+  | { kind: 'cargo'; name: string; installArgs: string }
   | null;
 
 async function isExecutable(path: string): Promise<boolean> {
@@ -97,6 +99,74 @@ function normalizeDir(dir: string): string {
   return process.platform === 'win32' ? trimmed.toLowerCase() : trimmed;
 }
 
+const CRATES_IO_SOURCES = new Set([
+  'registry+https://github.com/rust-lang/crates.io-index',
+  'sparse+https://index.crates.io/',
+]);
+
+/**
+ * Only plain names, URLs and branch names go into a command. These come from a file on disk and
+ * end up typed into a shell, so anything with a space, quote, `;`, `|`, `$` or backtick is
+ * turned down rather than quoted.
+ */
+const SAFE_CRATE_NAME = /^[A-Za-z0-9_-]+$/;
+const SAFE_GIT_URL = /^(?:https?|ssh|git):\/\/[\w.@:/%+~-]+$/;
+const SAFE_GIT_REF = /^[\w./-]+$/;
+
+/**
+ * The arguments that make `cargo install` build the package `packageId` again, where packageId is
+ * the key cargo writes into .crates2.json: `rtk 0.30.1 (git+https://github.com/rtk-ai/rtk#<sha>)`
+ * or `just 1.40.0 (sparse+https://index.crates.io/)`. Null for a local path build or a private
+ * registry, which there is no safe way to repeat.
+ */
+function cargoInstallArgs(packageId: string): { name: string; installArgs: string } | null {
+  const match = /^(\S+) \S+ \((.+)\)$/.exec(packageId);
+  const name = match?.[1];
+  const source = match?.[2];
+  if (!name || !source || !SAFE_CRATE_NAME.test(name)) return null;
+  if (CRATES_IO_SOURCES.has(source)) return { name, installArgs: name };
+  if (!source.startsWith('git+')) return null;
+  const [location = '', query = ''] = source.slice('git+'.length).split('#')[0]?.split('?') ?? [];
+  if (!SAFE_GIT_URL.test(location)) return null;
+  const args = ['--git', location];
+  for (const [key, value] of new URLSearchParams(query)) {
+    if (!['branch', 'tag', 'rev'].includes(key)) continue;
+    if (!SAFE_GIT_REF.test(value)) return null;
+    args.push(`--${key}`, value);
+  }
+  args.push(name);
+  return { name, installArgs: args.join(' ') };
+}
+
+/**
+ * Whether cargo put `executablePath` in its bin folder, read from the .crates2.json cargo keeps
+ * one level up (in ~/.cargo, or $CARGO_HOME). The folder alone is not enough: rustup puts cargo,
+ * rustc and friends there too, and people drop binaries in by hand.
+ */
+async function cargoPackage(executablePath: string): Promise<InstallManager> {
+  const binDir = dirname(executablePath);
+  if (basename(binDir).toLowerCase() !== 'bin') return null;
+  let installs: unknown;
+  try {
+    installs = JSON.parse(
+      await readFile(join(dirname(binDir), '.crates2.json'), 'utf-8'),
+    )?.installs;
+  } catch {
+    return null;
+  }
+  if (!installs || typeof installs !== 'object') return null;
+  const fold = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+  const file = fold(basename(executablePath));
+  for (const [packageId, info] of Object.entries(installs)) {
+    const bins: unknown = (info as { bins?: unknown } | null)?.bins;
+    if (!Array.isArray(bins) || !bins.some((bin) => typeof bin === 'string' && fold(bin) === file))
+      continue;
+    const install = cargoInstallArgs(packageId);
+    return install ? { kind: 'cargo', ...install } : null;
+  }
+  return null;
+}
+
 /** Which package manager owns the executable at `executablePath`, or null for anything else. */
 export async function installManagerOf(executablePath: string): Promise<InstallManager> {
   let real = executablePath;
@@ -113,6 +183,8 @@ export async function installManagerOf(executablePath: string): Promise<InstallM
   if (brew?.[1]) return { kind: 'brew', name: brew[1] };
   const shimPkg = await npmShimPackage(executablePath);
   if (shimPkg) return { kind: 'npm', pkg: shimPkg };
+  const cargo = await cargoPackage(executablePath);
+  if (cargo) return cargo;
   const scriptDirs = new Set((await pythonScriptDirs()).map(normalizeDir));
   if (
     scriptDirs.has(normalizeDir(dirname(executablePath))) ||
@@ -186,7 +258,7 @@ const PACKAGE_MANAGER_WORDS: Record<string, string> = {
   winget: 'other',
   choco: 'other',
   scoop: 'other',
-  cargo: 'other',
+  cargo: 'cargo',
 };
 
 function firstWord(command: string): string {
@@ -198,7 +270,7 @@ function isInstallerRerun(command: string | null): boolean {
 }
 
 /** True when the catalog command goes through a different package manager than `kind`. */
-function usesOtherManager(command: string | null, kind: 'npm' | 'pip'): boolean {
+function usesOtherManager(command: string | null, kind: 'npm' | 'pip' | 'cargo'): boolean {
   if (command === null) return false;
   const manager = PACKAGE_MANAGER_WORDS[firstWord(command)];
   return manager !== undefined && manager !== kind;
@@ -231,6 +303,8 @@ export function updateCommandFor({
     return catalogCommand;
   }
   if (manager.kind === 'npm') return `npm install -g ${manager.pkg}@latest`;
+  // --force, because cargo skips a git install whose version number has not changed.
+  if (manager.kind === 'cargo') return `cargo install --force ${manager.installArgs}`;
   if (pypiPackage) return `python -m pip install --upgrade ${pypiPackage}`;
   return catalogCommand;
 }
@@ -248,6 +322,7 @@ export function reinstallCommandFor({
   if (!manager) return catalogCommand;
   if (manager.kind === 'brew') return `brew reinstall ${manager.name}`;
   if (manager.kind === 'npm') return `npm install -g ${manager.pkg}@latest`;
+  if (manager.kind === 'cargo') return `cargo install --force ${manager.installArgs}`;
   if (pypiPackage) return `python -m pip install --force-reinstall ${pypiPackage}`;
   return catalogCommand;
 }
@@ -266,6 +341,7 @@ export function uninstallCommandFor({
     usesOtherManager(catalogCommand, manager.kind);
   if (!swap) return catalogCommand;
   if (manager.kind === 'npm') return `npm uninstall -g ${manager.pkg}`;
+  if (manager.kind === 'cargo') return `cargo uninstall ${manager.name}`;
   if (pypiPackage) return `python -m pip uninstall -y ${pypiPackage}`;
   return catalogCommand;
 }

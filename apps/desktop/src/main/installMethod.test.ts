@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tempDir, writeTree } from '../test/main/fixtures';
 import {
@@ -30,6 +30,13 @@ beforeEach(() => {
   extraDirs.tool = [];
   extraDirs.python = [];
 });
+
+/** RTK as the Runova of before 2026-10-17 installed it on Windows. */
+const rtkFromGit = {
+  kind: 'cargo',
+  name: 'rtk',
+  installArgs: '--git https://github.com/rtk-ai/rtk rtk',
+} as const;
 
 const pathKey = (): string =>
   Object.keys(process.env).find((one) => one.toUpperCase() === 'PATH') ?? 'PATH';
@@ -197,6 +204,82 @@ describe('installManagerOf', () => {
     await expect(installManagerOf(file)).resolves.toEqual({ kind: 'pip' });
   });
 
+  /** A cargo home holding `name`, with the .crates2.json cargo writes on install. */
+  function cargoInstall(name: string, packageId: string): string {
+    const home = join(tempDir(), '.cargo');
+    const file = writeExecutable(join(home, 'bin'), name);
+    const installs = { [packageId]: { bins: [basename(file)], profile: 'release' } };
+    writeFileSync(join(home, '.crates2.json'), JSON.stringify({ installs }));
+    return file;
+  }
+
+  it('calls a CLI cargo built from a git repository a cargo copy', async () => {
+    // RTK on Windows, from the Runova that installed it with `cargo install --git` before the
+    // catalog moved to winget. winget has never heard of that copy.
+    const file = cargoInstall(
+      'rtk',
+      'rtk 0.30.1 (git+https://github.com/rtk-ai/rtk#0123456789abcdef0123456789abcdef01234567)',
+    );
+
+    await expect(installManagerOf(file)).resolves.toEqual({
+      kind: 'cargo',
+      name: 'rtk',
+      installArgs: '--git https://github.com/rtk-ai/rtk rtk',
+    });
+  });
+
+  it('keeps the branch or tag a git install came from', async () => {
+    const file = cargoInstall(
+      'rtk',
+      'rtk 0.30.1 (git+https://github.com/rtk-ai/rtk?branch=develop#0123456789abcdef)',
+    );
+
+    await expect(installManagerOf(file)).resolves.toEqual({
+      kind: 'cargo',
+      name: 'rtk',
+      installArgs: '--git https://github.com/rtk-ai/rtk --branch develop rtk',
+    });
+  });
+
+  it('calls a crates.io install a cargo copy of that crate', async () => {
+    const sparse = cargoInstall('typos', 'typos-cli 1.29.0 (sparse+https://index.crates.io/)');
+    await expect(installManagerOf(sparse)).resolves.toEqual({
+      kind: 'cargo',
+      name: 'typos-cli',
+      installArgs: 'typos-cli',
+    });
+
+    const git = cargoInstall(
+      'just',
+      'just 1.40.0 (registry+https://github.com/rust-lang/crates.io-index)',
+    );
+    await expect(installManagerOf(git)).resolves.toEqual({
+      kind: 'cargo',
+      name: 'just',
+      installArgs: 'just',
+    });
+  });
+
+  it('answers null for a cargo copy it could not install again safely', async () => {
+    // A local path build, a private registry, and a record with shell characters in it.
+    for (const packageId of [
+      'rtk 0.30.1 (path+file:///home/me/src/rtk)',
+      'rtk 0.30.1 (registry+https://my.registry.example/index)',
+      'rtk 0.30.1 (git+https://example.com/x;rm -rf ~#abc)',
+    ]) {
+      await expect(installManagerOf(cargoInstall('rtk', packageId)), packageId).resolves.toBeNull();
+    }
+  });
+
+  it('answers null for a file in a cargo bin folder that cargo did not install', async () => {
+    const file = cargoInstall('rtk', 'other 1.0.0 (sparse+https://index.crates.io/)');
+    writeFileSync(join(file, '..', '..', '.crates2.json'), '{ not json');
+    await expect(installManagerOf(file)).resolves.toBeNull();
+
+    const loose = writeExecutable(join(tempDir(), '.cargo', 'bin'), 'rtk');
+    await expect(installManagerOf(loose)).resolves.toBeNull();
+  });
+
   it('answers null for a native install it knows nothing about', async () => {
     const file = writeExecutable(join(tempDir(), '.local', 'bin'), 'claude');
 
@@ -331,6 +414,29 @@ describe('updateCommandFor', () => {
       }),
     ).toBe('curl -LsSf https://x.sh | sh');
   });
+
+  it('rebuilds a cargo copy with cargo instead of asking winget about it', () => {
+    // What a real machine got: `winget upgrade rtk-ai.rtk` answered "No installed package found
+    // matching input criteria", because that RTK came from `cargo install --git`.
+    expect(
+      updateCommandFor({
+        catalogCommand: 'winget upgrade rtk-ai.rtk',
+        manager: rtkFromGit,
+      }),
+    ).toBe('cargo install --force --git https://github.com/rtk-ai/rtk rtk');
+    expect(
+      updateCommandFor({
+        catalogCommand: 'curl -fsSL https://raw.githubusercontent.com/x/install.sh | sh',
+        manager: { kind: 'cargo', name: 'typos-cli', installArgs: 'typos-cli' },
+      }),
+    ).toBe('cargo install --force typos-cli');
+    expect(
+      updateCommandFor({
+        catalogCommand: 'cargo install --git https://github.com/rtk-ai/rtk --force',
+        manager: rtkFromGit,
+      }),
+    ).toBe('cargo install --git https://github.com/rtk-ai/rtk --force');
+  });
 });
 
 describe('reinstallCommandFor', () => {
@@ -360,6 +466,9 @@ describe('reinstallCommandFor', () => {
         pypiPackage: 'semgrep',
       }),
     ).toBe('python -m pip install --force-reinstall semgrep');
+    expect(
+      reinstallCommandFor({ catalogCommand: 'winget install rtk-ai.rtk', manager: rtkFromGit }),
+    ).toBe('cargo install --force --git https://github.com/rtk-ai/rtk rtk');
   });
 
   it('runs the catalog install again for a copy no package manager owns', () => {
@@ -415,6 +524,18 @@ describe('uninstallCommandFor', () => {
         manager: { kind: 'npm', pkg: 'semgrep' },
       }),
     ).toBe('npm uninstall -g semgrep');
+    expect(
+      uninstallCommandFor({
+        catalogCommand: 'winget uninstall -e --id AquaSecurity.Trivy',
+        manager: { kind: 'cargo', name: 'trivy', installArgs: 'trivy' },
+      }),
+    ).toBe('cargo uninstall trivy');
+  });
+
+  it("keeps RTK's own uninstall for a cargo copy, since it removes the agent hook", () => {
+    expect(
+      uninstallCommandFor({ catalogCommand: 'rtk init -g --uninstall', manager: rtkFromGit }),
+    ).toBe('rtk init -g --uninstall');
   });
 
   it("keeps the catalog's command otherwise", () => {

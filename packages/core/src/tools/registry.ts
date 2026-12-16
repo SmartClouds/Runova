@@ -134,7 +134,9 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
     // The install script handles macOS too (no sudo, ~/.local/bin, checks the SHA-256), so a Mac
     // without Homebrew can install it. A copy that did come from brew is still upgraded with brew,
     // because main picks the update by where the binary lives. Windows has a prebuilt winget
-    // package now, which saves installing Rust just to compile it.
+    // package now, which saves installing Rust just to compile it. Runova installed it with
+    // `cargo install --git` until 2026-10-17, and winget knows nothing of that copy, so main
+    // updates a copy in cargo's bin folder with cargo instead.
     installCommand: {
       darwin:
         'curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh',
