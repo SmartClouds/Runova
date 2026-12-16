@@ -2,6 +2,7 @@ import type { AgentType, Project } from '@runova/core';
 import {
   AGENT_TYPE_CLI_ID,
   AGENT_TYPE_LABELS,
+  cloneAddressHome,
   configuredRunCommands,
   DIFFRAY_TOOL_ID,
   isClonableUrl,
@@ -187,6 +188,17 @@ export default function ProjectsPage(): React.JSX.Element {
       // the Git tab offers to clone again.
       if (project && repo && isClonableUrl(repo, gitlabServers)) {
         void runClone({ projectId: project.id, repoUrl: repo });
+        return;
+      }
+      // A self-hosted GitLab under a plain name is known once main has asked it.
+      if (project && repo && cloneAddressHome(repo, gitlabServers).kind === 'unknown') {
+        void window.runova.gitlab
+          .whereIs(repo)
+          .catch(() => null)
+          .then((home) => {
+            if (home?.kind === 'gitlab') void runClone({ projectId: project.id, repoUrl: repo });
+            else toast.success('Project created.');
+          });
         return;
       }
       toast.success('Project created.');

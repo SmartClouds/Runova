@@ -119,6 +119,33 @@ describe('createCloneJobs', () => {
     expect(last()[0]).toMatchObject({ repoLabel: 'team/sub/app' });
   });
 
+  it('asks an unknown host whether it is GitLab, and clones from it when it is', async () => {
+    const recognised: { baseUrl: string; connected: false }[] = [];
+    const recognise = vi.fn(async (baseUrl: string) => {
+      const gitlab = baseUrl === 'https://git.acme.dev';
+      if (gitlab) recognised.push({ baseUrl, connected: false });
+      return gitlab;
+    });
+    const { jobs, clones, last } = setup({ servers: async () => recognised, recognise });
+
+    expect(await jobs.start({ projectId: 'p1', repoUrl: 'git.acme.dev/team/app' })).toMatchObject({
+      ok: true,
+    });
+    expect(recognise).toHaveBeenCalledWith('https://git.acme.dev', 'team/app');
+    expect(clones[0].url).toBe('https://git.acme.dev/team/app');
+    expect(last()[0]).toMatchObject({ repoLabel: 'team/app', host: 'gitlab' });
+
+    const other = await jobs.start({ projectId: 'p2', repoUrl: 'https://code.other.dev/a/b' });
+    expect(other).toMatchObject({ ok: false });
+    expect(clones).toHaveLength(1);
+  });
+
+  it('says which host a clone comes from, for its mark', async () => {
+    const { jobs, last } = setup();
+    await jobs.start({ projectId: 'p1' });
+    expect(last()[0]).toMatchObject({ repoLabel: 'acme/my-app', host: 'github' });
+  });
+
   it('skips a folder that is already a repository', async () => {
     const { jobs, clones } = setup({ inspectFolder: vi.fn(async () => 'repo' as const) });
 

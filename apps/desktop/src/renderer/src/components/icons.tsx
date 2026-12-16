@@ -471,6 +471,7 @@ export const Medal = makeIcon(faMedal);
 export const Github = React.forwardRef<SVGSVGElement, IconProps>(({ className, ...props }, ref) => (
   <svg
     ref={ref}
+    data-mark="github"
     viewBox="0 0 16 16"
     fill="currentColor"
     aria-hidden
@@ -486,6 +487,7 @@ Github.displayName = 'Github';
 export const Gitlab = React.forwardRef<SVGSVGElement, IconProps>(({ className, ...props }, ref) => (
   <svg
     ref={ref}
+    data-mark="gitlab"
     viewBox="0 0 24 24"
     fill="currentColor"
     aria-hidden

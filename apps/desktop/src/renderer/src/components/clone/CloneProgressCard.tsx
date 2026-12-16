@@ -2,7 +2,7 @@ import type { CloneJob } from '@shared/apiTypes';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { durationText } from '@/components/deploy/files/copy';
-import { CircleCheck, CircleX, Github, RefreshCw, StopCircle, X } from '@/components/icons';
+import { CircleCheck, CircleX, Github, Gitlab, RefreshCw, StopCircle, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ProgressBar, type ProgressTone } from '@/components/ui/progress-bar';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -65,7 +65,13 @@ function useElapsed(job: CloneJob): string | null {
 function StatusIcon({ job, size }: { job: CloneJob; size: 'sm' | 'md' }): React.JSX.Element {
   const reduceMotion = useReducedMotion();
   const Icon =
-    job.status === 'succeeded' ? CircleCheck : job.status === 'failed' ? CircleX : Github;
+    job.status === 'succeeded'
+      ? CircleCheck
+      : job.status === 'failed'
+        ? CircleX
+        : job.host === 'gitlab'
+          ? Gitlab
+          : Github;
   return (
     <motion.span
       // A new key per state, so the check (or cross) pops in when the job lands.

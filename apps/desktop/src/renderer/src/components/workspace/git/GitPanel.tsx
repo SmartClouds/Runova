@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { vscodeMark } from '@/components/brandMarks';
 import { ForgeProvider, forgeOf } from '@/components/forge/ForgeProvider';
+import { useProjectHost } from '@/components/forge/useGitlabConnections';
 import {
   AnglesLeft,
   AnglesRight,
@@ -104,7 +105,9 @@ function SourceControlBody({
   onCreatingBranchChange: (creating: boolean) => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
-  const forge = forgeOf(pullRequest.data);
+  // The remote says which host this is at once; the pull request read says it again when it lands.
+  const host = useProjectHost(project.id, state?.hasRemote === true);
+  const forge = forgeOf(pullRequest.data) ?? host.data?.forge ?? null;
   const words = forgeWords(forge?.kind ?? 'github');
   const actions = useGitActions(project.id);
   const openSections = useWorkspaceStore((s) => s.gitPanel.openSourceSections);

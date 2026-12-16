@@ -1,4 +1,9 @@
-import { cloneAddressHome, type ForgeServer, normalizeCloneUrl } from '@runova/core';
+import {
+  cloneAddressHome,
+  type ForgeKind,
+  type ForgeServer,
+  normalizeCloneUrl,
+} from '@runova/core';
 import type { CloneJob, StartCloneInput, StartCloneResult } from '../../shared/apiTypes';
 import type { CloneOutcome, CloneRunOptions } from './cloneRepo';
 
@@ -26,6 +31,10 @@ function repoLabelOf(url: string, servers: readonly ForgeServer[]): string {
   return home.kind === 'gitlab' ? home.repo.path : url;
 }
 
+function hostOf(url: string, servers: readonly ForgeServer[]): ForgeKind {
+  return cloneAddressHome(url, servers).kind === 'gitlab' ? 'gitlab' : 'github';
+}
+
 export interface CloneJobProject {
   id: string;
   name: string;
@@ -34,8 +43,13 @@ export interface CloneJobProject {
 }
 
 export interface CloneJobsDeps {
-  /** The GitLab servers the user connected, whose addresses can be cloned too. */
+  /**
+   * The GitLab servers the user connected, and those recognised as GitLab without a token, whose
+   * addresses can be cloned too.
+   */
   servers?(): Promise<ForgeServer[]>;
+  /** Asks a host nobody named whether it is a GitLab server, which `servers` then lists. */
+  recognise?(baseUrl: string, path: string): Promise<boolean>;
   getProject(projectId: string): Promise<CloneJobProject>;
   inspectFolder(folder: string): Promise<'repo' | 'empty' | 'files'>;
   clone(
@@ -151,8 +165,13 @@ export function createCloneJobs(deps: CloneJobsDeps): CloneJobs {
   async function start(input: StartCloneInput): Promise<StartCloneResult> {
     const project = await deps.getProject(input.projectId);
     const typed = input.repoUrl?.trim();
-    const servers = (await deps.servers?.()) ?? [];
-    const url = normalizeCloneUrl(typed || project.repoUrl || '', servers);
+    const address = typed || project.repoUrl || '';
+    let servers = (await deps.servers?.()) ?? [];
+    const home = cloneAddressHome(address, servers);
+    if (home.kind === 'unknown' && (await deps.recognise?.(home.baseUrl, home.path))) {
+      servers = (await deps.servers?.()) ?? [];
+    }
+    const url = normalizeCloneUrl(address, servers);
     if (!url) return { ok: false, message: NOT_CLONABLE_MESSAGE };
 
     const running = runningFor(project.folderPath);
@@ -176,6 +195,7 @@ export function createCloneJobs(deps: CloneJobsDeps): CloneJobs {
         projectName: project.name,
         repoUrl: url,
         repoLabel: repoLabelOf(url, servers),
+        host: hostOf(url, servers),
         folderPath: project.folderPath,
         attach,
         status: 'running',

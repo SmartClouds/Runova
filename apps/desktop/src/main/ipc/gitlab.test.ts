@@ -14,7 +14,7 @@ import {
  * in, the token never comes back out, and publishing a project says plainly what went wrong.
  */
 
-useTempUserData();
+const userData = useTempUserData();
 expectChannelsCovered(IPC.gitlab, [IPC.gitlab.onChanged]);
 
 let gitlab: FakeGitlab;
@@ -124,5 +124,50 @@ describe('publishing', () => {
       invoke(IPC.gitlab.createProject, input({ visibility: 'everyone' })),
     ).rejects.toThrow(/not valid/);
     expect(gitlab.seen(/^POST projects$/)).toEqual([]);
+  });
+});
+
+describe('where a project lives', () => {
+  async function recogniseForReal(): Promise<void> {
+    const { createGitlabRecogniser, setGitlabRecogniser } = await import('../gitlab/recognise');
+    setGitlabRecogniser(createGitlabRecogniser({ transport: (url, init) => fetch(url, init) }));
+  }
+
+  it('asks a server nobody named whether it runs GitLab', async () => {
+    await recogniseForReal();
+    await invoke(IPC.gitlab.remove, connection.id);
+    expect(await invoke(IPC.gitlab.whereIs, `${gitlab.url}/team/sub/app/-/tree/main`)).toEqual({
+      kind: 'gitlab',
+      connected: false,
+      repo: { kind: 'gitlab', baseUrl: gitlab.url, path: 'team/sub/app' },
+    });
+    expect(await invoke(IPC.gitlab.whereIs, 'github.com/me/app')).toMatchObject({
+      kind: 'github',
+    });
+    // Nothing listens there, so it stays a host to ask the user about.
+    expect(await invoke(IPC.gitlab.whereIs, 'http://127.0.0.1:9/team/app')).toMatchObject({
+      kind: 'unknown',
+    });
+    await expect(invoke(IPC.gitlab.whereIs, 5)).rejects.toThrow(/not valid/);
+  });
+
+  it("names the host of a project's remote", async () => {
+    await recogniseForReal();
+    const { initGitRepo } = await import('../../test/main/fixtures');
+    const repo = initGitRepo();
+    repo.git('remote', 'add', 'origin', `${gitlab.url}/team/sub/app.git`);
+    userData.writeData('projects.json', [
+      {
+        id: 'p1',
+        name: 'App',
+        folderPath: repo.dir,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    expect(await invoke(IPC.gitlab.projectHost, 'p1')).toEqual({
+      forge: expect.objectContaining({ kind: 'gitlab', label: 'team/sub/app' }),
+    });
+    expect(await invoke(IPC.gitlab.projectHost, 'missing')).toEqual({ forge: null });
   });
 });

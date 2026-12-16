@@ -154,6 +154,19 @@ describe('classifyRemote', () => {
     });
   });
 
+  it('takes a server it recognised without a token for a GitLab that is not connected', () => {
+    const recognised = [{ baseUrl: 'https://code.acme.dev:444', connected: false }];
+    expect(classifyRemote('https://code.acme.dev:444/team/app.git', recognised)).toEqual({
+      kind: 'gitlab',
+      connected: false,
+      repo: { kind: 'gitlab', baseUrl: 'https://code.acme.dev:444', path: 'team/app' },
+    });
+    expect(classifyRemote('git@code.acme.dev:team/app.git', recognised)).toMatchObject({
+      kind: 'gitlab',
+      connected: false,
+    });
+  });
+
   it('knows the hosts that are neither, and has nothing to say about a local path', () => {
     expect(classifyRemote('git@bitbucket.org:team/app.git', []).kind).toBe('other');
     expect(classifyRemote('https://dev.azure.com/org/project/_git/app', []).kind).toBe('other');

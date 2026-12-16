@@ -8,7 +8,7 @@ import type { Forge } from './types';
 
 export { createGithubForge } from './github';
 export { explainGitlab } from './gitlab/forge';
-export { connectedServers, forgetForge, whereIs } from './resolve';
+export { classifyAddress, connectedServers, forgetForge, knownServers, whereIs } from './resolve';
 export { type Forge, type ForgeUnavailable, LineRefusedError } from './types';
 
 function gitlabForge(repo: GitlabRepoId): Forge {

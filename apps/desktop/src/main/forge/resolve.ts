@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { classifyRemote, type ForgeServer, type RemoteHome, repoKey } from '@runova/core';
+import { type GitlabRecogniser, getGitlabRecogniser } from '../gitlab/recognise';
 import { gitlabServers } from '../gitlab/store';
 import { forgetGithubRepo, githubRepoForFolder } from '../pipelines/githubActions';
 
@@ -18,14 +19,46 @@ const NO_REMOTE_TTL_MS = 30_000;
 const addresses = new Map<string, { address: string | null; at: number }>();
 
 let servers: () => Promise<ForgeServer[]> = gitlabServers;
+let recogniser: () => GitlabRecogniser = getGitlabRecogniser;
 
 /** For tests: where the connected GitLab servers come from. */
 export function setForgeServers(next: () => Promise<ForgeServer[]>): void {
   servers = next;
 }
 
+/** For tests: what tells a self-hosted GitLab from other hosts. */
+export function setForgeRecogniser(next: () => GitlabRecogniser): void {
+  recogniser = next;
+}
+
 export function connectedServers(): Promise<ForgeServer[]> {
   return servers();
+}
+
+/**
+ * The connected servers, then the ones recognised as GitLab without a token. A connected one
+ * comes first, so it wins over the same address recognised before it was connected.
+ */
+export async function knownServers(): Promise<ForgeServer[]> {
+  const connected = await servers();
+  const taken = new Set(connected.map((server) => server.baseUrl));
+  return [
+    ...connected,
+    ...recogniser()
+      .known()
+      .filter((server) => !taken.has(server.baseUrl)),
+  ];
+}
+
+/**
+ * Where an address leads, asking an unknown host whether it is a GitLab server. A self-hosted
+ * GitLab under a plain name then reads as one that is not connected yet.
+ */
+export async function classifyAddress(address: string): Promise<RemoteHome> {
+  const home = classifyRemote(address, await knownServers());
+  if (home.kind !== 'unknown') return home;
+  if (!(await recogniser().isGitlab(home.baseUrl, home.path))) return home;
+  return classifyRemote(address, await knownServers());
 }
 
 async function originOf(folder: string): Promise<string | null> {
@@ -52,7 +85,7 @@ export async function whereIs(folder: string): Promise<RemoteHome> {
   if (github) return { kind: 'github', repo: { kind: 'github', ...github } };
   const address = await originOf(folder);
   if (!address) return { kind: 'none' };
-  const home = classifyRemote(address, await servers());
+  const home = await classifyAddress(address);
   // GitHub's own lookup still remembers the folder from before it had this remote.
   if (home.kind === 'github') forgetGithubRepo(folder);
   return home;

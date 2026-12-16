@@ -139,6 +139,8 @@ export function bridgeDefaults(): Record<string, unknown> {
     },
     'git.githubActivity': { ...noGithubCli, login: null, yearCount: 0, days: [] },
     'gitlab.list': [],
+    'gitlab.whereIs': { kind: 'none' },
+    'gitlab.projectHost': { forge: null },
     'gitlab.onChanged': () => () => undefined,
     'github.notifications': { ...noGithubCli, notifications: [] },
     'git.githubNotifications': { ...noGithubCli, notifications: [] },

@@ -47,7 +47,7 @@ import type {
 import { IPC } from '../../shared/ipcChannels';
 import { cancelHeadlessPrompt, runHeadlessCliPrompt } from '../cli/headlessPrompt';
 import { streamHeadlessCliPrompt } from '../cli/headlessStream';
-import { connectedServers, type Forge, forgeForFolder, forgetForge } from '../forge';
+import { type Forge, forgeForFolder, forgetForge, knownServers } from '../forge';
 import {
   buildConflictResolutionPrompt,
   hasConflictMarkers,
@@ -154,6 +154,7 @@ import {
   unstagePaths,
   writeWorkingFile,
 } from '../git/workspaceGit';
+import { getGitlabRecogniser } from '../gitlab/recognise';
 import { forwardNotification } from '../notifications/forward';
 import { showOsNotification } from '../notifications/osNotification';
 import { schedulePipelineCheck } from '../pipelines/watcher';
@@ -979,7 +980,8 @@ function registerCloneHandlers(): void {
   const jobs = createCloneJobs({
     getProject,
     inspectFolder: inspectCloneFolder,
-    servers: connectedServers,
+    servers: knownServers,
+    recognise: (baseUrl, path) => getGitlabRecogniser().isGitlab(baseUrl, path),
     clone: async (folder, ...rest) => {
       const outcome = await cloneOrAttach(folder, ...rest);
       if (outcome.ok) forgetForge(folder);

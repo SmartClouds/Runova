@@ -233,7 +233,7 @@ function SetupHint({
     body = (
       <SimpleTooltip label={activity.error} className="max-w-sm" wrapTrigger>
         <span className="cursor-help underline decoration-dotted underline-offset-4">
-          Could not load runs from GitHub.
+          Could not load the runs.
         </span>
       </SimpleTooltip>
     );

@@ -11,6 +11,7 @@ import type {
   BlueprintStepId,
   EffortLevel,
   EnvironmentKind,
+  ForgeKind,
   ForgeRef,
   GenericMapping,
   GitChangeEntry,
@@ -1950,6 +1951,17 @@ export interface ForgeFields {
   unknownServer?: string;
 }
 
+/**
+ * The host of a project's remote, known from the address alone. The screens take their words and
+ * mark from it while the slower reads (the pull request, the pipelines) are still on their way.
+ */
+export interface ProjectForgeHome {
+  /** GitHub or a GitLab project, connected or not. Null for any other host or none. */
+  forge: ForgeRef | null;
+  /** A host the app knows nothing about, which may be a GitLab server to connect. */
+  unknownServer?: string;
+}
+
 /** Everything the workspace Pull request tab needs for the current branch, in one read. */
 export interface PullRequestStatus extends ForgeFields {
   cliAvailable: boolean;
@@ -2445,8 +2457,10 @@ export interface CloneJob {
   projectName: string;
   /** The https address, without credentials. */
   repoUrl: string;
-  /** `owner/repo`, for labels. */
+  /** `owner/repo` or `group/project`, for labels. */
   repoLabel: string;
+  /** Where it comes from, for the mark on its card. */
+  host: ForgeKind;
   folderPath: string;
   /** Connecting a folder that already has files rather than a fresh clone. */
   attach: boolean;

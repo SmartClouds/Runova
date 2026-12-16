@@ -29,7 +29,7 @@ Pipelines shows a short hint instead of the run list until three things are true
 2. You are signed in. If not, click the **gh auth login** link in the hint. Runova opens a terminal titled "GitHub login" with `gh auth login` already typed. Press `Enter` in that terminal and follow the prompts.
 3. At least one project has a GitHub remote. Otherwise the page says "Add a GitHub or GitLab remote on a project and its runs show up here."
 
-If GitHub cannot be reached (a network hiccup, DNS or a rate limit), the page says "Could not load runs from GitHub." Hover the text to see the exact error, then click **Try again**.
+If GitHub or GitLab cannot be reached (a network hiccup, DNS or a rate limit), the page says "Could not load the runs." Hover the text to see the exact error, then click **Try again**.
 
 > [!NOTE]
 > Only projects whose folder has a GitHub or GitLab remote show up, and archived projects are skipped.

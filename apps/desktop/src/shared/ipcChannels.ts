@@ -2309,6 +2309,13 @@ export const IPC = {
     namespaces: 'gitlab:namespaces',
     lookupProject: 'gitlab:lookupProject',
     createProject: 'gitlab:createProject',
+    /**
+     * (address) -> RemoteHome: where a typed address leads. A host nobody named is asked whether
+     * it runs GitLab, so a self-hosted one is known before it is connected.
+     */
+    whereIs: 'gitlab:whereIs',
+    /** (projectId) -> ProjectForgeHome: the host of the project's remote, without reading it. */
+    projectHost: 'gitlab:projectHost',
     /** main -> windows, after a connection was added, replaced, removed or unlocked. */
     onChanged: 'gitlab:onChanged',
   },

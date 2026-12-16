@@ -12,6 +12,7 @@ function job(overrides: Partial<CloneJob> = {}): CloneJob {
     projectName: 'My app',
     repoUrl: 'https://github.com/acme/my-app',
     repoLabel: 'acme/my-app',
+    host: 'github',
     folderPath: 'C:/code/my-app',
     attach: false,
     status: 'running',
@@ -35,6 +36,22 @@ describe('CloneProgressCard', () => {
     const bar = screen.getByRole('progressbar', { name: 'Cloning acme/my-app' });
     expect(bar).toHaveAttribute('aria-valuenow', '58');
     expect(bar).toHaveAttribute('aria-valuetext', 'Downloading, 58%');
+  });
+
+  it('wears the mark of the host it clones from while it runs', () => {
+    const { container, unmount } = renderWithProviders(
+      <CloneProgressCard job={job()} variant="full" />,
+    );
+    expect(container.querySelector('[data-mark="github"]')).not.toBeNull();
+    unmount();
+    const gitlab = job({
+      host: 'gitlab',
+      repoUrl: 'https://git.acme.dev/team/app',
+      repoLabel: 'team/app',
+    });
+    const view = renderWithProviders(<CloneProgressCard job={gitlab} variant="full" />);
+    expect(view.container.querySelector('[data-mark="gitlab"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-mark="github"]')).toBeNull();
   });
 
   it('draws the bar of a running clone unbroken, with no lines across it', () => {

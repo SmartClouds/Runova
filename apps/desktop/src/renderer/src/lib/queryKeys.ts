@@ -166,6 +166,10 @@ export const queryKeys = {
   gitlabConnections: ['gitlab-connections'] as const,
   gitlabNamespaces: (connectionId: string) =>
     ['gitlab-connections', connectionId, 'namespaces'] as const,
+  /** Where an address someone is typing leads, once main has asked an unknown host. */
+  forgeAddress: (address: string) => ['forge-address', address] as const,
+  /** The host of a project's remote, for words and marks before slower reads land. */
+  projectHost: (projectId: string) => ['forge-project-host', projectId] as const,
   /** The To-Do list of one GitLab server, which every project on it shares. */
   gitlabTodos: (baseUrl: string) => ['forge-notifications', baseUrl] as const,
   githubActionsActivity: ['github-actions-activity'] as const,

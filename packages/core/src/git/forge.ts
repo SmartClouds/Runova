@@ -12,6 +12,11 @@ export interface ForgeServer {
   baseUrl: string;
   /** The host git uses over SSH, when it is not the one in the web address. */
   sshHost?: string | null;
+  /**
+   * False for a server the app recognised as GitLab by asking it, but holds no token for. A
+   * remote there is a GitLab project that is not connected yet. Missing means connected.
+   */
+  connected?: boolean;
 }
 
 export interface GithubRepoId {
@@ -159,7 +164,7 @@ export function classifyRemote(address: string, servers: readonly ForgeServer[])
     if (!path) return { kind: 'none' };
     return {
       kind: 'gitlab',
-      connected: true,
+      connected: server.connected !== false,
       repo: { kind: 'gitlab', baseUrl: server.baseUrl, path },
     };
   }

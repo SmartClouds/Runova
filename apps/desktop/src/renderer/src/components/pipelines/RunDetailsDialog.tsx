@@ -1,6 +1,6 @@
-import type { Project } from '@runova/core';
+import { isGitlabKey, type Project, repoKeyLabel } from '@runova/core';
 import type { GithubActionsHistoryItem, GithubWorkflowRunInfo } from '@shared/apiTypes';
-import { Github } from '@/components/icons';
+import { ForgeIcon } from '@/components/forge/ForgeIcon';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { RunDetails } from '@/components/workspace/git/RunDetails';
 
@@ -54,11 +54,14 @@ export function RunDetailsDialog({
       >
         <div className="flex h-14 shrink-0 items-center gap-2 pl-5 pr-14 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)]">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <Github className="h-3.5 w-3.5" />
+            <ForgeIcon
+              kind={isGitlabKey(item.repo) ? 'gitlab' : 'github'}
+              className="h-3.5 w-3.5"
+            />
           </span>
           <DialogTitle className="text-sm font-semibold">{`${item.workflowName} #${item.runNumber}`}</DialogTitle>
           <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
-            {item.repo}
+            {repoKeyLabel(item.repo)}
           </span>
           <DialogDescription className="sr-only">
             The jobs and steps of this run, with how long each one usually takes.

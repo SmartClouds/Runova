@@ -262,4 +262,19 @@ describe('cloning from GitLab', () => {
     expect(cloneAddressHome('C:\\code\\app').kind).toBe('none');
     expect(cloneAddressHome('').kind).toBe('none');
   });
+
+  it('clones from a self-hosted GitLab it recognised, before it is connected', () => {
+    const recognised = [{ baseUrl: 'https://forge.acme.dev', connected: false }];
+    expect(normalizeCloneUrl('https://forge.acme.dev/team/app', recognised)).toBe(
+      'https://forge.acme.dev/team/app',
+    );
+    expect(normalizeCloneUrl('forge.acme.dev/team/sub/app/-/tree/main', recognised)).toBe(
+      'https://forge.acme.dev/team/sub/app',
+    );
+    // Only the user's key can open an SSH address there, so it stays as typed.
+    expect(normalizeCloneUrl('git@forge.acme.dev:team/app.git', recognised)).toBe(
+      'git@forge.acme.dev:team/app.git',
+    );
+    expect(normalizeCloneUrl('https://forge.acme.dev/team/app')).toBeNull();
+  });
 });
