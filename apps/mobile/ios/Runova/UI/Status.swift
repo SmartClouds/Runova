@@ -128,7 +128,7 @@ private func computerIcon(_ id: String) -> String {
     case "transfers": return RunovaIcons.file
     case "terminals": return RunovaIcons.terminal
     case "sync": return RunovaIcons.cloud
-    case "github": return RunovaIcons.git
+    case "github", "gitlab": return RunovaIcons.git
     case "docker": return RunovaIcons.deploy
     case "android": return RunovaIcons.mobile
     case "keep-awake": return RunovaIcons.clock

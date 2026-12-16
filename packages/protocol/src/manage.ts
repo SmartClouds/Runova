@@ -545,6 +545,8 @@ export interface ManagePipelineRun {
 
 export interface ManagePipelineStatus {
   problem: string | null;
+  /** The host the project is on, for its words. Null for neither. */
+  host: 'github' | 'gitlab' | null;
   workflows: {
     id: number;
     name: string;
@@ -561,12 +563,16 @@ export interface ManagePipelineStatus {
   }[];
 }
 
-/** Each GitHub project's latest run of every workflow, for the phone's overview and project badges. */
+/**
+ * Each GitHub or GitLab project's latest run of every workflow, for the phone's overview and
+ * project badges.
+ */
 export interface ManagePipelineOverview {
   problem: string | null;
   projects: {
     projectId: string;
     projectName: string;
+    host: 'github' | 'gitlab';
     /** Why this one project's runs could not be read, while the others could. */
     problem: string | null;
     /** Newest first. */
@@ -639,6 +645,11 @@ export interface ManageStatusBar {
   } | null;
   /** Null when the GitHub CLI is not installed. */
   github: { login: string | null; signedIn: boolean; checkFailed: boolean } | null;
+  /**
+   * The GitLab servers connected on the computer, by host. Null when there are none. `attention`
+   * counts tokens that failed, ran out or are about to.
+   */
+  gitlab: { hosts: string[]; locked: boolean; attention: number } | null;
   /** Null when Docker is not available. */
   docker: { running: number; total: number } | null;
   /** Null when no Android SDK is found. */

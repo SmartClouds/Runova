@@ -23,6 +23,7 @@ const ALLOWED_HOSTS = new Set([
   'git-scm.com',
   'nodejs.org',
   'cli.github.com',
+  'gitlab.com',
   'pnpm.io',
   'bun.sh',
   'dotnet.microsoft.com',
@@ -236,6 +237,29 @@ describe('the catalog data', () => {
       (item) => item.id,
     );
     expect(essentials).toEqual(expect.arrayContaining(['git', 'node', 'npm', 'gh']));
+  });
+
+  it('offers the GitLab CLI next to the GitHub one, with its own sign-in', () => {
+    const glab = DEV_ITEMS.find((item) => item.id === 'glab');
+    expect(glab).toMatchObject({
+      name: 'GitLab CLI',
+      stack: 'essentials',
+      optional: true,
+      detect: { kind: 'command', command: 'glab', args: ['--version'] },
+      recipes: {
+        win32: [{ kind: 'winget', id: 'GLab.GLab' }],
+        darwin: [{ kind: 'brew', formula: 'glab' }],
+      },
+    });
+    const signIn = DEV_ITEMS.find((item) => item.id === 'glab-auth');
+    expect(signIn).toMatchObject({
+      name: 'GitLab sign-in',
+      dependsOn: ['glab'],
+      detect: { kind: 'command', command: 'glab', args: ['auth', 'status'], noVersion: true },
+      recipes: { win32: [{ kind: 'terminal-only', command: 'glab auth login' }] },
+    });
+    // A self-hosted server is named at sign-in, so the note has to say how.
+    expect(JSON.stringify(signIn?.recipes)).toContain('--hostname');
   });
 
   it('covers the Flutter stack end to end, from the JDK to a system image', () => {

@@ -220,7 +220,7 @@ private fun BranchCard(state: GitStateView, intents: GitIntents) {
                     RunovaChip("Push", intents.push, icon = RunovaIcons.Push)
                 }
                 RunovaChip("Tags", intents.openTags, icon = RunovaIcons.Tag)
-                RunovaChip("Pull request", intents.openPr, icon = RunovaIcons.Git)
+                RunovaChip(state.changeLabel, intents.openPr, icon = RunovaIcons.Git)
             }
         }
     }

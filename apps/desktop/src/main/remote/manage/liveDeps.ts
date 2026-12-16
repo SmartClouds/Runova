@@ -8,6 +8,7 @@ import { getErrorTrackingService } from '../../errorTracking/service';
 import { readErrorTracking } from '../../errorTracking/store';
 import { repoKeyOfFolder } from '../../forge/resolve';
 import { readGithubAccount } from '../../git/githubAccount';
+import { getGitlabService } from '../../gitlab/service';
 import { checkHealthNow, listHealthSummaries, setHealthPaused } from '../../ipc/health';
 import { sampleSystemStats } from '../../ipc/systemStats';
 import {
@@ -119,6 +120,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
       // The account runtime only exists once Anywhere is set up, so that file fills this in.
       sync: async () => null,
       github: readGithubAccount,
+      gitlab: () => getGitlabService().list(),
       docker: async () => ((await isDockerAvailable()) ? listContainers() : null),
       android: androidEmulators,
       keepAwake: () => keepAwake.status(),

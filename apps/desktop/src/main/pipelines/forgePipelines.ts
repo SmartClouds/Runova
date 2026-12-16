@@ -295,19 +295,31 @@ interface GitlabProject {
   key: string;
 }
 
-/** The projects on a connected GitLab, and whether any project is on GitHub at all. */
-async function projectsByHost(): Promise<{ gitlab: GitlabProject[]; anyGithub: boolean }> {
+/**
+ * The projects on a connected GitLab, whether any project is on GitHub at all, and the hosts of
+ * GitLab servers that projects are on but nobody connected.
+ */
+async function projectsByHost(): Promise<{
+  gitlab: GitlabProject[];
+  anyGithub: boolean;
+  unconnected: string[];
+}> {
   const gitlab: GitlabProject[] = [];
+  const unconnected = new Set<string>();
   let anyGithub = false;
   for (const project of await store.getProjects()) {
     if (project.archived) continue;
     const home = await whereIs(project.folderPath);
     if (home.kind === 'github') anyGithub = true;
+    if (home.kind !== 'gitlab') continue;
     // A server nobody connected is not a problem to report here, the project itself offers it.
-    if (home.kind !== 'gitlab' || !home.connected) continue;
+    if (!home.connected) {
+      unconnected.add(serverHost(home.repo.baseUrl));
+      continue;
+    }
     gitlab.push({ project, repo: home.repo, key: forgeRefOf(home.repo).key });
   }
-  return { gitlab, anyGithub };
+  return { gitlab, anyGithub, unconnected: [...unconnected] };
 }
 
 /** Reads each repository once, however many projects share it, and at most a dozen of them. */
@@ -429,11 +441,21 @@ export async function fetchDashboardActionsActivity(): Promise<GithubActionsActi
 
 /** The newest run of every workflow, per project, for the phone. */
 export async function fetchProjectsLatestRuns(): Promise<ProjectsLatestRuns> {
-  const [fromGithub, { gitlab, anyGithub }] = await Promise.all([
+  const [fromGithub, { gitlab, anyGithub, unconnected }] = await Promise.all([
     github.fetchProjectsLatestRuns(),
     projectsByHost(),
   ]);
-  if (gitlab.length === 0) return fromGithub;
+  if (gitlab.length === 0 && (anyGithub || fromGithub.ok)) return fromGithub;
+  // Without a GitHub project, what gh says about itself is nobody's business on the phone.
+  if (gitlab.length === 0) {
+    const ready = { ok: true, cliAvailable: true, authenticated: true, projects: [] };
+    if (unconnected.length === 0) return ready;
+    return {
+      ...ready,
+      ok: false,
+      error: `Connect ${unconnected.join(', ')} in Runova on your computer to see its pipelines.`,
+    };
+  }
   const { runs, problems } = await runsPerRepo(gitlab, 1);
   const projects = gitlab.flatMap(({ project, key }): ProjectLatestRuns[] => {
     const problem = problems.find((one) => one.key === key);
@@ -442,6 +464,7 @@ export async function fetchProjectsLatestRuns(): Promise<ProjectsLatestRuns> {
       {
         projectId: project.id,
         projectName: project.name,
+        host: 'gitlab',
         runs: runs.get(key) ?? [],
         ...(problem ? { error: problem.message } : {}),
       },

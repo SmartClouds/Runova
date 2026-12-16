@@ -275,7 +275,7 @@ struct PrScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        RunovaScreen(title: "Pull request", subtitle: pr.branchLabel.isEmpty ? nil : pr.branchLabel, onBack: intents.closePr) {
+        RunovaScreen(title: pr.title, subtitle: pr.branchLabel.isEmpty ? nil : pr.branchLabel, onBack: intents.closePr) {
             if pr.loading {
                 LoadingRows().frame(maxHeight: .infinity, alignment: .top)
             } else {
@@ -302,7 +302,7 @@ struct PrScreen: View {
             if let info = pr.pr { existing(info) }
             if pr.canCreate { form }
             if let link = pr.fallbackUrl, let url = URL(string: link) {
-                RunovaChip(text: "Finish on GitHub", icon: RunovaIcons.external, tone: .primary) { openURL(url) }
+                RunovaChip(text: pr.finishLabel, icon: RunovaIcons.external, tone: .primary) { openURL(url) }
             }
         }
     }
@@ -312,13 +312,13 @@ struct PrScreen: View {
             HStack(spacing: 6) {
                 RunovaBadge(text: info.stateLabel, tone: .primary, dot: true)
                 if let label = info.reviewLabel { RunovaBadge(text: label, tone: .success) }
-                RunovaText("#\(info.number)", style: RunovaType.small, color: palette.mutedForeground)
+                RunovaText(info.numberLabel, style: RunovaType.small, color: palette.mutedForeground)
             }
             RunovaText(info.title, style: RunovaType.title)
             RunovaText(info.meta, style: RunovaType.small, color: info.checksFailed ? palette.destructive : palette.mutedForeground)
             if let label = info.unresolvedLabel { RunovaText(label, style: RunovaType.small, color: palette.warning) }
             if let url = URL(string: info.url) {
-                RunovaChip(text: "Open on GitHub", icon: RunovaIcons.external) { openURL(url) }
+                RunovaChip(text: pr.openLabel, icon: RunovaIcons.external) { openURL(url) }
             }
         }
         .padding(16)
@@ -360,7 +360,7 @@ struct PrScreen: View {
             RunovaToggle(isOn: draft, label: "Open as a draft") { draft = $0 }
         }
         RunovaButton(
-            text: "Open pull request", enabled: !title.trimmingCharacters(in: .whitespaces).isEmpty && !pr.suggesting,
+            text: pr.createLabel, enabled: !title.trimmingCharacters(in: .whitespaces).isEmpty && !pr.suggesting,
             icon: RunovaIcons.git
         ) { intents.createPr(title.trimmingCharacters(in: .whitespaces), body_, draft) }
         .frame(maxWidth: .infinity)

@@ -1,6 +1,8 @@
-//! Pull requests and updating the version in files. The CLI and `gh` run on the computer.
+//! Pull and merge requests, and updating the version in files. The CLI, `gh` and the GitLab
+//! connection run on the computer.
 
 use crate::engine::{Done, Engine, Runner, Task};
+use crate::host::HostWords;
 use crate::ops::asking;
 use crate::view::{
     GitPrInfoView, GitPrSuggestionView, GitPrView, GitVersionFileView, GitVersionState,
@@ -47,6 +49,11 @@ struct StatusDto {
     dirty: bool,
     pr: Option<PrDto>,
     error: Option<String>,
+    #[serde(default)]
+    host: Option<String>,
+    /// Why the host can't be asked, in the computer's words: a GitLab server to connect.
+    #[serde(default)]
+    host_problem: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -105,7 +112,7 @@ fn checks_label(dto: &PrDto) -> String {
     }
 }
 
-fn pr_info(dto: PrDto) -> GitPrInfoView {
+fn pr_info(dto: PrDto, words: HostWords) -> GitPrInfoView {
     let state_label = if dto.is_draft {
         "Draft".to_owned()
     } else {
@@ -122,6 +129,7 @@ fn pr_info(dto: PrDto) -> GitPrInfoView {
         _ => None,
     };
     GitPrInfoView {
+        number_label: words.number(dto.number),
         meta: format!(
             "+{} -{}, {}",
             dto.additions,
@@ -148,17 +156,36 @@ fn pr_info(dto: PrDto) -> GitPrInfoView {
     }
 }
 
+/// The words a pull request page starts with, before the computer has said more.
+pub(crate) fn label_pr(view: &mut GitPrView, words: HostWords) {
+    view.title = words.change_title.to_owned();
+    view.open_label = format!("Open on {}", words.name);
+    view.create_label = format!("Open {}", words.change);
+    view.finish_label = format!("Finish on {}", words.name);
+}
+
 fn apply_status(view: &mut GitPrView, dto: StatusDto) {
     view.loading = false;
+    let words = HostWords::of(dto.host.as_deref());
+    label_pr(view, words);
     let can_read = dto.cli_available && dto.authenticated && dto.repo.is_some();
-    view.note = if !dto.cli_available {
+    view.note = if let Some(problem) = dto.host_problem.filter(|_| !can_read) {
+        Some(problem)
+    } else if !dto.cli_available {
         Some("The GitHub CLI isn't installed on this computer.".to_owned())
     } else if !dto.authenticated {
-        Some("The GitHub CLI isn't signed in on this computer.".to_owned())
+        Some(format!(
+            "{} isn't signed in on this computer.",
+            if words.gitlab {
+                "GitLab"
+            } else {
+                "The GitHub CLI"
+            }
+        ))
     } else if dto.repo.is_none() {
-        Some("This project isn't on GitHub.".to_owned())
+        Some("This project isn't on GitHub or GitLab.".to_owned())
     } else if dto.on_default_branch {
-        Some("Switch to a branch to open a pull request.".to_owned())
+        Some(format!("Switch to a branch to open a {}.", words.change))
     } else {
         dto.error
     };
@@ -171,7 +198,7 @@ fn apply_status(view: &mut GitPrView, dto: StatusDto) {
     );
     view.dirty = dto.dirty;
     view.can_create = can_read && !dto.on_default_branch && dto.pr.is_none();
-    view.pr = dto.pr.map(pr_info);
+    view.pr = dto.pr.map(|pr| pr_info(pr, words));
 }
 
 fn written_by(cli: Option<String>) -> String {
@@ -181,6 +208,27 @@ fn written_by(cli: Option<String>) -> String {
 }
 
 impl Runner {
+    /// The words of the host the chosen project is on, as far as the phone has heard.
+    pub(crate) fn host_words(&self) -> HostWords {
+        let gitlab = self
+            .view
+            .git_more
+            .pr
+            .as_ref()
+            .filter(|pr| !pr.loading)
+            .map_or_else(
+                || {
+                    self.view
+                        .git
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| state.host_name == "GitLab")
+                },
+                |pr| pr.title == "Merge request",
+            );
+        HostWords::of(gitlab.then_some("gitlab"))
+    }
+
     fn more_call(
         &mut self,
         method: &'static str,
@@ -302,8 +350,13 @@ impl Engine {
     pub fn git_open_pr(&self) {
         self.run(|r| {
             r.view.error = None;
-            r.view.git_more.pr = Some(GitPrView {
+            let words = r.host_words();
+            let mut view = GitPrView {
                 loading: true,
+                title: String::new(),
+                open_label: String::new(),
+                create_label: String::new(),
+                finish_label: String::new(),
                 branch_label: String::new(),
                 base: String::new(),
                 ahead_label: String::new(),
@@ -318,7 +371,9 @@ impl Engine {
                 review_note: None,
                 fallback_url: None,
                 error: None,
-            });
+            };
+            label_pr(&mut view, words);
+            r.view.git_more.pr = Some(view);
             r.load_pr();
         });
     }
@@ -378,11 +433,14 @@ impl Engine {
 
     pub fn git_create_pr(&self, title: String, body: String, draft: bool) {
         self.run(move |r| {
+            let words = r.host_words();
             r.ask(
                 asking(
-                    "Open this pull request?",
-                    "The current branch is pushed first, then the pull request opens on GitHub."
-                        .to_owned(),
+                    &format!("Open this {}?", words.change),
+                    format!(
+                        "The current branch is pushed first, then the {} opens on {}.",
+                        words.change, words.name
+                    ),
                     "Open it",
                 ),
                 move |runner| runner.create_pr(title, body, draft),
@@ -446,10 +504,15 @@ impl Engine {
             ) else {
                 return;
             };
+            let words = r.host_words();
             r.ask(
                 asking(
                     "Post this review?",
-                    format!("It goes on pull request #{number} as a comment everyone can see."),
+                    format!(
+                        "It goes on {} {} as a comment everyone can see.",
+                        words.change,
+                        words.number(number)
+                    ),
                     "Post",
                 ),
                 move |runner| {

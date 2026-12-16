@@ -47,6 +47,7 @@ const FILE_CHANGE = {
 function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
   return {
     state: async () => state,
+    host: async () => ({ forge: null }),
     diff: async () => ({ binary: false, tooLarge: false, raw: '', untracked: null }),
     branches: async () => [],
     stashes: async () => [],
@@ -492,6 +493,63 @@ describe('tags and AI on a phone', () => {
       cancelled: true,
     });
     expect(cancelAi).toHaveBeenCalledWith('r1');
+  });
+});
+
+const GITLAB = {
+  kind: 'gitlab' as const,
+  key: 'gitlab:git.acme.dev/team/app',
+  label: 'team/app',
+  url: 'https://git.acme.dev/team/app',
+  host: 'git.acme.dev',
+  baseUrl: 'https://git.acme.dev',
+};
+
+describe('the host a project is on, for the words on the phone', () => {
+  it('goes with the git state', async () => {
+    const onGitlab = git({ host: async () => ({ forge: GITLAB }) });
+    expect(await call(onGitlab, 'git.state', { projectId: 'p1' })).toMatchObject({
+      host: 'gitlab',
+    });
+    expect(await call(git(), 'git.state', { projectId: 'p1' })).toMatchObject({ host: null });
+  });
+
+  it('goes with a merge request, and a server to connect is said in its own words', async () => {
+    const base = await git().prStatus('p1');
+    const connected = git({ prStatus: async () => ({ ...base, github: null, forge: GITLAB }) });
+    expect(await call(connected, 'git.pr', { projectId: 'p1' })).toMatchObject({
+      host: 'gitlab',
+      repo: 'team/app',
+      hostProblem: null,
+    });
+    expect(await call(git(), 'git.pr', { projectId: 'p1' })).toMatchObject({ host: 'github' });
+
+    const cases: [Record<string, unknown>, RegExp][] = [
+      [{ authenticated: false, access: 'connect' }, /Connect git\.acme\.dev in Runova/],
+      [{ authenticated: false, access: 'locked' }, /locked/],
+      [{ authenticated: false, access: 'token' }, /git\.acme\.dev needs a new token/],
+    ];
+    for (const [change, problem] of cases) {
+      const deps = git({
+        prStatus: async () => ({ ...base, github: null, forge: GITLAB, pr: null, ...change }),
+      });
+      const answer = (await call(deps, 'git.pr', { projectId: 'p1' })) as { hostProblem: string };
+      expect(answer.hostProblem).toMatch(problem);
+      expect(answer.hostProblem).not.toMatch(/GitHub|gh /);
+    }
+
+    const unknown = git({
+      prStatus: async () => ({
+        ...base,
+        github: null,
+        pr: null,
+        unknownServer: 'https://code.acme.dev',
+      }),
+    });
+    expect(await call(unknown, 'git.pr', { projectId: 'p1' })).toMatchObject({
+      host: null,
+      hostProblem: expect.stringMatching(/code\.acme\.dev a GitLab server/),
+    });
   });
 });
 

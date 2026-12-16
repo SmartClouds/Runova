@@ -126,7 +126,9 @@ struct DeviceShell: View {
             } else if section == "monitoring", let monitor = openMonitor {
                 MonitorScreen(monitor: monitor, intents: intents.monitoring)
             } else if let form = view.pipelines.dispatchForm {
-                DispatchForm(form: form, intents: intents.pipelines)
+                DispatchForm(
+                    form: form, runLabel: view.pipelines.status?.dispatchLabel ?? "Run workflow",
+                    intents: intents.pipelines)
             } else if let log = view.pipelines.log {
                 JobLogScreen(log: log, intents: intents.pipelines)
             } else if let run = view.pipelines.run {

@@ -247,7 +247,37 @@ describe('the lists that span projects', () => {
   it('give the phone the latest runs of GitLab projects too', async () => {
     const latest = await pipelines.fetchProjectsLatestRuns();
     expect(latest.projects).toEqual([
-      expect.objectContaining({ projectId: 'g1', runs: [expect.objectContaining({ id: 901 })] }),
+      expect.objectContaining({
+        projectId: 'g1',
+        host: 'gitlab',
+        runs: [expect.objectContaining({ id: 901 })],
+      }),
     ]);
+  });
+
+  it('never blame gh on the phone for a computer that has no GitHub project', async () => {
+    const noGh = { ok: false, cliAvailable: false, authenticated: false, projects: [] };
+    gh.fetchProjectsLatestRuns.mockResolvedValue(noGh);
+    env.homes = {
+      '/work/g1': {
+        kind: 'gitlab',
+        connected: false,
+        repo: { kind: 'gitlab', baseUrl: 'https://git.acme.dev', path: 'team/app' },
+      },
+    };
+    expect(await pipelines.fetchProjectsLatestRuns()).toEqual({
+      ok: false,
+      cliAvailable: true,
+      authenticated: true,
+      projects: [],
+      error: 'Connect git.acme.dev in Runova on your computer to see its pipelines.',
+    });
+    env.projects = [];
+    expect(await pipelines.fetchProjectsLatestRuns()).toEqual({
+      ok: true,
+      cliAvailable: true,
+      authenticated: true,
+      projects: [],
+    });
   });
 });

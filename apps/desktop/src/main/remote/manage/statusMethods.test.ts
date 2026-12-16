@@ -73,6 +73,7 @@ function bar(change: Partial<ManageStatusBarDeps> = {}): ManageStatusBarDeps {
         },
       }) as never,
     github: async () => ({ cliAvailable: true, authenticated: true, login: 'sam', owners: [] }),
+    gitlab: async () => [],
     docker: async () => [{ state: 'running' }, { state: 'exited' }],
     android: async () => [{ state: 'running' }, { state: 'booting' }, { state: 'stopped' }],
     keepAwake: () => ({ mode: 'agent', blocking: true, busy: ['agents'] }),
@@ -164,6 +165,37 @@ describe('status methods', () => {
       ({ status: { state: 'signed-out' }, overview: { phase: 'signed-out', scopes: [] } }) as never;
 
     expect((await readBar(deps({ bar: bar({ sync }) }))).sync).toBeNull();
+  });
+
+  it('names the GitLab servers and counts the tokens that need a look', async () => {
+    const connection = (baseUrl: string, change: Record<string, unknown> = {}) =>
+      ({
+        id: baseUrl,
+        baseUrl,
+        sshHost: null,
+        username: 'me',
+        name: null,
+        version: null,
+        scopes: ['api'],
+        expiresAt: null,
+        createdAt: 0,
+        checkedAt: null,
+        problem: null,
+        locked: false,
+        ...change,
+      }) as never;
+    const soon = new Date(NOW + 3 * 86_400_000).toISOString().slice(0, 10);
+    const gitlab = async () => [
+      connection('https://gitlab.com'),
+      connection('https://git.acme.dev:8443', { expiresAt: soon }),
+      connection('https://code.acme.dev', { problem: 'The token was revoked.', locked: true }),
+    ];
+    expect((await readBar(deps({ bar: bar({ gitlab }) }))).gitlab).toEqual({
+      hosts: ['gitlab.com', 'git.acme.dev:8443', 'code.acme.dev'],
+      locked: true,
+      attention: 2,
+    });
+    expect((await readBar(deps())).gitlab).toBeNull();
   });
 
   it('leaves out what is not installed', async () => {

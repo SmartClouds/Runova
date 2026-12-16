@@ -1,4 +1,6 @@
+import { forgeRefOf } from '@runova/core';
 import { cancelHeadlessPrompt } from '../../cli/headlessPrompt';
+import { whereIs } from '../../forge/resolve';
 import {
   checkoutBranch,
   createBranch,
@@ -68,6 +70,11 @@ export const liveGit: ManageGitDeps = {
   resolveWithAi: resolveConflictWithAi,
   cancelAi: cancelHeadlessPrompt,
   state: async (projectId) => readWorkspaceGitState(await getProjectPath(projectId)),
+  host: async (projectId) => {
+    const home = await whereIs(await getProjectPath(projectId));
+    if (home.kind === 'github' || home.kind === 'gitlab') return { forge: forgeRefOf(home.repo) };
+    return home.kind === 'unknown' ? { forge: null, unknownServer: home.baseUrl } : { forge: null };
+  },
   diff: async (projectId, path, side, origPath) => {
     const { root } = await requireRepo(projectId);
     const [safe] = assertRepoPaths(root, [path]);

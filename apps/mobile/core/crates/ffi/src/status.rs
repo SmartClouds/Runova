@@ -109,6 +109,16 @@ struct GithubDto {
     check_failed: bool,
 }
 
+/// The GitLab servers connected on the computer. Missing when there are none.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct GitlabDto {
+    hosts: Vec<String>,
+    locked: bool,
+    /// Connections whose token failed, ran out or is about to.
+    attention: u32,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct DockerDto {
@@ -139,6 +149,7 @@ struct BarDto {
     transfers: u32,
     sync: Option<SyncDto>,
     github: Option<GithubDto>,
+    gitlab: Option<GitlabDto>,
     docker: Option<DockerDto>,
     android: Option<AndroidDto>,
     keep_awake: Option<KeepAwakeDto>,
@@ -227,6 +238,21 @@ fn github_item(github: GithubDto) -> ComputerItemView {
         _ => ("Not signed in".to_owned(), None, false),
     };
     item("github", "GitHub", value, detail, attention)
+}
+
+fn gitlab_item(gitlab: GitlabDto) -> ComputerItemView {
+    let value = match gitlab.hosts.as_slice() {
+        [one] => one.clone(),
+        hosts => format!("{} servers", hosts.len()),
+    };
+    let detail = if gitlab.locked {
+        Some("Locked until the Servers passkey is entered".to_owned())
+    } else if gitlab.attention > 0 {
+        Some("A token needs a look on the computer".to_owned())
+    } else {
+        None
+    };
+    item("gitlab", "GitLab", value, detail, gitlab.attention > 0)
 }
 
 fn keep_awake_item(keep_awake: KeepAwakeDto) -> ComputerItemView {
@@ -427,6 +453,9 @@ fn items_of(bar: BarDto) -> Vec<ComputerItemView> {
     }
     if let Some(github) = bar.github {
         items.push(github_item(github));
+    }
+    if let Some(gitlab) = bar.gitlab.filter(|gitlab| !gitlab.hosts.is_empty()) {
+        items.push(gitlab_item(gitlab));
     }
     if let Some(docker) = &bar.docker {
         items.push(item(

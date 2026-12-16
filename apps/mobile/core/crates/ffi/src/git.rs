@@ -1,6 +1,7 @@
 //! A project's git, worked out on the computer. Everything here is about the chosen project.
 
 use crate::engine::{Engine, Runner};
+use crate::host::HostWords;
 use crate::view::{
     AppView, ConfirmView, DiffLineKind, DiffLineView, GitBranchView, GitDiffView, GitFileView,
     GitGroup, GitScreen, GitStashView, GitStateView,
@@ -48,6 +49,8 @@ struct StateDto {
     untracked: Vec<ChangeDto>,
     #[serde(default)]
     untracked_truncated: bool,
+    #[serde(default)]
+    host: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +109,7 @@ fn state_of(dto: StateDto) -> GitStateView {
         .chain(dto.unstaged.into_iter().map(file_of(GitGroup::Unstaged)))
         .chain(dto.untracked.into_iter().map(file_of(GitGroup::Untracked)))
         .collect();
+    let words = HostWords::of(dto.host.as_deref());
     GitStateView {
         is_repo: dto.is_repo,
         branch: dto.branch,
@@ -117,6 +121,8 @@ fn state_of(dto: StateDto) -> GitStateView {
         operation: dto.operation,
         files,
         truncated: dto.untracked_truncated,
+        host_name: words.name.to_owned(),
+        change_label: words.change_title.to_owned(),
     }
 }
 

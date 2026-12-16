@@ -156,7 +156,7 @@ private fun namedComputerIcon(id: String) = when (id) {
     "transfers" -> RunovaIcons.File
     "terminals" -> RunovaIcons.Terminal
     "sync" -> RunovaIcons.Cloud
-    "github" -> RunovaIcons.Git
+    "github", "gitlab" -> RunovaIcons.Git
     "docker" -> RunovaIcons.Deploy
     "android" -> RunovaIcons.Mobile
     "keep-awake" -> RunovaIcons.Clock

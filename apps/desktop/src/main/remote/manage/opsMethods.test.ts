@@ -510,6 +510,59 @@ describe('pipeline methods', () => {
     ).resolves.toMatchObject({ problem: "GitHub CLI isn't signed in on this computer." });
   });
 
+  it('names the host, and asks for a GitLab server to be connected in its own words', async () => {
+    const gitlab = {
+      kind: 'gitlab' as const,
+      key: 'gitlab:git.acme.dev/team/app',
+      label: 'team/app',
+      url: 'https://git.acme.dev/team/app',
+      host: 'git.acme.dev',
+      baseUrl: 'https://git.acme.dev',
+    };
+    const onGitlab = (authenticated: boolean) => async () =>
+      ({
+        projectId: 'p1',
+        cliAvailable: true,
+        authenticated,
+        github: null,
+        forge: gitlab,
+        workflows: [],
+        runsByWorkflowId: {},
+      }) as never;
+    await expect(
+      call(
+        'pipelines.status',
+        { projectId: 'p1' },
+        monitoring(),
+        pipelines({ status: onGitlab(true) }),
+      ),
+    ).resolves.toMatchObject({ host: 'gitlab', problem: null });
+    await expect(
+      call(
+        'pipelines.status',
+        { projectId: 'p1' },
+        monitoring(),
+        pipelines({ status: onGitlab(false) }),
+      ),
+    ).resolves.toMatchObject({
+      host: 'gitlab',
+      problem: expect.stringMatching(/^Connect git\.acme\.dev in Runova/),
+    });
+    await expect(call('pipelines.status', { projectId: 'p1' })).resolves.toMatchObject({
+      host: 'github',
+    });
+
+    const overview = async () => ({
+      ok: true,
+      cliAvailable: true,
+      authenticated: true,
+      projects: [{ projectId: 'p2', projectName: 'shop', runs: [], host: 'gitlab' as const }],
+    });
+    await expect(
+      call('pipelines.overview', undefined, monitoring(), pipelines({ overview })),
+    ).resolves.toMatchObject({ projects: [{ projectId: 'p2', host: 'gitlab' }] });
+  });
+
   it('lists every project with the latest run of each workflow', async () => {
     const result = await call('pipelines.overview', undefined);
 
@@ -520,6 +573,7 @@ describe('pipeline methods', () => {
           projectId: 'p1',
           projectName: 'site',
           problem: null,
+          host: 'github',
           runs: [
             {
               id: 100,

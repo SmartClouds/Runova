@@ -120,6 +120,7 @@ function neededText(row: ChecklistRow): string {
  */
 const STEP_LABELS: ReadonlyMap<string, string> = new Map([
   ['gh-auth', 'Sign in to GitHub'],
+  ['glab-auth', 'Sign in to GitLab'],
   ['android-licenses', 'Accept Android SDK licenses'],
   ['docker-running', 'Start Docker'],
 ]);

@@ -4026,6 +4026,8 @@ export interface ProjectLatestRuns {
   runs: GithubWorkflowRunInfo[];
   /** Set when GitHub turned this project's repo down; the other projects still have their runs. */
   error?: string;
+  /** Where the runs come from. Missing means GitHub, which is all it once could be. */
+  host?: ForgeKind;
 }
 
 /** Every GitHub project's latest runs, for the phone's pipelines overview. */

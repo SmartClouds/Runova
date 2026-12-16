@@ -53,7 +53,7 @@ final class DeviceTests: XCTestCase {
             files: [
                 file("conflict.ts", .conflict, conflict: "UU"), file("staged.ts", .staged),
                 file("changed.ts", .unstaged), file("new.ts", .untracked),
-            ], truncated: false)
+            ], truncated: false, hostName: "GitHub", changeLabel: "Pull request")
     }
 
     func testClis() throws {
@@ -208,7 +208,9 @@ final class DeviceTests: XCTestCase {
             id: 100, title: "Fix it", branch: "master", number: 12, state: .running, stateLabel: "Running",
             canCancel: true)
         let status = PipelinesStatusView(
-            problem: nil, workflows: [WorkflowView(id: 7, name: "CI", canDispatch: true, run: run, inputs: [])])
+            problem: nil, workflows: [WorkflowView(id: 7, name: "CI", canDispatch: true, run: run, inputs: [])],
+            hostName: "GitHub", dispatchLabel: "Run workflow", emptyTitle: "No workflows",
+            emptyBody: "This repository has no GitHub Actions workflows.")
         let pipelines = PipelinesScreen(
             status: status, loading: false, run: nil, log: nil, dispatchForm: nil, overview: nil,
             overviewLoading: false, showAll: false)

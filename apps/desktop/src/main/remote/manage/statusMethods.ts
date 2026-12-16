@@ -3,6 +3,7 @@ import {
   getUsageProvider,
   type LimitChip,
   type ProviderUsage,
+  serverAddress,
 } from '@runova/core';
 import type {
   ManageBarPlan,
@@ -19,6 +20,7 @@ import type {
   StatusBarPlan,
   SystemStatsSample,
 } from '../../../shared/apiTypes';
+import type { GitlabConnectionSummary } from '../../../shared/gitlabTypes';
 import type { SyncOverview } from '../../../shared/syncTypes';
 import type { ManageMethods } from './session';
 
@@ -41,6 +43,8 @@ export interface ManageStatusBarDeps {
   /** Null until the account runtime exists. */
   sync(): Promise<{ status: AccountStatus; overview: SyncOverview } | null>;
   github(): Promise<GithubAccount>;
+  /** The GitLab servers connected on this computer, never with their tokens. */
+  gitlab(): Promise<GitlabConnectionSummary[]>;
   /** Null when Docker is not there. */
   docker(): Promise<{ state: string }[] | null>;
   /** Null when there is no Android SDK. */
@@ -51,6 +55,26 @@ export interface ManageStatusBarDeps {
 }
 
 const HISTORY_DAYS = 30;
+const DAY_MS = 86_400_000;
+/** A token this close to its last day wants a look, as the desktop's own list says. */
+const TOKEN_WARN_DAYS = 14;
+
+function gitlabOf(
+  connections: GitlabConnectionSummary[] | null,
+  now: number,
+): ManageStatusBar['gitlab'] {
+  if (!connections || connections.length === 0) return null;
+  const attention = connections.filter((connection) => {
+    if (connection.problem) return true;
+    const end = connection.expiresAt ? Date.parse(connection.expiresAt) : Number.NaN;
+    return Number.isFinite(end) && Math.ceil((end - now) / DAY_MS) <= TOKEN_WARN_DAYS;
+  }).length;
+  return {
+    hosts: connections.map((connection) => serverAddress(connection.baseUrl).split('/')[0]),
+    locked: connections.some((connection) => connection.locked),
+    attention,
+  };
+}
 
 /** gh goes over the network, so it is asked as rarely as the desktop's own status bar asks it. */
 const GITHUB_SIGNED_IN_MS = 5 * 60_000;
@@ -197,14 +221,16 @@ export function statusMethods(deps: ManageStatusDeps): ManageMethods['calls'] {
   const android = remembered(deps.now, fresh, () => deps.bar.android());
   return {
     'status.bar': async (): Promise<ManageStatusBar> => {
-      const [terminals, relays, sync, githubAccount, containers, emulators] = await Promise.all([
-        orNothing(deps.bar.terminals),
-        orNothing(deps.bar.relays),
-        orNothing(deps.bar.sync),
-        orNothing(github),
-        orNothing(docker),
-        orNothing(android),
-      ]);
+      const [terminals, relays, sync, githubAccount, gitlab, containers, emulators] =
+        await Promise.all([
+          orNothing(deps.bar.terminals),
+          orNothing(deps.bar.relays),
+          orNothing(deps.bar.sync),
+          orNothing(github),
+          orNothing(deps.bar.gitlab),
+          orNothing(docker),
+          orNothing(android),
+        ]);
       const { mode, blocking, busy } = deps.bar.keepAwake();
       const feed = deps.bar.feed();
       return {
@@ -214,6 +240,7 @@ export function statusMethods(deps: ManageStatusDeps): ManageMethods['calls'] {
         transfers: deps.bar.transfers(),
         sync: syncOf(sync),
         github: githubAccount,
+        gitlab: gitlabOf(gitlab, deps.now()),
         docker: containers && {
           running: containers.filter((container) => container.state === 'running').length,
           total: containers.length,

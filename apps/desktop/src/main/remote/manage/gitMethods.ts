@@ -15,6 +15,7 @@ import type {
   GitTagInfo,
   PrActionResult,
   PrCommentInput,
+  ProjectForgeHome,
   PullRequestStatus,
   ResolveConflictWithAiResult,
   SuggestGitTextResult,
@@ -23,6 +24,7 @@ import type {
   SwapVersionFileInput,
   WorkspaceGitState,
 } from '../../../shared/apiTypes';
+import { hostKindOf, hostProblemOf } from './forgeWords';
 import { ManageError, type ManageMethods } from './session';
 
 type Calls = ManageMethods['calls'];
@@ -40,6 +42,8 @@ export interface RawGitDiff {
 /** What the git methods need from the rest of the app. */
 export interface ManageGitDeps {
   state(projectId: string): Promise<WorkspaceGitState>;
+  /** The host of the project's remote, for the phone to use its words. */
+  host(projectId: string): Promise<ProjectForgeHome>;
   diff(
     projectId: string,
     path: string,
@@ -257,8 +261,12 @@ export function gitMethods(git: ManageGitDeps): Calls {
   }
   return {
     'git.state': async (params) => {
-      const { head: _head, projectPrefix: _prefix, ...state } = await git.state(project(params));
-      return state;
+      const id = project(params);
+      const [{ head: _head, projectPrefix: _prefix, ...state }, home] = await Promise.all([
+        git.state(id),
+        git.host(id).catch(() => ({ forge: null })),
+      ]);
+      return { ...state, host: home.forge?.kind ?? null };
     },
     'git.diff': async (params): Promise<ManageGitDiff> => {
       const path = text(params, 'path', 'Say which file.');
@@ -333,6 +341,8 @@ export function gitMethods(git: ManageGitDeps): Calls {
         ahead: status.ahead,
         dirty: status.dirty,
         error: status.error ?? null,
+        host: hostKindOf(status),
+        hostProblem: hostProblemOf(status),
         pr:
           pr && checks
             ? {
@@ -398,7 +408,7 @@ export function gitMethods(git: ManageGitDeps): Calls {
       const number = field(params, 'number');
       const body = text(params, 'body', 'There is nothing to post.', MAX_PR_BODY);
       if (typeof number !== 'number' || !Number.isInteger(number) || number <= 0) {
-        throw new ManageError('bad-params', 'Say which pull request.');
+        throw new ManageError('bad-params', 'Say which pull or merge request.');
       }
       const result = await git.prComment({ projectId: project(params), number, body });
       return result.ok

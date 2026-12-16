@@ -2,6 +2,7 @@
 
 use crate::backend::BackendError;
 use crate::engine::{Done, Engine, Runner};
+use crate::host::HostWords;
 use crate::labels::percent_label;
 use crate::view::{
     AppView, ConfirmView, DispatchFormView, JobLogView, LogLineView, MonitorSource, MonitorState,
@@ -123,6 +124,8 @@ struct StatusDto {
     problem: Option<String>,
     #[serde(default)]
     workflows: Vec<WorkflowDto>,
+    #[serde(default)]
+    host: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +146,8 @@ struct OverviewProjectDto {
     /// Each workflow's latest run, newest first.
     #[serde(default)]
     runs: Vec<OverviewRunDto>,
+    #[serde(default)]
+    host: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -292,7 +297,7 @@ fn ci_of(states: &[(PipelineRunState, &'static str)]) -> Option<ProjectCiView> {
         })
 }
 
-fn summary_of(states: &[(PipelineRunState, &'static str)]) -> String {
+fn summary_of(states: &[(PipelineRunState, &'static str)], words: HostWords) -> String {
     let count = |wanted: &[PipelineRunState]| {
         states
             .iter()
@@ -301,8 +306,8 @@ fn summary_of(states: &[(PipelineRunState, &'static str)]) -> String {
     };
     let mut parts = vec![match states.len() {
         0 => return "No runs yet".to_owned(),
-        1 => "1 workflow".to_owned(),
-        n => format!("{n} workflows"),
+        1 => format!("1 {}", words.workflow),
+        n => format!("{n} {}s", words.workflow),
     }];
     let failed = count(&[PipelineRunState::Failed]);
     if failed > 0 {
@@ -316,6 +321,7 @@ fn summary_of(states: &[(PipelineRunState, &'static str)]) -> String {
 }
 
 fn overview_project_of(dto: OverviewProjectDto) -> PipelineProjectView {
+    let words = HostWords::of(dto.host.as_deref());
     let states: Vec<_> = dto
         .runs
         .iter()
@@ -339,7 +345,7 @@ fn overview_project_of(dto: OverviewProjectDto) -> PipelineProjectView {
         project_id: dto.project_id,
         name: dto.project_name,
         ci: ci_of(&states),
-        summary: dto.problem.unwrap_or_else(|| summary_of(&states)),
+        summary: dto.problem.unwrap_or_else(|| summary_of(&states, words)),
         latest,
     }
 }
@@ -384,7 +390,16 @@ fn input_of(dto: InputDto) -> WorkflowInputView {
 }
 
 fn status_of(dto: StatusDto) -> PipelinesStatusView {
+    let words = HostWords::of(dto.host.as_deref());
     PipelinesStatusView {
+        host_name: words.name.to_owned(),
+        dispatch_label: format!("Run {}", words.workflow),
+        empty_title: format!("No {}s", words.workflow),
+        empty_body: if words.gitlab {
+            "This project has no GitLab CI/CD configuration.".to_owned()
+        } else {
+            "This repository has no GitHub Actions workflows.".to_owned()
+        },
         problem: dto.problem,
         workflows: dto
             .workflows
@@ -631,10 +646,21 @@ impl Runner {
         );
     }
 
+    /// The words of the host the chosen project's pipelines run on.
+    fn pipeline_words(&self) -> HostWords {
+        let name = self
+            .view
+            .pipelines
+            .status
+            .as_ref()
+            .map(|s| s.host_name.as_str());
+        HostWords::of((name == Some("GitLab")).then_some("gitlab"))
+    }
+
     fn ask_to_dispatch(&mut self, name: &str, params: Value) {
         self.ask(
             asking(
-                "Run this workflow?",
+                &format!("Run this {}?", self.pipeline_words().workflow),
                 format!("{name} starts on the default branch."),
                 "Run",
             ),
@@ -782,11 +808,12 @@ impl Engine {
 
     pub fn pipelines_cancel(&self, run_id: i64) {
         self.run(move |r| {
+            let words = r.pipeline_words();
             r.ask(
                 asking(
-                    "Cancel this run?",
-                    "It stops on GitHub and can't be resumed.".to_owned(),
-                    "Cancel run",
+                    &format!("Cancel this {}?", words.run),
+                    format!("It stops on {} and can't be resumed.", words.name),
+                    &format!("Cancel {}", words.run),
                 ),
                 move |runner| {
                     runner.pipeline_op("pipelines.cancel", json!({ "runId": run_id }));

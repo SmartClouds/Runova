@@ -459,8 +459,8 @@ private struct PipelinesOverview: View {
                 RunovaEmptyState(icon: RunovaIcons.warning, title: problem, detail: "")
             } else if overview.projects.isEmpty {
                 RunovaEmptyState(
-                    icon: RunovaIcons.pipelines, title: "No projects on GitHub",
-                    detail: "Projects whose code is on GitHub show their pipelines here.")
+                    icon: RunovaIcons.pipelines, title: "No projects on GitHub or GitLab",
+                    detail: "Projects whose code is on GitHub or GitLab show their pipelines here.")
             } else {
                 ScrollView {
                     VStack(spacing: 12) {
@@ -523,8 +523,8 @@ private struct ProjectPipelines: View {
                 RunovaEmptyState(icon: RunovaIcons.warning, title: problem, detail: "")
             } else if status.workflows.isEmpty {
                 RunovaEmptyState(
-                    icon: RunovaIcons.pipelines, title: "No workflows",
-                    detail: "This repository has no GitHub Actions workflows.")
+                    icon: RunovaIcons.pipelines, title: status.emptyTitle,
+                    detail: status.emptyBody)
             } else {
                 ZStack {
                     ScrollView {
@@ -596,6 +596,8 @@ private struct WorkflowCard: View {
 
 struct DispatchForm: View {
     let form: DispatchFormView
+    /// "Run workflow" or "Run pipeline", as the project's host says it.
+    var runLabel = "Run workflow"
     let intents: PipelineIntents
 
     @State private var values: [String: String] = [:]
@@ -642,7 +644,7 @@ struct DispatchForm: View {
             if let error = form.error {
                 RunovaText(error, style: RunovaType.small, color: palette.destructive).padding(.horizontal, 16)
             }
-            RunovaButton(text: "Run workflow", icon: RunovaIcons.play) { intents.submitDispatch(values) }
+            RunovaButton(text: runLabel, icon: RunovaIcons.play) { intents.submitDispatch(values) }
                 .frame(maxWidth: .infinity)
                 .padding(16)
         }

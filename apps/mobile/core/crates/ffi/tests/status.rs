@@ -550,3 +550,50 @@ async fn leaving_the_computer_forgets_its_numbers() {
     assert!(view.status.limits.is_empty());
     assert!(view.status.computer.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connected_gitlab_servers_get_a_row_of_their_own() {
+    let cases = [
+        (
+            json!({"hosts": ["git.acme.dev"], "locked": false, "attention": 0}),
+            "git.acme.dev",
+            None,
+            false,
+        ),
+        (
+            json!({"hosts": ["gitlab.com", "git.acme.dev"], "locked": false, "attention": 1}),
+            "2 servers",
+            Some("A token needs a look on the computer"),
+            true,
+        ),
+        (
+            json!({"hosts": ["gitlab.com"], "locked": true, "attention": 0}),
+            "gitlab.com",
+            Some("Locked until the Servers passkey is entered"),
+            false,
+        ),
+    ];
+    for (gitlab, value, detail, attention) in cases {
+        let world = connected().await;
+        world
+            .computer
+            .answer("status.bar", json!({"github": null, "gitlab": gitlab}));
+        world.engine.open_section(Some(Section::Status));
+        let view = world
+            .until(
+                |v| v.status.computer.iter().any(|i| i.id == "gitlab"),
+                "the list",
+            )
+            .await;
+        let row = view
+            .status
+            .computer
+            .iter()
+            .find(|i| i.id == "gitlab")
+            .unwrap();
+        assert_eq!(row.title, "GitLab");
+        assert_eq!(row.value, value);
+        assert_eq!(row.detail.as_deref(), detail);
+        assert_eq!(row.attention, attention);
+    }
+}

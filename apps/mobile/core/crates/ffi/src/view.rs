@@ -467,6 +467,13 @@ pub struct DispatchFormView {
 pub struct PipelinesStatusView {
     pub problem: Option<String>,
     pub workflows: Vec<WorkflowView>,
+    /// "GitHub" or "GitLab".
+    pub host_name: String,
+    /// "Run workflow" or "Run pipeline".
+    pub dispatch_label: String,
+    /// What shows when there is nothing to run.
+    pub empty_title: String,
+    pub empty_body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -882,6 +889,10 @@ pub struct GitStateView {
     pub operation: Option<String>,
     pub files: Vec<GitFileView>,
     pub truncated: bool,
+    /// "GitHub" or "GitLab", where the project's code lives.
+    pub host_name: String,
+    /// "Pull request" or "Merge request".
+    pub change_label: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1380,6 +1391,8 @@ pub struct StudioToolsScreen {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct GitPrInfoView {
     pub number: u32,
+    /// "#12" on GitHub, "!12" on GitLab.
+    pub number_label: String,
     pub title: String,
     pub url: String,
     pub state_label: String,
@@ -1399,6 +1412,14 @@ pub struct GitPrSuggestionView {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct GitPrView {
     pub loading: bool,
+    /// "Pull request" or "Merge request".
+    pub title: String,
+    /// "Open on GitHub" or "Open on GitLab".
+    pub open_label: String,
+    /// "Open pull request" or "Open merge request".
+    pub create_label: String,
+    /// "Finish on GitHub" or "Finish on GitLab".
+    pub finish_label: String,
     pub branch_label: String,
     pub base: String,
     pub ahead_label: String,

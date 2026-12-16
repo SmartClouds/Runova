@@ -167,7 +167,7 @@ private struct BranchCard: View {
                         RunovaChip(text: "Pull", icon: RunovaIcons.pull, action: intents.pull)
                         RunovaChip(text: "Push", icon: RunovaIcons.push, action: intents.push)
                         RunovaChip(text: "Tags", icon: RunovaIcons.tag, action: intents.openTags)
-                        RunovaChip(text: "Pull request", icon: RunovaIcons.git, action: intents.openPr)
+                        RunovaChip(text: state.changeLabel, icon: RunovaIcons.git, action: intents.openPr)
                     }
                 }
             }

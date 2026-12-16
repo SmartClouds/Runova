@@ -97,7 +97,7 @@ private fun pipelines(
     run: PipelineRunDetailView? = null,
     log: JobLogView? = null,
     form: DispatchFormView? = null,
-) = PipelinesScreen(PipelinesStatusView(problem, if (problem == null) workflows else emptyList()), false, run, log, form, null, false, false)
+) = PipelinesScreen(PipelinesStatusView(problem, if (problem == null) workflows else emptyList(), "GitHub", "Run workflow", "No workflows", "This repository has no GitHub Actions workflows."), false, run, log, form, null, false, false)
 
 private val overview = PipelinesOverviewView(
     null,
