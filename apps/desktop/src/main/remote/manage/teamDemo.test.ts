@@ -526,5 +526,5 @@ it('writes the team of the demo computer', async () => {
   const named = Object.keys(MANAGE_METHODS).filter((name) => name.startsWith('teams.'));
   expect(Object.keys(answers).sort()).toEqual(named.sort());
   expect(JSON.stringify(answers)).not.toMatch(/[A-Z]:\\|\/home\/|arc13/i);
-  await expect(`${JSON.stringify(answers, null, 1)}\n`).toMatchFileSnapshot(FILE);
+  await expect(`${JSON.stringify(answers, null, 2)}\n`).toMatchFileSnapshot(FILE);
 });

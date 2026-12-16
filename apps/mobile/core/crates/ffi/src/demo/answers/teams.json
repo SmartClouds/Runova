@@ -114,7 +114,10 @@
           "detail": "Which address should receipts come from? The bank only sends from a domain that is confirmed.",
           "kind": "question",
           "asker": "Sonnet 1",
-          "options": ["orders@northwind.example", "hello@northwind.example"]
+          "options": [
+            "orders@northwind.example",
+            "hello@northwind.example"
+          ]
         }
       ],
       "tasks": [
@@ -127,7 +130,12 @@
             "tone": "success",
             "live": false
           },
-          "steps": ["done", "done", "done", "done"]
+          "steps": [
+            "done",
+            "done",
+            "done",
+            "done"
+          ]
         },
         {
           "id": "T013",
@@ -138,7 +146,12 @@
             "tone": "success",
             "live": false
           },
-          "steps": ["done", "done", "done", "done"]
+          "steps": [
+            "done",
+            "done",
+            "done",
+            "done"
+          ]
         },
         {
           "id": "T016",
@@ -149,7 +162,12 @@
             "tone": "neutral",
             "live": false
           },
-          "steps": ["skipped", "next", "next", "next"]
+          "steps": [
+            "skipped",
+            "next",
+            "next",
+            "next"
+          ]
         },
         {
           "id": "T014",
@@ -160,7 +178,12 @@
             "tone": "warning",
             "live": false
           },
-          "steps": ["done", "now", "next", "next"]
+          "steps": [
+            "done",
+            "now",
+            "next",
+            "next"
+          ]
         },
         {
           "id": "T015",
@@ -171,7 +194,12 @@
             "tone": "primary",
             "live": true
           },
-          "steps": ["done", "now", "next", "next"]
+          "steps": [
+            "done",
+            "now",
+            "next",
+            "next"
+          ]
         }
       ],
       "timeline": {
@@ -2728,12 +2756,16 @@
         {
           "id": "T014",
           "title": "Send a receipt by email",
-          "depends": ["T013"]
+          "depends": [
+            "T013"
+          ]
         },
         {
           "id": "T015",
           "title": "Show the order on the account page",
-          "depends": ["T013"]
+          "depends": [
+            "T013"
+          ]
         },
         {
           "id": "T016",

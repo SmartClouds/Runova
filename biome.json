@@ -196,6 +196,10 @@
     {
       "includes": ["packages/studio/assets/**"],
       "javascript": { "globals": ["Studio"] }
+    },
+    {
+      "includes": ["apps/mobile/core/crates/ffi/src/demo/answers/teams.json"],
+      "json": { "formatter": { "expand": "always" } }
     }
   ],
   "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
