@@ -1,7 +1,7 @@
 import type { MailRequest } from '@runova/mail-ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode, RefObject } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Refusal } from '../../../../../packages/mail-ui/src/testing/mail';
 import type { TextHandle } from './Editor';
 import { setPreferences } from './preferences';
@@ -124,6 +124,11 @@ async function compose(mail: ReturnType<typeof writing>['mail']) {
   return { ...shown, composer: within(composer), element: composer };
 }
 
+// The composer comes lazily. Loaded cold, on a busy machine, it took longer than a test waits for
+// the dialog, so it is loaded once before the tests.
+beforeAll(async () => {
+  await import('./Composer');
+});
 beforeEach(() => localStorage.clear());
 
 describe('writing a letter', () => {

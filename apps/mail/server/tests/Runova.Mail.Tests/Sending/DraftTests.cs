@@ -335,10 +335,14 @@ public sealed class DraftTests : IAsyncLifetime
 
         Assert.Equal("<pre>Hello</pre>", draft.Html);
         Assert.Equal("Hello", (await _sam.MessageAsync(id)).Text);
+        // A signature may be 100,000 characters. That is only some 9,000 rules in rules, which a stack on
+        // Linux sometimes holds, so the signature nests brackets: a character each, and more than twice
+        // as deep as ends the reader there.
+        var signature = "<style>@supports " + new string('(', 99_000) + "</style>Hello";
         var mine = (await _sam.GetAsync<IdentityDto[]>("/identities"))[0];
         var signed = await ReadAsync<IdentityDto>(await _sam.Client.PutAsJsonAsync(
-            $"/api/v1/mail/identities/{mine.AddressId}", new { name = "Sam", signature = html[..90_000], isDefault = true }, Cancel));
-        Assert.StartsWith("<pre>", signed.Signature, StringComparison.Ordinal);
+            $"/api/v1/mail/identities/{mine.AddressId}", new { name = "Sam", signature, isDefault = true }, Cancel));
+        Assert.Equal("<pre>Hello</pre>", signed.Signature);
     }
 
     [Fact]
