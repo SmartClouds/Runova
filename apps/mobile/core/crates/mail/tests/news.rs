@@ -200,8 +200,13 @@ async fn an_old_mailbox_is_no_news() {
     let news = extension.look(tag_of(SAM)).await;
     assert_eq!(subjects(&news.unwrap()), Vec::<&str>::new());
 
+    // The app goes away first. A sync of its own that is still on its way would note what it saw
+    // again, right after the extension was made to forget.
+    let vault = app.vault.clone();
+    drop(app);
+
     // Whoever does not know what was seen says only what came last.
-    app.vault.0.lock().unwrap().remove("news");
+    vault.0.lock().unwrap().remove("news");
     let news = extension.look(tag_of(SAM)).await;
     assert_eq!(subjects(&news.unwrap()), ["Second"]);
 }

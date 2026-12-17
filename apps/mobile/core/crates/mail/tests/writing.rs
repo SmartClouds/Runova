@@ -57,6 +57,23 @@ async fn state(app: &mut App, state: SaveState) -> MailView {
     .await
 }
 
+/// A new empty letter, opened once the app knows who writes. The identities of an account come a
+/// moment after it signed in, and a letter that is opened before has no sender for good.
+async fn write_empty(app: &mut App) -> MailView {
+    for _ in 0..500 {
+        app.core.write(Vec::new(), String::new(), String::new());
+        let view = state(app, SaveState::New).await;
+        if composer(&view).from.is_some() {
+            return view;
+        }
+        app.core.close_composer();
+        app.until("the letter closed", |v| v.composer.is_none())
+            .await;
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("the app never knew who writes");
+}
+
 /// A letter to Kim that is on the server.
 async fn written(server: &FakeServer, app: &mut App) -> String {
     app.core
@@ -76,8 +93,7 @@ async fn what_is_typed_is_saved_by_itself() {
     let server = FakeServer::start();
     let mut app = App::signed_in(&server).await;
 
-    app.core.write(Vec::new(), String::new(), String::new());
-    let view = state(&mut app, SaveState::New).await;
+    let view = write_empty(&mut app).await;
     assert_eq!(composer(&view).from.as_deref(), Some("sam@example.com"));
     assert!(composer(&view).has_kept, "the signature");
     assert!(!composer(&view).has_quote);

@@ -76,6 +76,14 @@ public sealed class ConsoleTests
         await using (var app = MailApplication.Build([$"--Mail:Port={port}", $"--Mail:DataDirectory={data}", "--Logging:LogLevel:Default=Error"]))
         {
             await app.StartAsync(Cancel);
+            // The first request of a new server builds its routes, which took longer than the five
+            // seconds the command gives on a busy machine. The command is tested, not that start.
+            using (var patient = new HttpClient { Timeout = TimeSpan.FromMinutes(2) })
+            {
+                using var warm = await patient.GetAsync(new Uri($"http://127.0.0.1:{port}{MailApplication.HealthPath}"), Cancel);
+                Assert.True(warm.IsSuccessStatusCode);
+            }
+
             Assert.Equal(0, await MailCommands.HealthAsync(settings, Cancel));
             await app.StopAsync(Cancel);
         }

@@ -94,28 +94,28 @@ final class FakeCore: MailCoreProtocol {
     nonisolated func writeToLink(link: String) { note("writeToLink", link) }
 
     func news(tag: String) async -> News? { answers["news"] as? News }
-    func actOnNews(letter: NewLetter, action: Action) async throws { try await stub("actOnNews", letter, action) }
+    func actOnNews(letter: NewLetter, action: Action) async throws { try await stub("actOnNews", letter, action) as Void }
     func replyToNews(letter: NewLetter, text: String) async throws -> ReplyState {
         try await stub("replyToNews", letter, text)
     }
     func pushLink() async throws -> String { try await stub("pushLink") }
     func addFolder(account: String, name: String, parent: String?) async throws {
-        try await stub("addFolder", account, name, parent)
+        try await stub("addFolder", account, name, parent) as Void
     }
     func below(paper: Paper) async throws -> Below { try await stub("below", isQuiet: true) }
     func changePassword(account: String, current: String, new: String) async throws {
-        try await stub("changePassword", account, current, new)
+        try await stub("changePassword", account, current, new) as Void
     }
     func confirmTwoFactor(account: String, code: String) async throws -> [String] {
         try await stub("confirmTwoFactor", account, code)
     }
-    func deleteFolder(account: String, id: String) async throws { try await stub("deleteFolder", account, id) }
-    func deleteLabel(account: String, id: String) async throws { try await stub("deleteLabel", account, id) }
-    func deleteRule(account: String, id: String) async throws { try await stub("deleteRule", account, id) }
-    func deleteSender(account: String, id: String) async throws { try await stub("deleteSender", account, id) }
-    func emptyFolder(account: String, kind: String) async throws { try await stub("emptyFolder", account, kind) }
-    func endOtherSignIns(account: String) async throws { try await stub("endOtherSignIns", account) }
-    func endSignIn(account: String, id: String) async throws { try await stub("endSignIn", account, id) }
+    func deleteFolder(account: String, id: String) async throws { try await stub("deleteFolder", account, id) as Void }
+    func deleteLabel(account: String, id: String) async throws { try await stub("deleteLabel", account, id) as Void }
+    func deleteRule(account: String, id: String) async throws { try await stub("deleteRule", account, id) as Void }
+    func deleteSender(account: String, id: String) async throws { try await stub("deleteSender", account, id) as Void }
+    func emptyFolder(account: String, kind: String) async throws { try await stub("emptyFolder", account, kind) as Void }
+    func endOtherSignIns(account: String) async throws { try await stub("endOtherSignIns", account) as Void }
+    func endSignIn(account: String, id: String) async throws { try await stub("endSignIn", account, id) as Void }
     func file(account: String, message: String, index: Int32) async throws -> FileOnPhone {
         try await stub("file", account, message, index)
     }
@@ -129,15 +129,15 @@ final class FakeCore: MailCoreProtocol {
     }
     func profile(account: String) async throws -> Profile { try await stub("profile", isQuiet: true) }
     func renameFolder(account: String, id: String, name: String) async throws {
-        try await stub("renameFolder", account, id, name)
+        try await stub("renameFolder", account, id, name) as Void
     }
     func rules(account: String) async throws -> [Rule] { try await stub("rules", isQuiet: true) }
     func saveLabel(account: String, id: String, name: String, color: String) async throws {
-        try await stub("saveLabel", account, id, name, color)
+        try await stub("saveLabel", account, id, name, color) as Void
     }
-    func saveRule(account: String, rule: Rule) async throws { try await stub("saveRule", account, rule.id, rule.name) }
+    func saveRule(account: String, rule: Rule) async throws { try await stub("saveRule", account, rule.id, rule.name) as Void }
     func saveSender(account: String, sender: String, allow: Bool) async throws {
-        try await stub("saveSender", account, sender, allow)
+        try await stub("saveSender", account, sender, allow) as Void
     }
     func senders(account: String) async throws -> [Sender] { try await stub("senders", isQuiet: true) }
     func setIdentity(
@@ -145,13 +145,13 @@ final class FakeCore: MailCoreProtocol {
     ) async throws -> [IdentityView] {
         try await stub("setIdentity", account, id, name, wordsOf(signature), keepsRest, isDefault)
     }
-    func setName(account: String, name: String) async throws { try await stub("setName", account, name) }
+    func setName(account: String, name: String) async throws { try await stub("setName", account, name) as Void }
     func signIns(account: String) async throws -> [SignedIn] { try await stub("signIns", isQuiet: true) }
     func startTwoFactor(account: String) async throws -> TwoFactorKey { try await stub("startTwoFactor", account) }
     func stepUp(account: String, password: String, code: String) async throws {
-        try await stub("stepUp", account, password, code)
+        try await stub("stepUp", account, password, code) as Void
     }
-    func stopTwoFactor(account: String) async throws { try await stub("stopTwoFactor", account) }
+    func stopTwoFactor(account: String) async throws { try await stub("stopTwoFactor", account) as Void }
     func suggest(words: String) async throws -> [PersonView] { try await stub("suggest", isQuiet: true) }
 }
 

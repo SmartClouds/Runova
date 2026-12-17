@@ -34,8 +34,10 @@ async function fits(page: Page, path: string) {
   await expect.poll(() => sideways(page), path).toBeLessThanOrEqual(0);
 }
 
-test('no admin page scrolls sideways on a phone', async ({ page, owner }) => {
-  // Rows with long words, which are what widens a page.
+// Rows with long words, which are what widens a page. Made once for each worker.
+const wide = { clientId: '', adminId: '' };
+
+test.beforeAll(async ({ owner }) => {
   const long = uniqueTitle('Wide').replace(/\s+/g, '-');
   await apiCall(owner, 'POST', '/news', {
     slug: long.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -58,20 +60,26 @@ test('no admin page scrolls sideways on a phone', async ({ page, owner }) => {
     ipAllowlist: [],
     expiresAt: null,
   });
-  const { client } = await created.json();
+  wide.clientId = (await created.json()).client.id;
   const me = await (await owner.get('/api/v1/users?role=Admin&pageSize=1')).json();
-
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const path of [
-      ...PAGES,
-      `/admin/api-clients/${client.id}`,
-      `/admin/users/${me.items[0].id}`,
-    ]) {
-      await fits(page, path);
-    }
-  }
+  wide.adminId = me.items[0].id;
 });
+
+// One test for each page and width, so a slow machine cannot run a single test out of time.
+const SIDEWAYS: { name: string; path: () => string }[] = [
+  ...PAGES.map((path) => ({ name: path, path: () => path })),
+  { name: '/admin/api-clients/:id', path: () => `/admin/api-clients/${wide.clientId}` },
+  { name: '/admin/users/:id', path: () => `/admin/users/${wide.adminId}` },
+];
+
+for (const width of [320, 390]) {
+  for (const { name, path } of SIDEWAYS) {
+    test(`${name} does not scroll sideways on a phone ${width} px wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await fits(page, path());
+    });
+  }
+}
 
 test('the menu opens as a drawer on a phone and gives focus back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });

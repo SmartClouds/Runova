@@ -43,6 +43,26 @@ function fetchImage(image: string): void {
   }
 }
 
+/**
+ * Waits until the registry answers. Docker takes the published port at once, so a push right after
+ * `docker run` can reach the port while nothing listens behind it yet and fail with an EOF.
+ */
+async function registryAnswers(port: number): Promise<void> {
+  const until = Date.now() + 60_000;
+  for (;;) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/v2/`, {
+        signal: AbortSignal.timeout(2_000),
+      });
+      if (response.ok) return;
+    } catch {
+      // Not listening yet.
+    }
+    if (Date.now() > until) throw new Error(`The registry on port ${port} never answered.`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 /** An image made from some lines, for the versions that do not work. */
 function build(tag: string, dockerfile: string): void {
   docker(['build', '--quiet', '--tag', tag, '-'], dockerfile);
@@ -79,6 +99,7 @@ class MailServer {
         `REGISTRY_HTTP_ADDR=0.0.0.0:${port}`,
         'registry:3',
       ]);
+      await registryAnswers(port);
       for (const [name, tag] of [
         [IMAGE, 'runova-mail:one'],
         [IMAGE, 'runova-mail:two'],

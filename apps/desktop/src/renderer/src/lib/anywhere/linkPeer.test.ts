@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentBridge } from '../../../../test/renderer/runovaBridge';
 import { fingerprintOf, initAnywhereLinks } from './linkPeer';
 
@@ -302,10 +302,13 @@ describe('a hub that tampers with the signaling', () => {
 
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', hubCertificate));
     const expected = [...digest].map((b) => b.toString(16).padStart(2, '0').toUpperCase());
-    expect(bridge.$fn('anywhere.linkOpened')).toHaveBeenCalledWith('c2', {
-      local: 'sha-256 AA:BB:CC',
-      remote: `sha-256 ${expected.join(':')}`,
-    });
+    // The digest comes back from the crypto thread pool, so a slow machine needs more than a tick.
+    await vi.waitFor(() =>
+      expect(bridge.$fn('anywhere.linkOpened')).toHaveBeenCalledWith('c2', {
+        local: 'sha-256 AA:BB:CC',
+        remote: `sha-256 ${expected.join(':')}`,
+      }),
+    );
   });
 });
 
