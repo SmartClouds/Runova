@@ -144,6 +144,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/release-runners.test.mjs
 
+      # The contracts generator only ships .NET 10 and older builds, and on a runner with an old
+      # .NET 10 runtime it found no MSBuild (CI #534, #536). It has to run on the newest runtime.
+      - name: Contracts generator runs on the newest .NET
+        if: ${{ !cancelled() }}
+        run: node --test scripts/server-core-contracts.test.mjs
+
       # The desktop type-checks against @runova/core and
       # @runova/protocol declaration output, so those have to be built first.
       - name: Build workspace packages

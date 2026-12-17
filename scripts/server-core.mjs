@@ -29,6 +29,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generatorEnv } from './server-core-contracts.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coreRoot = join(repoRoot, 'apps', 'server-core');
@@ -45,8 +46,8 @@ const contractsOutput = join(
   'generated',
 );
 
-function run(command, args, cwd = coreRoot) {
-  const result = spawnSync(command, args, { cwd, stdio: 'inherit' });
+function run(command, args, env = process.env, cwd = coreRoot) {
+  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
   if (result.error) {
     console.error(`Could not run ${command}: ${result.error.message}`);
     process.exit(1);
@@ -54,7 +55,7 @@ function run(command, args, cwd = coreRoot) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-const dotnet = (args) => run('dotnet', args);
+const dotnet = (args, env) => run('dotnet', args, env);
 
 const RIDS = new Set(['linux-x64', 'linux-arm64']);
 
@@ -89,7 +90,7 @@ function publish(rid) {
   const tarball = join(releaseDir, file);
   rmSync(tarball, { force: true });
   // Relative paths only: GNU tar on Windows takes "C:" in an archive name for a remote host.
-  run('tar', ['-czf', join('..', '..', 'release', file), '.'], publishDir);
+  run('tar', ['-czf', join('..', '..', 'release', file), '.'], process.env, publishDir);
 
   const sha256 = createHash('sha256').update(readFileSync(tarball)).digest('hex');
   writeFileSync(`${tarball}.sha256`, `${sha256}  ${file}\n`);
@@ -117,17 +118,20 @@ const commands = {
     // The generator reads the project through MSBuild and only sees the attribute packages once
     // the project has been restored.
     dotnet(['restore', hostProject]);
-    dotnet([
-      'tsrts',
-      '--project',
-      hostProject,
-      '--output',
-      contractsOutput,
-      '--enum',
-      'UnionCamel',
-      '--eol',
-      'Lf',
-    ]);
+    dotnet(
+      [
+        'tsrts',
+        '--project',
+        hostProject,
+        '--output',
+        contractsOutput,
+        '--enum',
+        'UnionCamel',
+        '--eol',
+        'Lf',
+      ],
+      generatorEnv(),
+    );
   },
 };
 
