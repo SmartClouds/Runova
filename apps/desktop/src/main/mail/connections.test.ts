@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { type MailConnections, mailApiPath } from './connections';
-import { neverConnected, tunnelLane } from './http';
+import { addressLane, neverConnected, tunnelLane } from './http';
 import type { StoredMailServer } from './state';
 import { cleanups, connections, mailServer, problem } from './testing';
 
@@ -121,7 +121,7 @@ describe('signing in to a mail server', () => {
 });
 
 describe('requests of the panel', () => {
-  it('renews a token once for everything that waits for it', async () => {
+  it('renews a token once for everything that waits for it', { repeats: 400 }, async () => {
     const real = await mailServer({ [DOMAINS]: () => ({ status: 200, body: 1 }) });
     const { mail } = connections(real);
     const { id } = await signIn(mail);
@@ -134,6 +134,42 @@ describe('requests of the panel', () => {
     expect(real.seen.filter(({ path }) => path.endsWith('/refresh'))).toHaveLength(1);
     // The next one uses the token that was kept.
     expect(await ask()).toEqual({ status: 200, body: 1 });
+  });
+
+  it('does not renew again for a refusal that comes back after the token was renewed', async () => {
+    const real = await mailServer({ [DOMAINS]: () => ({ status: 200, body: 1 }) });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    let sent: () => void = () => undefined;
+    const lateSent = new Promise<void>((done) => {
+      sent = done;
+    });
+    let holding = false;
+    const { mail } = connections({
+      ...real,
+      overAddress: () => async (call) => {
+        const hold = holding && call.path.endsWith('/domains');
+        holding = false;
+        if (hold) sent();
+        const answer = await addressLane(fetch, `http://127.0.0.1:${real.port}`)(call);
+        // This refusal of the old token is slow, and lands after the others renewed it.
+        if (hold) await held;
+        return answer;
+      },
+    });
+    const { id } = await signIn(mail);
+    real.endAccess();
+
+    const ask = () => mail.request({ server: id, method: 'GET', path: '/api/v1/admin/domains' });
+    holding = true;
+    const late = ask();
+    await lateSent;
+    expect(await Promise.all([ask(), ask()])).toEqual(Array(2).fill({ status: 200, body: 1 }));
+    release();
+    expect(await late).toEqual({ status: 200, body: 1 });
+    expect(real.seen.filter(({ path }) => path.endsWith('/refresh'))).toHaveLength(1);
   });
 
   it('hands a refusal on as it is, and keeps the sign-in after a wrong password', async () => {

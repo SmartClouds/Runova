@@ -183,7 +183,10 @@ export class MailConnections {
     // A wrong password in a question of the panel is a 401 too, and the sign-in is not over then.
     const { status, body } = await readAnswer(response);
     if (problemSlug(body) !== 'unauthorized') return Response.json(body ?? null, { status });
-    const next = await this.refresh(server.id);
+    // Another request may have renewed the token while this one was out. Renewing again would
+    // spend the new refresh token for nothing, so the token it got is tried first.
+    const now = this.access.get(server.id);
+    const next = now && now.token !== token ? now.token : await this.refresh(server.id);
     if (!next) return null;
     return this.reach(server, { ...call, token: next });
   }
