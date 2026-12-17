@@ -34,6 +34,11 @@ import {
  * accepts, what it refuses before the service sees it, and that it only answers the main window.
  */
 
+// The studio channels bring the whole studio service with them. Vitest keeps the transformed
+// files between the hooks' imports, so loading them once here moves the cold transform (slow on
+// the Mac runner's disk) out of the first hook's time limit, as in studioMedia.test.ts.
+await import('./studio');
+
 const userData = useTempUserData();
 // onEvent is main to renderer; it is checked through what the windows were sent.
 expectChannelsCovered(IPC.studio, [IPC.studio.onEvent]);
