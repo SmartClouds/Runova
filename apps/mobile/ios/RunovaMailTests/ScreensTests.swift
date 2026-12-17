@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import RunovaMail
@@ -24,6 +25,17 @@ final class ScreensTests: StageCase {
         stage.view = mailView(accounts: [], signIn: signIn(.password))
         stage.tap("Back")
         stage.assertAsked("back")
+    }
+
+    func testTheRootGivesTheCoreAndThePhoneWhereThereWereNone() {
+        // SwiftUI writes them through a key path, and Swift reads a value before it sets it. At the root there is none.
+        var given = EnvironmentValues()
+        let core = FakeCore()
+        let phone = FakePhone(core)
+        given[keyPath: \.givenCore] = core
+        given[keyPath: \.givenPhone] = phone
+        XCTAssertTrue((given.core as AnyObject) === core)
+        XCTAssertTrue(given.phone === phone)
     }
 
     func testNothingBehindTheLockIsDrawn() throws {

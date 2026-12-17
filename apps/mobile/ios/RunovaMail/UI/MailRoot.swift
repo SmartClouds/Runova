@@ -46,8 +46,8 @@ struct MailRoot: View {
             }
         }
         .animation(.easeOut(duration: 0.22), value: shown)
-        .environment(\.core, core)
-        .environment(\.phone, phone)
+        .environment(\.givenCore, core)
+        .environment(\.givenPhone, phone)
         .environment(\.times, times)
     }
 

@@ -41,21 +41,27 @@ private struct TimesKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The Rust core, which decides everything about mail. `MailRoot` gives it to every screen.
-    var core: any MailCoreProtocol {
-        get {
-            guard let core = self[CoreKey.self] else { preconditionFailure("The core is given at the root.") }
-            return core
-        }
+    /// What `MailRoot` gives every screen. `.environment(\.givenCore, ...)` writes through a key path, and Swift
+    /// reads a computed property before it sets it, so these may be nil. Only `core` and `phone` insist.
+    var givenCore: (any MailCoreProtocol)? {
+        get { self[CoreKey.self] }
         set { self[CoreKey.self] = newValue }
     }
 
-    var phone: any Phone {
-        get {
-            guard let phone = self[PhoneKey.self] else { preconditionFailure("The phone is given at the root.") }
-            return phone
-        }
+    var givenPhone: (any Phone)? {
+        get { self[PhoneKey.self] }
         set { self[PhoneKey.self] = newValue }
+    }
+
+    /// The Rust core, which decides everything about mail. Read only, so nobody writes it through a key path.
+    var core: any MailCoreProtocol {
+        guard let core = givenCore else { preconditionFailure("The core is given at the root.") }
+        return core
+    }
+
+    var phone: any Phone {
+        guard let phone = givenPhone else { preconditionFailure("The phone is given at the root.") }
+        return phone
     }
 
     var times: Times {
