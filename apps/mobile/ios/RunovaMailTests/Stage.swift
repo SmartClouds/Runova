@@ -61,7 +61,8 @@ final class Stage {
         self.test = test
         shown = Shown(view)
         owner = FakePhone(core)
-        window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window = Self.scene().map(UIWindow.init(windowScene:)) ?? UIWindow()
+        window.frame = CGRect(origin: .zero, size: size)
         core.answers.merge(answers) { $1 }
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         let root = StageRoot(shown: shown, lock: lock, dark: dark, core: core, phone: owner) { [weak self] page in
@@ -72,6 +73,13 @@ final class Stage {
         window.rootViewController = UIHostingController(rootView: root)
         window.makeKeyAndVisible()
         settle()
+    }
+
+    /// The scene the app is in. A window outside of every scene is never the key window, so a field in it cannot
+    /// take the cursor from another, and iOS draws none of it.
+    private static func scene() -> UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
 
     func close() {
@@ -114,13 +122,16 @@ final class Stage {
         return found
     }
 
-    private func element(_ name: String) -> NSObject? {
-        guard let view = front?.view else { return nil }
+    /// Those called exactly that, or else those that say it among other words.
+    private func elements(named name: String) -> [NSObject] {
+        guard let view = front?.view else { return [] }
         let all = elements(view)
-        return all.first { $0.accessibilityLabel == name }
-            // A row is read as one, so it is found by what is in it.
-            ?? all.first { $0.accessibilityLabel?.contains(name) == true }
+        let exact = all.filter { $0.accessibilityLabel == name }
+        // A row is read as one, so it is found by what is in it.
+        return exact.isEmpty ? all.filter { $0.accessibilityLabel?.contains(name) == true } : exact
     }
+
+    private func element(_ name: String) -> NSObject? { elements(named: name).first }
 
     func has(_ name: String) -> Bool {
         if let alert = front as? UIAlertController { return alert.title == name || alert.message == name }
@@ -131,9 +142,35 @@ final class Stage {
 
     func tap(_ name: String, file: StaticString = #filePath, at line: UInt = #line) {
         if let alert = front as? UIAlertController { return press(name, in: alert, file, line) }
-        guard let element = self.element(name) else { return XCTFail("There is no \(name).", file: file, line: line) }
-        XCTAssertTrue(element.accessibilityActivate(), "\(name) does nothing.", file: file, line: line)
+        let found = elements(named: name)
+        guard let first = found.first else { return XCTFail("There is no \(name).", file: file, line: line) }
+        // A switch is called what the words beside it say, and words do nothing when they are pressed.
+        let done = found.contains { $0.accessibilityActivate() } || touch(first)
+        XCTAssertTrue(done, "\(name) does nothing.", file: file, line: line)
         settle()
+    }
+
+    /// What VoiceOver does when pressing does nothing: it touches the middle, which puts the cursor in a field.
+    private func touch(_ element: NSObject) -> Bool {
+        guard let field = input(under: element) else { return false }
+        return field.isFirstResponder || field.becomeFirstResponder()
+    }
+
+    private func input(under element: NSObject) -> UIView? {
+        if let view = element as? UIView, view is UIKeyInput { return view }
+        let spot = CGRect(origin: element.accessibilityActivationPoint, size: .zero)
+        let point = UIAccessibility.convertFromScreenCoordinates(spot, in: window).origin
+        func find(_ view: UIView) -> UIView? {
+            if view.isHidden || view.alpha < 0.01 { return nil }
+            if view is UIKeyInput, view.canBecomeFirstResponder, view.convert(view.bounds, to: window).contains(point) {
+                return view
+            }
+            for child in view.subviews.reversed() {
+                if let found = find(child) { return found }
+            }
+            return nil
+        }
+        return find(window)
     }
 
     private func press(_ name: String, in alert: UIAlertController, _ file: StaticString, _ line: UInt) {
@@ -150,7 +187,8 @@ final class Stage {
     }
 
     func act(_ action: String, on name: String, file: StaticString = #filePath, at line: UInt = #line) {
-        let found = element(name)?.accessibilityCustomActions?.first { $0.name == action }
+        let found = elements(named: name).lazy
+            .compactMap { element in element.accessibilityCustomActions?.first { $0.name == action } }.first
         guard let found else { return XCTFail("\(name) has no \(action).", file: file, line: line) }
         _ = found.actionHandler?(found)
         settle()

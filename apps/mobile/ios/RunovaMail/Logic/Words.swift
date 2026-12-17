@@ -127,7 +127,7 @@ struct FileAt: Equatable {
     let index: Int32
 
     init?(_ address: String) {
-        guard let url = URLComponents(string: address), url.scheme == "runova-mail", url.host == "file" else { return nil }
+        guard let url = Self.parsed(address), url.scheme == "runova-mail", url.host == "file" else { return nil }
         let parts = url.path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
         guard parts.count == 3, parts.allSatisfy({ !$0.isEmpty }), let index = parts.last.flatMap({ Int32($0) }) else {
             return nil
@@ -135,6 +135,13 @@ struct FileAt: Equatable {
         account = String(parts[parts.startIndex])
         message = String(parts[parts.startIndex + 1])
         self.index = index
+    }
+
+    /// An address as it is written. Since iOS 17 a space or another character an address may not hold is
+    /// encoded for it, so `m 2` would be read as `m%202` and pass. The Android app refuses it, and so does this.
+    private static func parsed(_ address: String) -> URLComponents? {
+        if #available(iOS 17, *) { return URLComponents(string: address, encodingInvalidCharacters: false) }
+        return URLComponents(string: address)
     }
 }
 
