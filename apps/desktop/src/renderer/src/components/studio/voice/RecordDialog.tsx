@@ -115,7 +115,11 @@ export function RecordDialog({
               style={{ width: `${Math.round(recorder.level * 100)}%` }}
             />
           </div>
-          <span className="w-20 text-right text-sm tabular-nums text-muted-foreground">
+          <span
+            role="timer"
+            aria-label="Recorded time"
+            className="w-20 text-right text-sm tabular-nums text-muted-foreground"
+          >
             {formatSeconds(recorder.elapsedSeconds)}
           </span>
         </div>

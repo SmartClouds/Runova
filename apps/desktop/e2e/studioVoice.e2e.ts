@@ -217,7 +217,11 @@ test('narrates Persian scenes, captions one by its voice, records another and re
     const dialog = page.getByRole('dialog', { name: 'Record scene 2' });
     await expect(dialog.getByLabel('Narration to read')).toHaveText(TWO);
     await dialog.getByRole('button', { name: 'Start recording' }).click();
-    await page.waitForTimeout(2_000);
+    // The clock starts with the recorder, after the microphone opens, which can take a second on
+    // a busy Mac. A fixed wait from the click counted that second and left a take under 1 s.
+    await expect(dialog.getByRole('timer', { name: 'Recorded time' })).toHaveText(/^[2-9] s$/, {
+      timeout: 30_000,
+    });
     await dialog.getByRole('button', { name: 'Stop' }).click();
     await dialog.getByRole('button', { name: 'Use this take' }).click();
     await expect(dialog).toBeHidden({ timeout: 30_000 });
