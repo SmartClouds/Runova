@@ -298,6 +298,15 @@ async fn signing_out_ends_the_session_and_leaves_nothing_behind() {
     let server = FakeServer::start();
     let mut app = App::start(&server);
     app.sign_in("sam@example.com").await;
+    // The inbox was looked at, so the phone keeps a note of what was seen in it. That note has to
+    // go too.
+    for _ in 0..200 {
+        if app.vault.0.lock().unwrap().contains_key("news") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(app.vault.0.lock().unwrap().contains_key("news"));
 
     app.core.sign_out(SAM.to_owned());
     let view = app.step(SignInStep::Email).await;

@@ -49,9 +49,13 @@ fn mark(store: &dyn SecureStore, change: impl FnOnce(&mut Marks)) -> Marks {
     let before = read_marks(store);
     let mut marks = before.clone();
     change(&mut marks);
-    if marks != before
-        && let Ok(text) = serde_json::to_string(&marks)
-    {
+    if marks == before {
+        return marks;
+    }
+    // Once no account is left, nothing of them stays on the phone, not even an empty list.
+    if marks.is_empty() {
+        store.remove(MARKS.to_owned());
+    } else if let Ok(text) = serde_json::to_string(&marks) {
         store.set(MARKS.to_owned(), text);
     }
     marks
