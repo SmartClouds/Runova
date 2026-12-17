@@ -28,6 +28,11 @@ vi.mock('../studio/capture/offscreenSource', () => ({
   sceneWindowsMemoryBytes: () => 0,
 }));
 
+// The studio channels bring the whole studio service with them. Vitest keeps the transformed
+// files between the hooks' imports, so loading them once here moves the cold transform (slow on
+// the Mac runner's disk) out of the first hook's time limit, as in studioRender.test.ts.
+await import('./studio');
+
 const userData = useTempUserData();
 expectChannelsCovered(IPC.studioMedia);
 
