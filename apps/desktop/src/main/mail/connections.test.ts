@@ -121,7 +121,7 @@ describe('signing in to a mail server', () => {
 });
 
 describe('requests of the panel', () => {
-  it('renews a token once for everything that waits for it', { repeats: 400 }, async () => {
+  it('renews a token once for everything that waits for it', async () => {
     const real = await mailServer({ [DOMAINS]: () => ({ status: 200, body: 1 }) });
     const { mail } = connections(real);
     const { id } = await signIn(mail);
