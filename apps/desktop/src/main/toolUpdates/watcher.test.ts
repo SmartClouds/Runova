@@ -71,6 +71,13 @@ vi.mock('../registryVersions', async (importOriginal) => {
   return { ...actual, fetchLatestVersion: versions.fetchLatestVersion };
 });
 
+const mode = vi.hoisted(() => ({ e2e: false }));
+vi.mock('../testMode', () => ({
+  get isE2E() {
+    return mode.e2e;
+  },
+}));
+
 async function readJson<T>(name: string, fallback: T): Promise<T> {
   try {
     return JSON.parse(await readFile(join(userData.dir, 'data', name), 'utf-8')) as T;
@@ -81,10 +88,13 @@ async function readJson<T>(name: string, fallback: T): Promise<T> {
 }
 
 let runToolUpdateCheck: (now?: Date) => Promise<void>;
+let startToolUpdateWatcher: () => void;
+let stopToolUpdateWatcher: () => void;
 
 beforeEach(async () => {
   userData.dir = await mkdtemp(join(tmpdir(), 'runova-tool-updates-'));
   sentBroadcasts.length = 0;
+  mode.e2e = false;
   vi.clearAllMocks();
   detect.detectAllClis.mockResolvedValue([{ id: 'fake-cli', version: '1.0.0', installed: true }]);
   detect.detectAllTools.mockResolvedValue([
@@ -93,11 +103,40 @@ beforeEach(async () => {
   ]);
   versions.fetchLatestVersion.mockResolvedValue(null);
   vi.resetModules();
-  ({ runToolUpdateCheck } = await import('./watcher'));
+  ({ runToolUpdateCheck, startToolUpdateWatcher, stopToolUpdateWatcher } = await import(
+    './watcher'
+  ));
 });
 
 afterEach(async () => {
+  stopToolUpdateWatcher();
   await rm(userData.dir, { recursive: true, force: true });
+});
+
+describe('startToolUpdateWatcher', () => {
+  it('checks at launch in a normal run', async () => {
+    startToolUpdateWatcher();
+    await vi.waitFor(() => expect(detect.detectAllClis).toHaveBeenCalledTimes(1));
+  });
+
+  // CI run 50098170613: the e2e app found the Mac runner's own Codex CLI behind the real npm
+  // release, and its "update available" toast put a second "Open" button next to the one the
+  // boards test clicked.
+  it('never looks at the machine or the registries during an e2e run', async () => {
+    mode.e2e = true;
+    versions.fetchLatestVersion.mockResolvedValue('9.9.9');
+    const interval = vi.spyOn(globalThis, 'setInterval');
+    startToolUpdateWatcher();
+    // No hourly poll either, so nothing can turn up later in the run.
+    expect(interval).not.toHaveBeenCalled();
+    interval.mockRestore();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(detect.detectAllClis).not.toHaveBeenCalled();
+    expect(detect.detectAllTools).not.toHaveBeenCalled();
+    expect(versions.fetchLatestVersion).not.toHaveBeenCalled();
+    expect(await readJson<AppNotification[]>('app-notifications.json', [])).toEqual([]);
+  });
 });
 
 async function writeSettings(overrides: Record<string, unknown>): Promise<void> {

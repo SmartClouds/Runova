@@ -7,6 +7,7 @@ import { detectAllTools } from '../ipc/tools';
 import { forwardNotification } from '../notifications/forward';
 import { compareVersions, fetchLatestVersion, releaseUrl } from '../registryVersions';
 import { store } from '../store';
+import { isE2E } from '../testMode';
 import { isCheckDue } from './schedule';
 
 /** Hourly poll so a long-suspended laptop still catches up soon after waking; the daily
@@ -97,7 +98,9 @@ export async function runToolUpdateCheck(now: Date = new Date()): Promise<void> 
 }
 
 export function startToolUpdateWatcher(): void {
-  if (timer) return;
+  // A test run never reads the machine's own CLIs or asks the real registries: on a CI runner
+  // with a CLI behind its latest release, the toast this raises landed in the middle of a test.
+  if (isE2E || timer) return;
   timer = setInterval(() => void runToolUpdateCheck(), POLL_MS);
   void runToolUpdateCheck();
 }

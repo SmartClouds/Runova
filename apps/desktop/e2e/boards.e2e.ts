@@ -107,8 +107,10 @@ test('shows what someone else does, and a message leads to its card', async () =
     createdAt: new Date().toISOString(),
     readAt: null,
   });
-  await expect(page.getByText('Ana put you on From a teammate')).toBeVisible();
-  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  // The Open of this message's own toast: another toast in the corner may have one too.
+  const toast = page.getByRole('listitem').filter({ hasText: 'Ana put you on From a teammate' });
+  await expect(toast).toBeVisible();
+  await toast.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('dialog').getByText('From a teammate').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { level: 1, name: 'Website' })).toBeVisible();
