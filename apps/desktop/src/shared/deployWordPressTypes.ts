@@ -66,6 +66,22 @@ export interface DeployWordPressDisconnectInput {
   revokeOnSite: boolean;
 }
 
+/** A new key for a site that is already connected, from the same site's wp-admin. */
+export interface DeployWordPressChangeKeyInput {
+  siteId: string;
+  /** In only: the `rnwp1.` key from wp-admin. Good once, for 15 minutes. */
+  connectionKey: string;
+}
+
+export interface DeployWordPressChangeKeyResult {
+  site: DeployWordPressSite;
+  /**
+   * False when the site could not be told to drop the old key (the old saved key would not open,
+   * or the call failed); it may still work there until it is revoked in wp-admin.
+   */
+  oldKeyRevoked: boolean;
+}
+
 export interface DeployWordPressSettingsInput {
   siteId: string;
   label?: string;

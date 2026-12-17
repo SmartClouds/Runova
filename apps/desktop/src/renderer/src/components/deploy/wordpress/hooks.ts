@@ -1,5 +1,6 @@
 import type { Project } from '@runova/core';
 import type {
+  DeployWordPressChangeKeyResult,
   DeployWordPressProgressEvent,
   DeployWordPressSettingsInput,
   DeployWordPressSite,
@@ -117,6 +118,24 @@ export function useSiteSettings(siteId: string) {
       update(site);
       void queryClient.invalidateQueries({ queryKey: queryKeys.deployWordPressSite(siteId) });
       return site;
+    },
+    [siteId, queryClient, update],
+  );
+}
+
+/**
+ * Swaps the site's key for a new one, then refreshes the site and everything read through the old
+ * key. The key goes straight to the bridge, never through the mutation cache.
+ */
+export function useChangeKey(siteId: string) {
+  const queryClient = useQueryClient();
+  const update = useSiteListUpdate();
+  return useCallback(
+    async (connectionKey: string): Promise<DeployWordPressChangeKeyResult> => {
+      const result = await window.runova.deployWordPress.changeKey({ siteId, connectionKey });
+      update(result.site);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.deployWordPressSite(siteId) });
+      return result;
     },
     [siteId, queryClient, update],
   );

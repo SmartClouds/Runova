@@ -2110,6 +2110,8 @@ export const IPC = {
     listSites: 'deployWordPress:listSites',
     connect: 'deployWordPress:connect',
     disconnect: 'deployWordPress:disconnect',
+    /** Pairs a new key onto a connected site, keeping its record, and revokes the old key. */
+    changeKey: 'deployWordPress:changeKey',
     updateSettings: 'deployWordPress:updateSettings',
     siteInfo: 'deployWordPress:siteInfo',
     listItems: 'deployWordPress:listItems',

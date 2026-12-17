@@ -1,15 +1,18 @@
-import {
-  parseWpConnectionKey,
-  type WpConnectionKeyError,
-  wpKeyTransportSecurity,
-} from '@runova/core';
+import { parseWpConnectionKey, wpKeyTransportSecurity } from '@runova/core';
 import type { DeployWordPressSite } from '@shared/deployWordPressTypes';
 import { wordPressErrorCode } from '@shared/wordpressErrors';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { ConnectorSteps } from '@/components/deploy/wordpress/ConnectorDownloadCard';
 import { useSaveConnectorZip } from '@/components/deploy/wordpress/hooks';
-import { SCOPE_SUMMARY, siteHost, wpProblem } from '@/components/deploy/wordpress/messages';
+import {
+  KEY_HINTS,
+  keyTimeLeft,
+  SCOPE_SUMMARY,
+  siteHost,
+  withoutSecrets,
+  wpProblem,
+} from '@/components/deploy/wordpress/messages';
 import { PlainHttpNotice } from '@/components/deploy/wordpress/PlainHttpNotice';
 import { CircleInfo, Download, Spinner, TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -41,30 +44,6 @@ export interface ConnectSiteDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConnected?: (site: DeployWordPressSite) => void;
-}
-
-const KEY_HINTS: Record<WpConnectionKeyError, string> = {
-  format:
-    "This doesn't look like a connection key. Copy the whole key from Tools > Runova Connector in the site's admin; it starts with rnwp1.",
-  version:
-    'This key is for a different version of the connector. Update the plugin on the site (or update Runova), then make a new key.',
-  fields: "This key is incomplete or damaged. Copy it again from the site's admin.",
-  url: "The addresses in this key aren't ones Runova can use. Check the site's address in Settings > General, then make a new key.",
-  expired:
-    'This key has expired. Keys work once, for 15 minutes. Make a new one in Tools > Runova Connector.',
-};
-
-function minutesLeft(expiresAtSeconds: number, now: number): string {
-  const minutes = Math.floor((expiresAtSeconds * 1000 - now) / 60_000);
-  if (minutes < 1) return 'Works for less than a minute more, so connect now.';
-  return `Works for ${minutes} more ${minutes === 1 ? 'minute' : 'minutes'}.`;
-}
-
-/** A message that somehow carries the key (or its secret) is replaced, never shown. */
-function withoutSecrets(message: string, secrets: string[]): string {
-  return secrets.some((secret) => secret.length >= 16 && message.includes(secret))
-    ? 'The site refused the connection.'
-    : message;
 }
 
 export function ConnectSiteDialog({
@@ -222,7 +201,7 @@ export function ConnectSiteDialog({
               <dt className="text-xs text-muted-foreground">Access</dt>
               <dd className="text-foreground">{SCOPE_SUMMARY[parsedKey.scope]}</dd>
               <dt className="text-xs text-muted-foreground">Key</dt>
-              <dd className="text-foreground">{minutesLeft(parsedKey.expiresAt, now)}</dd>
+              <dd className="text-foreground">{keyTimeLeft(parsedKey.expiresAt, now)}</dd>
             </dl>
           )}
 

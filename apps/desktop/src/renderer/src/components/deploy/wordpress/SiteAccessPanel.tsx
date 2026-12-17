@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { queryKeys } from '@/lib/queryKeys';
 import { DeployCard, FactRow, FactRows, GLASS_EDGE } from '../deployKit';
 import { AuditLogList } from './AuditLogList';
+import { ChangeKeyDialog } from './ChangeKeyDialog';
 import { siteProjects, useProjects, useSiteInfo, useSiteSettings } from './hooks';
 import {
   dateTimeText,
@@ -35,8 +36,10 @@ import { PlainHttpNotice } from './PlainHttpNotice';
 
 function ConnectionCard({ site }: { site: DeployWordPressSite }): React.JSX.Element {
   const info = useSiteInfo(site.id).data;
+  const [changing, setChanging] = useState(false);
   return (
     <DeployCard
+      aria-label="Connection"
       icon={<Key />}
       title="Connection"
       extra={
@@ -46,8 +49,18 @@ function ConnectionCard({ site }: { site: DeployWordPressSite }): React.JSX.Elem
         <span className="block max-w-2xl">
           {SCOPE_SUMMARY[site.scope]}
           {site.scope === 'read' &&
-            ' To deploy, make a read and write key in Tools > Runova Connector and connect the site again.'}
+            ' To deploy, make a read and write key in Tools > Runova Connector, then use Change key.'}
         </span>
+      }
+      actions={
+        <Button
+          size="sm"
+          variant={site.scope === 'read' ? 'tint' : 'soft'}
+          onClick={() => setChanging(true)}
+        >
+          <Key className="h-3.5 w-3.5" />
+          Change key
+        </Button>
       }
     >
       <FactRows>
@@ -80,6 +93,12 @@ function ConnectionCard({ site }: { site: DeployWordPressSite }): React.JSX.Elem
         secrets. Every request and every reply is signed, and the key you pasted to connect worked
         only once.
       </p>
+      <ChangeKeyDialog
+        site={site}
+        open={changing}
+        onOpenChange={setChanging}
+        multisite={info?.multisite ?? false}
+      />
     </DeployCard>
   );
 }
@@ -373,8 +392,8 @@ function DisconnectDialog({
 }
 
 /**
- * Who this computer is to the site and how it gets there: the key's scope, the plain-HTTP
- * opt-in, an HTTP sign-in for staging sites, the name, disconnecting, and the site's audit log.
+ * Who this computer is to the site and how it gets there: the key's scope and changing it, the
+ * plain-HTTP opt-in, an HTTP sign-in for staging sites, the name, disconnecting, and the site's audit log.
  */
 export function SiteAccessPanel({
   site,

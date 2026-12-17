@@ -6,6 +6,7 @@ import {
   WP_CONNECTOR_VERSION,
   WP_ROUTES,
   type WpItemRef,
+  wpBase64UrlEncode,
   wpConnectorReleaseUrl,
 } from '@runova/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,7 +17,7 @@ import { VaultLockedError } from '../../ssh/vaultErrors';
 import type { WpClient } from './client';
 import { WpRemoteError } from './client';
 import { cleanInfo, cleanItem, conflictMessage, WordPressService, wpMessagePath } from './service';
-import { WordPressBases, WordPressState, wordPressStateFilePort } from './state';
+import { type StoredWpSite, WordPressBases, WordPressState, wordPressStateFilePort } from './state';
 import { testConnectorBundle } from './testing/connectorBundle';
 import { FakeConnector, pairingSecretOf } from './testing/fakeConnector';
 import { createFetchTransport } from './transport';
@@ -351,6 +352,142 @@ describe('settings and disconnect', () => {
     expect(await service.listSites()).toHaveLength(1);
     await service.disconnect({ siteId: site.id, revokeOnSite: false });
     expect(await service.listSites()).toEqual([]);
+  });
+});
+
+describe('changeKey', () => {
+  it('pairs the new key onto the same site, keeps its settings, and retires the old key', async () => {
+    const { service, state } = make();
+    fake.switches.basicAuth = { username: 'stage', password: 'pw' };
+    const site = await service.connect({
+      connectionKey: fake.createKey({ scope: 'read' }),
+      label: 'Shop',
+      httpAuth: { username: 'stage', password: 'pw' },
+    });
+    const before = (await state.site(site.id)) as StoredWpSite;
+
+    const key = fake.createKey({ scope: 'write' });
+    const result = await service.changeKey({ siteId: site.id, connectionKey: key });
+
+    expect(result.oldKeyRevoked).toBe(true);
+    expect(result.site).toMatchObject({
+      id: site.id,
+      label: 'Shop',
+      scope: 'write',
+      hasHttpAuth: true,
+    });
+    expect(await service.listSites()).toEqual([result.site]);
+    const after = await state.site(site.id);
+    expect(after?.connectionId).not.toBe(before.connectionId);
+    expect(after?.publicKey).not.toBe(before.publicKey);
+    expect(after?.httpAuth).toEqual(before.httpAuth);
+    expect(fake.connections.get(before.connectionId)?.revoked).toBe(true);
+    expect(fake.connections.get(after?.connectionId as string)?.scope).toBe('write');
+    // The new key really works, through the saved HTTP sign-in.
+    expect((await service.siteInfo(site.id)).siteName).toBe('Fake Shop');
+
+    const file = readFileSync(join(dir, 'deploy-wordpress.json'), 'utf-8');
+    expect(file).not.toContain(pairingSecretOf(key));
+    expect(file).not.toContain('PRIVATE KEY');
+  });
+
+  it('refuses a key made on another site before spending it', async () => {
+    const other = await new FakeConnector().start();
+    try {
+      const { service } = make();
+      const site = await service.connect({ connectionKey: fake.createKey(), label: 'Live' });
+      const key = other.createKey();
+      const error = await failure(service.changeKey({ siteId: site.id, connectionKey: key }));
+
+      expect(wordPressErrorCode(error)).toBe('keyForOtherSite');
+      expect(error.message).not.toContain(pairingSecretOf(key));
+      expect(other.requests).toEqual([]);
+      // Still good for the site it was made on.
+      expect((await service.connect({ connectionKey: key })).id).not.toBe(site.id);
+    } finally {
+      await other.stop();
+    }
+  });
+
+  it('takes the identity in the new key when the connector was reinstalled', async () => {
+    const { service, state } = make();
+    const site = await service.connect({ connectionKey: fake.createKey(), label: 'Live' });
+    // What the site's key looked like before the connector was set up again.
+    const oldIdentity = wpBase64UrlEncode(new Uint8Array(32).fill(3));
+    await state.updateSite(site.id, (current) => ({ ...current, sitePublicKey: oldIdentity }));
+
+    const result = await service.changeKey({ siteId: site.id, connectionKey: fake.createKey() });
+    expect(result.site).toMatchObject({ id: site.id, label: 'Live' });
+    expect((await state.site(site.id))?.sitePublicKey).toBe(fake.sitePublicKey);
+    expect((await service.siteInfo(site.id)).siteName).toBe('Fake Shop');
+  });
+
+  it('does not spend the key while the vault is locked', async () => {
+    const { service } = make();
+    const site = await service.connect({ connectionKey: fake.createKey() });
+    const key = fake.createKey({ scope: 'read' });
+    const seen = fake.requests.length;
+    locked = true;
+
+    const error = await failure(service.changeKey({ siteId: site.id, connectionKey: key }));
+    expect(wordPressErrorCode(error)).toBe('vaultLocked');
+    expect(fake.requests.length).toBe(seen);
+
+    locked = false;
+    expect((await service.changeKey({ siteId: site.id, connectionKey: key })).site.scope).toBe(
+      'read',
+    );
+  });
+
+  it('works when the site already revoked the old key', async () => {
+    const { service, state } = make();
+    const site = await service.connect({ connectionKey: fake.createKey() });
+    const old = (await state.site(site.id))?.connectionId as string;
+    (fake.connections.get(old) as { revoked: boolean }).revoked = true;
+    expect(wordPressErrorCode(await failure(service.siteInfo(site.id)))).toBe('revoked');
+
+    const result = await service.changeKey({ siteId: site.id, connectionKey: fake.createKey() });
+    expect(result.oldKeyRevoked).toBe(true);
+    expect((await service.siteInfo(site.id)).siteName).toBe('Fake Shop');
+  });
+
+  it('says so when the old key could not be revoked', async () => {
+    const { service, state } = make();
+    const site = await service.connect({ connectionKey: fake.createKey() });
+    const old = (await state.site(site.id))?.connectionId as string;
+    // The old saved key no longer opens, which is one reason to change it.
+    await state.updateSite(site.id, (current) => ({
+      ...current,
+      privateKey: { mode: 'safeStorage', ciphertext: 'broken' },
+    }));
+
+    const result = await service.changeKey({ siteId: site.id, connectionKey: fake.createKey() });
+    expect(result.oldKeyRevoked).toBe(false);
+    expect(fake.connections.get(old)?.revoked).toBe(false);
+    expect((await service.siteInfo(site.id)).siteName).toBe('Fake Shop');
+  });
+
+  it('refuses an unknown site and a site with a pull or deploy running', async () => {
+    const { service } = make();
+    expect(
+      wordPressErrorCode(
+        await failure(service.changeKey({ siteId: 'gone', connectionKey: fake.createKey() })),
+      ),
+    ).toBe('siteUnknown');
+
+    const site = await service.connect({ connectionKey: fake.createKey() });
+    const deployId = await deployOnFake(await clientOf(service, site.id), 'style.css', 'new');
+    fake.switches.delayMs = 300;
+    const running = service.rollback({ operationId: 'op-slow-0002', siteId: site.id, deployId });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const pairs = () => fake.requests.filter((request) => request.route === WP_ROUTES.pair).length;
+    const paired = pairs();
+    const busy = await failure(
+      service.changeKey({ siteId: site.id, connectionKey: fake.createKey() }),
+    );
+    expect(wordPressErrorCode(busy)).toBe('operationBusy');
+    await running;
+    expect(pairs()).toBe(paired);
   });
 });
 

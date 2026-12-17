@@ -1,6 +1,8 @@
 import { ipcRenderer } from 'electron';
 import type {
   DeployWordPressAuditQuery,
+  DeployWordPressChangeKeyInput,
+  DeployWordPressChangeKeyResult,
   DeployWordPressConnectInput,
   DeployWordPressCreateProjectInput,
   DeployWordPressDeployResult,
@@ -47,6 +49,9 @@ export function createDeployWordPress(subscribe: Subscribe) {
       ipcRenderer.invoke(IPC.deployWordPress.connect, input),
     disconnect: (input: DeployWordPressDisconnectInput): Promise<void> =>
       ipcRenderer.invoke(IPC.deployWordPress.disconnect, input),
+    /** A new key from the same site's wp-admin; the site keeps its projects and settings. */
+    changeKey: (input: DeployWordPressChangeKeyInput): Promise<DeployWordPressChangeKeyResult> =>
+      ipcRenderer.invoke(IPC.deployWordPress.changeKey, input),
     updateSettings: (input: DeployWordPressSettingsInput): Promise<DeployWordPressSite> =>
       ipcRenderer.invoke(IPC.deployWordPress.updateSettings, input),
     siteInfo: (siteId: string): Promise<DeployWordPressSiteInfo> =>

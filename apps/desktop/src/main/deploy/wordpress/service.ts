@@ -21,6 +21,8 @@ import {
 import type { SecretEnvelope } from '../../../shared/apiTypes';
 import type {
   DeployWordPressAuditQuery,
+  DeployWordPressChangeKeyInput,
+  DeployWordPressChangeKeyResult,
   DeployWordPressConnectInput,
   DeployWordPressDeployResult,
   DeployWordPressDisconnectInput,
@@ -43,7 +45,13 @@ import { VaultLockedError } from '../../ssh/vaultErrors';
 import { WpClient, WpRemoteError, wpRequestCap } from './client';
 import { type ConnectorBundle, compareConnectorVersions } from './connectorBundle';
 import { gzipBytes, privateKeyFromPem } from './crypto';
-import { checkPlainHttp, pairWithSite, sameOriginRescueUrl, wpDeviceName } from './pairing';
+import {
+  checkPlainHttp,
+  pairWithSite,
+  readConnectionKey,
+  sameOriginRescueUrl,
+  wpDeviceName,
+} from './pairing';
 import { cleanSiteText } from './siteText';
 import type { StoredWpSite, WordPressBases, WordPressState } from './state';
 import type { WpTransport } from './transport';
@@ -120,6 +128,14 @@ export function wpSiteOrigin(restUrl: string): string {
     return new URL(restUrl).origin.toLowerCase();
   } catch {
     return '';
+  }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'another site';
   }
 }
 
@@ -305,6 +321,77 @@ export class WordPressService {
       await this.revoke(existing).catch(() => undefined);
     }
     return publicSite(site);
+  }
+
+  /**
+   * Swaps in a new key from the same site's wp-admin. The site keeps its id, name, projects, HTTP
+   * sign-in and plain-HTTP choice, and the old key is revoked there when it can be. The key is
+   * read and matched to the site before anything is sent, so a key for another site, or one
+   * pasted while the vault is locked, is not spent.
+   *
+   * The same site is the same REST origin. Its public key comes from the new key, as on a first
+   * connect, so a site whose connector was reinstalled (a new identity) can be recovered here.
+   */
+  async changeKey(input: DeployWordPressChangeKeyInput): Promise<DeployWordPressChangeKeyResult> {
+    const site = await this.requireSite(input.siteId);
+    return this.holdSite(site.id, async () => {
+      await this.seal('runova');
+      const key = readConnectionKey(input.connectionKey, Math.floor(this.now() / 1000));
+      const origin = wpSiteOrigin(key.restUrl);
+      if (origin === '' || origin !== wpSiteOrigin(site.restUrl)) {
+        throw wordPressError(
+          'keyForOtherSite',
+          `That key was made on ${hostOf(key.siteUrl)}, not on ${hostOf(site.siteUrl)}. Make the new key in Tools > Runova Connector on ${hostOf(site.siteUrl)}; this one still works for its own site.`,
+        );
+      }
+      const httpAuth = site.httpAuth
+        ? { username: site.httpAuth.username, password: await this.unseal(site.httpAuth.password) }
+        : null;
+      const paired = await pairWithSite({
+        connectionKey: input.connectionKey,
+        allowPlainHttp: site.allowPlainHttp,
+        httpAuth,
+        transport: this.deps.transport,
+        deviceName: wpDeviceName(this.deps.hostname()),
+        now: this.now,
+      });
+      const privateKey = await this.seal(paired.keyPair.privateKeyPem);
+      const now = this.now();
+      const updated = await this.deps.state.updateSite(site.id, (current) => ({
+        ...current,
+        siteUrl: paired.siteUrl,
+        restUrl: paired.restUrl,
+        ajaxUrl: paired.ajaxUrl,
+        rescueUrl: paired.rescueUrl,
+        siteName: cleanSiteText(paired.pair.siteName || paired.hello.siteName, 200),
+        scope: paired.pair.scope,
+        sitePublicKey: paired.sitePublicKey,
+        connectionId: paired.pair.connectionId,
+        connectionExpiresAt:
+          typeof paired.pair.expiresAt === 'number' ? paired.pair.expiresAt : null,
+        publicKey: paired.keyPair.publicKey,
+        privateKey,
+        pluginVersion: cleanSiteText(paired.hello.pluginVersion, 40),
+        protocol: paired.hello.protocol,
+        endpoint: paired.endpoint,
+        clockOffset: paired.clockOffset,
+        connectedAt: now,
+        lastSeenAt: now,
+      }));
+      if (!updated) throw this.siteUnknown();
+      // With the old record, so the call is signed with the old key. A site that already dropped
+      // it (revoked in wp-admin, or forgotten) counts as done.
+      const oldKeyRevoked =
+        site.connectionId === updated.connectionId ||
+        (await this.revoke(site).then(
+          () => true,
+          (error) => {
+            const code = wordPressErrorCode(error);
+            return code === 'revoked' || code === 'unknownConnection';
+          },
+        ));
+      return { site: publicSite(updated), oldKeyRevoked };
+    });
   }
 
   async disconnect(input: DeployWordPressDisconnectInput): Promise<void> {

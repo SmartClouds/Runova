@@ -1,5 +1,6 @@
 import type {
   WpAuditEvent,
+  WpConnectionKeyError,
   WpDeployState,
   WpRollbackReason,
   WpScope,
@@ -25,7 +26,7 @@ import { ago } from '@/components/deploy/security/format';
  */
 
 /** Where the fix for a problem lives, which changes a few of the messages. */
-export type WpProblemContext = 'connect' | 'site';
+export type WpProblemContext = 'connect' | 'changeKey' | 'site';
 
 const PROBLEMS: Record<WordPressErrorCode, string> = {
   badRequest:
@@ -92,6 +93,8 @@ const PROBLEMS: Record<WordPressErrorCode, string> = {
   cancelled: 'Cancelled.',
   keyInvalid:
     "This isn't a connection key Runova can read. Copy the whole key again from Tools > Runova Connector; it starts with rnwp1.",
+  keyForOtherSite:
+    "This key was made on a different site. Make the new key in Tools > Runova Connector on this site's own admin.",
   keyExpired:
     'This key has expired. Keys work once, for 15 minutes. Make a new one in Tools > Runova Connector.',
   connectorOutdated:
@@ -117,6 +120,24 @@ const CONNECT_PROBLEMS: Partial<Record<WordPressErrorCode, string>> = {
     'This site uses plain HTTP, which Runova refuses unless you allow it below. Without HTTPS, anyone on the network can read the files.',
 };
 
+/** Where a problem is fixed while changing a connected site's key; the key is not spent yet. */
+const CHANGE_KEY_PROBLEMS: Partial<Record<WordPressErrorCode, string>> = {
+  vaultLocked:
+    "Your saved servers are locked with a passkey. Unlock them on the Deploy page, then try again with the same key; it hasn't been used yet.",
+  httpAuthRequired:
+    'The site asks for an HTTP sign-in. Save its user name and password under HTTP sign-in on this page, then try again with the same key.',
+  plainHttpRefused:
+    'This site uses plain HTTP, which is off for it. Allow plain HTTP on this page, then try again with the same key.',
+  operationBusy:
+    'A pull, deploy or update for this site is still running. Wait for it to finish, then try again with the same key.',
+};
+
+const CONTEXT_PROBLEMS: Record<WpProblemContext, Partial<Record<WordPressErrorCode, string>>> = {
+  connect: CONNECT_PROBLEMS,
+  changeKey: CHANGE_KEY_PROBLEMS,
+  site: {},
+};
+
 /**
  * Codes whose message from the main process is more specific than the fixed wording here: it says
  * whether Cloudflare answered, whether the connector is missing (404), or where a redirect went.
@@ -125,6 +146,7 @@ const SPECIFIC_FROM_MAIN: ReadonlySet<string> = new Set([
   'foreignResponse',
   'redirected',
   'updateRefused',
+  'keyForOtherSite',
 ]);
 
 /** The human version of a failure from a WordPress call; unknown failures keep their own words. */
@@ -135,8 +157,34 @@ export function wpProblem(error: unknown, context: WpProblemContext = 'site'): s
     const own = wordPressErrorMessage(error).trim();
     if (own.length >= 40) return own;
   }
-  if (code) return (context === 'connect' ? CONNECT_PROBLEMS[code] : undefined) ?? PROBLEMS[code];
+  if (code) return CONTEXT_PROBLEMS[context][code] ?? PROBLEMS[code];
   return wordPressErrorMessage(error) || 'Something went wrong.';
+}
+
+/** A message that somehow carries a pasted key (or its secret) is replaced, never shown. */
+export function withoutSecrets(message: string, secrets: string[]): string {
+  return secrets.some((secret) => secret.length >= 16 && message.includes(secret))
+    ? 'The site refused the connection.'
+    : message;
+}
+
+/** What is wrong with a pasted key that does not read, said before anything is sent. */
+export const KEY_HINTS: Record<WpConnectionKeyError, string> = {
+  format:
+    "This doesn't look like a connection key. Copy the whole key from Tools > Runova Connector in the site's admin; it starts with rnwp1.",
+  version:
+    'This key is for a different version of the connector. Update the plugin on the site (or update Runova), then make a new key.',
+  fields: "This key is incomplete or damaged. Copy it again from the site's admin.",
+  url: "The addresses in this key aren't ones Runova can use. Check the site's address in Settings > General, then make a new key.",
+  expired:
+    'This key has expired. Keys work once, for 15 minutes. Make a new one in Tools > Runova Connector.',
+};
+
+/** How long a pasted key still works; its expiry is in Unix seconds, `now` in milliseconds. */
+export function keyTimeLeft(expiresAtSeconds: number, now: number, use = 'connect'): string {
+  const minutes = Math.floor((expiresAtSeconds * 1000 - now) / 60_000);
+  if (minutes < 1) return `Works for less than a minute more, so ${use} now.`;
+  return `Works for ${minutes} more ${minutes === 1 ? 'minute' : 'minutes'}.`;
 }
 
 /** Times the app records are milliseconds; `lastSeenAt` is one of them. */

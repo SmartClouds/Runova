@@ -30,6 +30,8 @@ export type WordPressErrorCode =
   | 'cancelled'
   /** The connection key is not one Runova can read. */
   | 'keyInvalid'
+  /** A new key for a connected site was made on a different site. */
+  | 'keyForOtherSite'
   | 'keyExpired'
   /** The site's connector speaks an older protocol than this app needs. */
   | 'connectorOutdated'
@@ -84,6 +86,7 @@ const CODES: ReadonlySet<string> = new Set<WordPressErrorCode>([
   'timeout',
   'cancelled',
   'keyInvalid',
+  'keyForOtherSite',
   'keyExpired',
   'connectorOutdated',
   'bodyTooLarge',

@@ -13,6 +13,8 @@ import {
 import type { IpcMainInvokeEvent } from 'electron';
 import type {
   DeployWordPressAuditQuery,
+  DeployWordPressChangeKeyInput,
+  DeployWordPressChangeKeyResult,
   DeployWordPressConnectInput,
   DeployWordPressCreateProjectInput,
   DeployWordPressDeployResult,
@@ -49,9 +51,10 @@ import { type DeployIpcRegistry, object } from './deploy';
  * The WordPress side of Deploy (E19 to E21). Like every Deploy group these channels answer only
  * the main window's own frame, and every argument is checked here before the service sees it.
  *
- * A connection key and an HTTP password come in through `connect` and `updateSettings` and go no
- * further than the service: no message thrown from here ever holds one, and an error from the
- * service that somehow does is replaced before it crosses back to the renderer.
+ * A connection key and an HTTP password come in through `connect`, `changeKey` and
+ * `updateSettings` and go no further than the service: no message thrown from here ever holds
+ * one, and an error from the service that somehow does is replaced before it crosses back to the
+ * renderer.
  */
 
 /** What the handlers call. The real one is WordPressService (deploy/wordpress/service.ts). */
@@ -59,6 +62,7 @@ export interface DeployWordPressApi {
   listSites(): Promise<DeployWordPressSite[]>;
   connect(input: DeployWordPressConnectInput): Promise<DeployWordPressSite>;
   disconnect(input: DeployWordPressDisconnectInput): Promise<void>;
+  changeKey(input: DeployWordPressChangeKeyInput): Promise<DeployWordPressChangeKeyResult>;
   updateSettings(input: DeployWordPressSettingsInput): Promise<DeployWordPressSite>;
   siteInfo(siteId: string): Promise<DeployWordPressSiteInfo>;
   listItems(siteId: string): Promise<WpItem[]>;
@@ -278,6 +282,11 @@ function connectInput(value: unknown): DeployWordPressConnectInput {
       ? {}
       : { httpAuth: httpAuth(input.httpAuth) }),
   };
+}
+
+function changeKeyInput(value: unknown): DeployWordPressChangeKeyInput {
+  const input = object(value, 'a new key');
+  return { siteId: siteId(input.siteId), connectionKey: connectionKey(input.connectionKey) };
 }
 
 function disconnectInput(value: unknown): DeployWordPressDisconnectInput {
@@ -535,6 +544,7 @@ export function registerDeployWordPressHandlers({
   handle(IPC.deployWordPress.disconnect, async (input) =>
     service.disconnect(disconnectInput(input)),
   );
+  handle(IPC.deployWordPress.changeKey, async (input) => service.changeKey(changeKeyInput(input)));
   handle(IPC.deployWordPress.updateSettings, async (input) =>
     service.updateSettings(settingsInput(input)),
   );

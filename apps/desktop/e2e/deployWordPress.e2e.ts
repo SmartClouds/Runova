@@ -22,7 +22,8 @@ import {
  * 4. a PHP syntax error is refused before the site changes;
  * 5. a fatal error rolls back on its own;
  * 6. the Workspace header has Deploy in place of Tag a version, and it deploys the project;
- * 7. a good deploy is rolled back by hand from Deploy > the site > Deploys.
+ * 7. a good deploy is rolled back by hand from Deploy > the site > Deploys;
+ * 8. the key is changed from Access, to read-only and back, and each old key is revoked on the site.
  *
  * Every request is signed with Ed25519 in the main process, so this also proves the signing works
  * under Electron's BoringSSL, which the plain-Node unit tests can't. Needs RUNOVA_SYSTEM_TESTS=1
@@ -33,6 +34,8 @@ import {
 test.skip(!systemTestsEnabled(), 'needs RUNOVA_SYSTEM_TESTS=1 and Docker for Linux containers');
 
 const PORT = 18_998;
+/** With SHOTS_DIR set, the screens worth a design review are saved there, dark and light. */
+const SHOTS_DIR = process.env.SHOTS_DIR;
 const SITE_LABEL = 'WP e2e site';
 const THEME = 'runova-int';
 const THEME_NAME = 'Runova Int';
@@ -92,6 +95,27 @@ test.describe('WordPress sites in Deploy and Projects', () => {
       site?.stop();
     }
   });
+
+  async function shot(name: string, target?: Locator): Promise<void> {
+    if (!SHOTS_DIR) return;
+    const p = page();
+    mkdirSync(SHOTS_DIR, { recursive: true });
+    const take = (path: string) =>
+      target
+        ? target.screenshot({ path, animations: 'disabled' })
+        : p.screenshot({ path, animations: 'disabled' });
+    await take(join(SHOTS_DIR, `${name}-dark.png`));
+    await p.evaluate(() => document.documentElement.classList.remove('dark'));
+    await take(join(SHOTS_DIR, `${name}-light.png`));
+    await p.evaluate(() => document.documentElement.classList.add('dark'));
+  }
+
+  /** The connections the site still accepts, from WP-CLI. */
+  function activeConnections(): Array<{ id: string; scope: string }> {
+    return JSON.parse(
+      wp().wp(['runova', 'connections', 'list', '--active', '--format=json']),
+    ) as Array<{ id: string; scope: string }>;
+  }
 
   /** Opens Review and deploy from the project's WordPress section and waits for the plan. */
   async function openReview(): Promise<Locator> {
@@ -330,5 +354,53 @@ test.describe('WordPress sites in Deploy and Projects', () => {
     // Back to what the Workspace header deployed just before.
     await expect.poll(() => siteFile(wp(), SITE_SETUP), { timeout: RUN_TIMEOUT }).toBe(SETUP_V4);
     await expect(newest).toContainText('Rolled back', { timeout: MINUTE });
+  });
+
+  test('changes the key from Access and revokes the old one on the site', async () => {
+    const p = page();
+    await p.getByRole('link', { name: 'Deploy' }).click();
+    await p
+      .getByRole('list', { name: 'WordPress sites' })
+      .getByRole('button', { name: new RegExp(SITE_LABEL) })
+      .click();
+    await p
+      .getByRole('navigation', { name: 'Site sections' })
+      .getByRole('button', { name: 'Access' })
+      .click();
+    const connection = p.getByRole('region', { name: 'Connection' });
+    const first = activeConnections();
+    expect(first).toHaveLength(1);
+
+    async function changeKey(scope: 'read' | 'write', says: RegExp): Promise<void> {
+      await connection.getByRole('button', { name: 'Change key' }).click();
+      const dialog = p.getByRole('dialog', { name: `Change the key for ${SITE_LABEL}` });
+      await shot(`change-key-empty-${scope}`, dialog);
+      // A key works once, for 15 minutes, so it is made right before it is pasted.
+      await dialog.getByLabel('New connection key').fill(wp().keyFor(scope));
+      await expect(dialog.getByText(says)).toBeVisible();
+      await shot(`change-key-ready-${scope}`, dialog);
+      await dialog.getByRole('button', { name: 'Change key' }).click();
+      await expect(dialog).toBeHidden({ timeout: MINUTE });
+      await expect(p.getByText(`Changed the key for ${SITE_LABEL}.`).first()).toBeVisible();
+    }
+
+    await changeKey('read', /can still pull, but won't be able to deploy anymore/);
+    await expect(connection.getByText('Read-only key', { exact: true })).toBeVisible();
+    const second = activeConnections();
+    expect(second).toHaveLength(1);
+    expect(second[0]).toMatchObject({ scope: 'read' });
+    expect(second[0].id).not.toBe(first[0].id);
+    // The site answers through the new key.
+    await expect(connection.locator('dt:text-is("Name on the site") + dd')).toBeVisible({
+      timeout: MINUTE,
+    });
+    await shot('change-key-access-read');
+
+    await changeKey('write', /will be able to deploy to the site/);
+    await expect(connection.getByText('Read and write key', { exact: true })).toBeVisible();
+    const third = activeConnections();
+    expect(third).toHaveLength(1);
+    expect(third[0]).toMatchObject({ scope: 'write' });
+    expect(third[0].id).not.toBe(second[0].id);
   });
 });

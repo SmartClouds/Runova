@@ -48,6 +48,7 @@ function harness(trusted = true) {
     remoteFile: fn(),
     saveConnectorZip: fn(),
     updateConnector: fn(),
+    changeKey: fn(),
   };
   registerDeployWordPressHandlers({
     ipc: { handle: (channel, listener) => handlers.set(channel, listener) },
@@ -203,6 +204,35 @@ describe('registerDeployWordPressHandlers', () => {
     service.connect.mockRejectedValueOnce(wordPressError('pairingExpired', 'Make a new key.'));
     const plain = await rejection(call(IPC.deployWordPress.connect, { connectionKey: KEY }));
     expect(plain).toBe('[wp:pairingExpired] Make a new key.');
+  });
+
+  it('reads a change of key, dropping the line breaks a pasted key picks up', async () => {
+    const { service, call } = harness();
+    await call(IPC.deployWordPress.changeKey, {
+      siteId: SITE,
+      connectionKey: `${KEY.slice(0, 30)}\n  ${KEY.slice(30)}`,
+    });
+    expect(service.changeKey).toHaveBeenCalledWith({ siteId: SITE, connectionKey: KEY });
+
+    const bad: unknown[] = [
+      null,
+      { siteId: SITE },
+      { siteId: SITE, connectionKey: 'rnwp1.short' },
+      { siteId: '../x', connectionKey: KEY },
+      { connectionKey: KEY },
+    ];
+    for (const input of bad) {
+      const message = await rejection(call(IPC.deployWordPress.changeKey, input));
+      expect(message).not.toContain(KEY.slice(6, 38));
+    }
+    expect(service.changeKey).toHaveBeenCalledTimes(1);
+
+    service.changeKey.mockRejectedValueOnce(new Error(`refused ${KEY.slice(6, 60)}`));
+    const leak = await rejection(
+      call(IPC.deployWordPress.changeKey, { siteId: SITE, connectionKey: KEY }),
+    );
+    expect(leak).not.toContain(KEY.slice(6, 38));
+    expect(wordPressErrorCode(new Error(leak))).toBe('internal');
   });
 
   it('reads disconnects, settings and audit queries', async () => {

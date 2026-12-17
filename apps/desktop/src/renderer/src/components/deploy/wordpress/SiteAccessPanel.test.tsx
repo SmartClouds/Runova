@@ -42,6 +42,17 @@ describe('SiteAccessPanel', () => {
 
     expect(screen.getByText(/You can pull files from this site but not deploy to it/)).toBeTruthy();
     expect(screen.getByText('Read-only key')).toBeTruthy();
+    expect(screen.getByText(/make a read and write key .* then use Change key/)).toBeTruthy();
+  });
+
+  it('opens Change key from the connection card', async () => {
+    const { user } = renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Change key' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Change the key for Bakery' })).toBeTruthy();
+    expect(within(dialog).getByLabelText('New connection key')).toBeTruthy();
   });
 
   it('warns about plain HTTP and lets the user allow it for the site', async () => {
