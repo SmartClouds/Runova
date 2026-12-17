@@ -437,5 +437,14 @@ export function planCleanup(facts: MachineFacts, registered: RegisteredRunners):
       items: goneItems.items,
     });
   }
-  return { groups, steps: builder.steps, notes };
+  // The clean script runs the steps in this map's order, and the window shows the item being
+  // cleaned as the first unanswered one it lists, so the steps follow the groups as shown.
+  const steps = new Map<string, CleanStep>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      const step = builder.steps.get(item.id);
+      if (step) steps.set(item.id, step);
+    }
+  }
+  return { groups, steps, notes };
 }

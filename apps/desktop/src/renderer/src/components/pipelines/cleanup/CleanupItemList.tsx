@@ -45,22 +45,39 @@ const GROUP_ICON = {
   abandoned: TriangleAlert,
 } as const;
 
-function Outcome({
+/** Where an item stands while a cleanup runs: the one being cleaned now, or one still in line. */
+type Progress = 'active' | 'waiting' | null;
+
+function ProgressLabel({
   item,
-  outcome,
-  running,
+  progress,
 }: {
   item: RunnerCleanupItem;
-  outcome: RunnerCleanupItemOutcome | undefined;
-  running: boolean;
+  progress: Progress;
 }): React.JSX.Element | null {
-  if (running) {
+  if (progress === 'active') {
     return (
-      <span role="status" aria-label={`Cleaning ${item.label}`} className="text-muted-foreground">
+      <span
+        role="status"
+        aria-label={`Cleaning ${item.label}`}
+        className="flex items-center gap-1 text-[11px] font-medium text-primary"
+      >
         <Spinner className="h-3 w-3 animate-spin" />
+        Cleaning
       </span>
     );
   }
+  if (progress === 'waiting') {
+    return <span className="text-[11px] text-muted-foreground">Waiting</span>;
+  }
+  return null;
+}
+
+function Outcome({
+  outcome,
+}: {
+  outcome: RunnerCleanupItemOutcome | undefined;
+}): React.JSX.Element | null {
   if (!outcome) return null;
   if (outcome.status === 'done') {
     return (
@@ -89,14 +106,14 @@ function ItemRow({
   picked,
   locked,
   outcome,
-  running,
+  progress,
   onToggle,
 }: {
   item: RunnerCleanupItem;
   picked: boolean;
   locked: boolean;
   outcome: RunnerCleanupItemOutcome | undefined;
-  running: boolean;
+  progress: Progress;
   onToggle: () => void;
 }): React.JSX.Element {
   const id = useId();
@@ -107,6 +124,7 @@ function ItemRow({
         'flex items-start gap-3 rounded-lg px-2.5 py-2 transition-colors',
         !disabled && 'hover:bg-foreground/[0.035]',
         item.disabledReason && 'opacity-70',
+        progress === 'active' && 'bg-primary/[0.06]',
       )}
     >
       <Checkbox
@@ -142,11 +160,19 @@ function ItemRow({
             {item.disabledReason}
           </p>
         ) : null}
-        <Outcome item={item} outcome={outcome} running={running} />
+        <Outcome outcome={outcome} />
       </div>
-      <span className="shrink-0 pt-0.5 text-xs font-medium tabular-nums text-foreground">
-        {formatBytes(item.bytes)}
-      </span>
+      <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+        <span
+          className={cn(
+            'text-xs font-medium tabular-nums',
+            progress === 'waiting' ? 'text-muted-foreground' : 'text-foreground',
+          )}
+        >
+          {formatBytes(item.bytes)}
+        </span>
+        <ProgressLabel item={item} progress={progress} />
+      </div>
     </li>
   );
 }
@@ -168,6 +194,11 @@ export function CleanupItemList({
   /** True while a cleanup runs: nothing can be picked then. */
   locked: boolean;
 }): React.JSX.Element {
+  // The cleanup works through the items one at a time in the order shown, so only the first
+  // one still unanswered is being cleaned; the rest wait their turn.
+  const active = groups.flatMap((group) => group.items).find((item) => running.has(item.id))?.id;
+  const progressOf = (itemId: string): Progress =>
+    itemId === active ? 'active' : running.has(itemId) ? 'waiting' : null;
   return (
     <div className="flex flex-col gap-3">
       {groups.map((group) => {
@@ -242,7 +273,7 @@ export function CleanupItemList({
                   picked={picks.has(item.id)}
                   locked={locked}
                   outcome={outcomes[item.id]}
-                  running={running.has(item.id)}
+                  progress={progressOf(item.id)}
                   onToggle={() => onPicksChange(toggleItem(item.id, picks))}
                 />
               ))}

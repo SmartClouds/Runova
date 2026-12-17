@@ -129,4 +129,13 @@ describe('CleanupItemList', () => {
     expect(screen.getByRole('status', { name: 'Cleaning Downloaded actions' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Downloaded actions' })).toBeDisabled();
   });
+
+  it('spins only on the item being cleaned now and marks the rest as waiting', () => {
+    renderList({ locked: true, running: new Set(['r0-actions', 'gone-1']) });
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status', { name: 'Cleaning Downloaded actions' })).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting')).toHaveLength(1);
+    const gone = screen.getByRole('group', { name: 'Runners that are gone' });
+    expect(within(gone).getByText('Waiting')).toBeInTheDocument();
+  });
 });

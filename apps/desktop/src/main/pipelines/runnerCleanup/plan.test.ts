@@ -274,4 +274,17 @@ describe('planCleanup ids', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(plan.steps.has(id)).toBe(true);
   });
+
+  it('lists the steps in the order the window shows the items, gone runners last', () => {
+    const plan = planCleanup(
+      facts({
+        runners: [runner({ dir: '/opt/r0', registration: null, hasRunnerFile: false }), runner()],
+        caches: [{ id: 'pip', home: '/home/ci', bytes: MB, path: '/home/ci/.cache/pip' }],
+      }),
+      onGithub,
+    );
+    const shown = plan.groups.flatMap((group) => group.items.map((entry) => entry.id));
+    expect(shown.at(-1)).toBe('gone-0');
+    expect([...plan.steps.keys()]).toEqual(shown);
+  });
 });
