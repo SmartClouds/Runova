@@ -158,8 +158,9 @@ final class Stage {
 
     private func input(under element: NSObject) -> UIView? {
         if let view = element as? UIView, view is UIKeyInput { return view }
-        let spot = CGRect(origin: element.accessibilityActivationPoint, size: .zero)
-        let point = UIAccessibility.convertFromScreenCoordinates(spot, in: window).origin
+        // The point is on the screen. UIKit only converts the other way, so the window does it from its screen.
+        let spot = element.accessibilityActivationPoint
+        let point = window.windowScene.map { window.convert(spot, from: $0.screen.coordinateSpace) } ?? spot
         func find(_ view: UIView) -> UIView? {
             if view.isHidden || view.alpha < 0.01 { return nil }
             if view is UIKeyInput, view.canBecomeFirstResponder, view.convert(view.bounds, to: window).contains(point) {
