@@ -53,12 +53,22 @@ function dockerReady() {
 }
 
 /** Runs one throwaway container with the repository mounted at /repo. */
-function docker(image, name, command, { capture = false } = {}) {
+/**
+ * The `docker run` arguments for one test, lint or compat container. Only Composer downloads
+ * anything. The rest get no network at all, so they cannot reach the internet by accident, and
+ * starting one adds no interface on the host: each container on a bridge adds a veth whose IPv6
+ * address comes and goes, and a browser in another job on the same machine (the CI jobs run on
+ * the host's network) took that for a network change and dropped its connections with
+ * ERR_NETWORK_CHANGED (CI #536).
+ */
+export function dockerRunArgs(image, name, command) {
+  const composer = image.startsWith('composer');
   const args = [
     'run',
     '--rm',
     '--name',
     `runova-wpc-${name}-${process.pid}`,
+    ...(composer ? [] : ['--network', 'none']),
     '--mount',
     `type=bind,source=${repoRoot},target=/repo`,
     '--workdir',
@@ -67,7 +77,12 @@ function docker(image, name, command, { capture = false } = {}) {
   if (typeof process.getuid === 'function') {
     args.push('--user', `${process.getuid()}:${process.getgid()}`);
   }
-  args.push(...(image.startsWith('composer') ? composerArgs() : []), image, ...command);
+  args.push(...(composer ? composerArgs() : []), image, ...command);
+  return args;
+}
+
+function docker(image, name, command, { capture = false } = {}) {
+  const args = dockerRunArgs(image, name, command);
   const result = spawnSync('docker', args, {
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: 'utf8',
@@ -342,41 +357,53 @@ function build() {
   writeZip(entries, version);
 }
 
-const [command, ...rest] = process.argv.slice(2);
-switch (command) {
-  case 'test':
-    dockerReady();
-    test(rest);
-    break;
-  case 'lint':
-    dockerReady();
-    lint();
-    break;
-  case 'compat':
-    dockerReady();
-    compat();
-    break;
-  case 'build':
-    build();
-    break;
-  case 'smoke': {
-    dockerReady();
-    build();
-    // --only=single or --only=multisite runs one suite; both run by default.
-    const only = rest.find((arg) => arg.startsWith('--only='))?.slice('--only='.length);
-    const suites = { single: 'smoke.mjs', multisite: 'multisite.mjs' };
-    for (const [suite, file] of Object.entries(suites)) {
-      if (only && only !== suite) continue;
-      const result = spawnSync(process.execPath, [join(pluginSource, 'tests', 'smoke', file)], {
-        stdio: 'inherit',
-      });
-      if (result.status !== 0) fail(`The ${suite} smoke checks failed.`, result.status ?? 1);
+function main(command, rest) {
+  switch (command) {
+    case 'test':
+      dockerReady();
+      test(rest);
+      break;
+    case 'lint':
+      dockerReady();
+      lint();
+      break;
+    case 'compat':
+      dockerReady();
+      compat();
+      break;
+    case 'build':
+      build();
+      break;
+    case 'smoke': {
+      dockerReady();
+      build();
+      // --only=single or --only=multisite runs one suite; both run by default.
+      const only = rest.find((arg) => arg.startsWith('--only='))?.slice('--only='.length);
+      const suites = { single: 'smoke.mjs', multisite: 'multisite.mjs' };
+      for (const [suite, file] of Object.entries(suites)) {
+        if (only && only !== suite) continue;
+        const result = spawnSync(process.execPath, [join(pluginSource, 'tests', 'smoke', file)], {
+          stdio: 'inherit',
+        });
+        if (result.status !== 0) fail(`The ${suite} smoke checks failed.`, result.status ?? 1);
+      }
+      break;
     }
-    break;
+    default:
+      fail(
+        'Usage: node scripts/wordpress-connector.mjs test [--php 7.4,8.3] | lint | compat | smoke | build',
+        2,
+      );
   }
-  default:
-    fail(
-      'Usage: node scripts/wordpress-connector.mjs test [--php 7.4,8.3] | lint | compat | smoke | build',
-      2,
-    );
+}
+
+// Run as a command, not when a test imports dockerRunArgs. Windows paths ignore case, and the
+// drive letter can come either way.
+const invoked = process.argv[1] ? resolve(process.argv[1]) : '';
+const self = fileURLToPath(import.meta.url);
+if (
+  process.platform === 'win32' ? invoked.toLowerCase() === self.toLowerCase() : invoked === self
+) {
+  const [command, ...rest] = process.argv.slice(2);
+  main(command, rest);
 }

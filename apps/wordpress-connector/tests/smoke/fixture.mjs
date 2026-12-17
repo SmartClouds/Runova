@@ -15,8 +15,9 @@
  * `slug` and `cli` name the plugin folder and the WP-CLI command when the zip is not the current
  * plugin (a build that uses another folder name, say).
  *
- * MariaDB, WordPress (Apache on the same port as the host mapping, so loopback works) and one-off
- * WP-CLI containers share a network. WP_DEBUG logs to wp-content/debug.log, never to the page. The
+ * MariaDB and WordPress (Apache on the same port as the host mapping, so loopback works) share a
+ * network. The one-off WP-CLI containers join the WordPress container's own network (see
+ * cliRunArgs). WP_DEBUG logs to wp-content/debug.log, never to the page. The
  * admin user is admin / admin. Everything is named runova-wpc-<port>-* and removed by stop(),
  * volumes included. Plain Node only: no packages, no build of the rest of the repo.
  */
@@ -38,6 +39,35 @@ const DB_ENV = [
   '-e',
   'WORDPRESS_DB_NAME=wp',
 ];
+
+/**
+ * The `docker run` arguments for a one-off WP-CLI container of site `name`. It joins the
+ * WordPress container's network namespace instead of the bridge network, so it reaches the
+ * database the same way and adds no interface on the host. Each container on a bridge adds a veth
+ * whose IPv6 address comes and goes, and the smoke tests start dozens of them: a browser in
+ * another CI job on the same machine (the jobs run on the host's network) took each one for a
+ * network change and dropped its connections with ERR_NETWORK_CHANGED (CI #536).
+ *
+ * @param {{ name: string, cliImage: string, suffix: string, args: string[] }} options
+ */
+export function cliRunArgs({ name, cliImage, suffix, args }) {
+  return [
+    'run',
+    '--rm',
+    '--name',
+    `${name}-cli-${suffix}`,
+    '--network',
+    `container:${name}-wp`,
+    '--volumes-from',
+    `${name}-wp`,
+    '--user',
+    '33:33',
+    ...DB_ENV,
+    cliImage,
+    'wp',
+    ...args,
+  ];
+}
 
 function docker(args, { allowFail = false, input } = {}) {
   const result = spawnSync('docker', args, {
@@ -167,25 +197,9 @@ export async function startWordPressFixture(options = {}) {
     ]);
 
     const wp = (args, { allowFail = false } = {}) =>
-      docker(
-        [
-          'run',
-          '--rm',
-          '--name',
-          `${name}-cli-${randomBytes(4).toString('hex')}`,
-          '--network',
-          network,
-          '--volumes-from',
-          `${name}-wp`,
-          '--user',
-          '33:33',
-          ...DB_ENV,
-          cliImage,
-          'wp',
-          ...args,
-        ],
-        { allowFail },
-      ).stdout.trim();
+      docker(cliRunArgs({ name, cliImage, suffix: randomBytes(4).toString('hex'), args }), {
+        allowFail,
+      }).stdout.trim();
     const exec = (command, { allowFail = false } = {}) =>
       docker(['exec', `${name}-wp`, 'sh', '-c', command], { allowFail }).stdout;
 
@@ -202,29 +216,21 @@ export async function startWordPressFixture(options = {}) {
     }
     for (let attempt = 0; ; attempt++) {
       const install = docker(
-        [
-          'run',
-          '--rm',
-          '--name',
-          `${name}-cli-install`,
-          '--network',
-          network,
-          '--volumes-from',
-          `${name}-wp`,
-          '--user',
-          '33:33',
-          ...DB_ENV,
+        cliRunArgs({
+          name,
           cliImage,
-          'wp',
-          'core',
-          'install',
-          `--url=${url}`,
-          '--title=Runova Fixture',
-          '--admin_user=admin',
-          '--admin_password=admin',
-          '--admin_email=admin@example.test',
-          '--skip-email',
-        ],
+          suffix: 'install',
+          args: [
+            'core',
+            'install',
+            `--url=${url}`,
+            '--title=Runova Fixture',
+            '--admin_user=admin',
+            '--admin_password=admin',
+            '--admin_email=admin@example.test',
+            '--skip-email',
+          ],
+        }),
         { allowFail: true },
       );
       if (install.status === 0) break;

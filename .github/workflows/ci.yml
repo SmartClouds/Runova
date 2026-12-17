@@ -150,6 +150,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/server-core-contracts.test.mjs
 
+      # Every WordPress test container on a bridge added a veth on the host, and the website e2e
+      # browser on the same machine took each one for a network change (ERR_NETWORK_CHANGED, CI #536).
+      - name: WordPress test containers add no host network interfaces
+        if: ${{ !cancelled() }}
+        run: node --test scripts/wordpress-connector.test.mjs
+
       # The desktop type-checks against @runova/core and
       # @runova/protocol declaration output, so those have to be built first.
       - name: Build workspace packages
