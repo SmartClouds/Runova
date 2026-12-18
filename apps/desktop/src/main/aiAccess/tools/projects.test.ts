@@ -43,6 +43,11 @@ async function run(name: string, args: Record<string, unknown>) {
   return tool.run(tool.input.parse(args), context);
 }
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./projects');
+
 describe('project tools', () => {
   it('lists projects without the archived ones unless asked', async () => {
     expect(((await run('projects_list', {})).data as { id: string }[]).map((p) => p.id)).toEqual([

@@ -128,6 +128,11 @@ async function preview(name: string, args: Record<string, unknown> = {}) {
   return tool.preview(tool.input.parse(args), context);
 }
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./packages');
+
 describe('package tools', () => {
   it('lists every package by manager, and says when a manager could not be read', async () => {
     const data = (await run('packages_list')).data as {

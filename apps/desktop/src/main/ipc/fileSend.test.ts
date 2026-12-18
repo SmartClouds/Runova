@@ -65,6 +65,11 @@ beforeEach(async () => {
   );
 });
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./fileSend');
+
 describe('sending files signed out', () => {
   beforeEach(() => account.status.mockResolvedValue(SIGNED_OUT));
 

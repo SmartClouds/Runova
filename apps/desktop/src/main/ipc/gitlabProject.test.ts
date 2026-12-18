@@ -46,6 +46,11 @@ let repo: ReturnType<typeof initGitRepo>;
 const key = () => `gitlab:${gitlab.url.replace('http://', '')}/${PROJECT_PATH}`;
 const status = () => invoke<PullRequestStatus>(IPC.pullRequests.status, PROJECT_ID);
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./git');
+
 describe.skipIf(!hasGit())('a project on GitLab', () => {
   beforeEach(async () => {
     pushed.calls = [];

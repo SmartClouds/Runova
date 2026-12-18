@@ -149,6 +149,12 @@ beforeEach(async () => {
   );
 });
 
+// These bring the Studio service with them, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./backup');
+await import('../studio');
+
 describe('backup:export', () => {
   it('writes an envelope with the current data to the path the dialog returned', async () => {
     seedProject();

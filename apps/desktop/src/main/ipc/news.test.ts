@@ -46,6 +46,11 @@ beforeEach(async () => {
   );
 });
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./news');
+
 describe('news:list', () => {
   it('passes a valid query on, and treats none as no filters', async () => {
     const query = { category: ['security', 'ai'], minSeverity: 'high', page: 2, pageSize: 5 };

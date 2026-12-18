@@ -49,6 +49,11 @@ beforeEach(async () => {
   );
 });
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./devSetup');
+
 describe('devSetup:environment', () => {
   it('returns the OS and the package managers found', async () => {
     const environment = { os: 'win32', arch: 'x64', packageManagers: ['winget'] };

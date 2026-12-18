@@ -42,6 +42,12 @@ const noService = (): never => {
   throw new Error('the service is not used here');
 };
 
+// These bring the Studio service with them, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./host');
+await import('./index');
+
 describe('createDesktopStudioHost', () => {
   it('keeps the library under Videos and its own data under userData', async () => {
     const { createDesktopStudioHost } = await load();

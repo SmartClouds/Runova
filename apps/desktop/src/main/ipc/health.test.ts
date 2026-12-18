@@ -227,6 +227,12 @@ beforeEach(async () => {
   return () => endpoint.close();
 });
 
+// These bring the Studio service with them, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./health');
+await import('./projects');
+
 describe('create and rotate, the only two that reveal a secret', () => {
   it('makes a Bearer key, keeps only its sealed form and reveals it once', async () => {
     const window = new FakeBrowserWindow();

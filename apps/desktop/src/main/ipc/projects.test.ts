@@ -67,6 +67,11 @@ afterEach(async () => {
   server = null;
 });
 
+// This brings the Studio service with it, a cold transform of hundreds of files that ran past the
+// 20 s limit of a hook or test on the Mac runner. Loaded once here, at collection, the imports in
+// the tests reuse the transformed files (see heavyImports.test.ts).
+await import('./projects');
+
 describe('projects CRUD', () => {
   it('starts empty and keeps a created project across a reread', async () => {
     expect(await invoke<Project[]>(IPC.projects.list)).toEqual([]);
