@@ -205,7 +205,12 @@ final class Stage {
         guard let field = Self.focused(in: window) as? UIKeyInput else {
             return XCTFail("Nothing has the cursor.", file: file, line: line)
         }
-        for letter in text { field.insertText(String(letter)) }
+        // A keyboard sends each letter as an event of its own. Put in all at once, SwiftUI hands the text field's
+        // binding only the last of them, and onChange sees one change where somebody typed four.
+        for letter in text {
+            field.insertText(String(letter))
+            settle(0.05)
+        }
         settle()
     }
 

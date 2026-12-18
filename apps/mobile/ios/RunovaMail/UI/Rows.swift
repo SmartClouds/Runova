@@ -119,6 +119,7 @@ struct MailRow: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityValue(row.isUnread ? "Unread" : "")
         .accessibilityAction(.default, onOpen)
+        .modifier(SelectAction(isSelected: isSelected, onSelect: onSelect))
         .swipeActions(edge: .leading, allowsFullSwipe: true) { button(toRight) }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(toLeft) }
         .listRowInsets(EdgeInsets())
@@ -185,6 +186,20 @@ private struct RowTime: View {
     }
 }
 
+/// Select or Deselect among the actions of a row, where it can be selected at all.
+private struct SelectAction: ViewModifier {
+    let isSelected: Bool
+    let onSelect: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onSelect {
+            content.accessibilityAction(named: Text(isSelected ? "Deselect" : "Select"), onSelect)
+        } else {
+            content
+        }
+    }
+}
+
 /// Somebody's initials, which turn into a tick when the conversation is selected.
 private struct Face: View {
     let row: RowView
@@ -195,9 +210,11 @@ private struct Face: View {
 
     var body: some View {
         if let onSelect {
+            // The row is read as one, and a button merged into it is no action VoiceOver offers. The row has
+            // Select and Deselect of its own (SelectAction), as on Android, so this one is left out.
             Button(action: onSelect) { face }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isSelected ? "Deselect \(row.who)" : "Select \(row.who)")
+                .accessibilityHidden(true)
         } else {
             face.accessibilityHidden(true)
         }
