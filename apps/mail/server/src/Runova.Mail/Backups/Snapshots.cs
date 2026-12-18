@@ -109,10 +109,26 @@ internal sealed class Snapshots(IDbContextFactory<MailDbContext> contexts, MailP
         :
         [
             .. new DirectoryInfo(paths.Backups).EnumerateFiles()
-                .Where(file => BackupName.TimeOf(file.Name) is not null)
-                .Select(file => new SnapshotFile(file.Name, BackupName.TimeOf(file.Name)!.Value, file.Length))
+                .Select(file => BackupName.TimeOf(file.Name) is { } at && SizeOf(file) is { } size ? new SnapshotFile(file.Name, at, size) : null)
+                .OfType<SnapshotFile>()
                 .OrderByDescending(file => file.At),
         ];
+
+    /// <summary>
+    /// The size of a file, or null when it is gone. A backup that ends drops the old ones while someone may be
+    /// listing them, and on Linux the size is only read after the folder was.
+    /// </summary>
+    internal static long? SizeOf(FileInfo file)
+    {
+        try
+        {
+            return file.Length;
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The file of a snapshot, or null when there is none with this name.</summary>
     public string? Find(string? name) =>

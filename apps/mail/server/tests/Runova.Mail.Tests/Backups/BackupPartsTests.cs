@@ -70,6 +70,21 @@ public sealed class BackupPartsTests
         Assert.Empty(Retention.Kept([], now, 7, 4, 6));
     }
 
+    /// <summary>A backup that ends drops old snapshots while the page may be listing them.</summary>
+    [Fact]
+    public void A_snapshot_that_goes_while_it_is_listed_is_left_out()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"runova-mail-size-{Guid.NewGuid():N}.rmb");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        var kept = new FileInfo(path);
+        var gone = new FileInfo(path);
+
+        Assert.Equal(3, Snapshots.SizeOf(kept));
+        File.Delete(path);
+
+        Assert.Null(Snapshots.SizeOf(gone));
+    }
+
     [Theory]
     [InlineData("runova-mail-20261213-090000.rmb", true)]
     [InlineData("runova-mail-20261313-090000.rmb", false)]
