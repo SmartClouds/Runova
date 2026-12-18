@@ -1,8 +1,19 @@
+import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { afterEach, vi } from 'vitest';
 import { resetElectronMock } from './electronMock';
 import { resetInvokedChannels } from './ipcHarness';
 
 /** Runs before every main-process test file. Keeps state from leaking between them. */
+
+// A Mac's own temp folder is under /var, a link to /private/var. A child process, git and
+// realpath name a folder in it by where the link leads, so a test that compares such a name with
+// the folder it made failed on a developer's Mac. CI points TMPDIR at a real path (realpath('/tmp')
+// in the runner cleanup), so the tests run the same way everywhere.
+if (process.platform === 'darwin') {
+  const real = realpathSync(tmpdir());
+  if (real !== tmpdir()) process.env.TMPDIR = real;
+}
 
 // The better-sqlite3 shim runs on node:sqlite, and Node 22 (what CI runs) prints an
 // ExperimentalWarning for it once per worker. That is expected here, so only that one is dropped.
