@@ -44,6 +44,8 @@ pub(crate) struct CloudflareState {
     bots: Option<BotsDto>,
     /// A setting or switch is being written.
     saving: bool,
+    /// Counts the record forms opened, so the answer to a save changes only the form it came from.
+    record_form: u64,
     custom_rules: Vec<settings::RuleDto>,
     access_rules: Vec<settings::AccessRuleDto>,
     access: access::AccessState,
@@ -1003,6 +1005,7 @@ impl Runner {
         } else {
             "Add a record"
         };
+        self.cloudflare.record_form += 1;
         self.view.cloudflare.record_form = Some(CloudflareRecordFormView {
             record_id: found.map(|r| r.id.clone()),
             title: title.to_owned(),
@@ -1022,6 +1025,7 @@ impl Runner {
         form.problem = None;
         form.draft = draft.clone();
         let record_id = form.record_id.clone();
+        let saved_form = self.cloudflare.record_form;
         let input = record_input(&draft, &self.zone_name());
         let (method, params) = match &record_id {
             Some(id) => (
@@ -1037,8 +1041,11 @@ impl Runner {
             method,
             Some(params),
             move |r, result: Result<RecordDto, String>| match result {
+                // A form opened after this one was saved is another record, still being written.
                 Ok(record) => {
-                    r.view.cloudflare.record_form = None;
+                    if r.cloudflare.record_form == saved_form {
+                        r.view.cloudflare.record_form = None;
+                    }
                     r.view.notice = Some(if record_id.is_some() {
                         format!("Saved {}.", record.name)
                     } else {
@@ -1047,6 +1054,9 @@ impl Runner {
                     r.keep_record(record);
                 }
                 Err(problem) => {
+                    if r.cloudflare.record_form != saved_form {
+                        return;
+                    }
                     if let Some(form) = r.view.cloudflare.record_form.as_mut() {
                         form.saving = false;
                         form.problem = Some(problem);

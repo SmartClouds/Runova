@@ -306,6 +306,74 @@ async fn each_record_type_sends_its_own_fields() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_answer_for_one_record_leaves_a_form_opened_after_it_alone() {
+    let world = on_zone().await;
+    world.computer.keep_silent_on("cloudflare.createRecord");
+    world.engine.cloudflare_new_record();
+    world
+        .engine
+        .cloudflare_save_record(draft("A", "app", "203.0.113.20"));
+    world
+        .until(
+            |_| world.computer.params_of("cloudflare.createRecord").len() == 1,
+            "the first record sent",
+        )
+        .await;
+    world.engine.cloudflare_new_record();
+    world
+        .until(
+            |v| v.cloudflare.record_form.as_ref().is_some_and(|f| !f.saving),
+            "the second form",
+        )
+        .await;
+
+    // The first record comes back while the second is being written.
+    world.computer.answer_late(
+        "cloudflare.createRecord",
+        record(RECORD, "app.example.com", "203.0.113.20", true),
+    );
+    let view = world
+        .until(
+            |v| v.notice.as_deref() == Some("Added app.example.com."),
+            "the first added",
+        )
+        .await;
+    let form = view.cloudflare.record_form.expect("the second form stays");
+    assert!(!form.saving);
+    assert_eq!(form.problem, None);
+
+    // And what is written in it is sent when it is saved.
+    world
+        .computer
+        .refuse("cloudflare.createRecord", "bad-params", "No.");
+    world
+        .engine
+        .cloudflare_save_record(draft("A", "api", "203.0.113.21"));
+    world
+        .until(
+            |_| world.computer.params_of("cloudflare.createRecord").len() == 2,
+            "the second record sent",
+        )
+        .await;
+    // A refusal of the second save shows on its own form, and the first answer does not clear it.
+    let view = world
+        .until(
+            |v| {
+                v.cloudflare
+                    .record_form
+                    .as_ref()
+                    .is_some_and(|f| f.problem.is_some())
+            },
+            "the second refused",
+        )
+        .await;
+    assert_eq!(
+        view.cloudflare.record_form.unwrap().problem.as_deref(),
+        Some("No.")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_refused_record_keeps_the_form_open_with_the_reason() {
     let world = on_zone().await;
     world.computer.refuse(
