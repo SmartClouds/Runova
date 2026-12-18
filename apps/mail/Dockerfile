@@ -25,7 +25,7 @@ RUN pnpm --filter @runova/mail-web build
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
-ARG VERSION=4.9.0
+ARG VERSION=4.10.0
 ARG SOURCE_REVISION=
 WORKDIR /src/apps/mail/server
 
