@@ -1,3 +1,5 @@
+import { PROJECT_SECTION_ID_SET } from './projectSections';
+
 /**
  * The tab a project's details page had open, kept so that coming back to a bare
  * `/projects/<id>` (the Workspace's Project details button, the palette, a project card) opens
@@ -26,4 +28,24 @@ export function restoreTarget(
   if (params.size > 0) return null;
   const kept = rememberable(new URLSearchParams(remembered));
   return kept ? new URLSearchParams(kept) : null;
+}
+
+/**
+ * Where to go when the user picks another project from the project page: the same section, so
+ * Git stays Git. A section the other project does not show (WordPress on an unlinked project)
+ * falls back to Overview, and the one-shot params stay behind.
+ */
+export function switchTarget(
+  params: URLSearchParams,
+  projectId: string,
+  hidden: ReadonlySet<string>,
+): string {
+  const path = `/projects/${encodeURIComponent(projectId)}`;
+  const kept = rememberable(params);
+  if (!kept) return path;
+  const tab = new URLSearchParams(kept).get('tab');
+  if (!tab || hidden.has(tab) || !PROJECT_SECTION_ID_SET.has(tab)) {
+    return path;
+  }
+  return `${path}?${kept}`;
 }

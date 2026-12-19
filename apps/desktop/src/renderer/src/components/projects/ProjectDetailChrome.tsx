@@ -8,33 +8,17 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
-  Bell,
-  Blocks,
-  ChartColumn,
-  Clapperboard,
-  CloudUpload,
   Copy,
-  Docker,
   EllipsisVertical,
   File,
-  FileCog,
   Folder,
   FolderKanban,
   FolderOpen,
   GitBranch,
-  GitPullRequest,
   Globe,
-  HardDrive,
-  HeartPulse,
-  History,
-  Key,
   MessageSquare,
-  Package,
   Pencil,
-  Plug,
-  Route,
   Run,
-  Shield,
   TerminalSquare,
   Trash2,
   Wand2,
@@ -48,7 +32,7 @@ import {
   SECTION_WELL,
 } from '@/components/pageKit';
 import { ProjectIcon } from '@/components/projects/ProjectIcon';
-import { WordPressSectionIcon } from '@/components/projects/wordpress/WordPressSectionIcon';
+import { PROJECT_SECTIONS, type ProjectSection } from '@/components/projects/projectSectionList';
 import { Button } from '@/components/ui/button';
 import { CollapsibleText } from '@/components/ui/collapsible-text';
 import {
@@ -61,80 +45,19 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { openCliInTerminal } from '@/lib/openCli';
+import type { ProjectSectionId } from '@/lib/projectSections';
 import { persianTextProps } from '@/lib/rtl';
 import { timeAgo } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { useRelayBoardStore } from '@/stores/relayBoardStore';
 
-export const PROJECT_SECTION_IDS = [
-  'overview',
-  'blueprint',
-  'prompts',
-  'git',
-  'usage',
-  'review',
-  'security',
-  'packages',
-  'docker',
-  // Monitoring of the project's health endpoints (E22).
-  'monitoring',
-  // The FTP and SFTP sites attached to the project (E23).
-  'deploy',
-  // The project's videos and the folder they are kept in (E31).
-  'studio',
-  // Only shown for a project linked to a WordPress site (E21).
-  'wordpress',
-  // Old links: the schedule now lives under Prompts, and the page redirects there.
-  'schedule',
-  'terminal',
-  'bootstrap',
-  'skills',
-  'mcp',
-  'hooks',
-  'environments',
-  'config',
-  // What the project weighs and the folders it can rebuild (E49).
-  'cleanup',
-] as const;
-
-export type ProjectSectionId = (typeof PROJECT_SECTION_IDS)[number];
-
+export { PROJECT_SECTIONS, type ProjectSection } from '@/components/projects/projectSectionList';
+export { PROJECT_SECTION_IDS, type ProjectSectionId } from '@/lib/projectSections';
 export { AGENT_TYPE_LABELS };
-
-const SECTIONS: {
-  id: ProjectSectionId;
-  label: string;
-  icon: typeof File;
-  group: 'work' | 'setup';
-}[] = [
-  { id: 'overview', label: 'Overview', icon: File, group: 'work' },
-  { id: 'blueprint', label: 'Blueprint', icon: Route, group: 'work' },
-  { id: 'prompts', label: 'Prompts', icon: History, group: 'work' },
-  { id: 'git', label: 'Git', icon: GitBranch, group: 'work' },
-  { id: 'usage', label: 'Usage', icon: ChartColumn, group: 'work' },
-  { id: 'review', label: 'Review', icon: GitPullRequest, group: 'work' },
-  { id: 'security', label: 'Security', icon: Shield, group: 'work' },
-  { id: 'packages', label: 'Packages', icon: Package, group: 'work' },
-  { id: 'docker', label: 'Docker', icon: Docker, group: 'work' },
-  { id: 'monitoring', label: 'Monitoring', icon: HeartPulse, group: 'work' },
-  { id: 'deploy', label: 'Deploy', icon: CloudUpload, group: 'work' },
-  { id: 'studio', label: 'Studio', icon: Clapperboard, group: 'work' },
-  { id: 'wordpress', label: 'WordPress', icon: WordPressSectionIcon, group: 'work' },
-  { id: 'terminal', label: 'Terminal', icon: TerminalSquare, group: 'work' },
-  { id: 'bootstrap', label: 'Bootstrap', icon: Wand2, group: 'setup' },
-  { id: 'skills', label: 'Skills', icon: Blocks, group: 'setup' },
-  { id: 'mcp', label: 'MCP', icon: Plug, group: 'setup' },
-  { id: 'hooks', label: 'Hooks', icon: Bell, group: 'setup' },
-  { id: 'environments', label: 'Environments', icon: Key, group: 'setup' },
-  { id: 'config', label: 'Config', icon: FileCog, group: 'setup' },
-  { id: 'cleanup', label: 'Cleanup', icon: HardDrive, group: 'setup' },
-];
 
 export type SectionBadge = { count?: number; attention?: boolean };
 
-export function isProjectSectionId(value: string | null): value is ProjectSectionId {
-  return value !== null && (PROJECT_SECTION_IDS as readonly string[]).includes(value);
-}
+export { isProjectSectionId } from '@/lib/projectSections';
 
 function stripUrl(url: string): string {
   return url.replace(/^https?:\/\//, '');
@@ -227,7 +150,7 @@ export function SectionCard({
 
 export function ProjectDetailSkeleton(): React.JSX.Element {
   return (
-    <div className="flex min-h-full flex-1 flex-col gap-2 p-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
       <div className={cn(PROJECT_CARD, 'p-4')}>
         <div className="flex items-start gap-4">
           <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
@@ -283,6 +206,7 @@ function HeaderChip({
 
 export function ProjectDetailHeader({
   project,
+  switcher,
   onBack,
   onRun,
   onPrompt,
@@ -296,6 +220,8 @@ export function ProjectDetailHeader({
   onOpenWorkspace,
 }: {
   project: Project;
+  /** Sits beside the name: the button that opens another project on the same section. */
+  switcher?: ReactNode;
   onBack: () => void;
   onRun: () => void;
   onPrompt: () => void;
@@ -316,12 +242,14 @@ export function ProjectDetailHeader({
 
   return (
     <div className={cn(PROJECT_CARD, 'p-4')}>
+      {/* From lg up the project column beside the page has All projects, so this only shows
+          where that column has no room. */}
       <button
         type="button"
         onClick={onBack}
-        className="-ml-1.5 mb-2.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="-ml-1.5 mb-2.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
       >
-        <ArrowLeft className="h-3 w-3" /> Projects
+        <ArrowLeft className="h-3 w-3" /> All projects
       </button>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -335,9 +263,12 @@ export function ProjectDetailHeader({
           />
           <div className="min-w-0 space-y-2.5">
             <div className="space-y-1">
-              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">
-                {project.name}
-              </h1>
+              <div className="flex min-w-0 items-center gap-1">
+                <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">
+                  {project.name}
+                </h1>
+                {switcher}
+              </div>
               {project.description ? (
                 <p
                   dir={description.dir}
@@ -581,7 +512,7 @@ export function ProjectSectionNav({
             onSectionChange={onSectionChange}
             badges={badges}
             transition={pillTransition}
-            items={SECTIONS.filter((item) => item.group === 'work' && !hidden.has(item.id))}
+            items={PROJECT_SECTIONS.filter((item) => item.group === 'work' && !hidden.has(item.id))}
           />
           <div className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-foreground/[0.08] lg:hidden" />
           <SectionGroup
@@ -590,7 +521,9 @@ export function ProjectSectionNav({
             onSectionChange={onSectionChange}
             badges={badges}
             transition={pillTransition}
-            items={SECTIONS.filter((item) => item.group === 'setup' && !hidden.has(item.id))}
+            items={PROJECT_SECTIONS.filter(
+              (item) => item.group === 'setup' && !hidden.has(item.id),
+            )}
           />
         </div>
       </LayoutGroup>
@@ -617,7 +550,7 @@ function SectionGroup({
   transition,
 }: {
   label: string;
-  items: typeof SECTIONS;
+  items: readonly ProjectSection[];
   section: ProjectSectionId;
   onSectionChange: (id: ProjectSectionId) => void;
   badges: Partial<Record<ProjectSectionId, SectionBadge>>;

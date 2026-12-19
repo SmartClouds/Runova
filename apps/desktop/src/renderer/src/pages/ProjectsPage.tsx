@@ -20,6 +20,7 @@ import { useGitlabConnections } from '@/components/forge/useGitlabConnections';
 import {
   Archive,
   ArchiveRestore,
+  Ellipsis,
   Folder,
   FolderKanban,
   FolderPlus,
@@ -33,6 +34,7 @@ import {
   Run,
   Search,
   Sparkles,
+  TerminalSquare,
   X,
 } from '@/components/icons';
 import { SECTION_HEADING } from '@/components/pageKit';
@@ -44,14 +46,25 @@ import { DependencyAlertsChip } from '@/components/projects/dependencyAlerts/Dep
 import { ProjectFormDialog, type ProjectFormValues } from '@/components/projects/ProjectFormDialog';
 import { ProjectIcon } from '@/components/projects/ProjectIcon';
 import { ProjectPromptBuildDialog } from '@/components/projects/ProjectPromptBuildDialog';
+import { PROJECT_SECTIONS } from '@/components/projects/projectSectionList';
 import { useProjectRun } from '@/components/projects/useProjectRun';
 import { NewProjectButton } from '@/components/projects/wordpress/NewProjectButton';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ReorderableGroup, type ReorderMotion } from '@/components/ui/ReorderableGroup';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { openCliInTerminal } from '@/lib/openCli';
+import { hiddenProjectSections, type ProjectSectionId } from '@/lib/projectSections';
 import { queryKeys } from '@/lib/queryKeys';
 import { persianTextProps } from '@/lib/rtl';
 import { timeAgo } from '@/lib/time';
@@ -326,7 +339,14 @@ export default function ProjectsPage(): React.JSX.Element {
       draggable: dragEnabled,
       motion,
       highlighted: project.id === highlightId,
+      hiddenSections: hiddenProjectSections(project, diffrayInstalled),
       onNavigate: () => navigate(`/projects/${project.id}`),
+      onOpenSection: (section) =>
+        navigate(
+          section === 'overview'
+            ? `/projects/${project.id}`
+            : `/projects/${project.id}?tab=${section}`,
+        ),
       onOpenGit: () => navigate(`/projects/${project.id}?tab=git`),
       onOpenCleanup: () => navigate(`/projects/${project.id}?tab=cleanup`),
       onOpenPackages: () => navigate(`/projects/${project.id}?tab=packages`),
@@ -773,7 +793,11 @@ interface ProjectItemProps {
   /** False while a search or agent filter hides part of the order, so the grip can't reorder. */
   draggable: boolean;
   motion: ReorderMotion;
+  /** The sections this project's page leaves out, so the jump menu does not offer them. */
+  hiddenSections: ReadonlySet<ProjectSectionId>;
   onNavigate: () => void;
+  /** Opens the project right on one of its sections. */
+  onOpenSection: (section: ProjectSectionId) => void;
   onOpenGit: () => void;
   /** Opens the project on its Cleanup tab, from the disk use chip. */
   onOpenCleanup: () => void;
@@ -1024,18 +1048,28 @@ interface SecondaryAction {
 }
 
 /**
- * Git, Review and Prompt share one pill: it keeps Run as the only button with
- * real weight, and stops four side-by-side buttons from wrapping onto a second
- * row in narrow cards.
+ * The section jumps (Git, Terminal and a menu of every section), Review and Prompt share one
+ * pill: it keeps Run as the only button with real weight, and stops a row of side-by-side buttons
+ * from wrapping onto a second line in narrow cards.
  */
 function ProjectSecondaryActions({
   onOpenGit,
+  onOpenSection,
+  hiddenSections,
   onReview,
   onBuildPrompt,
   className,
 }: ProjectItemProps & { className?: string }): React.JSX.Element {
-  const actions: SecondaryAction[] = [
+  const jumps: SecondaryAction[] = [
     { key: 'git', label: 'Open the Git section', icon: GitBranch, onSelect: onOpenGit },
+    {
+      key: 'terminal',
+      label: 'Open the Terminal section',
+      icon: TerminalSquare,
+      onSelect: () => onOpenSection('terminal'),
+    },
+  ];
+  const actions: SecondaryAction[] = [
     { key: 'review', label: 'Review with diffray', icon: GitPullRequest, onSelect: onReview },
     {
       key: 'prompt',
@@ -1052,22 +1086,77 @@ function ProjectSecondaryActions({
         className,
       )}
     >
-      {actions.map(({ key, label, icon: Icon, onSelect }) => (
-        <SimpleTooltip key={key} label={label}>
+      {jumps.map(secondaryButton)}
+      <SectionJumpMenu hidden={hiddenSections} onOpenSection={onOpenSection} />
+      <span aria-hidden className="mx-0.5 h-4 w-px bg-foreground/[0.1]" />
+      {actions.map(secondaryButton)}
+    </div>
+  );
+}
+
+function secondaryButton({ key, label, icon: Icon, onSelect }: SecondaryAction): React.JSX.Element {
+  return (
+    <SimpleTooltip key={key} label={label}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+      >
+        <Icon className="h-3.5 w-3.5" />
+      </Button>
+    </SimpleTooltip>
+  );
+}
+
+/** Every section of the project's page, in two groups like its nav, one click from the card. */
+function SectionJumpMenu({
+  hidden,
+  onOpenSection,
+}: {
+  hidden: ReadonlySet<ProjectSectionId>;
+  onOpenSection: (section: ProjectSectionId) => void;
+}): React.JSX.Element {
+  const visible = PROJECT_SECTIONS.filter((section) => !hidden.has(section.id));
+  const groups = [
+    { label: 'Work', items: visible.filter((section) => section.group === 'work') },
+    { label: 'Setup', items: visible.filter((section) => section.group === 'setup') },
+  ];
+  return (
+    <DropdownMenu>
+      <SimpleTooltip label="Jump to a section">
+        <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={label}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect();
-            }}
+            aria-label="Jump to a section"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Icon className="h-3.5 w-3.5" />
+            <Ellipsis className="h-3.5 w-3.5" />
           </Button>
-        </SimpleTooltip>
-      ))}
-    </div>
+        </DropdownMenuTrigger>
+      </SimpleTooltip>
+      <DropdownMenuContent
+        align="end"
+        className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-48 overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {groups.map((group, index) => (
+          <DropdownMenuGroup key={group.label}>
+            {index > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+            {group.items.map(({ id, label, icon: Icon }) => (
+              <DropdownMenuItem key={id} onSelect={() => onOpenSection(id)}>
+                <Icon className="h-4 w-4" /> {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

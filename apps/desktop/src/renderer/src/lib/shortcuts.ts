@@ -59,7 +59,9 @@ export type ShortcutCommandId =
   | 'vault.lock'
   | 'vault.copyPassword'
   | 'vault.copyUsername'
-  | 'vault.login';
+  | 'vault.login'
+  | 'project.next'
+  | 'project.previous';
 
 /**
  * Where a shortcut is listened for. `global` runs anywhere in the shell;
@@ -70,9 +72,16 @@ export type ShortcutCommandId =
  * and `editor` beats `workspace` there while the focused pane shows a file in the editor, which
  * is how Ctrl+G goes to a line in a file and builds a prompt everywhere else. `commit` only runs
  * inside the changes panel's commit message box. `vault` runs on the Vault page while it is
- * unlocked.
+ * unlocked. `project` runs on a project's details page.
  */
-export type ShortcutScope = 'global' | 'prompt' | 'workspace' | 'editor' | 'commit' | 'vault';
+export type ShortcutScope =
+  | 'global'
+  | 'prompt'
+  | 'workspace'
+  | 'editor'
+  | 'commit'
+  | 'vault'
+  | 'project';
 
 export type GlobalShortcutCommandId = Exclude<
   ShortcutCommandId,
@@ -81,12 +90,14 @@ export type GlobalShortcutCommandId = Exclude<
   | `editor.${string}`
   | `commit.${string}`
   | `vault.${string}`
+  | `project.${string}`
 >;
 export type PromptShortcutCommandId = Extract<ShortcutCommandId, `prompt.${string}`>;
 export type WorkspaceShortcutCommandId = Extract<ShortcutCommandId, `workspace.${string}`>;
 export type EditorShortcutCommandId = Extract<ShortcutCommandId, `editor.${string}`>;
 export type CommitShortcutCommandId = Extract<ShortcutCommandId, `commit.${string}`>;
 export type VaultShortcutCommandId = Extract<ShortcutCommandId, `vault.${string}`>;
+export type ProjectShortcutCommandId = Extract<ShortcutCommandId, `project.${string}`>;
 
 /** The ids a given scope can produce, so callers get an exhaustive union. */
 export type ShortcutCommandIdOf<S extends ShortcutScope> = S extends 'prompt'
@@ -99,7 +110,9 @@ export type ShortcutCommandIdOf<S extends ShortcutScope> = S extends 'prompt'
         ? CommitShortcutCommandId
         : S extends 'vault'
           ? VaultShortcutCommandId
-          : GlobalShortcutCommandId;
+          : S extends 'project'
+            ? ProjectShortcutCommandId
+            : GlobalShortcutCommandId;
 
 export interface ShortcutCommand {
   id: ShortcutCommandId;
@@ -490,6 +503,22 @@ export const SHORTCUT_COMMANDS: ShortcutCommand[] = [
     scope: 'vault',
     defaults: [{ code: 'Enter', mod: true }],
   },
+  {
+    id: 'project.previous',
+    label: 'Previous project',
+    description: 'Opens the project above this one in the project list, on the same section.',
+    group: 'Project page',
+    scope: 'project',
+    defaults: [{ code: 'ArrowUp', mod: true, alt: true }],
+  },
+  {
+    id: 'project.next',
+    label: 'Next project',
+    description: 'Opens the project below this one in the project list, on the same section.',
+    group: 'Project page',
+    scope: 'project',
+    defaults: [{ code: 'ArrowDown', mod: true, alt: true }],
+  },
 ];
 
 export const SHORTCUT_GROUPS: { name: string; scope: ShortcutScope; hint?: string }[] = [
@@ -519,6 +548,11 @@ export const SHORTCUT_GROUPS: { name: string; scope: ShortcutScope; hint?: strin
     name: 'Vault',
     scope: 'vault',
     hint: 'Only on the Vault page while it is unlocked.',
+  },
+  {
+    name: 'Project page',
+    scope: 'project',
+    hint: "Only on a project's details page.",
   },
 ];
 

@@ -40,7 +40,7 @@ Each project card or row shows its icon, name, "Updated ..." time, description, 
 - The agent badge (for example Claude Code) opens that agent's CLI in a terminal in the project folder. Generic projects have no CLI, so their badge does nothing.
 - The folder link opens the project folder in your file manager. The globe and branch icons open its website and its repository.
 - **Run** starts the project's run command in a terminal. If the project has several commands it opens a **Run command** dialog to pick one. A command that asks for values opens a short form for them first. If it has none, the project page opens with a dialog that offers to create one with AI. See [Run commands](#run-commands).
-- A small group of three icon buttons: **Open the Git section** (the project's Git tab), **Review with diffray** (the review wizard) and **Build a prompt for this project** (the Build Prompt dialog).
+- A small group of icon buttons. The first three open the project right on a section, so you skip Overview: **Open the Git section**, **Open the Terminal section** and **Jump to a section**, a menu of every section the project has. After them come **Review with diffray** (the review wizard) and **Build a prompt for this project** (the Build Prompt dialog).
 - When the daily package check found something you asked to hear about, an orange chip says how many updates there are, with a red one before it for security issues. It opens the project's **Packages** section. The **Projects** entry in the menu shows how many projects have such updates. See [Packages](#packages).
 
 An empty list shows "No projects yet" with a **New Project** button. If a search matches nothing, the page says so and offers **Clear filters**.
@@ -143,12 +143,26 @@ Turn on **Pause runs while an agent works** at the bottom of the status bar's ru
 
 ## A project's page
 
-The page has a header, a section list on the left (a tab bar on narrow windows) and the section's content on the right.
+The page has a column of your projects on the far left, a header, a section list (a tab bar on narrow windows) and the section's content on the right.
+
+### Switch between projects
+
+The column on the left lists your projects, pinned ones first, then the rest in the order you gave them on the Projects page. Archived projects are left out. Click a project to open it on the section you are looking at, so you can go from one project's Git to another's in one click. A section the other project does not have (WordPress on a project that is not linked to a site) opens Overview instead. The browser **Back** button returns to the project you came from.
+
+- **Find a project** at the top filters the list as you type. `Enter` opens the first match and `Esc` clears the search.
+- A dot beside a project shows what its agents in the [Workspace](workspace.md) are doing: working, waiting for you, or done.
+- **All projects** at the bottom goes back to the Projects page.
+- **Fold the project list** shrinks the column to the project icons (hover one for its name), and **Open the project list** brings it back. Runova remembers which you chose.
+- `Ctrl+Alt+Up` and `Ctrl+Alt+Down` open the project above or below in the list, on the same section. You can change these keys in [Keyboard shortcuts](keyboard-shortcuts.md).
+
+The column needs a wide window. In a narrow one it is hidden, and the **Switch project** button beside the project's name does the same job: it opens a searchable list with a check on the open project.
+
+The command palette (`Ctrl+K`) can also take you straight to a section: type a section and a project, such as "git apollo", and pick the result under **Project sections**.
 
 ### Header
 
-- **Projects** at the top left goes back to the list.
-- The project's icon, name and description, then badges: the agent (click to open that CLI in a terminal here), **Archived** if it is archived, and its tags.
+- **All projects** at the top left goes back to the list. It only shows in a narrow window, where the project column is hidden.
+- The project's icon and name, the **Switch project** button (see [Switch between projects](#switch-between-projects)) and the description, then badges: the agent (click to open that CLI in a terminal here), **Archived** if it is archived, and its tags.
 - The folder path. Click it to copy the path ("Path copied to clipboard."). Beside it, **Open in File Explorer** and **Open terminal here**, and links to the website and repository if set.
 - **Run** appears when the project has a run command.
 - **Open workspace** opens this project in the [Workspace](workspace.md).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rememberable, restoreTarget } from './projectDetailTab';
+import { rememberable, restoreTarget, switchTarget } from './projectDetailTab';
 
 describe('rememberable', () => {
   it('has nothing to keep on Overview', () => {
@@ -52,5 +52,43 @@ describe('restoreTarget', () => {
 
   it('ignores a remembered address that names no tab', () => {
     expect(restoreTarget(new URLSearchParams(), 'view=errors')).toBeNull();
+  });
+});
+
+describe('switchTarget', () => {
+  const none = new Set<string>();
+
+  it('opens the other project on the same section', () => {
+    expect(switchTarget(new URLSearchParams('tab=git'), 'b', none)).toBe('/projects/b?tab=git');
+  });
+
+  it('opens Overview when the page is on Overview', () => {
+    expect(switchTarget(new URLSearchParams(), 'b', none)).toBe('/projects/b');
+  });
+
+  it('keeps the sub-view next to its section', () => {
+    expect(switchTarget(new URLSearchParams('tab=prompts&view=scheduled'), 'b', none)).toBe(
+      '/projects/b?tab=prompts&view=scheduled',
+    );
+  });
+
+  it('falls back to Overview when the other project has no such section', () => {
+    expect(switchTarget(new URLSearchParams('tab=wordpress'), 'b', new Set(['wordpress']))).toBe(
+      '/projects/b',
+    );
+  });
+
+  it('drops a section name it does not know', () => {
+    expect(switchTarget(new URLSearchParams('tab=nonsense'), 'b', none)).toBe('/projects/b');
+  });
+
+  it('leaves out anything that was meant for one visit', () => {
+    expect(switchTarget(new URLSearchParams('tab=git&edit=run&createRun=ai'), 'b', none)).toBe(
+      '/projects/b?tab=git',
+    );
+  });
+
+  it('keeps the id safe in the address', () => {
+    expect(switchTarget(new URLSearchParams(), 'a/b?c', none)).toBe('/projects/a%2Fb%3Fc');
   });
 });

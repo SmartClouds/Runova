@@ -7,7 +7,7 @@ keywords: keyboard, shortcut, hotkey, keybinding, key, ctrl, cmd, alt, shift, re
 route: /settings?tab=shortcuts
 ---
 
-Runova has a list of shortcuts you can change (the app, Workspace, file editor, prompt builder, changes panel and Vault) and a smaller set of fixed keys that work the way they do in other tools, such as `Ctrl+S` to save. This article lists both. On macOS, `Ctrl` in the tables below is `Cmd`, `Alt` is `Option` and `Shift` is `Shift`. Runova treats `Ctrl` and `Cmd` as the same key, so one binding works on every system.
+Runova has a list of shortcuts you can change (the app, Workspace, file editor, prompt builder, changes panel, Vault and a project's page) and a smaller set of fixed keys that work the way they do in other tools, such as `Ctrl+S` to save. This article lists both. On macOS, `Ctrl` in the tables below is `Cmd`, `Alt` is `Option` and `Shift` is `Shift`. Runova treats `Ctrl` and `Cmd` as the same key, so one binding works on every system.
 
 ## Where to find it
 
@@ -18,7 +18,7 @@ Click **Settings** in the main menu, open the **Shortcuts** tab and use the **Ke
 ### Rebind a shortcut
 
 1. Open **Settings**, **Shortcuts**.
-2. Find the command. They are grouped as **Terminal**, **Navigation**, **Prompt builder**, **Workspace**, **Editor**, **Changes panel** and **Vault**, and each group says where it applies.
+2. Find the command. They are grouped as **Terminal**, **Navigation**, **Prompt builder**, **Workspace**, **Editor**, **Changes panel**, **Vault** and **Project page**, and each group says where it applies.
 3. Click the **+** (Add a shortcut) next to the command. The row shows "Press keys... (Esc to cancel)".
 4. Press the new key combination. It is saved immediately, there is no Save button.
 
@@ -35,7 +35,7 @@ Only the commands you changed are remembered. Commands you never touched follow 
 - **Physical keys.** A shortcut is matched by the physical key, not the character it types, so shortcuts keep working after you switch to a Persian, Russian, Greek or any other keyboard layout.
 - **Needs a modifier.** A shortcut must hold `Ctrl`, `Cmd` or `Alt`, or be a function key (`F1` to `F12`). Anything else would swallow normal typing, and the card says "Hold Ctrl, Cmd, or Alt, or use a function key."
 - **No clashes within a scope.** If another command in the same scope already uses the combination, the card refuses it and tells you which one ("`Ctrl+K` is already used by ..."). Different scopes can share a key, which is how `Ctrl+T` translates in the prompt builder and toggles the terminal everywhere else.
-- **Scopes.** App-wide shortcuts work anywhere. **Workspace** shortcuts only work on the Workspace page and beat the app-wide ones there. **Editor** shortcuts only work while the focused Workspace pane shows a file, and beat the Workspace ones there. **Prompt builder** shortcuts only work while the prompt builder is open. **Changes panel** shortcuts only work while you type a commit message. **Vault** shortcuts only work on the Vault page while it is unlocked.
+- **Scopes.** App-wide shortcuts work anywhere. **Workspace** shortcuts only work on the Workspace page and beat the app-wide ones there. **Editor** shortcuts only work while the focused Workspace pane shows a file, and beat the Workspace ones there. **Prompt builder** shortcuts only work while the prompt builder is open. **Changes panel** shortcuts only work while you type a commit message. **Vault** shortcuts only work on the Vault page while it is unlocked. **Project page** shortcuts only work on a project's page.
 - **Dialogs win.** A dialog that binds the same combination takes it while it is open.
 - **Number rows.** **Open agent 1 to 9** and **Go to tab 1 to 9** are stored as one binding for the whole row of number keys. Press any number key with the modifiers you want, and the card shows it as "`Ctrl+1...9`". Holding the same modifiers with 1 to 9 picks the item.
 - **Inside a terminal.** While a terminal has focus, the app-wide and Workspace shortcuts go to Runova instead of the shell, with one exception: the diff keys (`F7`, `Shift+F7`) go to the program in the terminal.
@@ -122,6 +122,15 @@ These work on the Vault page while the Vault is unlocked, and step aside for ope
 | Lock the vault | `Ctrl+L` | Locks the Vault right away. |
 | Copy password | `Ctrl+Shift+C` | Copies the selected entry's password, or its secret for an API key. |
 | Copy username | `Ctrl+Shift+B` | Copies the selected login's username. |
+
+## Project page
+
+These work on a project's page, and step aside for open dialogs and for the terminal.
+
+| Command | Default | What it does |
+| --- | --- | --- |
+| Previous project | `Ctrl+Alt+Up` | Opens the project above this one in the project list, on the same section. |
+| Next project | `Ctrl+Alt+Down` | Opens the project below this one in the project list, on the same section. |
 
 ## Fixed keys you cannot rebind
 
@@ -215,7 +224,7 @@ When the Vault list has focus: `Up` and `Down` move the selection, `Home` and `E
 
 ## Tips
 
-- If a shortcut does nothing, check whether you are on the right page: Workspace, Vault and prompt builder shortcuts only work there.
+- If a shortcut does nothing, check whether you are on the right page: Workspace, Vault, project page and prompt builder shortcuts only work there.
 - The command palette (`Ctrl+K`) finds any page or action when you cannot remember its key.
 - Hover over a button. Many tooltips show the shortcut next to the name, and they update when you rebind it.
 

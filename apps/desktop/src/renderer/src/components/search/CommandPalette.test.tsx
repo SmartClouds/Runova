@@ -18,11 +18,12 @@ import { CommandPalette } from './CommandPalette';
 function renderPalette(bridge: Record<string, unknown> = {}) {
   function Harness(): React.JSX.Element {
     useGlobalShortcuts();
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
     return (
       <>
         <CommandPalette />
         <p data-testid="pathname">{pathname}</p>
+        <p data-testid="search">{search}</p>
       </>
     );
   }
@@ -367,5 +368,29 @@ describe('CommandPalette and worktrees', () => {
     await user.type(input, 'new worktree');
     await user.click(await within(group('Worktrees')).findByText('New worktree of Aurora'));
     expect(useWorktreeDialogStore.getState().create).toEqual({ projectId: 'p1' });
+  });
+});
+
+describe('CommandPalette project sections', () => {
+  it('opens a project straight on the section that was typed', async () => {
+    const { user } = renderPalette({ 'projects.list': projects, 'tools.detectAll': [] });
+    await user.keyboard('{Control>}k{/Control}');
+    const input = await screen.findByPlaceholderText(/Search projects/);
+
+    await user.type(input, 'git borealis');
+    const sections = await waitFor(() => group('Project sections'));
+    await user.click(within(sections).getByRole('option', { name: /Git.*Borealis/ }));
+
+    await waitFor(() => expect(pathname()).toBe('/projects/p2'));
+    expect(screen.getByTestId('search').textContent).toBe('?tab=git');
+  });
+
+  it('keeps the section list out of the way until something is typed', async () => {
+    const { user } = renderPalette({ 'projects.list': projects, 'tools.detectAll': [] });
+    await user.keyboard('{Control>}k{/Control}');
+    await screen.findByPlaceholderText(/Search projects/);
+    await waitFor(() => expect(within(group('Projects')).getByText('Borealis')).toBeTruthy());
+
+    expect(screen.queryByText('Project sections', { selector: '[cmdk-group-heading]' })).toBeNull();
   });
 });

@@ -1386,3 +1386,47 @@ describe('ProjectDetailPage version bump left running', () => {
     expect(screen.getByText('The CLI exited with code 1.')).toBeTruthy();
   });
 });
+
+describe('ProjectDetailPage project switching', () => {
+  const two = () => [project(), project({ id: 'p2', name: 'Borealis', folderPath: 'C:\\code\\b' })];
+
+  function renderOnGit() {
+    return renderWithProviders(<ProjectDetailPage />, {
+      route: '/projects/p1?tab=git',
+      path: 'projects/:projectId',
+      bridge: { ...backgroundTabs, 'projects.list': two() },
+    });
+  }
+
+  it('opens another project from the column on the same section', async () => {
+    const { user } = renderOnGit();
+    await screen.findByRole('heading', { name: 'Apollo' });
+    const column = screen.getByRole('navigation', { name: 'Switch project', hidden: true });
+    await user.click(within(column).getByRole('button', { name: /Borealis/, hidden: true }));
+
+    expect(await screen.findByRole('heading', { name: 'Borealis' })).toBeTruthy();
+    expect(
+      within(sectionNav()).getByRole('button', { name: /^Git/, current: 'page' }),
+    ).toBeTruthy();
+  });
+
+  it('switches project from the header, on the same section', async () => {
+    const { user } = renderOnGit();
+    await screen.findByRole('heading', { name: 'Apollo' });
+    await user.click(screen.getByRole('button', { name: 'Switch project' }));
+    await user.click(await screen.findByRole('option', { name: /Borealis/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Borealis' })).toBeTruthy();
+    expect(
+      within(sectionNav()).getByRole('button', { name: /^Git/, current: 'page' }),
+    ).toBeTruthy();
+  });
+
+  it('marks the open project in the header list', async () => {
+    const { user } = renderOnGit();
+    await screen.findByRole('heading', { name: 'Apollo' });
+    await user.click(screen.getByRole('button', { name: 'Switch project' }));
+    const current = await screen.findByRole('option', { name: /Apollo/ });
+    expect(within(current).getByLabelText('Open now')).toBeTruthy();
+  });
+});

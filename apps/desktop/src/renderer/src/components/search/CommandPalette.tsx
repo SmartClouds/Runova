@@ -18,8 +18,11 @@ import {
   Workspace,
 } from '@/components/icons';
 import { NAV_ITEMS } from '@/components/layout/Sidebar';
+import { PROJECT_SECTIONS } from '@/components/projects/projectSectionList';
 import { SshFilesPaletteGroup } from '@/components/sftp/SshFilesPaletteGroup';
 import { VaultPaletteGroup } from '@/components/vault/VaultPaletteGroup';
+import { useDiffrayInstalled } from '@/hooks/useDiffrayInstalled';
+import { hiddenProjectSections } from '@/lib/projectSections';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { useRunningClisStore } from '@/stores/runningClisStore';
@@ -97,6 +100,7 @@ export function CommandPalette(): React.JSX.Element {
   }, [repoIndexQueries, reposQuery.data]);
 
   // Worktrees of the projects open in the rail, the ones someone is likely to jump between.
+  const diffrayInstalled = useDiffrayInstalled(open && query.trim() !== '');
   const railProjectIds = useWorkspaceStore((s) => s.railProjectIds);
   const activeScope = useWorkspaceStore((s) => s.activeProjectId);
   const worktreeQueries = useQueries({
@@ -284,6 +288,43 @@ export function CommandPalette(): React.JSX.Element {
                         </span>
                       </CommandPrimitive.Item>
                     ))}
+                </CommandPrimitive.Group>
+              )}
+
+              {/* Only once the user types: every project times every section is far too long to
+                  browse, but "git aurora" should land on Aurora's Git section in one go. */}
+              {query.trim() && (projectsQuery.data?.length ?? 0) > 0 && (
+                <CommandPrimitive.Group
+                  heading="Project sections"
+                  className="px-1 py-1 text-xs font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-muted-foreground/60"
+                >
+                  {projectsQuery
+                    .data!.filter((project) => !project.archived)
+                    .flatMap((project) => {
+                      const hidden = hiddenProjectSections(project, diffrayInstalled);
+                      return PROJECT_SECTIONS.filter((section) => !hidden.has(section.id)).map(
+                        (section) => (
+                          <CommandPrimitive.Item
+                            key={`section-${project.id}-${section.id}`}
+                            value={`section ${section.label} ${project.name} ${project.id}`}
+                            onSelect={() =>
+                              selectPage(
+                                section.id === 'overview'
+                                  ? `/projects/${project.id}`
+                                  : `/projects/${project.id}?tab=${section.id}`,
+                              )
+                            }
+                            className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors aria-selected:bg-foreground/[0.07] aria-selected:text-foreground"
+                          >
+                            <section.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate">
+                              {section.label}
+                              <span className="text-muted-foreground"> in {project.name}</span>
+                            </span>
+                          </CommandPrimitive.Item>
+                        ),
+                      );
+                    })}
                 </CommandPrimitive.Group>
               )}
 

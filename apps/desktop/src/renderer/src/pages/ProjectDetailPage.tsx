@@ -116,6 +116,8 @@ import {
 import { ProjectFileBrowser } from '@/components/projects/ProjectFileBrowser';
 import { ProjectFormDialog, type ProjectFormValues } from '@/components/projects/ProjectFormDialog';
 import { ProjectPromptDialog } from '@/components/projects/ProjectPromptDialog';
+import { ProjectSwitcherButton } from '@/components/projects/ProjectSwitcherButton';
+import { ProjectSwitcherColumn } from '@/components/projects/ProjectSwitcherColumn';
 import { ProjectPrompts } from '@/components/projects/prompts/ProjectPrompts';
 import { RunLogPanel } from '@/components/projects/RunLogPanel';
 import { SecurityTab } from '@/components/projects/security/SecurityTab';
@@ -172,6 +174,7 @@ import { useGitRepoWatch } from '@/hooks/useGitRepoWatch';
 import { ProjectUiScope, useProjectUiState } from '@/hooks/useProjectUiState';
 import { sanitizeCommitMessage, splitGitPath } from '@/lib/git';
 import { rememberable, restoreTarget } from '@/lib/projectDetailTab';
+import { hiddenProjectSections } from '@/lib/projectSections';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import {
@@ -227,9 +230,15 @@ export default function ProjectDetailPage(): React.JSX.Element {
   // Replaced before the page renders, so Overview never paints and starts its queries.
   if (target) return <Navigate replace to={{ search: `?${target.toString()}` }} />;
   return (
-    <ProjectUiScope.Provider value={projectId ?? null}>
-      <ProjectDetailView />
-    </ProjectUiScope.Provider>
+    // The column stays put while the user moves between projects. The project beside it is keyed
+    // on its id, so a switch starts it fresh (no dialog or half-typed state carried over), and
+    // what each tab keeps lives in `projectUiStore` under the project, so it is still there.
+    <div className="flex min-h-full flex-1 gap-2 p-2">
+      <ProjectSwitcherColumn />
+      <ProjectUiScope.Provider value={projectId ?? null}>
+        <ProjectDetailView key={projectId} />
+      </ProjectUiScope.Provider>
+    </div>
   );
 }
 
@@ -746,7 +755,7 @@ function ProjectDetailView(): React.JSX.Element {
 
   if (!project) {
     return (
-      <div className="space-y-2 p-2">
+      <div className="min-w-0 flex-1 space-y-2">
         <Button
           variant="ghost"
           size="sm"
@@ -772,9 +781,10 @@ function ProjectDetailView(): React.JSX.Element {
   return (
     // Like the API Client: the header, the section list and each section are glass cards on the
     // content island with the same small gap between them.
-    <div className="flex min-h-full flex-1 flex-col gap-2 p-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
       <ProjectDetailHeader
         project={project}
+        switcher={<ProjectSwitcherButton />}
         onBack={() => navigate('/projects')}
         onRun={handleRun}
         onPrompt={() => setPromptOpen(true)}
@@ -798,10 +808,7 @@ function ProjectDetailView(): React.JSX.Element {
           badges={sectionBadges}
           createdAt={project.createdAt}
           updatedAt={project.updatedAt}
-          hiddenIds={[
-            ...(diffrayInstalled ? [] : (['review'] as const)),
-            ...(project.wordpress ? [] : (['wordpress'] as const)),
-          ]}
+          hiddenIds={[...hiddenProjectSections(project, diffrayInstalled)]}
         />
 
         <div className="min-w-0 flex-1">

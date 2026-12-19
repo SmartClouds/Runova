@@ -872,3 +872,51 @@ describe('ProjectsPage disk use', () => {
     expect(Object.keys(useProjectCleanupStore.getState().summaries)).toEqual(['p1']);
   });
 });
+
+describe('ProjectsPage section jumps', () => {
+  function renderWithProbe() {
+    return renderWithProviders(
+      <>
+        <ProjectsPage />
+        <LocationProbe />
+      </>,
+      { bridge: { 'projects.list': [project()] } },
+    );
+  }
+
+  function location(): HTMLElement {
+    return screen.getByRole('status', { name: 'Location' });
+  }
+
+  it('opens the project right on its Terminal section', async () => {
+    const { user } = renderWithProbe();
+    await screen.findByRole('button', { name: 'Apollo' });
+
+    await user.click(screen.getByRole('button', { name: 'Open the Terminal section' }));
+
+    await waitFor(() => expect(location()).toHaveTextContent('/projects/p1?tab=terminal'));
+  });
+
+  it('opens any section from the jump menu', async () => {
+    const { user } = renderWithProbe();
+    await screen.findByRole('button', { name: 'Apollo' });
+
+    await user.click(screen.getByRole('button', { name: 'Jump to a section' }));
+    const menu = await screen.findByRole('menu');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Docker' }));
+
+    await waitFor(() => expect(location()).toHaveTextContent('/projects/p1?tab=docker'));
+  });
+
+  it('leaves out the sections this project does not have', async () => {
+    const { user } = renderWithProbe();
+    await screen.findByRole('button', { name: 'Apollo' });
+
+    await user.click(screen.getByRole('button', { name: 'Jump to a section' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Overview' })).toBeTruthy();
+    expect(within(menu).queryByRole('menuitem', { name: 'WordPress' })).toBeNull();
+    // diffray is not installed behind this bridge.
+    expect(within(menu).queryByRole('menuitem', { name: 'Review' })).toBeNull();
+  });
+});

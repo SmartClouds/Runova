@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { ChevronDown, ChevronUp, GitBranch, Plus, Search, X } from '@/components/icons';
+import { Check, ChevronDown, ChevronUp, GitBranch, Plus, Search, X } from '@/components/icons';
 import { ProjectIcon } from '@/components/projects/ProjectIcon';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,10 +34,15 @@ export function ProjectSearchList({
   projects,
   onPick,
   exclude,
+  placeholder = 'Open a project…',
+  selectedId,
 }: {
   projects: Project[];
   onPick: (project: Project) => void;
   exclude?: ReadonlySet<string>;
+  placeholder?: string;
+  /** The project that is open now, marked with a check. */
+  selectedId?: string | null;
 }): React.JSX.Element {
   const available = projects.filter((p) => !p.archived && !exclude?.has(p.id));
   return (
@@ -50,7 +55,7 @@ export function ProjectSearchList({
           <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <CommandPrimitive.Input
             autoFocus
-            placeholder="Open a project…"
+            placeholder={placeholder}
             className="h-full w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
           />
         </div>
@@ -79,6 +84,9 @@ export function ProjectSearchList({
                 {project.folderPath}
               </span>
             </span>
+            {project.id === selectedId ? (
+              <Check aria-label="Open now" className="h-3.5 w-3.5 shrink-0 text-primary" />
+            ) : null}
           </CommandPrimitive.Item>
         ))}
       </CommandPrimitive.List>
