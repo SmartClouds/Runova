@@ -103,6 +103,9 @@ test('a letter that was sent can be taken back, and nothing is lost with the pag
 
   // The line goes down, somebody writes on and closes the page.
   await page.route('**/api/v1/mail/drafts/**', (route) => route.abort());
+  // The reopened editor puts the caret at the start a moment after it mounts. Wait for that, or
+  // on a slow runner it lands after Ctrl+End and the words go in front (CI 50335829176).
+  await expect(composer.getByRole('textbox', { name: 'Text' })).toBeFocused();
   await composer.getByRole('textbox', { name: 'Text' }).press('Control+End');
   await page.keyboard.type(' and last ones');
   await expect(composer.getByText('Not saved yet')).toBeVisible();
