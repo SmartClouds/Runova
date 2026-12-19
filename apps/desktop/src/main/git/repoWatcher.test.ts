@@ -67,13 +67,22 @@ describe.runIf(hasGit())('watchProjectRepo in a worktree', () => {
     repo.git('worktree', 'add', '-b', 'feat', path);
     watchProjectRepo('p1~wt-1', path, sender as never);
 
-    writeTree(path, { 'new.txt': 'x' });
-    repo.git('-C', path, 'add', '.');
-    repo.git('-C', path, 'commit', '-m', 'in the worktree');
+    // On a Mac the recursive watch is an FSEvents stream that starts on its own thread a moment
+    // after watch() returns, and it reports nothing from before that. A commit made at once could
+    // land first on a busy runner (CI 50424840853), so commit again until one is seen.
+    const refreshed = () =>
+      send.broadcastToWindows.mock.calls.some(
+        ([channel, projectId]) => typeof channel === 'string' && projectId === 'p1~wt-1',
+      );
+    for (let attempt = 1; attempt <= 4 && !refreshed(); attempt += 1) {
+      writeTree(path, { [`new-${attempt}.txt`]: 'x' });
+      repo.git('-C', path, 'add', '.');
+      repo.git('-C', path, 'commit', '-m', `in the worktree ${attempt}`);
+      await vi
+        .waitFor(() => expect(refreshed()).toBe(true), { timeout: 2000 })
+        .catch(() => 'not seen yet, so commit again');
+    }
 
-    await vi.waitFor(
-      () => expect(send.broadcastToWindows).toHaveBeenCalledWith(expect.any(String), 'p1~wt-1'),
-      { timeout: 5000 },
-    );
+    expect(send.broadcastToWindows).toHaveBeenCalledWith(expect.any(String), 'p1~wt-1');
   });
 });
