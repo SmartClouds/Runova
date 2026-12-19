@@ -315,6 +315,30 @@ describe('Recommended run panel effort and reset', () => {
     expect(state.reset).toHaveBeenCalledTimes(1);
   });
 
+  it('marks only the recommended model with a Best fit tab, even when another is picked', async () => {
+    const state = stateWith({
+      status: 'ready',
+      recommendation: sonnetRecommendation,
+      recommended: sonnetRecommendation.recommended,
+      choice: { model: haikuModel, effort: 'low' },
+      isCustom: true,
+    });
+    const { user } = renderWithProviders(<RunRecommendationPanel state={state} />);
+
+    const models = screen.getByRole('radiogroup', { name: 'Model' });
+    const sonnet = within(models).getByRole('radio', { name: /Sonnet/ });
+    const tab = within(sonnet).getByText('Best fit');
+    expect(tab).toBeVisible();
+    for (const other of within(models).getAllByRole('radio')) {
+      if (other !== sonnet) expect(within(other).queryByText('Best fit')).toBeNull();
+    }
+
+    await user.hover(tab);
+    expect(
+      await screen.findByText('Recommended for this prompt', {}, { timeout: 2000 }),
+    ).toBeInTheDocument();
+  });
+
   it('offers no reset while the choice matches the recommendation', () => {
     const state = stateWith({
       status: 'ready',

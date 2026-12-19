@@ -527,7 +527,7 @@ function RunPicker({ state }: { state: RunRecommendationState }): React.JSX.Elem
         <div
           role="radiogroup"
           aria-label="Model"
-          className="grid gap-1.5"
+          className="grid gap-1.5 pt-1"
           style={{ gridTemplateColumns: `repeat(${profile.models.length}, minmax(0, 1fr))` }}
         >
           {profile.models.map((model) => {
@@ -551,17 +551,17 @@ function RunPicker({ state }: { state: RunRecommendationState }): React.JSX.Elem
                     : 'border-border bg-background/40 hover:border-foreground/20 hover:bg-accent/50',
                 )}
               >
-                <span className="flex w-full items-center justify-between gap-1">
-                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {model.tier}
-                  </span>
-                  {isRecommended && (
-                    <SimpleTooltip label="Recommended for this prompt">
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Check className="h-2 w-2" />
-                      </span>
-                    </SimpleTooltip>
-                  )}
+                {/* A tab on the top border, so it never takes room from the tier name. */}
+                {isRecommended && (
+                  <SimpleTooltip label="Recommended for this prompt">
+                    <span className="absolute -top-[7px] left-1/2 inline-flex h-3.5 -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full bg-primary px-1.5 text-[8.5px] font-bold uppercase leading-none tracking-wide text-primary-foreground shadow-sm">
+                      <Check className="h-2 w-2" />
+                      Best fit
+                    </span>
+                  </SimpleTooltip>
+                )}
+                <span className="w-full truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  {model.tier}
                 </span>
                 <span className="w-full truncate text-xs font-semibold">{model.label}</span>
                 <CostMeter level={level} />
