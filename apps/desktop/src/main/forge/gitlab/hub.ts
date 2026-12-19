@@ -16,6 +16,7 @@ const LIST_LIMIT = 50;
 const CONTRIBUTOR_LIMIT = 8;
 const LANGUAGE_LIMIT = 6;
 const RELEASE_LIMIT = 30;
+const RELEASE_SEARCH_LIMIT = 500;
 
 interface GitlabRelease {
   name: string | null;
@@ -172,9 +173,13 @@ export async function readRelease(
   ctx: GitlabContext,
   tagName: string,
 ): Promise<GithubReleaseDetails | null> {
-  const release = await orNull(
-    ctx.client.get<GitlabRelease>(`${ctx.at}/${apiPath`releases/${tagName}`}`),
-  );
+  // A tag with a slash in it would need an encoded slash in the address, which a proxy may turn
+  // away, so that one is looked for in the list instead.
+  const release = tagName.includes('/')
+    ? ((await ctx.client.list<GitlabRelease>(`${ctx.at}/releases`, {}, RELEASE_SEARCH_LIMIT)).find(
+        (one) => one.tag_name === tagName,
+      ) ?? null)
+    : await orNull(ctx.client.get<GitlabRelease>(`${ctx.at}/${apiPath`releases/${tagName}`}`));
   if (!release) return null;
   const asset = (name: string, url: string) => ({ name, url, size: null, downloadCount: null });
   return {

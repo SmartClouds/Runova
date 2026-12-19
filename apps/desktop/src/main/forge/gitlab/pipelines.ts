@@ -87,6 +87,31 @@ export interface GitlabPipelineStatus {
   runsByWorkflowId: Record<number, GithubWorkflowRunInfo | null>;
 }
 
+/**
+ * A file of the project at `ref`. The files API takes the file's path as one encoded segment,
+ * which a proxy that refuses encoded slashes turns away, so a file in a folder is found through
+ * its folder's listing and read by its blob id instead. Null when there is no such file.
+ */
+async function readRepositoryFile(
+  ctx: GitlabContext,
+  path: string,
+  ref: string,
+): Promise<string | null> {
+  const slash = path.lastIndexOf('/');
+  if (slash < 0)
+    return orNull(ctx.client.text(`${ctx.at}/${apiPath`repository/files/${path}/raw`}`, { ref }));
+  const entries = await orNull(
+    ctx.client.list<{ id: string; type: string; path: string }>(`${ctx.at}/repository/tree`, {
+      path: path.slice(0, slash),
+      ref,
+    }),
+  );
+  const blob = entries?.find((entry) => entry.type === 'blob' && entry.path === path);
+  return blob
+    ? orNull(ctx.client.text(`${ctx.at}/${apiPath`repository/blobs/${blob.id}/raw`}`))
+    : null;
+}
+
 export async function readPipelineStatus(ctx: GitlabContext): Promise<GitlabPipelineStatus> {
   const project = await readProject(ctx);
   if (project.builds_access_level === 'disabled') return { workflows: [], runsByWorkflowId: {} };
@@ -97,14 +122,7 @@ export async function readPipelineStatus(ctx: GitlabContext): Promise<GitlabPipe
     readRuns(ctx, 1),
     elsewhere || !project.default_branch
       ? null
-      : orElse(
-          orNull(
-            ctx.client.text(`${ctx.at}/${apiPath`repository/files/${path}/raw`}`, {
-              ref: project.default_branch,
-            }),
-          ),
-          null,
-        ),
+      : orElse(orNull(readRepositoryFile(ctx, path, project.default_branch)), null),
   ]);
   if (runs.length === 0 && source === null && !elsewhere) {
     return { workflows: [], runsByWorkflowId: {} };

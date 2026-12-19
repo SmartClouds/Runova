@@ -1,22 +1,39 @@
 import { type ForgeRef, forgeRefOf, type GitlabRepoId } from '@runova/core';
 import { apiPath, GitlabApiError, type GitlabClient } from '../../gitlab/client';
+import { gitlabProjectId } from '../../gitlab/projectId';
 
 /** One GitLab project and the client that may read it: what every module here works on. */
 export interface GitlabContext {
   client: GitlabClient;
   repo: GitlabRepoId;
   ref: ForgeRef;
-  /** The project's path in the API, encoded: `projects/team%2Fapp`. */
+  /**
+   * The project in the API by its id, `projects/42`. Never by its encoded path, which a proxy
+   * that refuses encoded slashes answers with a 404 of its own (see gitlab/projectId.ts).
+   */
   at: string;
   sleep: (ms: number) => Promise<void>;
 }
 
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** A context for a project whose id is already known, such as one a merge request names. */
 export function gitlabContext(
   client: GitlabClient,
   repo: GitlabRepoId,
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+  projectId: number,
+  sleep: (ms: number) => Promise<void> = wait,
 ): GitlabContext {
-  return { client, repo, ref: forgeRefOf(repo), at: apiPath`projects/${repo.path}`, sleep };
+  return { client, repo, ref: forgeRefOf(repo), at: apiPath`projects/${projectId}`, sleep };
+}
+
+/** A context for a project known by its path, which asks GitLab for the id first. */
+export async function openGitlabContext(
+  client: GitlabClient,
+  repo: GitlabRepoId,
+  sleep: (ms: number) => Promise<void> = wait,
+): Promise<GitlabContext> {
+  return gitlabContext(client, repo, await gitlabProjectId(client, repo.path), sleep);
 }
 
 /** Null when GitLab has no such thing. Any other failure still throws. */

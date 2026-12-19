@@ -1,7 +1,7 @@
 import { type GitlabRepoId, gitlabRepoFromKey, type RemoteHome } from '@runova/core';
 import { getGitlabService } from '../gitlab/service';
 import { createGithubForge } from './github';
-import { type GitlabContext, gitlabContext } from './gitlab/context';
+import { type GitlabContext, openGitlabContext } from './gitlab/context';
 import { createGitlabForge, GitlabNotConnectedError } from './gitlab/forge';
 import { connectedServers, whereIs } from './resolve';
 import type { Forge } from './types';
@@ -38,7 +38,7 @@ export async function forgeForFolder(
 export async function gitlabAt(repo: GitlabRepoId): Promise<GitlabContext> {
   const client = await getGitlabService().clientFor(repo.baseUrl);
   if (!client) throw new GitlabNotConnectedError(repo.baseUrl);
-  return gitlabContext(client, repo);
+  return openGitlabContext(client, repo);
 }
 
 /** The project a GitLab key names. Throws for one on a server that is not connected. */

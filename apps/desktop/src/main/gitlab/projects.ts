@@ -7,6 +7,7 @@ import type {
   GitlabVisibility,
 } from '../../shared/gitlabTypes';
 import { apiPath, GitlabApiError, type GitlabClient } from './client';
+import { findGitlabProjectId } from './projectId';
 
 /** Publishing a folder to GitLab (E137): where a project can go, whether it is there, making it. */
 
@@ -80,9 +81,10 @@ export async function lookupGitlabProject(
 ): Promise<GithubRepoLookup> {
   const name = checkName(input.name);
   try {
-    const project = await client.get<GitlabProject>(
-      apiPath`projects/${`${input.namespace}/${name}`}`,
-    );
+    // By id, since the path in the address would need encoded slashes (see projectId.ts).
+    const id = await findGitlabProjectId(client, `${input.namespace}/${name}`);
+    if (id === null) return { ok: true, exists: false };
+    const project = await client.get<GitlabProject>(apiPath`projects/${id}`);
     return { ok: true, exists: true, repo: toRepoInfo(project) };
   } catch (error) {
     // "Not found" is the answer that was asked for, not a failure.

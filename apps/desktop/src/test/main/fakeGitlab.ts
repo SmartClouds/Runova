@@ -8,6 +8,12 @@ import type { AddressInfo } from 'node:net';
  * API v4, the token is checked the way GitLab does, and every request is kept for a test to read.
  *
  * `override` lets one test answer a path its own way.
+ *
+ * Like a GitLab behind Apache with its default `AllowEncodedSlashes Off`, which is common for
+ * self-hosted servers, an address with an encoded slash in its path gets Apache's HTML 404 and
+ * never reaches GitLab. So a test that passes here proves the app names projects, files and tags
+ * without one. `encodedSlashes: 'accepted'` turns that off, and `graphql: false` stands for a
+ * server whose GraphQL API is switched off.
  */
 
 export const GITLAB_TOKEN = 'glpat-fake.user.token.must.never.leak';
@@ -52,6 +58,10 @@ export interface FakeGitlabState {
   scopes: string[];
   /** Whether `/request_changes` works, as it does not on every server. */
   requestChanges: 'works' | 'refused' | 'text';
+  /** Whether a proxy in front lets an encoded slash in a path through (see above). */
+  encodedSlashes: 'refused' | 'accepted';
+  /** Whether `/api/graphql` answers. */
+  graphql: boolean;
   override: ((request: FakeGitlabRequest, response: ServerResponse) => boolean) | null;
 }
 
@@ -266,6 +276,8 @@ function initialState(url: string): FakeGitlabState {
     created: [],
     scopes: ['api', 'write_repository'],
     requestChanges: 'works',
+    encodedSlashes: 'refused',
+    graphql: true,
     override: null,
   };
 }
@@ -325,6 +337,14 @@ export async function startFakeGitlab(options: { git?: GitHandler } = {}): Promi
   const list = (items: unknown[]) => ({ body: items, total: items.length });
   const mr = (iid: string) => state.mergeRequests.find((one) => String(one.iid) === iid);
   const isOurs = (id: string) => id === PROJECT_PATH || id === String(PROJECT_ID);
+  /** Our project or one made here, by path or id. GitLab matches a path whatever its case. */
+  const projectNamed = (id: string): Json | undefined =>
+    [state.project, ...state.created].find(
+      (one) =>
+        String(one.id) === id || String(one.path_with_namespace).toLowerCase() === id.toLowerCase(),
+    );
+  /** A file's blob id is its path, encoded so it stays one segment that needs no escaping. */
+  const blobId = (path: string) => Buffer.from(path).toString('hex');
 
   /** Filters the way the API does for the parameters the app uses. */
   function filtered(items: Json[], query: URLSearchParams): Json[] {
@@ -393,9 +413,24 @@ export async function startFakeGitlab(options: { git?: GitHandler } = {}): Promi
     [
       /^GET projects\/([^/]+)$/,
       ([, id]) => {
-        if (isOurs(id)) return { body: state.project };
-        const made = state.created.find((one) => one.path_with_namespace === id);
-        return made ? { body: made } : { status: 404, body: { message: '404 Project Not Found' } };
+        const found = projectNamed(id);
+        return found
+          ? { body: found }
+          : { status: 404, body: { message: '404 Project Not Found' } };
+      },
+    ],
+    [
+      /^POST \/api\/graphql$/,
+      (_match, { body }) => {
+        if (!state.graphql) return { status: 404, body: { error: '404 Not Found' } };
+        const query = String(body.query ?? '');
+        const fullPath = (body.variables as Json | undefined)?.fullPath;
+        if (!/project\(fullPath: \$fullPath\)/.test(query) || typeof fullPath !== 'string') {
+          return { body: { errors: [{ message: 'The fake answers only the project query.' }] } };
+        }
+        const found = projectNamed(fullPath);
+        const project = found ? { id: `gid://gitlab/Project/${found.id}` } : null;
+        return { body: { data: { project } } };
       },
     ],
     [
@@ -407,6 +442,32 @@ export async function startFakeGitlab(options: { git?: GitHandler } = {}): Promi
     [/^GET P\/repository\/commits$/, () => list(state.commits)],
     [/^GET P\/repository\/branches$/, () => list(state.branches.map((name) => ({ name })))],
     [/^GET P\/repository\/tags$/, () => list(state.tags.map((name) => ({ name })))],
+    [
+      /^GET P\/repository\/tree$/,
+      (_match, { query }) => {
+        const folder = query.get('path') ?? '';
+        const inside = Object.keys(state.files).filter(
+          (path) => path.slice(0, Math.max(0, path.lastIndexOf('/'))) === folder,
+        );
+        if (folder && inside.length === 0) return NOT_FOUND;
+        return list(
+          inside.map((path) => ({
+            id: blobId(path),
+            name: path.slice(path.lastIndexOf('/') + 1),
+            type: 'blob',
+            path,
+            mode: '100644',
+          })),
+        );
+      },
+    ],
+    [
+      /^GET P\/repository\/blobs\/([0-9a-f]+)\/raw$/,
+      ([, id]) => {
+        const path = Object.keys(state.files).find((one) => blobId(one) === id);
+        return path ? { text: state.files[path] } : NOT_FOUND;
+      },
+    ],
     [
       /^GET P\/repository\/files\/([^/]+)\/raw$/,
       ([, path]) => (state.files[path] ? { text: state.files[path] } : NOT_FOUND),
@@ -754,6 +815,20 @@ export async function startFakeGitlab(options: { git?: GitHandler } = {}): Promi
       const bytes = Buffer.concat(chunks);
       if (options.git && !at.pathname.startsWith('/api/')) {
         options.git(incoming, response, bytes);
+        return;
+      }
+      if (state.encodedSlashes === 'refused' && /%2f/i.test(at.pathname)) {
+        requests.push({
+          method: incoming.method ?? 'GET',
+          path: at.pathname.replace(/^\/api\/v4\//, ''),
+          query: at.searchParams,
+          body: {},
+          headers: incoming.headers,
+        });
+        response.writeHead(404, { 'content-type': 'text/html; charset=iso-8859-1' });
+        response.end(
+          '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN">\n<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>\n',
+        );
         return;
       }
       const raw = bytes.toString('utf-8');

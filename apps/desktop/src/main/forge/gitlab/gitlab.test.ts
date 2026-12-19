@@ -7,6 +7,7 @@ import {
   startFakeGitlab,
 } from '../../../test/main/fakeGitlab';
 import { createGitlabClient } from '../../gitlab/client';
+import { forgetGitlabProjectIds } from '../../gitlab/projectId';
 import { GitlabLockedError } from '../../gitlab/service';
 import { type Forge, LineRefusedError } from '../types';
 import { createGitlabForge } from './forge';
@@ -22,6 +23,7 @@ let forge: Forge;
 const sha = (letter: string) => letter.repeat(40);
 
 beforeEach(async () => {
+  forgetGitlabProjectIds();
   gitlab = await startFakeGitlab();
   const client = createGitlabClient({
     baseUrl: gitlab.url,
@@ -425,5 +427,68 @@ describe('a server that can not be asked', () => {
   it('changes the default branch on the server', async () => {
     await forge.setDefaultBranch('develop');
     expect(gitlab.state.project.default_branch).toBe('develop');
+  });
+});
+
+describe('a server behind a proxy that refuses encoded slashes', () => {
+  // A self-hosted GitLab behind Apache with `AllowEncodedSlashes Off` answers any address with
+  // `%2F` in its path with Apache's own HTML 404. Naming the project `team%2Fsub%2Fapp` once broke
+  // every tab of the GitLab view there with "GitLab could not find that".
+  const encodedSlash = () => gitlab.requests.filter((one) => /%2f/i.test(one.path));
+
+  it('opens every tab without an encoded slash in any address', async () => {
+    gitlab.state.releases.push({
+      ...gitlab.state.releases[0],
+      name: 'Hotfix',
+      tag_name: 'release/4.5',
+    });
+    gitlab.state.project.ci_config_path = 'ci/main.yml';
+    gitlab.state.files = { 'ci/main.yml': 'test:\n  script: x' };
+
+    expect(await forge.overview()).toMatchObject({ fullName: PROJECT_PATH });
+    expect(await forge.changes('open')).toHaveLength(1);
+    expect((await forge.reviewRequests('repo', 'waiting'))[0]).toMatchObject({ number: 8 });
+    expect((await forge.reviewRequests('all', 'waiting'))[0]).toMatchObject({ repo: key() });
+    expect(await forge.reviewChange(key(), 8)).toMatchObject({ number: 8 });
+    expect(await forge.issues('open')).toHaveLength(1);
+    expect(await forge.releases()).toHaveLength(2);
+    expect(await forge.release('release/4.5')).toMatchObject({ name: 'Hotfix' });
+    expect(await forge.release('v4.6.0')).toMatchObject({ name: 'Winter' });
+    expect((await forge.notifications()).ok).toBe(true);
+    expect(await forge.branchChange('perf/start')).toMatchObject({ number: 8 });
+    expect(await forge.diff(8)).toBe(FAKE_DIFF);
+
+    expect(encodedSlash()).toEqual([]);
+    // The project is named by its id, found once through GraphQL.
+    expect(gitlab.seen(/^GET projects\/5$/).length).toBeGreaterThan(0);
+    expect(gitlab.seen(/^POST \/api\/graphql$/)).toHaveLength(1);
+  });
+
+  it('still finds the project by its path where GraphQL is off and the proxy lets it through', async () => {
+    gitlab.state.graphql = false;
+    gitlab.state.encodedSlashes = 'accepted';
+    expect(await forge.overview()).toMatchObject({ fullName: PROJECT_PATH });
+    expect(await forge.issues('open')).toHaveLength(1);
+    expect(gitlab.seen(/^GET projects\/team%2Fsub%2Fapp$/)).toHaveLength(1);
+  });
+
+  it('names the project it can not find, rather than "that"', async () => {
+    const elsewhere = createGitlabForge({
+      repo: { kind: 'gitlab', baseUrl: gitlab.url, path: 'team/gone' },
+      servers: async () => [{ baseUrl: gitlab.url, sshHost: null }],
+      clientFor: async () =>
+        createGitlabClient({
+          baseUrl: gitlab.url,
+          token: GITLAB_TOKEN,
+          transport: (url, init) => fetch(url, init),
+          sleep: async () => undefined,
+        }),
+      sleep: async () => undefined,
+    });
+    await expect(elsewhere.overview()).rejects.toThrow(
+      'GitLab could not find the project team/gone. It may have been moved or deleted, or your account can not see it.',
+    );
+    // The server itself is fine, so the view is not told to reconnect.
+    expect(await elsewhere.unavailable()).toBeNull();
   });
 });

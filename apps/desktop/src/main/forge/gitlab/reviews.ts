@@ -37,7 +37,7 @@ async function reviewersOf(ctx: GitlabContext, number: number): Promise<GitlabRe
 export async function listReviewRequests(
   { client, at }: GitlabContext,
   /** A context per project, since with `everywhere` each one may be another's. */
-  contextFor: (path: string) => GitlabContext,
+  contextFor: (path: string, projectId: number) => GitlabContext,
   everywhere: boolean,
   filter: GithubReviewFilter,
   search?: string,
@@ -59,7 +59,7 @@ export async function listReviewRequests(
     mrs.map(async (mr): Promise<GithubReviewRequestItem | null> => {
       const path = mr.references?.full?.replace(/!\d+$/, '');
       if (!path) return null;
-      const ctx = contextFor(path);
+      const ctx = contextFor(path, mr.project_id);
       const reviewers = await reviewersOf(ctx, mr.iid);
       const mine = reviewers.find((one) => one.user.username === me.username);
       const waiting = !mine || PENDING_STATES.has(mine.state);

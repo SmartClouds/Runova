@@ -20,7 +20,7 @@ import {
   replyToThread,
   resolveThread,
 } from './changes';
-import { type GitlabContext, gitlabContext } from './context';
+import { type GitlabContext, gitlabContext, openGitlabContext } from './context';
 import {
   createIssue,
   listIssues,
@@ -67,10 +67,13 @@ export function explainGitlab(error: unknown): ReturnType<Forge['explain']> {
 export function createGitlabForge(deps: GitlabForgeDeps): Forge {
   const { repo, sleep } = deps;
 
+  async function clientOf(baseUrl: string): Promise<GitlabClient> {
+    const client = await deps.clientFor(baseUrl);
+    if (!client) throw new GitlabNotConnectedError(baseUrl);
+    return client;
+  }
   async function contextOf(target: GitlabRepoId): Promise<GitlabContext> {
-    const client = await deps.clientFor(target.baseUrl);
-    if (!client) throw new GitlabNotConnectedError(target.baseUrl);
-    return gitlabContext(client, target, sleep);
+    return openGitlabContext(await clientOf(target.baseUrl), target, sleep);
   }
   const here = () => contextOf(repo);
 
@@ -89,7 +92,8 @@ export function createGitlabForge(deps: GitlabForgeDeps): Forge {
 
     async unavailable(): Promise<ForgeUnavailable | null> {
       try {
-        await here();
+        // Only whether the server can be asked: a project it can't find is each tab's to say.
+        await clientOf(repo.baseUrl);
         return null;
       } catch (error) {
         const { authenticated, access, message } = explainGitlab(error);
@@ -136,7 +140,8 @@ export function createGitlabForge(deps: GitlabForgeDeps): Forge {
     },
     async reviewRequests(scope, filter, search) {
       const ctx = await here();
-      const contextFor = (path: string) => gitlabContext(ctx.client, { ...repo, path }, sleep);
+      const contextFor = (path: string, projectId: number) =>
+        gitlabContext(ctx.client, { ...repo, path }, projectId, sleep);
       return listReviewRequests(ctx, contextFor, scope === 'all', filter, search);
     },
     reviewChange: async (key, number) => readReviewChange(await at(key), number),

@@ -7,7 +7,8 @@ import {
   startFakeGitlab,
 } from '../../../test/main/fakeGitlab';
 import { createGitlabClient } from '../../gitlab/client';
-import { type GitlabContext, gitlabContext } from './context';
+import { forgetGitlabProjectIds } from '../../gitlab/projectId';
+import { type GitlabContext, openGitlabContext } from './context';
 import {
   cancelPipeline,
   playJob,
@@ -29,6 +30,7 @@ let gitlab: FakeGitlab;
 let ctx: GitlabContext;
 
 beforeEach(async () => {
+  forgetGitlabProjectIds();
   gitlab = await startFakeGitlab();
   const client = createGitlabClient({
     baseUrl: gitlab.url,
@@ -36,7 +38,11 @@ beforeEach(async () => {
     transport: (url, init) => fetch(url, init),
     sleep: async () => undefined,
   });
-  ctx = gitlabContext(client, { kind: 'gitlab', baseUrl: gitlab.url, path: PROJECT_PATH });
+  ctx = await openGitlabContext(client, {
+    kind: 'gitlab',
+    baseUrl: gitlab.url,
+    path: PROJECT_PATH,
+  });
 });
 
 afterEach(() => gitlab.close());
