@@ -55,6 +55,10 @@ import uniffi.runova_ffi.StudioScreen
 import uniffi.runova_ffi.StudioToolsScreen
 import uniffi.runova_ffi.SystemView
 import uniffi.runova_ffi.TerminalItem
+import uniffi.runova_ffi.CliFilter
+import uniffi.runova_ffi.CliListView
+import uniffi.runova_ffi.CliSort
+import uniffi.runova_ffi.cliListSample
 import uniffi.runova_ffi.TerminalProcessView
 import uniffi.runova_ffi.TerminalView
 import uniffi.runova_ffi.VaultLockState
@@ -169,6 +173,9 @@ val twoAccounts = AccountsView(
     listOf(PushLabelView("work-tag-123", "sam@work.test"), PushLabelView("home-tag-456", "sam@home.test")),
 )
 
+/** The moment the screen tests look at the list from, so "5m ago" never changes. */
+const val FIXED_NOW = 1_800_000_000_000L
+
 /** One place to build what the core publishes, so a new screen changes only this function. */
 fun appView(
     auth: AuthState = AuthState.SIGNED_IN,
@@ -178,6 +185,7 @@ fun appView(
     projectsLoading: Boolean = false,
     selected: String? = null,
     terminals: List<TerminalItem> = emptyList(),
+    cliList: CliListView = cliListSample(terminals, projects, selected, "", CliFilter.ALL, CliSort.STATUS, FIXED_NOW),
     terminal: TerminalView? = null,
     processes: List<TerminalProcessView> = emptyList(),
     git: GitScreen = emptyGit,
@@ -232,6 +240,7 @@ fun appView(
     projectList,
     projectsLoading,
     selected,
+    cliList,
     terminals,
     false,
     terminal,

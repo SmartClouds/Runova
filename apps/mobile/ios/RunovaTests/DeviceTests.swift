@@ -37,7 +37,7 @@ final class DeviceTests: XCTestCase {
 
     private func terminal(scrolled: Bool = false, ended: Bool = false, reason: String? = nil) -> TerminalView {
         TerminalView(
-            sessionId: "t1", title: "Claude", frame: frame, scrolled: scrolled, ended: ended, endReason: reason)
+            sessionId: "t1", title: "Claude", detail: "Website \u{b7} Claude Code", frame: frame, scrolled: scrolled, ended: ended, endReason: reason)
     }
 
     private func file(_ path: String, _ group: GitGroup, conflict: String? = nil) -> GitFileView {
@@ -56,13 +56,62 @@ final class DeviceTests: XCTestCase {
             ], truncated: false, hostName: "GitHub", changeLabel: "Pull request")
     }
 
-    func testClis() throws {
-        let items = [
-            TerminalItem(
-                sessionId: "t1", title: "Claude", projectId: "p1", cliId: "claude", status: .needsInput, createdAt: 5),
-            TerminalItem(sessionId: "t2", title: "Terminal", projectId: nil, cliId: nil, status: nil, createdAt: 6),
+    private let minute: Int64 = 60_000
+    private let website = fixtureProject("p1", "Website", tags: ["web"], pinned: true)
+
+    private func item(
+        _ id: String, _ title: String, project: String?, cli: String?, _ status: AgentState?, minutesAgo: Int64
+    ) -> TerminalItem {
+        TerminalItem(
+            sessionId: id, title: title, projectId: project, cliId: cli, status: status,
+            createdAt: fixedNow - minutesAgo * minute)
+    }
+
+    private var busy: [TerminalItem] {
+        [
+            item("t1", "Claude", project: "p1", cli: "claude-code", .needsInput, minutesAgo: 5),
+            item("t2", "Terminal", project: nil, cli: nil, nil, minutesAgo: 40),
+            item("t3", "Codex", project: "p1", cli: "codex-cli", .working, minutesAgo: 12),
+            item("t4", "Gemini", project: "p1", cli: "gemini-cli", .done, minutesAgo: 90),
+            item("t5", "Review", project: nil, cli: "claude-code", .needsInput, minutesAgo: 2),
         ]
-        try renderSnapshot(view(terminals: items, selected: nil), "clis", tab: "clis")
+    }
+
+    private func clis(_ list: CliListView? = nil, selected: String? = nil) -> AppView {
+        fixtureView(
+            connection: connected, projects: [website], selected: selected, terminals: busy,
+            cliList: list ?? sampleClis(busy, projects: [website], selected: selected))
+    }
+
+    func testClis() throws {
+        let items = Array(busy.prefix(2))
+        try renderSnapshot(
+            fixtureView(
+                connection: connected, projects: [website], terminals: items,
+                cliList: sampleClis(items, projects: [website])),
+            "clis", tab: "clis")
+    }
+
+    func testClisGrouped() throws { try renderSnapshot(clis(), "clis-grouped", tab: "clis") }
+
+    func testClisNeedsInput() throws {
+        let list = sampleClis(busy, projects: [website], filter: .needsInput)
+        XCTAssertEqual(list.countLabel, "2 of 5")
+        XCTAssertEqual(list.groups.count, 1)
+        XCTAssertNil(list.groups[0].title)
+        try renderSnapshot(clis(list), "clis-needs-input", tab: "clis")
+    }
+
+    func testClisNoMatch() throws {
+        let list = sampleClis(busy, projects: [website], query: "zzz")
+        XCTAssertEqual(list.noMatch, "Nothing matches \u{201c}zzz\u{201d}.")
+        try renderSnapshot(clis(list), "clis-no-match", tab: "clis")
+    }
+
+    func testClisByProject() throws {
+        let list = sampleClis(busy, projects: [website], sort: .project)
+        XCTAssertEqual(list.groups.map(\.title), ["Website", "No project"])
+        try renderSnapshot(clis(list), "clis-by-project", tab: "clis")
     }
 
     func testTerminal() throws { try renderSnapshot(view(terminal: terminal()), "terminal", tab: "clis") }
@@ -279,7 +328,7 @@ final class DeviceTests: XCTestCase {
 func fixtureView(
     auth: AuthState = .signedIn, systems: [SystemView] = [], connection: ConnectionView? = nil,
     projects: [ProjectView] = [], archivedProjects: [ProjectView] = [], projectList: ProjectListView? = nil,
-    selected: String? = nil, terminals: [TerminalItem] = [],
+    selected: String? = nil, terminals: [TerminalItem] = [], cliList: CliListView? = nil,
     terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
     git: GitScreen = GitScreen(state: nil, loading: false, diff: nil, branchesOpen: false, branches: [], stashes: []),
     status: StatusScreen = StatusScreen(system: nil, loading: false, limits: [], providers: [], detail: nil, computer: []),
@@ -332,7 +381,8 @@ func fixtureView(
         auth: auth, hubConnected: true, systems: systems, systemsLoading: false, connection: connection,
         projects: projects, archivedProjects: archivedProjects,
         projectList: projectList ?? fixtureProjectList(projects, archived: archivedProjects),
-        projectsLoading: false, selectedProject: selected, terminals: terminals,
+        projectsLoading: false, selectedProject: selected,
+        cliList: cliList ?? sampleClis(terminals, projects: projects, selected: selected), terminals: terminals,
         terminalsLoading: false, terminal: terminal, terminalProcesses: processes, git: git, status: status, vault: vault, deploy: deploy,
         cloudflare: cloudflare, monitoring: monitoring, errors: errors, pipelines: pipelines, account: account,
         notifications: notifications,
@@ -372,6 +422,19 @@ func fixtureProjectList(
         query: query, archived: showArchived, archivedCount: UInt32(archived.count), agents: agents, agent: agent,
         pinned: shown.filter(\.pinned), others: shown.filter { !$0.pinned }, countLabel: count, noMatch: noMatch,
         moving: moving)
+}
+
+/// The moment the screen tests look at the list from, so "5m ago" never changes.
+let fixedNow: Int64 = 1_800_000_000_000
+
+/// The CLIs screen as the core draws it, at `fixedNow`.
+func sampleClis(
+    _ terminals: [TerminalItem], projects: [ProjectView] = [], selected: String? = nil, query: String = "",
+    filter: CliFilter = .all, sort: CliSort = .status
+) -> CliListView {
+    cliListSample(
+        terminals: terminals, projects: projects, selectedProject: selected, query: query, filter: filter, sort: sort,
+        nowMs: fixedNow)
 }
 
 /// The Tasks section with nothing loaded (E124).

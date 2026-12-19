@@ -1,6 +1,9 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +36,10 @@ import uniffi.runova_ffi.ProjectView
 import uniffi.runova_ffi.RunView
 import uniffi.runova_ffi.Section
 import uniffi.runova_ffi.TerminalItem
+import uniffi.runova_ffi.CliFilter
+import uniffi.runova_ffi.CliListView
+import uniffi.runova_ffi.CliSort
+import uniffi.runova_ffi.cliListSample
 import uniffi.runova_ffi.TerminalProcessView
 import uniffi.runova_ffi.TerminalView
 
@@ -43,8 +50,13 @@ private val SCREENSHOTS = RoborazziOptions(
 
 private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
 private val project = project("p1", "Website", listOf("web"), true, true)
-private val claude = TerminalItem("t1", "Claude", "p1", "claude", AgentState.NEEDS_INPUT, 5)
-private val shell = TerminalItem("t2", "Terminal", null, null, null, 6)
+private const val MINUTE = 60_000L
+private val claude = TerminalItem("t1", "Claude", "p1", "claude-code", AgentState.NEEDS_INPUT, FIXED_NOW - 5 * MINUTE)
+private val shell = TerminalItem("t2", "Terminal", null, null, null, FIXED_NOW - 40 * MINUTE)
+private val codex = TerminalItem("t3", "Codex", "p1", "codex-cli", AgentState.WORKING, FIXED_NOW - 12 * MINUTE)
+private val gemini = TerminalItem("t4", "Gemini", "p1", "gemini-cli", AgentState.DONE, FIXED_NOW - 90 * MINUTE)
+private val review = TerminalItem("t5", "Review", null, "claude-code", AgentState.NEEDS_INPUT, FIXED_NOW - 2 * MINUTE)
+private val busy = listOf(claude, shell, codex, gemini, review)
 
 private fun run(text: String, fg: UInt? = null, cursor: Boolean = false) =
     RunView(text, fg, null, false, false, false, false, cursor)
@@ -62,18 +74,28 @@ private val frame = FrameView(
 )
 
 private fun terminal(scrolled: Boolean = false, ended: Boolean = false, reason: String? = null) =
-    TerminalView("t1", "Claude", frame, scrolled, ended, reason)
+    TerminalView("t1", "Claude", "Website \u00b7 Claude Code", frame, scrolled, ended, reason)
+
+private fun clis(
+    terminals: List<TerminalItem> = busy,
+    query: String = "",
+    filter: CliFilter = CliFilter.ALL,
+    sort: CliSort = CliSort.STATUS,
+    selected: String? = null,
+) = cliListSample(terminals, listOf(project), selected, query, filter, sort, FIXED_NOW)
 
 private fun view(
     terminals: List<TerminalItem> = listOf(claude, shell),
     terminal: TerminalView? = null,
     processes: List<TerminalProcessView> = emptyList(),
     selected: String? = null,
+    cliList: CliListView? = null,
 ) = appView(
     connection = connected,
     projects = listOf(project),
     selected = selected,
     terminals = terminals,
+    cliList = cliList ?: clis(terminals, selected = selected),
     terminal = terminal,
     processes = processes,
 )
@@ -140,6 +162,120 @@ class DeviceTest {
     }
 
     @Test
+    fun theListIsGroupedByStatusWithTabsThatCount() {
+        show(view(terminals = busy))
+
+        compose.onNodeWithText("NEEDS INPUT").assertExists()
+        compose.onNodeWithText("WORKING").assertExists()
+        compose.onNodeWithText("SHELLS").assertExists()
+        compose.onNodeWithContentDescription("All, 5").assertExists()
+        compose.onNodeWithContentDescription("Needs input, 2").assertExists()
+        compose.onNodeWithText("Website \u00b7 Codex").assertExists()
+        compose.onNodeWithText("12m ago").assertExists()
+        snapshot("clis-grouped")
+    }
+
+    @Test
+    fun aTabNarrowsTheList() {
+        var chosen: CliFilter? = null
+        show(view(terminals = busy), intents = AppIntents(clis = ClisIntents(filter = { chosen = it })))
+
+        compose.onNodeWithContentDescription("Working, 1").performClick()
+
+        assertEquals(CliFilter.WORKING, chosen)
+    }
+
+    @Test
+    fun aChosenTabIsMarkedAndItsListHasNoHeadings() {
+        show(view(terminals = busy, cliList = clis(filter = CliFilter.NEEDS_INPUT)))
+
+        compose.onNodeWithContentDescription("Needs input, 2").assert(isSelected())
+        compose.onNodeWithText("NEEDS INPUT").assertDoesNotExist()
+        compose.onNodeWithText("2 of 5").assertExists()
+        // Already showing them, so nothing points there.
+        compose.onNodeWithText("2 CLIs need your input").assertDoesNotExist()
+        snapshot("clis-needs-input")
+    }
+
+    @Test
+    fun typingSearchesTheList() {
+        val typed = mutableListOf<String>()
+        show(view(terminals = busy), intents = AppIntents(clis = ClisIntents(search = { typed += it })))
+
+        compose.onNodeWithContentDescription("Search CLIs").performTextInput("gem")
+
+        assertEquals("gem", typed.last())
+    }
+
+    @Test
+    fun theSearchCanBeClearedInOneTap() {
+        val typed = mutableListOf<String>()
+        show(
+            view(terminals = busy, cliList = clis(query = "gem")),
+            intents = AppIntents(clis = ClisIntents(search = { typed += it })),
+        )
+
+        compose.onNodeWithContentDescription("Clear search").performClick()
+
+        assertEquals("", typed.last())
+    }
+
+    @Test
+    fun nothingFoundSaysSoAndOffersEverythingBack() {
+        var cleared = false
+        show(
+            view(terminals = busy, cliList = clis(query = "zzz")),
+            intents = AppIntents(clis = ClisIntents(clearFilters = { cleared = true })),
+        )
+
+        compose.onNodeWithText("Nothing matches \u201czzz\u201d.").assertExists()
+        compose.onNodeWithText("Show all CLIs").performClick()
+
+        assertTrue(cleared)
+        snapshot("clis-no-match")
+    }
+
+    @Test
+    fun theSortButtonOpensTheOrders() {
+        var sorted: CliSort? = null
+        show(view(terminals = busy), intents = AppIntents(clis = ClisIntents(sort = { sorted = it })))
+
+        compose.onNodeWithContentDescription("Sort by Name").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.onNodeWithContentDescription("Sort by Status").assert(isSelected())
+        snapshot("clis-sort")
+        compose.onNodeWithContentDescription("Sort by Project").performClick()
+
+        assertEquals(CliSort.PROJECT, sorted)
+    }
+
+    @Test
+    fun byProjectEachProjectHasItsHeading() {
+        show(view(terminals = busy, cliList = clis(sort = CliSort.PROJECT)))
+
+        compose.onNodeWithText("WEBSITE").assertExists()
+        compose.onNodeWithText("NO PROJECT").assertExists()
+    }
+
+    @Test
+    fun theWaitingOnesAreOneTapAway() {
+        var shown = false
+        show(view(terminals = busy), intents = AppIntents(clis = ClisIntents(showWaiting = { shown = true })))
+
+        compose.onNodeWithText("2 CLIs need your input").performClick()
+
+        assertTrue(shown)
+    }
+
+    @Test
+    fun theCountShowsOnlyOnceTheListIsNarrowed() {
+        show(view(terminals = busy))
+
+        // The All tab says it already.
+        compose.onNodeWithText("5 CLIs").assertDoesNotExist()
+    }
+
+    @Test
     fun choosingAProjectShowsItsClis() {
         var selected: String? = null
         var tab = ""
@@ -192,7 +328,7 @@ class DeviceTest {
 
         compose.onNodeWithText("Claude").assertExists()
         compose.onNodeWithText("Terminal").assertDoesNotExist()
-        compose.onNodeWithText("Website").performClick()
+        compose.onNodeWithContentDescription("Show every project's CLIs, not only Website").performClick()
 
         assertEquals(null, selected)
     }
@@ -222,9 +358,50 @@ class DeviceTest {
         show(view(terminal = terminal()), intents = AppIntents(terminalInput = { sent = it }))
 
         compose.onNode(hasSetTextAction()).performTextInput("ls")
-        compose.onNodeWithText("Send").performClick()
+        compose.onNodeWithContentDescription("Send").performClick()
 
         assertEquals("ls\r", sent)
+    }
+
+    @Test
+    fun sendingAnEmptyLinePressesEnter() {
+        var sent = ""
+        show(view(terminal = terminal()), intents = AppIntents(terminalInput = { sent = it }))
+
+        compose.onNodeWithContentDescription("Send").performClick()
+
+        assertEquals("\r", sent)
+    }
+
+    @Test
+    fun anArrowKeyIsNamedForScreenReadersAndSendsItsEscape() {
+        var sent = ""
+        show(view(terminal = terminal()), intents = AppIntents(terminalInput = { sent = it }))
+
+        compose.onNodeWithContentDescription("Up").performClick()
+
+        assertEquals("\u001b[A", sent)
+    }
+
+    @Test
+    fun theTerminalSaysWhichProjectAndCliItIs() {
+        show(view(terminal = terminal()))
+
+        compose.onNodeWithText("Website \u00b7 Claude Code").assertExists()
+    }
+
+    @Test
+    fun theTextCanBeMadeLargerAndBackToFitting() {
+        show(view(terminal = terminal()))
+
+        val size = compose.onNodeWithContentDescription("Text size")
+        size.assert(isNotSelected())
+        size.performClick()
+        size.assert(isSelected())
+        snapshot("terminal-larger")
+        size.performClick()
+        size.performClick()
+        size.assert(isNotSelected())
     }
 
     @Test
@@ -254,8 +431,21 @@ class DeviceTest {
         show(view(terminal = terminal(ended = true, reason = "That terminal has closed.")))
 
         compose.onNodeWithText("That terminal has closed.").assertExists()
-        compose.onNodeWithText("Send").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
         snapshot("terminal-ended")
+    }
+
+    @Test
+    fun anEndedTerminalLeadsBackToTheList() {
+        var closed = false
+        show(
+            view(terminal = terminal(ended = true, reason = "That terminal has closed.")),
+            intents = AppIntents(closeTerminal = { closed = true }),
+        )
+
+        compose.onNodeWithText("Back to CLIs").performClick()
+
+        assertTrue(closed)
     }
 
     @Test
@@ -267,7 +457,7 @@ class DeviceTest {
             intents = AppIntents(loadProcesses = { asked = it }),
         )
 
-        compose.onNodeWithText("Processes").performClick()
+        compose.onNodeWithContentDescription("Processes").performClick()
 
         assertEquals("t1", asked)
         compose.onNodeWithText("node").assertExists()

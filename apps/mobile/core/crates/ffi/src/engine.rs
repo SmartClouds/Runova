@@ -730,6 +730,7 @@ impl Runner {
     }
 
     fn publish(&mut self) {
+        crate::clis::draw(&mut self.view);
         if self.published.as_ref() != Some(&self.view) {
             if let Some(old) = self.published.take() {
                 let AppView {

@@ -105,31 +105,53 @@ fn resolve(paint: Paint) -> Option<u32> {
     }
 }
 
+/// Nothing to draw: no text, no fill and no cursor.
+fn blank(line: &LineView) -> bool {
+    line.runs
+        .iter()
+        .all(|run| run.text.trim().is_empty() && run.bg.is_none() && !run.inverse && !run.cursor)
+}
+
+/// Leaves out the blank rows under the cursor and the last text. A CLI that has written a few
+/// lines then fills only the top of the phone, and one that fills the screen keeps every row, so
+/// the phone can keep the bottom of what is there in view.
+fn trim_blank_tail(lines: &mut Vec<LineView>, cursor: Option<&CursorView>) {
+    let cursor_rows = cursor.map_or(0, |c| usize::from(c.row) + 1);
+    let used = lines
+        .iter()
+        .rposition(|line| !blank(line))
+        .map_or(0, |at| at + 1);
+    lines.truncate(used.max(cursor_rows).min(lines.len()));
+}
+
 fn frame_view(frame: Frame) -> FrameView {
+    let cursor = frame.cursor.map(|(row, col)| CursorView { row, col });
+    let mut lines: Vec<LineView> = frame
+        .lines
+        .into_iter()
+        .map(|line| LineView {
+            runs: line
+                .runs
+                .into_iter()
+                .map(|run| RunView {
+                    text: run.text,
+                    fg: resolve(run.fg),
+                    bg: resolve(run.bg),
+                    bold: run.bold,
+                    italic: run.italic,
+                    underline: run.underline,
+                    inverse: run.inverse,
+                    cursor: run.cursor,
+                })
+                .collect(),
+        })
+        .collect();
+    trim_blank_tail(&mut lines, cursor.as_ref());
     FrameView {
         cols: frame.cols,
         rows: frame.rows,
-        cursor: frame.cursor.map(|(row, col)| CursorView { row, col }),
-        lines: frame
-            .lines
-            .into_iter()
-            .map(|line| LineView {
-                runs: line
-                    .runs
-                    .into_iter()
-                    .map(|run| RunView {
-                        text: run.text,
-                        fg: resolve(run.fg),
-                        bg: resolve(run.bg),
-                        bold: run.bold,
-                        italic: run.italic,
-                        underline: run.underline,
-                        inverse: run.inverse,
-                        cursor: run.cursor,
-                    })
-                    .collect(),
-            })
-            .collect(),
+        cursor,
+        lines,
     }
 }
 
@@ -285,17 +307,28 @@ impl Runner {
         let Some(client) = self.client() else {
             return;
         };
-        let title = self
+        let item = self
             .view
             .terminals
             .iter()
-            .find(|t| t.session_id == session_id)
-            .map_or_else(String::new, |t| t.title.clone());
+            .find(|t| t.session_id == session_id);
+        let title = item.map_or_else(String::new, |t| t.title.clone());
+        let detail = item.map(|t| {
+            let project = t.project_id.as_deref().and_then(|id| {
+                self.view
+                    .projects
+                    .iter()
+                    .find(|p| p.id == id)
+                    .map(|p| p.name.as_str())
+            });
+            crate::clis::detail_of(project, &crate::clis::kind_label(t.cli_id.as_deref()))
+        });
         self.view.error = None;
         self.view.terminal_processes.clear();
         self.view.terminal = Some(TerminalView {
             session_id: session_id.clone(),
             title,
+            detail,
             frame: FrameView {
                 cols: 0,
                 rows: 0,
@@ -413,6 +446,41 @@ mod tests {
         assert_eq!(resolve(Paint::Indexed(67)), Some(0x5F87AF));
         assert_eq!(resolve(Paint::Indexed(232)), Some(0x080808));
         assert_eq!(resolve(Paint::Indexed(255)), Some(0xEEEEEE));
+    }
+
+    fn text(text: &str) -> LineView {
+        LineView {
+            runs: vec![RunView {
+                text: text.into(),
+                fg: None,
+                bg: None,
+                bold: false,
+                italic: false,
+                underline: false,
+                inverse: false,
+                cursor: false,
+            }],
+        }
+    }
+
+    #[test]
+    fn a_coloured_blank_row_still_counts_as_drawn() {
+        let mut filled = text("   ");
+        filled.runs[0].bg = Some(0x00_33_00);
+        let mut lines = vec![text("a"), text("   "), filled, text("  ")];
+
+        trim_blank_tail(&mut lines, None);
+
+        assert_eq!(lines.len(), 3);
+    }
+
+    #[test]
+    fn the_cursor_row_stays_even_when_blank() {
+        let mut lines = vec![text("a"), text(""), text(""), text("")];
+
+        trim_blank_tail(&mut lines, Some(&CursorView { row: 2, col: 0 }));
+
+        assert_eq!(lines.len(), 3);
     }
 
     #[test]

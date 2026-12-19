@@ -54,6 +54,19 @@ impl Boards {
             .collect()
     }
 
+    /// The requests once at least one has gone. A change shows on screen before its request is
+    /// sent, so reading them straight after the screen changed can find none yet.
+    async fn sent(&self, method: &str, end: &str) -> Vec<Option<Value>> {
+        for _ in 0..200 {
+            let asked = self.asked(method, end);
+            if !asked.is_empty() {
+                return asked;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("no {method} request ending {end} was sent");
+    }
+
     async fn error(&self, text: &str) {
         self.world
             .until(|v| v.error.as_deref() == Some(text), text)
@@ -217,7 +230,7 @@ async fn a_new_card_is_there_before_the_website_has_it() {
         .await;
     let card = &screen.board.unwrap().lists[0].cards[2];
     assert!(card.id > 0);
-    let sent = boards.asked("POST", "/cards");
+    let sent = boards.sent("POST", "/cards").await;
     assert_eq!(sent, [Some(json!({"title": "Order stickers"}))]);
 }
 
@@ -265,7 +278,7 @@ async fn a_card_moves_between_two_others_and_back_when_it_may_not() {
             "the new order",
         )
         .await;
-    let sent = boards.asked("POST", "/moves");
+    let sent = boards.sent("POST", "/moves").await;
     assert_eq!(
         sent,
         [Some(json!({"listId": boards.lists[0], "afterId": second}))]
@@ -411,7 +424,7 @@ async fn a_card_put_on_a_day_is_due_there() {
     let bars: usize = calendar.weeks.iter().map(|week| week.bars.len()).sum();
     assert_eq!(bars, 1);
     let card = boards.cards[0];
-    let sent = boards.asked("PATCH", &format!("/cards/{card}"));
+    let sent = boards.sent("PATCH", &format!("/cards/{card}")).await;
     let due = sent[0].as_ref().unwrap()["dueAt"]
         .as_str()
         .unwrap()
@@ -638,7 +651,7 @@ async fn labels_people_dates_and_fields_go_on_a_card() {
     assert_eq!(card.dates.due_time, "10:30");
     assert_eq!(card.dates.repeat_label.as_deref(), Some("Every 2 weeks"));
     assert_eq!(card.dates.remind_label.as_deref(), Some("2 hours before"));
-    let sent = boards.asked("PATCH", &format!("/cards/{id}"));
+    let sent = boards.sent("PATCH", &format!("/cards/{id}")).await;
     assert_eq!(
         sent[0].as_ref().unwrap()["dueAt"],
         "2031-05-02T08:30:00.000Z"
@@ -734,7 +747,7 @@ async fn a_comment_names_people_and_takes_reactions() {
         )
         .await;
     let comment = card_of(&screen).unwrap().comments[0].clone();
-    let sent = boards.asked("POST", "/comments");
+    let sent = boards.sent("POST", "/comments").await;
     assert_eq!(
         sent,
         [Some(json!({"text": "@[Maya Lindqvist](user:-2) ready?"}))]

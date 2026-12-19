@@ -5,14 +5,16 @@ use runova_ffi::view::Section;
 use serde_json::json;
 use std::time::Duration;
 
+/// A row under the last one sent is blank: the core leaves blank rows at the bottom out.
 fn line_text(view: &runova_ffi::view::TerminalView, row: usize) -> String {
-    view.frame.lines[row]
-        .runs
-        .iter()
-        .map(|run| run.text.as_str())
-        .collect::<String>()
-        .trim_end()
-        .to_owned()
+    view.frame.lines.get(row).map_or_else(String::new, |line| {
+        line.runs
+            .iter()
+            .map(|run| run.text.as_str())
+            .collect::<String>()
+            .trim_end()
+            .to_owned()
+    })
 }
 
 fn terminals() -> serde_json::Value {
@@ -341,4 +343,32 @@ async fn choosing_a_project_is_remembered_until_the_computer_is_left() {
             "forgotten",
         )
         .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blank_rows_under_the_cursor_are_left_out_so_the_phone_can_keep_the_live_part_in_view() {
+    let world = connected().await;
+    open(&world).await;
+
+    let view = world.latest().unwrap();
+    let terminal = view.terminal.as_ref().unwrap();
+    // Five rows on the computer, but only the first holds anything yet.
+    assert_eq!(terminal.frame.rows, 5);
+    assert_eq!(terminal.frame.lines.len(), 1);
+
+    world.computer.bytes(FOLLOW, b"\x1b[4;1Hlast\x1b[2;1H");
+    let view = world
+        .until(
+            |v| {
+                v.terminal
+                    .as_ref()
+                    .is_some_and(|t| t.frame.lines.len() == 4)
+            },
+            "a line further down",
+        )
+        .await;
+    // Text below the cursor still counts, and the blank rows above it stay as spacing.
+    let terminal = view.terminal.as_ref().unwrap();
+    assert_eq!(line_text(terminal, 3), "last");
+    assert_eq!(line_text(terminal, 2), "");
 }

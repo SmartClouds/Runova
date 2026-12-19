@@ -15,6 +15,7 @@ struct AppIntents {
     var terminalInput: (String) -> Void = { _ in }
     var terminalScroll: (Int32) -> Void = { _ in }
     var loadProcesses: (String) -> Void = { _ in }
+    var clis = ClisIntents()
     var confirm: () -> Void = {}
     var dismissConfirm: () -> Void = {}
     var dismissNotice: () -> Void = {}

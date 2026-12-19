@@ -125,6 +125,95 @@ pub struct TerminalItem {
     pub created_at: i64,
 }
 
+/// What the CLIs screen can be narrowed to, as the tabs over the list.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum CliFilter {
+    #[default]
+    All,
+    NeedsInput,
+    Working,
+    Done,
+    Idle,
+    Exited,
+    /// Plain terminals, with no CLI in them to have a status.
+    Shells,
+}
+
+/// The order of the CLIs screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum CliSort {
+    /// Grouped by what each is doing, the ones waiting for an answer first.
+    #[default]
+    Status,
+    /// Grouped by project, by name.
+    Project,
+    Newest,
+    Name,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CliFilterView {
+    pub filter: CliFilter,
+    pub label: String,
+    /// How many the search leaves under it.
+    pub count: u32,
+    pub chosen: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CliSortView {
+    pub sort: CliSort,
+    pub label: String,
+    pub chosen: bool,
+}
+
+/// One CLI as the list draws it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CliRowView {
+    pub session_id: String,
+    pub title: String,
+    /// "Claude Code", or "Shell" for a plain terminal.
+    pub kind_label: String,
+    pub project_name: Option<String>,
+    /// The line under the title: the project, unless the list is already narrowed to it, and the CLI.
+    pub detail: String,
+    pub status: Option<AgentState>,
+    pub status_label: Option<String>,
+    /// "5m ago".
+    pub started_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CliGroupView {
+    /// `None` when the list is one group, which needs no heading.
+    pub title: Option<String>,
+    /// The status the group stands for, to colour its heading. `None` for shells and projects.
+    pub status: Option<AgentState>,
+    pub count_label: String,
+    pub rows: Vec<CliRowView>,
+}
+
+/// The CLIs screen: the terminals, searched, filtered and in the order chosen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct CliListView {
+    /// What is in the search field, as typed.
+    pub query: String,
+    pub filter: CliFilter,
+    /// All, then each status there is, and the chosen one even when it has emptied.
+    pub filters: Vec<CliFilterView>,
+    pub sort: CliSort,
+    pub sorts: Vec<CliSortView>,
+    /// The project the list is narrowed to, from the Projects screen.
+    pub project_name: Option<String>,
+    pub groups: Vec<CliGroupView>,
+    /// "5 CLIs", or "2 of 5" while narrowed. `None` with none running.
+    pub count_label: Option<String>,
+    /// What to say when nothing matches.
+    pub no_match: Option<String>,
+    /// "2 CLIs need your input", while any does.
+    pub attention_label: Option<String>,
+}
+
 /// Neighbouring cells with one style. Colors are `0xRRGGBB`; `None` is the theme's own.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RunView {
@@ -162,6 +251,8 @@ pub struct FrameView {
 pub struct TerminalView {
     pub session_id: String,
     pub title: String,
+    /// Its project and CLI, as "Shop · Claude Code". `None` when the list did not know it.
+    pub detail: Option<String>,
     pub frame: FrameView,
     /// Looking at history, so new output is not on screen.
     pub scrolled: bool,
@@ -1579,6 +1670,8 @@ pub struct AppView {
     pub project_list: ProjectListView,
     pub projects_loading: bool,
     pub selected_project: Option<String>,
+    /// The CLIs screen, worked out again from `terminals` before every publish.
+    pub cli_list: CliListView,
     pub terminals: Vec<TerminalItem>,
     pub terminals_loading: bool,
     pub terminal: Option<TerminalView>,
@@ -1657,6 +1750,7 @@ impl AppView {
             project_list: ProjectListView::default(),
             projects_loading: false,
             selected_project: None,
+            cli_list: CliListView::default(),
             terminals: Vec::new(),
             terminals_loading: false,
             terminal: None,

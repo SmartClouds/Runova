@@ -76,6 +76,12 @@ final class AppModel: NSObject, ObservableObject {
             terminalInput: { [weak self] in self?.core?.terminalInput(data: $0) },
             terminalScroll: { [weak self] in self?.core?.terminalScroll(lines: $0) },
             loadProcesses: { [weak self] in self?.core?.loadTerminalProcesses(sessionId: $0) },
+            clis: ClisIntents(
+                search: { [weak self] in self?.engine?.clisSearch(query: $0) },
+                filter: { [weak self] in self?.engine?.clisFilter(filter: $0) },
+                sort: { [weak self] in self?.engine?.clisSort(sort: $0) },
+                clearFilters: { [weak self] in self?.engine?.clisClearFilters() },
+                showWaiting: { [weak self] in self?.engine?.clisShowWaiting() }),
             confirm: { [weak self] in self?.engine?.confirm() },
             dismissConfirm: { [weak self] in self?.engine?.dismissConfirm() },
             dismissNotice: { [weak self] in self?.engine?.dismissNotice() },

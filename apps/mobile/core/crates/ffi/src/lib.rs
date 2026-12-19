@@ -11,6 +11,7 @@ pub mod app_lock;
 pub(crate) mod app_lock_view;
 pub mod backend;
 pub mod boards;
+pub mod clis;
 pub mod cloudflare;
 pub(crate) mod cloudflare_view;
 pub mod core;

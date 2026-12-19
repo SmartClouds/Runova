@@ -43,6 +43,7 @@ import com.runovahq.app.ui.AccountIntents
 import com.runovahq.app.ui.AccountsIntents
 import com.runovahq.app.ui.AppIntents
 import com.runovahq.app.ui.AppRoot
+import com.runovahq.app.ui.ClisIntents
 import com.runovahq.app.ui.CloudflareIntents
 import com.runovahq.app.ui.DeployIntents
 import com.runovahq.app.ui.ProcessEvidenceIntents
@@ -169,6 +170,13 @@ class MainActivity : FragmentActivity(), ViewListener {
             terminalInput = { core.terminalInput(it) },
             terminalScroll = { core.terminalScroll(it) },
             loadProcesses = { core.loadTerminalProcesses(it) },
+            clis = ClisIntents(
+                search = { engine.clisSearch(it) },
+                filter = { engine.clisFilter(it) },
+                sort = { engine.clisSort(it) },
+                clearFilters = { engine.clisClearFilters() },
+                showWaiting = { engine.clisShowWaiting() },
+            ),
             confirm = { engine.confirm() },
             dismissConfirm = { engine.dismissConfirm() },
             dismissNotice = { engine.dismissNotice() },

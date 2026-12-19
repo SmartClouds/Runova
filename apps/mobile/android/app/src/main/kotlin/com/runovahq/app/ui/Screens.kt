@@ -78,6 +78,7 @@ data class AppIntents(
     val terminalInput: (String) -> Unit = {},
     val terminalScroll: (Int) -> Unit = {},
     val loadProcesses: (String) -> Unit = {},
+    val clis: ClisIntents = ClisIntents(),
     val confirm: () -> Unit = {},
     val dismissConfirm: () -> Unit = {},
     val dismissNotice: () -> Unit = {},
