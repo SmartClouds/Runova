@@ -5,6 +5,7 @@ import {
   type CloudMonitorsDeps,
   type CloudStatusDto,
   createCloudMonitors,
+  toService,
 } from './cloud';
 import type { StoredHealthTarget } from './store';
 
@@ -391,6 +392,101 @@ describe('what the page shows', () => {
       region: 'eu-central',
       notifyTelegram: true,
     });
+  });
+
+  it('lists every service the node read, passing or not', async () => {
+    const h = harness();
+    await h.cloud.enable('t-api', ENABLE);
+    const online = h.targets()[0];
+    h.monitors.set(41, {
+      ...h.monitors.get(41)!,
+      status: status({
+        verdict: 'down',
+        state: 'fail',
+        lastCheckedAt: '2026-11-07T08:59:00Z',
+        httpStatus: 503,
+        services: [
+          {
+            key: 'disk:free',
+            status: 'pass',
+            componentType: 'system',
+            observedValue: '26.4',
+            observedUnit: 'percent',
+            message: null,
+            code: null,
+            hint: null,
+          },
+          {
+            key: 'postgres:connection',
+            status: 'fail',
+            componentType: 'datastore',
+            observedValue: null,
+            observedUnit: null,
+            message: 'Connection refused',
+            code: 'ECONNREFUSED',
+            hint: 'Is it running?',
+          },
+        ],
+      }),
+    });
+    await h.cloud.refresh();
+
+    const services = (await h.cloud.result(online, false))?.report?.services;
+
+    expect(services?.map((one) => [one.key, one.status])).toEqual([
+      ['disk:free', 'pass'],
+      ['postgres:connection', 'fail'],
+    ]);
+    expect(services?.[0]).toMatchObject({
+      componentType: 'system',
+      observedValue: '26.4',
+      observedUnit: 'percent',
+      error: null,
+    });
+    expect(services?.[1].error).toEqual({
+      message: 'Connection refused',
+      code: 'ECONNREFUSED',
+      detail: null,
+      stack: null,
+      hint: 'Is it running?',
+      since: null,
+    });
+  });
+
+  it('shows no services from a server that sends none', async () => {
+    const h = harness();
+    await h.cloud.enable('t-api', ENABLE);
+    h.monitors.set(41, {
+      ...h.monitors.get(41)!,
+      status: status({ state: 'pass', lastCheckedAt: '2026-11-07T08:59:00Z' }),
+    });
+    await h.cloud.refresh();
+
+    expect((await h.cloud.result(h.targets()[0], false))?.report?.services).toEqual([]);
+  });
+
+  it('splits a key into its component, measurement and instance', () => {
+    const reading = {
+      status: 'warn',
+      componentType: null,
+      observedValue: null,
+      observedUnit: null,
+      message: null,
+      code: null,
+      hint: null,
+    };
+    expect(toService({ ...reading, key: 'queue:depth#emails' })).toMatchObject({
+      key: 'queue:depth#emails',
+      name: 'queue',
+      measurement: 'depth',
+      status: 'warn',
+      error: { message: 'Reported as degraded with no message.' },
+    });
+    expect(toService({ ...reading, key: 'cache' })).toMatchObject({
+      name: 'cache',
+      measurement: null,
+    });
+    expect(toService({ ...reading, key: 'x', status: 'unknown' }).status).toBe('fail');
   });
 
   it('moves the card the moment a result arrives from the hub', async () => {

@@ -93,6 +93,7 @@ export async function startFakeAccountServer() {
     confirming: false,
     openIncident: null,
     uptime24h: null,
+    services: [] as Record<string, unknown>[],
   };
   /** The monitor as the API answers it: never with its key. */
   const cloudDto = ({ secret: _secret, ...monitor }: CloudMonitor) => monitor;
@@ -494,7 +495,14 @@ export async function startFakeAccountServer() {
     /** What the nodes found: the status the next read answers, and the sample it adds. */
     setCloudResult: (
       id: number,
-      result: { state: string; latencyMs: number | null; region: string; problem?: string | null },
+      result: {
+        state: string;
+        latencyMs: number | null;
+        region: string;
+        problem?: string | null;
+        /** The services the node read, as the API sends them. */
+        services?: Record<string, unknown>[];
+      },
     ) => {
       const monitor = cloudMonitors.get(id);
       if (!monitor) throw new Error(`No online monitor ${id}`);
@@ -509,6 +517,7 @@ export async function startFakeAccountServer() {
         httpStatus: down ? 503 : 200,
         problem: result.problem ?? null,
         region: result.region,
+        services: result.services ?? [],
         openIncident: down
           ? {
               id: 9,

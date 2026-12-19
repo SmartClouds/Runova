@@ -108,7 +108,8 @@ internal static class TestCloudMonitors
         string? confirmId = null,
         int? latencyMs = 120,
         string? problem = null,
-        Guid? id = null) =>
+        Guid? id = null,
+        IReadOnlyList<ServiceReadingRecord>? readings = null) =>
         new(
             id ?? Guid.CreateVersion7(at),
             monitorId,
@@ -119,7 +120,8 @@ internal static class TestCloudMonitors
             state is "unreachable" ? null : latencyMs,
             problem ?? (state is "pass" ? null : "Connection refused"),
             [],
-            confirmId);
+            confirmId,
+            readings);
 
     /// <summary>Hands a node's batch to the API as the Wolverine handler does.</summary>
     public static async Task<BatchStored> IngestAsync(WebsiteApiFactory factory, long nodeId, params CheckResultRecord[] results)

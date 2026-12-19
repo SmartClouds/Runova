@@ -310,8 +310,12 @@ public sealed partial class CheckScheduler(
             });
         }
 
+        result.Readings.Add(report.Services.Take(MaxReadings).Select(ReadingMapper.ToReading));
         return result;
     }
+
+    /// <summary>As many services as the gateway passes on.</summary>
+    internal const int MaxReadings = 50;
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The check of monitor {MonitorId} threw.")]
     private static partial void ProbeCrashed(ILogger logger, long monitorId, Exception exception);

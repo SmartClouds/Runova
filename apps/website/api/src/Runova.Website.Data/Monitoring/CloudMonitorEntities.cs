@@ -120,6 +120,31 @@ public sealed class CloudMonitorStatus
     public string? SuspectProblem { get; set; }
 
     public long? OpenIncidentId { get; set; }
+
+    /// <summary>The services the last check's report listed, passing ones too, already redacted.</summary>
+    public List<CloudMonitorServiceReading> Services { get; set; } = [];
+}
+
+/// <summary>One service of a monitor's last report, kept in a JSON column of its status.</summary>
+public sealed record CloudMonitorServiceReading
+{
+    public string Key { get; init; } = "";
+
+    /// <summary>pass, warn or fail.</summary>
+    public string Status { get; init; } = "";
+
+    public string? ComponentType { get; init; }
+
+    /// <summary>The observed value as text, such as "26.4" or "true".</summary>
+    public string? ObservedValue { get; init; }
+
+    public string? ObservedUnit { get; init; }
+
+    public string? Message { get; init; }
+
+    public string? Code { get; init; }
+
+    public string? Hint { get; init; }
 }
 
 /// <summary>One check's result. Kept for the scope's account type's history days.</summary>

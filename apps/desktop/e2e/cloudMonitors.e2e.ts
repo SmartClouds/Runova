@@ -126,6 +126,39 @@ test('a monitor turned online goes to Runova Cloud with its key, shows what it f
   const card = page.getByRole('article', { name: 'API' });
   await expect(card.getByText('Cloud', { exact: true })).toBeVisible({ timeout: 20_000 });
 
+  // The nodes read every service the endpoint lists, and the panel shows them like a local one's.
+  const reading = (key: string, componentType: string, value: string, unit: string) => ({
+    key,
+    status: 'pass',
+    componentType,
+    observedValue: value,
+    observedUnit: unit,
+    message: null,
+    code: null,
+    hint: null,
+  });
+  server.setCloudResult(online.id, {
+    state: 'pass',
+    latencyMs: 64,
+    region: 'eu-central',
+    services: [
+      reading('disk:free', 'system', '26.4', 'percent'),
+      reading('keycloak:discovery', 'http', '22', 'ms'),
+      reading('migrations:pending', 'datastore', '0', 'migrations'),
+      reading('postgres:connection', 'datastore', '64', 'ms'),
+      reading('queue:depth#message-delivery', 'component', '0', 'jobs'),
+      reading('queue:workers#message-delivery', 'component', '1', 'workers'),
+    ],
+  });
+  await page.getByRole('button', { name: 'Open API' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(panel.getByText('Runova Cloud, eu-central')).toBeVisible({ timeout: 20_000 });
+  const services = panel.getByRole('table', { name: 'Services' });
+  await expect(services.getByRole('row')).toHaveCount(7, { timeout: 20_000 });
+  await expect(services.getByRole('row', { name: /postgres:connection/ })).toContainText('64 ms');
+  await expect(services.getByRole('row', { name: /disk:free/ })).toContainText('26.4 percent');
+
   // The nodes find it down; the panel reads it from the server.
   server.setCloudResult(online.id, {
     state: 'unreachable',
@@ -133,11 +166,8 @@ test('a monitor turned online goes to Runova Cloud with its key, shows what it f
     region: 'eu-central',
     problem: 'Connection refused',
   });
-  await page.getByRole('button', { name: 'Open API' }).click();
-  const panel = page.getByRole('dialog');
   await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(panel.getByText('Runova Cloud, eu-central')).toBeVisible({ timeout: 20_000 });
-  await expect(panel.getByText('Connection refused').first()).toBeVisible();
+  await expect(panel.getByText('Connection refused').first()).toBeVisible({ timeout: 20_000 });
 
   // Paused here, paused there.
   await panel.getByRole('button', { name: 'Pause', exact: true }).click();

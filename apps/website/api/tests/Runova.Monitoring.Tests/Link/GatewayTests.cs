@@ -296,6 +296,33 @@ public sealed class GatewayTests : IAsyncLifetime
     }
 
     [Fact(Timeout = Limit)]
+    public async Task Readings_are_passed_on_clipped_with_empty_strings_as_null()
+    {
+        using var certificate = _pki.Node(42);
+        await using var link = await _gateway.ConnectAsync(certificate, TestContext.Current.CancellationToken);
+        var result = Result(5);
+        result.Readings.Add(new ServiceReading { Key = "disk:free", Status = "pass", ComponentType = "system", ObservedValue = "26.4", ObservedUnit = "percent" });
+        result.Readings.Add(new ServiceReading { Key = new string('k', 500), Status = "failing-long", Message = new string('m', 5_000), Code = "E1", Hint = "Restart it" });
+        for (var i = 0; i < 60; i++)
+        {
+            result.Readings.Add(new ServiceReading { Key = $"extra:{i}", Status = "pass" });
+        }
+
+        var batch = new ResultBatch { BatchId = Guid.NewGuid().ToString() };
+        batch.Results.Add(result);
+        await link.SendAsync(new NodeMessage { Results = batch }, TestContext.Current.CancellationToken);
+        await link.ReceiveAsync(TestContext.Current.CancellationToken);
+
+        var readings = Assert.Single(Assert.Single(_gateway.Link.Of<CheckResultBatch>()).Results).Readings!;
+        Assert.Equal(50, readings.Count);
+        Assert.Equal(new ServiceReadingRecord("disk:free", "pass", "system", "26.4", "percent", null, null, null), readings[0]);
+        Assert.Equal(200, readings[1].Key.Length);
+        Assert.Equal("failing-", readings[1].Status);
+        Assert.Equal(2_000, readings[1].Message!.Length);
+        Assert.Equal(("E1", "Restart it", null), (readings[1].Code, readings[1].Hint, readings[1].ComponentType));
+    }
+
+    [Fact(Timeout = Limit)]
     public async Task No_ack_while_the_broker_is_down()
     {
         using var certificate = _pki.Node(42);

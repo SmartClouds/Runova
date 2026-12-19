@@ -739,16 +739,13 @@ export function HealthTargetDetail({
                   </Section>
                 )}
 
-                {/* Runova Cloud only reads the HTTP answer, so a cloud monitor has no checks to list. */}
-                {target.runMode !== 'cloud' && (
-                  <Section title="Services">
-                    {report ? (
-                      <ServicesTable services={report.services} />
-                    ) : (
-                      <p className="text-xs text-muted-foreground">No report yet.</p>
-                    )}
-                  </Section>
-                )}
+                <Section title="Services">
+                  {report ? (
+                    <ServicesTable services={report.services} />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No report yet.</p>
+                  )}
+                </Section>
 
                 <DiagnosisSection
                   diagnosis={incident?.diagnosis ?? null}

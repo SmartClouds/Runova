@@ -77,18 +77,35 @@ describe('HealthTargetDetail', () => {
     expect(await navigator.clipboard.readText()).toContain('at connect (db.js:10:5)');
   });
 
-  it('leaves the services out for a cloud monitor, which only reads the HTTP answer', async () => {
+  it('lists the services Runova Cloud read for a cloud monitor', async () => {
     renderPanel({
       'health.get': async () =>
         detail({
           target: target({ runMode: 'cloud' }),
-          report: report({ services: [] }),
+          report: report({
+            services: [
+              {
+                key: 'disk:free',
+                name: 'disk',
+                measurement: 'free',
+                componentId: null,
+                componentType: 'system',
+                status: 'pass',
+                observedValue: '26.4',
+                observedUnit: 'percent',
+                time: null,
+                error: null,
+              },
+            ],
+          }),
         }),
     });
     const view = await panel();
     expect(within(view).getByText('Checked from')).toBeInTheDocument();
-    expect(within(view).queryByRole('region', { name: 'Services' })).toBeNull();
-    expect(within(view).queryByText('The endpoint lists no checks.')).toBeNull();
+    const table = within(view).getByRole('table', { name: 'Services' });
+    expect(within(table).getByText('disk:free')).toBeInTheDocument();
+    expect(within(table).getByText('system')).toBeInTheDocument();
+    expect(within(table).getByText('26.4 percent')).toBeInTheDocument();
   });
 
   it('shows the reported version beside the release, or says it was not given', async () => {

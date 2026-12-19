@@ -254,6 +254,46 @@ public sealed class NodeTests : IDisposable
     }
 
     [Fact]
+    public void A_result_carries_a_reading_for_every_service_passing_or_not()
+    {
+        var report = HealthParser.Parse(new HealthResponseInput(
+            200, "application/health+json",
+            """
+            { "status": "fail", "checks": {
+              "disk:free": [{ "status": "pass", "componentType": "system", "observedValue": 26.4, "observedUnit": "percent" }],
+              "postgres:connection": [{ "status": "fail", "componentType": "datastore", "output": "refused", "runova": { "errorCode": "ECONNREFUSED", "hint": "Is it running?" } }],
+              "flags:ready": [{ "status": "warn", "observedValue": false }],
+              "cache": [{ "status": "pass", "observedValue": "warm" }]
+            } }
+            """,
+            42, DateTimeOffset.UtcNow));
+
+        var result = CheckScheduler.ToResult(new MonitorDefinition { Id = 9, Version = 3 }, report, null);
+
+        Assert.Equal(["disk:free", "postgres:connection", "flags:ready", "cache"], result.Readings.Select(r => r.Key));
+        var disk = result.Readings[0];
+        Assert.Equal(("pass", "system", "26.4", "percent", ""), (disk.Status, disk.ComponentType, disk.ObservedValue, disk.ObservedUnit, disk.Message));
+        var postgres = result.Readings[1];
+        Assert.Equal(("fail", "datastore", "", "refused"), (postgres.Status, postgres.ComponentType, postgres.ObservedValue, postgres.Message));
+        Assert.Equal(("ECONNREFUSED", "Is it running?"), (postgres.Code, postgres.Hint));
+        Assert.Equal(("warn", "", "false"), (result.Readings[2].Status, result.Readings[2].ComponentType, result.Readings[2].ObservedValue));
+        Assert.Equal("warm", result.Readings[3].ObservedValue);
+    }
+
+    [Fact]
+    public void A_result_carries_at_most_fifty_readings()
+    {
+        var checks = string.Join(",", Enumerable.Range(0, 80).Select(i => $"\"svc:{i}\": [{{ \"status\": \"pass\" }}]"));
+        var report = HealthParser.Parse(new HealthResponseInput(
+            200, "application/health+json", $$"""{ "status": "pass", "checks": { {{checks}} } }""", 5, DateTimeOffset.UtcNow));
+
+        var result = CheckScheduler.ToResult(new MonitorDefinition { Id = 1, Version = 1 }, report, null);
+
+        Assert.Equal(CheckScheduler.MaxReadings, result.Readings.Count);
+        Assert.Equal("svc:0", result.Readings[0].Key);
+    }
+
+    [Fact]
     public void The_healthcheck_is_healthy_only_while_the_loop_touches_its_file()
     {
         Assert.Equal(1, Healthz.Check(_data));

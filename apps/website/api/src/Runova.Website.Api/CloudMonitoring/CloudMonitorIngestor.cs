@@ -144,6 +144,7 @@ internal sealed class CloudMonitorIngestor(
             status.Problem = problem;
             status.LastNodeId = nodeId;
             status.LastRegion = region.GetValueOrDefault(nodeId);
+            status.Services = CloudMonitorMapper.ToReadings(result.Readings ?? []);
         }
 
         if (!string.IsNullOrEmpty(result.ConfirmId))

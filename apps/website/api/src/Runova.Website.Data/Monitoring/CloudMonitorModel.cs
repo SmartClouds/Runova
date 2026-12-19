@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Runova.Website.Data.Accounts;
 using Runova.Website.Data.Identity;
 
@@ -7,6 +9,8 @@ namespace Runova.Website.Data.Monitoring;
 /// <summary>The tables behind online monitors (E55).</summary>
 internal static class CloudMonitorModel
 {
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
     public static void ConfigureCloudMonitors(this ModelBuilder builder)
     {
         builder.Entity<CloudMonitor>(monitor =>
@@ -38,6 +42,15 @@ internal static class CloudMonitorModel
             status.Property(s => s.LastRegion).HasMaxLength(32);
             status.Property(s => s.SuspectState).HasMaxLength(16);
             status.Property(s => s.SuspectProblem).HasMaxLength(500);
+            // A plain jsonb column rather than a JSON complex type: the status is read with FromSql
+            // (FOR UPDATE), and EF can not shape a complex JSON collection from raw SQL.
+            status.Property(s => s.Services).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+                services => JsonSerializer.Serialize(services, _json),
+                json => JsonSerializer.Deserialize<List<CloudMonitorServiceReading>>(json, _json) ?? new List<CloudMonitorServiceReading>(),
+                new ValueComparer<List<CloudMonitorServiceReading>>(
+                    (a, b) => a!.SequenceEqual(b!),
+                    services => services.Aggregate(0, (hash, one) => HashCode.Combine(hash, one)),
+                    services => services.ToList()));
             status.HasIndex(s => s.NodeId);
             status.HasOne<MonitoringNode>().WithMany().HasForeignKey(s => s.NodeId).OnDelete(DeleteBehavior.SetNull);
             status.HasOne<CloudMonitor>().WithOne().HasForeignKey<CloudMonitorStatus>(s => s.MonitorId).OnDelete(DeleteBehavior.Cascade);

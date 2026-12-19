@@ -1,3 +1,4 @@
+using Runova.Monitoring.Contracts;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Core.Monitoring;
 using Runova.Website.Data.Monitoring;
@@ -8,7 +9,7 @@ public class CloudMonitorMapperTests
 {
     private static readonly DateTimeOffset _at = new(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
 
-    private static readonly CloudMonitorStatusDto _status = new("up", "ok", _at, 120, 200, null, "eu", false, null, 0.9987);
+    private static readonly CloudMonitorStatusDto _status = new("up", "ok", _at, 120, 200, null, "eu", false, null, 0.9987, []);
 
     private static readonly MonitoringNode _node = new() { Id = 4, Name = "eu-1", Region = "eu", Capacity = 50, EnrollmentTokenHash = [1] };
 
@@ -108,6 +109,28 @@ public class CloudMonitorMapperTests
     }
 
     [Fact]
+    public void A_nodes_readings_are_kept_and_shown_member_for_member()
+    {
+        ServiceReadingRecord[] readings =
+        [
+            new("disk:free", "pass", "system", "26.4", "percent", null, null, null),
+            new("postgres:connection", "fail", "datastore", null, null, "refused", "ECONNREFUSED", "Is it running?"),
+        ];
+
+        var kept = CloudMonitorMapper.ToReadings(readings);
+        var shown = CloudMonitorMapper.ToDtos(kept);
+
+        Assert.Equal(["disk:free", "postgres:connection"], kept.Select(r => r.Key));
+        Assert.Equal(
+            [
+                new CloudMonitorServiceDto("disk:free", "pass", "system", "26.4", "percent", null, null, null),
+                new CloudMonitorServiceDto("postgres:connection", "fail", "datastore", null, null, "refused", "ECONNREFUSED", "Is it running?"),
+            ],
+            shown);
+        Assert.Empty(CloudMonitorMapper.ToDtos([]));
+    }
+
+    [Fact]
     public void The_dtos_carry_no_secret()
     {
         // Whether there is a key and when it changed, never the key.
@@ -115,5 +138,6 @@ public class CloudMonitorMapperTests
         Assert.Empty(SecretProperties.In(typeof(CloudMonitorLiveDto)));
         Assert.Empty(SecretProperties.In(typeof(CloudMonitorSampleDto)));
         Assert.Empty(SecretProperties.In(typeof(CloudMonitorHourDto)));
+        Assert.Empty(SecretProperties.In(typeof(CloudMonitorServiceDto)));
     }
 }

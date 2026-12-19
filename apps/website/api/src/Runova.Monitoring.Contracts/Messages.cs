@@ -53,9 +53,24 @@ public sealed record CheckResultRecord(
     int? LatencyMs,
     string? Problem,
     IReadOnlyList<ServiceProblemRecord> Services,
-    string? ConfirmId);
+    string? ConfirmId,
+    IReadOnlyList<ServiceReadingRecord>? Readings = null);
 
 public sealed record ServiceProblemRecord(string Key, string Status, string Message);
+
+/// <summary>
+/// One service of a report, passing or not. A gateway from before readings sends none, so
+/// <see cref="CheckResultRecord.Readings"/> may be null.
+/// </summary>
+public sealed record ServiceReadingRecord(
+    string Key,
+    string Status,
+    string? ComponentType,
+    string? ObservedValue,
+    string? ObservedUnit,
+    string? Message,
+    string? Code,
+    string? Hint);
 
 /// <summary>A node asks for a fresh certificate; the API answers with <see cref="CertificateRenewed"/>.</summary>
 public sealed record RenewNodeCertificate(long NodeId, string PresentedSerial, byte[] Csr);

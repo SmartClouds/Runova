@@ -1430,7 +1430,12 @@ CloudMonitorStatusDto, "createdAt": time, "updatedAt": time, "version": string`.
 "lastCheckedAt": time | null, "latencyMs": int | null, "httpStatus": int | null, "problem": string
 | null (redacted by the node), "region": string | null, "confirming": bool (a change waits for its
 second sample or a second opinion), "openIncident": CloudMonitorIncidentDto | null, "uptime24h":
-number | null (0 to 1) }`.
+number | null (0 to 1), "services": CloudMonitorServiceDto[] (the last check's services, passing
+ones too; empty before the first check and from a node too old to send them) }`.
+`CloudMonitorServiceDto`: `{ "key": string, "status": "pass" | "warn" | "fail", "componentType":
+string | null, "observedValue": string | null (as text, such as "26.4"), "observedUnit": string |
+null, "message": string | null, "code": string | null, "hint": string | null }`, all redacted by
+the node.
 `CloudMonitorSampleDto`: `{ "at": time, "state": string, "latencyMs": int | null, "httpStatus":
 int | null, "region": string | null, "problem": string | null }`.
 `CloudMonitorHourDto`: `{ "hour": time (UTC), "checks": int, "failures": int, "warnings": int,

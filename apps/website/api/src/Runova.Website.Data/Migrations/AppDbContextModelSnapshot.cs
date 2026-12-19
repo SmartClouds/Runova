@@ -4310,6 +4310,12 @@ namespace Runova.Website.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("Services")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("State")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");

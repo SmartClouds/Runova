@@ -102,6 +102,7 @@ internal sealed class CloudMonitorViews(AppDbContext db, TimeProvider time)
             status?.LastRegion,
             status is not null && !monitor.Paused && (status.Pending || status.ConfirmId is not null),
             open,
-            uptime is { } u ? Math.Round(u, 4) : null);
+            uptime is { } u ? Math.Round(u, 4) : null,
+            status is null ? [] : CloudMonitorMapper.ToDtos(status.Services));
     }
 }

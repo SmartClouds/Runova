@@ -32,7 +32,8 @@ public sealed record CloudMonitorDto(
 /// <summary>
 /// Where a monitor stands. <c>verdict</c> is up, down (an incident is open), degraded (its last
 /// check warned), paused or unknown (no check yet). <c>confirming</c> is true while a change waits
-/// for its second sample or a second opinion.
+/// for its second sample or a second opinion. <c>services</c> are the last check's services,
+/// passing ones too; empty before the first check, and for a node too old to send them.
 /// </summary>
 public sealed record CloudMonitorStatusDto(
     string Verdict,
@@ -44,7 +45,19 @@ public sealed record CloudMonitorStatusDto(
     string? Region,
     bool Confirming,
     CloudMonitorIncidentDto? OpenIncident,
-    double? Uptime24h);
+    double? Uptime24h,
+    IReadOnlyList<CloudMonitorServiceDto> Services);
+
+/// <summary>One service of the last check: pass, warn or fail, with its reading and error.</summary>
+public sealed record CloudMonitorServiceDto(
+    string Key,
+    string Status,
+    string? ComponentType,
+    string? ObservedValue,
+    string? ObservedUnit,
+    string? Message,
+    string? Code,
+    string? Hint);
 
 public sealed record CloudMonitorIncidentDto(
     long Id,

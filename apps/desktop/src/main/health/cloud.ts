@@ -1,11 +1,13 @@
 import {
   cloudSecretFor,
   cloudUrlProblem,
+  type HealthCheckStatus,
   type HealthHourBucket,
   type HealthIncident,
   type HealthProbeState,
   type HealthReport,
   type HealthSample,
+  type HealthServiceResult,
   healthHoursFromSamples,
   INITIAL_HEALTH_TRACK,
 } from '@runova/core';
@@ -42,6 +44,18 @@ export interface CloudIncidentDto {
   confirmedFrom: string | null;
 }
 
+/** One service of the last check, as a node read it. */
+export interface CloudServiceDto {
+  key: string;
+  status: string;
+  componentType: string | null;
+  observedValue: string | null;
+  observedUnit: string | null;
+  message: string | null;
+  code: string | null;
+  hint: string | null;
+}
+
 export interface CloudStatusDto {
   verdict: 'up' | 'down' | 'degraded' | 'paused' | 'unknown';
   state: string | null;
@@ -53,6 +67,8 @@ export interface CloudStatusDto {
   confirming: boolean;
   openIncident: CloudIncidentDto | null;
   uptime24h: number | null;
+  /** Every service of the last check. A server from before services sends none. */
+  services?: CloudServiceDto[];
 }
 
 export interface CloudMonitorDto {
@@ -163,6 +179,14 @@ const PROBE_STATES: readonly HealthProbeState[] = [
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
+const CHECK_STATUSES: readonly HealthCheckStatus[] = ['pass', 'warn', 'fail'];
+
+function checkStatus(value: string): HealthCheckStatus {
+  return CHECK_STATUSES.includes(value as HealthCheckStatus)
+    ? (value as HealthCheckStatus)
+    : 'fail';
+}
+
 function probeState(value: string | null | undefined): HealthProbeState | null {
   return PROBE_STATES.includes(value as HealthProbeState) ? (value as HealthProbeState) : null;
 }
@@ -201,7 +225,43 @@ export function toIncident(targetId: string, incident: CloudIncidentDto): Health
   };
 }
 
-/** The last result as the page's report: the server keeps no services or body, only the line. */
+/**
+ * A node's reading as the page's service. The key is "component:measurement", with "#instance"
+ * after it when the endpoint listed more than one; the server keeps no detail, stack or time.
+ */
+export function toService(service: CloudServiceDto): HealthServiceResult {
+  const [check = service.key] = service.key.split('#');
+  const [name = check, ...rest] = check.split(':');
+  const status = checkStatus(service.status);
+  return {
+    key: service.key,
+    name,
+    measurement: rest.length > 0 ? rest.join(':') : null,
+    componentId: null,
+    componentType: service.componentType,
+    status,
+    observedValue: service.observedValue,
+    observedUnit: service.observedUnit,
+    time: null,
+    error:
+      status === 'pass'
+        ? null
+        : {
+            message:
+              service.message ??
+              (status === 'fail'
+                ? 'Reported as failing with no error message.'
+                : 'Reported as degraded with no message.'),
+            code: service.code,
+            detail: null,
+            stack: null,
+            hint: service.hint,
+            since: null,
+          },
+  };
+}
+
+/** The last result as the page's report: the server keeps the services, but no body. */
 function reportOf(status: CloudStatusDto): HealthReport | null {
   const state = probeState(status.state);
   const checkedAt = ms(status.lastCheckedAt);
@@ -216,7 +276,7 @@ function reportOf(status: CloudStatusDto): HealthReport | null {
     releaseId: null,
     version: null,
     output: null,
-    services: [],
+    services: (status.services ?? []).map(toService),
     problem: state === 'pass' ? null : status.problem,
     raw: null,
   };

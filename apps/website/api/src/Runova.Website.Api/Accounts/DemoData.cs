@@ -121,19 +121,24 @@ internal static class DemoData
         return new(
         [
             Monitor(-201, "Storefront", "https://shop.northwind.example/", "production", now, paused: false,
-                new("up", "ok", checkedAt, 182, 200, null, "eu-central", false, null, 1.0)),
+                new("up", "ok", checkedAt, 182, 200, null, "eu-central", false, null, 1.0, [])),
             Monitor(-202, "Checkout API", "https://api.northwind.example/health", "production", now, paused: false,
-                new("up", "ok", checkedAt, 241, 200, null, "us-east", false, null, 0.9861)),
+                new("up", "ok", checkedAt, 241, 200, null, "us-east", false, null, 0.9861,
+                [
+                    new("postgres:connection", "pass", "datastore", "18", "ms", null, null, null),
+                    new("queue:depth#emails", "pass", "component", "0", "jobs", null, null, null),
+                    new("disk:free", "pass", "system", "41.2", "percent", null, null, null),
+                ])),
             Monitor(-203, "Admin dashboard", "https://admin.northwind.example/", "production", now, paused: false,
-                new("down", "problem", checkedAt, null, null, "Connection timed out after 10 s", "eu-central", false, incident, 0.9583)),
+                new("down", "problem", checkedAt, null, null, "Connection timed out after 10 s", "eu-central", false, incident, 0.9583, [])),
             Monitor(-205, "Image CDN", "https://cdn.northwind.example/ping", "production", now, paused: false,
-                new("degraded", "warn", checkedAt, 2380, 200, "Slow answer: 2.4 s", "eu-central", false, null, 0.9931)),
+                new("degraded", "warn", checkedAt, 2380, 200, "Slow answer: 2.4 s", "eu-central", false, null, 0.9931, [])),
             Monitor(-204, "Staging storefront", "https://staging.northwind.example/", "staging", now, paused: true,
                 PausedStatus(now)),
         ]);
     }
 
-    public static CloudMonitorStatusDto PausedStatus(DateTimeOffset now) => new("paused", "ok", now.AddDays(-2), 205, 200, null, "eu-central", false, null, null);
+    public static CloudMonitorStatusDto PausedStatus(DateTimeOffset now) => new("paused", "ok", now.AddDays(-2), 205, 200, null, "eu-central", false, null, null, []);
 
     /// <summary>Exactly what the phone's own made-up computer expects to find.</summary>
     public static RemoteDirectoryDto ReachableDevices(DateTimeOffset now)

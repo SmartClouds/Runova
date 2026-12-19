@@ -296,7 +296,8 @@ internal sealed partial class NodeLink(
                 result.LatencyMs >= 0 ? result.LatencyMs : null,
                 string.IsNullOrEmpty(result.Problem) ? null : Clip(result.Problem, MaxText),
                 [.. result.Services.Take(MaxServices).Select(s => new ServiceProblemRecord(Clip(s.Key, MaxKey), Clip(s.Status, 8), Clip(s.Message, MaxText)))],
-                string.IsNullOrEmpty(result.ConfirmId) ? null : Clip(result.ConfirmId, 64)));
+                string.IsNullOrEmpty(result.ConfirmId) ? null : Clip(result.ConfirmId, 64),
+                [.. result.Readings.Take(MaxServices).Select(ReadingMapper.ToRecord)]));
         }
 
         try

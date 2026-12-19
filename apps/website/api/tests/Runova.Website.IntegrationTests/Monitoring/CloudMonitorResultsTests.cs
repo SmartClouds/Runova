@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Runova.Monitoring.Contracts;
 using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Api.CloudMonitoring;
 using Runova.Website.Api.Monitoring;
@@ -72,6 +73,37 @@ public sealed class CloudMonitorResultsTests(PostgresFixture postgres) : IAsyncL
         var (body, _) = await ReadAsync(client, id);
         Assert.Equal("up", body.GetProperty("status").GetProperty("verdict").GetString());
         Assert.Equal("eu-central", body.GetProperty("status").GetProperty("region").GetString());
+    }
+
+    [Fact]
+    public async Task The_status_shows_every_service_of_the_newest_check()
+    {
+        var node = await OnlineNodeAsync(_factory, "eu-1", "eu-central", Now);
+        var (_, client) = await AccountAsync(_factory);
+        var id = await CreatedAsync(client, Monitor(await PersonalScopeAsync(client)));
+        ServiceReadingRecord[] newest =
+        [
+            new("disk:free", "pass", "system", "26.4", "percent", null, null, null),
+            new("postgres:connection", "fail", "datastore", null, null, "'; DROP TABLE \"CloudMonitorStatuses\"; --", "ECONNREFUSED", "Is it running?"),
+        ];
+
+        await IngestAsync(_factory, node, Result(id, "fail", Now.AddMinutes(1), readings: newest));
+        // A result that arrives late is older than the one shown, so it changes nothing.
+        await IngestAsync(_factory, node, Result(id, "pass", Now, readings: [new("cache", "pass", null, null, null, null, null, null)]));
+
+        var (body, _) = await ReadAsync(client, id);
+        var services = body.GetProperty("status").GetProperty("services").EnumerateArray().ToList();
+        Assert.Equal(["disk:free", "postgres:connection"], services.Select(s => s.GetProperty("key").GetString()));
+        Assert.Equal("26.4", services[0].GetProperty("observedValue").GetString());
+        Assert.Equal("percent", services[0].GetProperty("observedUnit").GetString());
+        Assert.Equal("system", services[0].GetProperty("componentType").GetString());
+        Assert.Equal(newest[1].Message, services[1].GetProperty("message").GetString());
+        Assert.Equal("ECONNREFUSED", services[1].GetProperty("code").GetString());
+
+        // A node from before readings sends none, so the list empties rather than going stale.
+        await IngestAsync(_factory, node, Result(id, "pass", Now.AddMinutes(2)));
+        (body, _) = await ReadAsync(client, id);
+        Assert.Empty(body.GetProperty("status").GetProperty("services").EnumerateArray());
     }
 
     [Fact]

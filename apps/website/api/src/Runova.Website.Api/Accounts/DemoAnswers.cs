@@ -533,7 +533,7 @@ internal static class DemoAnswers
                 Paused = paused,
                 Status = paused
                     ? monitor.Status with { Verdict = "paused", Confirming = false, OpenIncident = null }
-                    : new CloudMonitorStatusDto("unknown", null, null, null, null, null, null, false, null, null),
+                    : new CloudMonitorStatusDto("unknown", null, null, null, null, null, null, false, null, null, []),
             };
         }
 

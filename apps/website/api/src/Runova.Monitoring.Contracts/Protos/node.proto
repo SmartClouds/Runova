@@ -79,6 +79,9 @@ message CheckResult {
   repeated ServiceProblem services = 9;
   // Set when this result answers a ConfirmCheck.
   string confirm_id = 10;
+  // Every service the report listed, passing ones too, already redacted, so the apps can show
+  // the whole list for an online monitor. A node from before this field sends none.
+  repeated ServiceReading readings = 11;
 }
 
 message ServiceProblem {
@@ -86,6 +89,21 @@ message ServiceProblem {
   // warn or fail.
   string status = 2;
   string message = 3;
+}
+
+message ServiceReading {
+  string key = 1;
+  // pass, warn or fail.
+  string status = 2;
+  // The endpoint's componentType ("datastore", "http"); empty when it gave none.
+  string component_type = 3;
+  // The observed value as text ("26.4", "true", "ok"); empty when it gave none.
+  string observed_value = 4;
+  string observed_unit = 5;
+  // The service's error, when it has one.
+  string message = 6;
+  string code = 7;
+  string hint = 8;
 }
 
 message ServerMessage {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Riok.Mapperly.Abstractions;
+using Runova.Monitoring.Contracts;
 using Runova.Monitoring.Contracts.Link;
 using Runova.Website.Core.Monitoring;
 using Runova.Website.Data.Monitoring;
@@ -35,6 +36,11 @@ internal static partial class CloudMonitorMapper
     public static partial CloudMonitorDto ToDto(CloudMonitor monitor, CloudMonitorStatusDto status, bool muted, bool canWrite);
 
     public static partial CloudMonitorLiveDto ToLiveDto(CloudMonitorDto monitor);
+
+    /// <summary>The services a node read, as the status keeps them.</summary>
+    public static partial List<CloudMonitorServiceReading> ToReadings(IEnumerable<ServiceReadingRecord> readings);
+
+    public static partial IReadOnlyList<CloudMonitorServiceDto> ToDtos(IEnumerable<CloudMonitorServiceReading> services);
 
     public static partial IQueryable<CloudMonitorSampleDto> ProjectToDto(this IQueryable<CloudMonitorSampleRow> rows);
 

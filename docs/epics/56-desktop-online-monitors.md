@@ -58,7 +58,8 @@ the inbox and as OS notifications, and the monitor can also send them to Telegra
   detail build the usual result record from the server: the last status as the report, the samples
   of the last 24 hours (with percentiles worked out here), the hours further back, and the
   incidents. So the board, the cards, the charts and the detail did not change shape. The server
-  keeps no services or body, so a cloud monitor's detail shows the one line it has.
+  keeps no body, but since 2026-12-19 it keeps the last check's services (the node sends every one,
+  passing ones too), so a cloud monitor's detail lists them like a local one's.
 - **Live.** The online monitors listen on the hub connection the dependency alerts already hold
   (a new `attach` hook): `CloudMonitorUpdated` updates the cached status and appends the sample, so
   a card moves without another request (AC2); `CloudMonitorsChanged` and every reconnect read the
