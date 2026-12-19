@@ -62,6 +62,11 @@ const userData = useTempUserData();
 
 let terminal: typeof import('./terminal');
 
+// Loaded once at collection, which has no time limit, so the cold first load (slow on the Mac
+// runner's hard disk while every worker starts at once) stays out of the first hook's 20 s. The
+// hook imports them again after vi.resetModules and reuses the transformed files.
+await import('./agents');
+
 beforeEach(async () => {
   terminal = await import('./terminal');
   await loadIpc(

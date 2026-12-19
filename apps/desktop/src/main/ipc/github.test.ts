@@ -79,6 +79,11 @@ function signedOut(): Error {
   });
 }
 
+// Loaded once at collection, which has no time limit, so the cold first load (slow on the Mac
+// runner's hard disk while every worker starts at once) stays out of the first hook's 20 s. The
+// hook imports it again after vi.resetModules and reuses the transformed files.
+await import('./github');
+
 beforeEach(async () => {
   vi.clearAllMocks();
   Object.assign(env, { ghAvailable: true, github: { ...REF }, folders: [] });

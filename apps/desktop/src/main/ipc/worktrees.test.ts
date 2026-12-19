@@ -59,6 +59,11 @@ async function create(branch: string, extra: Partial<{ base: string; path: strin
   return result.worktree;
 }
 
+// Loaded once at collection, which has no time limit, so the cold first load (slow on the Mac
+// runner's hard disk while every worker starts at once) stays out of the first hook's 20 s. The
+// hook imports it again after vi.resetModules and reuses the transformed files.
+await import('./worktrees');
+
 beforeEach(async () => {
   repo = initGitRepo({ 'README.md': '# demo\n', '.gitignore': '.env\n' });
   userData.writeData('projects.json', [

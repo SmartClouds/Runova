@@ -20,6 +20,11 @@ function load(): Promise<typeof import('./lastRoute')> {
   return import('./lastRoute');
 }
 
+// Loaded once at collection, which has no time limit, so the cold first load (slow on the Mac
+// runner's hard disk while every worker starts at once) stays out of the first test's 20 s. Each
+// test imports it again after vi.resetModules and reuses the transformed files.
+await load();
+
 function savedFile(): unknown {
   return JSON.parse(readFileSync(userData.dataFile('last-route.json'), 'utf-8'));
 }
