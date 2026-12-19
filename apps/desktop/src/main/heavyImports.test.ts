@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -24,22 +25,33 @@ function walk(dir: string): string[] {
   );
 }
 
+const files = walk(main).filter((path) => path.endsWith('.ts'));
+const sources = files.filter((path) => !path.endsWith('.test.ts'));
+const tests = files.filter((path) => path.endsWith('.test.ts'));
+
+// Every file is read once here, concurrently and at collection, which has no time limit. Read one
+// by one inside the test, the 1,800 files took longer than its 20 s on the Mac runner's cold disk
+// (CI 50445994507), as githubCli.test.ts's scan once did.
+const text = new Map(
+  await Promise.all(files.map(async (path) => [path, await readFile(path, 'utf8')] as const)),
+);
+const known = new Set(files);
+const sourceOf = (path: string) => text.get(path) ?? '';
+
 function resolveFrom(from: string, spec: string): string | undefined {
   const target = resolve(dirname(from), spec);
-  return [`${target}.ts`, join(target, 'index.ts')].find((path) => existsSync(path));
+  return [`${target}.ts`, join(target, 'index.ts')].find(
+    (path) => known.has(path) || existsSync(path),
+  );
 }
 
 const relativeSpecs = (source: string, pattern: RegExp) =>
   [...source.matchAll(pattern)].map((match) => match[1] as string);
 
-const files = walk(main).filter((path) => path.endsWith('.ts'));
-const sources = files.filter((path) => !path.endsWith('.test.ts'));
-const tests = files.filter((path) => path.endsWith('.test.ts'));
-
 // What each module imports for real, leaving out `import type`, which loads nothing.
 const imports = new Map(
   sources.map((path) => {
-    const source = readFileSync(path, 'utf8');
+    const source = sourceOf(path);
     const specs = relativeSpecs(
       source,
       /^(?:import|export)\s(?!type\b)[^;]*?from '(\.{1,2}\/[^']+)'/gms,
@@ -61,7 +73,7 @@ function reach(starts: Iterable<string>): Set<string> {
 }
 
 const heavy = new Set(
-  sources.filter((path) => readFileSync(path, 'utf8').includes("from '@runova/studio/node'")),
+  sources.filter((path) => sourceOf(path).includes("from '@runova/studio/node'")),
 );
 for (let grew = true; grew; ) {
   grew = false;
@@ -75,7 +87,7 @@ for (let grew = true; grew; ) {
 
 /** The heavy modules a test file imports only inside its hooks and tests. */
 function coldImports(path: string): string[] {
-  const source = readFileSync(path, 'utf8');
+  const source = sourceOf(path);
   const resolveAll = (specs: string[]) => specs.flatMap((spec) => resolveFrom(path, spec) ?? []);
   const mocked = new Set(resolveAll(relativeSpecs(source, /vi\.mock\(\s*'(\.{1,2}\/[^']+)'/g)));
   // An indented import is inside a function; one at the start of a line runs at collection.
