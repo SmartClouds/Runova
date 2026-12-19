@@ -31,6 +31,14 @@ if (!marked[sqliteWarningFiltered]) {
   }) as typeof process.emitWarning;
 }
 
+// Nearly every main process module imports @runova/core, a barrel of about 300 files. The first
+// test files on the Mac runner start in nine workers at once on a cold hard disk, and a hook or
+// test that loaded core there could pass its 20 s on that load alone (worktrees, lastRoute, agents,
+// pipelines/watcher, tasksHealth and hookServer in the 4.10.0 CI runs). Loading it here, before the
+// file's timers start, keeps that cold load out of them.
+await import('@runova/core');
+await import('@runova/protocol');
+
 afterEach(() => {
   resetElectronMock();
   vi.useRealTimers();
