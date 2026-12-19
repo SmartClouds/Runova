@@ -1,26 +1,19 @@
-import type { ShareableGroup, TeamRole, TeamView } from '@shared/syncTypes';
+import type { TeamRole, TeamView } from '@shared/syncTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { ExternalLink, Key, Plus, Search, UserPlus, Users } from '@/components/icons';
+import { ExternalLink, Key, Plus, UserPlus, Users } from '@/components/icons';
 import { Chip, Notice, SectionCard } from '@/components/pageKit';
 import { SECTION_WELL } from '@/components/pageKit/styles';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { errorText, relativeTime, useSyncOverview } from '@/hooks/useAccount';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
+import { ShareDialog } from './ShareDialog';
 
 /**
  * Teams (E48): the teams of the account, invitations waiting for it, the people in a team, and
@@ -365,116 +358,5 @@ function SharedList({ teamId }: { teamId: number }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Pick items from any shareable collection and move them into the team. */
-function ShareDialog({ team, onClose }: { team: TeamView; onClose: () => void }) {
-  const client = useQueryClient();
-  const shareable = useQuery({
-    queryKey: queryKeys.syncShareable,
-    queryFn: () => window.runova.sync.shareable(),
-  });
-  const [filter, setFilter] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const groups = useMemo<ShareableGroup[]>(
-    () =>
-      (shareable.data ?? [])
-        .map((g) => ({
-          ...g,
-          items: g.items.filter(
-            (i) => i.teamId === null && i.title.toLowerCase().includes(filter.toLowerCase()),
-          ),
-        }))
-        .filter((g) => g.items.length > 0),
-    [shareable.data, filter],
-  );
-  const toggle = (key: string) =>
-    setPicked((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const share = async () => {
-    setBusy(true);
-    try {
-      for (const key of picked) {
-        const [collection, itemId] = key.split('\u0000') as [string, string];
-        await window.runova.sync.share({ collection, itemId, teamId: team.id });
-      }
-      toast.success(
-        `Shared ${picked.size} ${picked.size === 1 ? 'item' : 'items'} with ${team.name}.`,
-      );
-      void client.invalidateQueries({ queryKey: queryKeys.syncShareable });
-      onClose();
-    } catch (error) {
-      toast.error(errorText(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Share with {team.name}</DialogTitle>
-          <DialogDescription>
-            Shared items move into the team: every member gets them, and they leave your own list.
-            Stop sharing to bring one back.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Find"
-            placeholder="Find"
-            className="pl-8"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
-        <div className="max-h-80 overflow-y-auto">
-          {groups.map((g) => (
-            <fieldset key={g.collection} className="mb-3">
-              <legend className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
-                {g.label}
-              </legend>
-              {g.items.map((i) => {
-                const key = `${g.collection}\u0000${i.id}`;
-                return (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-foreground/[0.04]"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={picked.has(key)}
-                      onChange={() => toggle(key)}
-                      className="accent-[hsl(var(--primary))]"
-                    />
-                    <span className="truncate">{i.title}</span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          ))}
-          {groups.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Nothing left to share here.
-            </p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button shape="pill" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button shape="pill" disabled={busy || picked.size === 0} onClick={share}>
-            {busy ? 'Sharing…' : `Share ${picked.size || ''}`.trim()}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
