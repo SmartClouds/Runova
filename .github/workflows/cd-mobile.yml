@@ -304,6 +304,10 @@ jobs:
           else
             sh apps/mobile/ios/scripts/build-core.sh
           fi
+          # project.yml holds both apps, and xcodegen refuses it while a target's source folder is
+          # missing. Only the bindings of the app being built were generated above; the other
+          # app's folder can stay empty, since its targets are not in this app's scheme.
+          mkdir -p apps/mobile/ios/Generated apps/mobile/ios/GeneratedMail
           cd apps/mobile/ios && xcodegen generate
 
       - name: Archive and upload to TestFlight
