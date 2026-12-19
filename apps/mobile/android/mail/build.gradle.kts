@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("appVersionName") as String?) ?: "4.10.0"
+        versionName = (findProperty("appVersionName") as String?) ?: "4.11.0"
 
         // The same Firebase project as the Runova app, in which Runova Mail is an app of its own. Empty
         // until there is one. The app then says that it can not be woken.
