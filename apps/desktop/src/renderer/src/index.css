@@ -1887,8 +1887,10 @@ button.search-pill:hover {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Leading-edge pulse on an in-flight update download. The filled width is the
-   bytes already on disk, so a reconnect does not snap the bar back to empty. */
+/* A soft light sheen running along an in-flight update download, so the bar
+   reads as live while staying one colour (a dark block on the tip looked like a
+   different fill). The filled width is the bytes already on disk, so a reconnect
+   does not snap the bar back to empty. */
 .update-progress-bar[data-live="true"] {
   position: relative;
   overflow: hidden;
@@ -1897,23 +1899,26 @@ button.search-pill:hover {
 .update-progress-bar[data-live="true"]::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 0.45rem;
-  background: hsl(var(--primary-foreground) / 0.55);
-  animation: update-progress-pulse 1.4s ease-in-out infinite;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(0 0% 100% / 0.28) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: update-progress-sheen 1.8s ease-in-out infinite;
 }
 
-@keyframes update-progress-pulse {
-  50% {
-    opacity: 0.25;
+@keyframes update-progress-sheen {
+  to {
+    transform: translateX(100%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .update-progress-bar[data-live="true"]::after {
-    animation: none;
+    display: none;
   }
 }
 
