@@ -79,6 +79,19 @@ async function mutateProject(
   return updated;
 }
 
+/**
+ * Archiving drops the pin too: an archived project has no business holding a
+ * slot at the top of the list it comes back to. The Projects page and a phone
+ * both come through here.
+ */
+export function setProjectArchived(projectId: string, archived: boolean): Promise<Project> {
+  return mutateProject(projectId, (current) => ({
+    ...current,
+    archived,
+    pinned: archived ? false : current.pinned,
+  }));
+}
+
 function planFor(project: Project): BootstrapPlan {
   return getBootstrapPlan({
     name: project.name,
@@ -254,19 +267,10 @@ export function registerProjectHandlers(): void {
     },
   );
 
-  /**
-   * Archiving drops the pin too: an archived project has no business holding a
-   * slot at the top of the list it comes back to.
-   */
   ipcMain.handle(
     IPC.projects.setArchived,
-    async (_event, projectId: string, archived: boolean): Promise<Project> => {
-      return mutateProject(projectId, (current) => ({
-        ...current,
-        archived,
-        pinned: archived ? false : current.pinned,
-      }));
-    },
+    async (_event, projectId: string, archived: boolean): Promise<Project> =>
+      setProjectArchived(projectId, archived),
   );
 
   /**

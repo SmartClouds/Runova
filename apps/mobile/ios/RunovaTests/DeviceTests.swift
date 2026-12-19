@@ -238,9 +238,8 @@ final class DeviceTests: XCTestCase {
     }
 
     func testProjectBadges() throws {
-        let project = ProjectView(
-            id: "p1", name: "Website", tags: ["web"], pinned: true, hasRepository: true, iconBgColor: nil,
-            iconColor: nil, ci: ProjectCiView(state: .failed, label: "Failed"))
+        let project = fixtureProject(
+            "p1", "Website", tags: ["web"], pinned: true, ci: ProjectCiView(state: .failed, label: "Failed"))
         try renderSnapshot(fixtureView(connection: connected, projects: [project]), "projects-badges", tab: "projects")
     }
 
@@ -279,7 +278,8 @@ final class DeviceTests: XCTestCase {
 /// One place to build what the core publishes, so a new screen changes only this function.
 func fixtureView(
     auth: AuthState = .signedIn, systems: [SystemView] = [], connection: ConnectionView? = nil,
-    projects: [ProjectView] = [], selected: String? = nil, terminals: [TerminalItem] = [],
+    projects: [ProjectView] = [], archivedProjects: [ProjectView] = [], projectList: ProjectListView? = nil,
+    selected: String? = nil, terminals: [TerminalItem] = [],
     terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
     git: GitScreen = GitScreen(state: nil, loading: false, diff: nil, branchesOpen: false, branches: [], stashes: []),
     status: StatusScreen = StatusScreen(system: nil, loading: false, limits: [], providers: [], detail: nil, computer: []),
@@ -330,7 +330,9 @@ func fixtureView(
 ) -> AppView {
     AppView(
         auth: auth, hubConnected: true, systems: systems, systemsLoading: false, connection: connection,
-        projects: projects, projectsLoading: false, selectedProject: selected, terminals: terminals,
+        projects: projects, archivedProjects: archivedProjects,
+        projectList: projectList ?? fixtureProjectList(projects, archived: archivedProjects),
+        projectsLoading: false, selectedProject: selected, terminals: terminals,
         terminalsLoading: false, terminal: terminal, terminalProcesses: processes, git: git, status: status, vault: vault, deploy: deploy,
         cloudflare: cloudflare, monitoring: monitoring, errors: errors, pipelines: pipelines, account: account,
         notifications: notifications,
@@ -339,6 +341,37 @@ func fixtureView(
         passkeySignIn: passkeySignIn, providerSignIn: providerSignIn, continueInBrowser: continueInBrowser,
         lock: lock, passcode: passcode, recoveryPhrases: recoveryPhrases, send: send, receive: receive,
         accounts: accounts, demo: demo, tasks: tasks, teams: teams, boards: boards)
+}
+
+/// A project as the core sends it, with what a test does not care about left plain.
+func fixtureProject(
+    _ id: String, _ name: String, tags: [String] = [], pinned: Bool = false, hasRepository: Bool = true,
+    iconBgColor: String? = nil, iconColor: String? = nil, ci: ProjectCiView? = nil, description: String = "",
+    agentType: String = "claude-code", agentLabel: String = "Claude Code", archived: Bool = false,
+    icon: String? = nil
+) -> ProjectView {
+    ProjectView(
+        id: id, name: name, tags: tags, pinned: pinned, hasRepository: hasRepository, iconBgColor: iconBgColor,
+        iconColor: iconColor, ci: ci, description: description,
+        detail: description.isEmpty ? (tags.isEmpty ? nil : tags.joined(separator: ", ")) : description,
+        agentType: agentType, agentLabel: agentLabel, archived: archived, icon: icon)
+}
+
+/// The Projects screen with nothing searched for, as the core draws it.
+func fixtureProjectList(
+    _ projects: [ProjectView], archived: [ProjectView] = [], showArchived: Bool = false, query: String = "",
+    agents: [ProjectAgentView] = [], agent: String? = nil, noMatch: String? = nil, moving: [String] = []
+) -> ProjectListView {
+    let pile = showArchived ? archived : projects
+    let shown = noMatch != nil ? [] : pile.filter { agent == nil || $0.agentType == agent }
+    let count: String? =
+        pile.isEmpty
+        ? nil
+        : shown.count == pile.count ? "\(pile.count) project\(pile.count == 1 ? "" : "s")" : "\(shown.count) of \(pile.count)"
+    return ProjectListView(
+        query: query, archived: showArchived, archivedCount: UInt32(archived.count), agents: agents, agent: agent,
+        pinned: shown.filter(\.pinned), others: shown.filter { !$0.pinned }, countLabel: count, noMatch: noMatch,
+        moving: moving)
 }
 
 /// The Tasks section with nothing loaded (E124).

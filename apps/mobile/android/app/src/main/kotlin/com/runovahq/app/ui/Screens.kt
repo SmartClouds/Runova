@@ -72,6 +72,7 @@ data class AppIntents(
     val signOut: () -> Unit = {},
     val openSection: (Section?) -> Unit = {},
     val selectProject: (String?) -> Unit = {},
+    val projects: ProjectIntents = ProjectIntents(),
     val openTerminal: (String) -> Unit = {},
     val closeTerminal: () -> Unit = {},
     val terminalInput: (String) -> Unit = {},

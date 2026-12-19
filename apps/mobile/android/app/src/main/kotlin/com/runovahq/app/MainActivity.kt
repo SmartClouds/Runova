@@ -63,6 +63,7 @@ import android.Manifest
 import uniffi.runova_ffi.notificationDestination
 import com.runovahq.app.ui.MonitoringIntents
 import com.runovahq.app.ui.PipelineIntents
+import com.runovahq.app.ui.ProjectIntents
 import com.runovahq.app.ui.RemoteFrames
 import com.runovahq.app.ui.RemoteIntents
 import com.runovahq.app.ui.StatusIntents
@@ -154,6 +155,15 @@ class MainActivity : FragmentActivity(), ViewListener {
             signOut = { core.signOut() },
             openSection = { core.openSection(it) },
             selectProject = { core.selectProject(it) },
+            projects = ProjectIntents(
+                refresh = { engine.refreshProjects() },
+                search = { engine.projectsSearch(it) },
+                agent = { engine.projectsAgent(it) },
+                showArchived = { engine.projectsShowArchived(it) },
+                clearFilters = { engine.projectsClearFilters() },
+                setArchived = { id, archived -> engine.projectSetArchived(id, archived) },
+                icon = { engine.projectIcon(it) },
+            ),
             openTerminal = { core.openTerminal(it) },
             closeTerminal = { core.closeTerminal() },
             terminalInput = { core.terminalInput(it) },

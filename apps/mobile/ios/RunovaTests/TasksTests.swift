@@ -8,9 +8,7 @@ import XCTest
 final class TasksTests: XCTestCase {
     private let connected = ConnectionView(
         systemId: 1, systemName: "Sam's desk", phase: .connected, safetyCode: "483921", direct: true, error: nil)
-    private let project = ProjectView(
-        id: "p1", name: "Northwind shop", tags: [], pinned: true, hasRepository: true, iconBgColor: nil,
-        iconColor: nil, ci: nil)
+    private let project = fixtureProject("p1", "Northwind shop", pinned: true)
 
     private func row(_ id: String, _ title: String, _ status: String, _ label: String) -> TaskRowView {
         TaskRowView(id: id, title: title, status: status, statusLabel: label, meta: "P1 · M001 · 1 of 3 criteria")

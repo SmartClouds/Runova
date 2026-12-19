@@ -5,6 +5,9 @@ import uniffi.runova_ffi.AccountsView
 import uniffi.runova_ffi.PushLabelView
 import uniffi.runova_ffi.AccountScreen
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.ProjectAgentView
+import uniffi.runova_ffi.ProjectCiView
+import uniffi.runova_ffi.ProjectListView
 import uniffi.runova_ffi.TaskSplitView
 import uniffi.runova_ffi.TasksScreen
 import uniffi.runova_ffi.TeamSample
@@ -216,6 +219,8 @@ fun appView(
     tasks: TasksScreen = TasksScreen(null, emptyList(), false, null, null, null, emptyList(), TaskSplitView(false, false, null, emptyList(), null, null, emptyList(), emptyList())),
     teams: TeamsScreen = noTeams,
     boards: BoardsScreen = noBoards,
+    archivedProjects: List<ProjectView> = emptyList(),
+    projectList: ProjectListView = projectList(projects, archivedProjects),
 ) = AppView(
     auth,
     true,
@@ -223,6 +228,8 @@ fun appView(
     false,
     connection,
     projects,
+    archivedProjects,
+    projectList,
     projectsLoading,
     selected,
     terminals,
@@ -269,6 +276,65 @@ fun appView(
     teams,
     boards,
 )
+
+/** A project as the core sends it, with what a test does not care about left plain. */
+fun project(
+    id: String,
+    name: String,
+    tags: List<String> = emptyList(),
+    pinned: Boolean = false,
+    hasRepository: Boolean = true,
+    iconBgColor: String? = null,
+    iconColor: String? = null,
+    ci: ProjectCiView? = null,
+    description: String = "",
+    agentType: String = "claude-code",
+    agentLabel: String = "Claude Code",
+    archived: Boolean = false,
+    icon: String? = null,
+) = ProjectView(
+    id,
+    name,
+    tags,
+    pinned,
+    hasRepository,
+    iconBgColor,
+    iconColor,
+    ci,
+    description,
+    description.ifBlank { null } ?: tags.joinToString(", ").ifEmpty { null },
+    agentType,
+    agentLabel,
+    archived,
+    icon,
+)
+
+/** The Projects screen with nothing searched for, as the core draws it. */
+fun projectList(
+    projects: List<ProjectView>,
+    archived: List<ProjectView> = emptyList(),
+    showArchived: Boolean = false,
+    query: String = "",
+    agents: List<ProjectAgentView> = emptyList(),
+    agent: String? = null,
+    noMatch: String? = null,
+    moving: List<String> = emptyList(),
+): ProjectListView {
+    val pile = if (showArchived) archived else projects
+    val shown = if (noMatch != null) emptyList() else pile.filter { agent == null || it.agentType == agent }
+    return ProjectListView(
+        query,
+        showArchived,
+        archived.size.toUInt(),
+        agents,
+        agent,
+        shown.filter { it.pinned },
+        shown.filterNot { it.pinned },
+        if (pile.isEmpty()) null else if (shown.size == pile.size) "${pile.size} project${if (pile.size == 1) "" else "s"}" else "${shown.size} of ${pile.size}",
+        noMatch,
+        moving,
+    )
+}
 
 /** The demo's boards on one fixed day, as the core draws them on both phones (E144). */
 fun boards(

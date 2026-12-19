@@ -113,7 +113,7 @@ private val overview = PipelinesOverviewView(
 private fun everyProject(overview: PipelinesOverviewView? = null, showAll: Boolean = false) =
     emptyPipelines.copy(overview = overview, showAll = showAll)
 
-private val website = ProjectView("p1", "Website", emptyList(), false, true, null, null, null)
+private val website = project("p1", "Website", emptyList(), false, true)
 
 private val inputs = listOf(
     WorkflowInputView("version", "Which version", true, WorkflowInputKind.TEXT, "", emptyList()),

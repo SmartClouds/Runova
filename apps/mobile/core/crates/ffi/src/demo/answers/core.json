@@ -4,8 +4,13 @@
       {
         "id": "northwind-shop",
         "name": "northwind-shop",
+        "description": "The storefront and checkout",
         "tags": ["web", "client"],
+        "agentType": "claude-code",
+        "agentLabel": "Claude Code",
         "pinned": true,
+        "archived": false,
+        "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABPklEQVR42u3aMQrCQBCF4dSKJ7EyiuAZxEIQwdbeUrTwHgriETyElUcQb6BCipxgHWFKJ5pVdFf/gdeE3cfk6wJJnHPJPycBAAAAAAAAAAAAAOCzaUhGkolmpM9+GiCVLCUXZ89Fz6S/BFCVrFz5WendqAGakoPzn4N2RAnQkmTu9cm0KyqAmuTo3jdH7YwGYP3ghfaShWSoWeizolnHAtAueImzZFBwd6BnrGnHALAxlj9J6k/cr+vZe7OJASA3lu+X6OgbHXnoAB1j8Z1H187o6oQMMDaWnnp0TY2uccgAM2PpnkdXz+iahQwwN5buenR1ja75twFuHyrbgtybrWfKdqWfAgh1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeBdAJfDwuzwAAAAAAAAAAPBUrguJJTy21dNOAAAAAElFTkSuQmCC",
         "hasRepository": true,
         "iconBgColor": "#2563eb",
         "iconColor": "#ffffff"
@@ -13,8 +18,13 @@
       {
         "id": "northwind-api",
         "name": "northwind-api",
+        "description": "Orders, stock and payments",
         "tags": ["api"],
+        "agentType": "codex",
+        "agentLabel": "Codex",
         "pinned": true,
+        "archived": false,
+        "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAlklEQVR42u3awQ2AIAxAUc7sv4HrcHYIlkAH8GQQ2vhI/gLv0qahjDHKnysAAAAAAAAAAAAAAAAAAADAY/XuSFqdBZD1AQAAAAAAABMAMmcTBAAAwCcAZ7CWA/RA464DAAAAAABj0CIEAACAvQAhjhw7AdqCkdcAAAAAAACAmACrPj7YBAEAAAAAAAAAAAAAAAAAAID3XeR0CfQUkcyvAAAAAElFTkSuQmCC",
         "hasRepository": true,
         "iconBgColor": "#16a34a",
         "iconColor": "#ffffff"
@@ -22,8 +32,13 @@
       {
         "id": "marketing-site",
         "name": "marketing-site",
+        "description": "Landing pages and the blog",
         "tags": ["web"],
+        "agentType": "claude-code",
+        "agentLabel": "Claude Code",
         "pinned": false,
+        "archived": false,
+        "icon": null,
         "hasRepository": true,
         "iconBgColor": "#db2777",
         "iconColor": "#ffffff"
@@ -31,8 +46,13 @@
       {
         "id": "infra",
         "name": "infra",
+        "description": "",
         "tags": ["ops"],
+        "agentType": "gemini",
+        "agentLabel": "Gemini CLI",
         "pinned": false,
+        "archived": false,
+        "icon": null,
         "hasRepository": true,
         "iconBgColor": "#9333ea",
         "iconColor": "#ffffff"
@@ -40,14 +60,54 @@
       {
         "id": "design-notes",
         "name": "design-notes",
+        "description": "",
         "tags": [],
+        "agentType": "generic",
+        "agentLabel": "Generic",
         "pinned": false,
+        "archived": false,
+        "icon": null,
         "hasRepository": false,
         "iconBgColor": "#ea580c",
+        "iconColor": "#ffffff"
+      },
+      {
+        "id": "spring-campaign",
+        "name": "spring-campaign",
+        "description": "Last spring's sale pages",
+        "tags": ["web"],
+        "agentType": "claude-code",
+        "agentLabel": "Claude Code",
+        "pinned": false,
+        "archived": true,
+        "icon": null,
+        "hasRepository": true,
+        "iconBgColor": "#0891b2",
+        "iconColor": "#ffffff"
+      },
+      {
+        "id": "legacy-admin",
+        "name": "legacy-admin",
+        "description": "",
+        "tags": ["php"],
+        "agentType": "generic",
+        "agentLabel": "Generic",
+        "pinned": false,
+        "archived": true,
+        "icon": null,
+        "hasRepository": true,
+        "iconBgColor": null,
         "iconColor": "#ffffff"
       }
     ]
   },
-  "phone.forget": { "result": null },
-  "phone.setSealKey": { "result": null }
+  "projects.setArchived": {
+    "result": null
+  },
+  "phone.forget": {
+    "result": null
+  },
+  "phone.setSealKey": {
+    "result": null
+  }
 }

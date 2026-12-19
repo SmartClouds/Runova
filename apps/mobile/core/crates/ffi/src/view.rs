@@ -48,10 +48,55 @@ pub struct ProjectView {
     pub tags: Vec<String>,
     pub pinned: bool,
     pub has_repository: bool,
+    /// The tile's colour and the folder glyph's, as `#rrggbb`. `None` keeps the theme's.
     pub icon_bg_color: Option<String>,
     pub icon_color: Option<String>,
     /// How its GitHub Actions stand, once the computer has said. `None` with no runs to show.
     pub ci: Option<ProjectCiView>,
+    /// Empty when it has none.
+    pub description: String,
+    /// The line under its name: the description, else the tags.
+    pub detail: Option<String>,
+    /// Its agent, as `claude-code`, and that agent's name.
+    pub agent_type: String,
+    pub agent_label: String,
+    pub archived: bool,
+    /// The key of its own picture for `Engine::project_icon`. `None` draws the folder glyph.
+    pub icon: Option<String>,
+}
+
+/// An agent the project list can be narrowed to.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectAgentView {
+    pub agent_type: String,
+    pub label: String,
+    /// How many projects of the pile on show it has.
+    pub count: u32,
+    pub chosen: bool,
+}
+
+/// The Projects screen: the projects in use or the archive, as searched and filtered.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectListView {
+    /// What is in the search field, as typed.
+    pub query: String,
+    /// The archive is on show rather than the projects in use.
+    pub archived: bool,
+    /// How many projects are archived. With none, there is no archive to open.
+    pub archived_count: u32,
+    /// Agents to narrow the pile to, when it holds more than one.
+    pub agents: Vec<ProjectAgentView>,
+    /// The agent it is narrowed to, or `None` for all of them.
+    pub agent: Option<String>,
+    /// What matches, pinned ones first and apart.
+    pub pinned: Vec<ProjectView>,
+    pub others: Vec<ProjectView>,
+    /// "4 projects", or "2 of 4" while narrowed. `None` when the pile is empty.
+    pub count_label: Option<String>,
+    /// What to say when nothing matches.
+    pub no_match: Option<String>,
+    /// Projects on their way in or out of the archive.
+    pub moving: Vec<String>,
 }
 
 /// One project's pipelines at a glance: the most pressing state among its workflows' latest runs.
@@ -1527,7 +1572,11 @@ pub struct AppView {
     pub systems: Vec<SystemView>,
     pub systems_loading: bool,
     pub connection: Option<ConnectionView>,
+    /// The projects in use, which every screen picks from.
     pub projects: Vec<ProjectView>,
+    /// The projects put away in the archive.
+    pub archived_projects: Vec<ProjectView>,
+    pub project_list: ProjectListView,
     pub projects_loading: bool,
     pub selected_project: Option<String>,
     pub terminals: Vec<TerminalItem>,
@@ -1604,6 +1653,8 @@ impl AppView {
             systems_loading: false,
             connection: None,
             projects: Vec::new(),
+            archived_projects: Vec::new(),
+            project_list: ProjectListView::default(),
             projects_loading: false,
             selected_project: None,
             terminals: Vec::new(),

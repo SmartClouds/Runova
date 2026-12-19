@@ -83,6 +83,8 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'teams.stop': { scope: 'tasks', risk: 'danger' },
   'teams.land': { scope: 'tasks', risk: 'danger' },
   'projects.list': { scope: 'core', risk: 'read' },
+  // Moving a project in or out of the archive, as the desktop's Projects page does.
+  'projects.setArchived': { scope: 'core', risk: 'write' },
   'phone.forget': { scope: 'core', risk: 'write' },
   // A phone describing itself on every connection, so it isn't an action worth an audit row.
   'phone.setSealKey': { scope: 'core', risk: 'read' },
@@ -378,9 +380,16 @@ export interface ManageStudioVideoDetail {
 export interface ManageProject {
   id: string;
   name: string;
+  /** Empty when the project has none. */
+  description: string;
   tags: string[];
+  /** The project's agent, as `claude-code` or `generic`, and its name to show. */
+  agentType: string;
+  agentLabel: string;
   pinned: boolean;
   archived: boolean;
+  /** The project's own icon shrunk to a small PNG data URL, or null to draw the folder glyph. */
+  icon: string | null;
   iconBgColor: string | null;
   iconColor: string | null;
   hasRepository: boolean;

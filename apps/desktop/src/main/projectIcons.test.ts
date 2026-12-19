@@ -231,3 +231,87 @@ describe('fetchSiteFavicon through the proxy shim', () => {
     expect((await fetchSiteFavicon(server.url))?.sourceUrl).toBe(`${server.url}/new.png`);
   });
 });
+
+describe('phoneProjectIcon', () => {
+  /** A decoded image of this size whose PNG, at any size, is `bytes` long. */
+  function decoded(width: number, height: number, bytes = 600) {
+    const resize = vi.fn(({ width: w, height: h }: { width: number; height: number }) =>
+      Object.assign(decoded(w, h, bytes), { resized: true }),
+    );
+    return {
+      isEmpty: () => false,
+      getSize: () => ({ width, height }),
+      resize,
+      toPNG: () => Buffer.alloc(bytes, 1),
+    };
+  }
+
+  async function withImage(image: unknown) {
+    const electron = await import('electron');
+    vi.spyOn(electron.nativeImage, 'createFromBuffer').mockReturnValue(image as never);
+    return (await loadIcons()).phoneProjectIcon;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shrinks a large logo to a small PNG for the phone', async () => {
+    const image = decoded(512, 256);
+    const phoneProjectIcon = await withImage(image);
+
+    const icon = phoneProjectIcon(
+      `data:image/jpeg;base64,${Buffer.alloc(9000, 2).toString('base64')}`,
+    );
+
+    expect(image.resize).toHaveBeenCalledWith({ width: 96, height: 48, quality: 'best' });
+    expect(icon).toBe(`data:image/png;base64,${Buffer.alloc(600, 1).toString('base64')}`);
+  });
+
+  it('keeps a small PNG as it is', async () => {
+    const image = decoded(64, 64);
+    const phoneProjectIcon = await withImage(image);
+    const small = `data:image/png;base64,${Buffer.alloc(300, 3).toString('base64')}`;
+
+    expect(phoneProjectIcon(small)).toBe(small);
+    expect(image.resize).not.toHaveBeenCalled();
+  });
+
+  it('turns a small image of another type into a PNG the phone can draw', async () => {
+    const image = decoded(32, 32);
+    const phoneProjectIcon = await withImage(image);
+
+    const icon = phoneProjectIcon(
+      `data:image/x-icon;base64,${Buffer.alloc(200, 3).toString('base64')}`,
+    );
+
+    expect(icon).toBe(`data:image/png;base64,${Buffer.alloc(600, 1).toString('base64')}`);
+  });
+
+  it.each([
+    ['nothing', null],
+    ['an empty string', ''],
+    ['a web address', 'https://example.com/icon.png'],
+    ['an SVG, which a phone does not decode', 'data:image/svg+xml;base64,PHN2Zy8+'],
+  ])('sends no icon for %s', async (_name, dataUrl) => {
+    const phoneProjectIcon = await withImage(decoded(64, 64));
+
+    expect(phoneProjectIcon(dataUrl)).toBeNull();
+  });
+
+  it('sends no icon for an image this computer can not decode', async () => {
+    const phoneProjectIcon = await withImage({ isEmpty: () => true });
+
+    expect(
+      phoneProjectIcon(`data:image/avif;base64,${Buffer.alloc(50, 1).toString('base64')}`),
+    ).toBeNull();
+  });
+
+  it('sends no icon that would still be heavy after shrinking', async () => {
+    const phoneProjectIcon = await withImage(decoded(400, 400, 40 * 1024));
+
+    expect(
+      phoneProjectIcon(`data:image/png;base64,${Buffer.alloc(90_000, 1).toString('base64')}`),
+    ).toBeNull();
+  });
+});

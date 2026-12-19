@@ -341,3 +341,55 @@ export async function readIconFile(filePath: string): Promise<string> {
   if (bytes.byteLength > MAX_SOURCE_BYTES) throw new Error('That image is too large to read.');
   return iconImageToDataUrl(prepareIconImage({ mime, bytes }));
 }
+
+/**
+ * A phone draws a project's icon in a tile about 40 points across, so 96 pixels is sharp on any
+ * screen, and the whole list still crosses the link in one small answer.
+ */
+const PHONE_ICON_DIMENSION = 96;
+const PHONE_ICON_MAX_BYTES = 32 * 1024;
+const PHONE_ICON_CACHE = 64;
+
+/** Data URL in, what the phone gets out. Icons rarely change, and the list is read on every connect. */
+const phoneIcons = new Map<string, string | null>();
+
+function shrinkForPhone(dataUrl: string): string | null {
+  const parsed = parseIconDataUrl(dataUrl);
+  // A phone decodes PNG and JPEG everywhere, and SVG nowhere without a library of its own.
+  if (!parsed || parsed.mime === 'image/svg+xml') return null;
+  const image = nativeImage.createFromBuffer(parsed.bytes);
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, PHONE_ICON_DIMENSION / Math.max(width, height));
+  if (
+    scale === 1 &&
+    parsed.mime === 'image/png' &&
+    parsed.bytes.byteLength <= PHONE_ICON_MAX_BYTES
+  ) {
+    return dataUrl;
+  }
+  const resized =
+    scale < 1
+      ? image.resize({
+          width: Math.max(1, Math.round(width * scale)),
+          height: Math.max(1, Math.round(height * scale)),
+          quality: 'best',
+        })
+      : image;
+  const png = resized.toPNG();
+  return png.byteLength <= PHONE_ICON_MAX_BYTES ? toDataUrl('image/png', png) : null;
+}
+
+/** A project's icon as a small PNG for a phone, or null when there is nothing a phone can draw. */
+export function phoneProjectIcon(dataUrl: string | null): string | null {
+  if (!dataUrl) return null;
+  const known = phoneIcons.get(dataUrl);
+  if (known !== undefined) return known;
+  const icon = shrinkForPhone(dataUrl);
+  if (phoneIcons.size >= PHONE_ICON_CACHE) {
+    const oldest = phoneIcons.keys().next().value;
+    if (oldest !== undefined) phoneIcons.delete(oldest);
+  }
+  phoneIcons.set(dataUrl, icon);
+  return icon;
+}

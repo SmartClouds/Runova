@@ -16,8 +16,7 @@ use crate::terminals::OpenTerminal;
 use crate::vault::PendingReveal;
 use crate::view::{
     AppView, AuthState, ConfirmView, ConnectionPhase, ConnectionView, DeployScreen, GitScreen,
-    MonitoringScreen, PipelinesScreen, ProjectView, Section, StatusScreen, SystemView,
-    ViewListener,
+    MonitoringScreen, PipelinesScreen, Section, StatusScreen, SystemView, ViewListener,
 };
 use async_trait::async_trait;
 use runova_api::auth::{
@@ -116,7 +115,8 @@ pub(crate) enum Done {
     },
     Projects {
         attempt: u64,
-        result: Result<Vec<ProjectView>, String>,
+        quiet: bool,
+        result: Result<crate::projects::LoadedProjects, String>,
     },
     LinkClosed {
         attempt: u64,
@@ -165,6 +165,8 @@ pub struct Engine {
     pub(crate) thumbnails: SharedThumbnails,
     /// Covers and backgrounds of boards (E144).
     pub(crate) pictures: SharedPictures,
+    /// The pictures of the connected computer's projects.
+    pub(crate) project_icons: crate::projects::SharedProjectIcons,
 }
 
 impl Engine {
@@ -173,10 +175,12 @@ impl Engine {
         let (commands, queue) = mpsc::unbounded_channel();
         let thumbnails = SharedThumbnails::default();
         let pictures = SharedPictures::default();
+        let project_icons = crate::projects::SharedProjectIcons::default();
         let engine = Self {
             commands,
             thumbnails: thumbnails.clone(),
             pictures: pictures.clone(),
+            project_icons: project_icons.clone(),
             pending: Arc::new(Mutex::new(None)),
             site: deps.site.clone(),
             platform: deps.platform.clone(),
@@ -185,6 +189,7 @@ impl Engine {
         };
         let mut runner = Runner::new(deps, thumbnails, engine.commands.clone());
         runner.pictures = pictures;
+        runner.project_icons = project_icons;
         tokio::spawn(runner.run(queue));
         engine
     }
@@ -325,6 +330,7 @@ pub(crate) struct Runner {
     pub(crate) deps: Dependencies,
     pub(crate) thumbnails: SharedThumbnails,
     pub(crate) pictures: SharedPictures,
+    pub(crate) project_icons: crate::projects::SharedProjectIcons,
     /// The boards of the account in use (E144).
     pub(crate) boards: BoardsState,
     pub(crate) done_tx: mpsc::UnboundedSender<Done>,
@@ -394,23 +400,6 @@ struct OpResult {
     message: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ProjectDto {
-    id: String,
-    name: String,
-    #[serde(default)]
-    tags: Vec<String>,
-    #[serde(default)]
-    pinned: bool,
-    #[serde(default)]
-    archived: bool,
-    #[serde(default)]
-    has_repository: bool,
-    icon_bg_color: Option<String>,
-    icon_color: Option<String>,
-}
-
 impl Runner {
     fn new(
         deps: Dependencies,
@@ -425,6 +414,7 @@ impl Runner {
             deps,
             thumbnails,
             pictures: SharedPictures::default(),
+            project_icons: Default::default(),
             boards: BoardsState::default(),
             done_tx,
             done_rx: Some(done_rx),
@@ -732,8 +722,7 @@ impl Runner {
         self.pending_confirm = None;
         self.view.busy = false;
         self.view.notice = None;
-        self.view.projects.clear();
-        self.view.projects_loading = false;
+        self.clear_projects();
         self.view.terminals.clear();
         self.view.terminals_loading = false;
         self.view.terminal = None;
@@ -981,36 +970,9 @@ impl Runner {
         let attempt = self.attempt;
         let client = session.client.clone();
         self.session = Some(session);
-        self.view.projects_loading = true;
+        self.load_projects(false);
         self.start_ticking();
         self.share_seal_key();
-
-        let done = self.done_tx.clone();
-        let projects = client.clone();
-        tokio::spawn(async move {
-            let result = match projects.call("projects.list", None).await {
-                Ok(value) => serde_json::from_value::<Vec<ProjectDto>>(value)
-                    .map(|items| {
-                        items
-                            .into_iter()
-                            .filter(|p| !p.archived)
-                            .map(|p| ProjectView {
-                                id: p.id,
-                                name: p.name,
-                                tags: p.tags,
-                                pinned: p.pinned,
-                                has_repository: p.has_repository,
-                                icon_bg_color: p.icon_bg_color,
-                                icon_color: p.icon_color,
-                                ci: None,
-                            })
-                            .collect()
-                    })
-                    .map_err(|_| "This computer sent an unreadable project list.".to_owned()),
-                Err(error) => Err(error.to_string()),
-            };
-            let _ = done.send(Done::Projects { attempt, result });
-        });
 
         let closed = self.done_tx.clone();
         tokio::spawn(async move {
@@ -1093,16 +1055,11 @@ impl Runner {
                     Err(message) => self.fail_connection(message),
                 }
             }
-            Done::Projects { attempt, result } if attempt == self.attempt => {
-                self.view.projects_loading = false;
-                match result {
-                    Ok(projects) => {
-                        self.view.projects = projects;
-                        crate::ops::badge_projects(&mut self.view);
-                    }
-                    Err(message) => self.view.error = Some(message),
-                }
-            }
+            Done::Projects {
+                attempt,
+                quiet,
+                result,
+            } if attempt == self.attempt => self.projects_loaded(quiet, result),
             Done::LinkClosed { attempt } if attempt == self.attempt => {
                 self.fail_connection("The connection to this computer ended.".to_owned());
             }

@@ -365,13 +365,18 @@ pub(crate) fn badge_projects(view: &mut AppView) {
     let Some(overview) = view.pipelines.overview.as_ref() else {
         return;
     };
-    for project in &mut view.projects {
+    for project in view
+        .projects
+        .iter_mut()
+        .chain(view.archived_projects.iter_mut())
+    {
         project.ci = overview
             .projects
             .iter()
             .find(|p| p.project_id == project.id)
             .and_then(|p| p.ci.clone());
     }
+    crate::projects::draw(view);
 }
 
 fn input_of(dto: InputDto) -> WorkflowInputView {
@@ -527,6 +532,10 @@ impl Runner {
         let tick = self.ticks;
         self.ticks = self.ticks.wrapping_add(1);
         if tick.is_multiple_of(BADGES_EVERY_TICKS) {
+            // An archive or a new project on the desktop shows up here too.
+            if tick > 0 {
+                self.load_projects(true);
+            }
             self.load_pipeline_overview();
         }
     }

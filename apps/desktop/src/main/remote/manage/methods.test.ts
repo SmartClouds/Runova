@@ -18,6 +18,10 @@ const context = { phone: { key: 'k', name: 'Runova app', scopes: ['core' as cons
 function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
   return {
     listProjects: async () => [],
+    setProjectArchived: async () => {
+      throw new Error('not used');
+    },
+    phoneIcon: () => null,
     listTerminals: async () => [],
     terminalShell: () => 'bash',
     attachTerminal: async () => ({ data: 'screen', cols: 120, rows: 30 }),
@@ -113,6 +117,8 @@ function project(change: Partial<Project> = {}): Project {
   return {
     id: 'p1',
     name: 'Website',
+    description: 'The shop front',
+    agentType: 'claude-code',
     folderPath: 'C:\\Users\\sam\\secret-client\\website',
     tags: ['web'],
     pinned: true,
@@ -129,7 +135,10 @@ function project(change: Partial<Project> = {}): Project {
 
 describe('projects.list', () => {
   it('gives the phone what it shows and leaves paths, prompts and large icons behind', async () => {
-    const methods = createManageMethods(deps({ listProjects: vi.fn(async () => [project()]) }));
+    const phoneIcon = vi.fn(() => 'data:image/png;base64,c21hbGw=');
+    const methods = createManageMethods(
+      deps({ listProjects: vi.fn(async () => [project()]), phoneIcon }),
+    );
 
     const result = await methods.calls['projects.list'](undefined, context);
 
@@ -137,16 +146,61 @@ describe('projects.list', () => {
       {
         id: 'p1',
         name: 'Website',
+        description: 'The shop front',
         tags: ['web'],
+        agentType: 'claude-code',
+        agentLabel: 'Claude Code',
         pinned: true,
         archived: false,
+        icon: 'data:image/png;base64,c21hbGw=',
         iconBgColor: '#102030',
         iconColor: '#ffffff',
         hasRepository: true,
       },
     ]);
+    expect(phoneIcon).toHaveBeenCalledWith(project().iconDataUrl);
     expect(JSON.stringify(result)).not.toContain('secret-client');
     expect(JSON.stringify(result)).not.toContain('private');
+    expect(JSON.stringify(result)).not.toContain('AAAA');
+  });
+
+  it('sends no icon when the project has none or it will not shrink', async () => {
+    const phoneIcon = vi.fn(() => null);
+    const methods = createManageMethods(
+      deps({
+        listProjects: vi.fn(async () => [
+          project({ id: 'a', iconDataUrl: null }),
+          project({ id: 'b' }),
+        ]),
+        phoneIcon,
+      }),
+    );
+
+    const result = (await methods.calls['projects.list'](undefined, context)) as {
+      icon: string | null;
+    }[];
+
+    expect(result.map((p) => p.icon)).toEqual([null, null]);
+    expect(phoneIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('names an agent it does not know by its id', async () => {
+    const methods = createManageMethods(
+      deps({
+        listProjects: vi.fn(async () => [
+          project({ agentType: 'generic' }),
+          project({ id: 'p2', agentType: 'something-new' as never, description: undefined }),
+        ]),
+      }),
+    );
+
+    const result = (await methods.calls['projects.list'](undefined, context)) as {
+      agentLabel: string;
+      description: string;
+    }[];
+
+    expect(result.map((p) => p.agentLabel)).toEqual(['Generic', 'something-new']);
+    expect(result[1]?.description).toBe('');
   });
 
   it('says plainly when a project has no repository', async () => {
@@ -159,6 +213,54 @@ describe('projects.list', () => {
     }[];
 
     expect(result[0]?.hasRepository).toBe(false);
+  });
+});
+
+describe('projects.setArchived', () => {
+  it('archives the project it names and answers with it as the phone sees it', async () => {
+    const setProjectArchived = vi.fn(async () =>
+      project({ archived: true, pinned: false, iconDataUrl: null }),
+    );
+    const call = createManageMethods(deps({ setProjectArchived })).calls['projects.setArchived'];
+
+    const result = await call({ projectId: 'p1', archived: true }, context);
+
+    expect(setProjectArchived).toHaveBeenCalledWith('p1', true);
+    expect(result).toMatchObject({ id: 'p1', archived: true, pinned: false });
+    expect(JSON.stringify(result)).not.toContain('secret-client');
+  });
+
+  it('brings one back', async () => {
+    const setProjectArchived = vi.fn(async () => project());
+    const call = createManageMethods(deps({ setProjectArchived })).calls['projects.setArchived'];
+
+    await call({ projectId: 'p1', archived: false }, context);
+
+    expect(setProjectArchived).toHaveBeenCalledWith('p1', false);
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['no project', { archived: true }],
+    ['an empty project', { projectId: '', archived: true }],
+    ['a flag that is not one', { projectId: 'p1', archived: 'yes' }],
+  ])('refuses %s', async (_name, params) => {
+    const setProjectArchived = vi.fn(async () => project());
+    const call = createManageMethods(deps({ setProjectArchived })).calls['projects.setArchived'];
+
+    await expect(call(params, context)).rejects.toThrow(
+      'Say which project, and whether to archive it.',
+    );
+    expect(setProjectArchived).not.toHaveBeenCalled();
+  });
+
+  it('says so when the project is gone', async () => {
+    const setProjectArchived = vi.fn(async () => null);
+    const call = createManageMethods(deps({ setProjectArchived })).calls['projects.setArchived'];
+
+    await expect(call({ projectId: 'p9', archived: true }, context)).rejects.toThrow(
+      'That project is no longer on this computer.',
+    );
   });
 });
 

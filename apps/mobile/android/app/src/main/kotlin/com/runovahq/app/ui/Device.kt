@@ -268,57 +268,6 @@ private fun DeviceTopBar(connection: ConnectionView, intents: AppIntents) {
     )
 }
 
-@Composable
-private fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) -> Unit) {
-    when {
-        view.projects.isEmpty() && view.projectsLoading -> LoadingRows()
-        view.projects.isEmpty() -> RunovaEmptyState(
-            RunovaIcons.Folder,
-            "No projects yet",
-            "Add one in Runova on this computer.",
-        )
-        else -> LazyColumn(contentPadding = PaddingValues(16.dp)) {
-            items(view.projects, key = { it.id }) { project ->
-                ProjectRow(
-                    project,
-                    onPipelines = {
-                        intents.pipelines.openProject(project.id)
-                        onTab("pipelines")
-                    },
-                ) {
-                    intents.selectProject(project.id)
-                    onTab("clis")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProjectRow(project: ProjectView, onPipelines: () -> Unit, onClick: () -> Unit) {
-    RunovaListRow(
-        title = project.name,
-        detail = project.tags.joinToString(", ").ifEmpty { null },
-        icon = RunovaIcons.Folder,
-        iconTone = BadgeTone.Primary,
-        onClick = onClick,
-        trailing = project.ci?.let { ci ->
-            {
-                // Its own target, so a glance at a failure is one tap from the runs.
-                RunovaBadge(
-                    ci.label,
-                    runTone(ci.state),
-                    Modifier
-                        .clip(CircleShape)
-                        .clickable(onClickLabel = "Open pipelines", role = Role.Button, onClick = onPipelines)
-                        .semantics { contentDescription = "Pipelines ${ci.label}" },
-                    dot = true,
-                )
-            }
-        },
-    )
-}
-
 private fun statusBadge(status: AgentState) = when (status) {
     AgentState.NEEDS_INPUT -> "Needs input" to BadgeTone.Warning
     AgentState.WORKING -> "Working" to BadgeTone.Primary

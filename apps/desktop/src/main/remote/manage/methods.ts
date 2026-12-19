@@ -1,4 +1,4 @@
-import type { Project } from '@runova/core';
+import { agentTypeLabel, type Project } from '@runova/core';
 import type { ManageProject, ManageTerminal, ManageTerminalProcess } from '@runova/protocol';
 import { agentMethods, type ManageAgentDeps } from './agentMethods';
 import { cloudflareMethods, type ManageCloudflareDeps } from './cloudflareMethods';
@@ -33,6 +33,10 @@ export interface TerminalSnapshot {
 /** What the methods need from the rest of the app, so each can be tested without it. */
 export interface ManageMethodDeps {
   listProjects(): Promise<Project[]>;
+  /** Moves a project in or out of the archive, the same way the Projects page does. Null when it is gone. */
+  setProjectArchived(projectId: string, archived: boolean): Promise<Project | null>;
+  /** The project's icon shrunk for a phone, or null when there is nothing a phone can draw. */
+  phoneIcon(dataUrl: string | null): string | null;
   listTerminals(): Promise<ManageTerminal[]>;
   /** The shell a session already runs, which an attach has to name or it would be recorded wrong. */
   terminalShell(sessionId: string): string;
@@ -72,17 +76,33 @@ export interface ManageMethodDeps {
 /** Far past anything typed or pasted on a phone. */
 const MAX_INPUT_CHARS = 64 * 1024;
 
-function toManageProject(project: Project): ManageProject {
+function toManageProject(
+  project: Project,
+  phoneIcon: ManageMethodDeps['phoneIcon'],
+): ManageProject {
+  const agentType = project.agentType ?? 'generic';
   return {
     id: project.id,
     name: project.name,
+    description: project.description ?? '',
     tags: project.tags,
+    agentType,
+    agentLabel: agentTypeLabel(agentType),
     pinned: project.pinned === true,
     archived: project.archived === true,
+    icon: project.iconDataUrl ? phoneIcon(project.iconDataUrl) : null,
     iconBgColor: project.iconBgColor ?? null,
     iconColor: project.iconColor ?? null,
     hasRepository: Boolean(project.repoUrl),
   };
+}
+
+function archiveParamsOf(params: unknown): { projectId: string; archived: boolean } {
+  const { projectId, archived } = (params ?? {}) as { projectId?: unknown; archived?: unknown };
+  if (typeof projectId !== 'string' || projectId.length === 0 || typeof archived !== 'boolean') {
+    throw new ManageError('bad-params', 'Say which project, and whether to archive it.');
+  }
+  return { projectId, archived };
 }
 
 function sessionIdOf(params: unknown): string {
@@ -111,7 +131,15 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
   const downloads = studioDownloads(deps.studio);
   return {
     calls: {
-      'projects.list': async () => (await deps.listProjects()).map(toManageProject),
+      'projects.list': async () =>
+        (await deps.listProjects()).map((project) => toManageProject(project, deps.phoneIcon)),
+      'projects.setArchived': async (params) => {
+        const { projectId, archived } = archiveParamsOf(params);
+        const updated = await deps.setProjectArchived(projectId, archived);
+        if (!updated)
+          throw new ManageError('failed', 'That project is no longer on this computer.');
+        return toManageProject(updated, deps.phoneIcon);
+      },
       'phone.forget': async (_params, context) => {
         await deps.forgetPhone(context.phone.key);
         return { ok: true, message: 'This computer has forgotten this phone.' };

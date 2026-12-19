@@ -9,6 +9,7 @@ struct AppIntents {
     var signOut: () -> Void = {}
     var openSection: (Section?) -> Void = { _ in }
     var selectProject: (String?) -> Void = { _ in }
+    var projects = ProjectIntents()
     var openTerminal: (String) -> Void = { _ in }
     var closeTerminal: () -> Void = {}
     var terminalInput: (String) -> Void = { _ in }

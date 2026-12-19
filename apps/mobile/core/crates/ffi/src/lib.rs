@@ -30,6 +30,7 @@ pub mod ops;
 pub mod palette;
 pub mod passkey;
 pub mod process_evidence;
+pub mod projects;
 pub mod provider_sign_in;
 pub mod qr;
 pub mod receive;

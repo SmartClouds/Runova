@@ -271,57 +271,6 @@ private struct DeviceTopBar: View {
     }
 }
 
-private struct ProjectsScreen: View {
-    let view: AppView
-    let intents: AppIntents
-    @Binding var tab: String
-
-    var body: some View {
-        if view.projects.isEmpty && view.projectsLoading {
-            LoadingRows()
-        } else if view.projects.isEmpty {
-            RunovaEmptyState(
-                icon: RunovaIcons.folder, title: "No projects yet",
-                detail: "Add one in Runova on this computer.")
-        } else {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(view.projects, id: \.id) { project in
-                        Button {
-                            intents.selectProject(project.id)
-                            tab = "clis"
-                        } label: {
-                            RunovaListRow(
-                                title: project.name,
-                                detail: project.tags.isEmpty ? nil : project.tags.joined(separator: ", "),
-                                icon: RunovaIcons.folder
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .overlay(alignment: .trailing) {
-                            // Its own target, so a glance at a failure is one tap from the runs.
-                            if let ci = project.ci {
-                                Button {
-                                    intents.pipelines.openProject(project.id)
-                                    tab = "pipelines"
-                                } label: {
-                                    runBadge(ci.label, ci.state)
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.trailing, 16)
-                                .accessibilityLabel("Pipelines \(ci.label)")
-                                .accessibilityHint("Opens this project's pipelines")
-                            }
-                        }
-                    }
-                }
-                .padding(16)
-            }
-        }
-    }
-}
-
 private func statusBadge(_ status: AgentState) -> RunovaBadge {
     switch status {
     case .needsInput: return RunovaBadge(text: "Needs input", tone: .warning, dot: true)

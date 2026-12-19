@@ -52,7 +52,7 @@ class TeamsMoreTest {
 
     private val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
     private val projects = listOf("northwind-shop", "northwind-api")
-        .map { ProjectView(it, it, emptyList(), true, true, null, null, null) }
+        .map { project(it, it, emptyList(), true, true) }
     private val asked = mutableListOf<String>()
     private var screen by mutableStateOf(demoTeamsSample(TeamSample.EMPTY))
 

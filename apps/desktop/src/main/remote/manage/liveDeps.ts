@@ -10,6 +10,7 @@ import { repoKeyOfFolder } from '../../forge/resolve';
 import { readGithubAccount } from '../../git/githubAccount';
 import { getGitlabService } from '../../gitlab/service';
 import { checkHealthNow, listHealthSummaries, setHealthPaused } from '../../ipc/health';
+import { setProjectArchived } from '../../ipc/projects';
 import { sampleSystemStats } from '../../ipc/systemStats';
 import {
   createTerminalSession,
@@ -29,6 +30,7 @@ import {
   fetchWorkflowRefs,
 } from '../../pipelines/forgePipelines';
 import { refreshProjectPipelineStatus, schedulePipelineCheck } from '../../pipelines/watcher';
+import { phoneProjectIcon } from '../../projectIcons';
 import { keepAwake } from '../../power/keepAwake';
 import { getRelayRuntime } from '../../relay/runtime';
 import { runningSftpTransfers } from '../../sftp';
@@ -81,6 +83,12 @@ async function relayRuns() {
 /** The app's real services, behind the shape the methods are tested against. */
 export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSealKey'> = {
   listProjects: () => store.getProjects(),
+  setProjectArchived: async (projectId, archived) => {
+    const projects = await store.getProjects();
+    if (!projects.some((project) => project.id === projectId)) return null;
+    return setProjectArchived(projectId, archived);
+  },
+  phoneIcon: phoneProjectIcon,
   listTerminals,
   terminalShell: terminalSessionShell,
   attachTerminal: async (sessionId, shell) => {
