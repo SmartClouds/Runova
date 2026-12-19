@@ -28,7 +28,7 @@ const { title, wide = false } = Astro.props;
         <img src="/favicon-32.png" alt="" width="30" height="30" class="rounded-[7px]" />
         Runova
       </a>
-      <main id="main" class:list={['app-glass w-full p-5 sm:p-6 md:p-8', wide ? 'max-w-xl' : 'max-w-md']}>
+      <main id="main" class:list={['app-glass app-card w-full p-5 sm:p-6 md:p-8', wide ? 'max-w-xl' : 'max-w-md']}>
         <slot />
       </main>
       <p class="mt-6 max-w-md text-center text-muted-foreground text-xs leading-relaxed">

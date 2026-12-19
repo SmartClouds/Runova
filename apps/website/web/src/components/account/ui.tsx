@@ -6,9 +6,9 @@ import { passkeysSupported, runPasskey } from '@/lib/account/passkeys';
 import { cn } from '@/lib/utils';
 import { AppInput, PasswordInput } from './fields';
 
-/** A glass card, as the app draws its sections. */
+/** A glass card, as the app draws its sections. It sits in the page flow, so it skips the blur. */
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn('app-glass', className)}>{children}</section>;
+  return <section className={cn('app-glass app-card', className)}>{children}</section>;
 }
 
 /** A card's title row: the tinted icon tile, the title and a line about it, and actions. */

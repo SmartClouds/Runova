@@ -330,6 +330,15 @@
     0 8px 32px -8px hsl(0 0% 0% / 0.35);
 }
 
+/* A glass card that sits in the page flow (account cards, monitor cards, the sign-in panel). Only
+   the page's own soft backdrop is ever behind it, so the blur softens nothing, and Edge and Chrome
+   on Windows smeared the card's green button into it: a flickering glow along the card's left
+   edge. Surfaces that float over the page (dialogs, the drawer, the rail) keep the blur.
+   tests/glassCards.test.tsx holds this. */
+.app-glass.app-card {
+  backdrop-filter: none;
+}
+
 /* The app's .field-surface (desktop index.css), renamed: a faint tint of the text color, not a
    filled box, with the same hover, focus, invalid and disabled states. Unlayered like the app's,
    so utilities such as a stray border color can't repaint it. tests/accountFields.test.tsx holds

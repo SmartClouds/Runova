@@ -113,7 +113,7 @@ export function MonitorCard({
   return (
     <article
       aria-labelledby={titleId}
-      className="app-glass relative flex min-w-0 flex-col gap-3 p-4"
+      className="app-glass app-card relative flex min-w-0 flex-col gap-3 p-4"
     >
       <div className="flex items-start gap-3">
         <div className="pt-1.5">
