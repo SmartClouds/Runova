@@ -96,6 +96,7 @@ export function InstallMail({
   if (servers.length === 0) {
     return (
       <AuthCard
+        glow={false}
         title="Your own email server"
         description="Mailboxes at your own domains, on a server of yours. It needs a small Linux server with 1 GB of memory."
       >
@@ -114,6 +115,7 @@ export function InstallMail({
   if (!isFormShown && run) {
     return (
       <AuthCard
+        glow={false}
         title={
           failure ? 'It stopped on the way' : `Installing on ${server?.nickname ?? 'the server'}`
         }
@@ -142,6 +144,7 @@ export function InstallMail({
   const isComplete = Boolean(isReady && form.email && form.password && form.displayName);
   return (
     <AuthCard
+      glow={false}
       wide
       title="Your own email server"
       description="Mailboxes at your own domains, on a server of yours, with webmail and apps for phones. Free."

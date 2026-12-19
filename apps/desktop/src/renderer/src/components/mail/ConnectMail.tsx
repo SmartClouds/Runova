@@ -62,6 +62,7 @@ export function ConnectMail({
     const isRecovery = step === 'recovery';
     return (
       <AuthCard
+        glow={false}
         title="One more step"
         description={
           isRecovery
@@ -108,6 +109,7 @@ export function ConnectMail({
   const isReady = Boolean(form.email && form.password && (server || form.url));
   return (
     <AuthCard
+      glow={false}
       title={server ? `Sign in to ${server.name}` : 'Connect to a mail server'}
       description={
         server

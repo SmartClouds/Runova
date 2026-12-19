@@ -139,7 +139,11 @@ function Panel({ server, servers, runsOn, onChanged }: PanelProps) {
   if (me.error && !me.data) {
     return (
       <Alone menu={menu}>
-        <AuthCard title={`${server.name} does not answer`} description={wordsOf(me.error)}>
+        <AuthCard
+          glow={false}
+          title={`${server.name} does not answer`}
+          description={wordsOf(me.error)}
+        >
           <Button className="w-full" onClick={() => void me.refetch()} disabled={me.isFetching}>
             {me.isFetching ? 'Trying' : 'Try again'}
           </Button>
@@ -167,6 +171,7 @@ function Panel({ server, servers, runsOn, onChanged }: PanelProps) {
     return (
       <Alone menu={menu}>
         <AuthCard
+          glow={false}
           title="Your mailbox is in the browser"
           description="This account reads mail, and runs nothing on the mail server. Read yours in a browser or with the app on your phone."
         >
