@@ -1,4 +1,11 @@
 import type { AppNotification } from '@runova/core';
+import {
+  alertPlace,
+  processScopeOf,
+  serverRoute,
+  siteOfAlert,
+  WEB_ATTACKS,
+} from '../../shared/deploy/alertPlace';
 import type {
   AlertInfo,
   AlertSeverity,
@@ -47,62 +54,6 @@ function rank(severity: AlertSeverity): number {
   return severity === 'critical' ? 2 : severity === 'warning' ? 1 : 0;
 }
 
-const WEB_ATTACKS: ReadonlySet<AlertInfo['kind']> = new Set([
-  'webScan',
-  'webBruteForce',
-  'webFlood',
-  'webInjection',
-  'webShell',
-  'webShellAnswered',
-  'webTrap',
-  'webFirewall',
-]);
-
-/** The site an attack alert is about: its resource is `site:<id>` (E110). */
-function siteOf(alert: Pick<AlertInfo, 'resource'>): string {
-  return alert.resource.startsWith('site:') ? alert.resource.slice('site:'.length) : alert.resource;
-}
-
-/** The container a suspicious process ran in: its resource is `process:<name>` (T038). */
-function processScope(alert: Pick<AlertInfo, 'resource'>): string {
-  return alert.resource.startsWith('process:')
-    ? alert.resource.slice('process:'.length)
-    : alert.resource;
-}
-
-/**
- * Where a click on the entry goes: an attack opens the Security view of that site's traffic, a
- * web shell that answered (T030) opens that site's newest shell attack itself, a trap path hit
- * (T035) that site's newest trap attack, the firewall for requests (T041) its newest firewall
- * attack, changed files (T032) open the site's Files tab, malware found by a scan (T036) its
- * Malware tab, SSH guessing and sign-ins (T031, T033) the SSH tab,
- * a change attackers use to stay on the server (T037) the Changes tab, a suspicious process
- * (T038) the Processes tab, on the newest evidence for its container or the host, and a blocklist
- * that could not be updated (T039) the Blocklists tab.
- */
-function routeOf(serverId: string, alert: AlertInfo): string {
-  const server = `/deploy?server=${encodeURIComponent(serverId)}`;
-  if (alert.kind === 'sshBruteForce' || alert.kind === 'sshSignIn') {
-    return `${server}&view=security&tab=ssh`;
-  }
-  if (alert.kind === 'serverChanged') return `${server}&view=security&tab=changes`;
-  if (alert.kind === 'blocklistFetchFailed') return `${server}&view=security&tab=blocklists`;
-  if (alert.kind === 'suspiciousProcess') {
-    return `${server}&view=security&tab=processes&scope=${encodeURIComponent(alert.resource)}`;
-  }
-  if (alert.kind === 'filesChanged') {
-    return `${server}&view=websites&site=${encodeURIComponent(siteOf(alert))}&tab=files`;
-  }
-  if (alert.kind === 'malwareFound') {
-    return `${server}&view=websites&site=${encodeURIComponent(siteOf(alert))}&tab=malware`;
-  }
-  if (!WEB_ATTACKS.has(alert.kind)) return server;
-  const security = `${server}&view=traffic&traffic=${encodeURIComponent(siteOf(alert))}&panel=security`;
-  if (alert.kind === 'webShellAnswered') return `${security}&attack=shell`;
-  if (alert.kind === 'webFirewall') return `${security}&attack=firewall`;
-  return alert.kind === 'webTrap' ? `${security}&attack=trap` : security;
-}
-
 /** The most a push carries as the id of what it is about. */
 const MAX_ITEM_ID = 64;
 
@@ -113,7 +64,7 @@ const MAX_ITEM_ID = 64;
  */
 export function phoneItemId(serverId: string, alert: Pick<AlertInfo, 'kind' | 'resource'>): string {
   if (!WEB_ATTACKS.has(alert.kind)) return serverId;
-  const item = `${serverId}:${siteOf(alert)}`;
+  const item = `${serverId}:${siteOfAlert(alert)}`;
   return item.length <= MAX_ITEM_ID ? item : serverId;
 }
 
@@ -144,33 +95,33 @@ function titleOf(alert: AlertInfo, server: string): string {
     case 'tunnelBreakGlassOpened':
       return `SSH was opened on ${server} because the tunnel is down`;
     case 'webScan':
-      return `Scan on ${siteOf(alert)} (${server})`;
+      return `Scan on ${siteOfAlert(alert)} (${server})`;
     case 'webBruteForce':
-      return `Password guessing on ${siteOf(alert)} (${server})`;
+      return `Password guessing on ${siteOfAlert(alert)} (${server})`;
     case 'webFlood':
-      return `Flood of requests on ${siteOf(alert)} (${server})`;
+      return `Flood of requests on ${siteOfAlert(alert)} (${server})`;
     case 'webInjection':
-      return `Injection probes on ${siteOf(alert)} (${server})`;
+      return `Injection probes on ${siteOfAlert(alert)} (${server})`;
     case 'webShell':
-      return `Web shell attempts on ${siteOf(alert)} (${server})`;
+      return `Web shell attempts on ${siteOfAlert(alert)} (${server})`;
     case 'webShellAnswered':
-      return `Web shell answered on ${siteOf(alert)} (${server})`;
+      return `Web shell answered on ${siteOfAlert(alert)} (${server})`;
     case 'webTrap':
-      return `Trap path hit on ${siteOf(alert)} (${server})`;
+      return `Trap path hit on ${siteOfAlert(alert)} (${server})`;
     case 'webFirewall':
-      return `The firewall for requests caught requests on ${siteOf(alert)} (${server})`;
+      return `The firewall for requests caught requests on ${siteOfAlert(alert)} (${server})`;
     case 'sshBruteForce':
       return `Someone is guessing SSH passwords on ${server}`;
     case 'filesChanged':
-      return `Files changed on ${siteOf(alert)} (${server})`;
+      return `Files changed on ${siteOfAlert(alert)} (${server})`;
     case 'malwareFound':
-      return `Malware found on ${siteOf(alert)} (${server})`;
+      return `Malware found on ${siteOfAlert(alert)} (${server})`;
     case 'serverChanged':
       return `Something changed on ${server}`;
     case 'suspiciousProcess':
       return alert.resource === 'process:host'
         ? `Suspicious process on ${server}`
-        : `Suspicious process in ${processScope(alert)} (${server})`;
+        : `Suspicious process in ${processScopeOf(alert)} (${server})`;
     case 'blocklistFetchFailed':
       return `A blocklist could not be updated on ${server}`;
     case 'sshSignIn':
@@ -264,7 +215,7 @@ export class DeployAlertWatcher {
   private async announce(serverId: string, alert: AlertInfo): Promise<void> {
     const name = this.watched.get(serverId)?.name ?? serverId;
     const title = titleOf(alert, name);
-    const route = routeOf(serverId, alert);
+    const route = alertPlace(serverId, alert)?.route ?? serverRoute(serverId);
     await this.deps.inbox.add({
       id: `${entryPrefix(serverId, alert.id)}${alert.revision}`,
       kind: `deploy-${alert.severity}`,

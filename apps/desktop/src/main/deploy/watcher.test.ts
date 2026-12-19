@@ -91,7 +91,7 @@ describe('DeployAlertWatcher', () => {
         title: 'A disk is filling up on Production',
         body: '/ is 91% full: 7 GB of 80 GB left.',
         projectName: 'Production',
-        route: '/deploy?server=srv-1',
+        route: '/deploy?server=srv-1&view=cleanup',
         read: false,
       }),
     ]);
@@ -99,7 +99,7 @@ describe('DeployAlertWatcher', () => {
       {
         title: 'A disk is filling up on Production',
         body: '/ is 91% full: 7 GB of 80 GB left.',
-        route: '/deploy?server=srv-1',
+        route: '/deploy?server=srv-1&view=cleanup',
       },
     ]);
   });
@@ -120,14 +120,14 @@ describe('DeployAlertWatcher', () => {
       expect.objectContaining({
         title: 'A certificate did not renew on Production',
         body: 'Renewing the certificate for shop.example.com failed 3 times: port 80 did not answer.',
-        route: '/deploy?server=srv-1',
+        route: '/deploy?server=srv-1&view=websites&site=shop.example.com&tab=ssl',
         read: false,
       }),
     ]);
     expect(toasts).toHaveLength(1);
   });
 
-  it('names failed backups and crash loops in the inbox (E30)', async () => {
+  it('names failed backups and crash loops in the inbox, and opens Backups and Containers (E30)', async () => {
     const { core, inbox, watcher } = setup();
     core.raise(
       'backupFailed',
@@ -140,13 +140,13 @@ describe('DeployAlertWatcher', () => {
     await watcher.sync();
     await settle();
 
-    expect(inbox.map((entry) => entry.title).sort()).toEqual([
-      'A backup failed on Production',
-      'A container keeps restarting on Production',
+    expect(inbox.map((entry) => [entry.title, entry.route]).sort()).toEqual([
+      ['A backup failed on Production', '/deploy?server=srv-1&view=backups'],
+      ['A container keeps restarting on Production', '/deploy?server=srv-1&view=containers'],
     ]);
   });
 
-  it('names the firewall and Cloudflare alerts in the inbox', async () => {
+  it('names the firewall and Cloudflare alerts in the inbox, and opens the Firewall', async () => {
     const { core, inbox, watcher } = setup();
     core.raise('firewallRolledBack', 'change-7', 'warning', 'Nobody kept change 7.');
     core.raise('firewallRollbackFailed', 'change-8', 'critical', 'Change 8 could not be undone.');
@@ -160,6 +160,9 @@ describe('DeployAlertWatcher', () => {
       'A firewall change was rolled back on Production',
       'The Cloudflare lock could not be refreshed on Production',
     ]);
+    expect(new Set(inbox.map((entry) => entry.route))).toEqual(
+      new Set(['/deploy?server=srv-1&view=firewall']),
+    );
   });
 
   it('names attacks on a website and opens its Security view in Traffic (E110)', async () => {
@@ -363,7 +366,9 @@ describe('DeployAlertWatcher', () => {
     core.raise('rebootRequired', 'system', 'warning', 'A reboot is needed.');
     await settle();
 
-    expect(inbox.map((item) => item.title)).toEqual(['Production needs a reboot']);
+    expect(inbox.map((item) => [item.title, item.route])).toEqual([
+      ['Production needs a reboot', '/deploy?server=srv-1'],
+    ]);
     expect(toasts).toEqual([]);
   });
 
@@ -380,7 +385,9 @@ describe('DeployAlertWatcher', () => {
     again.core.raise('diskPressure', '/', 'critical', '/ is 97% full.');
     await settle();
 
-    expect(first.inbox.map((item) => item.title)).toEqual(['A job failed on Production']);
+    expect(first.inbox.map((item) => [item.title, item.route])).toEqual([
+      ['A job failed on Production', '/deploy?server=srv-1&view=logs'],
+    ]);
     expect(again.inbox.map((item) => item.title)).toEqual(['A disk is nearly full on Production']);
     expect(again.hubs.latest()?.requested).toEqual([
       { kind: 'alerts', args: [{ afterRevision: 1 }] },
@@ -442,6 +449,7 @@ describe('DeployAlertWatcher', () => {
     core.raise('somethingNew' as never, 'x', 'warning', 'Something new happened.');
     await settle();
     expect(inbox[0].title).toBe('Alert on Production');
+    expect(inbox[0].route).toBe('/deploy?server=srv-1');
 
     setServers([]);
     await watcher.sync();

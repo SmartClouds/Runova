@@ -55,6 +55,11 @@ export function sectionFromView(view: string | null): ServerSection {
   return SECTIONS.find((section) => section.value === view)?.value ?? 'overview';
 }
 
+/** A section's icon in the strip, for links elsewhere that open that section. */
+export function sectionIcon(section: ServerSection): typeof Shield {
+  return SECTIONS.find((one) => one.value === section)?.icon ?? LayoutDashboard;
+}
+
 /** Switches between a server's sections, the pill strip every Deploy page uses. */
 export function ServerSections({
   value,

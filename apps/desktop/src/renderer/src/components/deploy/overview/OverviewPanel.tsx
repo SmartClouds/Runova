@@ -395,6 +395,7 @@ export function OverviewPanel({
         />
       </div>
       <AlertsCard
+        serverId={serverId}
         alerts={alerts.open}
         ready={alerts.ready}
         error={alerts.error}

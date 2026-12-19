@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogHost } from '@/components/ConfirmDialog';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
@@ -466,5 +467,67 @@ describe('OverviewPanel actions', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Install security updates' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('OverviewPanel on another server', () => {
+  const OTHER = { ...SERVER, id: 'srv-2', nickname: 'Staging' };
+
+  function Switcher() {
+    const [server, setServer] = useState(SERVER);
+    return (
+      <>
+        <button type="button" onClick={() => setServer(OTHER)}>
+          Switch server
+        </button>
+        <OverviewPanel server={server} core={server.core!} />
+      </>
+    );
+  }
+
+  it("shows only the open server's alerts, never the last one's", async () => {
+    const list = vi.fn(async ({ serverId }: { serverId: string }) =>
+      serverId === SERVER.id
+        ? [
+            sampleAlert({
+              id: 1,
+              kind: 'webShellAnswered',
+              severity: 'critical',
+              resource: 'site:kungfutoa-ca',
+              message: 'A web shell path answered on kungfutoa-ca: /fa (200).',
+            }),
+          ]
+        : [
+            sampleAlert({
+              id: 1,
+              kind: 'sshBruteForce',
+              severity: 'warning',
+              resource: 'ssh',
+              message: '15 wrong SSH passwords from 1 address.',
+            }),
+          ],
+    );
+    const { user, bridge } = renderWithProviders(<Switcher />, {
+      bridge: { ...overviewBridge(), 'deployAlerts.list': list },
+    });
+    const alerts = await screen.findByRole('list', { name: 'Open alerts' });
+    expect(alerts).toHaveTextContent('kungfutoa-ca');
+    expect(
+      within(alerts).getByRole('button', { name: 'Open Traffic: kungfutoa-ca' }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Switch server' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: 'Open alerts' })).toHaveTextContent(
+        '15 wrong SSH passwords',
+      ),
+    );
+    const now = screen.getByRole('list', { name: 'Open alerts' });
+    expect(now).not.toHaveTextContent('kungfutoa-ca');
+    expect(within(now).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(now).getByRole('button', { name: 'Open Security: SSH' })).toBeVisible();
+    expect(list).toHaveBeenLastCalledWith({ serverId: 'srv-2' });
+    expect(bridge.$fn('deployAlerts.watch')).toHaveBeenLastCalledWith('srv-2');
   });
 });

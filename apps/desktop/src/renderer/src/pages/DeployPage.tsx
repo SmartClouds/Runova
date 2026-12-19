@@ -762,7 +762,10 @@ export default function DeployPage(): React.JSX.Element {
   } else {
     sections = true;
     content = (
+      // Keyed by server, so a reboot under way or an alert being acknowledged on one server never
+      // carries over to the next.
       <OverviewPanel
+        key={selected.id}
         server={selected}
         core={selected.core}
         onUpdate={updateCore}

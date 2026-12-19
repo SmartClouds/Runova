@@ -1,16 +1,23 @@
+import { alertPlace } from '@shared/deploy/alertPlace';
 import type {
   AlertInfo,
   AlertSeverity,
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
-import { Bell, Check, CircleInfo, CircleX, TriangleAlert } from '@/components/icons';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Check, ChevronRight, CircleInfo, CircleX, TriangleAlert } from '@/components/icons';
 import { Chip, type ChipTone } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { shortAge } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { DeployCard, LIST_ROW, LIST_WELL } from '../deployKit';
+import { sectionIcon } from '../ServerSections';
 
-/** Open alerts from the core: disk pressure, failed jobs, a reboot waiting. */
+/**
+ * Open alerts from the core: disk pressure, failed jobs, a reboot waiting, attacks. Each one names
+ * the part of the server it is about (a site's traffic, Security's SSH tab...) as a link that
+ * opens it, so an alert never leaves anyone guessing where to look.
+ */
 
 const SEVERITY: Record<
   AlertSeverity,
@@ -22,6 +29,7 @@ const SEVERITY: Record<
 };
 
 export function AlertsCard({
+  serverId,
   alerts,
   ready,
   error,
@@ -29,6 +37,7 @@ export function AlertsCard({
   acknowledging,
   onAcknowledge,
 }: {
+  serverId: string;
   alerts: AlertInfo[];
   ready: boolean;
   error: string | null;
@@ -37,6 +46,7 @@ export function AlertsCard({
   /** Shown to Operators and above. */
   onAcknowledge?: (alert: AlertInfo) => void;
 }): React.JSX.Element {
+  const navigate = useNavigate();
   return (
     <DeployCard
       icon={<Bell />}
@@ -66,6 +76,8 @@ export function AlertsCard({
           {alerts.map((alert) => {
             const severity = SEVERITY[alert.severity];
             const Icon = severity.icon;
+            const place = alertPlace(serverId, alert);
+            const PlaceIcon = place ? sectionIcon(place.section) : null;
             return (
               <li key={alert.id} className={cn(LIST_ROW, 'flex items-start gap-3')}>
                 <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', severity.tone)} />
@@ -73,6 +85,19 @@ export function AlertsCard({
                   <p className="text-sm text-foreground">{alert.message}</p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <Chip tone={severity.chip}>{severity.label}</Chip>
+                    {place && PlaceIcon && (
+                      <button
+                        type="button"
+                        aria-label={`Open ${place.label}`}
+                        title={`Open ${place.label}`}
+                        onClick={() => navigate(place.route)}
+                        className="group inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <PlaceIcon className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{place.label}</span>
+                        <ChevronRight className="h-2.5 w-2.5 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    )}
                     <span>
                       {alert.occurrences > 1 ? `${alert.occurrences} times, last ` : ''}
                       {shortAge(alert.lastSeenAtUnixMs, now)} ago

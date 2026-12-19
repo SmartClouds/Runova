@@ -53,6 +53,48 @@ describe('useLiveAlerts', () => {
     const off = renderHookWithProviders(() => useLiveAlerts(SERVER.id, false));
     expect(off.result.current.ready).toBe(false);
   });
+
+  it("drops the last server's alerts when it moves to another server", async () => {
+    let answerB: (alerts: unknown[]) => void = () => undefined;
+    const list = vi.fn(({ serverId }: { serverId: string }) =>
+      serverId === 'srv-a'
+        ? Promise.resolve([sampleAlert({ id: 1, message: 'A web shell path answered on blog' })])
+        : new Promise((resolve) => {
+            answerB = resolve;
+          }),
+    );
+    let watched = 0;
+    const { result, rerender, bridge } = renderHookWithProviders(
+      ({ serverId }: { serverId: string }) => useLiveAlerts(serverId, true),
+      {
+        initialProps: { serverId: 'srv-a' },
+        bridge: {
+          'deployAlerts.list': list,
+          'deployAlerts.watch': async () => `alerts-${++watched}`,
+          'deployAlerts.unwatch': async () => true,
+        },
+      },
+    );
+    await waitFor(() => expect(result.current.open.map((alert) => alert.id)).toEqual([1]));
+
+    rerender({ serverId: 'srv-b' });
+    // Before B's list answers, nothing of A's is left, and the card waits rather than says "none".
+    expect(result.current.open).toEqual([]);
+    expect(result.current.ready).toBe(false);
+
+    act(() => answerB([sampleAlert({ id: 7, message: '15 wrong SSH passwords' })]));
+    await waitFor(() => expect(result.current.open.map((alert) => alert.id)).toEqual([7]));
+    // A late change on A's old stream is not B's.
+    await waitFor(() => expect(bridge.$listenerCount('deployAlerts.onChanged')).toBe(1));
+    act(() =>
+      bridge.$emit('deployAlerts.onChanged', {
+        subscriptionId: 'alerts-1',
+        serverId: 'srv-a',
+        alerts: [sampleAlert({ id: 2, revision: 9 })],
+      }),
+    );
+    expect(result.current.open.map((alert) => alert.id)).toEqual([7]);
+  });
 });
 
 describe('useLiveSamples', () => {
@@ -80,6 +122,41 @@ describe('useLiveSamples', () => {
     );
     expect(result.current.samples).toHaveLength(1);
     expect(result.current.ready).toBe(true);
+  });
+
+  it("drops the last server's samples when it moves to another server", async () => {
+    let answerB: (history: unknown) => void = () => undefined;
+    const { result, rerender } = renderHookWithProviders(
+      ({ serverId }: { serverId: string }) => useLiveSamples(serverId, true),
+      {
+        initialProps: { serverId: 'srv-a' },
+        bridge: {
+          'deploy.connection': connection('online'),
+          'deploySystem.metricsHistory': ({ serverId }: { serverId: string }) =>
+            serverId === 'srv-a'
+              ? Promise.resolve({
+                  resolution: 'live',
+                  intervalSeconds: 2,
+                  samples: [metricsSample(Date.now() - 4_000), metricsSample(Date.now() - 2_000)],
+                })
+              : new Promise((resolve) => {
+                  answerB = resolve;
+                }),
+          'deploySystem.watchMetrics': async () => 'm-1',
+          'deploySystem.unwatchMetrics': async () => true,
+        },
+      },
+    );
+    await waitFor(() => expect(result.current.samples).toHaveLength(2));
+
+    rerender({ serverId: 'srv-b' });
+    expect(result.current.samples).toEqual([]);
+    expect(result.current.ready).toBe(false);
+
+    act(() =>
+      answerB({ resolution: 'live', intervalSeconds: 2, samples: [metricsSample(Date.now())] }),
+    );
+    await waitFor(() => expect(result.current.samples).toHaveLength(1));
   });
 
   it('tries the stream again once the connection is back', async () => {

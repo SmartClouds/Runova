@@ -7,8 +7,9 @@ import { addSites, devPost, openSection, setStatistics, signIn } from './devTraf
  * A web shell that answered (T030) against the DevHost: statistics (and with them detection) on,
  * then the DevHost writes a web shell hunt into a site's log, whose last request found a shell
  * under the uploads folder and got a 200. The core opens the critical "answered" alert at once;
- * its inbox entry opens the Security card with that attack in full, the red banner names the path
- * and what to do now, and Block from the banner blocks the address.
+ * its inbox entry and its row in the Overview's Alerts card both lead to the Security card with
+ * that attack in full (the card by a link that names the site), the red banner names the path and
+ * what to do now, and Block from the banner blocks the address.
  */
 
 test.skip(!dotnetAvailable(), 'needs the .NET SDK to build the server core DevHost');
@@ -86,11 +87,18 @@ test('a web shell that answered goes from the alert to its details, and Block st
     .toBe(true);
   const entry = answered(await inbox(page));
   expect(entry?.route).toContain(`traffic=${BLOG_ID}&panel=security&attack=shell`);
-  await page.evaluate((route) => {
-    window.location.hash = `#${route}`;
-  }, entry?.route ?? '');
 
-  // The entry opens the shell attack in full, with the red banner first.
+  // The Overview's Alerts card names the site the alert is about, and that name opens it: the
+  // same place as the inbox entry.
+  await openSection(page, 'Overview');
+  const alerts = page.getByRole('list', { name: 'Open alerts' });
+  const row = alerts.getByRole('listitem').filter({ hasText: /web shell paths? answered on/i });
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  const place = row.getByRole('button', { name: `Open Traffic: ${BLOG_ID}`, exact: true });
+  await expect(place).toHaveText(`Traffic: ${BLOG_ID}`);
+  await place.click();
+
+  // The alert opens the shell attack in full, with the red banner first.
   const details = page.getByRole('dialog', { name: ATTACKER });
   await expect(details.getByRole('heading', { name: ATTACKER })).toBeVisible({ timeout: 30_000 });
   await expect(details).toContainText(`Shell upload attempts on ${BLOG}`);

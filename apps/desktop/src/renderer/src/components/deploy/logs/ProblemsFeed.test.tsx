@@ -1,5 +1,6 @@
 import type { AlertInfo } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useDeployAssistantStore } from '@/stores/deployAssistantStore';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
@@ -145,5 +146,36 @@ describe('ProblemsFeed', () => {
       }),
     });
     expect(await screen.findByText('Nothing needs attention right now.')).toBeInTheDocument();
+  });
+});
+
+describe('ProblemsFeed on another server', () => {
+  it("lists only the open server's alerts, never the last one's", async () => {
+    const OTHER = { ...SERVER, id: 'srv-2', nickname: 'Staging' };
+    function Switcher() {
+      const [server, setServer] = useState(SERVER);
+      return (
+        <>
+          <button type="button" onClick={() => setServer(OTHER)}>
+            Switch server
+          </button>
+          <ProblemsFeed server={server} />
+        </>
+      );
+    }
+    const { user } = renderWithProviders(<Switcher />, {
+      bridge: bridge({
+        'deployAlerts.list': async ({ serverId }: { serverId: string }) =>
+          serverId === SERVER.id ? [DISK] : [],
+      }),
+    });
+    const list = await screen.findByRole('list', { name: 'Problems' });
+    expect(await within(list).findByText(DISK.message)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch server' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: 'Problems' })).not.toHaveTextContent(DISK.message),
+    );
   });
 });

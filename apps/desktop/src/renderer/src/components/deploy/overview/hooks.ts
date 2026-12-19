@@ -76,6 +76,14 @@ export function useLiveSamples(serverId: string, enabled: boolean): LiveSamples 
   const [samples, setSamples] = useState<MetricsSample[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Another server starts empty, in the same render, so its charts never show the last one's.
+  const [shownFor, setShownFor] = useState(serverId);
+  if (shownFor !== serverId) {
+    setShownFor(serverId);
+    setSamples([]);
+    setReady(false);
+    setError(null);
+  }
   const connection = useDeployConnection(serverId, enabled);
   // A stream that could not start is tried again each time the connection comes back up.
   const [attempt, setAttempt] = useState(0);
@@ -150,11 +158,22 @@ export interface LiveAlerts {
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const;
 
-/** Open alerts: the list first, then every change the core streams, by highest revision. */
+/**
+ * One server's open alerts: the list first, then every change the core streams, by highest
+ * revision. Moving to another server starts again from nothing.
+ */
 export function useLiveAlerts(serverId: string, enabled: boolean): LiveAlerts {
   const [byId, setById] = useState<ReadonlyMap<number, AlertInfo>>(new Map());
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Another server starts empty, in the same render: the last one's alerts are not its own.
+  const [shownFor, setShownFor] = useState(serverId);
+  if (shownFor !== serverId) {
+    setShownFor(serverId);
+    setById(new Map());
+    setReady(false);
+    setError(null);
+  }
 
   const mergeAll = useCallback((alerts: readonly AlertInfo[]) => {
     setById((current) => {
