@@ -5,6 +5,13 @@ struct GitIntents {
     var showTab: (GitTab) -> Void = { _ in }
     var openDiff: (String, GitGroup) -> Void = { _, _ in }
     var closeDiff: () -> Void = {}
+    var diffToggleLine: (UInt32) -> Void = { _ in }
+    var diffToggleHunk: (UInt32) -> Void = { _ in }
+    var diffClearSelection: () -> Void = {}
+    var diffAct: (GitFileAction, UInt32?) -> Void = { _, _ in }
+    var diffStep: (Bool) -> Void = { _ in }
+    var diffToggleWhitespace: () -> Void = {}
+    var diffToggleWrap: () -> Void = {}
     var stage: ([String]) -> Void = { _ in }
     var unstage: ([String]) -> Void = { _ in }
     var discard: (String, GitGroup) -> Void = { _, _ in }
@@ -611,75 +618,6 @@ private struct ToggleRow: View {
             RunovaToggle(isOn: isOn, label: label, onChange: onChange)
         }
         .padding(.vertical, 2)
-    }
-}
-
-struct DiffScreen: View {
-    let diff: GitDiffView
-    let intents: GitIntents
-
-    var body: some View {
-        RunovaScreen(title: diff.path, onBack: intents.closeDiff) {
-            HStack(spacing: 6) {
-                switch diff.group {
-                case .staged:
-                    RunovaChip(text: "Unstage", icon: RunovaIcons.minus) { intents.unstage([diff.path]) }
-                case .unstaged, .untracked:
-                    RunovaChip(text: "Stage", icon: RunovaIcons.add) { intents.stage([diff.path]) }
-                    RunovaChip(text: "Discard", icon: RunovaIcons.eraser, tone: .danger) {
-                        intents.discard(diff.path, diff.group)
-                    }
-                case .conflict:
-                    EmptyView()
-                }
-            }
-            .padding(.leading, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            if diff.loading {
-                LoadingRows()
-            } else if diff.tooLarge {
-                RunovaEmptyState(
-                    icon: RunovaIcons.warning, title: "Too large to show on a phone",
-                    detail: "Open it in Runova on the computer.")
-            } else if diff.binary {
-                RunovaEmptyState(icon: RunovaIcons.warning, title: "Binary file", detail: "There's no text to compare.")
-            } else if diff.lines.isEmpty {
-                RunovaEmptyState(icon: RunovaIcons.check, title: "No differences", detail: "")
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(diff.lines.enumerated()), id: \.offset) { _, line in
-                            DiffLine(line: line)
-                        }
-                    }
-                }
-                .background(RunovaTokens.terminal.background)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-private struct DiffLine: View {
-    let line: DiffLineView
-
-    private var colors: (fill: Color, ink: Color) {
-        let theme = RunovaTokens.terminal
-        switch line.kind {
-        case .added: return (theme.green.opacity(0.16), theme.foreground)
-        case .removed: return (theme.red.opacity(0.16), theme.foreground)
-        case .hunk: return (.clear, theme.brightBlack)
-        case .context: return (.clear, theme.foreground)
-        }
-    }
-
-    var body: some View {
-        RunovaText(line.text, style: RunovaType.mono, color: colors.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colors.fill)
     }
 }
 

@@ -86,6 +86,13 @@ data class GitIntents(
     val showTab: (GitTab) -> Unit = {},
     val openDiff: (String, GitGroup) -> Unit = { _, _ -> },
     val closeDiff: () -> Unit = {},
+    val diffToggleLine: (UInt) -> Unit = {},
+    val diffToggleHunk: (UInt) -> Unit = {},
+    val diffClearSelection: () -> Unit = {},
+    val diffAct: (GitFileAction, UInt?) -> Unit = { _, _ -> },
+    val diffStep: (Boolean) -> Unit = {},
+    val diffToggleWhitespace: () -> Unit = {},
+    val diffToggleWrap: () -> Unit = {},
     val stage: (List<String>) -> Unit = {},
     val unstage: (List<String>) -> Unit = {},
     val discard: (String, GitGroup) -> Unit = { _, _ -> },
@@ -148,7 +155,7 @@ fun GitOverlay(view: AppView, intents: AppIntents): Boolean {
     }
     val diff = view.git.diff
     if (diff != null) {
-        DiffScreen(diff, intents.git)
+        DiffScreen(view.git, diff, intents.git)
         return true
     }
     return false
@@ -579,51 +586,6 @@ private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
         RunovaText(label, Modifier.weight(1f), RunovaType.label)
         RunovaToggle(on, onChange, label)
     }
-}
-
-@Composable
-private fun DiffScreen(diff: GitDiffView, intents: GitIntents) {
-    RunovaScreen(diff.path, onBack = intents.closeDiff) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (diff.group) {
-                GitGroup.STAGED -> RunovaChip("Unstage", { intents.unstage(listOf(diff.path)) }, icon = RunovaIcons.Minus)
-                GitGroup.UNSTAGED, GitGroup.UNTRACKED -> {
-                    RunovaChip("Stage", { intents.stage(listOf(diff.path)) }, icon = RunovaIcons.Add)
-                    RunovaChip("Discard", { intents.discard(diff.path, diff.group) }, icon = RunovaIcons.Eraser, tone = ChipTone.Danger)
-                }
-                GitGroup.CONFLICT -> {}
-            }
-        }
-        when {
-            diff.loading -> LoadingRows()
-            diff.tooLarge -> RunovaEmptyState(
-                RunovaIcons.Warning,
-                "Too large to show on a phone",
-                "Open it in Runova on the computer.",
-            )
-            diff.binary -> RunovaEmptyState(RunovaIcons.Warning, "Binary file", "There's no text to compare.")
-            diff.lines.isEmpty() -> RunovaEmptyState(RunovaIcons.Check, "No differences", "")
-            else -> LazyColumn(Modifier.fillMaxSize().background(RunovaTokens.Terminal.background)) {
-                items(diff.lines) { DiffLine(it) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiffLine(line: DiffLineView) {
-    val theme = RunovaTokens.Terminal
-    val (fill, ink) = when (line.kind) {
-        DiffLineKind.ADDED -> theme.green.copy(alpha = 0.16f) to theme.foreground
-        DiffLineKind.REMOVED -> theme.red.copy(alpha = 0.16f) to theme.foreground
-        DiffLineKind.HUNK -> Color.Transparent to theme.brightBlack
-        DiffLineKind.CONTEXT -> Color.Transparent to theme.foreground
-    }
-    BasicText(
-        line.text,
-        Modifier.fillMaxWidth().background(fill).padding(horizontal = 10.dp, vertical = 1.dp),
-        style = RunovaType.mono.copy(color = ink),
-    )
 }
 
 @Composable

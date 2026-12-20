@@ -105,6 +105,12 @@ describe('git on a phone, as the desktop has it (E173 to E177)', () => {
       expect(git(name), name).toEqual({ scope: 'git', risk: 'write' });
     }
   });
+
+  it('reads a picture, stages lines as a write, and throws lines away only as a danger', () => {
+    expect(git('git.imageDiff')).toEqual({ scope: 'git', risk: 'read' });
+    expect(git('git.applyLines')).toEqual({ scope: 'git', risk: 'write' });
+    expect(git('git.discardLines')).toEqual({ scope: 'git', risk: 'danger' });
+  });
 });
 
 describe('the methods of teams (E169)', () => {

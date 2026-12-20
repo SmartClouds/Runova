@@ -3,9 +3,8 @@
 use crate::engine::{Engine, Runner};
 use crate::host::HostWords;
 use crate::view::{
-    AppView, ConfirmView, DiffLineKind, DiffLineView, GitBranchView, GitDiffView, GitFileAction,
-    GitFileView, GitGroup, GitGroupView, GitScreen, GitSelectionView, GitStashView, GitStateView,
-    GitTab, GitTone, GitUndoView,
+    AppView, ConfirmView, GitBranchView, GitFileAction, GitFileView, GitGroup, GitGroupView,
+    GitScreen, GitSelectionView, GitStashView, GitStateView, GitTab, GitTone, GitUndoView,
 };
 use runova_rpc::RpcError;
 use serde::Deserialize;
@@ -53,23 +52,6 @@ struct StateDto {
     untracked_truncated: bool,
     #[serde(default)]
     host: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct DiffLineDto {
-    kind: String,
-    text: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DiffDto {
-    #[serde(default)]
-    binary: bool,
-    #[serde(default)]
-    too_large: bool,
-    #[serde(default)]
-    lines: Vec<DiffLineDto>,
 }
 
 #[derive(Deserialize)]
@@ -304,18 +286,6 @@ fn mark_selection(git: &mut GitScreen) {
     git.selection = selection_of(selection.group, still);
 }
 
-fn line_of(dto: DiffLineDto) -> DiffLineView {
-    DiffLineView {
-        kind: match dto.kind.as_str() {
-            "hunk" => DiffLineKind::Hunk,
-            "add" => DiffLineKind::Added,
-            "del" => DiffLineKind::Removed,
-            _ => DiffLineKind::Context,
-        },
-        text: dto.text,
-    }
-}
-
 fn side_name(group: GitGroup) -> Option<&'static str> {
     match group {
         GitGroup::Staged => Some("staged"),
@@ -367,9 +337,10 @@ impl Runner {
         );
     }
 
-    fn after_git_change(&mut self) {
+    pub(crate) fn after_git_change(&mut self) {
         self.view.git.working = None;
         self.load_git();
+        self.reload_diff();
         if self.view.git.tab == GitTab::Branches {
             self.load_branches();
         }
@@ -494,51 +465,6 @@ impl Runner {
         self.ask(confirm, move |runner| runner.on_project(method, params));
     }
 
-    fn open_diff(&mut self, path: String, group: GitGroup) {
-        let (Some(project), Some(side)) = (self.chosen(), side_name(group)) else {
-            return;
-        };
-        let orig_path = self
-            .view
-            .git
-            .state
-            .as_ref()
-            .and_then(|s| s.files.iter().find(|f| f.path == path && f.group == group))
-            .and_then(|f| f.orig_path.clone());
-        self.view.git.diff = Some(GitDiffView {
-            path: path.clone(),
-            group,
-            loading: true,
-            binary: false,
-            too_large: false,
-            lines: Vec::new(),
-        });
-        let mut params = json!({ "projectId": project, "path": path, "side": side });
-        if let Some(orig_path) = orig_path {
-            params["origPath"] = Value::String(orig_path);
-        }
-        let asked_for = path;
-        self.call(
-            "git.diff",
-            Some(params),
-            move |view: &mut AppView, dto: DiffDto| {
-                if let Some(diff) = view.git.diff.as_mut()
-                    && diff.path == asked_for
-                {
-                    diff.loading = false;
-                    diff.binary = dto.binary;
-                    diff.too_large = dto.too_large;
-                    diff.lines = dto.lines.into_iter().map(line_of).collect();
-                }
-            },
-            |view| {
-                if let Some(diff) = view.git.diff.as_mut() {
-                    diff.loading = false;
-                }
-            },
-        );
-    }
-
     fn load_branches(&mut self) {
         let Some(project) = self.chosen() else {
             return;
@@ -584,11 +510,11 @@ struct DiscardDto {
     undo_token: Option<String>,
 }
 
-fn first_line(text: &str) -> String {
+pub(crate) fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_owned()
 }
 
-fn danger(title: &str, detail: String, action: &str) -> ConfirmView {
+pub(crate) fn danger(title: &str, detail: String, action: &str) -> ConfirmView {
     ConfirmView {
         title: title.to_owned(),
         detail,

@@ -27,8 +27,6 @@ import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.ConfirmView
 import uniffi.runova_ffi.ConnectionPhase
 import uniffi.runova_ffi.ConnectionView
-import uniffi.runova_ffi.DiffLineKind
-import uniffi.runova_ffi.DiffLineView
 import uniffi.runova_ffi.GitBranchView
 import uniffi.runova_ffi.GitDiffView
 import uniffi.runova_ffi.GitFileAction
@@ -372,41 +370,6 @@ class GitTest {
 
         compose.onNodeWithText("Publish").assertExists()
         compose.onNodeWithText("Not on the remote yet").assertExists()
-    }
-
-    @Test
-    fun aDiffShowsItsLines() {
-        val lines = listOf(
-            DiffLineView(DiffLineKind.HUNK, "@@ -1,2 +1,2 @@"),
-            DiffLineView(DiffLineKind.CONTEXT, "same"),
-            DiffLineView(DiffLineKind.REMOVED, "old line"),
-            DiffLineView(DiffLineKind.ADDED, "new line"),
-        )
-        show(view(git = screen(diff = GitDiffView("changed.ts", GitGroup.UNSTAGED, false, false, false, lines))))
-
-        compose.onNodeWithText("new line").assertExists()
-        compose.onNodeWithText("old line").assertExists()
-        snapshot("git-diff")
-    }
-
-    @Test
-    fun aDiffOffersWhatItsGroupAllows() {
-        var discarded: Pair<String, GitGroup>? = null
-        show(
-            view(git = screen(diff = GitDiffView("changed.ts", GitGroup.UNSTAGED, false, false, false, emptyList()))),
-            GitIntents(discard = { path, group -> discarded = path to group }),
-        )
-
-        compose.onNodeWithText("Discard").performClick()
-
-        assertEquals("changed.ts" to GitGroup.UNSTAGED, discarded)
-    }
-
-    @Test
-    fun aTooLargeFileSaysSo() {
-        show(view(git = screen(diff = GitDiffView("big.bin", GitGroup.STAGED, false, false, true, emptyList()))))
-
-        compose.onNodeWithText("Too large to show on a phone").assertExists()
     }
 
     @Test

@@ -256,6 +256,40 @@ export async function pushProject(projectId: string): Promise<GitOpResult> {
   return result;
 }
 
+/** Stages, unstages or discards some lines of one file: the diff viewer's line actions, for the window and a phone. */
+export async function applyProjectLines(input: GitApplyLinesInput): Promise<GitDiscardResult> {
+  let folder: string | null = null;
+  try {
+    const repo = await requireRepo(input?.projectId);
+    folder = repo.folder;
+    const { side, action } = input;
+    const fits =
+      action === 'unstage'
+        ? side === 'staged'
+        : (action === 'stage' || action === 'discard') &&
+          (side === 'unstaged' || side === 'untracked');
+    if (!fits) throw new Error('That change cannot be made to those lines.');
+    if (typeof input.originalId !== 'string' || typeof input.modifiedId !== 'string') {
+      throw new Error('Unknown file version.');
+    }
+    const [path] = assertRepoPaths(repo.root, [input.path]);
+    const [origPath] = input.origPath ? assertRepoPaths(repo.root, [input.origPath]) : [undefined];
+    return await applyLineChange(repo.root, {
+      path,
+      origPath,
+      side,
+      action,
+      ranges: assertLineRanges(input.ranges),
+      originalId: input.originalId,
+      modifiedId: input.modifiedId,
+    });
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  } finally {
+    if (folder) void refreshWorkspaceState(input.projectId, folder);
+  }
+}
+
 /** Fetch, pull, then push the current branch: the sync button, for the window and a phone. */
 export async function syncProject(projectId: string): Promise<GitOpResult> {
   const cwd = await getProjectPath(projectId);
@@ -1378,40 +1412,7 @@ function registerWorkspaceHandlers(): void {
 
   ipcMain.handle(
     IPC.git.applyLines,
-    async (_event, input: GitApplyLinesInput): Promise<GitDiscardResult> => {
-      let folder: string | null = null;
-      try {
-        const repo = await requireRepo(input?.projectId);
-        folder = repo.folder;
-        const { side, action } = input;
-        const fits =
-          action === 'unstage'
-            ? side === 'staged'
-            : (action === 'stage' || action === 'discard') &&
-              (side === 'unstaged' || side === 'untracked');
-        if (!fits) throw new Error('That change cannot be made to those lines.');
-        if (typeof input.originalId !== 'string' || typeof input.modifiedId !== 'string') {
-          throw new Error('Unknown file version.');
-        }
-        const [path] = assertRepoPaths(repo.root, [input.path]);
-        const [origPath] = input.origPath
-          ? assertRepoPaths(repo.root, [input.origPath])
-          : [undefined];
-        return await applyLineChange(repo.root, {
-          path,
-          origPath,
-          side,
-          action,
-          ranges: assertLineRanges(input.ranges),
-          originalId: input.originalId,
-          modifiedId: input.modifiedId,
-        });
-      } catch (error) {
-        return { ok: false, message: (error as Error).message };
-      } finally {
-        if (folder) void refreshWorkspaceState(input.projectId, folder);
-      }
-    },
+    (_event, input: GitApplyLinesInput): Promise<GitDiscardResult> => applyProjectLines(input),
   );
 
   ipcMain.handle(

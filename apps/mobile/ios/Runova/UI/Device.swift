@@ -73,7 +73,7 @@ struct DeviceShell: View {
             } else if let tags = view.gitTools.tags {
                 TagsScreen(tags: tags, error: view.error, version: view.gitMore.version, intents: intents.git)
             } else if let diff = view.git.diff {
-                DiffScreen(diff: diff, intents: intents.git)
+                DiffScreen(git: view.git, diff: diff, intents: intents.git)
             } else if let provider = view.status.providers.first(where: { $0.providerId == view.status.detail }) {
                 ProviderScreen(provider: provider, intents: intents.status)
             } else if let entry = view.vault.entries.first(where: { $0.id == view.vault.openEntry }) {

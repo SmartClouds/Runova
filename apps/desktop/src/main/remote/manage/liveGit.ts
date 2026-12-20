@@ -17,6 +17,7 @@ import {
   assertUntracked,
   listStashes,
   readFileDiff,
+  readFileImageDiff,
   readWorkspaceGitState,
   resolveConflict,
   stagePaths,
@@ -27,6 +28,7 @@ import {
   unstagePaths,
 } from '../../git/workspaceGit';
 import {
+  applyProjectLines,
   cancelApplyVersion,
   commitStagedChanges,
   createPullRequest,
@@ -77,17 +79,22 @@ export const liveGit: ManageGitDeps = {
     if (home.kind === 'github' || home.kind === 'gitlab') return { forge: forgeRefOf(home.repo) };
     return home.kind === 'unknown' ? { forge: null, unknownServer: home.baseUrl } : { forge: null };
   },
-  diff: async (projectId, path, side, origPath) => {
+  diff: async (projectId, path, side, origPath, { hideWhitespace }) => {
     const { root } = await requireRepo(projectId);
     const [safe] = assertRepoPaths(root, [path]);
     const [orig] = origPath ? assertRepoPaths(root, [origPath]) : [undefined];
     if (side === 'untracked') await assertUntracked(root, safe);
+    if (side === 'conflict') await assertConflicted(root, safe);
     const file = await readFileDiff(root, safe, side, orig);
     if (file.binary || file.tooLarge) {
       return { binary: file.binary, tooLarge: file.tooLarge, raw: '', untracked: null };
     }
+    const ids = { originalId: file.originalId, modifiedId: file.modifiedId };
+    if (side === 'conflict') {
+      return { binary: false, tooLarge: false, raw: '', untracked: null, conflict: file.modified };
+    }
     if (side === 'untracked') {
-      return { binary: false, tooLarge: false, raw: '', untracked: file.modified };
+      return { binary: false, tooLarge: false, raw: '', untracked: file.modified, ...ids };
     }
     const raw = await runGit(root, [
       '--literal-pathspecs',
@@ -95,12 +102,21 @@ export const liveGit: ManageGitDeps = {
       '--no-color',
       '--no-ext-diff',
       '-M',
+      ...(hideWhitespace ? ['-w'] : []),
       ...(side === 'staged' ? ['--cached'] : []),
       '--',
       ...(orig ? [orig] : []),
       safe,
     ]);
-    return { binary: false, tooLarge: false, raw, untracked: null };
+    return { binary: false, tooLarge: false, raw, untracked: null, ...ids };
+  },
+  applyLines: (projectId, input) => applyProjectLines({ projectId, ...input }),
+  imageDiff: async (projectId, path, side, origPath) => {
+    const { root } = await requireRepo(projectId);
+    const [safe] = assertRepoPaths(root, [path]);
+    const [orig] = origPath ? assertRepoPaths(root, [origPath]) : [undefined];
+    if (side === 'untracked') await assertUntracked(root, safe);
+    return readFileImageDiff(root, safe, side, orig);
   },
   branches: async (projectId) => {
     const status = await readStatus(await getProjectPath(projectId));

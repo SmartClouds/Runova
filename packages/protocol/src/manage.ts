@@ -132,6 +132,10 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'git.sync': { scope: 'git', risk: 'write' },
   'git.undoDiscard': { scope: 'git', risk: 'write' },
   'git.stashApply': { scope: 'git', risk: 'write' },
+  // E174: reviewing a diff line by line, and pictures.
+  'git.imageDiff': { scope: 'git', risk: 'read' },
+  'git.applyLines': { scope: 'git', risk: 'write' },
+  'git.discardLines': { scope: 'git', risk: 'danger' },
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },
@@ -418,8 +422,13 @@ export interface ManageTerminalProcess {
 }
 
 export interface ManageGitDiffLine {
-  kind: 'hunk' | 'ctx' | 'add' | 'del';
+  /** `marker` is a conflict marker line, only in the conflict side's view of a file. */
+  kind: 'hunk' | 'ctx' | 'add' | 'del' | 'marker';
   text: string;
+  /** The line's number in the old version, for a line that is in it. */
+  oldLine?: number;
+  /** The line's number in the new version, for a line that is in it. */
+  newLine?: number;
 }
 
 /** Worked out on the computer, so a phone never has to hold two versions of a file. */
@@ -428,6 +437,27 @@ export interface ManageGitDiff {
   binary: boolean;
   tooLarge: boolean;
   lines: ManageGitDiffLine[];
+  /**
+   * The blob ids of both versions. git.applyLines and git.discardLines take them back, so a line
+   * action never lands on a file that changed since the diff was read. Left out when whitespace
+   * is hidden, since the lines on show then are not all the lines that changed.
+   */
+  originalId?: string;
+  modifiedId?: string;
+}
+
+/** One side of a changed picture, as a data URL. */
+export interface ManageGitImageSide {
+  dataUrl: string;
+  bytes: number;
+}
+
+export interface ManageGitImageDiff {
+  path: string;
+  original: ManageGitImageSide | null;
+  modified: ManageGitImageSide | null;
+  /** A side is past what a phone is sent; neither side comes along. */
+  tooLarge: boolean;
 }
 
 export interface ManageGitBranch {

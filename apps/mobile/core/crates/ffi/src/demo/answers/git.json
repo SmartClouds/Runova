@@ -42,45 +42,47 @@
     "result": {
       "binary": false,
       "tooLarge": false,
+      "originalId": "3f2a9c1e7b4d58a06e91c2b7d4f0a8e5c61b9d27",
+      "modifiedId": "8c1d4e7a2b9f06d3e58a1c7b4f2e9d0a6b3c5e81",
       "lines": [
         {
           "kind": "hunk",
           "text": "@@ -18,9 +18,13 @@ export function cartTotal(cart: Cart): Money {"
         },
-        { "kind": "ctx", "text": "  const subtotal = sumLines(cart.lines);" },
-        { "kind": "ctx", "text": "  const discount = applyDiscounts(subtotal, cart.coupons);" },
-        { "kind": "ctx", "text": "  const delivery = shipping(cart);" },
-        { "kind": "del", "text": "  return subtotal - discount + delivery;" },
-        { "kind": "add", "text": "  const beforeGiftCards = subtotal - discount + delivery;" },
+        { "kind": "ctx", "text": "  const subtotal = sumLines(cart.lines);", "oldLine": 18, "newLine": 18 },
+        { "kind": "ctx", "text": "  const discount = applyDiscounts(subtotal, cart.coupons);", "oldLine": 19, "newLine": 19 },
+        { "kind": "ctx", "text": "  const delivery = shipping(cart);", "oldLine": 20, "newLine": 20 },
+        { "kind": "del", "text": "  return subtotal - discount + delivery;", "oldLine": 21 },
+        { "kind": "add", "text": "  const beforeGiftCards = subtotal - discount + delivery;", "newLine": 21 },
         {
           "kind": "add",
-          "text": "  const giftCards = cart.giftCards.reduce((sum, card) => sum + card.applied, 0);"
+          "text": "  const giftCards = cart.giftCards.reduce((sum, card) => sum + card.applied, 0);", "newLine": 22
         },
-        { "kind": "add", "text": "" },
+        { "kind": "add", "text": "", "newLine": 23 },
         {
           "kind": "add",
-          "text": "  // A gift card can pay for the whole order, never more than that."
+          "text": "  // A gift card can pay for the whole order, never more than that.", "newLine": 24
         },
-        { "kind": "add", "text": "  return Math.max(beforeGiftCards - giftCards, 0);" },
-        { "kind": "ctx", "text": "}" },
-        { "kind": "ctx", "text": "" },
+        { "kind": "add", "text": "  return Math.max(beforeGiftCards - giftCards, 0);", "newLine": 25 },
+        { "kind": "ctx", "text": "}", "oldLine": 22, "newLine": 26 },
+        { "kind": "ctx", "text": "", "oldLine": 23, "newLine": 27 },
         {
           "kind": "hunk",
           "text": "@@ -44,6 +48,11 @@ export function formatTotal(total: Money, locale: string): string {"
         },
         {
           "kind": "ctx",
-          "text": "  return new Intl.NumberFormat(locale, { style: 'currency', currency: total.currency })"
+          "text": "  return new Intl.NumberFormat(locale, { style: 'currency', currency: total.currency })", "oldLine": 44, "newLine": 48
         },
-        { "kind": "ctx", "text": "    .format(total.amount / 100);" },
-        { "kind": "ctx", "text": "}" },
-        { "kind": "add", "text": "" },
-        { "kind": "add", "text": "export function giftCardsLeft(cart: Cart): number {" },
+        { "kind": "ctx", "text": "    .format(total.amount / 100);", "oldLine": 45, "newLine": 49 },
+        { "kind": "ctx", "text": "}", "oldLine": 46, "newLine": 50 },
+        { "kind": "add", "text": "", "newLine": 51 },
+        { "kind": "add", "text": "export function giftCardsLeft(cart: Cart): number {", "newLine": 52 },
         {
           "kind": "add",
-          "text": "  return cart.giftCards.filter((card) => card.balance > card.applied).length;"
+          "text": "  return cart.giftCards.filter((card) => card.balance > card.applied).length;", "newLine": 53
         },
-        { "kind": "add", "text": "}" }
+        { "kind": "add", "text": "}", "newLine": 54 }
       ]
     }
   },
@@ -112,6 +114,9 @@
     "result": { "ok": true, "message": "Pulled 1 commit and pushed 2 to origin/feature/gift-cards." }
   },
   "git.stashApply": { "result": { "ok": true, "message": "The stash is back in your changes, and kept." } },
+  "git.imageDiff": { "result": { "path": "public/gift-card.png", "original": null, "modified": null, "tooLarge": true } },
+  "git.applyLines": { "result": { "ok": true, "message": "Staged 2 lines." } },
+  "git.discardLines": { "result": { "ok": true, "message": "Discarded 1 line.", "undoToken": "demo-undo-lines" } },
   "git.commit": { "result": { "ok": true, "message": "Committed to feature/gift-cards." } },
   "git.fetch": {
     "result": { "ok": true, "message": "Fetched from origin. main has 1 new commit." }

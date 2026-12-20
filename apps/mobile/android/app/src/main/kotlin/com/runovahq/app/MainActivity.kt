@@ -190,6 +190,13 @@ class MainActivity : FragmentActivity(), ViewListener {
             promptGoogle = { nonce, client -> lifecycleScope.launch { googlePrompt.answer(nonce, client) } },
             git = GitIntents(
                 showTab = { engine.gitShowTab(it) },
+                diffToggleLine = { engine.gitDiffToggleLine(it) },
+                diffToggleHunk = { engine.gitDiffToggleHunk(it) },
+                diffClearSelection = { engine.gitDiffClearSelection() },
+                diffAct = { action, hunk -> engine.gitDiffAct(action, hunk) },
+                diffStep = { engine.gitDiffStep(it) },
+                diffToggleWhitespace = { engine.gitDiffToggleWhitespace() },
+                diffToggleWrap = { engine.gitDiffToggleWrap() },
                 openDiff = { path, group -> engine.openGitDiff(path, group) },
                 closeDiff = { engine.closeGitDiff() },
                 stage = { engine.gitStage(it) },

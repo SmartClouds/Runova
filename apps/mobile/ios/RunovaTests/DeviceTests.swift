@@ -199,16 +199,88 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(view(git: screen(state(), undo: undo)), "git-undo", tab: "git")
     }
 
-    func testGitDiff() throws {
-        let lines = [
-            DiffLineView(kind: .hunk, text: "@@ -1,2 +1,2 @@"),
-            DiffLineView(kind: .context, text: "same"),
-            DiffLineView(kind: .removed, text: "old line"),
-            DiffLineView(kind: .added, text: "new line"),
+    private func reviewLine(
+        _ kind: DiffLineKind, _ text: String, _ old: UInt32? = nil, _ new: UInt32? = nil, hunk: UInt32? = 0,
+        picked: Bool = false
+    ) -> DiffLineView {
+        DiffLineView(kind: kind, text: text, oldLine: old, newLine: new, hunk: hunk, selected: picked)
+    }
+
+    private func twoHunks(picked: Set<Int> = []) -> [DiffLineView] {
+        [
+            reviewLine(.hunk, "@@ -10,3 +12,4 @@ export function cartTotal(cart: Cart): Money {"),
+            reviewLine(.context, "  const subtotal = sumLines(cart.lines);", 10, 12),
+            reviewLine(.removed, "  return subtotal - discount;", 11, nil, picked: picked.contains(2)),
+            reviewLine(.added, "  const before = subtotal - discount;", nil, 13, picked: picked.contains(3)),
+            reviewLine(.added, "  return Math.max(before - giftCards, 0);", nil, 14, picked: picked.contains(4)),
+            reviewLine(.context, "}", 12, 15),
+            reviewLine(.hunk, "@@ -40 +43,0 @@", hunk: 1),
+            reviewLine(.removed, "export const legacy = true;", 40, nil, hunk: 1),
         ]
-        let diff = GitDiffView(
-            path: "changed.ts", group: .unstaged, loading: false, binary: false, tooLarge: false, lines: lines)
-        try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff", tab: "git")
+    }
+
+    private let reviewHunks = [
+        DiffHunkView(
+            index: 0, line: 0, title: "Lines 12 to 15", context: "export function cartTotal(cart: Cart): Money {",
+            additions: 2, deletions: 1, selected: false),
+        DiffHunkView(index: 1, line: 6, title: "Old line 40", context: nil, additions: 0, deletions: 1, selected: false),
+    ]
+
+    private func review(
+        group: GitGroup = .unstaged, lines: [DiffLineView]? = nil, hunks: [DiffHunkView]? = nil,
+        actions: [GitFileAction] = [.stage, .discard], canPick: Bool = true, picked: String? = nil,
+        image: GitImageDiffView? = nil, note: String? = nil, path: String = "src/cart/total.ts"
+    ) -> GitDiffView {
+        let shown = lines ?? twoHunks()
+        let parts = path.split(separator: "/")
+        return GitDiffView(
+            path: path, group: group, loading: false, binary: false, tooLarge: false, lines: shown,
+            name: String(parts.last ?? ""), folder: parts.count > 1 ? parts.dropLast().joined(separator: "/") : nil,
+            origPath: nil, additions: UInt32(shown.filter { $0.kind == .added }.count),
+            deletions: UInt32(shown.filter { $0.kind == .removed }.count), hunks: hunks ?? reviewHunks,
+            actions: actions, canPick: canPick, selectionLabel: picked, hideWhitespace: false, wrap: false,
+            position: "2 of 3", hasPrevious: true, hasNext: true, image: image, note: note, originalId: nil,
+            modifiedId: nil)
+    }
+
+    func testGitDiff() throws {
+        try renderSnapshot(view(git: screen(state(), diff: review())), "git-diff", tab: "git")
+    }
+
+    func testGitDiffPicked() throws {
+        let diff = review(lines: twoHunks(picked: [2, 3]), picked: "2 lines picked")
+        try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff-picked", tab: "git")
+    }
+
+    func testGitDiffConflict() throws {
+        let lines = [
+            reviewLine(.context, "export const rate = {", nil, 1, hunk: nil),
+            reviewLine(.marker, "<<<<<<< HEAD", nil, 2, hunk: nil),
+            reviewLine(.context, "  vat: 0.21,", nil, 3, hunk: nil),
+            reviewLine(.marker, "=======", nil, 4, hunk: nil),
+            reviewLine(.context, "  vat: 0.2,", nil, 5, hunk: nil),
+            reviewLine(.marker, ">>>>>>> feature/rates", nil, 6, hunk: nil),
+            reviewLine(.context, "};", nil, 7, hunk: nil),
+        ]
+        let diff = review(
+            group: .conflict, lines: lines, hunks: [], actions: [], canPick: false, note: "1 conflict in this file",
+            path: "src/rates.ts")
+        try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff-conflict", tab: "git")
+    }
+
+    func testGitDiffImage() throws {
+        func png(_ color: UIColor) -> Data {
+            UIGraphicsImageRenderer(size: CGSize(width: 48, height: 32)).pngData { context in
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 48, height: 32))
+            }
+        }
+        let image = GitImageDiffView(
+            before: GitImageSideView(bytes: png(UIColor(red: 0.06, green: 0.73, blue: 0.51, alpha: 1)), label: "3 KB"),
+            after: GitImageSideView(bytes: png(UIColor(red: 0.96, green: 0.62, blue: 0.04, alpha: 1)), label: "4 KB"),
+            tooLarge: false)
+        let diff = review(lines: [], hunks: [], canPick: false, image: image, path: "public/gift-card.png")
+        try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff-image", tab: "git")
     }
 
     func testGitBranches() throws {

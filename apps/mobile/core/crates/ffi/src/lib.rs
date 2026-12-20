@@ -23,6 +23,7 @@ pub mod errors;
 pub mod frames;
 pub mod git;
 pub mod git_more;
+pub mod git_review;
 pub mod git_tools;
 pub mod host;
 pub(crate) mod labels;

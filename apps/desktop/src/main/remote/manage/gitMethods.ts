@@ -3,6 +3,8 @@ import type {
   ManageGitBranch,
   ManageGitDiff,
   ManageGitDiffLine,
+  ManageGitImageDiff,
+  ManageGitImageSide,
   ManageGitStash,
 } from '@runova/protocol';
 import type {
@@ -11,7 +13,10 @@ import type {
   CreatePullRequestInput,
   CreatePullRequestResult,
   CreateTagInput,
+  GitApplyLinesInput,
   GitDiscardResult,
+  GitImageDiff,
+  GitLineRanges,
   GitOpResult,
   GitTagInfo,
   PrActionResult,
@@ -39,6 +44,9 @@ export interface StashOptions {
   keepIndex: boolean;
 }
 
+/** Where a diff can be read from: the three change groups, and a file in conflict as it is on disk. */
+export type GitDiffSideAll = GitChangeSide | 'conflict';
+
 export interface RawGitDiff {
   binary: boolean;
   tooLarge: boolean;
@@ -46,6 +54,16 @@ export interface RawGitDiff {
   raw: string;
   /** The whole text of a new file, which git has nothing to compare with. */
   untracked: string | null;
+  /** The whole text of a file in conflict, markers and all. */
+  conflict?: string | null;
+  /** The blob ids of both versions, as the desktop's own diff viewer has them. */
+  originalId?: string;
+  modifiedId?: string;
+}
+
+export interface DiffOptions {
+  /** Leaves out changes that are only whitespace, as `git diff -w` does. */
+  hideWhitespace: boolean;
 }
 
 /** What the git methods need from the rest of the app. */
@@ -56,9 +74,21 @@ export interface ManageGitDeps {
   diff(
     projectId: string,
     path: string,
+    side: GitDiffSideAll,
+    origPath: string | undefined,
+    options: DiffOptions,
+  ): Promise<RawGitDiff>;
+  /** Stages, unstages or discards some lines of one file, as the desktop's diff viewer does. */
+  applyLines(
+    projectId: string,
+    input: Omit<GitApplyLinesInput, 'projectId'>,
+  ): Promise<GitDiscardResult>;
+  imageDiff(
+    projectId: string,
+    path: string,
     side: GitChangeSide,
     origPath: string | undefined,
-  ): Promise<RawGitDiff>;
+  ): Promise<GitImageDiff>;
   branches(projectId: string): Promise<ManageGitBranch[]>;
   stashes(projectId: string): Promise<ManageGitStash[]>;
   stage(projectId: string, paths: string[]): Promise<GitOpResult>;
@@ -162,6 +192,13 @@ function suggestion(result: SuggestGitTextResult) {
 const MAX_DIFF_LINES = 3000;
 const MAX_DIFF_CHARS = 256 * 1024;
 const MAX_PATHS = 1000;
+/** The desktop's own cap on picked line ranges. */
+const MAX_LINE_RANGES = 10_000;
+/** A side of a picture past this is not sent to a phone. */
+const MAX_PHONE_IMAGE_BYTES = 1024 * 1024;
+const BLOB_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+/** A conflict marker: seven of one character, alone or followed by a space and a label. */
+const CONFLICT_MARKER = /^(<{7}|={7}|>{7}|\|{7})( |$)/;
 const MAX_MESSAGE_CHARS = 16 * 1024;
 const MAX_PR_BODY = 64 * 1024;
 const MAX_VERSION_RUNS = 10;
@@ -186,31 +223,62 @@ function capped(lines: ManageGitDiffLine[]): Pick<ManageGitDiff, 'tooLarge' | 'l
   return { tooLarge: false, lines };
 }
 
-/** The changed lines of `git diff` output, without its file headers. */
+const HUNK_START = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+
+/**
+ * The changed lines of `git diff` output, without its file headers. Each line carries its number
+ * in the version it is in, worked out from its hunk's header.
+ */
 export function parseUnifiedDiff(raw: string): Pick<ManageGitDiff, 'tooLarge' | 'lines'> {
   const lines: ManageGitDiffLine[] = [];
   let inHunk = false;
+  let oldLine = 0;
+  let newLine = 0;
   for (const line of raw.split('\n')) {
     if (line.startsWith('@@')) {
       inHunk = true;
+      const start = HUNK_START.exec(line);
+      oldLine = start ? Number(start[1]) : 0;
+      newLine = start ? Number(start[2]) : 0;
       lines.push({ kind: 'hunk', text: line });
     } else if (!inHunk) {
       if (HEADER.test(line)) continue;
     } else if (line.startsWith('+')) {
-      lines.push({ kind: 'add', text: line.slice(1) });
+      lines.push({ kind: 'add', text: line.slice(1), newLine: newLine++ });
     } else if (line.startsWith('-')) {
-      lines.push({ kind: 'del', text: line.slice(1) });
+      lines.push({ kind: 'del', text: line.slice(1), oldLine: oldLine++ });
     } else if (line.startsWith(' ')) {
-      lines.push({ kind: 'ctx', text: line.slice(1) });
+      lines.push({ kind: 'ctx', text: line.slice(1), oldLine: oldLine++, newLine: newLine++ });
     }
   }
   return capped(lines);
 }
 
+function textLines(text: string): string[] {
+  const body = text.endsWith('\n') ? text.slice(0, -1) : text;
+  return body.split('\n');
+}
+
 /** A new file, as every line added. */
 export function untrackedLines(text: string): Pick<ManageGitDiff, 'tooLarge' | 'lines'> {
-  const body = text.endsWith('\n') ? text.slice(0, -1) : text;
-  return capped(body.split('\n').map((line) => ({ kind: 'add' as const, text: line })));
+  return capped(
+    textLines(text).map((line, index) => ({
+      kind: 'add' as const,
+      text: line,
+      newLine: index + 1,
+    })),
+  );
+}
+
+/** A file in conflict as it is on disk, with its markers picked out. */
+export function conflictLines(text: string): Pick<ManageGitDiff, 'tooLarge' | 'lines'> {
+  return capped(
+    textLines(text).map((line, index) => ({
+      kind: CONFLICT_MARKER.test(line) ? ('marker' as const) : ('ctx' as const),
+      text: line,
+      newLine: index + 1,
+    })),
+  );
 }
 
 function field(params: unknown, name: string): unknown {
@@ -268,6 +336,54 @@ function flag(params: unknown, name: string): boolean {
   return value;
 }
 
+/** One side's picked lines: 1-based ranges in order, as the desktop's line actions take them. */
+function lineRangeList(value: unknown): [number, number][] {
+  if (!Array.isArray(value) || value.length > MAX_LINE_RANGES) {
+    throw new ManageError('bad-params', 'Those lines could not be read.');
+  }
+  return value.map((range) => {
+    const [from, to] = Array.isArray(range) && range.length === 2 ? range : [];
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) {
+      throw new ManageError('bad-params', 'Those lines could not be read.');
+    }
+    return [from, to];
+  });
+}
+
+function lineRanges(params: unknown): GitLineRanges {
+  const value = field(params, 'ranges') as Record<string, unknown> | null | undefined;
+  if (!value || typeof value !== 'object') {
+    throw new ManageError('bad-params', 'Pick some lines first.');
+  }
+  const ranges = {
+    original: lineRangeList(value.original),
+    modified: lineRangeList(value.modified),
+  };
+  if (ranges.original.length === 0 && ranges.modified.length === 0) {
+    throw new ManageError('bad-params', 'Pick some lines first.');
+  }
+  return ranges;
+}
+
+/** A version of a file as git stores it: a sha-1 or sha-256 blob id, and nothing else. */
+function blobId(params: unknown, name: string): string {
+  const value = field(params, name);
+  if (typeof value !== 'string' || !BLOB_ID.test(value)) {
+    throw new ManageError('bad-params', 'Open the file again; the lines are out of date.');
+  }
+  return value;
+}
+
+function optionalPath(params: unknown): string | undefined {
+  const value = field(params, 'origPath');
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** A picture's side for a phone, with only the fields the wire names. */
+function phoneImageSide(side: ManageGitImageSide | null): ManageGitImageSide | null {
+  return side ? { dataUrl: side.dataUrl, bytes: side.bytes } : null;
+}
+
 /** A discard token is a UUID from this computer; anything longer is not one. */
 function tokenOf(params: unknown): string {
   const value = text(params, 'token', 'Say which change to put back.');
@@ -302,20 +418,78 @@ export function gitMethods(git: ManageGitDeps): Calls {
     },
     'git.diff': async (params): Promise<ManageGitDiff> => {
       const path = text(params, 'path', 'Say which file.');
-      const side = oneOf(params, 'side', ['staged', 'unstaged', 'untracked'] as const);
-      const orig = field(params, 'origPath');
-      const raw = await git.diff(
-        project(params),
-        path,
-        side,
-        typeof orig === 'string' ? orig : undefined,
-      );
+      const side = oneOf(params, 'side', ['staged', 'unstaged', 'untracked', 'conflict'] as const);
+      const whitespace = field(params, 'whitespace');
+      if (whitespace !== undefined && whitespace !== 'hide' && whitespace !== 'show') {
+        throw new ManageError('bad-params', 'Whitespace is shown or hidden.');
+      }
+      const hideWhitespace = whitespace === 'hide';
+      const raw = await git.diff(project(params), path, side, optionalPath(params), {
+        hideWhitespace,
+      });
       if (raw.binary || raw.tooLarge) {
         return { path, binary: raw.binary, tooLarge: raw.tooLarge, lines: [] };
       }
       const body =
-        raw.untracked !== null ? untrackedLines(raw.untracked) : parseUnifiedDiff(raw.raw);
-      return { path, binary: false, ...body };
+        typeof raw.conflict === 'string'
+          ? conflictLines(raw.conflict)
+          : raw.untracked !== null
+            ? untrackedLines(raw.untracked)
+            : parseUnifiedDiff(raw.raw);
+      // With whitespace hidden some changed lines are not on show, so no line action is offered.
+      const ids =
+        !hideWhitespace && raw.originalId && raw.modifiedId
+          ? { originalId: raw.originalId, modifiedId: raw.modifiedId }
+          : {};
+      return { path, binary: false, ...body, ...ids };
+    },
+    'git.applyLines': async (params) => {
+      const projectId = project(params);
+      const side = oneOf(params, 'side', ['staged', 'unstaged', 'untracked'] as const);
+      const action = oneOf(params, 'action', ['stage', 'unstage'] as const);
+      // Staged lines can only be unstaged, and the others only staged.
+      if ((action === 'unstage') !== (side === 'staged')) {
+        throw new ManageError('bad-params', 'That change cannot be made to those lines.');
+      }
+      const result = await git.applyLines(projectId, {
+        path: text(params, 'path', 'Say which file.'),
+        side,
+        action,
+        ranges: lineRanges(params),
+        originalId: blobId(params, 'originalId'),
+        modifiedId: blobId(params, 'modifiedId'),
+        origPath: optionalPath(params),
+      });
+      return plain(result);
+    },
+    'git.discardLines': async (params) => {
+      const projectId = project(params);
+      const result = await git.applyLines(projectId, {
+        path: text(params, 'path', 'Say which file.'),
+        side: oneOf(params, 'side', ['unstaged', 'untracked'] as const),
+        action: 'discard',
+        ranges: lineRanges(params),
+        originalId: blobId(params, 'originalId'),
+        modifiedId: blobId(params, 'modifiedId'),
+        origPath: optionalPath(params),
+      });
+      return { ...plain(result), undoToken: result.undoToken ?? null };
+    },
+    'git.imageDiff': async (params): Promise<ManageGitImageDiff> => {
+      const path = text(params, 'path', 'Say which file.');
+      const side = oneOf(params, 'side', ['staged', 'unstaged', 'untracked'] as const);
+      const image = await git.imageDiff(project(params), path, side, optionalPath(params));
+      const tooBig = (part: ManageGitImageSide | null) =>
+        part !== null && part.bytes > MAX_PHONE_IMAGE_BYTES;
+      if (image.tooLarge || tooBig(image.original) || tooBig(image.modified)) {
+        return { path, original: null, modified: null, tooLarge: true };
+      }
+      return {
+        path,
+        original: phoneImageSide(image.original),
+        modified: phoneImageSide(image.modified),
+        tooLarge: false,
+      };
     },
     'git.branches': async (params) => git.branches(project(params)),
     'git.stashes': async (params) => git.stashes(project(params)),

@@ -4,6 +4,7 @@ import {
   gitMethods,
   type ManageGitDeps,
   nextVersions,
+  conflictLines,
   parseUnifiedDiff,
   tagChannels,
   untrackedLines,
@@ -49,6 +50,13 @@ function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
     state: async () => state,
     host: async () => ({ forge: null }),
     diff: async () => ({ binary: false, tooLarge: false, raw: '', untracked: null }),
+    applyLines: async () => done,
+    imageDiff: async (_projectId, path) => ({
+      path,
+      original: null,
+      modified: null,
+      tooLarge: false,
+    }),
     branches: async () => [],
     stashes: async () => [],
     stage: async () => done,
@@ -156,11 +164,35 @@ describe('parseUnifiedDiff', () => {
       tooLarge: false,
       lines: [
         { kind: 'hunk', text: '@@ -1,2 +1,2 @@ function top' },
-        { kind: 'ctx', text: 'same' },
-        { kind: 'del', text: 'old' },
-        { kind: 'add', text: 'new' },
+        { kind: 'ctx', text: 'same', oldLine: 1, newLine: 1 },
+        { kind: 'del', text: 'old', oldLine: 2 },
+        { kind: 'add', text: 'new', newLine: 2 },
       ],
     });
+  });
+
+  it('numbers each line from its hunk, on the side it belongs to', () => {
+    const two = [
+      '@@ -10,3 +12,4 @@',
+      ' a',
+      '-b',
+      '+c',
+      '+d',
+      ' e',
+      '@@ -40 +43,0 @@',
+      '-gone',
+    ].join('\n');
+
+    expect(parseUnifiedDiff(two).lines).toEqual([
+      { kind: 'hunk', text: '@@ -10,3 +12,4 @@' },
+      { kind: 'ctx', text: 'a', oldLine: 10, newLine: 12 },
+      { kind: 'del', text: 'b', oldLine: 11 },
+      { kind: 'add', text: 'c', newLine: 13 },
+      { kind: 'add', text: 'd', newLine: 14 },
+      { kind: 'ctx', text: 'e', oldLine: 12, newLine: 15 },
+      { kind: 'hunk', text: '@@ -40 +43,0 @@' },
+      { kind: 'del', text: 'gone', oldLine: 40 },
+    ]);
   });
 
   it('does not mistake changed lines that look like headers for headers', () => {
@@ -168,8 +200,8 @@ describe('parseUnifiedDiff', () => {
 
     expect(parseUnifiedDiff(tricky).lines).toEqual([
       { kind: 'hunk', text: '@@ -1 +1 @@' },
-      { kind: 'del', text: '--- a comment' },
-      { kind: 'add', text: '+++ more' },
+      { kind: 'del', text: '--- a comment', oldLine: 1 },
+      { kind: 'add', text: '+++ more', newLine: 1 },
     ]);
   });
 
@@ -189,8 +221,39 @@ describe('parseUnifiedDiff', () => {
 describe('untrackedLines', () => {
   it('shows a new file as all added', () => {
     expect(untrackedLines('one\ntwo\n').lines).toEqual([
-      { kind: 'add', text: 'one' },
-      { kind: 'add', text: 'two' },
+      { kind: 'add', text: 'one', newLine: 1 },
+      { kind: 'add', text: 'two', newLine: 2 },
+    ]);
+  });
+});
+
+describe('conflictLines', () => {
+  it('shows a conflicted file as it is on disk, with the markers picked out', () => {
+    const text = [
+      'top',
+      '<<<<<<< HEAD',
+      'mine',
+      '=======',
+      'theirs',
+      '>>>>>>> dev',
+      'end',
+      '',
+    ].join('\n');
+
+    expect(conflictLines(text).lines).toEqual([
+      { kind: 'ctx', text: 'top', newLine: 1 },
+      { kind: 'marker', text: '<<<<<<< HEAD', newLine: 2 },
+      { kind: 'ctx', text: 'mine', newLine: 3 },
+      { kind: 'marker', text: '=======', newLine: 4 },
+      { kind: 'ctx', text: 'theirs', newLine: 5 },
+      { kind: 'marker', text: '>>>>>>> dev', newLine: 6 },
+      { kind: 'ctx', text: 'end', newLine: 7 },
+    ]);
+  });
+
+  it('does not take a longer run of the same character for a marker', () => {
+    expect(conflictLines('========\n').lines).toEqual([
+      { kind: 'ctx', text: '========', newLine: 1 },
     ]);
   });
 });
@@ -231,10 +294,86 @@ describe('git methods', () => {
       tooLarge: false,
       lines: [
         { kind: 'hunk', text: '@@ -1 +1 @@' },
-        { kind: 'del', text: 'a' },
-        { kind: 'add', text: 'b' },
+        { kind: 'del', text: 'a', oldLine: 1 },
+        { kind: 'add', text: 'b', newLine: 1 },
       ],
     });
+  });
+
+  it('hands back the versions the lines were read from, for a line action', async () => {
+    const diff = vi.fn(async () => ({
+      binary: false,
+      tooLarge: false,
+      raw: '@@ -1 +1 @@\n-a\n+b\n',
+      untracked: null,
+      originalId: 'a'.repeat(40),
+      modifiedId: 'b'.repeat(40),
+    }));
+
+    const result = await call(git({ diff }), 'git.diff', {
+      projectId: 'p1',
+      path: 'a.ts',
+      side: 'unstaged',
+    });
+
+    expect(diff).toHaveBeenCalledWith('p1', 'a.ts', 'unstaged', undefined, {
+      hideWhitespace: false,
+    });
+    expect(result).toMatchObject({ originalId: 'a'.repeat(40), modifiedId: 'b'.repeat(40) });
+  });
+
+  it('can leave whitespace out, and then offers no line actions', async () => {
+    const diff = vi.fn(async () => ({
+      binary: false,
+      tooLarge: false,
+      raw: '',
+      untracked: null,
+      originalId: 'a'.repeat(40),
+      modifiedId: 'b'.repeat(40),
+    }));
+
+    const result = await call(git({ diff }), 'git.diff', {
+      projectId: 'p1',
+      path: 'a.ts',
+      side: 'unstaged',
+      whitespace: 'hide',
+    });
+
+    expect(diff).toHaveBeenCalledWith('p1', 'a.ts', 'unstaged', undefined, {
+      hideWhitespace: true,
+    });
+    expect(result).not.toHaveProperty('originalId');
+    expect(result).not.toHaveProperty('modifiedId');
+    await expect(
+      call(git(), 'git.diff', { projectId: 'p1', path: 'a', side: 'staged', whitespace: 'some' }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('shows a conflicted file with its markers', async () => {
+    const diff = vi.fn(async () => ({
+      binary: false,
+      tooLarge: false,
+      raw: '',
+      untracked: null,
+      conflict: '<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> dev\n',
+    }));
+
+    const result = (await call(git({ diff }), 'git.diff', {
+      projectId: 'p1',
+      path: 'a.ts',
+      side: 'conflict',
+    })) as { lines: { kind: string }[] };
+
+    expect(diff).toHaveBeenCalledWith('p1', 'a.ts', 'conflict', undefined, {
+      hideWhitespace: false,
+    });
+    expect(result.lines.map((line) => line.kind)).toEqual([
+      'marker',
+      'ctx',
+      'marker',
+      'ctx',
+      'marker',
+    ]);
   });
 
   it('says a file is too large instead of sending it', async () => {
@@ -249,7 +388,7 @@ describe('git methods', () => {
 
   it('refuses a side it does not know', async () => {
     await expect(
-      call(git(), 'git.diff', { projectId: 'p1', path: 'a', side: 'conflict' }),
+      call(git(), 'git.diff', { projectId: 'p1', path: 'a', side: 'theirs' }),
     ).rejects.toBeInstanceOf(ManageError);
   });
 
@@ -703,5 +842,130 @@ describe('pull requests and version updates on a phone', () => {
     await expect(
       invoke('git.versionToggle', { requestId: 'r3', path: '../secret' }),
     ).rejects.toThrow('not part');
+  });
+});
+
+describe('lines and pictures (E174)', () => {
+  const ids = { originalId: 'a'.repeat(40), modifiedId: 'b'.repeat(40) };
+  const ranges = { original: [[3, 4]], modified: [[5, 5]] };
+
+  it('stages or unstages just the lines picked', async () => {
+    const applyLines = vi.fn(async () => ({ ok: true, message: 'Staged 3 lines.' }));
+
+    const result = await call(git({ applyLines }), 'git.applyLines', {
+      projectId: 'p1',
+      path: 'a.ts',
+      side: 'unstaged',
+      action: 'stage',
+      ranges,
+      ...ids,
+    });
+
+    expect(result).toEqual({ ok: true, message: 'Staged 3 lines.' });
+    expect(applyLines).toHaveBeenCalledWith('p1', {
+      path: 'a.ts',
+      side: 'unstaged',
+      action: 'stage',
+      ranges,
+      ...ids,
+      origPath: undefined,
+    });
+  });
+
+  it('keeps a discard of lines to its own method, which hands back an undo token', async () => {
+    const applyLines = vi.fn(async () => ({
+      ok: true,
+      message: 'Discarded 1 line.',
+      undoToken: 't1',
+    }));
+
+    const result = await call(git({ applyLines }), 'git.discardLines', {
+      projectId: 'p1',
+      path: 'a.ts',
+      side: 'untracked',
+      ranges,
+      ...ids,
+      origPath: 'old.ts',
+    });
+
+    expect(result).toEqual({ ok: true, message: 'Discarded 1 line.', undoToken: 't1' });
+    expect(applyLines).toHaveBeenCalledWith('p1', {
+      path: 'a.ts',
+      side: 'untracked',
+      action: 'discard',
+      ranges,
+      ...ids,
+      origPath: 'old.ts',
+    });
+    await expect(
+      call(git(), 'git.applyLines', {
+        projectId: 'p1',
+        path: 'a.ts',
+        side: 'unstaged',
+        action: 'discard',
+        ranges,
+        ...ids,
+      }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('refuses lines it cannot read and versions that are not blob ids', async () => {
+    const base = { projectId: 'p1', path: 'a.ts', side: 'unstaged', action: 'stage', ...ids };
+    const bad = [
+      { ...base, ranges: { original: [[0, 1]], modified: [] } },
+      { ...base, ranges: { original: [[4, 2]], modified: [] } },
+      { ...base, ranges: { original: [[1.5, 2]], modified: [] } },
+      { ...base, ranges: { original: 'all', modified: [] } },
+      { ...base, ranges: { original: [], modified: [] } },
+      { ...base, ranges, originalId: 'HEAD' },
+      { ...base, ranges, modifiedId: undefined },
+      { ...base, ranges, side: 'staged', action: 'stage' },
+    ];
+    for (const params of bad) {
+      await expect(
+        call(git(), 'git.applyLines', params),
+        JSON.stringify(params),
+      ).rejects.toBeInstanceOf(ManageError);
+    }
+  });
+
+  it('sends both sides of a changed picture', async () => {
+    const imageDiff = vi.fn(async (_projectId: string, path: string) => ({
+      path,
+      original: { dataUrl: 'data:image/png;base64,AAAA', bytes: 3 },
+      modified: null,
+      tooLarge: false,
+    }));
+
+    const result = await call(git({ imageDiff }), 'git.imageDiff', {
+      projectId: 'p1',
+      path: 'logo.png',
+      side: 'unstaged',
+    });
+
+    expect(imageDiff).toHaveBeenCalledWith('p1', 'logo.png', 'unstaged', undefined);
+    expect(result).toEqual({
+      path: 'logo.png',
+      original: { dataUrl: 'data:image/png;base64,AAAA', bytes: 3 },
+      modified: null,
+      tooLarge: false,
+    });
+  });
+
+  it('says a picture is too large for a phone past a megabyte a side', async () => {
+    const imageDiff = vi.fn(async (_projectId: string, path: string) => ({
+      path,
+      original: { dataUrl: 'data:image/png;base64,AAAA', bytes: 3 },
+      modified: { dataUrl: 'data:image/png;base64,BBBB', bytes: 1024 * 1024 + 1 },
+      tooLarge: false,
+    }));
+
+    const result = await call(git({ imageDiff }), 'git.imageDiff', {
+      projectId: 'p1',
+      path: 'logo.png',
+      side: 'staged',
+    });
+
+    expect(result).toEqual({ path: 'logo.png', original: null, modified: null, tooLarge: true });
   });
 });

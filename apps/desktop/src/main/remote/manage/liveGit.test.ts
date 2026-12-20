@@ -1,0 +1,173 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ManageGitDiff, ManageGitImageDiff } from '@runova/protocol';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasGit, initGitRepo } from '../../../test/main/fixtures';
+import { useTempUserData } from '../../../test/main/ipcHarness';
+import { gitMethods } from './gitMethods';
+
+/**
+ * The phone's diff review against a real repository: line numbers and versions from real git
+ * output, staging one line of a file, whitespace left out, and a conflicted file as it is on disk.
+ */
+
+const userData = useTempUserData();
+
+vi.mock('../../pipelines/watcher', () => ({ schedulePipelineCheck: vi.fn() }));
+
+// Loading the live deps brings most of the main process along; do it once, outside a hook's limit.
+const { liveGit } = await import('./liveGit');
+
+const PROJECT_ID = 'p1';
+const context = { phone: { key: 'k', name: 'Runova app', scopes: ['git' as const] } };
+const git = hasGit();
+
+let repo: ReturnType<typeof initGitRepo>;
+
+const call = (method: string, params: Record<string, unknown>) =>
+  gitMethods(liveGit)[method]({ projectId: PROJECT_ID, ...params }, context);
+
+/** Reads a file back with Windows line endings folded, as git may check it out either way. */
+const read = (name: string) => readFileSync(join(repo.dir, name), 'utf8').replace(/\r\n/g, '\n');
+
+beforeEach(() => {
+  if (!git) return;
+  repo = initGitRepo({ 'a.txt': 'one\ntwo\nthree\nfour\n' });
+  repo.git('config', 'core.autocrlf', 'false');
+  userData.writeData('projects.json', [
+    {
+      id: PROJECT_ID,
+      name: 'App',
+      folderPath: repo.dir,
+      cliId: 'claude',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ]);
+});
+
+describe.runIf(git)('reviewing a diff from a phone', () => {
+  it('numbers the lines and stages just the one picked', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nTWO\nthree\nFOUR\n');
+
+    const diff = (await call('git.diff', { path: 'a.txt', side: 'unstaged' })) as ManageGitDiff;
+    const added = diff.lines.filter((line) => line.kind === 'add');
+    const removed = diff.lines.filter((line) => line.kind === 'del');
+    expect(added.map((line) => [line.text, line.newLine])).toEqual([
+      ['TWO', 2],
+      ['FOUR', 4],
+    ]);
+    expect(removed.map((line) => [line.text, line.oldLine])).toEqual([
+      ['two', 2],
+      ['four', 4],
+    ]);
+    expect(diff.originalId).toMatch(/^[0-9a-f]{40}$/);
+    expect(diff.modifiedId).toMatch(/^[0-9a-f]{40}$/);
+
+    const result = await call('git.applyLines', {
+      path: 'a.txt',
+      side: 'unstaged',
+      action: 'stage',
+      ranges: { original: [[2, 2]], modified: [[2, 2]] },
+      originalId: diff.originalId,
+      modifiedId: diff.modifiedId,
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(repo.git('show', ':a.txt').replace(/\r\n/g, '\n')).toBe('one\nTWO\nthree\nfour\n');
+    expect(read('a.txt')).toBe('one\nTWO\nthree\nFOUR\n');
+  });
+
+  it('refuses lines picked in a version of the file that has since changed', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nTWO\nthree\nfour\n');
+    const diff = (await call('git.diff', { path: 'a.txt', side: 'unstaged' })) as ManageGitDiff;
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nTWO\nthree\nfour\nfive\n');
+
+    const result = await call('git.discardLines', {
+      path: 'a.txt',
+      side: 'unstaged',
+      ranges: { original: [[2, 2]], modified: [[2, 2]] },
+      originalId: diff.originalId,
+      modifiedId: diff.modifiedId,
+    });
+
+    expect(result).toMatchObject({ ok: false, undoToken: null });
+    expect(read('a.txt')).toBe('one\nTWO\nthree\nfour\nfive\n');
+  });
+
+  it('discards one line and can put it back', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nTWO\nthree\nFOUR\n');
+    const diff = (await call('git.diff', { path: 'a.txt', side: 'unstaged' })) as ManageGitDiff;
+
+    const result = (await call('git.discardLines', {
+      path: 'a.txt',
+      side: 'unstaged',
+      ranges: { original: [[4, 4]], modified: [[4, 4]] },
+      originalId: diff.originalId,
+      modifiedId: diff.modifiedId,
+    })) as { ok: boolean; undoToken: string | null };
+
+    expect(result.ok).toBe(true);
+    expect(read('a.txt')).toBe('one\nTWO\nthree\nfour\n');
+    expect(result.undoToken).toEqual(expect.any(String));
+
+    await call('git.undoDiscard', { token: result.undoToken });
+    expect(read('a.txt')).toBe('one\nTWO\nthree\nFOUR\n');
+  });
+
+  it('can leave out a change that is only whitespace', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\ntwo  \nthree\nFOUR\n');
+
+    const shown = (await call('git.diff', { path: 'a.txt', side: 'unstaged' })) as ManageGitDiff;
+    const hidden = (await call('git.diff', {
+      path: 'a.txt',
+      side: 'unstaged',
+      whitespace: 'hide',
+    })) as ManageGitDiff;
+
+    const changed = (diff: ManageGitDiff) =>
+      diff.lines.filter((line) => line.kind === 'add').map((line) => line.text);
+    expect(changed(shown)).toEqual(['two  ', 'FOUR']);
+    expect(changed(hidden)).toEqual(['FOUR']);
+    expect(hidden.originalId).toBeUndefined();
+  });
+
+  it('shows a conflicted file with its markers', async () => {
+    repo.git('checkout', '-b', 'dev');
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\ntheirs\nthree\nfour\n');
+    repo.commitAll('theirs');
+    repo.git('checkout', 'main');
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nmine\nthree\nfour\n');
+    repo.commitAll('mine');
+    try {
+      repo.git('merge', 'dev');
+    } catch {
+      // A merge that stops on a conflict exits with an error; the conflict is what this needs.
+    }
+
+    const diff = (await call('git.diff', { path: 'a.txt', side: 'conflict' })) as ManageGitDiff;
+
+    expect(diff.lines.filter((line) => line.kind === 'marker')).toHaveLength(3);
+    expect(diff.lines.find((line) => line.text === 'mine')).toMatchObject({ kind: 'ctx' });
+    await expect(call('git.diff', { path: 'README.md', side: 'conflict' })).rejects.toThrow();
+  });
+
+  it('sends both sides of a changed picture', async () => {
+    const before = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1]);
+    writeFileSync(join(repo.dir, 'logo.png'), before);
+    repo.commitAll('logo');
+    writeFileSync(join(repo.dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 2, 3]));
+
+    const image = (await call('git.imageDiff', {
+      path: 'logo.png',
+      side: 'unstaged',
+    })) as ManageGitImageDiff;
+
+    expect(image.tooLarge).toBe(false);
+    expect(image.original).toEqual({
+      dataUrl: `data:image/png;base64,${before.toString('base64')}`,
+      bytes: 6,
+    });
+    expect(image.modified?.bytes).toBe(7);
+  });
+});

@@ -1268,12 +1268,60 @@ pub enum DiffLineKind {
     Context,
     Added,
     Removed,
+    /// A conflict marker line (`<<<<<<<`, `=======`, `>>>>>>>`), in a file in conflict.
+    Marker,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct DiffLineView {
     pub kind: DiffLineKind,
     pub text: String,
+    /// The line's number in the old version, for a line that is in it.
+    #[uniffi(default = None)]
+    pub old_line: Option<u32>,
+    /// The line's number in the new version, for a line that is in it.
+    #[uniffi(default = None)]
+    pub new_line: Option<u32>,
+    /// Which hunk the line is in, counted from 0. The hunk's own header line has it too.
+    #[uniffi(default = None)]
+    pub hunk: Option<u32>,
+    /// Picked for a line action.
+    #[uniffi(default = false)]
+    pub selected: bool,
+}
+
+/// One hunk of a diff, for its band and for moving from one to the next.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DiffHunkView {
+    pub index: u32,
+    /// Where its header is in the diff's lines.
+    pub line: u32,
+    /// "Lines 12 to 15", or "Old line 40" for a hunk that only takes lines away.
+    pub title: String,
+    /// What git says the hunk is in, such as a function's name.
+    pub context: Option<String>,
+    pub additions: u32,
+    pub deletions: u32,
+    /// Every changed line in it is picked.
+    pub selected: bool,
+}
+
+/// One side of a changed picture.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitImageSideView {
+    pub bytes: Vec<u8>,
+    /// "12 KB".
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitImageDiffView {
+    /// What the picture was, or nothing for a new one.
+    pub before: Option<GitImageSideView>,
+    /// What it is now, or nothing when it was deleted.
+    pub after: Option<GitImageSideView>,
+    /// A side is too big to send to a phone.
+    pub too_large: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1284,6 +1332,51 @@ pub struct GitDiffView {
     pub binary: bool,
     pub too_large: bool,
     pub lines: Vec<DiffLineView>,
+    #[uniffi(default = "")]
+    pub name: String,
+    #[uniffi(default = None)]
+    pub folder: Option<String>,
+    /// The file's name before a rename.
+    #[uniffi(default = None)]
+    pub orig_path: Option<String>,
+    #[uniffi(default = 0)]
+    pub additions: u32,
+    #[uniffi(default = 0)]
+    pub deletions: u32,
+    #[uniffi(default = [])]
+    pub hunks: Vec<DiffHunkView>,
+    /// What a hunk or the picked lines can have done to them.
+    #[uniffi(default = [])]
+    pub actions: Vec<GitFileAction>,
+    /// Lines can be picked one by one.
+    #[uniffi(default = false)]
+    pub can_pick: bool,
+    /// "3 lines picked", while some are.
+    #[uniffi(default = None)]
+    pub selection_label: Option<String>,
+    #[uniffi(default = false)]
+    pub hide_whitespace: bool,
+    /// Long lines wrap instead of scrolling sideways.
+    #[uniffi(default = false)]
+    pub wrap: bool,
+    /// "2 of 5", the file's place in its group.
+    #[uniffi(default = "")]
+    pub position: String,
+    #[uniffi(default = false)]
+    pub has_previous: bool,
+    #[uniffi(default = false)]
+    pub has_next: bool,
+    /// A picture's two sides, for a picture.
+    #[uniffi(default = None)]
+    pub image: Option<GitImageDiffView>,
+    /// Something to know about the diff on show, such as why lines can't be picked.
+    #[uniffi(default = None)]
+    pub note: Option<String>,
+    /// The versions the lines were read from, handed back with a line action.
+    #[uniffi(default = None)]
+    pub original_id: Option<String>,
+    #[uniffi(default = None)]
+    pub modified_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
