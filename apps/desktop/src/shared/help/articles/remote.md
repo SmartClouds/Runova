@@ -99,6 +99,8 @@ The picture is sent as video when possible, and falls back to image tiles if the
 
 The **SSH** tab keeps a list of servers you connect to over SSH. Clicking **Connect** opens a new SSH tab in the terminal drawer at the bottom of the app, already logged in.
 
+![The SSH tab of Remote with the saved Northwind servers.](images/remote-ssh-servers.webp)
+
 ### Add a server
 
 1. Click **Add server** (in the card header or in the empty state "No servers yet").

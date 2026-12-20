@@ -66,6 +66,8 @@ When a merge, rebase or similar operation is stopped half way, a banner says **{
 
 Under the branch bar, the tab is a stack of sections that fold open and closed: **Changes**, **Stashes**, **Branches**, **Worktrees**, **Commits**, **Pull request** and **Pipelines**. Only **Changes** is open at first. Click a section's title to fold it, and open as many as you like. Each header can show a count: changed files, worktrees, unpushed commits, or pull request items that need you (red when checks fail). Drag the thin splitter between two open sections to change how much room each gets, and double-click it to reset.
 
+![Source control with the commit box, the staged, unstaged and untracked changes, and the folded sections below.](images/workspace-git-panel.webp)
+
 ## Changes
 
 **Changes** lists every changed file in groups: **Conflicts** (only during a merge problem), **Staged changes**, **Unstaged changes** and **Untracked**. Each group header shows a count and folds away. Hover a header for its bulk buttons.

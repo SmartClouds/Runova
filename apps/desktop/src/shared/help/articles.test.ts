@@ -38,7 +38,8 @@ describe('HELP_ARTICLES', () => {
   it('only links to articles and headings that exist', () => {
     const broken: string[] = [];
     for (const article of HELP_ARTICLES) {
-      for (const [, href] of article.body.matchAll(/\]\(([^)\s]+)\)/g)) {
+      // Pictures (![alt](images/x.webp)) are checked in images.test.ts.
+      for (const [, href] of article.body.matchAll(/(?<!!\[[^\]]*)\]\(([^)\s]+)\)/g)) {
         if (/^[a-z]+:/i.test(href!)) continue;
         const target = resolveHelpLink(href, article.slug);
         const linked = target && getHelpArticle(target.slug);

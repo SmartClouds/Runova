@@ -13,6 +13,8 @@ A Runova account keeps your computers in step. Sign in on your Windows desktop a
 
 Click **Account** near the bottom of the sidebar, above Help and Settings. When you are signed in, the status bar also shows how sync is doing: **Synced**, **Syncing**, **Offline**, **Key needed** or a number of items **to review**. Click it for the details.
 
+![The Account page of a signed-in account, with its devices and sync.](images/account-sync-account.webp)
+
 ## Sign in
 
 1. Open **Account** and click **Sign in**.

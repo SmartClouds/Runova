@@ -13,6 +13,8 @@ Studio is where you make videos: a launch teaser for a project, a walkthrough of
 
 Click **Studio** in the menu, in the Build group. Each project also has a **Studio** tab that lists only its own videos and shows where they are kept.
 
+![Studio with a video of a Northwind project open.](images/studio-video.webp)
+
 ## Make a video
 
 1. Click **New video**.

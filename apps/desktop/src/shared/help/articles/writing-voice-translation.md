@@ -12,6 +12,8 @@ Three helpers make writing in Runova easier. The **writing check** underlines sp
 
 Click **Settings** in the sidebar and open the **AI** tab. Below the **Providers** card you will find **Voice input**, **Writing check** and **Translation retries**. Type grammar, whisper, voice or translate in the Settings search box to jump straight to them. The [AI providers](ai-providers.md) card at the top is separate and is not needed for any of these three.
 
+![The AI tab of Settings scrolled down to Voice input, Writing check and Translation retries.](images/writing-voice-settings.webp)
+
 ## Saving your changes
 
 **Writing check** saves each change the moment you make it. **Voice input** and **Translation retries** work like the rest of the Settings page: a change shows "You have unsaved changes" and you press **Save changes** (or `Ctrl+S`, `Cmd+S` on macOS) to keep it, or **Discard** to drop it.

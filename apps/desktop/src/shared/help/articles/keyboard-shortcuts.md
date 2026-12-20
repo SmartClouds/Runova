@@ -15,6 +15,8 @@ Click **Settings** in the main menu, open the **Shortcuts** tab and use the **Ke
 
 ## Rebinding shortcuts
 
+
+![The Shortcuts tab of Settings, listing each action with the keys that run it.](images/keyboard-shortcuts-settings.webp)
 ### Rebind a shortcut
 
 1. Open **Settings**, **Shortcuts**.

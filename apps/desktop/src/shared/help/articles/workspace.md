@@ -29,6 +29,8 @@ Once you have opened a project, **Workspace** reopens on the project you used la
 | Panes (center) | Your tabs. Split the area into as many panes as you like. |
 | Project panel (right) | **Source control**, **Explorer**, **Agent sessions**, **Tests** and **Tasks** for the project on screen. See [Git in the Workspace](workspace-git.md), [Files and editor](workspace-files-editor.md), [Browser and tests](workspace-browser-tests.md) and [Relay tasks](relay.md). |
 
+![The Workspace on the storefront project: the project rail, an agent pane, a diff pane and Source control on the right.](images/workspace-layout.webp)
+
 The page header shows the project name, its folder, and a row of buttons described under [Header buttons](#header-buttons).
 
 ## Picking a project

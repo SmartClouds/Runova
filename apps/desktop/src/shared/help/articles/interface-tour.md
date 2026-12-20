@@ -20,6 +20,8 @@ The main menu lists every page of the app. It comes in two layouts that show exa
 
 The sidebar runs down the left edge. At the top are **Dashboard**, **Workspace**, **Projects** and **Boards**. Below them are four headed groups: **Build**, **Agents**, **Ship** and **Connect**. **Settings** and the version card are pinned to the bottom. The current page is highlighted.
 
+![The sidebar with Dashboard, Workspace, Projects and Boards at the top, the four groups of pages below them, and Account, Help and Settings at the bottom.](images/interface-tour-sidebar.webp)
+
 Two small signals appear on menu entries:
 
 - **Pipelines** shows a red count of unread pipeline results (99+ when there are more than 99).

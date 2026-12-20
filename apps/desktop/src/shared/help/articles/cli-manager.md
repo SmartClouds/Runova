@@ -51,6 +51,8 @@ Results are cached for a few minutes, so moving between pages does not rescan ev
 
 ## The tab
 
+
+![The AI CLIs tab of Dev Tools with the installed CLIs and their versions.](images/cli-manager-tab.webp)
 ### Installed and not installed CLIs
 
 By default the tab shows only the CLIs it found. Each card has the CLI's logo and name, a version badge (green with the version number when installed, **Not installed** otherwise) and a short description.

@@ -114,7 +114,6 @@ export const HELP_PICTURES: HelpPicture[] = [
     target: dialog,
     pad: 0,
   },
-  settingsTab('settings-agents', 'agents', /Default CLI/),
   settingsTab('keyboard-shortcuts-settings', 'shortcuts', /Shortcuts/),
   settingsTab('ai-providers-settings', 'ai', /Providers/),
   settingsTab('ai-access-settings', 'aiAccess', /AI access/),

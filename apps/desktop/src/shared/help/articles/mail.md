@@ -79,6 +79,8 @@ Nobody can read the mail of others, not even an owner.
 
 Click **Connect to one that runs already** and type the **Address of the mail server** (where you open your mail in a browser), your email address and your password. When your account has two-factor sign-in, type the code from your authenticator, or **Use a recovery code**. The mail server does not have to be installed with Runova. A domain admin sees only their own domains.
 
+![The Mail page asking for the address of the mail server, your email address and your password.](images/mail-connect.webp)
+
 Runova keeps the sign-in encrypted on this computer. **Disconnect**, in the menu with the server's name, forgets it. The server and all mail stay as they are. In the same menu, **Add a mail server** connects another one, and you switch between them there.
 
 ## Your account

@@ -19,6 +19,8 @@ Cloudflare accounts are not tied to one server, so the page has its own row in t
 
 The first time (or after you remove every account), the page shows **Connect Cloudflare** with two steps side by side, so the field for the token is in view while you follow the first step.
 
+![Cloudflare on Deploy, where you connect your account with an API token.](images/cloudflare-connect.webp)
+
 1. **Create a token on Cloudflare.** Click **Open Cloudflare's token page**. It opens with the permissions below already chosen and the name "Runova". Under Zone Resources, include all zones or just the domains Runova should manage, then create the token and copy it.
 2. **Paste the token here.** Type or paste it into **API token** and click **Save and check**. Runova checks it with Cloudflare, seals it on this computer the way it seals your server passwords, and never shows it again.
 

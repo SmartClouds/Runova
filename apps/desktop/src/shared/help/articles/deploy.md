@@ -15,6 +15,8 @@ This article explains the page itself: the server list, the sections of a server
 
 Click **Deploy** in the sidebar under Ship, or open the command palette and type Deploy. The page header says "Install the server core on your servers, keep an eye on them, and upload sites over SFTP or FTP."
 
+![Deploy with the DevHost server picked in the rail and its sections along the top.](images/deploy-server-overview.webp)
+
 ## The server rail
 
 On the left is the **Servers** list with a count. It shows the servers you chose, in the order you put them in. A server you save in [Remote](remote.md) stays out of Deploy until you pick it (see [Choose which servers to show](#choose-which-servers-to-show)). Deploy does not have its own "add server" button. To add one, click **Add or edit servers in Remote** under the list, add it there, come back and pick it.

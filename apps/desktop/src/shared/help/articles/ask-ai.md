@@ -63,6 +63,8 @@ OpenAI and Gemini requests are stopped after 3 minutes without an answer. Ollama
 
 The **Ask AI** page shows the whole conversation in a large card, with the same provider tabs, model picker, message list and input box. Its header reads "Full conversation history, the same thread the Ask AI popup uses."
 
+![The Ask AI page with its provider and model picker and the message box.](images/ask-ai-page.webp)
+
 At the top right of the card, **Clear history** deletes every message in the thread. It is disabled when the chat is empty. There is no undo.
 
 ## The popup

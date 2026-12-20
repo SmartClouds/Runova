@@ -49,6 +49,8 @@ The new target stays linked to the app. The app's page then shows **Health check
 
 Each card shows the target's state in words and with a colored dot, the app's version when the endpoint reports one (such as `v1.4.2`), how long the last check took, when it ran and when the next one is due, and a strip of the last 50 checks (point at a bar to see when it ran and what it found). To hide the version, turn **Show app version** off in the target's settings. Click a card to open its details: the version and release, every service with its result, the full error of a failing one, the incident history, and the raw report.
 
+![Monitoring with the Northwind targets and which of their services work.](images/monitoring-targets.webp)
+
 Above the cards, **Availability by day** shows one bar per day for the last 7 or 30 days, for the targets in view (it follows the project and environment filters). A full green bar is a day with no failed checks; amber and red bars had some. Point at a bar for that day's uptime, how many checks ran and failed, and which targets failed. Click a day that had failures to list those targets and open one.
 
 In a target's details, **Response time, 24 h** draws the median and the slowest 5% (95th percentile) for each hour, with incidents shaded red, so you can see whether the app got slower before it went down.
@@ -91,6 +93,8 @@ To fix the problem, click **Auto fix**. It is on every card that is down or degr
 ## Errors
 
 The **Errors** tab shows the issues Sentry recorded for your projects: what broke, where, how often, for how many users, and when it last happened. It works with Sentry.io (US and EU), a self-hosted Sentry, and GlitchTip as a best effort.
+
+![The Errors tab with what Sentry recorded for a project.](images/monitoring-errors-tab.webp)
 
 ### Connect Sentry
 

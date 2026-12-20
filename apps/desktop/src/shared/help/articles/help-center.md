@@ -21,6 +21,8 @@ You can change the `F1` key in **Settings** > **Shortcuts**, where it is listed 
 
 The Help home is the page you land on from the menu. It has three parts.
 
+![The Help home with the search box, the Ask the guide card and the articles grouped by area.](images/help-center-home.webp)
+
 - **The search box** at the top. Below it, the **Try** row has a few common searches you can click to fill the box.
 - **Ask the guide**, a card that opens the guide chat beside the page.
 - **Browse by area**, a map of every article. The areas match the groups in the main menu (Build, Agents, Ship, Connect) plus Getting started, Workspace, Deploy, Settings and Troubleshooting. Each article shows the icon of the page it is about and a one-line summary. Click one to read it.
@@ -43,6 +45,8 @@ Press `Esc` once to clear the box and again to leave it. Search works offline an
 ## Read an article
 
 An article page has the article in the middle and two side columns on a wide enough window.
+
+![The Vault article open in Help, with the list of its sections beside it.](images/help-center-article.webp)
 
 - **Left:** a search box and the full list of articles by area, with the one you are reading highlighted. **All help topics** takes you back to the Help home.
 - **Right:** **On this page**, an outline of the article's sections. The section you are reading is marked as you scroll, and clicking one jumps to it.

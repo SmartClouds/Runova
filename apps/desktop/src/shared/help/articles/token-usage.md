@@ -33,6 +33,8 @@ Another 53 providers are listed as **Soon** (an integration is registered but no
 
 ## The page
 
+
+![The Token Usage page with tokens and cost for the day, the week and the month, by agent.](images/token-usage-page.webp)
 ### Summary tiles
 
 Four tiles sit at the top: **Tokens today**, **Tokens (7 days)**, **Cost today** and **Providers tracked** (for example 6/65). They add up every tracked provider that loaded successfully. Each tile has a small dashboard icon that adds the tile to your Dashboard (and removes it again, after a confirmation).

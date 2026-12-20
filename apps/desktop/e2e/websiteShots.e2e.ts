@@ -2841,7 +2841,10 @@ test('help pictures', async () => {
         clip: picture.clip ?? CONTENT,
       });
     } catch (error) {
-      failed.push(`${picture.name}: ${(error as Error).message.split('\n')[0]}`);
+      // The whole message, which for a machine detail says what was found and where.
+      failed.push(
+        `${picture.name}: ${(error as Error).message.replace(/\s+/g, ' ').slice(0, 600)}`,
+      );
     } finally {
       // Whatever the picture opened is closed again for the next one.
       await p.keyboard.press('Escape');

@@ -24,6 +24,8 @@ Tasks are Markdown files in your project, in `docs/tasks/` (or the docs folder y
 
 If something in your request would change the plan and the project does not settle it, the planner asks before it plans instead of guessing (up to five questions). The dialog then says **(agent) has questions before it plans** and lists them. Click a suggested answer to put it in the box, or write your own, then click **Plan with these answers**. A question left blank goes to the planner as "No preference". If it asks again, your earlier answers are under **earlier answers** and go with every new round.
 
+![Split into tasks asking two questions before it plans, with answers to pick.](images/relay-questions.webp)
+
 **Plan without answering** makes the plan right away. The planner picks the reading it thinks fits best and says which in its summary. In **Plan only** mode it adds those assumptions to the plan's questions, and the review lists the questions the plan leaves open.
 
 While the planner waits for you, the status bar shows **Planner asks** and you get a notification, so you can close the dialog and answer later. **Revise with AI** and **Catch up** never ask.
@@ -50,6 +52,8 @@ While a relay runs, the status bar shows which task is running and how full its 
 ## The board
 
 **Open the board** (or **Task board** on the project page) shows every task on a glass board with five columns: To do, In progress, Testing, Done and Blocked. Cards move by themselves as the relay works. You can also drag a card to another column or order, or use Alt+arrow keys.
+
+![The Tasks board of the admin portal, with tasks moving from To do to Done.](images/relay-board.webp)
 
 Click a card to see its spec, the baton (the handoff sections across every session), its acceptance criteria (tick them as they are met), its journal and its session history: agent, model, how long it ran, how much context it used, and how it ended. **Edit** changes its title, priority, size, milestone, labels, due date, dependencies, agent and the spec itself; Runova keeps the rest of the file as it was.
 

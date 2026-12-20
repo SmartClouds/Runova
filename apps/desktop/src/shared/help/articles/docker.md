@@ -25,6 +25,8 @@ The Docker entry in the status bar is hidden completely while Docker is not avai
 
 At the top, three tiles show **Running**, **Stopped** and **Total** container counts. The **Refresh** button reloads the list on demand. The list also refreshes on its own every few seconds.
 
+![The Docker page with the Northwind containers and their processor and memory use.](images/docker-containers.webp)
+
 Each container is a card with:
 
 - **Name** and a state badge: Running, Restarting, Exited, Dead, Paused or Created.

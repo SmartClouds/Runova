@@ -13,6 +13,8 @@ AI access turns Runova into a set of tools an AI agent can use. Instead of openi
 
 Open **Settings** and choose **AI access**. Nothing can use Runova until you turn on **Let AI agents use Runova** at the top of that page.
 
+![The AI access tab of Settings, where you choose what agents may work with and what they may do without asking.](images/ai-access-settings.webp)
+
 ## What agents can work with
 
 - **Projects and environments**: read a project, edit its notes, read and save env files, save one from a file on disk, restore an earlier version.

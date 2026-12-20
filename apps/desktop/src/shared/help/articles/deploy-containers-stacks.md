@@ -19,6 +19,8 @@ If this computer is not signed in, the section shows a card with a **Sign in** b
 
 ## Containers
 
+
+![The Containers section with the shop and monitoring stacks and each container's processor and memory.](images/deploy-containers-section.webp)
 ### Docker is not installed or not running
 
 If Docker is missing on the server, the Containers section shows a **Docker is not installed on (server name)** card instead of a list. It explains that the install uses Docker's own repository on download.docker.com, checks the repository key against Docker's published fingerprint, starts Docker and turns it on at boot.
@@ -162,6 +164,8 @@ The **Disk use** tab says how much space Docker uses on the server and how much 
 ## Cleanup
 
 The **Cleanup** section of a server lists what Docker keeps there that nothing uses: images no container runs (an untagged one is marked **Untagged**), stopped containers, volumes no container mounts and networks no container is on. Each item shows its age and, where Docker reports one, its size. The card at the top says how much Docker uses and how much could be freed, split by kind.
+
+![The Cleanup section of the DevHost server with what it can free.](images/deploy-cleanup-section.webp)
 
 - Narrow the list by kind, by age (**Over a week**, **Over a month**, **Over 3 months**) or by typing part of a name or project. An item Docker gives no date for only shows under **Any age**.
 - Tick single items, or a whole group with the box in its header. The bar at the bottom says how many are picked and about how much space they free.

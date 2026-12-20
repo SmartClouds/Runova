@@ -19,6 +19,8 @@ Installed skills also show up in a project's **Skills** tab (see [Projects](proj
 
 The page has six tabs along the top, plus a **Global Skills** button on the right.
 
+![The Skill Marketplace with its tabs and the skills it lists.](images/skills-page.webp)
+
 | Tab | What it is for |
 | --- | --- |
 | **Directory** | Browse popular skills from skills.sh. |
@@ -139,6 +141,8 @@ If there are no transcripts yet, or none that used a skill, the tab says so.
 ## Security checks
 
 A skill is text an agent will follow, so a bad one can do real harm. Runova can scan a skill's files for risky instructions without installing or running anything.
+
+![A security check of a skill, listing what it found.](images/skills-security-check.webp)
 
 ### What it looks for
 

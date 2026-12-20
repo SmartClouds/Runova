@@ -20,6 +20,8 @@ This page covers creating a worktree, moving between them, finishing one by merg
 - Open the command palette, type the project name, and pick **New worktree of {project}**.
 - In the **Branches** section, hover a branch and click **Open in a new worktree**.
 
+![The branch switcher in the Workspace header, with the checkouts of the project and New worktree.](images/worktrees-switcher.webp)
+
 ## Create a worktree
 
 The **New worktree** dialog keeps everything on one screen with sensible defaults. For the common case, type a branch name and press `Enter`.

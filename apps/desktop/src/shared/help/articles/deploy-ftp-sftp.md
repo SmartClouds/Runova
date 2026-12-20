@@ -30,6 +30,8 @@ You can also add and deploy a site from a project's page, see [The project's Dep
 
 The **Add an FTP or SFTP site** dialog says "A folder on this computer, sent to a folder on a server. You review what changed before anything is sent." It runs top to bottom: **Server**, **Folders**, **Connection**, then **Projects and options**. Press `Enter` in any field to do the next useful thing: show what is missing, run the test, or save.
 
+![The dialog that adds an FTP or SFTP site.](images/deploy-ftp-add.webp)
+
 ### Pick the protocol
 
 | Protocol | What the dialog says |

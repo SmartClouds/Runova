@@ -29,6 +29,8 @@ WordPress sites are kept with your servers, so when those are locked with a pass
 
 Click **Connect a WordPress site** and paste the key into **Connection key**. Runova reads it before anything is sent and shows the **Site**, the **Access** and how many minutes the key still works.
 
+![The Connect a WordPress site dialog, with the connection key field and the link to download the plugin.](images/deploy-wordpress-connect.webp)
+
 - **Name in Runova (optional)** is the name the rail shows.
 - Turn on **The site asks for an HTTP sign-in** when the site sits behind a browser password, and fill in **User name** and **Password**. If the site answers that it needs one, the switch turns on by itself.
 - A site on plain `http://` needs **Allow plain HTTP for this site** before **Connect** works. Requests are still signed, but anyone on the network can read the files on the way. Use HTTPS if the host offers it. A site on your own computer (`localhost`) needs no such choice.

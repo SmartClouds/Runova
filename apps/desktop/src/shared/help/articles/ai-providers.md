@@ -12,6 +12,8 @@ AI providers are the three services Runova can call directly for a quick answer:
 
 Click **Settings** in the sidebar, then open the **AI** tab. The first card is **Providers** ("Keys and models for Ask AI, Prompt Builder and the other AI features"). It has two parts: **Prompt Builder writes with** at the top, a row of tiles that picks what writes your prompts, and **Connections** below it, with a tab for each provider (**OpenAI**, **Gemini**, **Ollama**). A dot on each tab and a line on each tile tell you whether that provider is ready: green when it is set up, amber when the provider Prompt Builder uses still needs something, grey otherwise. The **Voice input**, **Writing check** and **Translation retries** cards sit below it, see [Writing, voice and translation](writing-voice-translation.md). You can also type openai, gemini or ollama in the Settings search box to jump to it.
 
+![The AI tab of Settings with the Providers card for OpenAI, Gemini and Ollama.](images/ai-providers-settings.webp)
+
 On Ask AI, the **Add API key** button next to the model picker opens Settings for you when the provider you chose has no key yet.
 
 ## Saving your changes

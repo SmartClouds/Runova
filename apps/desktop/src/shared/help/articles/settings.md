@@ -33,6 +33,8 @@ When something is waiting to be saved, its card shows an **Unsaved** badge, its 
 
 The **General** tab covers how Runova looks, where it opens and the everyday defaults for this machine.
 
+![The General tab of Settings with the Appearance card, where you pick a theme and where the main menu goes.](images/settings-general.webp)
+
 ### Appearance
 
 Pick a theme by clicking one of the five preview tiles: **Light** (bright canvas), **Dark** (near-black canvas), **System** (follow this machine), **VS Code Dark** (blue accent, editor-inspired) and **VS 2026** (violet accent, modern IDE). The change applies instantly.

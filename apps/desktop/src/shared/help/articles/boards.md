@@ -17,6 +17,8 @@ Boards are not the task files of a project. Those live in the project's folder a
 
 Open **Boards** and click **New board**. Give it a name, start blank or from a ready-made one such as Kanban, Sprint or Bug tracker, and pick a background. The boards you star stay at the top.
 
+![A team board with five lists from Ideas to Done, and cards with labels, people and dates.](images/boards-board.webp)
+
 Coming from Trello? Open the board there and export it as JSON. Then click **Import** here and pick that file. Lists, cards, labels, checklists and comments come along.
 
 ## Who can see a board
@@ -29,6 +31,8 @@ Coming from Trello? Open the board there and export it as JSON. Then click **Imp
 ## Cards
 
 Click a card to open it. It can have:
+
+![A card open on the board, with its people, dates, labels, description and checklist.](images/boards-card-open.webp)
 
 - a description with Markdown, and comments where `@` mentions someone
 - people, labels, a cover and your own fields

@@ -13,6 +13,8 @@ Runova can save a copy of your projects, settings and other data to one file, an
 
 Click **Settings** in the main menu, open the **Data** tab and find the **Backup & restore** card. It has two panels side by side: **Export** and **Restore**. The tab is at `/settings?tab=data`.
 
+![The Data tab of Settings with the buttons to export a backup and to restore one.](images/backup-restore-data.webp)
+
 ## What is in a backup
 
 A backup includes:

@@ -40,7 +40,11 @@ function HelpPicture({ image, alt }: { image: HelpImage; alt: string }): React.J
         />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92vh] w-auto max-w-[92vw] grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 pt-4">
+        {/* The dialog sits at left: 50%, so an auto width could only grow to half the window. */}
+        <DialogContent
+          className="max-h-[92vh] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 pt-4"
+          style={{ width: `min(92vw, ${image.width + 24}px)` }}
+        >
           <DialogTitle className="pr-10 pl-1 text-sm font-medium text-muted-foreground">
             {alt}
           </DialogTitle>

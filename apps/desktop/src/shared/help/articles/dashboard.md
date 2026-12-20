@@ -17,6 +17,8 @@ Click **Dashboard** in the menu (the first entry), or open the command palette a
 
 Two buttons sit at the top left of the page:
 
+![The top of the Dashboard: the quick actions, and cards for tokens today, tokens this week, cost today and your location.](images/dashboard-top-cards.webp)
+
 - **New Project** opens the Projects page with the new project dialog already open. See [Projects](projects.md).
 - **Open Prompt Builder** goes to the Prompt Builder. See [Prompt Builder](prompt-builder.md).
 

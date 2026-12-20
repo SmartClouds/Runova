@@ -15,6 +15,8 @@ The Orchestrator runs a team of AI agents on one project. One agent is the **hea
 
 Open **Orchestrator** in the **Agents** group and pick **Teams**. Three are ready to use:
 
+![The Teams tab of the Orchestrator, where you put together and keep your teams of agents.](images/orchestrator-teams.webp)
+
 - **Opus leads, Sonnet builds**: Opus plans, answers questions and reviews. Two Sonnets write tests and code.
 - **One builder, one reviewer**: a small team for one task at a time.
 - **Full team**: two agents write the tests, two others build, and one reviews.
@@ -32,6 +34,8 @@ The head has a name, a CLI, a model, an effort and instructions too. "Ask me bef
 ## Start a run
 
 Click **Start a team** and pick the project. Then either:
+
+![The Start a team dialog, which first asks which project the team will work on.](images/orchestrator-start-team.webp)
 
 - **Describe a goal.** The head reads the project and turns the goal into tasks on the project's board. If something would change the plan and the project does not settle it, it asks you first.
 - **Take tasks from the board.** Pick from the open tasks.

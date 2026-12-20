@@ -19,6 +19,8 @@ Click **Android** in the sidebar under **Ship**, or open the command palette and
 
 When Runova cannot find an Android SDK, the page shows "Android SDK not found". It checks the `ANDROID_HOME` and `ANDROID_SDK_ROOT` environment variables and the usual install folders for your operating system. A list titled **Where Runova looked** shows every path it tried, with a green check next to the one it used and a gray cross next to the ones that did not work.
 
+![The Android page when no SDK is found, with Choose SDK folder, Check again and the folders Runova looked in.](images/android-sdk-missing.webp)
+
 An SDK folder has at least one of `platform-tools`, `emulator` or `cmdline-tools` in it. Android Studio installs one for you.
 
 You have these buttons:

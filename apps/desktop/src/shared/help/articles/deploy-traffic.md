@@ -13,6 +13,8 @@ route: /deploy
 
 Open **Deploy**, pick the server, then the **Traffic** section (after Websites). The picker at the top shows **All websites** or one site. Each site also has a **Traffic** tab in its settings under **Websites**, with the same report for that site and an **Open in Traffic** button.
 
+![The Traffic section of the DevHost server.](images/deploy-traffic-section.webp)
+
 ## Turn it on
 
 Statistics are off on a new server. An Admin or Owner turns them on, either with **Turn on statistics** or in **Settings**, **Statistics**, **Count traffic**.

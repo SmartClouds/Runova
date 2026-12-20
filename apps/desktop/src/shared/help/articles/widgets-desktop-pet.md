@@ -57,6 +57,8 @@ In the widget, type **Your request**, choose a **Type** and **Target**, then cli
 
 ## The AI pet
 
+
+![The AI Pet tab of Settings with the pet turned on and its characters to pick from.](images/widgets-ai-pet.webp)
 ### Turn the pet on
 
 1. Open **Settings**, **AI Pet**.

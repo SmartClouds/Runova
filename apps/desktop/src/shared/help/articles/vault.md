@@ -59,6 +59,8 @@ Click **Forgot your master password?** on the lock screen. The dialog "Reset the
 
 When unlocked, the page has a **Categories** column, a list of entries and the selected entry on the right. On a medium window the categories become a row of pills above the list. On a narrow window, only the list or the entry shows at a time and a back arrow returns to the list.
 
+![The Vault page with the Northwind logins and API keys.](images/vault-page.webp)
+
 If the vault is empty, the list says "Your vault is empty" with **Add your first entry** and **Import from CSV**.
 
 ### Categories

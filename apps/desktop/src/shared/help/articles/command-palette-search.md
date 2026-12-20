@@ -18,6 +18,8 @@ For Workspace search, open a project's Workspace and press `Ctrl+P` (`Cmd+P` on 
 
 The palette opens right over the title bar's search box, so it looks as if the box grows downward with the results. Start typing and the list narrows to the matches. Matching looks at names and also at extra words such as a project's folder path, description and tags.
 
+![The command palette with "vault" typed in, listing the pages, entries and commands that match.](images/command-palette.webp)
+
 ### What the palette lists
 
 Before you type anything it shows these groups, and typing filters all of them.

@@ -14,6 +14,8 @@ You manage the list of servers from the Remote page. You can have several sessio
 
 Click **Remote** in the sidebar under **Connect**, then open the **Remote Desktop** tab. You can also open the command palette and type Remote.
 
+![The Remote Desktop tab with three saved Windows servers and Connect next to each.](images/remote-desktop-servers.webp)
+
 ## Add a server
 
 1. On the **Remote Desktop** tab, click **Add server** (in the card header, or in the empty state "No Remote Desktop servers yet").

@@ -39,6 +39,8 @@ The core checks the role again on every call, so the buttons you cannot use are 
 
 ## The Firewall section
 
+
+![The Firewall section of the DevHost server with its rules.](images/deploy-firewall-section.webp)
 ### The status card
 
 The card at the top says **Firewall on** or **Firewall off** with a lock icon and a short sentence. If the server has neither ufw nor firewalld, it says **No firewall found**. Next to it you see these facts:

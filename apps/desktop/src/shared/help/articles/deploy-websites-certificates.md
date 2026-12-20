@@ -48,6 +48,8 @@ If the nginx build has no stream module, the card says so, and TCP and UDP proxi
 
 The **Websites** card lists every site as a route map, from left to right:
 
+![The Websites section with the shop site and its certificate.](images/deploy-websites-section.webp)
+
 1. The **domain** (with a count such as +2 when the site has more names), a lock and the certificate state, for example "SSL, 62 days", "No SSL", "Expired" or "Revoked". Click it to open the SSL tab.
 2. **nginx**, with small chips for what it does on the way: cache, gzip, websockets, https only, password, ip allowlist, rate limit, custom. Click it to open the Performance tab.
 3. The **upstream**, where requests go (for example `web:3000` or `http://10.0.0.5:8080`). Click it to open the Proxy tab.

@@ -55,6 +55,8 @@ GitHub only shows billing to organization owners and billing managers. When a ti
 
 Each run is a card with a colored stripe on the left (red for failed, green for passed, amber for running or queued, yellow for passed with warnings, gray for the rest).
 
+![Pipelines with the Northwind runs, their status and how long each took.](images/pipelines-runs.webp)
+
 - **Title and status badge.** The run title (or the workflow name) and a badge: Queued, Running, Passed, Passed with warnings, Failed, Timed out, Cancelled or Skipped.
 - **New badge.** A red **New** badge and a red outline mean Runova raised an unread failure notice for that run.
 - **Details line.** The repo, workflow name, branch, run number (for example #42), how long the run took, and how long ago it was updated.

@@ -76,6 +76,8 @@ A shell that exits cleanly (exit code 0) closes its own tab, like closing a term
 
 An agent tab shows the CLI's logo. While an agent works on a task, the tab keeps the CLI's name. When the task is done, the tab takes the task name the agent set for itself, so several agents of the same kind do not all look alike. Rename a tab yourself by double-clicking it or choosing **Rename** in its right-click menu, and your name wins.
 
+![A Claude Code tab in a Workspace pane, where the agent has added discount codes and all tests pass.](images/workspace-agent-pane.webp)
+
 Hover an agent tab to see its name, the CLI, the model and effort it is running on, its status and its folder. Agents that report back live (Claude Code) keep the model line current when you switch mid-session; every other agent shows the model it started with.
 
 A Claude Code or Codex tab's card ends with a **Context window** row: how full the session's context is, as a percent next to a small ring. It turns amber from 60% and red from 85%, which is the time to wrap up or compact before Claude Code does it for you. Click the row to open it and see a bar with the tokens used and the tokens left. Open or closed is one choice for every tab, and Runova remembers it after a restart. The row says **Appears once Claude replies** (or **Codex**) until the session's first answer. A Codex tab shows it once the tab has found which conversation it is in, which takes a moment after its first prompt.

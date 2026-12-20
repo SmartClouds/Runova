@@ -119,6 +119,8 @@ Click **Search files** or press `Ctrl+F` in the tree. A box appears above the tr
 
 A file opens in a tab whose header shows its name, its folder, and these buttons.
 
+![A diff tab of totals.ts with the added and changed lines, and Save and Stage above it.](images/workspace-diff-pane.webp)
+
 - **Save** and `Ctrl+S` (`Cmd+S`) write your edits to disk. An **Unsaved** marker with an amber dot shows while there are edits to save.
 - **Reload from disk** throws away unsaved edits and reads the file again. Use it when something else changed the file.
 - **Open in its default app** opens the file outside Runova.

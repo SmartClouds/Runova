@@ -93,6 +93,8 @@ Variables, authorization and scripts come from the collection file itself. If a 
 
 The lower half shows what came back from the last send of that tab. Before you send anything it says "Send a request to see the response here."
 
+![The API Client with the Northwind collection, a request for the open orders and its JSON response.](images/api-client-request.webp)
+
 ### Status, time and size
 
 At the top right of the response, three small labels sum it up:

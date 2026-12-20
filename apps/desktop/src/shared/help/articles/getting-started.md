@@ -20,6 +20,8 @@ You are already here. To come back to this page later, press `F1` to open the in
 
 The app is organised around a menu with a few pages at the top and four headed groups below them. By default the menu is a sidebar down the left edge. You can move it to a bar along the top in Settings, General, **Main menu**. Both layouts show the same pages. See [Interface tour](interface-tour.md) for the details.
 
+![The Runova window with the sidebar on the left, grouped into Build, Agents, Ship and Connect, and the Projects page open on the Northwind projects.](images/getting-started-window.webp)
+
 ### The pages at the top of the menu
 
 | Page | What it is for |

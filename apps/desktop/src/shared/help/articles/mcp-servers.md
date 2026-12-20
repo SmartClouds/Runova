@@ -19,6 +19,8 @@ Installing a server is project-based. Runova adds an entry for the server to the
 
 ## The tab
 
+
+![The MCP Servers tab filtered to the servers installed in the storefront project.](images/mcp-servers-tab.webp)
 ### Choose a project
 
 Use the **Target project** picker at the bottom of the left menu, the same one the tool cards use. Until you choose one, a hint says "Choose a target project to install servers into it" and every **Install** button is disabled. Once a project is chosen, installed servers show an **Installed** badge and a green outline.

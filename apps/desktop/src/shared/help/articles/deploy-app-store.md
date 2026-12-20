@@ -21,6 +21,8 @@ Installing needs the **Operator** role. Putting an app on a domain and revealing
 
 The page has two parts.
 
+![The App Store section with the apps you can install on the server.](images/deploy-app-store-section.webp)
+
 - **Installed** lists the apps this server got from the App Store. Each row shows the app's name, its version (and the domain, if any), a status word (Not deployed, Working, Running, Degraded, Stopped, Taken down or Failed) and **Update available** when a newer release of its version exists. Click a row to open that app. The list only appears once you installed something.
 - **Catalog** lists everything you can install, grouped by category: Databases, Websites, AI, Automation, Monitoring, Developer tools, Search, Messaging and Storage. Type in **Find an app** to filter by name or description. Each card shows the name, the newest release (with a **Latest** mark when it is newer than the one the app shipped with, or **Bundled** when the registries could not be reached), a short description, a badge (**Official image** or **Verified publisher**), how much memory the app needs, and an **Install** button. If your role is below Operator the button is disabled with a hint.
 

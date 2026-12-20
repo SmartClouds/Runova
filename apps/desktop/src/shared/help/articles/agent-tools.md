@@ -21,6 +21,8 @@ Click **Dev Tools** in the sidebar under **Agents**, or open the command palette
 
 **Dev Setup** checks what this computer already has, shows each tool as ready or not, and installs the ones that are missing. Open it from **Dev Setup** under **Setup** in the page's left menu, or open the page with `?tab=dev-setup`. Beside the entry, a number says how many required tools are still missing, and a tick means none are.
 
+![Dev Setup with the Essentials ready and the optional GitLab CLI ready to install.](images/agent-tools-dev-setup.webp)
+
 ### Pick what you build
 
 **What do you build?** at the top has a chip for each stack. **Essentials** is always on. Turn on the others and their tools join the list. Runova remembers your choice.

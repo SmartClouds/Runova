@@ -96,6 +96,8 @@ On an installed server, open the menu (three dots) on the **Server core** card o
 
 The **Server core** card on the Overview shows a live look at the core:
 
+![The Overview of the DevHost server, with the health of its server core.](images/deploy-server-core.webp)
+
 - A badge: **Online**, **Not answering** or **Connecting…**, and how it answers ("Answering through the SSH tunnel, checked 20 s ago", or the core's bridge over SSH, loopback to the DevHost, or the core's own TLS port).
 - **Version**, **Up for**, **Installed**, **Operating system**, **Processor** and **Connection** (SSH tunnel, Core bridge over SSH, Loopback (DevHost), Direct TLS or Core domain).
 - **Check now** (the refresh button) to ask again right away.

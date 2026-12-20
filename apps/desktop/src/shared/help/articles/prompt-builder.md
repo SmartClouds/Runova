@@ -21,6 +21,8 @@ The page keeps what you were doing. Your request, the chosen type and target, an
 
 The page has two halves. The left half is where you describe the task, the right half is where the result appears.
 
+![Prompt Builder with a request on the left and the generated prompt on the right.](images/prompt-builder-page.webp)
+
 ### Fill in the left half
 
 1. In **Your request**, describe what you want, for example "Add a login form with email/password validation". Any language works. You can also click **Dictate** to speak it, see the Voice input section below.
@@ -78,6 +80,8 @@ See [Projects](projects.md) and [Scheduled tasks](scheduled-tasks.md) for where 
 ## Model and effort
 
 Under the generated prompt, the **Model and effort** panel lets you choose which model and effort level the agent runs with, and can suggest them for you so you do not overspend on a small job. You can pick a model and effort at any time: before anything is sized, while a sizing is still running, and after one failed. You never have to wait for the AI. A pick you make while it is sizing stays, and the suggestion shows up next to it. After **Generate Prompt** or **Translate** finishes, Runova automatically asks your default AI CLI to read the prompt and size it. This uses a CLI, not your API provider, so one must be installed and signed in (see [AI CLIs](cli-manager.md)). Sizing can take a short while and is stopped after 2 minutes. In the Build Prompt dialog this can be switched off, see the dialog section below.
+
+![The Model and effort panel with Suggest for this prompt, the four models and the effort levels.](images/prompt-builder-model-effort.webp)
 
 The panel always shows:
 

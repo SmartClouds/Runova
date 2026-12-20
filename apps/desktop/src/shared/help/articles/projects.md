@@ -17,6 +17,8 @@ Click **Projects** in the menu, or press `Ctrl+P` (`Cmd+P` on macOS) from any pa
 
 The page header reads "Projects", with the line "Open a workspace, pin favorites, or archive what you are done with." Click a card or row to open that project's page.
 
+![The Projects page listing the Northwind projects.](images/projects-list.webp)
+
 ### Search, filter and view
 
 - The search box at the top ("Search projects…") matches names, descriptions, folder paths and tags. Press `/` anywhere on the page to jump to it, and `Esc` to clear it. A count such as "5 projects", or "2 of 5" while filtering, sits beside it.
@@ -48,6 +50,8 @@ An empty list shows "No projects yet" with a **New Project** button. If a search
 ## Create or edit a project
 
 Click **New Project** (on the Projects page or the Dashboard). The same dialog is used for **Edit project** on a project's page. It has three tabs, and you can fill in only the first and come back to the rest later.
+
+![The New Project dialog with the name, folder, agent and Git repository fields.](images/projects-new-project.webp)
 
 1. Click **New Project**.
 2. On the **Basics** tab, enter a **Name** and choose a **Folder**. Both are required.
@@ -145,6 +149,8 @@ Turn on **Pause runs while an agent works** at the bottom of the status bar's ru
 
 The page has a column of your projects on the far left, a header, a section list (a tab bar on narrow windows) and the section's content on the right.
 
+![The storefront project's page with its standing prompt, its notes and the list of sections.](images/projects-page.webp)
+
 ### Switch between projects
 
 The column on the left lists your projects, pinned ones first, then the rest in the order you gave them on the Projects page. Archived projects are left out. Click a project to open it on the section you are looking at, so you can go from one project's Git to another's in one click. A section the other project does not have (WordPress on a project that is not linked to a site) opens Overview instead. The browser **Back** button returns to the project you came from.
@@ -187,6 +193,8 @@ The Overview section has the project's standing prompt and its notes.
 ### Blueprint
 
 Blueprint turns an idea into a plan. You describe the project in six steps, then Runova writes a ready-to-use prompt that tells an agent to act as a Product Manager and produce the planning documents for it. It is a section of the page, not a dialog, because you will come back to it over days.
+
+![The admin portal's Blueprint partway through, with the idea, architecture and backend steps written.](images/projects-blueprint.webp)
 
 The step rail across the top has **Idea** (what you are building), **Architecture** (structure and stack), **Backend** (services and data), **Frontend** (UI and client), **CI/CD** (build and release), **Quality** (testing and standards) and **Review** (write the prompt). Every step can be opened in any order and a tick marks the ones with text. Buttons at the bottom, named after the previous and next step, move along. Steps save on their own when you click away.
 

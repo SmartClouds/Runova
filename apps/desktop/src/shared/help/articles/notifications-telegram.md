@@ -17,6 +17,8 @@ Runova can reach you when you are looking at something else. A system notificati
 - Usage alerts: the **Token Usage** page.
 - Past messages: the bell button (**Recent messages**) in the header.
 
+![The Notifications tab of Settings with the channels and what each one sends.](images/notifications-settings.webp)
+
 ## The channels at a glance
 
 | Channel | Good for | Set up in |

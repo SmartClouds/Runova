@@ -48,6 +48,8 @@ The project comes from the container's compose project name when a project with 
 
 The **Log viewer** tab reads one log at a time and follows it live. It keeps the latest 5,000 lines and starts with the last 500 (change that with **Lines to read**).
 
+![The Logs section of the DevHost server.](images/deploy-logs.webp)
+
 ### Choose a log
 
 The **Log source** picker lists these (type in its search box to filter):

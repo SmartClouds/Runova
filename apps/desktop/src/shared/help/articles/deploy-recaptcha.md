@@ -13,6 +13,8 @@ The reCAPTCHA page makes and keeps the reCAPTCHA keys for your sites, so you do 
 
 Open **Deploy** in the sidebar under Ship, then click **reCAPTCHA: keys for your sites** under the server rail. The page opens in Deploy's main area, like the Cloudflare page. If you have no saved servers yet, the Deploy page offers **Get reCAPTCHA keys** instead. The address is `/deploy?recaptcha=1`.
 
+![reCAPTCHA keys for your sites, opened from the Deploy rail.](images/deploy-recaptcha-page.webp)
+
 You can also start from a website: in a server's **Websites** section, each site has a shield button, **Protect with reCAPTCHA**. It opens this page with a new key already filled in with the site's domains.
 
 ## Sign in with Google

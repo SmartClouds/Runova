@@ -15,6 +15,8 @@ Only an Owner of the server can use this section. Anyone else sees why it is emp
 
 Open **Deploy**, pick a server and click **Backups** in the row of sections. The section has six tabs: **Overview**, **Backups**, **Plans**, **Destinations**, **Secret key** and **Restore**.
 
+![The Backups section with Back up now, the nightly plan and the backups it made.](images/deploy-server-backups-section.webp)
+
 Changes that matter (setting the secret key, adding or removing a destination, backing up now, deleting or fetching a backup, signing in to Telegram, bringing a restored server up) ask for your password again if you have not given it in the last ten minutes.
 
 ## The secret key
