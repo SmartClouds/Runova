@@ -162,6 +162,7 @@ final class AppModel: NSObject, ObservableObject {
                 close: { [weak self] in self?.engine?.monitorClose() },
                 check: { [weak self] in self?.engine?.monitorCheck(id: $0) },
                 setPaused: { [weak self] in self?.engine?.monitorSetPaused(id: $0, source: $1, paused: $2) },
+                filter: { [weak self] in self?.engine?.monitoringFilter(filter: $0) },
                 openErrors: { [weak self] in self?.engine?.errorsOpen() },
                 closeErrors: { [weak self] in self?.engine?.errorsClose() },
                 openIssue: { [weak self] in self?.engine?.errorsOpenIssue(connectionId: $0, issueId: $1) },

@@ -11,6 +11,34 @@
         "headline": "200 OK in 184 ms",
         "samples": [
           176, 181, 190, 172, 185, 201, 179, 183, 188, 174, 192, 180, 177, 186, 195, 182, 178, 184
+        ],
+        "address": "https://northwind.shop",
+        "serverLabel": "shop-prod-1",
+        "version": "2.8.1",
+        "intervalSec": 60,
+        "checkedAgoMs": 24000,
+        "nextInMs": 36000,
+        "servicesTotal": 0,
+        "servicesFailing": 0,
+        "checks": [
+          { "state": "pass", "latencyMs": 176 },
+          { "state": "pass", "latencyMs": 181 },
+          { "state": "pass", "latencyMs": 190 },
+          { "state": "pass", "latencyMs": 172 },
+          { "state": "pass", "latencyMs": 185 },
+          { "state": "pass", "latencyMs": 201 },
+          { "state": "pass", "latencyMs": 179 },
+          { "state": "pass", "latencyMs": 183 },
+          { "state": "pass", "latencyMs": 188 },
+          { "state": "pass", "latencyMs": 174 },
+          { "state": "pass", "latencyMs": 192 },
+          { "state": "pass", "latencyMs": 180 },
+          { "state": "pass", "latencyMs": 177 },
+          { "state": "pass", "latencyMs": 186 },
+          { "state": "pass", "latencyMs": 195 },
+          { "state": "pass", "latencyMs": 182 },
+          { "state": "pass", "latencyMs": 178 },
+          { "state": "pass", "latencyMs": 184 }
         ]
       },
       {
@@ -21,7 +49,35 @@
         "latencyMs": 92,
         "uptime24h": 99.98,
         "headline": "200 OK, database and Redis reachable",
-        "samples": [88, 91, 95, 87, 90, 412, 93, 89, 94, 91, 86, 92, 90, 95, 88, 93, 91, 92]
+        "samples": [88, 91, 95, 87, 90, 412, 93, 89, 94, 91, 86, 92, 90, 95, 88, 93, 91, 92],
+        "address": "https://api.northwind.shop/health",
+        "serverLabel": "shop-prod-1",
+        "version": "2.8.1",
+        "intervalSec": 30,
+        "checkedAgoMs": 12000,
+        "nextInMs": 18000,
+        "servicesTotal": 4,
+        "servicesFailing": 0,
+        "checks": [
+          { "state": "pass", "latencyMs": 88 },
+          { "state": "pass", "latencyMs": 91 },
+          { "state": "pass", "latencyMs": 95 },
+          { "state": "pass", "latencyMs": 87 },
+          { "state": "pass", "latencyMs": 90 },
+          { "state": "warn", "latencyMs": 412 },
+          { "state": "pass", "latencyMs": 93 },
+          { "state": "pass", "latencyMs": 89 },
+          { "state": "pass", "latencyMs": 94 },
+          { "state": "pass", "latencyMs": 91 },
+          { "state": "pass", "latencyMs": 86 },
+          { "state": "pass", "latencyMs": 92 },
+          { "state": "pass", "latencyMs": 90 },
+          { "state": "pass", "latencyMs": 95 },
+          { "state": "pass", "latencyMs": 88 },
+          { "state": "pass", "latencyMs": 93 },
+          { "state": "pass", "latencyMs": 91 },
+          { "state": "pass", "latencyMs": 92 }
+        ]
       },
       {
         "id": "mon-staging",
@@ -34,6 +90,34 @@
         "samples": [
           640, 710, 690, 820, 1150, 1480, 1720, 1910, 2050, 2240, 2190, 2310, 2280, 2400, 2350,
           2420, 2390, 2380
+        ],
+        "address": "https://staging.northwind.shop/health",
+        "serverLabel": "shop-staging",
+        "version": "2.9.0-rc.2",
+        "intervalSec": 60,
+        "checkedAgoMs": 41000,
+        "nextInMs": 19000,
+        "servicesTotal": 3,
+        "servicesFailing": 1,
+        "checks": [
+          { "state": "pass", "latencyMs": 640 },
+          { "state": "pass", "latencyMs": 710 },
+          { "state": "pass", "latencyMs": 690 },
+          { "state": "pass", "latencyMs": 820 },
+          { "state": "pass", "latencyMs": 1150 },
+          { "state": "pass", "latencyMs": 1480 },
+          { "state": "warn", "latencyMs": 1720 },
+          { "state": "warn", "latencyMs": 1910 },
+          { "state": "warn", "latencyMs": 2050 },
+          { "state": "warn", "latencyMs": 2240 },
+          { "state": "warn", "latencyMs": 2190 },
+          { "state": "warn", "latencyMs": 2310 },
+          { "state": "warn", "latencyMs": 2280 },
+          { "state": "warn", "latencyMs": 2400 },
+          { "state": "warn", "latencyMs": 2350 },
+          { "state": "warn", "latencyMs": 2420 },
+          { "state": "warn", "latencyMs": 2390 },
+          { "state": "warn", "latencyMs": 2380 }
         ]
       },
       {
@@ -44,7 +128,35 @@
         "latencyMs": 3,
         "uptime24h": 100,
         "headline": "Accepting connections, 14 of 100 in use",
-        "samples": [3, 2, 3, 4, 3, 3, 2, 3, 5, 3, 3, 2, 3, 3, 4, 3, 3, 3]
+        "samples": [3, 2, 3, 4, 3, 3, 2, 3, 5, 3, 3, 2, 3, 3, 4, 3, 3, 3],
+        "address": "https://db.northwind.shop/health",
+        "serverLabel": "shop-prod-1",
+        "version": null,
+        "intervalSec": 120,
+        "checkedAgoMs": 70000,
+        "nextInMs": 50000,
+        "servicesTotal": 2,
+        "servicesFailing": 0,
+        "checks": [
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 2 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 4 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 2 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 5 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 2 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 4 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 3 },
+          { "state": "pass", "latencyMs": 3 }
+        ]
       },
       {
         "id": "mon-cert-dev",
@@ -54,7 +166,16 @@
         "latencyMs": null,
         "uptime24h": 100,
         "headline": "Valid for 61 more days",
-        "samples": []
+        "samples": [],
+        "address": "https://northwind.dev",
+        "serverLabel": null,
+        "version": null,
+        "intervalSec": 3600,
+        "checkedAgoMs": 1500000,
+        "nextInMs": 2100000,
+        "servicesTotal": 0,
+        "servicesFailing": 0,
+        "checks": []
       },
       {
         "id": "mon-status-page",
@@ -64,9 +185,74 @@
         "latencyMs": null,
         "uptime24h": null,
         "headline": "Paused while the domain moves to Cloudflare",
-        "samples": []
+        "samples": [],
+        "address": "https://northwind-status.com",
+        "serverLabel": null,
+        "version": null,
+        "intervalSec": 300,
+        "checkedAgoMs": null,
+        "nextInMs": null,
+        "servicesTotal": 0,
+        "servicesFailing": 0,
+        "checks": []
       }
     ]
+  },
+  "monitoring.detail": {
+    "result": {
+      "httpStatus": 200,
+      "services": [
+        { "key": "postgres:connection", "status": "pass", "reading": "4 ms", "message": null },
+        { "key": "redis:ping", "status": "pass", "reading": "1 ms", "message": null },
+        {
+          "key": "payments:stripe",
+          "status": "warn",
+          "reading": "1840 ms",
+          "message": "Slow answers from the payment provider"
+        },
+        { "key": "queue:depth", "status": "pass", "reading": "12 jobs", "message": null }
+      ],
+      "incidents": [
+        {
+          "state": "warn",
+          "summary": "Payments answered slowly",
+          "openedAgoMs": 5400000,
+          "lastedMs": 1260000
+        },
+        {
+          "state": "fail",
+          "summary": "Checkout API did not answer",
+          "openedAgoMs": 259200000,
+          "lastedMs": 240000
+        }
+      ],
+      "latency": [
+        { "p50": 88, "p95": 140 },
+        { "p50": 90, "p95": 150 },
+        { "p50": 87, "p95": 138 },
+        { "p50": 91, "p95": 160 },
+        { "p50": 89, "p95": 145 },
+        { "p50": 92, "p95": 170 },
+        { "p50": 95, "p95": 190 },
+        { "p50": 97, "p95": 230 },
+        { "p50": 96, "p95": 410 },
+        { "p50": 94, "p95": 260 },
+        { "p50": 93, "p95": 210 },
+        { "p50": 90, "p95": 180 },
+        { "p50": 88, "p95": 160 },
+        { "p50": 86, "p95": 150 },
+        { "p50": 89, "p95": 155 },
+        { "p50": 91, "p95": 170 },
+        { "p50": 95, "p95": 200 },
+        { "p50": 99, "p95": 240 },
+        { "p50": 104, "p95": 280 },
+        { "p50": 101, "p95": 250 },
+        { "p50": 97, "p95": 210 },
+        { "p50": 93, "p95": 180 },
+        { "p50": 90, "p95": 160 },
+        { "p50": 92, "p95": 165 }
+      ]
+    }
   },
   "monitoring.check": {
     "result": { "ok": true, "message": "Checked just now." }
@@ -347,7 +533,10 @@
         { "text": "2026-11-22T02:16:12Z       at checkout.spec.ts:44:41", "error": true },
         { "text": "2026-11-22T02:16:13Z   1 failed", "error": true },
         { "text": "2026-11-22T02:16:13Z   45 passed (2.1m)", "error": false },
-        { "text": "2026-11-22T02:16:13Z Error: Process completed with exit code 1.", "error": true }
+        {
+          "text": "2026-11-22T02:16:13Z Error: Process completed with exit code 1.",
+          "error": true
+        }
       ]
     }
   },

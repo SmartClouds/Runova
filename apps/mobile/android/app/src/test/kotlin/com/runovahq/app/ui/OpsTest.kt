@@ -1,6 +1,10 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,8 +37,17 @@ import uniffi.runova_ffi.JobLogView
 import uniffi.runova_ffi.WorkflowInputKind
 import uniffi.runova_ffi.WorkflowInputView
 import uniffi.runova_ffi.LogLineView
+import uniffi.runova_ffi.MonitorChartView
+import uniffi.runova_ffi.MonitorCheckView
+import uniffi.runova_ffi.MonitorDetailView
+import uniffi.runova_ffi.MonitorFactView
+import uniffi.runova_ffi.MonitorFilter
+import uniffi.runova_ffi.MonitorGroupView
+import uniffi.runova_ffi.MonitorIncidentView
+import uniffi.runova_ffi.MonitorServiceView
 import uniffi.runova_ffi.MonitorSource
 import uniffi.runova_ffi.MonitorState
+import uniffi.runova_ffi.MonitorSummaryView
 import uniffi.runova_ffi.MonitorView
 import uniffi.runova_ffi.MonitoringScreen
 import uniffi.runova_ffi.OverviewRunView
@@ -58,14 +71,80 @@ private val SCREENSHOTS = RoborazziOptions(
 
 private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, null, true, null)
 
-private val api = MonitorView("h1", "API", MonitorSource.LOCAL, MonitorState.UP, "All good", "42 ms", "99.5%", false, true, true, listOf(40.0, 60.0))
-private val shop = MonitorView("m1", "Shop", MonitorSource.CLOUD, MonitorState.DOWN, "Timed out", null, "90.0%", false, false, true, emptyList())
+private fun check(state: MonitorState, ms: Double?) = MonitorCheckView(state, ms)
+
+private val apiChecks = List(24) { check(MonitorState.UP, 40.0 + (it % 5) * 6) } +
+    listOf(check(MonitorState.DEGRADED, 900.0), check(MonitorState.UP, 52.0), check(MonitorState.DOWN, null), check(MonitorState.UP, 44.0))
+
+private val api = MonitorView(
+    "h1", "API", MonitorSource.LOCAL, MonitorState.UP, "Up", "All good", "42 ms", "99.5%", false, true, true,
+    listOf(40.0, 60.0), "api.example.com/health", "web-1", "1.4.2", "1m", "Checked 1m ago", "Next check in 1m",
+    apiChecks, "Last 28 checks", "3 services, 1 failing",
+)
+private val shop = MonitorView(
+    "m1", "Shop", MonitorSource.CLOUD, MonitorState.DOWN, "Down", "Timed out", null, "90.0%", false, false, true,
+    emptyList(), "shop.example.com/health", "Northwind, Production", null, "2m", "Checked 5m ago", "From Frankfurt",
+    listOf(check(MonitorState.UP, 120.0), check(MonitorState.DOWN, null)), "Last 2 checks", "1 service, 1 failing",
+)
+
+private val summary = MonitorSummaryView("1 monitor down", "94.8%", "Uptime, last 24 hours, 2 of 2 watched", 1u, 0u, 1u, 0u)
+
+private fun fact(label: String, value: String) = MonitorFactView(label, value)
+
+private val apiDetail = MonitorDetailView(
+    api,
+    listOf(fact("Response time", "42 ms"), fact("Uptime, 24 h", "99.5%"), fact("Average", "78 ms"), fact("Slowest", "900 ms")),
+    MonitorChartView(
+        List(24) { if (it == 6) null else 40.0 + (it % 7) * 5 },
+        List(24) { if (it == 6) null else 90.0 + (it % 4) * 40 },
+        500.0, listOf("500 ms", "250 ms", "0"), "Median", "Slowest 5%", "24h ago", "Now",
+    ),
+    listOf(
+        MonitorServiceView("postgres:connection", MonitorState.UP, "Passing", "12 ms", null),
+        MonitorServiceView("redis", MonitorState.DOWN, "Failing", null, "Connection refused"),
+    ),
+    null,
+    listOf(
+        MonitorIncidentView("Slow answers", MonitorState.DEGRADED, "1m ago", "Still open", true),
+        MonitorIncidentView("Redis was down", MonitorState.DOWN, "1h ago", "Lasted 10m", false),
+    ),
+    listOf(
+        fact("Address", "https://api.example.com/health"), fact("Runs on", "web-1"), fact("Checks every", "1m"),
+        fact("Last check", "1m ago"), fact("Next check", "in 1m"), fact("HTTP status", "200"), fact("Version", "1.4.2"),
+    ),
+    null,
+    false,
+)
+
+private val shopDetail = MonitorDetailView(
+    shop,
+    listOf(fact("Response time", "None"), fact("Uptime, 24 h", "90.0%"), fact("Average", "120 ms"), fact("Slowest", "120 ms")),
+    null,
+    listOf(MonitorServiceView("db", MonitorState.DOWN, "Failing", null, "Too many connections")),
+    null,
+    listOf(MonitorIncidentView("No answer from shop.example.com", MonitorState.DOWN, "2h ago", "Still open", true)),
+    listOf(fact("Address", "https://shop.example.com/health"), fact("Checked from", "Frankfurt"), fact("HTTP status", "503")),
+    "A change waits for a second check before it counts.",
+    false,
+)
 
 private fun monitoring(
     local: List<MonitorView> = listOf(api),
     note: String? = null,
-    open: String? = null,
-) = MonitoringScreen(local, listOf(shop), false, note, open)
+    detail: MonitorDetailView? = null,
+    filter: MonitorFilter = MonitorFilter.ALL,
+    emptyNote: String? = null,
+): MonitoringScreen {
+    val groups = if (emptyNote != null) {
+        emptyList()
+    } else {
+        listOf(
+            MonitorGroupView("On this computer", if (local.isEmpty()) note else null, local),
+            MonitorGroupView("Runova Cloud", null, listOf(shop)),
+        )
+    }
+    return MonitoringScreen(local, listOf(shop), false, note, detail?.monitor?.id, summary, filter, groups, emptyNote, detail)
+}
 
 private val issue = ErrorIssueView(
     "c1", "42", "WEB-3F", "TypeError: boom", "checkout/index", ErrorLevel.ERROR, "Error",
@@ -131,6 +210,12 @@ class OpsTest {
         compose.setContent { RunovaTheme(dark = true) { AppRoot(view, tab, {}, intents) } }
     }
 
+    /** Brings a row of the open list into view, composing it if it was off screen. */
+    private fun scrollTo(text: String) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        compose.onNodeWithText(text).assertExists()
+    }
+
     private fun snapshot(name: String) {
         compose.onRoot().captureRoboImage("src/test/snapshots/$name.png", SCREENSHOTS)
     }
@@ -144,6 +229,70 @@ class OpsTest {
         compose.onNodeWithText("API").assertExists()
         compose.onNodeWithText("Shop").assertExists()
         snapshot("monitoring")
+    }
+
+    @Test
+    fun theSummaryShowsTheDaysUptimeAndHowManyAreInEachState() {
+        show(appView(connection = connected, monitoring = monitoring()), "monitoring")
+
+        compose.onNodeWithText("94.8%").assertExists()
+        compose.onNodeWithText("Uptime, last 24 hours, 2 of 2 watched").assertExists()
+        compose.onNodeWithText("1 monitor down").assertExists()
+        compose.onNode(hasContentDescription("Down, 1")).assertExists()
+        compose.onNode(hasContentDescription("Degraded, 0")).assertExists()
+    }
+
+    @Test
+    fun aStateTileNarrowsTheList() {
+        val filters = mutableListOf<MonitorFilter>()
+        show(
+            appView(connection = connected, monitoring = monitoring()),
+            "monitoring",
+            AppIntents(monitoring = MonitoringIntents(filter = { filters += it })),
+        )
+
+        compose.onNode(hasContentDescription("Down, 1")).performClick()
+
+        assertEquals(listOf(MonitorFilter.DOWN), filters)
+    }
+
+    @Test
+    fun theChosenTileIsMarkedAndTappingItAgainIsSentToTheCore() {
+        val filters = mutableListOf<MonitorFilter>()
+        show(
+            appView(connection = connected, monitoring = monitoring(filter = MonitorFilter.DOWN)),
+            "monitoring",
+            AppIntents(monitoring = MonitoringIntents(filter = { filters += it })),
+        )
+
+        compose.onNode(hasContentDescription("Down, 1")).assertIsSelected().performClick()
+
+        // The core turns a second tap on the chosen state back into every monitor.
+        assertEquals(listOf(MonitorFilter.DOWN), filters)
+    }
+
+    @Test
+    fun aFilterThatLeavesNothingSaysSo() {
+        val note = "No monitor is degraded right now."
+        show(
+            appView(connection = connected, monitoring = monitoring(filter = MonitorFilter.DEGRADED, emptyNote = note)),
+            "monitoring",
+        )
+
+        compose.onNodeWithText(note).assertExists()
+        compose.onNodeWithText("API").assertDoesNotExist()
+        snapshot("monitoring-filtered")
+    }
+
+    @Test
+    fun aCardShowsWhereItIsCheckedAndItsRecentChecks() {
+        show(appView(connection = connected, monitoring = monitoring()), "monitoring")
+
+        compose.onNodeWithText("web-1 · api.example.com/health · 1.4.2").assertExists()
+        compose.onNode(hasContentDescription("Last 28 checks")).assertExists()
+        compose.onNodeWithText("Checked 1m ago · Next check in 1m").assertExists()
+        compose.onNodeWithText("3 services, 1 failing").assertExists()
+        compose.onNodeWithText("Northwind, Production · shop.example.com/health").assertExists()
     }
 
     @Test
@@ -163,7 +312,7 @@ class OpsTest {
         var checked = ""
         var paused: Triple<String, MonitorSource, Boolean>? = null
         show(
-            appView(connection = connected, monitoring = monitoring(open = "h1")),
+            appView(connection = connected, monitoring = monitoring(detail = apiDetail)),
             "monitoring",
             AppIntents(
                 monitoring = MonitoringIntents(
@@ -172,21 +321,50 @@ class OpsTest {
                 ),
             ),
         )
+        snapshot("monitor-detail")
 
+        scrollTo("Check now")
         compose.onNodeWithText("Check now").performClick()
         compose.onNodeWithText("Pause").performClick()
 
         assertEquals("h1", checked)
         assertEquals(Triple("h1", MonitorSource.LOCAL, true), paused)
-        snapshot("monitor-detail")
+    }
+
+    @Test
+    fun aMonitorShowsItsServicesIncidentsAndDetails() {
+        show(appView(connection = connected, monitoring = monitoring(detail = apiDetail)), "monitoring")
+
+        compose.onNodeWithText("Average").assertExists()
+        compose.onNodeWithText("900 ms").assertExists()
+        compose.onNode(hasContentDescription("Response time over the last day: Median and Slowest 5%.")).assertExists()
+        scrollTo("redis")
+        compose.onNodeWithText("Connection refused").assertExists()
+        scrollTo("Redis was down")
+        compose.onNodeWithText("1h ago · Lasted 10m").assertExists()
+        scrollTo("HTTP status")
+        compose.onNodeWithText("https://api.example.com/health").assertExists()
+        snapshot("monitor-detail-more")
     }
 
     @Test
     fun aCloudMonitorHasNoCheckNow() {
-        show(appView(connection = connected, monitoring = monitoring(open = "m1")), "monitoring")
+        show(appView(connection = connected, monitoring = monitoring(detail = shopDetail)), "monitoring")
 
         compose.onNodeWithText("Check now").assertDoesNotExist()
         compose.onNodeWithText("Timed out").assertExists()
+        compose.onNodeWithText("A change waits for a second check before it counts.").assertExists()
+        snapshot("monitor-detail-cloud")
+    }
+
+    @Test
+    fun anOlderComputerSaysWhyAMonitorHasNoServices() {
+        val note = "Update Runova on this computer to see services and incidents here."
+        val bare = apiDetail.copy(chart = null, services = emptyList(), incidents = emptyList(), servicesNote = note)
+        show(appView(connection = connected, monitoring = monitoring(detail = bare)), "monitoring")
+
+        scrollTo("No answers to chart yet.")
+        scrollTo(note)
     }
 
     @Test

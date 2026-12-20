@@ -232,6 +232,7 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'cloudflare.firewallKeep': { scope: 'cloudflare', risk: 'write' },
   'cloudflare.firewallRevert': { scope: 'cloudflare', risk: 'danger' },
   'monitoring.list': { scope: 'ops', risk: 'read' },
+  'monitoring.detail': { scope: 'ops', risk: 'read' },
   'monitoring.check': { scope: 'ops', risk: 'write' },
   'monitoring.pause': { scope: 'ops', risk: 'write' },
   'pipelines.status': { scope: 'ops', risk: 'read' },
@@ -540,7 +541,31 @@ export interface ManageLocalMonitor {
   latencyMs: number | null;
   uptime24h: number | null;
   headline: string | null;
+  /** Response times of the last checks, oldest first. Kept for phones older than `checks`. */
   samples: number[];
+  /** Where it is checked, with no credentials or query: `https://api.example.com/health`. */
+  address?: string | null;
+  serverLabel?: string | null;
+  version?: string | null;
+  intervalSec?: number;
+  /** Measured on the computer, so a phone with a wrong clock still says the right thing. */
+  checkedAgoMs?: number | null;
+  /** Null while it is paused, locked or not scheduled. */
+  nextInMs?: number | null;
+  servicesTotal?: number;
+  servicesFailing?: number;
+  /** The last checks, oldest first: each one's state as well as its response time. */
+  checks?: { state: string; latencyMs: number | null }[];
+}
+
+/** One local monitor in detail, for the phone's monitor screen. */
+export interface ManageLocalMonitorDetail {
+  httpStatus: number | null;
+  services: { key: string; status: string; reading: string | null; message: string | null }[];
+  /** Newest first. */
+  incidents: { state: string; summary: string; openedAgoMs: number; lastedMs: number | null }[];
+  /** The last 24 hours, one point per hour, oldest first. */
+  latency: { p50: number | null; p95: number | null }[];
 }
 
 export interface ManagePipelineRun {

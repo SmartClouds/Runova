@@ -5,6 +5,7 @@ struct MonitoringIntents {
     var close: () -> Void = {}
     var check: (String) -> Void = { _ in }
     var setPaused: (String, MonitorSource, Bool) -> Void = { _, _, _ in }
+    var filter: (MonitorFilter) -> Void = { _ in }
     var openErrors: () -> Void = {}
     var closeErrors: () -> Void = {}
     var openIssue: (String, String) -> Void = { _, _ in }
@@ -31,25 +32,6 @@ struct PipelineIntents {
     var watchAgent: (String) -> Void = { _ in }
     var showAll: (Bool) -> Void = { _ in }
     var openProject: (String) -> Void = { _ in }
-}
-
-private func monitorBadge(_ state: MonitorState) -> RunovaBadge {
-    switch state {
-    case .up: return RunovaBadge(text: "Up", tone: .success, dot: true)
-    case .degraded: return RunovaBadge(text: "Degraded", tone: .warning, dot: true)
-    case .down: return RunovaBadge(text: "Down", tone: .danger, dot: true)
-    case .paused: return RunovaBadge(text: "Paused", dot: true)
-    case .unknown: return RunovaBadge(text: "Unknown", dot: true)
-    }
-}
-
-private func monitorTone(_ state: MonitorState) -> BadgeTone {
-    switch state {
-    case .up: return .success
-    case .degraded: return .warning
-    case .down: return .danger
-    case .paused, .unknown: return .neutral
-    }
 }
 
 func runTone(_ state: PipelineRunState) -> BadgeTone {
@@ -85,156 +67,6 @@ func runBadge(_ label: String, _ state: PipelineRunState) -> RunovaBadge {
     case .failed: return RunovaBadge(text: label, tone: .danger, dot: true)
     case .running: return RunovaBadge(text: label, tone: .primary, dot: true)
     case .queued, .other: return RunovaBadge(text: label, dot: true)
-    }
-}
-
-private struct GroupTitle: View {
-    let text: String
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        RunovaSectionTitle(text: text)
-            .padding(.top, 14)
-            .padding(.bottom, 4)
-    }
-}
-
-struct MonitoringTab: View {
-    let view: AppView
-    let intents: MonitoringIntents
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let screen = view.monitoring
-        if screen.local.isEmpty && screen.cloud.isEmpty && screen.loading {
-            LoadingRows()
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Errors come through the computer, so the row is there only while one is open.
-                    if view.connection != nil {
-                        Button(action: intents.openErrors) {
-                            RunovaListRow(
-                                title: "Errors", detail: "Issues Sentry reports to this computer",
-                                icon: RunovaIcons.warning, iconTone: .danger
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    GroupTitle(text: "On this computer")
-                    if let note = screen.localNote {
-                        RunovaText(note, style: RunovaType.small, color: palette.mutedForeground)
-                    }
-                    ForEach(screen.local, id: \.id) { MonitorRow(monitor: $0, intents: intents) }
-                    GroupTitle(text: "Runova Cloud")
-                    ForEach(screen.cloud, id: \.id) { MonitorRow(monitor: $0, intents: intents) }
-                }
-                .padding(16)
-            }
-        }
-    }
-}
-
-private struct MonitorRow: View {
-    let monitor: MonitorView
-    let intents: MonitoringIntents
-
-    var body: some View {
-        Button {
-            intents.open(monitor.id)
-        } label: {
-            HStack(spacing: 8) {
-                RunovaListRow(
-                    title: monitor.name, detail: monitor.detail ?? monitor.latencyLabel,
-                    icon: monitor.source == .cloud ? RunovaIcons.cloud : RunovaIcons.monitoring,
-                    iconTone: monitorTone(monitor.state), flat: true)
-                monitorBadge(monitor.state)
-            }
-            .padding(.trailing, 12)
-            .rowCard()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct MonitorScreen: View {
-    let monitor: MonitorView
-    let intents: MonitoringIntents
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        RunovaScreen(title: monitor.name, onBack: intents.close) {
-            VStack(alignment: .leading, spacing: 12) {
-                monitorBadge(monitor.state)
-                if let detail = monitor.detail { RunovaText(detail, color: palette.mutedForeground) }
-                RunovaCard {
-                    HStack(alignment: .top) {
-                        Stat(label: "Latency", value: monitor.latencyLabel)
-                        Stat(label: "Uptime, 24 hours", value: monitor.uptimeLabel)
-                    }
-                }
-                if !monitor.samples.isEmpty { LatencyBars(samples: monitor.samples) }
-                HStack(spacing: 8) {
-                    if monitor.canCheck {
-                        RunovaButton(text: "Check now", icon: RunovaIcons.refresh) { intents.check(monitor.id) }
-                            .frame(maxWidth: .infinity)
-                    }
-                    if monitor.canPause {
-                        RunovaButton(
-                            text: monitor.paused ? "Resume" : "Pause", kind: .soft,
-                            icon: monitor.paused ? RunovaIcons.play : RunovaIcons.stop
-                        ) {
-                            intents.setPaused(monitor.id, monitor.source, !monitor.paused)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-            .padding(16)
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-private struct Stat: View {
-    let label: String
-    let value: String?
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            RunovaText(label, style: RunovaType.caption, color: palette.mutedForeground)
-            RunovaText(value ?? "None", style: RunovaType.title)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct LatencyBars: View {
-    let samples: [Double]
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let highest = max(samples.max() ?? 1, 0.000_1)
-        GeometryReader { geometry in
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(Array(samples.enumerated()), id: \.offset) { _, value in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(palette.primary)
-                        .frame(height: geometry.size.height * max(min(value / highest, 1), 0.02))
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .frame(height: 80)
     }
 }
 

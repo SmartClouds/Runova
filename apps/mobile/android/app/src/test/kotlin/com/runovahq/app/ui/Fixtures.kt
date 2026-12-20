@@ -39,6 +39,8 @@ import uniffi.runova_ffi.EncryptionScreen
 import uniffi.runova_ffi.GitMoreScreen
 import uniffi.runova_ffi.GitScreen
 import uniffi.runova_ffi.GitToolsScreen
+import uniffi.runova_ffi.MonitorFilter
+import uniffi.runova_ffi.MonitorSummaryView
 import uniffi.runova_ffi.MonitoringScreen
 import uniffi.runova_ffi.NotificationsScreen
 import uniffi.runova_ffi.PipelinesScreen
@@ -68,7 +70,11 @@ val emptyGit = GitScreen(null, false, null, false, emptyList(), emptyList())
 val emptyStatus = StatusScreen(null, false, emptyList(), emptyList(), null, emptyList())
 val emptyDeploy = DeployScreen(emptyList(), false, null, null, null)
 val emptyCloudflare = CloudflareScreen(false, false, null, emptyList(), null, null, null, null, null, null, null, null, null, null, emptyList(), null, null, null, null)
-val emptyMonitoring = MonitoringScreen(emptyList(), emptyList(), false, null, null)
+val emptyMonitoring = MonitoringScreen(
+    emptyList(), emptyList(), false, null, null,
+    MonitorSummaryView("No monitors yet", null, "Uptime, last 24 hours", 0u, 0u, 0u, 0u),
+    MonitorFilter.ALL, emptyList(), null, null,
+)
 val emptyErrors = ErrorsScreen(false, false, emptyList(), null, emptyList(), null, null)
 val emptyPipelines = PipelinesScreen(null, false, null, null, null, null, false, false)
 val emptyAccount = AccountScreen(null, false, emptyList(), emptyList(), emptyList(), emptyList(), null, null)

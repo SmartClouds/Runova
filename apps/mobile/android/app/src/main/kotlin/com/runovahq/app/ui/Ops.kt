@@ -10,15 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -28,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.runovahq.app.design.BadgeTone
@@ -61,9 +56,8 @@ import uniffi.runova_ffi.ErrorLevel
 import uniffi.runova_ffi.ErrorsScreen
 import uniffi.runova_ffi.JobLogView
 import uniffi.runova_ffi.WorkflowInputKind
+import uniffi.runova_ffi.MonitorFilter
 import uniffi.runova_ffi.MonitorSource
-import uniffi.runova_ffi.MonitorState
-import uniffi.runova_ffi.MonitorView
 import uniffi.runova_ffi.PipelineProjectView
 import uniffi.runova_ffi.PipelineRunDetailView
 import uniffi.runova_ffi.PipelineRunState
@@ -75,6 +69,7 @@ data class MonitoringIntents(
     val close: () -> Unit = {},
     val check: (String) -> Unit = {},
     val setPaused: (String, MonitorSource, Boolean) -> Unit = { _, _, _ -> },
+    val filter: (MonitorFilter) -> Unit = {},
     val openErrors: () -> Unit = {},
     val closeErrors: () -> Unit = {},
     val openIssue: (String, String) -> Unit = { _, _ -> },
@@ -103,14 +98,6 @@ data class PipelineIntents(
     val openProject: (String) -> Unit = {},
 )
 
-private fun monitorBadge(state: MonitorState) = when (state) {
-    MonitorState.UP -> "Up" to BadgeTone.Success
-    MonitorState.DEGRADED -> "Degraded" to BadgeTone.Warning
-    MonitorState.DOWN -> "Down" to BadgeTone.Danger
-    MonitorState.PAUSED -> "Paused" to BadgeTone.Neutral
-    MonitorState.UNKNOWN -> "Unknown" to BadgeTone.Neutral
-}
-
 private fun levelTone(level: ErrorLevel) = when (level) {
     ErrorLevel.FATAL, ErrorLevel.ERROR -> BadgeTone.Danger
     ErrorLevel.WARNING -> BadgeTone.Warning
@@ -125,15 +112,9 @@ internal fun runTone(state: PipelineRunState) = when (state) {
     PipelineRunState.QUEUED, PipelineRunState.OTHER -> BadgeTone.Neutral
 }
 
-private fun LazyListScope.groupTitle(text: String) {
-    item(key = "h/$text") {
-        RunovaSectionTitle(text, Modifier.padding(top = 14.dp, bottom = 4.dp))
-    }
-}
-
-/** The open monitor, or the Errors screens reached from Monitoring, take over the screen. */
+/** The Errors screens reached from Monitoring take over the screen. */
 @Composable
-fun MonitorOverlay(view: AppView, intents: MonitoringIntents): Boolean {
+internal fun ErrorsOverlay(view: AppView, intents: MonitoringIntents): Boolean {
     view.errors.detail?.let {
         IssueDetailPage(it, view.error, intents)
         return true
@@ -142,119 +123,7 @@ fun MonitorOverlay(view: AppView, intents: MonitoringIntents): Boolean {
         IssueListPage(view.errors, view.error, intents)
         return true
     }
-    val all = view.monitoring.local + view.monitoring.cloud
-    val monitor = all.firstOrNull { it.id == view.monitoring.open } ?: return false
-    MonitorScreen(monitor, intents)
-    return true
-}
-
-@Composable
-fun MonitoringTab(view: AppView, intents: MonitoringIntents) {
-    val screen = view.monitoring
-    if (screen.local.isEmpty() && screen.cloud.isEmpty() && screen.loading) {
-        LoadingRows()
-        return
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        // Errors come through the computer, so the row is there only while one is open.
-        if (view.connection != null) {
-            item(key = "errors") {
-                RunovaListRow(
-                    title = "Errors",
-                    detail = "Issues Sentry reports to this computer",
-                    icon = RunovaIcons.Warning,
-                    iconTone = BadgeTone.Danger,
-                    onClick = intents.openErrors,
-                )
-            }
-        }
-        groupTitle("On this computer")
-        screen.localNote?.let { note ->
-            item(key = "note") {
-                RunovaText(note, style = RunovaType.small, color = RunovaTheme.colors.mutedForeground)
-            }
-        }
-        items(screen.local, key = { "l/${it.id}" }) { MonitorRow(it, intents) }
-        groupTitle("Runova Cloud")
-        items(screen.cloud, key = { "c/${it.id}" }) { MonitorRow(it, intents) }
-    }
-}
-
-@Composable
-private fun MonitorRow(monitor: MonitorView, intents: MonitoringIntents) {
-    val (text, tone) = monitorBadge(monitor.state)
-    RunovaListRow(
-        title = monitor.name,
-        detail = monitor.detail ?: monitor.latencyLabel,
-        icon = if (monitor.source == MonitorSource.CLOUD) RunovaIcons.Cloud else RunovaIcons.Monitoring,
-        iconTone = tone,
-        onClick = { intents.open(monitor.id) },
-        trailing = { RunovaBadge(text, tone, dot = true) },
-    )
-}
-
-@Composable
-private fun MonitorScreen(monitor: MonitorView, intents: MonitoringIntents) {
-    val colors = RunovaTheme.colors
-    val (text, tone) = monitorBadge(monitor.state)
-    RunovaScreen(monitor.name, onBack = intents.close) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            RunovaBadge(text, tone, dot = true)
-            monitor.detail?.let { RunovaText(it, color = colors.mutedForeground) }
-            RunovaCard(Modifier.fillMaxWidth()) {
-                Row {
-                    Stat("Latency", monitor.latencyLabel, Modifier.weight(1f))
-                    Stat("Uptime, 24 hours", monitor.uptimeLabel, Modifier.weight(1f))
-                }
-            }
-            if (monitor.samples.isNotEmpty()) LatencyBars(monitor.samples)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (monitor.canCheck) {
-                    RunovaButton("Check now", onClick = { intents.check(monitor.id) }, Modifier.weight(1f), icon = RunovaIcons.Refresh)
-                }
-                if (monitor.canPause) {
-                    RunovaButton(
-                        if (monitor.paused) "Resume" else "Pause",
-                        onClick = { intents.setPaused(monitor.id, monitor.source, !monitor.paused) },
-                        Modifier.weight(1f),
-                        kind = ButtonKind.Soft,
-                        icon = if (monitor.paused) RunovaIcons.Play else RunovaIcons.Stop,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String?, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        RunovaText(label, style = RunovaType.caption, color = RunovaTheme.colors.mutedForeground)
-        RunovaText(value ?: "None", style = RunovaType.title)
-    }
-}
-
-@Composable
-private fun LatencyBars(samples: List<Double>) {
-    val colors = RunovaTheme.colors
-    val highest = samples.maxOrNull()?.takeIf { it > 0 } ?: 1.0
-    Row(
-        Modifier.fillMaxWidth().height(80.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        samples.forEach { value ->
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight((value / highest).toFloat().coerceIn(0.02f, 1f))
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.primary),
-                )
-            }
-        }
-    }
+    return false
 }
 
 @Composable

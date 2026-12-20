@@ -230,6 +230,11 @@ export async function listHealthSummaries(projectId?: string): Promise<HealthTar
   );
 }
 
+/** One target in detail, as the Health page's panel reads it, or null when it is gone. */
+export function healthTargetDetail(idValue: string): Promise<HealthTargetDetail | null> {
+  return detail(idValue);
+}
+
 export async function setHealthPaused(
   idValue: string,
   paused: boolean,

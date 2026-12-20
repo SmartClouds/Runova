@@ -5,6 +5,7 @@ import type {
   ManageErrorList,
   ManageJobLog,
   ManageLocalMonitor,
+  ManageLocalMonitorDetail,
   ManagePipelineOverview,
   ManagePipelineRun,
   ManagePipelineStatus,
@@ -29,14 +30,17 @@ import type {
   ErrorIssueSummary,
   ErrorStatusChange,
 } from '../../../shared/errorTrackingTypes';
-import type { HealthTargetSummary } from '../../../shared/healthTypes';
+import type { HealthTargetDetail, HealthTargetSummary } from '../../../shared/healthTypes';
 import { hostKindOf, hostProblemOf } from './forgeWords';
 import { ManageError, type ManageMethods } from './session';
 
 export interface ManageMonitoringDeps {
   list(): Promise<HealthTargetSummary[]>;
+  /** One monitor with its last report, incidents and response times, or null when it is gone. */
+  detail(id: string): Promise<HealthTargetDetail | null>;
   check(id: string): Promise<unknown>;
   setPaused(id: string, paused: boolean): Promise<unknown>;
+  now(): number;
 }
 
 export interface ManagePipelineDeps {
@@ -69,6 +73,10 @@ const MAX_INPUTS = 25;
 const MAX_INPUT_CHARS = 4096;
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,99}$/;
 const SAMPLES = 30;
+/** A monitor's services and incidents, as many as a phone screen shows. */
+const MAX_SERVICES = 30;
+const MAX_INCIDENTS = 10;
+const MAX_SERVICE_TEXT = 200;
 /** The phone's list and detail stay small; the whole of an event lives on the computer. */
 const MAX_ISSUES = 50;
 const MAX_EXCEPTIONS = 3;
@@ -128,6 +136,66 @@ function errorRef(params: unknown): ErrorIssueRef {
     throw new ManageError('bad-params', 'That is not an issue this computer knows.');
   }
   return { connectionId, issueId };
+}
+
+/** The address without credentials, query or fragment, which can carry a key. */
+function addressOf(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname === '/' ? '' : parsed.pathname}`;
+  } catch {
+    return null;
+  }
+}
+
+function localMonitorOf(target: HealthTargetSummary, now: number): ManageLocalMonitor {
+  const recent = target.samples.slice(-SAMPLES);
+  const scheduled = !target.paused && target.state !== 'locked' && target.nextCheckAt !== null;
+  return {
+    id: target.id,
+    name: target.name,
+    state: target.state,
+    paused: target.paused,
+    latencyMs: target.latencyMs,
+    uptime24h: target.uptime24h,
+    headline: target.headline,
+    samples: recent.flatMap((sample) => sample.latencyMs ?? []),
+    address: addressOf(target.url),
+    serverLabel: target.serverLabel,
+    version: target.version,
+    intervalSec: target.intervalSec,
+    checkedAgoMs: target.lastCheckedAt === null ? null : Math.max(0, now - target.lastCheckedAt),
+    nextInMs:
+      scheduled && target.nextCheckAt !== null ? Math.max(0, target.nextCheckAt - now) : null,
+    servicesTotal: target.servicesTotal,
+    servicesFailing: target.servicesFailing,
+    checks: recent.map((sample) => ({ state: sample.state, latencyMs: sample.latencyMs })),
+  };
+}
+
+function readingOf(value: string | number | boolean | null, unit: string | null): string | null {
+  if (value === null || value === '') return null;
+  return shorten(unit ? `${String(value)} ${unit}` : String(value), MAX_SERVICE_TEXT);
+}
+
+/** Only what the phone draws: the report's raw body, stacks and AI diagnoses stay here. */
+function localDetailOf(detail: HealthTargetDetail, now: number): ManageLocalMonitorDetail {
+  return {
+    httpStatus: detail.report?.httpStatus ?? null,
+    services: (detail.report?.services ?? []).slice(0, MAX_SERVICES).map((service) => ({
+      key: shorten(service.key, MAX_NAME),
+      status: service.status,
+      reading: readingOf(service.observedValue, service.observedUnit),
+      message: service.error ? shorten(service.error.message, MAX_SERVICE_TEXT) : null,
+    })),
+    incidents: detail.incidents.slice(0, MAX_INCIDENTS).map((incident) => ({
+      state: incident.state,
+      summary: shorten(incident.summary, MAX_SERVICE_TEXT),
+      openedAgoMs: Math.max(0, now - incident.openedAt),
+      lastedMs: incident.resolvedAt === null ? null : incident.resolvedAt - incident.openedAt,
+    })),
+    latency: detail.latency.map((point) => ({ p50: point.p50, p95: point.p95 })),
+  };
 }
 
 function failureText(error: unknown): string {
@@ -240,19 +308,20 @@ export function opsMethods(
 ): ManageMethods['calls'] {
   const project = (params: unknown) => text(params, 'projectId', 'Say which project.');
   return {
-    'monitoring.list': async (): Promise<ManageLocalMonitor[]> =>
-      (await monitoring.list())
+    'monitoring.list': async (): Promise<ManageLocalMonitor[]> => {
+      const now = monitoring.now();
+      return (await monitoring.list())
         .filter((target) => target.cloud === null)
-        .map((target) => ({
-          id: target.id,
-          name: target.name,
-          state: target.state,
-          paused: target.paused,
-          latencyMs: target.latencyMs,
-          uptime24h: target.uptime24h,
-          headline: target.headline,
-          samples: target.samples.slice(-SAMPLES).flatMap((sample) => sample.latencyMs ?? []),
-        })),
+        .map((target) => localMonitorOf(target, now));
+    },
+    'monitoring.detail': async (params): Promise<ManageLocalMonitorDetail> => {
+      const detail = await monitoring.detail(text(params, 'id', 'Say which monitor.'));
+      // A cloud monitor's numbers live on Runova, where the phone reads them itself.
+      if (!detail || detail.target.cloud !== null) {
+        throw new ManageError('failed', 'That monitor is not on this computer any more.');
+      }
+      return localDetailOf(detail, monitoring.now());
+    },
     'monitoring.check': async (params) => {
       await monitoring.check(text(params, 'id', 'Say which monitor.'));
       return { ok: true, message: 'Checked.' };

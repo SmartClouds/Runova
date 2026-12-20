@@ -9,7 +9,12 @@ import { readErrorTracking } from '../../errorTracking/store';
 import { repoKeyOfFolder } from '../../forge/resolve';
 import { readGithubAccount } from '../../git/githubAccount';
 import { getGitlabService } from '../../gitlab/service';
-import { checkHealthNow, listHealthSummaries, setHealthPaused } from '../../ipc/health';
+import {
+  checkHealthNow,
+  healthTargetDetail,
+  listHealthSummaries,
+  setHealthPaused,
+} from '../../ipc/health';
 import { setProjectArchived } from '../../ipc/projects';
 import { sampleSystemStats } from '../../ipc/systemStats';
 import {
@@ -154,8 +159,10 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
   cloudflareOrigin: liveCloudflareOrigin,
   monitoring: {
     list: () => listHealthSummaries(),
+    detail: healthTargetDetail,
     check: checkHealthNow,
     setPaused: setHealthPaused,
+    now: () => Date.now(),
   },
   pipelines: {
     status: refreshProjectPipelineStatus,

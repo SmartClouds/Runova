@@ -145,6 +145,12 @@ impl Backend for FakeBackend {
         if let Some(value) = self.rest.lock().unwrap().get(path).cloned() {
             return Ok(value);
         }
+        // A query that holds the time (`?from=...`) can not be known ahead, so the path answers it.
+        if let Some((bare, _)) = path.split_once('?')
+            && let Some(value) = self.rest.lock().unwrap().get(bare).cloned()
+        {
+            return Ok(value);
+        }
         let website = self.website.lock().unwrap().clone();
         match website {
             Some(website) => website

@@ -26,6 +26,7 @@ pub mod git_more;
 pub mod git_tools;
 pub mod host;
 pub(crate) mod labels;
+pub mod monitors;
 pub mod notifications;
 pub mod ops;
 pub mod palette;

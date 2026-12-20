@@ -389,6 +389,7 @@ class MainActivity : FragmentActivity(), ViewListener {
                 close = { engine.monitorClose() },
                 check = { engine.monitorCheck(it) },
                 setPaused = { id, source, paused -> engine.monitorSetPaused(id, source, paused) },
+                filter = { engine.monitoringFilter(it) },
                 openErrors = { engine.errorsOpen() },
                 closeErrors = { engine.errorsClose() },
                 openIssue = { connection, issue -> engine.errorsOpenIssue(connection, issue) },

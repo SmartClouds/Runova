@@ -352,6 +352,23 @@ async fn monitoring(world: &World, website: &Website) {
         )
         .await;
     let id = world.latest().unwrap().monitoring.cloud[0].id.clone();
+
+    // A cloud monitor's own screen reads its day by the hour and its incidents.
+    world.engine.monitor_open(id.clone());
+    for route in [
+        "/api/v1/cloud-monitors/{id}/hours",
+        "/api/v1/cloud-monitors/{id}/incidents",
+    ] {
+        until_called(world, website, "GET", route).await;
+    }
+    world
+        .until(
+            |v| v.monitoring.detail.as_ref().is_some_and(|d| !d.loading),
+            &format!("the cloud monitor's screen\n{}", problems_of(website)),
+        )
+        .await;
+    world.engine.monitor_close();
+
     world
         .engine
         .monitor_set_paused(id, MonitorSource::Cloud, true);

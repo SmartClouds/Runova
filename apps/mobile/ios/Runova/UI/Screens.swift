@@ -158,10 +158,6 @@ struct AppRoot: View {
 
     private var appSection: String { appTabs.first { $0.id == tab }?.id ?? "systems" }
 
-    private var openMonitor: MonitorView? {
-        (view.monitoring.local + view.monitoring.cloud).first { $0.id == view.monitoring.open }
-    }
-
     @ViewBuilder private var signedIn: some View {
         if let switching = view.accounts.switching {
             SwitchingScreen(item: switching)
@@ -183,8 +179,8 @@ struct AppRoot: View {
             } else {
                 ConnectionScreen(connection: connection, intents: intents, fingerprint: view.phoneFingerprint)
             }
-        } else if appSection == "monitors", let monitor = openMonitor {
-            MonitorScreen(monitor: monitor, intents: intents.monitoring)
+        } else if appSection == "monitors", let detail = view.monitoring.detail {
+            MonitorScreen(detail: detail, intents: intents.monitoring)
         } else {
             // A board and a card lie over the tabs, which stay as they were under them.
             let covered = boardsTakeTheScreen(view)

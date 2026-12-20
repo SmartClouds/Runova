@@ -31,10 +31,6 @@ struct DeviceShell: View {
     let intents: AppIntents
 
     private var section: String { (deviceTabs + moreSections).first { $0.id == tab }?.id ?? "projects" }
-    private var openMonitor: MonitorView? {
-        (view.monitoring.local + view.monitoring.cloud).first { $0.id == view.monitoring.open }
-    }
-
     private var onShow: Section? {
         guard view.terminal == nil else { return nil }
         switch section {
@@ -102,8 +98,8 @@ struct DeviceShell: View {
                 IssueDetailPage(detail: detail, error: view.error, intents: intents.monitoring)
             } else if section == "monitoring", view.errors.open {
                 IssueListPage(screen: view.errors, error: view.error, intents: intents.monitoring)
-            } else if section == "monitoring", let monitor = openMonitor {
-                MonitorScreen(monitor: monitor, intents: intents.monitoring)
+            } else if section == "monitoring", let detail = view.monitoring.detail {
+                MonitorScreen(detail: detail, intents: intents.monitoring)
             } else if let form = view.pipelines.dispatchForm {
                 DispatchForm(
                     form: form, runLabel: view.pipelines.status?.dispatchLabel ?? "Run workflow",

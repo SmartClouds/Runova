@@ -1,86 +1,22 @@
-//! Monitors, from both the computer and Runova itself, and CI through the computer's `gh`.
+//! CI through the computer's `gh`. Monitors live in `monitors`.
 
-use crate::backend::BackendError;
-use crate::engine::{Done, Engine, Runner};
+use crate::engine::{Engine, Runner};
 use crate::host::HostWords;
-use crate::labels::percent_label;
 use crate::view::{
-    AppView, ConfirmView, DispatchFormView, JobLogView, LogLineView, MonitorSource, MonitorState,
-    MonitorView, OverviewRunView, PipelineJobView, PipelineProjectView, PipelineRunDetailView,
-    PipelineRunState, PipelineRunView, PipelinesOverviewView, PipelinesStatusView, ProjectCiView,
-    WorkflowInputKind, WorkflowInputView, WorkflowView,
+    AppView, ConfirmView, DispatchFormView, JobLogView, LogLineView, OverviewRunView,
+    PipelineJobView, PipelineProjectView, PipelineRunDetailView, PipelineRunState, PipelineRunView,
+    PipelinesOverviewView, PipelinesStatusView, ProjectCiView, WorkflowInputKind,
+    WorkflowInputView, WorkflowView,
 };
 use runova_rpc::RpcError;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-const CLOUD_MONITORS: &str = "/api/v1/cloud-monitors";
-/// Runova's own numbers change slowly, and this is a request to its servers.
-const CLOUD_EVERY_TICKS: u32 = 4;
-const OFFLINE_NOTE: &str = "Connect to a computer to see the monitors it runs.";
 /// The project list's badges are a glance, and each read costs the computer a GitHub call per repo.
 const BADGES_EVERY_TICKS: u32 = 4;
 const OUTDATED_FOR_OVERVIEW: &str =
     "Update Runova on this computer to see every project's pipelines here.";
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LocalDto {
-    id: String,
-    name: String,
-    state: String,
-    #[serde(default)]
-    paused: bool,
-    latency_ms: Option<f64>,
-    uptime24h: Option<f64>,
-    headline: Option<String>,
-    #[serde(default)]
-    samples: Vec<f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CloudStatusDto {
-    verdict: Option<String>,
-    latency_ms: Option<f64>,
-    uptime24h: Option<f64>,
-    problem: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CloudDto {
-    #[serde(deserialize_with = "id_text")]
-    id: String,
-    name: String,
-    #[serde(default)]
-    paused: bool,
-    #[serde(default)]
-    can_write: bool,
-    status: Option<CloudStatusDto>,
-}
-
-#[derive(Deserialize)]
-struct CloudListDto {
-    #[serde(default)]
-    items: Vec<CloudDto>,
-}
-
-/// The website numbers its monitors and the computer names its own, and a monitor's id is text on
-/// the phone either way.
-fn id_text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Id {
-        Number(i64),
-        Text(String),
-    }
-    Ok(match Id::deserialize(deserializer)? {
-        Id::Number(number) => number.to_string(),
-        Id::Text(text) => text,
-    })
-}
 
 #[derive(Deserialize)]
 struct RunDto {
@@ -185,64 +121,6 @@ struct JobLogDto {
     truncated: bool,
     #[serde(default)]
     lines: Vec<LogLineDto>,
-}
-
-fn monitor_state(state: &str, paused: bool) -> MonitorState {
-    if paused {
-        return MonitorState::Paused;
-    }
-    match state {
-        "pass" | "up" => MonitorState::Up,
-        "warn" | "degraded" => MonitorState::Degraded,
-        "fail" | "down" => MonitorState::Down,
-        "paused" => MonitorState::Paused,
-        _ => MonitorState::Unknown,
-    }
-}
-
-fn latency_label(ms: Option<f64>) -> Option<String> {
-    ms.map(|ms| format!("{ms:.0} ms"))
-}
-
-fn local_of(dto: LocalDto) -> MonitorView {
-    MonitorView {
-        state: monitor_state(&dto.state, dto.paused),
-        id: dto.id,
-        name: dto.name,
-        source: MonitorSource::Local,
-        detail: dto.headline,
-        latency_label: latency_label(dto.latency_ms),
-        uptime_label: dto.uptime24h.map(percent_label),
-        paused: dto.paused,
-        can_check: true,
-        can_pause: true,
-        samples: dto.samples,
-    }
-}
-
-fn cloud_of(dto: CloudDto) -> MonitorView {
-    let status = dto.status.as_ref();
-    MonitorView {
-        state: monitor_state(
-            status
-                .and_then(|s| s.verdict.as_deref())
-                .unwrap_or_default(),
-            dto.paused,
-        ),
-        detail: status.and_then(|s| s.problem.clone()),
-        latency_label: latency_label(status.and_then(|s| s.latency_ms)),
-        // The website gives a fraction of the day's checks; the computer gives a percent.
-        uptime_label: status
-            .and_then(|s| s.uptime24h)
-            .map(|fraction| percent_label(fraction * 100.0)),
-        id: dto.id,
-        name: dto.name,
-        source: MonitorSource::Cloud,
-        paused: dto.paused,
-        can_check: false,
-        can_pause: dto.can_write,
-        samples: Vec::new(),
-    }
 }
 
 fn run_state(status: &str, conclusion: Option<&str>) -> (PipelineRunState, &'static str) {
@@ -430,75 +308,6 @@ pub(crate) fn asking(title: &str, detail: String, action: &str) -> ConfirmView {
 }
 
 impl Runner {
-    pub(crate) fn refresh_monitoring(&mut self) {
-        let tick = self.ticks;
-        let cloud_due = tick.is_multiple_of(CLOUD_EVERY_TICKS);
-        self.ticks = self.ticks.wrapping_add(1);
-        if self.client().is_some() {
-            self.view.monitoring.local_note = None;
-            self.call(
-                "monitoring.list",
-                None,
-                |view: &mut AppView, items: Vec<LocalDto>| {
-                    view.monitoring.local = items.into_iter().map(local_of).collect();
-                },
-                |_| {},
-            );
-        } else {
-            self.view.monitoring.local.clear();
-            self.view.monitoring.local_note = Some(OFFLINE_NOTE.to_owned());
-        }
-        if cloud_due {
-            self.load_cloud();
-        }
-        self.refresh_errors_on(tick);
-    }
-
-    pub(crate) fn reload_cloud(&mut self) {
-        self.load_cloud();
-    }
-
-    fn load_cloud(&mut self) {
-        self.view.monitoring.loading = self.view.monitoring.cloud.is_empty();
-        self.rest(
-            CLOUD_MONITORS,
-            |view: &mut AppView, dto: CloudListDto| {
-                view.monitoring.loading = false;
-                view.monitoring.cloud = dto.items.into_iter().map(cloud_of).collect();
-            },
-            |view| view.monitoring.loading = false,
-        );
-    }
-
-    fn set_cloud_paused(&mut self, id: String, paused: bool) {
-        let backend = self.deps_backend();
-        let done = self.done_tx.clone();
-        let attempt = self.attempt;
-        self.view.busy = true;
-        tokio::spawn(async move {
-            let path = format!("{CLOUD_MONITORS}/{id}");
-            let outcome = backend
-                .send_json("PATCH", &path, json!({ "paused": paused }))
-                .await;
-            let task = move |runner: &mut Runner| {
-                runner.view.busy = false;
-                match outcome {
-                    Ok(_) => {
-                        runner.view.notice =
-                            Some(if paused { "Paused." } else { "Resumed." }.to_owned());
-                        runner.load_cloud();
-                    }
-                    Err(BackendError::SignedOut) => runner.on_signed_out(),
-                    Err(BackendError::Failed(message)) => runner.view.error = Some(message),
-                }
-            };
-            let _ = done.send(Done::Run {
-                attempt,
-                task: Box::new(task),
-            });
-        });
-    }
-
     pub(crate) fn refresh_pipelines(&mut self) {
         let chosen = self
             .view
@@ -706,35 +515,6 @@ impl Runner {
 
 #[uniffi::export]
 impl Engine {
-    pub fn monitor_open(&self, id: String) {
-        self.run(move |r| r.view.monitoring.open = Some(id));
-    }
-
-    pub fn monitor_close(&self) {
-        self.run(|r| r.view.monitoring.open = None);
-    }
-
-    pub fn monitor_check(&self, id: String) {
-        self.run(move |r| {
-            r.op(
-                "monitoring.check",
-                Some(json!({ "id": id })),
-                Runner::refresh_section,
-            );
-        });
-    }
-
-    pub fn monitor_set_paused(&self, id: String, source: MonitorSource, paused: bool) {
-        self.run(move |r| match source {
-            MonitorSource::Local => r.op(
-                "monitoring.pause",
-                Some(json!({ "id": id, "paused": paused })),
-                Runner::refresh_section,
-            ),
-            MonitorSource::Cloud => r.set_cloud_paused(id, paused),
-        });
-    }
-
     /// Shows every project at once, or goes back to the chosen one.
     pub fn pipelines_show_all(&self, show: bool) {
         self.run(move |r| {

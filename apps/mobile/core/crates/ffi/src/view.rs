@@ -447,12 +447,39 @@ pub enum MonitorState {
     Unknown,
 }
 
+/// What the Monitoring screen can be narrowed to, as the desktop's state tiles narrow its page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum MonitorFilter {
+    #[default]
+    All,
+    Up,
+    Degraded,
+    Down,
+    Paused,
+}
+
+/// One check in a monitor's strip of recent checks, oldest first.
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct MonitorCheckView {
+    pub state: MonitorState,
+    pub latency_ms: Option<f64>,
+}
+
+/// A label and its value, as a tile or a line of facts shows them.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MonitorFactView {
+    pub label: String,
+    pub value: String,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct MonitorView {
     pub id: String,
     pub name: String,
     pub source: MonitorSource,
     pub state: MonitorState,
+    /// "Up", "Degraded", "Down", "Paused" or "Waiting".
+    pub state_label: String,
     pub detail: Option<String>,
     pub latency_label: Option<String>,
     pub uptime_label: Option<String>,
@@ -460,6 +487,105 @@ pub struct MonitorView {
     pub can_check: bool,
     pub can_pause: bool,
     pub samples: Vec<f64>,
+    /// Where it is checked, without the scheme: `api.example.com/health`.
+    pub address: Option<String>,
+    /// The server it runs on, or the project and environment of a cloud monitor.
+    pub place: Option<String>,
+    pub version: Option<String>,
+    /// How often it is checked: "1m".
+    pub interval_label: Option<String>,
+    /// "Checked 2m ago", or `None` when nobody said.
+    pub checked_label: Option<String>,
+    /// "Next check in 1m", or "From Frankfurt" for a cloud monitor.
+    pub next_label: Option<String>,
+    pub checks: Vec<MonitorCheckView>,
+    /// "Last 30 checks", or "No checks yet".
+    pub checks_label: String,
+    /// "3 services, 1 failing", or `None` when the endpoint lists none.
+    pub services_label: Option<String>,
+}
+
+/// The top of the screen: how the day went and how many monitors sit in each state.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct MonitorSummaryView {
+    /// "2 monitors down", "All monitors up" and so on.
+    pub headline: String,
+    /// The average uptime of the watched monitors over 24 hours, or `None` with no checks yet.
+    pub uptime_label: Option<String>,
+    /// "Uptime, last 24 hours, 3 of 4 watched".
+    pub caption: String,
+    pub up: u32,
+    pub degraded: u32,
+    pub down: u32,
+    pub paused: u32,
+}
+
+/// Monitors listed under one heading, as filtered.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MonitorGroupView {
+    pub title: String,
+    pub note: Option<String>,
+    pub monitors: Vec<MonitorView>,
+}
+
+/// One check the endpoint reports, from its last report.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MonitorServiceView {
+    pub name: String,
+    pub state: MonitorState,
+    /// "Passing", "Warning" or "Failing".
+    pub state_label: String,
+    /// What it measured: "12 ms".
+    pub reading: Option<String>,
+    pub message: Option<String>,
+}
+
+/// A stretch of time a monitor was confirmed down or slow, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MonitorIncidentView {
+    pub title: String,
+    pub state: MonitorState,
+    /// "2h ago".
+    pub when_label: String,
+    /// "Lasted 10m", or "Still open".
+    pub lasted_label: String,
+    pub open: bool,
+}
+
+/// The response times over the last day, one point per hour, oldest first. A missing point is an
+/// hour with no answer.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MonitorChartView {
+    /// The typical answer each hour: the median here, the average on Runova Cloud.
+    pub points: Vec<Option<f64>>,
+    /// The slow end of each hour.
+    pub peaks: Vec<Option<f64>>,
+    /// The top of the scale, a round number above every value.
+    pub max: f64,
+    /// Top to bottom, evenly spaced.
+    pub y_labels: Vec<String>,
+    pub line_label: String,
+    pub peak_label: String,
+    pub start_label: String,
+    pub end_label: String,
+}
+
+/// The open monitor's own screen.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct MonitorDetailView {
+    pub monitor: MonitorView,
+    /// Response time, uptime, and the average and slowest of the recent checks.
+    pub stats: Vec<MonitorFactView>,
+    pub chart: Option<MonitorChartView>,
+    pub services: Vec<MonitorServiceView>,
+    /// Why no services are listed, when that is not because there are none.
+    pub services_note: Option<String>,
+    pub incidents: Vec<MonitorIncidentView>,
+    /// Where and how it is checked.
+    pub facts: Vec<MonitorFactView>,
+    /// A cloud monitor's change waits for a second opinion.
+    pub confirming_note: Option<String>,
+    pub loading: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
@@ -470,6 +596,13 @@ pub struct MonitoringScreen {
     /// Why there are no local monitors, when that is not because there are none.
     pub local_note: Option<String>,
     pub open: Option<String>,
+    pub summary: MonitorSummaryView,
+    pub filter: MonitorFilter,
+    /// What to list, as filtered: the computer's monitors, then Runova Cloud's.
+    pub groups: Vec<MonitorGroupView>,
+    /// What to say when the filter leaves nothing.
+    pub empty_note: Option<String>,
+    pub detail: Option<MonitorDetailView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

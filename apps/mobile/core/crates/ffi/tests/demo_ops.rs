@@ -505,6 +505,33 @@ async fn monitoring_lists_the_computer_s_monitors() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_demo_monitor_opens_with_its_services_incidents_and_day() {
+    let demo = on_monitoring().await;
+    let world = &demo.world;
+
+    world.engine.monitor_open("mon-checkout-api".into());
+    let view = world
+        .until(
+            |v| {
+                v.monitoring
+                    .detail
+                    .as_ref()
+                    .is_some_and(|d| !d.services.is_empty())
+            },
+            "the detail",
+        )
+        .await;
+
+    let detail = view.monitoring.detail.clone().unwrap();
+    assert_eq!(detail.monitor.id, "mon-checkout-api");
+    assert!(detail.chart.is_some());
+    assert!(!detail.incidents.is_empty());
+    assert!(detail.monitor.checks.len() >= 10);
+    assert!(view.monitoring.summary.uptime_label.is_some());
+    no_error(&view);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn pausing_a_monitor_succeeds_and_changes_nothing() {
     let demo = on_monitoring().await;
     let world = &demo.world;

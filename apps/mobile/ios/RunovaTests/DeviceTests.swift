@@ -217,12 +217,82 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(fixtureView(connection: connected, deploy: deploy), "deploy", tab: "deploy")
     }
 
+    private func monitor(
+        id: String, name: String, source: MonitorSource, state: MonitorState, label: String, detail: String?,
+        checks: [MonitorCheckView]
+    ) -> MonitorView {
+        MonitorView(
+            id: id, name: name, source: source, state: state, stateLabel: label, detail: detail,
+            latencyLabel: source == .local ? "42 ms" : nil, uptimeLabel: source == .local ? "99.5%" : "90.0%",
+            paused: false, canCheck: source == .local, canPause: true, samples: [],
+            address: source == .local ? "api.example.com/health" : "shop.example.com/health",
+            place: source == .local ? "web-1" : "Northwind, Production", version: source == .local ? "1.4.2" : nil,
+            intervalLabel: "1m", checkedLabel: "Checked 1m ago",
+            nextLabel: source == .local ? "Next check in 1m" : "From Frankfurt", checks: checks,
+            checksLabel: "Last \(checks.count) checks", servicesLabel: "3 services, 1 failing")
+    }
+
+    private var monitors: (MonitorView, MonitorView) {
+        let up = MonitorCheckView(state: .up, latencyMs: 40)
+        let api = monitor(
+            id: "h1", name: "API", source: .local, state: .up, label: "Up", detail: "All good",
+            checks: Array(repeating: up, count: 24) + [MonitorCheckView(state: .degraded, latencyMs: 900), up])
+        let shop = monitor(
+            id: "m1", name: "Shop", source: .cloud, state: .down, label: "Down", detail: "Timed out",
+            checks: [up, MonitorCheckView(state: .down, latencyMs: nil)])
+        return (api, shop)
+    }
+
+    private func monitoringScreen(detail: MonitorDetailView? = nil) -> MonitoringScreen {
+        let (api, shop) = monitors
+        return MonitoringScreen(
+            local: [api], cloud: [shop], loading: false, localNote: nil, open: detail?.monitor.id,
+            summary: MonitorSummaryView(
+                headline: "1 monitor down", uptimeLabel: "94.8%", caption: "Uptime, last 24 hours, 2 of 2 watched",
+                up: 1, degraded: 0, down: 1, paused: 0),
+            filter: .all,
+            groups: [
+                MonitorGroupView(title: "On this computer", note: nil, monitors: [api]),
+                MonitorGroupView(title: "Runova Cloud", note: nil, monitors: [shop]),
+            ],
+            emptyNote: nil, detail: detail)
+    }
+
     func testMonitoring() throws {
-        let cloud = MonitorView(
-            id: "m1", name: "Shop", source: .cloud, state: .down, detail: "Timed out", latencyLabel: nil,
-            uptimeLabel: "90.0%", paused: false, canCheck: false, canPause: true, samples: [])
-        let monitoring = MonitoringScreen(local: [], cloud: [cloud], loading: false, localNote: nil, open: nil)
-        try renderSnapshot(fixtureView(connection: connected, monitoring: monitoring), "monitoring", tab: "monitoring")
+        try renderSnapshot(
+            fixtureView(connection: connected, monitoring: monitoringScreen()), "monitoring", tab: "monitoring")
+    }
+
+    func testMonitorDetail() throws {
+        let (api, _) = monitors
+        let fact = { (label: String, value: String) in MonitorFactView(label: label, value: value) }
+        let detail = MonitorDetailView(
+            monitor: api,
+            stats: [
+                fact("Response time", "42 ms"), fact("Uptime, 24 h", "99.5%"), fact("Average", "78 ms"),
+                fact("Slowest", "900 ms"),
+            ],
+            chart: MonitorChartView(
+                points: (0..<24).map { $0 == 6 ? nil : 40 + Double($0 % 7) * 5 },
+                peaks: (0..<24).map { $0 == 6 ? nil : 90 + Double($0 % 4) * 40 },
+                max: 500, yLabels: ["500 ms", "250 ms", "0"], lineLabel: "Median", peakLabel: "Slowest 5%",
+                startLabel: "24h ago", endLabel: "Now"),
+            services: [
+                MonitorServiceView(
+                    name: "postgres:connection", state: .up, stateLabel: "Passing", reading: "12 ms", message: nil),
+                MonitorServiceView(
+                    name: "redis", state: .down, stateLabel: "Failing", reading: nil, message: "Connection refused"),
+            ],
+            servicesNote: nil,
+            incidents: [
+                MonitorIncidentView(
+                    title: "Redis was down", state: .down, whenLabel: "1h ago", lastedLabel: "Lasted 10m", open: false)
+            ],
+            facts: [fact("Address", "https://api.example.com/health"), fact("HTTP status", "200")],
+            confirmingNote: nil, loading: false)
+        try renderSnapshot(
+            fixtureView(connection: connected, monitoring: monitoringScreen(detail: detail)), "monitor-detail",
+            tab: "monitoring")
     }
 
     private var errorIssue: ErrorIssueView {
@@ -341,7 +411,12 @@ func fixtureView(
         recordForm: nil, pointDomain: nil, ruleBuilder: nil, accessRuleForm: nil, emailGateForm: nil,
         ipLimitForm: nil, widgetForm: nil, servers: [], origin: nil, originDialog: nil,
                 revealedSecret: nil, biometric: nil),
-    monitoring: MonitoringScreen = MonitoringScreen(local: [], cloud: [], loading: false, localNote: nil, open: nil),
+    monitoring: MonitoringScreen = MonitoringScreen(
+        local: [], cloud: [], loading: false, localNote: nil, open: nil,
+        summary: MonitorSummaryView(
+            headline: "No monitors yet", uptimeLabel: nil, caption: "Uptime, last 24 hours", up: 0, degraded: 0,
+            down: 0, paused: 0),
+        filter: .all, groups: [], emptyNote: nil, detail: nil),
     errors: ErrorsScreen = ErrorsScreen(
         open: false, loading: false, issues: [], note: nil, problems: [], cutNote: nil, detail: nil),
     pipelines: PipelinesScreen = PipelinesScreen(

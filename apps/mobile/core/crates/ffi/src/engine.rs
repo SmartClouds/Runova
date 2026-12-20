@@ -368,6 +368,8 @@ pub(crate) struct Runner {
     pub(crate) provider_generation: u64,
     pub(crate) cloudflare: crate::cloudflare::CloudflareState,
     pub(crate) traffic: crate::traffic::TrafficState,
+    /// What the computer and Runova last said about the monitors.
+    pub(crate) monitors: crate::monitors::MonitorsState,
     pub(crate) tasks: crate::tasks::TasksState,
     pub(crate) teams: crate::teams::TeamsState,
     pub(crate) app_lock: crate::app_lock::LockState,
@@ -450,6 +452,7 @@ impl Runner {
             provider_generation: 0,
             cloudflare: Default::default(),
             traffic: Default::default(),
+            monitors: Default::default(),
             tasks: Default::default(),
             teams: Default::default(),
             app_lock: Default::default(),

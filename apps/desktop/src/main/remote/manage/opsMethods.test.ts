@@ -10,6 +10,8 @@ import { ManageError } from './session';
 
 const context = { phone: { key: 'k', name: 'Runova app', scopes: ['ops' as const] } };
 
+const NOW_MS = 1_800_000_000_000;
+
 const target = {
   id: 'h1',
   name: 'API',
@@ -20,14 +22,82 @@ const target = {
   uptime24h: 99.5,
   headline: 'All good',
   samples: [{ at: 1, state: 'pass', latencyMs: 40 }],
+  url: 'https://user:pw@api.example.com/health?token=abc',
+  serverLabel: 'web-1',
+  version: '1.4.2',
+  intervalSec: 60,
+  lastCheckedAt: NOW_MS - 90_000,
+  nextCheckAt: NOW_MS + 30_000,
+  servicesTotal: 3,
+  servicesFailing: 1,
   secretEnvelope: 'never',
+};
+
+const service = (key: string, status: string, extra: Record<string, unknown> = {}) => ({
+  key,
+  name: key,
+  measurement: null,
+  componentId: null,
+  componentType: null,
+  status,
+  observedValue: null,
+  observedUnit: null,
+  time: null,
+  error: null,
+  ...extra,
+});
+
+const targetDetail = {
+  target,
+  report: {
+    state: 'warn',
+    httpStatus: 200,
+    latencyMs: 42,
+    checkedAt: NOW_MS - 90_000,
+    services: [
+      service('postgres:connection', 'pass', { observedValue: 12, observedUnit: 'ms' }),
+      service('redis', 'fail', {
+        error: { message: 'Connection refused', stack: 'secret stack', detail: 'x' },
+      }),
+    ],
+    raw: '{"secret": true}',
+  },
+  incidents: [
+    {
+      id: 'i1',
+      targetId: 'h1',
+      openedAt: NOW_MS - 3_600_000,
+      resolvedAt: NOW_MS - 3_000_000,
+      state: 'fail',
+      summary: 'Redis was down',
+      failingServices: ['redis'],
+      diagnosis: { text: 'never sent' },
+    },
+    {
+      id: 'i2',
+      targetId: 'h1',
+      openedAt: NOW_MS - 60_000,
+      resolvedAt: null,
+      state: 'warn',
+      summary: 'Slow answers',
+      failingServices: [],
+      diagnosis: null,
+    },
+  ],
+  samples: [],
+  latency: [
+    { start: 1, checks: 60, failures: 0, p50: 40, p95: 80 },
+    { start: 2, checks: 0, failures: 0, p50: null, p95: null },
+  ],
 };
 
 function monitoring(change: Partial<ManageMonitoringDeps> = {}): ManageMonitoringDeps {
   return {
     list: async () => [target as never],
+    detail: async () => targetDetail as never,
     check: async () => undefined,
     setPaused: async () => undefined,
+    now: () => NOW_MS,
     ...change,
   };
 }
@@ -175,6 +245,93 @@ describe('monitoring methods', () => {
       uptime24h: 99.5,
       headline: 'All good',
       samples: [40],
+      address: 'https://api.example.com/health',
+      serverLabel: 'web-1',
+      version: '1.4.2',
+      intervalSec: 60,
+      checkedAgoMs: 90_000,
+      nextInMs: 30_000,
+      servicesTotal: 3,
+      servicesFailing: 1,
+      checks: [{ state: 'pass', latencyMs: 40 }],
+    });
+  });
+
+  it('says when the next check is only while one is scheduled', async () => {
+    const paused = { ...target, paused: true };
+    const never = { ...target, lastCheckedAt: null, nextCheckAt: null };
+    const [one, two] = (await call(
+      'monitoring.list',
+      undefined,
+      monitoring({ list: async () => [paused as never, never as never] }),
+    )) as Record<string, unknown>[];
+
+    expect(one?.nextInMs).toBeNull();
+    expect(two?.checkedAgoMs).toBeNull();
+    expect(two?.nextInMs).toBeNull();
+  });
+
+  it('keeps the address readable when it is not a URL', async () => {
+    const odd = { ...target, url: 'not a url' };
+    const [item] = (await call(
+      'monitoring.list',
+      undefined,
+      monitoring({ list: async () => [odd as never] }),
+    )) as Record<string, unknown>[];
+
+    expect(item?.address).toBeNull();
+  });
+
+  it('gives one monitor\'s services, incidents and day of response times, nothing secret', async () => {
+    const detail = vi.fn(async () => targetDetail as never);
+
+    const answer = await call('monitoring.detail', { id: 'h1' }, monitoring({ detail }));
+
+    expect(detail).toHaveBeenCalledWith('h1');
+    expect(answer).toEqual({
+      httpStatus: 200,
+      services: [
+        { key: 'postgres:connection', status: 'pass', reading: '12 ms', message: null },
+        { key: 'redis', status: 'fail', reading: null, message: 'Connection refused' },
+      ],
+      incidents: [
+        {
+          state: 'fail',
+          summary: 'Redis was down',
+          openedAgoMs: 3_600_000,
+          lastedMs: 600_000,
+        },
+        { state: 'warn', summary: 'Slow answers', openedAgoMs: 60_000, lastedMs: null },
+      ],
+      latency: [
+        { p50: 40, p95: 80 },
+        { p50: null, p95: null },
+      ],
+    });
+    expect(JSON.stringify(answer)).not.toContain('secret');
+  });
+
+  it('says so when the monitor is gone', async () => {
+    await expect(
+      call('monitoring.detail', { id: 'gone' }, monitoring({ detail: async () => null })),
+    ).rejects.toMatchObject({ code: 'failed' });
+  });
+
+  it('turns down a cloud monitor, which the phone reads from Runova itself', async () => {
+    const onCloud = { ...targetDetail, target: { ...target, cloud: { id: 'c' } } };
+
+    await expect(
+      call('monitoring.detail', { id: 'h1' }, monitoring({ detail: async () => onCloud as never })),
+    ).rejects.toMatchObject({ code: 'failed' });
+  });
+
+  it('lets a phone with the ops scope read a monitor in detail', () => {
+    expect(MANAGE_METHODS['monitoring.detail']).toEqual({ scope: 'ops', risk: 'read' });
+  });
+
+  it('needs to know which monitor to describe', async () => {
+    await expect(call('monitoring.detail', {}, monitoring())).rejects.toMatchObject({
+      code: 'bad-params',
     });
   });
 
