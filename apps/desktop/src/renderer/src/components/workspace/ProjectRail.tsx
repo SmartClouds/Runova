@@ -402,7 +402,7 @@ export function ProjectRail({
       <OverflowScroll
         surface="chrome"
         rootClassName="flex w-full flex-col"
-        className="rail-scroll flex w-full flex-col items-center gap-2.5 overflow-x-hidden pb-2.5 pt-3"
+        className="rail-scroll flex w-full flex-col items-center gap-2.5 overflow-x-hidden pb-2 pt-3"
       >
         <ReorderableGroup
           items={railProjects}
@@ -422,45 +422,50 @@ export function ProjectRail({
           )}
         />
       </OverflowScroll>
-      <PopoverPrimitive.Root open={pickerOpen} onOpenChange={setPickerOpen}>
-        <SimpleTooltip label="Open another project" side="right">
-          <PopoverPrimitive.Trigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              shape="square"
-              size="icon"
-              aria-label="Open another project"
-              // Squared like the project tiles above it. The edge is an inset ring, since a
-              // tinted border would lose to the global border colour.
-              className="h-9 w-9 rounded-xl bg-foreground/[0.04] text-muted-foreground ring-1 ring-inset ring-foreground/[0.08] hover:bg-primary/10 hover:text-primary hover:ring-primary/40 data-[state=open]:bg-primary/12 data-[state=open]:text-primary data-[state=open]:ring-primary/45 [&_svg]:size-3.5"
+      {/* The rail's height is shared with the scrolling tiles, so this slot never shrinks: a long
+          list used to squash the button flat. The short rule sets it apart from the open projects. */}
+      <div data-rail-footer className="flex w-full shrink-0 flex-col items-center gap-3 pt-2">
+        <span aria-hidden className="h-px w-7 rounded-full bg-border" />
+        <PopoverPrimitive.Root open={pickerOpen} onOpenChange={setPickerOpen}>
+          <SimpleTooltip label="Open another project" side="right">
+            <PopoverPrimitive.Trigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                shape="square"
+                size="icon"
+                aria-label="Open another project"
+                // Squared like the project tiles above it. The edge is an inset ring, since a
+                // tinted border would lose to the global border colour.
+                className="h-9 w-9 shrink-0 rounded-xl bg-foreground/[0.04] text-muted-foreground ring-1 ring-inset ring-foreground/[0.08] hover:bg-primary/10 hover:text-primary hover:ring-primary/40 data-[state=open]:bg-primary/12 data-[state=open]:text-primary data-[state=open]:ring-primary/45 [&_svg]:size-4"
+              >
+                <Plus />
+              </Button>
+            </PopoverPrimitive.Trigger>
+          </SimpleTooltip>
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              side="right"
+              align="start"
+              sideOffset={10}
+              className={cn(
+                OVERLAY_SURFACE,
+                OVERLAY_MOTION,
+                'z-50 w-72 overflow-hidden origin-[var(--radix-popover-content-transform-origin)]',
+              )}
             >
-              <Plus />
-            </Button>
-          </PopoverPrimitive.Trigger>
-        </SimpleTooltip>
-        <PopoverPrimitive.Portal>
-          <PopoverPrimitive.Content
-            side="right"
-            align="start"
-            sideOffset={10}
-            className={cn(
-              OVERLAY_SURFACE,
-              OVERLAY_MOTION,
-              'z-50 w-72 overflow-hidden origin-[var(--radix-popover-content-transform-origin)]',
-            )}
-          >
-            <ProjectSearchList
-              projects={projects}
-              exclude={new Set(railProjectIds)}
-              onPick={(project) => {
-                setPickerOpen(false);
-                navigate(`/workspace/${project.id}`);
-              }}
-            />
-          </PopoverPrimitive.Content>
-        </PopoverPrimitive.Portal>
-      </PopoverPrimitive.Root>
+              <ProjectSearchList
+                projects={projects}
+                exclude={new Set(railProjectIds)}
+                onPick={(project) => {
+                  setPickerOpen(false);
+                  navigate(`/workspace/${project.id}`);
+                }}
+              />
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+      </div>
     </nav>
   );
 }

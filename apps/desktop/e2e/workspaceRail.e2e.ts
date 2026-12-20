@@ -170,6 +170,67 @@ async function settle(page: Page): Promise<void> {
   );
 }
 
+// The tiles scroll and the "+" button sits pinned under them in the same column. With more open
+// workspaces than fit, the list took the height and squashed the button into a flat sliver.
+test('the open-project button keeps its size when the rail overflows', async () => {
+  launched = await launchApp({ settings: { defaultCliId: 'claude-code' } });
+  const { page, root } = launched;
+  await page.setViewportSize({ width: 1200, height: 560 });
+
+  const names = Array.from({ length: 14 }, (_, i) => `proj${String(i + 1).padStart(2, '0')}`);
+  const ids: string[] = [];
+  for (const name of names) {
+    const dir = join(root, name);
+    mkdirSync(dir, { recursive: true });
+    ids.push(await createProject(page, name, dir));
+  }
+  await page.reload();
+  for (const [index, id] of ids.entries()) {
+    await page.evaluate((id) => {
+      location.hash = `#/workspace/${id}`;
+    }, id);
+    await expect(tile(page, names[index])).toBeAttached({ timeout: 60_000 });
+  }
+
+  const rail = page.getByRole('navigation', { name: 'Open workspaces' });
+  const scroller = rail.locator('.rail-scroll');
+  // The list really overflows, so the button is competing for height.
+  const overflows = await scroller.evaluate(
+    (el: HTMLElement) => el.scrollHeight > el.clientHeight + 8,
+  );
+  expect(overflows).toBe(true);
+
+  // A picture for a visual check, taken first so a failing run has one too.
+  const shots = process.env.RUNOVA_RAIL_SHOT;
+  if (shots) {
+    // The cold-start overlay paints over the window for a while after a reload.
+    await expect
+      .poll(() => page.locator('.chrome-island .absolute.inset-0.z-50').count(), {
+        timeout: 60_000,
+      })
+      .toBe(0);
+    await settle(page);
+    const area = await rail.boundingBox();
+    if (area) {
+      await page.screenshot({
+        path: shots,
+        clip: { x: area.x - 24, y: area.y, width: area.width + 120, height: area.height },
+      });
+    }
+  }
+
+  const plus = rail.getByRole('button', { name: 'Open another project' });
+  await expect(plus).toBeVisible();
+  const box = await plus.boundingBox();
+  if (!box) throw new Error('The open-project button has no layout');
+  expect(Math.round(box.width)).toBe(36);
+  expect(Math.round(box.height)).toBe(36);
+
+  // It stays inside the window, under the last visible tile.
+  const viewport = page.viewportSize();
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport?.height ?? 0);
+});
+
 // A pressed tile is lifted with a 5% scale, which makes it a pixel or two wider than the rail.
 // With the scroller free to scroll sideways that grew a horizontal scrollbar under the last
 // tile, and every click made it flash.

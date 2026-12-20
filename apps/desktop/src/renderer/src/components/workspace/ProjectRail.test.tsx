@@ -122,6 +122,20 @@ describe('opening a project from the rail', () => {
   });
 });
 
+describe('the open-project button', () => {
+  // The rail is a column shared by the scrolling tiles and this button. A long list once squashed
+  // the button flat, so its slot must never give up height. Jsdom has no layout, so this guards the
+  // class that keeps it.
+  it('keeps its full size however many projects are open', () => {
+    renderRail('p1', []);
+    const button = screen.getByRole('button', { name: 'Open another project' });
+    const slot = button.closest('[data-rail-footer]');
+    expect(slot).not.toBeNull();
+    expect(slot).toHaveClass('shrink-0');
+    expect(button).toHaveClass('shrink-0', 'h-9', 'w-9');
+  });
+});
+
 describe('worktrees in the rail', () => {
   it('shows each worktree under its project, with letters from the branch', async () => {
     renderRail();
