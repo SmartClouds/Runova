@@ -479,8 +479,17 @@ final class DeviceTests: XCTestCase {
             fixtureView(connection: connected, vault: vaultScreen(.unlocked, open: "e1")), "vault-entry", tab: "vault")
     }
 
-    func testMore() throws {
-        try renderSnapshot(fixtureView(connection: connected), "more", tab: "more")
+    func testDeviceMenu() throws {
+        let shell = RunovaTheme(dark: true) {
+            DeviceShell(
+                view: fixtureView(connection: connected), connection: connected, tab: .constant("vault"),
+                intents: AppIntents(), showsMenu: true)
+        }
+        try renderSnapshot(shell, "device-menu")
+    }
+
+    func testPipelinesIsInTheBar() throws {
+        try renderSnapshot(fixtureView(connection: connected), "pipelines-tab", tab: "pipelines")
     }
 
     func testDeploy() throws {

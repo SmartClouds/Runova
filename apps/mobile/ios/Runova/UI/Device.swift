@@ -5,21 +5,7 @@ let deviceTabs = [
     TabItem(id: "clis", title: "CLIs", icon: RunovaIcons.terminal),
     TabItem(id: "status", title: "Status", icon: RunovaIcons.monitoring),
     TabItem(id: "notifications", title: "Inbox", icon: RunovaIcons.notifications),
-    TabItem(id: "more", title: "More", icon: RunovaIcons.more),
-]
-
-/// Reached from More, so the bar stays at five.
-private let moreSections = [
-    TabItem(id: "studio", title: "Studio", icon: RunovaIcons.studio),
-    TabItem(id: "prompts", title: "Prompt Builder", icon: RunovaIcons.sparkles),
-    TabItem(id: "teams", title: "Teams", icon: RunovaIcons.team),
-    TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
-    TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
-    TabItem(id: "deploy", title: "Deploy", icon: RunovaIcons.deploy),
-    TabItem(id: "cloudflare", title: "Cloudflare", icon: RunovaIcons.cloud),
-    TabItem(id: "monitoring", title: "Monitoring", icon: RunovaIcons.monitoring),
     TabItem(id: "pipelines", title: "Pipelines", icon: RunovaIcons.pipelines),
-    TabItem(id: "remote", title: "Remote", icon: RunovaIcons.remote),
 ]
 
 struct DeviceShell: View {
@@ -29,6 +15,8 @@ struct DeviceShell: View {
     let intents: AppIntents
 
     @State private var switching = false
+    /// Whether the side menu is in. Open from the start only in a picture of it.
+    @State var showsMenu = false
 
     /// The tab of the project's page asked for, or `nil` when the page is not.
     private var asked: ProjectSection? { projectSection(of: tab) }
@@ -37,7 +25,7 @@ struct DeviceShell: View {
     private var projectPart: ProjectSection { shownSection(view.projectPage.sections, asked ?? .clis) }
     private var section: String {
         if pageProject != nil { return projectTabId }
-        return (deviceTabs + moreSections).first { $0.id == tab }?.id ?? "projects"
+        return (deviceTabs + menuSections).first { $0.id == tab }?.id ?? "projects"
     }
 
     /// Leaving the page lets the project go, so the CLIs tab shows every project again.
@@ -155,7 +143,7 @@ struct DeviceShell: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    DeviceTopBar(connection: connection, intents: intents)
+                    DeviceTopBar(connection: connection, intents: intents) { showsMenu = true }
                     RunovaIsland {
                         Group {
                             switch section {
@@ -188,7 +176,6 @@ struct DeviceShell: View {
                             case "notifications":
                                 InboxTab(view: view, intents: intents.notifications, tab: $tab, showTitle: false)
                             case "remote": RemoteTab(connection: connection, intents: intents.remote)
-                            case "more": MoreScreen(tab: $tab, onForget: intents.forgetThisPhone, onAbout: intents.openAbout)
                             default: ProjectsScreen(view: view, intents: intents, onOpen: open)
                             }
                         }
@@ -197,9 +184,27 @@ struct DeviceShell: View {
                             NoticeBar(message: notice, onDismiss: intents.dismissNotice)
                         }
                     }
-                    RunovaBottomBar(
-                        tabs: deviceTabs, selected: moreSections.contains { $0.id == section } ? "more" : section
-                    ) { go($0) }
+                    .swipesInMenu($showsMenu)
+                    // A section from the menu has no tab of its own, so none is marked.
+                    RunovaBottomBar(tabs: deviceTabs, selected: section) { go($0) }
+                }
+                .overlay {
+                    SideMenuPanel(isOpen: $showsMenu) {
+                        DeviceMenu(
+                            connection: connection, section: section,
+                            onSection: {
+                                showsMenu = false
+                                go($0)
+                            },
+                            onForget: {
+                                showsMenu = false
+                                intents.forgetThisPhone()
+                            },
+                            onAbout: {
+                                showsMenu = false
+                                intents.openAbout()
+                            })
+                    }
                 }
             }
         }
@@ -210,34 +215,6 @@ struct DeviceShell: View {
         .onAppear { intents.openSection(onShow) }
         .onChange(of: onShow) { intents.openSection($0) }
         .onDisappear { intents.openSection(nil) }
-    }
-}
-
-private struct MoreScreen: View {
-    @Binding var tab: String
-    let onForget: () -> Void
-    let onAbout: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(moreSections) { item in
-                    Button {
-                        tab = item.id
-                    } label: {
-                        RunovaListRow(title: item.title, detail: nil, icon: item.icon).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button(action: onForget) {
-                    RunovaListRow(title: "Forget this phone", detail: nil, icon: RunovaIcons.shield)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                RunovaListRow(title: "About Runova", icon: RunovaIcons.info, onTap: onAbout)
-            }
-            .padding(16)
-        }
     }
 }
 
@@ -262,6 +239,7 @@ private struct NoticeBar: View {
 private struct DeviceTopBar: View {
     let connection: ConnectionView
     let intents: AppIntents
+    let onMenu: () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -274,7 +252,15 @@ private struct DeviceTopBar: View {
                 text: connection.direct == true ? "Direct" : "Relay",
                 tone: connection.direct == true ? .primary : .warning, dot: true
             )
-            .padding(.trailing, 8)
+            .padding(.trailing, 10)
+            Button(action: onMenu) {
+                RunovaIcon(glyph: RunovaIcons.menu, size: 15)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(palette.foreground.opacity(0.05)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Menu")
         }
     }
 }

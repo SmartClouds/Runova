@@ -3,6 +3,7 @@ package com.runovahq.app.ui
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -69,14 +70,14 @@ class VaultTest {
     }
 
     @Test
-    fun moreLeadsToTheVault() {
+    fun theMenuLeadsToTheVault() {
         var tab = ""
-        show(view(vault()), tab = "more", onTab = { tab = it })
+        show(view(vault()), tab = "projects", onTab = { tab = it })
 
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithText("Vault").performClick()
 
         assertEquals("vault", tab)
-        snapshot("more")
     }
 
     @Test

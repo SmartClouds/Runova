@@ -694,6 +694,7 @@ struct RunovaBottomBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(.horizontal, 6)

@@ -2,6 +2,7 @@ package com.runovahq.app.ui
 
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -229,7 +230,7 @@ class ProjectsTest {
         show(view(), app = AppIntents(openProject = { opened += it }), onTab = { tabs += it })
 
         compose.onNodeWithContentDescription("More for northwind-api").performClick()
-        compose.onNodeWithText("Pipelines").performClick()
+        compose.onNode(hasText("Pipelines") and !inBar).performClick()
         compose.onNodeWithContentDescription("More for northwind-api").performClick()
         compose.onNodeWithText("Git").performClick()
         compose.onNodeWithContentDescription("More for northwind-api").performClick()
@@ -245,7 +246,7 @@ class ProjectsTest {
 
         compose.onNodeWithContentDescription("More for design-notes").performClick()
 
-        compose.onNodeWithText("Pipelines").assertDoesNotExist()
+        compose.onNode(hasText("Pipelines") and !inBar).assertDoesNotExist()
     }
 
     @Test

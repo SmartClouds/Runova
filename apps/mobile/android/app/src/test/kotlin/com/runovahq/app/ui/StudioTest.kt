@@ -317,14 +317,15 @@ class StudioTest {
     }
 
     @Test
-    fun studioIsReachedFromMore() {
+    fun studioIsReachedFromTheMenu() {
         var tab = ""
         compose.setContent {
             CompositionLocalProvider(LocalMotion provides false) {
-                RunovaTheme(dark = true) { AppRoot(view(studio()), "more", { tab = it }, AppIntents()) }
+                RunovaTheme(dark = true) { AppRoot(view(studio()), "projects", { tab = it }, AppIntents()) }
             }
         }
 
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithText("Studio").performClick()
 
         assertEquals("studio", tab)

@@ -653,7 +653,7 @@ fun RunovaBottomBar(tabs: List<TabItem>, selected: String, onSelect: (String) ->
                     .fillMaxSize()
                     .clip(shape)
                     .background(if (on) colors.primary.copy(alpha = 0.13f) else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(tab.id) },
+                    .selectable(selected = on, role = Role.Tab) { onSelect(tab.id) },
             ) {
                 if (on) {
                     Box(

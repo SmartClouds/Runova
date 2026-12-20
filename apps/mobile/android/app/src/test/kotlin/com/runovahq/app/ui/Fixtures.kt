@@ -1,5 +1,8 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import uniffi.runova_ffi.ProjectPageView
 import uniffi.runova_ffi.projectPageSample
 import uniffi.runova_ffi.AccountItem
@@ -375,3 +378,6 @@ fun boards(
 val noTeams: TeamsScreen by lazy { demoTeamsSample(TeamSample.EMPTY) }
 
 val noBoards: BoardsScreen by lazy { boards().copy(sections = emptyList(), work = null, teams = emptyList(), templates = emptyList()) }
+
+/** A tab of the bar at the foot, so a section's name elsewhere on the screen is not taken for it. */
+val inBar = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)

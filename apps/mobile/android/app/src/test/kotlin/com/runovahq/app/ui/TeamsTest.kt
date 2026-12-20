@@ -327,8 +327,9 @@ class TeamsTest {
     // ---- Getting there ----
 
     @Test
-    fun itIsUnderMoreNextToTasks() {
-        show(TeamSample.RUNS, tab = "more")
+    fun itIsInTheMenu() {
+        show(TeamSample.RUNS, tab = "projects")
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithText("Teams").performClick()
         assertEquals(listOf("tab teams"), asked)
     }
