@@ -336,6 +336,33 @@ describe('HealthTargetDetail', () => {
     expect(onSetup).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }));
   });
 
+  it('centres a one-line hint on the row of its build button', async () => {
+    renderPanel({
+      'health.get': async () =>
+        detail({ target: target({ state: 'pending' }), report: null, incidents: [] }),
+    });
+    const view = await panel();
+    const hint = within(view).getByText('The first check has not run yet.');
+    const notice = hint.parentElement?.parentElement;
+    expect(notice?.className).toContain('items-center');
+    expect(notice?.className).not.toContain('items-start');
+  });
+
+  it('keeps a hint with a note under it at the top of the row', async () => {
+    renderPanel({
+      'health.get': async () =>
+        detail({
+          target: target({ state: 'invalid' }),
+          report: report({ problem: 'The body was not JSON.', services: [] }),
+          incidents: [],
+        }),
+    });
+    const view = await panel();
+    const note = await within(view).findByText(/not JSON/);
+    const notice = note.parentElement?.parentElement;
+    expect(notice?.className).toContain('items-start');
+  });
+
   it('keeps the build button out of the way once the endpoint answers', async () => {
     renderPanel({ 'health.get': async () => detail({ target: target({ state: 'pass' }) }) });
     const view = await panel();

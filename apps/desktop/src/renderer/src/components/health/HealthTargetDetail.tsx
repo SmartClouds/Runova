@@ -663,6 +663,10 @@ export function HealthTargetDetail({
                         : HEALTH_STATE_META[target.state].tone
                     }
                     size="sm"
+                    // One line beside a taller button reads as stuck to the top edge, so a
+                    // lone hint centres on the row. With a note under it, it stays at the top.
+                    className={note ? undefined : 'items-center'}
+                    iconClassName={note ? undefined : 'mt-0'}
                     action={
                       NO_ENDPOINT_YET.has(target.state) ? (
                         <Button size="xs" variant="soft" onClick={() => onSetup(target)}>
