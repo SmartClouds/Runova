@@ -255,7 +255,7 @@ struct ProjectSectionBody: View {
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            if section != .clis, let error = view.error { ErrorLine(message: error) }
+            if section != .clis, let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
         }
     }
 }

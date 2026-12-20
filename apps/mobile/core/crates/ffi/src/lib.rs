@@ -20,6 +20,7 @@ pub mod deploy;
 pub mod encryption;
 pub mod engine;
 pub mod errors;
+pub mod failures;
 pub mod frames;
 pub mod git;
 pub mod git_branches;

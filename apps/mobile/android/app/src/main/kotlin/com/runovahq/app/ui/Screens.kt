@@ -84,6 +84,8 @@ data class AppIntents(
     val confirm: () -> Unit = {},
     val dismissConfirm: () -> Unit = {},
     val dismissNotice: () -> Unit = {},
+    /** Puts away the error on show. */
+    val dismissError: () -> Unit = {},
     val finishIntro: () -> Unit = {},
     val scanSignIn: (String) -> Unit = {},
     val cancelQrSignIn: () -> Unit = {},
@@ -474,7 +476,10 @@ fun SystemsScreen(view: AppView, intents: AppIntents) {
                 SendingStrip(label, view.receive.progressPercent.toInt(), RunovaIcons.Pull, openSend)
             }
         }
+        val failure = view.error
         when {
+            // With nothing to list, the failure is the page: no skeleton waiting forever under it.
+            view.systems.isEmpty() && failure != null -> Unit
             view.systems.isEmpty() && view.systemsLoading -> LoadingRows()
             view.systems.isEmpty() -> RunovaEmptyState(
                 RunovaIcons.Systems,
@@ -489,12 +494,12 @@ fun SystemsScreen(view: AppView, intents: AppIntents) {
                 }
             }
         }
-        view.error?.let {
-            RunovaText(
+        failure?.let {
+            FailureCard(
                 it,
-                Modifier.padding(16.dp),
-                style = RunovaType.small,
-                color = RunovaTheme.colors.destructive,
+                onDismiss = intents.dismissError,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                onRetry = intents.refresh,
             )
         }
     }

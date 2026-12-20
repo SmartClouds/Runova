@@ -444,6 +444,6 @@ class GitTest {
     fun gitsReasonIsShownWhenSomethingFails() {
         show(view(error = "rejected: non-fast-forward"))
 
-        compose.onNodeWithText("rejected: non-fast-forward").assertExists()
+        compose.onNodeWithText("Rejected: non-fast-forward.").assertExists()
     }
 }

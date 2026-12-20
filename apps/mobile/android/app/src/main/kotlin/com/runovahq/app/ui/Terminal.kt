@@ -177,7 +177,7 @@ fun TerminalScreen(
                 }
             }
         }
-        error?.let { ErrorLine(it) }
+        error?.let { ErrorLine(it, intents.dismissError) }
         if (terminal.ended) {
             EndedBar(terminal.endReason ?: "This terminal has ended.", intents.closeTerminal)
         } else {

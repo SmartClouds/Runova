@@ -181,6 +181,7 @@ class MainActivity : FragmentActivity(), ViewListener {
             confirm = { engine.confirm() },
             dismissConfirm = { engine.dismissConfirm() },
             dismissNotice = { engine.dismissNotice() },
+            dismissError = { engine.dismissError() },
             finishIntro = { engine.introDone() },
             scanSignIn = { engine.scanSignIn(it) },
             cancelQrSignIn = { engine.cancelQrSignIn() },

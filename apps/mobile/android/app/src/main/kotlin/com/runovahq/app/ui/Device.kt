@@ -152,7 +152,7 @@ fun DeviceShell(
                         "status" -> StatusTab(view, intents.status)
                         "vault" -> Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) { VaultTab(view, intents.vault) }
-                            view.error?.let { ErrorLine(it) }
+                            view.error?.let { ErrorLine(it, intents.dismissError) }
                         }
                         "deploy" -> DeployTab(view, intents.deploy)
                         "cloudflare" -> CloudflareTab(view, intents.cloudflare)
@@ -160,13 +160,13 @@ fun DeviceShell(
                         "prompts" -> PromptsTab(view, intents.prompts)
                         "teams" -> Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) { TeamsTab(view, intents.teams) }
-                            view.error?.let { ErrorLine(it) }
+                            view.error?.let { ErrorLine(it, intents.dismissError) }
                         }
                         "boards" -> BoardsTab(view, intents.boards, withTitle = false)
                         "monitoring" -> MonitoringTab(view, intents.monitoring)
                         "pipelines" -> Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) { PipelinesTab(view, intents.pipelines) }
-                            view.error?.let { ErrorLine(it) }
+                            view.error?.let { ErrorLine(it, intents.dismissError) }
                         }
                         "notifications" -> InboxTab(view, intents.notifications, go, showTitle = false)
                         "remote" -> RemoteTab(connection, intents.remote)
@@ -241,12 +241,8 @@ private fun DeviceTopBar(connection: ConnectionView, intents: AppIntents, onMenu
     )
 }
 
+/** The error on show under a page, as a card the user can put away. */
 @Composable
-internal fun ErrorLine(message: String) {
-    RunovaText(
-        message,
-        Modifier.padding(16.dp),
-        style = RunovaType.small,
-        color = RunovaTheme.colors.destructive,
-    )
+internal fun ErrorLine(message: String, onDismiss: () -> Unit) {
+    FailureCard(message, onDismiss, Modifier.padding(12.dp))
 }

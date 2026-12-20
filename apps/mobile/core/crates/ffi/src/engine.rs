@@ -733,6 +733,7 @@ impl Runner {
     }
 
     fn publish(&mut self) {
+        crate::failures::plain_errors(&mut self.view);
         crate::clis::draw(&mut self.view);
         crate::project_page::draw(&mut self.view);
         if self.published.as_ref() != Some(&self.view) {
@@ -760,6 +761,7 @@ impl Runner {
     }
 
     fn set_systems(&mut self, systems: Vec<SystemEntry>) {
+        crate::failures::forget_unreachable(&mut self.view);
         self.view.systems = systems.iter().map(view_of).collect();
         self.systems = systems;
         self.view.systems_loading = false;

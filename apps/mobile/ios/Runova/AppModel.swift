@@ -86,6 +86,7 @@ final class AppModel: NSObject, ObservableObject {
             confirm: { [weak self] in self?.engine?.confirm() },
             dismissConfirm: { [weak self] in self?.engine?.dismissConfirm() },
             dismissNotice: { [weak self] in self?.engine?.dismissNotice() },
+            dismissError: { [weak self] in self?.engine?.dismissError() },
             finishIntro: { [weak self] in self?.engine?.introDone() },
             scanSignIn: { [weak self] in self?.engine?.scanSignIn(text: $0) },
             cancelQrSignIn: { [weak self] in self?.engine?.cancelQrSignIn() },

@@ -128,7 +128,7 @@ internal fun ClisScreen(view: AppView, intents: AppIntents, inProject: Boolean =
                 ClisList(list, Modifier.weight(1f), intents, inProject)
             }
         }
-        view.error?.let { ErrorLine(it) }
+        view.error?.let { ErrorLine(it, intents.dismissError) }
     }
 }
 

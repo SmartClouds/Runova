@@ -54,7 +54,7 @@ struct ClisScreen: View {
                 ClisHeader(list: list, sorting: $sorting, intents: intents.clis)
                 ClisList(list: list, intents: intents, inProject: inProject)
             }
-            if let error = view.error { ErrorLine(message: error) }
+            if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
         }
     }
 }

@@ -39,13 +39,13 @@ private let terminalKeyGroups: [[TerminalKey]] = [
     [TerminalKey(label: "Enter", data: "\r")],
 ]
 
+/// The error on show under a page, as a card the user can put away.
 struct ErrorLine: View {
     let message: String
-
-    @Environment(\.palette) private var palette
+    let onDismiss: () -> Void
 
     var body: some View {
-        RunovaText(message, style: RunovaType.small, color: palette.destructive).padding(16)
+        FailureCard(message: message, onDismiss: onDismiss).padding(12)
     }
 }
 
@@ -99,7 +99,7 @@ struct TerminalScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let error { ErrorLine(message: error) }
+            if let error { ErrorLine(message: error, onDismiss: intents.dismissError) }
             if terminal.ended {
                 EndedBar(reason: terminal.endReason ?? "This terminal has ended.", onLeave: intents.closeTerminal)
             } else {

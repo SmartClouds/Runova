@@ -153,7 +153,7 @@ struct DeviceShell: View {
                                 VStack(alignment: .leading, spacing: 0) {
                                     VaultTab(view: view, intents: intents.vault)
                                         .frame(maxHeight: .infinity, alignment: .top)
-                                    if let error = view.error { ErrorLine(message: error) }
+                                    if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
                                 }
                             case "deploy": DeployTab(view: view, intents: intents.deploy)
                             case "cloudflare": CloudflareTabView(view: view, intents: intents.cloudflare)
@@ -163,7 +163,7 @@ struct DeviceShell: View {
                                 VStack(alignment: .leading, spacing: 0) {
                                     TeamsTab(view: view, intents: intents.teams)
                                         .frame(maxHeight: .infinity, alignment: .top)
-                                    if let error = view.error { ErrorLine(message: error) }
+                                    if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
                                 }
                             case "boards": BoardsTab(view: view, intents: intents.boards, withTitle: false)
                             case "monitoring": MonitoringTab(view: view, intents: intents.monitoring)
@@ -171,7 +171,7 @@ struct DeviceShell: View {
                                 VStack(alignment: .leading, spacing: 0) {
                                     PipelinesTab(view: view, intents: intents.pipelines)
                                         .frame(maxHeight: .infinity, alignment: .top)
-                                    if let error = view.error { ErrorLine(message: error) }
+                                    if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
                                 }
                             case "notifications":
                                 InboxTab(view: view, intents: intents.notifications, tab: $tab, showTitle: false)

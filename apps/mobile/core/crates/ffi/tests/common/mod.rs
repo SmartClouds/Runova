@@ -92,6 +92,8 @@ pub struct FakeBackend {
     rest: Mutex<HashMap<String, Value>>,
     changes: Mutex<Vec<(String, String, Value)>>,
     unattended: AtomicBool,
+    /// The website can not be reached, as on a phone with no network.
+    pub down: AtomicBool,
     /// More computers in the directory, after Sam's desk.
     pub extra: Mutex<Vec<SystemEntry>>,
     /// Answers what the table does not, as the website's OpenAPI snapshot says it would, and
@@ -125,6 +127,12 @@ impl Backend for FakeBackend {
     }
 
     async fn systems(&self) -> Result<Vec<SystemEntry>, BackendError> {
+        if self.down.load(Ordering::SeqCst) {
+            return Err(BackendError::Failed(
+                "error sending request for url (https://runovahq.test/api/v1/remote-devices)"
+                    .into(),
+            ));
+        }
         Ok(vec![SystemEntry {
             id: 5,
             remote_id: "111222333".into(),

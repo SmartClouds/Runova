@@ -214,7 +214,7 @@ async fn a_failed_push_shows_gits_reason() {
     world.engine.git_push();
     let view = world.until(|v| v.error.is_some(), "the reason").await;
 
-    assert_eq!(view.error.as_deref(), Some("rejected: non-fast-forward"));
+    assert_eq!(view.error.as_deref(), Some("Rejected: non-fast-forward."));
     assert_eq!(view.notice, None);
 }
 

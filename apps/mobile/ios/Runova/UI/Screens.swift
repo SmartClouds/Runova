@@ -21,6 +21,8 @@ struct AppIntents {
     var confirm: () -> Void = {}
     var dismissConfirm: () -> Void = {}
     var dismissNotice: () -> Void = {}
+    /// Puts away the error on show.
+    var dismissError: () -> Void = {}
     var finishIntro: () -> Void = {}
     var scanSignIn: (String) -> Void = { _ in }
     var cancelQrSignIn: () -> Void = {}
@@ -440,7 +442,10 @@ struct SystemsScreen: View {
                 SendingStrip(label: label, percent: Int(view.receive.progressPercent), icon: RunovaIcons.pull, onOpen: openSend)
                     .padding(.horizontal, 16).padding(.top, 12)
             }
-            if view.systems.isEmpty && view.systemsLoading {
+            if view.systems.isEmpty && view.error != nil {
+                // With nothing to list, the failure is the page: no skeleton waiting forever under it.
+                EmptyView()
+            } else if view.systems.isEmpty && view.systemsLoading {
                 LoadingRows()
             } else if view.systems.isEmpty {
                 RunovaEmptyState(
@@ -458,7 +463,9 @@ struct SystemsScreen: View {
                 }
             }
             if let error = view.error {
-                RunovaText(error, style: RunovaType.small, color: palette.destructive).padding(16)
+                FailureCard(message: error, onDismiss: intents.dismissError, onRetry: intents.refresh)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
             }
         }
     }

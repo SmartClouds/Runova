@@ -76,6 +76,20 @@ intents back, so behavior is the same on both OS and almost all of it is tested 
 - Things the OS owns still differ: status bar, keyboard, system back gesture and how system
   notifications look.
 
+## Errors on screen
+
+- Every error the screens get goes through `failures.rs` in the core. Text written for a
+  developer (URLs, OS error codes, parser positions, library names) never reaches the user: a
+  network failure becomes "No connection", a 5xx from the website becomes "Runova is having
+  trouble", and anything else that looks like code becomes a plain "That didn't work". A refusal
+  already in plain words is kept.
+- The engine rewrites `error`, the connection's error and the remote screen's error just before
+  it publishes the view. Errors on a screen's own record (a form's `error`, say) are its own
+  module's job to word well.
+- `describe_failure` gives the kind, title and words, and the native `FailureCard` draws them with
+  an icon per kind, a close button (`dismiss_error`) and, for a network or server failure, Try
+  again. Once Runova answers again a "No connection" error clears by itself.
+
 ## Memory
 
 Budgets, measured as Android PSS and iOS phys_footprint: connected and idle 120 MB, terminal open

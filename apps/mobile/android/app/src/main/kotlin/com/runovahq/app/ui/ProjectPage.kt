@@ -274,6 +274,6 @@ internal fun ProjectSectionBody(view: AppView, section: ProjectSection, intents:
                 ProjectSection.TASKS -> TasksTab(view, intents.tasks)
             }
         }
-        if (section != ProjectSection.CLIS) view.error?.let { ErrorLine(it) }
+        if (section != ProjectSection.CLIS) view.error?.let { ErrorLine(it, intents.dismissError) }
     }
 }
