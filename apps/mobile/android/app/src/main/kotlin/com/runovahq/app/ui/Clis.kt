@@ -103,15 +103,16 @@ private fun toneInk(tone: BadgeTone): Color {
     }
 }
 
+/** Every CLI on the computer, or with [inProject] only the open project's, which its page names. */
 @Composable
-internal fun ClisScreen(view: AppView, intents: AppIntents) {
+internal fun ClisScreen(view: AppView, intents: AppIntents, inProject: Boolean = false) {
     val list = view.cliList
     var sorting by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         when {
             list.countLabel == null && view.terminalsLoading -> LoadingRows()
             list.countLabel == null -> {
-                list.projectName?.let { ProjectChip(it, intents) }
+                if (!inProject) list.projectName?.let { ProjectChip(it, intents) }
                 RunovaEmptyState(
                     RunovaIcons.Terminal,
                     "No CLIs running",
@@ -124,7 +125,7 @@ internal fun ClisScreen(view: AppView, intents: AppIntents) {
             }
             else -> {
                 ClisHeader(list, sorting, { sorting = !sorting }, intents.clis)
-                ClisList(list, Modifier.weight(1f), intents)
+                ClisList(list, Modifier.weight(1f), intents, inProject)
             }
         }
         view.error?.let { ErrorLine(it) }
@@ -301,10 +302,10 @@ private fun FilterTab(tab: CliFilterView, intents: ClisIntents) {
 }
 
 @Composable
-private fun ClisList(list: CliListView, modifier: Modifier, intents: AppIntents) {
+private fun ClisList(list: CliListView, modifier: Modifier, intents: AppIntents, inProject: Boolean) {
     val colors = RunovaTheme.colors
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
-        val narrowed = list.projectName != null || list.filter != CliFilter.ALL || list.query.isNotBlank()
+        val narrowed = (list.projectName != null && !inProject) || list.filter != CliFilter.ALL || list.query.isNotBlank()
         // "5 CLIs" would only repeat the All tab, so the count shows once the list is narrowed.
         if (narrowed) item(key = "summary") {
             Row(
@@ -312,7 +313,7 @@ private fun ClisList(list: CliListView, modifier: Modifier, intents: AppIntents)
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                list.projectName?.let { name ->
+                list.projectName?.takeIf { !inProject }?.let { name ->
                     RunovaChip(
                         name,
                         { intents.selectProject(null) },

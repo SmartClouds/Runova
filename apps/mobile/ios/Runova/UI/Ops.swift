@@ -343,7 +343,8 @@ private struct ProjectPipelineCard: View {
     }
 }
 
-private struct ProjectPipelines: View {
+/// One project's workflows and their latest runs, as its page and the Pipelines tab show them.
+struct ProjectPipelines: View {
     let view: AppView
     let intents: PipelineIntents
 

@@ -72,6 +72,8 @@ data class AppIntents(
     val signOut: () -> Unit = {},
     val openSection: (Section?) -> Unit = {},
     val selectProject: (String?) -> Unit = {},
+    /** Opens a project's page, or closes it with `null` (E178). */
+    val openProject: (String?) -> Unit = {},
     val projects: ProjectIntents = ProjectIntents(),
     val openTerminal: (String) -> Unit = {},
     val closeTerminal: () -> Unit = {},

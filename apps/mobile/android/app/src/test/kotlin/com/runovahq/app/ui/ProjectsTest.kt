@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import uniffi.runova_ffi.AgentState
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.ConnectionPhase
 import uniffi.runova_ffi.ConnectionView
@@ -27,6 +28,7 @@ import uniffi.runova_ffi.PipelineRunState
 import uniffi.runova_ffi.ProjectAgentView
 import uniffi.runova_ffi.ProjectCiView
 import uniffi.runova_ffi.ProjectView
+import uniffi.runova_ffi.TerminalItem
 import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalRoborazziApi::class)
@@ -85,9 +87,11 @@ private fun view(
     notice: String? = null,
     projects: List<ProjectView> = active,
     archived: List<ProjectView> = archive,
+    terminals: List<TerminalItem> = emptyList(),
 ): AppView = appView(
     connection = connected,
     projects = projects,
+    terminals = terminals,
     archivedProjects = archived,
     projectList = projectList(
         projects,
@@ -219,24 +223,20 @@ class ProjectsTest {
     }
 
     @Test
-    fun theMenuOpensAProjectsClisAndPipelines() {
-        var selected: String? = null
-        var pipelines: String? = null
+    fun theMenuOpensTheProjectsPage() {
+        val opened = mutableListOf<String?>()
         val tabs = mutableListOf<String>()
-        show(
-            view(),
-            app = AppIntents(selectProject = { selected = it }, pipelines = PipelineIntents(openProject = { pipelines = it })),
-            onTab = { tabs += it },
-        )
+        show(view(), app = AppIntents(openProject = { opened += it }), onTab = { tabs += it })
 
         compose.onNodeWithContentDescription("More for northwind-api").performClick()
         compose.onNodeWithText("Pipelines").performClick()
         compose.onNodeWithContentDescription("More for northwind-api").performClick()
-        compose.onNodeWithText("Open CLIs").performClick()
+        compose.onNodeWithText("Git").performClick()
+        compose.onNodeWithContentDescription("More for northwind-api").performClick()
+        compose.onNodeWithText("Open project").performClick()
 
-        assertEquals("api", pipelines)
-        assertEquals("api", selected)
-        assertEquals(listOf("pipelines", "clis"), tabs)
+        assertEquals(listOf<String?>("api", "api", "api"), opened)
+        assertEquals(listOf("project/pipelines", "project/git", "project"), tabs)
     }
 
     @Test
@@ -284,15 +284,43 @@ class ProjectsTest {
     }
 
     @Test
-    fun tappingAProjectOpensItsClis() {
-        var selected: String? = null
+    fun tappingAProjectOpensItsPage() {
+        var opened: String? = null
         var tab = ""
-        show(view(), app = AppIntents(selectProject = { selected = it }), onTab = { tab = it })
+        show(view(), app = AppIntents(openProject = { opened = it }), onTab = { tab = it })
 
         compose.onNodeWithText("infra").performClick()
 
-        assertEquals("infra", selected)
-        assertEquals("clis", tab)
+        assertEquals("infra", opened)
+        assertEquals(PROJECT_TAB, tab)
+    }
+
+    @Test
+    fun aFailingBadgeOpensThePagesPipelines() {
+        var opened: String? = null
+        var tab = ""
+        show(view(), app = AppIntents(openProject = { opened = it }), onTab = { tab = it })
+
+        compose.onNodeWithContentDescription("Pipelines Failed").performClick()
+
+        assertEquals("api", opened)
+        assertEquals("project/pipelines", tab)
+    }
+
+    @Test
+    fun aRowSaysWhatRunsInItInPlaceOfItsDescription() {
+        val running = listOf(
+            TerminalItem("t1", "Claude", "shop", "claude-code", AgentState.NEEDS_INPUT, FIXED_NOW),
+            TerminalItem("t2", "Codex", "api", "codex-cli", AgentState.WORKING, FIXED_NOW),
+            TerminalItem("t3", "Shell", "api", null, null, FIXED_NOW),
+        )
+        show(view(terminals = running))
+
+        compose.onNodeWithText("1 needs input").assertExists()
+        compose.onNodeWithContentDescription("2 CLIs").assertExists()
+        compose.onNodeWithText("The storefront and checkout").assertDoesNotExist()
+        compose.onNodeWithText("Landing pages and the blog").assertExists()
+        snapshot("projects-activity")
     }
 
     @Test

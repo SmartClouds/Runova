@@ -267,7 +267,8 @@ class GitToolsTest {
         snapshot("git-pr")
 
         compose.onNodeWithText("Approved").assertExists()
-        compose.onNodeWithText("Post as a comment").performClick()
+        // Under the project's name and tabs, the button starts below the fold.
+        compose.onNodeWithText("Post as a comment").performScrollTo().performClick()
 
         assertEquals("Looks fine", posted)
     }

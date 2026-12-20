@@ -68,7 +68,9 @@ import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaType
 import com.runovahq.app.design.runovaGlass
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.ProjectActivityView
 import uniffi.runova_ffi.ProjectAgentView
+import uniffi.runova_ffi.ProjectSection
 import uniffi.runova_ffi.ProjectView
 
 /** What the Projects screen can ask of the core. */
@@ -86,9 +88,12 @@ data class ProjectIntents(
     val icon: (String) -> ByteArray? = { null },
 )
 
-/** The projects of the computer, searched, narrowed to an agent, and the archive behind its button. */
+/**
+ * The projects of the computer, searched, narrowed to an agent, and the archive behind its button.
+ * A project opens to its page, on the tab asked for.
+ */
 @Composable
-internal fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) -> Unit) {
+internal fun ProjectsScreen(view: AppView, intents: AppIntents, onOpen: (String, ProjectSection) -> Unit) {
     val list = view.projectList
     val projects = intents.projects
     var menu by remember { mutableStateOf<String?>(null) }
@@ -103,22 +108,16 @@ internal fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) 
             "Add one in Runova on this computer.",
         )
         else -> Box(Modifier.fillMaxSize()) {
-            ProjectList(view, intents, onTab) { menu = it }
+            ProjectList(view, intents, onOpen) { menu = it }
             val shown = (view.projects + view.archivedProjects).firstOrNull { it.id == menu }
             if (shown != null) {
                 ProjectSheet(
                     shown,
                     projects.icon,
                     onClose = { menu = null },
-                    onOpen = {
+                    onOpen = { part ->
                         menu = null
-                        intents.selectProject(shown.id)
-                        onTab("clis")
-                    },
-                    onPipelines = {
-                        menu = null
-                        intents.pipelines.openProject(shown.id)
-                        onTab("pipelines")
+                        onOpen(shown.id, part)
                     },
                     onArchive = {
                         menu = null
@@ -131,17 +130,10 @@ internal fun ProjectsScreen(view: AppView, intents: AppIntents, onTab: (String) 
 }
 
 @Composable
-private fun ProjectList(view: AppView, intents: AppIntents, onTab: (String) -> Unit, onMenu: (String) -> Unit) {
+private fun ProjectList(view: AppView, intents: AppIntents, onOpen: (String, ProjectSection) -> Unit, onMenu: (String) -> Unit) {
     val list = view.projectList
     val projects = intents.projects
-    val open: (ProjectView) -> Unit = {
-        intents.selectProject(it.id)
-        onTab("clis")
-    }
-    val pipelines: (ProjectView) -> Unit = {
-        intents.pipelines.openProject(it.id)
-        onTab("pipelines")
-    }
+    val activity = view.projectPage.activity
     // Each part keeps to the page's margin, so the agents can scroll out to the edge.
     val side = Modifier.padding(horizontal = 16.dp)
     val row: @Composable (ProjectView) -> Unit = { project ->
@@ -150,8 +142,9 @@ private fun ProjectList(view: AppView, intents: AppIntents, onTab: (String) -> U
             side,
             moving = project.id in list.moving,
             icon = projects.icon,
-            onOpen = { open(project) },
-            onPipelines = { pipelines(project) },
+            activity = activity.firstOrNull { it.projectId == project.id },
+            onOpen = { onOpen(project.id, ProjectSection.CLIS) },
+            onPipelines = { onOpen(project.id, ProjectSection.PIPELINES) },
             onMenu = { onMenu(project.id) },
         )
     }
@@ -328,6 +321,7 @@ private fun ProjectRow(
     modifier: Modifier,
     moving: Boolean,
     icon: (String) -> ByteArray?,
+    activity: ProjectActivityView?,
     onOpen: () -> Unit,
     onPipelines: () -> Unit,
     onMenu: () -> Unit,
@@ -349,12 +343,17 @@ private fun ProjectRow(
         ProjectTile(project, icon, Modifier.alpha(if (project.archived) 0.7f else 1f))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             RunovaText(project.name, style = RunovaType.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-            RunovaText(
-                project.detail ?: project.agentLabel,
-                style = RunovaType.small,
-                color = colors.mutedForeground,
-                maxLines = 1,
-            )
+            // What runs in it matters more on a phone than what it is, so it takes the line.
+            if (activity != null) {
+                ActivityLine(activity)
+            } else {
+                RunovaText(
+                    project.detail ?: project.agentLabel,
+                    style = RunovaType.small,
+                    color = colors.mutedForeground,
+                    maxLines = 1,
+                )
+            }
         }
         val ci = project.ci
         if (moving) {
@@ -426,15 +425,14 @@ internal fun ProjectTile(project: ProjectView, read: (String) -> ByteArray?, mod
     }
 }
 
-/** What can be done with one project: open it, its runs, and the archive. */
+/** What can be done with one project: open it on a tab of its page, and the archive. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProjectSheet(
     project: ProjectView,
     read: (String) -> ByteArray?,
     onClose: () -> Unit,
-    onOpen: () -> Unit,
-    onPipelines: () -> Unit,
+    onOpen: (ProjectSection) -> Unit,
     onArchive: () -> Unit,
 ) {
     val colors = RunovaTheme.colors
@@ -490,8 +488,9 @@ private fun ProjectSheet(
                     }
                 }
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SheetAction("Open CLIs", RunovaIcons.Terminal, BadgeTone.Primary, onOpen)
-                    if (project.hasRepository) SheetAction("Pipelines", RunovaIcons.Pipelines, BadgeTone.Primary, onPipelines)
+                    SheetAction("Open project", RunovaIcons.Folder, BadgeTone.Primary, { onOpen(ProjectSection.CLIS) }, "Its CLIs, Git, pipelines and tasks.")
+                    SheetAction("Git", RunovaIcons.Git, BadgeTone.Primary, { onOpen(ProjectSection.GIT) })
+                    if (project.hasRepository) SheetAction("Pipelines", RunovaIcons.Pipelines, BadgeTone.Primary, { onOpen(ProjectSection.PIPELINES) })
                     if (project.archived) {
                         SheetAction("Restore project", RunovaIcons.Undo, BadgeTone.Success, onArchive, "Back on the list, ready to work on.")
                     } else {

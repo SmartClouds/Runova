@@ -12,6 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -30,13 +34,14 @@ import com.runovahq.app.ui.boards.BoardsOverlay
 import com.runovahq.app.ui.boards.BoardsTab
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.ConnectionView
+import uniffi.runova_ffi.ProjectSection
 import uniffi.runova_ffi.Section
 
 val DeviceTabs = listOf(
     TabItem("projects", "Projects", RunovaIcons.Folder),
     TabItem("clis", "CLIs", RunovaIcons.Terminal),
-    TabItem("git", "Git", RunovaIcons.Git),
     TabItem("status", "Status", RunovaIcons.Monitoring),
+    TabItem("notifications", "Inbox", RunovaIcons.Notifications),
     TabItem("more", "More", RunovaIcons.More),
 )
 
@@ -44,7 +49,6 @@ val DeviceTabs = listOf(
 private val MoreSections = listOf(
     TabItem("studio", "Studio", RunovaIcons.Studio),
     TabItem("prompts", "Prompt Builder", RunovaIcons.Sparkles),
-    TabItem("tasks", "Tasks", RunovaIcons.DoneAll),
     TabItem("teams", "Teams", RunovaIcons.Team),
     TabItem("boards", "Boards", RunovaIcons.Boards),
     TabItem("vault", "Vault", RunovaIcons.Vault),
@@ -52,7 +56,6 @@ private val MoreSections = listOf(
     TabItem("cloudflare", "Cloudflare", RunovaIcons.Cloud),
     TabItem("monitoring", "Monitoring", RunovaIcons.Monitoring),
     TabItem("pipelines", "Pipelines", RunovaIcons.Pipelines),
-    TabItem("notifications", "Notifications", RunovaIcons.Notifications),
     TabItem("remote", "Remote", RunovaIcons.Remote),
 )
 
@@ -64,12 +67,29 @@ fun DeviceShell(
     onTab: (String) -> Unit,
     intents: AppIntents,
 ) {
-    val section = (DeviceTabs + MoreSections).firstOrNull { it.id == tab }?.id ?: "projects"
+    val page = view.projectPage
+    val project = page.project
+    val asked = projectSectionOf(tab)
+    // The page shows once the core has the project, until then the list stays.
+    val pageProject = project?.takeIf { asked != null }
+    val onPage = pageProject != null
+    val section = if (onPage) PROJECT_TAB else (DeviceTabs + MoreSections).firstOrNull { it.id == tab }?.id ?: "projects"
+    val projectSection = shownSection(page.sections, asked ?: ProjectSection.CLIS)
+    var switching by remember { mutableStateOf(false) }
+    val go: (String) -> Unit = { next ->
+        // Leaving the page lets the project go, so the CLIs tab shows every project again.
+        if (asked != null && projectSectionOf(next) == null) intents.openProject(null)
+        onTab(next)
+    }
+    val open: (String, ProjectSection) -> Unit = { id, part ->
+        intents.openProject(id)
+        onTab(projectTab(part))
+    }
     val terminal = view.terminal
     val onShow = when {
         terminal != null -> null
+        onPage -> projectSection.shows()
         section == "clis" -> Section.CLIS
-        section == "git" -> Section.GIT
         section == "status" -> Section.STATUS
         section == "vault" -> Section.VAULT
         section == "deploy" -> Section.DEPLOY
@@ -80,7 +100,6 @@ fun DeviceShell(
         section == "notifications" -> Section.NOTIFICATIONS
         section == "studio" -> Section.STUDIO
         section == "prompts" -> Section.PROMPTS
-        section == "tasks" -> Section.TASKS
         section == "teams" -> Section.TEAMS
         section == "boards" -> Section.BOARDS
         else -> null
@@ -101,11 +120,36 @@ fun DeviceShell(
         DeployOverlay(view, intents.deploy) ||
         (section == "cloudflare" && CloudflareOverlay(view, intents.cloudflare)) ||
         (section == "studio" && StudioOverlay(view, intents.studio)) ||
-        (section == "tasks" && TasksOverlay(view, intents.tasks)) ||
+        (onPage && projectSection == ProjectSection.TASKS && TasksOverlay(view, intents.tasks)) ||
         (section == "teams" && TeamsOverlay(view, intents.teams)) ||
         (section == "monitoring" && MonitorOverlay(view, intents.monitoring)) ||
         PipelineOverlay(view, intents.pipelines)
     ) {
+        return
+    }
+    if (pageProject != null) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                ProjectTopBar(pageProject, connection.systemName, intents.projects.icon, { go("projects") }, { switching = true })
+                ProjectSectionTabs(page.sections, projectSection) { onTab(projectTab(it)) }
+                RunovaIsland(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f)) { ProjectSectionBody(view, projectSection, intents) }
+                    view.notice?.let { NoticeBar(it, intents.dismissNotice) }
+                }
+                RunovaBottomBar(DeviceTabs, "projects", go)
+            }
+            if (switching) {
+                ProjectSwitcher(
+                    view,
+                    intents.projects.icon,
+                    onPick = {
+                        switching = false
+                        intents.openProject(it)
+                    },
+                    onClose = { switching = false },
+                )
+            }
+        }
         return
     }
     Column(Modifier.fillMaxSize()) {
@@ -114,10 +158,6 @@ fun DeviceShell(
         Box(Modifier.weight(1f)) {
             when (section) {
                 "clis" -> ClisScreen(view, intents)
-                "git" -> Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) { GitSection(view, intents.git) }
-                    view.error?.let { ErrorLine(it) }
-                }
                 "status" -> StatusTab(view, intents.status)
                 "vault" -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { VaultTab(view, intents.vault) }
@@ -127,10 +167,6 @@ fun DeviceShell(
                 "cloudflare" -> CloudflareTab(view, intents.cloudflare)
                 "studio" -> StudioTab(view, intents.studio)
                 "prompts" -> PromptsTab(view, intents.prompts)
-                "tasks" -> Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) { TasksTab(view, intents.tasks) }
-                    view.error?.let { ErrorLine(it) }
-                }
                 "teams" -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { TeamsTab(view, intents.teams) }
                     view.error?.let { ErrorLine(it) }
@@ -141,15 +177,15 @@ fun DeviceShell(
                     Box(Modifier.weight(1f)) { PipelinesTab(view, intents.pipelines) }
                     view.error?.let { ErrorLine(it) }
                 }
-                "notifications" -> InboxTab(view, intents.notifications, onTab, showTitle = false)
+                "notifications" -> InboxTab(view, intents.notifications, go, showTitle = false)
                 "remote" -> RemoteTab(connection, intents.remote)
-                "more" -> MoreScreen(onTab, intents.forgetThisPhone, intents.openAbout)
-                else -> ProjectsScreen(view, intents, onTab)
+                "more" -> MoreScreen(go, intents.forgetThisPhone, intents.openAbout)
+                else -> ProjectsScreen(view, intents, open)
             }
         }
         view.notice?.let { NoticeBar(it, intents.dismissNotice) }
         }
-        RunovaBottomBar(DeviceTabs, if (MoreSections.any { it.id == section }) "more" else section, onTab)
+        RunovaBottomBar(DeviceTabs, if (MoreSections.any { it.id == section }) "more" else section, go)
     }
 }
 

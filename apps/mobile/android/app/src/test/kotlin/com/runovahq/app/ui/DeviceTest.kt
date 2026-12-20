@@ -276,26 +276,25 @@ class DeviceTest {
     }
 
     @Test
-    fun choosingAProjectShowsItsClis() {
-        var selected: String? = null
+    fun choosingAProjectOpensItsPage() {
+        var opened: String? = null
         var tab = ""
         show(
             view(),
             tab = "projects",
-            intents = AppIntents(selectProject = { selected = it }),
+            intents = AppIntents(openProject = { opened = it }),
             onTab = { tab = it },
         )
 
         compose.onNodeWithText("Website").performClick()
 
-        assertEquals("p1", selected)
-        assertEquals("clis", tab)
+        assertEquals("p1", opened)
+        assertEquals(PROJECT_TAB, tab)
     }
 
     @Test
     fun aProjectsPipelineBadgeOpensItsPipelines() {
-        var opened: String? = null
-        var selected: String? = null
+        val opened = mutableListOf<String?>()
         var tab = ""
         val sections = mutableListOf<Section?>()
         val failing = project.copy(ci = ProjectCiView(PipelineRunState.FAILED, "Failed"))
@@ -303,19 +302,17 @@ class DeviceTest {
             appView(connection = connected, projects = listOf(failing)),
             tab = "projects",
             intents = AppIntents(
-                selectProject = { selected = it },
+                openProject = { opened += it },
                 openSection = { sections += it },
-                pipelines = PipelineIntents(openProject = { opened = it }),
             ),
             onTab = { tab = it },
         )
 
         compose.onNodeWithContentDescription("Pipelines Failed").performClick()
 
-        assertEquals("p1", opened)
-        assertEquals("pipelines", tab)
-        // The badge is its own target; the row behind it does not open the project's CLIs.
-        assertEquals(null, selected)
+        // The badge is its own target: the page opens on its pipelines, not on its CLIs.
+        assertEquals(listOf<String?>("p1"), opened)
+        assertEquals("project/pipelines", tab)
         // The list keeps its badges fresh while it is on show.
         assertEquals(listOf<Section?>(Section.PROJECTS), sections)
         snapshot("projects-badges")

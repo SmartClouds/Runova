@@ -1,5 +1,8 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -141,11 +144,16 @@ class GitTest {
         compose.onNodeWithText("CONFLICTS").assertExists()
         compose.onNodeWithText("STAGED").assertExists()
         compose.onNodeWithText("CHANGES").assertExists()
-        compose.onNodeWithText("UNTRACKED").assertExists()
         compose.onNodeWithText("changed.ts").assertExists()
         compose.onNodeWithText("src/checkout").assertExists()
         snapshot("git")
+        // Under the project's name and tabs, the last group starts below the fold.
+        changesList().performScrollToNode(hasText("UNTRACKED"))
+        compose.onNodeWithText("UNTRACKED").assertExists()
     }
+
+    /** The list of changes, which scrolls, and not the row of actions over it. */
+    private fun changesList() = compose.onNode(hasScrollToIndexAction())
 
     @Test
     fun theScreenRefreshesWhileOnShow() {
@@ -158,10 +166,12 @@ class GitTest {
     }
 
     @Test
-    fun withNoProjectItAsksForOne() {
+    fun withNoProjectTheProjectsShowInstead() {
         show(view(selected = null, git = screen(state = null)))
 
-        compose.onNodeWithText("Choose a project").assertExists()
+        // Git lives on a project's page, so with none open there is the list to open one from.
+        compose.onNodeWithText("No projects yet").assertExists()
+        compose.onNodeWithText("Choose a project").assertDoesNotExist()
     }
 
     @Test
@@ -291,6 +301,7 @@ class GitTest {
         snapshot("git-selection")
         compose.onNodeWithText("Stage").performClick()
         compose.onNodeWithText("Discard").performClick()
+        changesList().performScrollToNode(hasText("new.md"))
         compose.onNodeWithText("new.md").performClick()
         compose.onNodeWithContentDescription("Clear the selection").performClick()
 

@@ -63,6 +63,7 @@ final class AppModel: NSObject, ObservableObject {
             signOut: { [weak self] in self?.core?.signOut() },
             openSection: { [weak self] in self?.core?.openSection(section: $0) },
             selectProject: { [weak self] in self?.core?.selectProject(projectId: $0) },
+            openProject: { [weak self] in self?.engine?.openProject(projectId: $0) },
             projects: ProjectIntents(
                 refresh: { [weak self] in self?.engine?.refreshProjects() },
                 search: { [weak self] in self?.engine?.projectsSearch(query: $0) },

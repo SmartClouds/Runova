@@ -2163,6 +2163,8 @@ pub struct AppView {
     pub teams: TeamsScreen,
     /// The boards of the account's teams (E144).
     pub boards: BoardsScreen,
+    /// One project's page and the projects to switch to (E178).
+    pub project_page: crate::project_page::ProjectPageView,
 }
 
 impl AppView {
@@ -2191,6 +2193,7 @@ impl AppView {
             monitoring: MonitoringScreen::default(),
             errors: ErrorsScreen::default(),
             boards: BoardsScreen::default(),
+            project_page: Default::default(),
             pipelines: PipelinesScreen::default(),
             account: AccountScreen::default(),
             notifications: NotificationsScreen::default(),

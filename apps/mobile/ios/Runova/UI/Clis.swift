@@ -28,9 +28,11 @@ private func filterTone(_ filter: CliFilter) -> BadgeTone {
     }
 }
 
+/// Every CLI on the computer, or with `inProject` only the open project's, which its page names.
 struct ClisScreen: View {
     let view: AppView
     let intents: AppIntents
+    var inProject = false
 
     @State private var sorting = false
 
@@ -41,7 +43,7 @@ struct ClisScreen: View {
             if list.countLabel == nil && view.terminalsLoading {
                 LoadingRows()
             } else if list.countLabel == nil {
-                if let name = list.projectName {
+                if !inProject, let name = list.projectName {
                     ProjectChip(name: name, intents: intents).padding(.leading, 16).padding(.top, 12)
                 }
                 RunovaEmptyState(
@@ -50,7 +52,7 @@ struct ClisScreen: View {
                         ?? "Start one in Runova on this computer and it shows up here.")
             } else {
                 ClisHeader(list: list, sorting: $sorting, intents: intents.clis)
-                ClisList(list: list, intents: intents)
+                ClisList(list: list, intents: intents, inProject: inProject)
             }
             if let error = view.error { ErrorLine(message: error) }
         }
@@ -222,11 +224,12 @@ private struct FilterTab: View {
 private struct ClisList: View {
     let list: CliListView
     let intents: AppIntents
+    let inProject: Bool
 
     @Environment(\.palette) private var palette
 
     private var narrowed: Bool {
-        list.projectName != nil || list.filter != .all
+        (list.projectName != nil && !inProject) || list.filter != .all
             || !list.query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
@@ -236,7 +239,7 @@ private struct ClisList: View {
                 // "5 CLIs" would only repeat the All tab, so the count shows once the list is narrowed.
                 if narrowed {
                     HStack(spacing: 8) {
-                        if let name = list.projectName { ProjectChip(name: name, intents: intents) }
+                        if !inProject, let name = list.projectName { ProjectChip(name: name, intents: intents) }
                         Spacer(minLength: 0)
                         if let count = list.countLabel {
                             RunovaText(count, style: RunovaType.small, color: palette.mutedForeground, maxLines: 1)

@@ -17,10 +17,11 @@ struct ProjectIntents {
 }
 
 /// The projects of the computer, searched, narrowed to an agent, and the archive behind its button.
+/// A project opens to its page, on the tab asked for.
 struct ProjectsScreen: View {
     let view: AppView
     let intents: AppIntents
-    @Binding var tab: String
+    let onOpen: (String, ProjectSection) -> Void
     /// The project whose menu is open. Set from outside only to draw it in a picture.
     @State var menu: String? = nil
 
@@ -35,20 +36,14 @@ struct ProjectsScreen: View {
                     detail: "Add one in Runova on this computer.")
             } else {
                 ZStack {
-                    ProjectList(view: view, intents: intents, tab: $tab) { menu = $0 }
+                    ProjectList(view: view, intents: intents, onOpen: onOpen) { menu = $0 }
                     if let shown = (view.projects + view.archivedProjects).first(where: { $0.id == menu }) {
                         ProjectSheet(
                             project: shown, read: intents.projects.icon,
                             onClose: { menu = nil },
-                            onOpen: {
+                            onOpen: { part in
                                 menu = nil
-                                intents.selectProject(shown.id)
-                                tab = "clis"
-                            },
-                            onPipelines: {
-                                menu = nil
-                                intents.pipelines.openProject(shown.id)
-                                tab = "pipelines"
+                                onOpen(shown.id, part)
                             },
                             onArchive: {
                                 menu = nil
@@ -68,7 +63,7 @@ struct ProjectsScreen: View {
 private struct ProjectList: View {
     let view: AppView
     let intents: AppIntents
-    @Binding var tab: String
+    let onOpen: (String, ProjectSection) -> Void
     let onMenu: (String) -> Void
 
     private var list: ProjectListView { view.projectList }
@@ -76,14 +71,9 @@ private struct ProjectList: View {
     private func row(_ project: ProjectView) -> some View {
         ProjectRow(
             project: project, moving: list.moving.contains(project.id), read: intents.projects.icon,
-            onOpen: {
-                intents.selectProject(project.id)
-                tab = "clis"
-            },
-            onPipelines: {
-                intents.pipelines.openProject(project.id)
-                tab = "pipelines"
-            },
+            activity: view.projectPage.activity.first { $0.projectId == project.id },
+            onOpen: { onOpen(project.id, .clis) },
+            onPipelines: { onOpen(project.id, .pipelines) },
             onMenu: { onMenu(project.id) })
     }
 
@@ -291,6 +281,7 @@ private struct ProjectRow: View {
     let project: ProjectView
     let moving: Bool
     let read: (String) -> Data?
+    let activity: ProjectActivityView?
     let onOpen: () -> Void
     let onPipelines: () -> Void
     let onMenu: () -> Void
@@ -304,9 +295,14 @@ private struct ProjectRow: View {
                     ProjectTile(project: project, read: read).opacity(project.archived ? 0.7 : 1)
                     VStack(alignment: .leading, spacing: 1) {
                         RunovaText(project.name, style: RunovaType.labelStrong, maxLines: 1)
-                        RunovaText(
-                            project.detail ?? project.agentLabel, style: RunovaType.small,
-                            color: palette.mutedForeground, maxLines: 1)
+                        // What runs in it matters more on a phone than what it is, so it takes the line.
+                        if let activity {
+                            ActivityLine(activity: activity)
+                        } else {
+                            RunovaText(
+                                project.detail ?? project.agentLabel, style: RunovaType.small,
+                                color: palette.mutedForeground, maxLines: 1)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -393,13 +389,12 @@ struct ProjectTile: View {
     }
 }
 
-/// What can be done with one project: open it, its runs, and the archive.
+/// What can be done with one project: open it on a tab of its page, and the archive.
 private struct ProjectSheet: View {
     let project: ProjectView
     let read: (String) -> Data?
     let onClose: () -> Void
-    let onOpen: () -> Void
-    let onPipelines: () -> Void
+    let onOpen: (ProjectSection) -> Void
     let onArchive: () -> Void
 
     @Environment(\.palette) private var palette
@@ -432,9 +427,12 @@ private struct ProjectSheet: View {
                     }
                 }
                 VStack(spacing: 6) {
-                    SheetAction(title: "Open CLIs", icon: RunovaIcons.terminal, tone: .primary, action: onOpen)
+                    SheetAction(
+                        title: "Open project", icon: RunovaIcons.folder, tone: .primary,
+                        detail: "Its CLIs, Git, pipelines and tasks.") { onOpen(.clis) }
+                    SheetAction(title: "Git", icon: RunovaIcons.git, tone: .primary) { onOpen(.git) }
                     if project.hasRepository {
-                        SheetAction(title: "Pipelines", icon: RunovaIcons.pipelines, tone: .primary, action: onPipelines)
+                        SheetAction(title: "Pipelines", icon: RunovaIcons.pipelines, tone: .primary) { onOpen(.pipelines) }
                     }
                     if project.archived {
                         SheetAction(

@@ -16,8 +16,7 @@ use crate::terminals::OpenTerminal;
 use crate::vault::PendingReveal;
 use crate::view::{
     AppView, AuthState, ConfirmView, ConnectionPhase, ConnectionView, DeployScreen, GitScreen,
-    MonitoringScreen, PipelinesScreen, Section, StatusScreen, SystemView,
-    ViewListener,
+    MonitoringScreen, PipelinesScreen, Section, StatusScreen, SystemView, ViewListener,
 };
 use async_trait::async_trait;
 use runova_api::auth::{
@@ -735,6 +734,7 @@ impl Runner {
 
     fn publish(&mut self) {
         crate::clis::draw(&mut self.view);
+        crate::project_page::draw(&mut self.view);
         if self.published.as_ref() != Some(&self.view) {
             if let Some(old) = self.published.take() {
                 let AppView {

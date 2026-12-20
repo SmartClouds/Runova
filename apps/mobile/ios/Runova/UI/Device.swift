@@ -3,8 +3,8 @@ import SwiftUI
 let deviceTabs = [
     TabItem(id: "projects", title: "Projects", icon: RunovaIcons.folder),
     TabItem(id: "clis", title: "CLIs", icon: RunovaIcons.terminal),
-    TabItem(id: "git", title: "Git", icon: RunovaIcons.git),
     TabItem(id: "status", title: "Status", icon: RunovaIcons.monitoring),
+    TabItem(id: "notifications", title: "Inbox", icon: RunovaIcons.notifications),
     TabItem(id: "more", title: "More", icon: RunovaIcons.more),
 ]
 
@@ -12,7 +12,6 @@ let deviceTabs = [
 private let moreSections = [
     TabItem(id: "studio", title: "Studio", icon: RunovaIcons.studio),
     TabItem(id: "prompts", title: "Prompt Builder", icon: RunovaIcons.sparkles),
-    TabItem(id: "tasks", title: "Tasks", icon: RunovaIcons.doneAll),
     TabItem(id: "teams", title: "Teams", icon: RunovaIcons.team),
     TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
     TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
@@ -20,7 +19,6 @@ private let moreSections = [
     TabItem(id: "cloudflare", title: "Cloudflare", icon: RunovaIcons.cloud),
     TabItem(id: "monitoring", title: "Monitoring", icon: RunovaIcons.monitoring),
     TabItem(id: "pipelines", title: "Pipelines", icon: RunovaIcons.pipelines),
-    TabItem(id: "notifications", title: "Notifications", icon: RunovaIcons.notifications),
     TabItem(id: "remote", title: "Remote", icon: RunovaIcons.remote),
 ]
 
@@ -30,12 +28,34 @@ struct DeviceShell: View {
     @Binding var tab: String
     let intents: AppIntents
 
-    private var section: String { (deviceTabs + moreSections).first { $0.id == tab }?.id ?? "projects" }
+    @State private var switching = false
+
+    /// The tab of the project's page asked for, or `nil` when the page is not.
+    private var asked: ProjectSection? { projectSection(of: tab) }
+    /// The page shows once the core has the project, until then the list stays.
+    private var pageProject: ProjectView? { asked == nil ? nil : view.projectPage.project }
+    private var projectPart: ProjectSection { shownSection(view.projectPage.sections, asked ?? .clis) }
+    private var section: String {
+        if pageProject != nil { return projectTabId }
+        return (deviceTabs + moreSections).first { $0.id == tab }?.id ?? "projects"
+    }
+
+    /// Leaving the page lets the project go, so the CLIs tab shows every project again.
+    private func go(_ next: String) {
+        if asked != nil && projectSection(of: next) == nil { intents.openProject(nil) }
+        tab = next
+    }
+
+    private func open(_ id: String, _ part: ProjectSection) {
+        intents.openProject(id)
+        tab = projectTab(part)
+    }
+
     private var onShow: Section? {
         guard view.terminal == nil else { return nil }
+        if pageProject != nil { return projectPart.shows }
         switch section {
         case "clis": return .clis
-        case "git": return .git
         case "status": return .status
         case "vault": return .vault
         case "deploy": return .deploy
@@ -46,7 +66,6 @@ struct DeviceShell: View {
         case "notifications": return .notifications
         case "studio": return .studio
         case "prompts": return .prompts
-        case "tasks": return .tasks
         case "teams": return .teams
         case "boards": return .boards
         default: return nil
@@ -66,7 +85,7 @@ struct DeviceShell: View {
                 StudioVideoScreen(
                     video: video, busy: view.busy, error: view.error, notice: view.notice, tools: view.studioTools,
                     intents: intents.studio)
-            } else if section == "tasks", let detail = view.tasks.detail {
+            } else if pageProject != nil, projectPart == .tasks, let detail = view.tasks.detail {
                 TaskDetailScreen(detail: detail, busy: view.busy, intents: intents.tasks)
             } else if section == "teams", openTeamPage(view.teams) != nil {
                 TeamsOverlay(view: view, intents: intents.teams)
@@ -106,6 +125,34 @@ struct DeviceShell: View {
                 JobLogScreen(log: log, intents: intents.pipelines)
             } else if let run = view.pipelines.run {
                 RunScreen(run: run, intents: intents.pipelines)
+            } else if let project = pageProject {
+                VStack(alignment: .leading, spacing: 0) {
+                    ProjectTopBar(
+                        project: project, systemName: connection.systemName, read: intents.projects.icon,
+                        onBack: { go("projects") }, onSwitch: { switching = true })
+                    ProjectSectionTabs(sections: view.projectPage.sections, chosen: projectPart) {
+                        tab = projectTab($0)
+                    }
+                    RunovaIsland {
+                        ProjectSectionBody(view: view, section: projectPart, intents: intents)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                        if let notice = view.notice {
+                            NoticeBar(message: notice, onDismiss: intents.dismissNotice)
+                        }
+                    }
+                    RunovaBottomBar(tabs: deviceTabs, selected: "projects") { go($0) }
+                }
+                .overlay {
+                    if switching {
+                        ProjectSwitcher(
+                            page: view.projectPage, read: intents.projects.icon,
+                            onPick: {
+                                switching = false
+                                intents.openProject($0)
+                            },
+                            onClose: { switching = false })
+                    }
+                }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     DeviceTopBar(connection: connection, intents: intents)
@@ -113,12 +160,6 @@ struct DeviceShell: View {
                         Group {
                             switch section {
                             case "clis": ClisScreen(view: view, intents: intents)
-                            case "git":
-                                VStack(alignment: .leading, spacing: 0) {
-                                    GitSection(view: view, intents: intents.git)
-                                        .frame(maxHeight: .infinity, alignment: .top)
-                                    if let error = view.error { ErrorLine(message: error) }
-                                }
                             case "status": StatusTab(view: view, intents: intents.status)
                             case "vault":
                                 VStack(alignment: .leading, spacing: 0) {
@@ -130,12 +171,6 @@ struct DeviceShell: View {
                             case "cloudflare": CloudflareTabView(view: view, intents: intents.cloudflare)
                             case "studio": StudioTab(view: view, intents: intents.studio)
                             case "prompts": PromptsTab(view: view, intents: intents.prompts)
-                            case "tasks":
-                                VStack(alignment: .leading, spacing: 0) {
-                                    TasksTab(view: view, intents: intents.tasks)
-                                        .frame(maxHeight: .infinity, alignment: .top)
-                                    if let error = view.error { ErrorLine(message: error) }
-                                }
                             case "teams":
                                 VStack(alignment: .leading, spacing: 0) {
                                     TeamsTab(view: view, intents: intents.teams)
@@ -154,7 +189,7 @@ struct DeviceShell: View {
                                 InboxTab(view: view, intents: intents.notifications, tab: $tab, showTitle: false)
                             case "remote": RemoteTab(connection: connection, intents: intents.remote)
                             case "more": MoreScreen(tab: $tab, onForget: intents.forgetThisPhone, onAbout: intents.openAbout)
-                            default: ProjectsScreen(view: view, intents: intents, tab: $tab)
+                            default: ProjectsScreen(view: view, intents: intents, onOpen: open)
                             }
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -164,7 +199,7 @@ struct DeviceShell: View {
                     }
                     RunovaBottomBar(
                         tabs: deviceTabs, selected: moreSections.contains { $0.id == section } ? "more" : section
-                    ) { tab = $0 }
+                    ) { go($0) }
                 }
             }
         }

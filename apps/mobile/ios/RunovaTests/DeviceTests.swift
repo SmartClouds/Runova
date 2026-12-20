@@ -668,9 +668,13 @@ func fixtureView(
     demo: Bool = false,
     tasks: TasksScreen = noTasks,
     teams: TeamsScreen = noTeams,
-    boards: BoardsScreen = noBoards
+    boards: BoardsScreen = noBoards,
+    projectPage: ProjectPageView? = nil
 ) -> AppView {
-    AppView(
+    // A test that only names the chosen project still gets a page to show it on.
+    let known = projects + archivedProjects
+    let standIn = selected.flatMap { id in known.contains { $0.id == id } ? nil : fixtureProject(id, "northwind-shop") }
+    return AppView(
         auth: auth, hubConnected: true, systems: systems, systemsLoading: false, connection: connection,
         projects: projects, archivedProjects: archivedProjects,
         projectList: projectList ?? fixtureProjectList(projects, archived: archivedProjects),
@@ -683,7 +687,10 @@ func fixtureView(
         busy: false, notice: notice, confirm: confirm, error: error, showIntro: showIntro, appVersion: appVersion, studio: studio, gitTools: gitTools, autoFix: autoFix, prompts: prompts, studioTools: studioTools, gitMore: gitMore, encryption: encryption, qrSignIn: qrSignIn,
         passkeySignIn: passkeySignIn, providerSignIn: providerSignIn, continueInBrowser: continueInBrowser,
         lock: lock, passcode: passcode, recoveryPhrases: recoveryPhrases, send: send, receive: receive,
-        accounts: accounts, demo: demo, tasks: tasks, teams: teams, boards: boards)
+        accounts: accounts, demo: demo, tasks: tasks, teams: teams, boards: boards,
+        projectPage: projectPage
+            ?? projectPageSample(
+                projects: known + (standIn.map { [$0] } ?? []), terminals: terminals, selectedProject: selected))
 }
 
 /// A project as the core sends it, with what a test does not care about left plain.

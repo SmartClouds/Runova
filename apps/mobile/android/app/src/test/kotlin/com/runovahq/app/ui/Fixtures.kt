@@ -1,5 +1,7 @@
 package com.runovahq.app.ui
 
+import uniffi.runova_ffi.ProjectPageView
+import uniffi.runova_ffi.projectPageSample
 import uniffi.runova_ffi.AccountItem
 import uniffi.runova_ffi.AccountsView
 import uniffi.runova_ffi.PushLabelView
@@ -236,6 +238,14 @@ fun appView(
     boards: BoardsScreen = noBoards,
     archivedProjects: List<ProjectView> = emptyList(),
     projectList: ProjectListView = projectList(projects, archivedProjects),
+    // A test that only names the chosen project still gets a page to show it on.
+    projectPage: ProjectPageView = projectPageSample(
+        projects + archivedProjects + listOfNotNull(
+            selected?.takeIf { id -> (projects + archivedProjects).none { it.id == id } }?.let { project(it, "northwind-shop") },
+        ),
+        terminals,
+        selected,
+    ),
 ) = AppView(
     auth,
     true,
@@ -291,6 +301,7 @@ fun appView(
     tasks,
     teams,
     boards,
+    projectPage,
 )
 
 /** A project as the core sends it, with what a test does not care about left plain. */

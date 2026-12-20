@@ -100,7 +100,7 @@ final class ProjectsTests: XCTestCase {
 
     func testMenu() throws {
         let screen = RunovaTheme(dark: true) {
-            ProjectsScreen(view: view(), intents: intents, tab: .constant("projects"), menu: "site")
+            ProjectsScreen(view: view(), intents: intents, onOpen: { _, _ in }, menu: "site")
         }
         try renderSnapshot(screen, "projects-menu")
     }

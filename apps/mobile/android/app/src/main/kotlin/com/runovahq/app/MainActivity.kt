@@ -156,6 +156,7 @@ class MainActivity : FragmentActivity(), ViewListener {
             signOut = { core.signOut() },
             openSection = { core.openSection(it) },
             selectProject = { core.selectProject(it) },
+            openProject = { engine.openProject(it) },
             projects = ProjectIntents(
                 refresh = { engine.refreshProjects() },
                 search = { engine.projectsSearch(it) },

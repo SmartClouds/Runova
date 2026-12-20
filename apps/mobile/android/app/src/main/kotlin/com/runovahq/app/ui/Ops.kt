@@ -355,8 +355,9 @@ private fun ProjectPipelineCard(project: PipelineProjectView, onClick: () -> Uni
     }
 }
 
+/** One project's workflows and their latest runs, as its page and the Pipelines tab show them. */
 @Composable
-private fun ProjectPipelines(view: AppView, intents: PipelineIntents) {
+internal fun ProjectPipelines(view: AppView, intents: PipelineIntents) {
     val status = view.pipelines.status
     when {
         status == null -> LoadingRows()

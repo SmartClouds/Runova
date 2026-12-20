@@ -9,6 +9,8 @@ struct AppIntents {
     var signOut: () -> Void = {}
     var openSection: (Section?) -> Void = { _ in }
     var selectProject: (String?) -> Void = { _ in }
+    /// Opens a project's page, or closes it with `nil` (E178).
+    var openProject: (String?) -> Void = { _ in }
     var projects = ProjectIntents()
     var openTerminal: (String) -> Void = { _ in }
     var closeTerminal: () -> Void = {}
