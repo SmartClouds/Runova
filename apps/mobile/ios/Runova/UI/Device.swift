@@ -70,14 +70,10 @@ struct DeviceShell: View {
                 TaskDetailScreen(detail: detail, busy: view.busy, intents: intents.tasks)
             } else if section == "teams", openTeamPage(view.teams) != nil {
                 TeamsOverlay(view: view, intents: intents.teams)
-            } else if let pr = view.gitMore.pr {
-                PrScreen(pr: pr, intents: intents.git)
             } else if let tags = view.gitTools.tags {
                 TagsScreen(tags: tags, error: view.error, version: view.gitMore.version, intents: intents.git)
             } else if let diff = view.git.diff {
                 DiffScreen(diff: diff, intents: intents.git)
-            } else if view.git.branchesOpen {
-                BranchesScreen(git: view.git, intents: intents.git)
             } else if let provider = view.status.providers.first(where: { $0.providerId == view.status.detail }) {
                 ProviderScreen(provider: provider, intents: intents.status)
             } else if let entry = view.vault.entries.first(where: { $0.id == view.vault.openEntry }) {
@@ -117,7 +113,7 @@ struct DeviceShell: View {
                             case "clis": ClisScreen(view: view, intents: intents)
                             case "git":
                                 VStack(alignment: .leading, spacing: 0) {
-                                    GitChangesScreen(view: view, intents: intents.git)
+                                    GitSection(view: view, intents: intents.git)
                                         .frame(maxHeight: .infinity, alignment: .top)
                                     if let error = view.error { ErrorLine(message: error) }
                                 }

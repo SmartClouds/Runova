@@ -1,13 +1,15 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hasGit, initGitRepo } from '../../test/main/fixtures';
 import {
   assertConflicted,
   assertUntracked,
+  discardPaths,
   readCommitFileImageDiff,
   readFileImageDiff,
   readWorkspaceGitState,
+  undoDiscard,
 } from './workspaceGit';
 
 /**
@@ -258,5 +260,34 @@ describe.runIf(git)('readCommitFileImageDiff', () => {
     const diff = await readCommitFileImageDiff(repo.dir, hash, 'logo.png');
     expect(diff.original).toBeNull();
     expect(diff.modified?.dataUrl).toBe(asDataUrl(RED));
+  });
+});
+
+/** Git may write CRLF on Windows when it restores a file; the text is what matters here. */
+const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+
+describe.runIf(git)('putting a discard back', () => {
+  it('restores the file in the repository it was discarded from', async () => {
+    const repo = initGitRepo({ 'a.ts': 'one\n' });
+    writeFileSync(join(repo.dir, 'a.ts'), 'two\n');
+    const { undoToken } = await discardPaths(repo.dir, ['a.ts'], 'unstaged');
+
+    await undoDiscard(undoToken ?? '', repo.dir);
+
+    expect(read(join(repo.dir, 'a.ts'))).toBe('two\n');
+  });
+
+  it('refuses a token from another repository and leaves it usable there', async () => {
+    const repo = initGitRepo({ 'a.ts': 'one\n' });
+    const other = initGitRepo({ 'a.ts': 'other\n' });
+    writeFileSync(join(repo.dir, 'a.ts'), 'two\n');
+    const { undoToken } = await discardPaths(repo.dir, ['a.ts'], 'unstaged');
+
+    await expect(undoDiscard(undoToken ?? '', other.dir)).rejects.toThrow('no longer be undone');
+
+    expect(read(join(other.dir, 'a.ts'))).toBe('other\n');
+    expect(read(join(repo.dir, 'a.ts'))).toBe('one\n');
+    await undoDiscard(undoToken ?? '', repo.dir);
+    expect(read(join(repo.dir, 'a.ts'))).toBe('two\n');
   });
 });

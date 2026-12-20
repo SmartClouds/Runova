@@ -30,7 +30,10 @@ import uniffi.runova_ffi.GitPrInfoView
 import uniffi.runova_ffi.GitPrSuggestionView
 import uniffi.runova_ffi.GitPrView
 import uniffi.runova_ffi.GitGroup
+import uniffi.runova_ffi.GitGroupView
 import uniffi.runova_ffi.GitScreen
+import uniffi.runova_ffi.GitTab
+import uniffi.runova_ffi.GitTone
 import uniffi.runova_ffi.GitStateView
 import uniffi.runova_ffi.GitTagChannelView
 import uniffi.runova_ffi.GitTagOptionView
@@ -50,11 +53,21 @@ private val computer = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED
 private val project = project("p1", "Website", emptyList(), true, true)
 
 private fun file(path: String, group: GitGroup, conflict: String? = null) =
-    GitFileView(path, null, group, "M", conflict, 3u, 1u, false)
+    GitFileView(path, null, group, "M", conflict, 3u, 1u, false, name = path, letter = "M", statusLabel = "Modified", tone = GitTone.WARNING)
 
-private fun gitWith(files: List<GitFileView>) = GitScreen(
-    GitStateView(true, "main", false, "origin/main", 0u, 0u, true, null, files, false, "GitHub", "Pull request"),
-    false, null, false, emptyList(), emptyList(),
+private fun gitWith(
+    files: List<GitFileView>,
+    tab: GitTab = GitTab.CHANGES,
+    changeLabel: String = "Pull request",
+) = GitScreen(
+    GitStateView(
+        true, "main", false, "origin/main", 0u, 0u, true, null, files, false, "GitHub", changeLabel,
+        groups = files.map { it.group }.distinct().map { GitGroupView(it, it.name, 1u, null, null, false) },
+        syncLabel = "Sync",
+        syncDetail = "Up to date",
+        canSync = true,
+    ),
+    false, null, emptyList(), emptyList(), tab = tab,
 )
 
 private val options = listOf(
@@ -92,7 +105,16 @@ class GitToolsTest {
         files: List<GitFileView>,
         tools: GitToolsScreen = GitToolsScreen(null, null, null),
         more: GitMoreScreen = GitMoreScreen(null, null),
-    ) = appView(connection = computer, projects = listOf(project), selected = "p1", git = gitWith(files), gitTools = tools, gitMore = more)
+        changeLabel: String = "Pull request",
+    ) = appView(
+        connection = computer,
+        projects = listOf(project),
+        selected = "p1",
+        // A pull request shows on its own tab of the Git section.
+        git = gitWith(files, if (more.pr != null) GitTab.PULL_REQUEST else GitTab.CHANGES, changeLabel),
+        gitTools = tools,
+        gitMore = more,
+    )
 
     private val noPr = GitPrView(
         false, "Pull request", "Open on GitHub", "Open pull request", "Finish on GitHub", "fix/login", "main", "2 commits to send", false, true, null, null, false, null, false, null, null, null, null,
@@ -259,7 +281,8 @@ class GitToolsTest {
             finishLabel = "Finish on GitLab",
             pr = openPr.pr!!.copy(numberLabel = "!12"),
         )
-        show(view(emptyList(), more = GitMoreScreen(onGitlab, null)), GitIntents())
+        // The core names the tab in the host's words, as it does for a GitLab project.
+        show(view(emptyList(), more = GitMoreScreen(onGitlab, null), changeLabel = "Merge request"), GitIntents())
 
         compose.onNodeWithText("Merge request").assertExists()
         compose.onNodeWithText("!12").assertExists()

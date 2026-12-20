@@ -4,7 +4,7 @@
 mod common;
 
 use common::{World, connected};
-use runova_ffi::view::Section;
+use runova_ffi::view::{GitTab, Section};
 use serde_json::{Value, json};
 
 fn state(host: Value) -> Value {
@@ -38,7 +38,7 @@ async fn on_git(host: Value) -> World {
 async fn on_change(host: Value, answer: Value) -> World {
     let world = on_git(host).await;
     world.computer.answer("git.pr", answer);
-    world.engine.git_open_pr();
+    world.engine.git_show_tab(GitTab::PullRequest);
     world
         .until(
             |v| v.git_more.pr.as_ref().is_some_and(|p| !p.loading),

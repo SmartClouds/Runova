@@ -97,6 +97,16 @@ describe('the method table', () => {
   });
 });
 
+describe('git on a phone, as the desktop has it (E173 to E177)', () => {
+  const git = (name: string) => MANAGE_METHODS[name];
+
+  it('syncs, puts a discard back and applies a stash, each a plain write', () => {
+    for (const name of ['git.sync', 'git.undoDiscard', 'git.stashApply']) {
+      expect(git(name), name).toEqual({ scope: 'git', risk: 'write' });
+    }
+  });
+});
+
 describe('the methods of teams (E169)', () => {
   const teams = Object.entries(MANAGE_METHODS).filter(([name]) => name.startsWith('teams.'));
 

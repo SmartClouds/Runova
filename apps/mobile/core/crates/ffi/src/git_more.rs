@@ -229,7 +229,7 @@ impl Runner {
         HostWords::of(gitlab.then_some("gitlab"))
     }
 
-    fn more_call(
+    pub(crate) fn more_call(
         &mut self,
         method: &'static str,
         params: Value,
@@ -345,43 +345,41 @@ impl Runner {
     }
 }
 
+impl Runner {
+    /// Fills the pull request tab, asking the computer for where the branch stands.
+    pub(crate) fn open_pr(&mut self) {
+        let r = self;
+        r.view.error = None;
+        let words = r.host_words();
+        let mut view = GitPrView {
+            loading: true,
+            title: String::new(),
+            open_label: String::new(),
+            create_label: String::new(),
+            finish_label: String::new(),
+            branch_label: String::new(),
+            base: String::new(),
+            ahead_label: String::new(),
+            dirty: false,
+            can_create: false,
+            note: None,
+            pr: None,
+            suggesting: false,
+            suggestion: None,
+            reviewing: false,
+            review: None,
+            review_note: None,
+            fallback_url: None,
+            error: None,
+        };
+        label_pr(&mut view, words);
+        r.view.git_more.pr = Some(view);
+        r.load_pr();
+    }
+}
+
 #[uniffi::export]
 impl Engine {
-    pub fn git_open_pr(&self) {
-        self.run(|r| {
-            r.view.error = None;
-            let words = r.host_words();
-            let mut view = GitPrView {
-                loading: true,
-                title: String::new(),
-                open_label: String::new(),
-                create_label: String::new(),
-                finish_label: String::new(),
-                branch_label: String::new(),
-                base: String::new(),
-                ahead_label: String::new(),
-                dirty: false,
-                can_create: false,
-                note: None,
-                pr: None,
-                suggesting: false,
-                suggestion: None,
-                reviewing: false,
-                review: None,
-                review_note: None,
-                fallback_url: None,
-                error: None,
-            };
-            label_pr(&mut view, words);
-            r.view.git_more.pr = Some(view);
-            r.load_pr();
-        });
-    }
-
-    pub fn git_close_pr(&self) {
-        self.run(|r| r.view.git_more.pr = None);
-    }
-
     pub fn git_suggest_pr(&self) {
         self.run(|r| {
             let (Some(project), Some(base)) = (

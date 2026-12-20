@@ -736,3 +736,209 @@ struct RunovaSkeleton: View {
             .frame(width: width, height: 14)
     }
 }
+
+private let smallStrong = RunovaTextStyle(size: 12, lineHeight: 16, weight: 600)
+private let captionStrong = RunovaTextStyle(size: 11, lineHeight: 14, weight: 600)
+
+/// A row of parts to switch between, as a pill track with the chosen part lit.
+struct RunovaSegmented: View {
+    let items: [String]
+    let selected: Int
+    let onSelect: (Int) -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                let on = index == selected
+                Button {
+                    onSelect(index)
+                } label: {
+                    RunovaText(
+                        item, style: on ? smallStrong : RunovaType.smallMedium,
+                        color: on ? palette.primary : palette.mutedForeground, maxLines: 1
+                    )
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .background(Capsule().fill(on ? palette.primary.opacity(0.15) : Color.clear))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+            }
+        }
+        .padding(3)
+        .frame(maxWidth: .infinity)
+        .background(
+            Capsule()
+                .fill(palette.foreground.opacity(0.05))
+                .overlay(Capsule().strokeBorder(palette.foreground.opacity(0.08), lineWidth: 1)))
+    }
+}
+
+/// Something small to tap that only has an icon, named for a screen reader.
+struct RunovaIconButton: View {
+    let icon: String
+    let label: String
+    var tint: Color?
+    var enabled = true
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let ink = tint ?? palette.mutedForeground
+        Button(action: action) {
+            RunovaIcon(glyph: icon, size: 15, color: enabled ? ink : ink.opacity(0.4))
+                .frame(width: 40, height: 40)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Round at the top only, for a panel that rises from the bottom.
+private struct TopRounded: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(
+            UIBezierPath(
+                roundedRect: rect, byRoundingCorners: [.topLeft, .topRight],
+                cornerRadii: CGSize(width: radius, height: radius)
+            ).cgPath)
+    }
+}
+
+/// A panel that rises from the bottom over what is on show, with a scrim that closes it.
+struct RunovaSheet<Content: View>: View {
+    let title: String
+    let onClose: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shape = TopRounded(radius: 22)
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Capsule()
+                    .fill(palette.foreground.opacity(0.18))
+                    .frame(width: 36, height: 4)
+                    .padding(.top, 9)
+                    .frame(maxWidth: .infinity)
+                HStack(spacing: 0) {
+                    RunovaText(title, style: RunovaType.heading, maxLines: 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    RunovaIconButton(icon: RunovaIcons.close, label: "Close", action: onClose)
+                }
+                .padding(.leading, 20)
+                .padding(.trailing, 8)
+                .padding(.top, 4)
+                VStack(alignment: .leading, spacing: 10) { content() }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, 20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity)
+            .background(shape.fill(palette.popover))
+            .overlay(shape.stroke(palette.foreground.opacity(0.1), lineWidth: 1))
+            .clipShape(shape)
+            .contentShape(shape)
+            .padding(.top, 28)
+            .accessibilityAddTraits(.isModal)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+/// A short word about what just happened, with one thing to do about it.
+struct RunovaSnackbar: View {
+    let text: String
+    var action: String?
+    var onAction: () -> Void = {}
+    var onDismiss: (() -> Void)?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        HStack(spacing: 0) {
+            RunovaText(text, style: RunovaType.small, maxLines: 2)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let action {
+                Button(action: onAction) {
+                    RunovaText(action, style: smallStrong, color: palette.primary, maxLines: 1)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 40)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if let onDismiss {
+                RunovaIconButton(icon: RunovaIcons.close, label: "Dismiss", action: onDismiss)
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(shape.fill(palette.popover))
+        .overlay(shape.strokeBorder(palette.foreground.opacity(0.12), lineWidth: 1))
+    }
+}
+
+/// Lines added and removed, as numbers and five blocks the way the desktop sums a change.
+struct RunovaDiffStat: View {
+    let additions: Int
+    let deletions: Int
+    var blocks = true
+
+    @Environment(\.palette) private var palette
+
+    /// How many of the five blocks are green and red. Each side that changed at all gets at least one.
+    private var split: (green: Int, red: Int) {
+        let total = additions + deletions
+        var green = total == 0 ? 0 : Int((Double(additions) * 5 / Double(total)).rounded())
+        if additions > 0 { green = max(green, 1) }
+        if deletions > 0 { green = min(green, 4) }
+        return (green, deletions > 0 ? 5 - green : 0)
+    }
+
+    var body: some View {
+        let parts = split
+        HStack(spacing: 6) {
+            // A side with no lines says nothing when the other side has some: "-41" reads better than "+0 -41".
+            if additions > 0 || additions + deletions == 0 {
+                RunovaText("+\(additions)", style: captionStrong, color: palette.success, maxLines: 1)
+            }
+            if deletions > 0 || additions + deletions == 0 {
+                RunovaText("-\(deletions)", style: captionStrong, color: palette.destructive, maxLines: 1)
+            }
+            if blocks && additions + deletions > 0 {
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(
+                                index < parts.green
+                                    ? palette.success
+                                    : index < parts.green + parts.red
+                                        ? palette.destructive : palette.foreground.opacity(0.12)
+                            )
+                            .frame(width: 7, height: 7)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(additions) line\(additions == 1 ? "" : "s") added, \(deletions) removed")
+    }
+}

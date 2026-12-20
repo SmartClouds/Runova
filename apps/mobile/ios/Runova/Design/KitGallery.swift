@@ -42,6 +42,11 @@ struct KitGallery: View {
                 }
                 RunovaTextField(value: .constant(""), placeholder: "Search projects")
                 RunovaTextField(value: .constant("runova-link"), placeholder: "")
+                RunovaSegmented(items: ["Changes", "History", "Branches"], selected: 0) { _ in }
+                HStack(spacing: 16) {
+                    RunovaDiffStat(additions: 24, deletions: 7)
+                    RunovaDiffStat(additions: 0, deletions: 41)
+                }
                 RunovaSkeleton(width: 180)
                 RunovaEmptyState(
                     icon: RunovaIcons.folder, title: "No projects yet", detail: "Add one on your computer.")

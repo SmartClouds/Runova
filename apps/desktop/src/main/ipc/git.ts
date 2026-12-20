@@ -256,6 +256,20 @@ export async function pushProject(projectId: string): Promise<GitOpResult> {
   return result;
 }
 
+/** Fetch, pull, then push the current branch: the sync button, for the window and a phone. */
+export async function syncProject(projectId: string): Promise<GitOpResult> {
+  const cwd = await getProjectPath(projectId);
+  const result = await runGitOp(async () => {
+    const fetchOut = await git(cwd, ['fetch', '--all', '--prune']);
+    const pullOut = await git(cwd, ['pull']);
+    const branch = await currentBranch(cwd);
+    const pushOut = branch ? await pushCurrentBranch(cwd, branch) : '';
+    return [fetchOut, pullOut, pushOut].filter(Boolean).join('\n');
+  });
+  if (result.ok) schedulePipelineCheck(projectId);
+  return result;
+}
+
 export async function suggestBranchName(
   projectId: string,
   requestId?: string,
@@ -828,18 +842,10 @@ function registerRepoHandlers(): void {
     (_event, projectId: string): Promise<GitOpResult> => pushProject(projectId),
   );
 
-  ipcMain.handle(IPC.git.sync, async (_event, projectId: string): Promise<GitOpResult> => {
-    const cwd = await getProjectPath(projectId);
-    const result = await runGitOp(async () => {
-      const fetchOut = await git(cwd, ['fetch', '--all', '--prune']);
-      const pullOut = await git(cwd, ['pull']);
-      const branch = await currentBranch(cwd);
-      const pushOut = branch ? await pushCurrentBranch(cwd, branch) : '';
-      return [fetchOut, pullOut, pushOut].filter(Boolean).join('\n');
-    });
-    if (result.ok) schedulePipelineCheck(projectId);
-    return result;
-  });
+  ipcMain.handle(
+    IPC.git.sync,
+    (_event, projectId: string): Promise<GitOpResult> => syncProject(projectId),
+  );
 
   ipcMain.handle(
     IPC.git.commit,

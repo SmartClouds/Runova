@@ -365,10 +365,24 @@ export async function backupPaths(root: string, paths: string[]): Promise<string
   return token;
 }
 
-export async function undoDiscard(token: string): Promise<void> {
+function sameFolder(a: string, b: string): boolean {
+  const norm = (folder: string) => {
+    const full = resolve(folder);
+    return process.platform === 'win32' ? full.toLowerCase() : full;
+  };
+  return norm(a) === norm(b);
+}
+
+/**
+ * Puts discarded files back. With `root`, only a discard made in that repository counts, so a
+ * token from one project can never write into another.
+ */
+export async function undoDiscard(token: string, root?: string): Promise<void> {
   pruneBackups(Date.now());
   const backup = discardBackups.get(token);
-  if (!backup) throw new Error('That change can no longer be undone.');
+  if (!backup || (root !== undefined && !sameFolder(backup.root, root))) {
+    throw new Error('That change can no longer be undone.');
+  }
   discardBackups.delete(token);
   for (const { path, blobId } of backup.files) {
     const absolute = join(backup.root, path);

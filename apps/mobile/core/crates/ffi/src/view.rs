@@ -1144,6 +1144,85 @@ pub struct GitFileView {
     pub additions: Option<u32>,
     pub deletions: Option<u32>,
     pub binary: bool,
+    /// The last part of the path, shown large.
+    #[uniffi(default = "")]
+    pub name: String,
+    /// Where it sits, shown under the name. None at the top of the repository.
+    #[uniffi(default = None)]
+    pub folder: Option<String>,
+    /// M, A, D, R, C, T, ! for a conflict, or U for a new file, as on the desktop.
+    #[uniffi(default = "")]
+    pub letter: String,
+    /// What the letter means, for a screen reader: "Modified", "Renamed from lib/old.ts".
+    #[uniffi(default = "")]
+    pub status_label: String,
+    pub tone: GitTone,
+    /// Part of the selection being acted on.
+    #[uniffi(default = false)]
+    pub selected: bool,
+}
+
+/// The colour a change is tinted with, the same buckets the desktop uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum GitTone {
+    #[default]
+    Neutral,
+    Primary,
+    Success,
+    Warning,
+    Danger,
+}
+
+/// What can be done to changed files from the phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GitFileAction {
+    Stage,
+    Unstage,
+    Discard,
+}
+
+/// One heading of the changes list.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitGroupView {
+    pub group: GitGroup,
+    /// "Conflicts", "Staged", "Changes" or "Untracked".
+    pub title: String,
+    pub count: u32,
+    /// Stage or unstage the whole group; none for conflicts.
+    pub action: Option<GitFileAction>,
+    /// "Stage all" or "Unstage all".
+    pub action_label: Option<String>,
+    /// Its changes can be thrown away (asks first).
+    pub can_discard: bool,
+}
+
+/// Which part of the Git section is on show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum GitTab {
+    #[default]
+    Changes,
+    History,
+    Branches,
+    PullRequest,
+}
+
+/// Files picked by a long press, all from one group.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitSelectionView {
+    pub group: GitGroup,
+    pub paths: Vec<String>,
+    pub count: u32,
+    /// "2 files selected".
+    pub label: String,
+    /// What the selection can have done to it, in the order to show.
+    pub actions: Vec<GitFileAction>,
+}
+
+/// A discard that can still be put back, for a few minutes.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitUndoView {
+    pub label: String,
+    pub token: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1162,6 +1241,25 @@ pub struct GitStateView {
     pub host_name: String,
     /// "Pull request" or "Merge request".
     pub change_label: String,
+    /// The headings of the changes list, in order, only those with files.
+    #[uniffi(default = [])]
+    pub groups: Vec<GitGroupView>,
+    /// "Sync", "Push 3", "Pull 1" or "Publish".
+    #[uniffi(default = "")]
+    pub sync_label: String,
+    /// What the sync button would do, or how the branch stands: "1 to push, 2 to pull".
+    #[uniffi(default = "")]
+    pub sync_detail: String,
+    #[uniffi(default = false)]
+    pub can_sync: bool,
+    #[uniffi(default = 0)]
+    pub staged_count: u32,
+    /// "Commit 2 files".
+    #[uniffi(default = "")]
+    pub commit_label: String,
+    /// "A merge is in progress", while one is.
+    #[uniffi(default = None)]
+    pub operation_label: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1206,9 +1304,16 @@ pub struct GitScreen {
     pub state: Option<GitStateView>,
     pub loading: bool,
     pub diff: Option<GitDiffView>,
-    pub branches_open: bool,
     pub branches: Vec<GitBranchView>,
     pub stashes: Vec<GitStashView>,
+    pub tab: GitTab,
+    #[uniffi(default = None)]
+    pub selection: Option<GitSelectionView>,
+    #[uniffi(default = None)]
+    pub undo: Option<GitUndoView>,
+    /// "Syncing", "Pulling" and the like, while the computer works on it.
+    #[uniffi(default = None)]
+    pub working: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

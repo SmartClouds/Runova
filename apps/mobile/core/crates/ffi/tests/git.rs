@@ -1,7 +1,7 @@
 mod common;
 
 use common::{World, connected};
-use runova_ffi::view::{DiffLineKind, GitGroup, Section};
+use runova_ffi::view::{DiffLineKind, GitGroup, GitTab, Section};
 use serde_json::{Value, json};
 
 fn state() -> Value {
@@ -304,10 +304,14 @@ async fn branches_and_stashes_load_together() {
         json!([{"ref": "stash@{0}", "message": "WIP"}]),
     );
 
-    world.engine.open_git_branches();
+    world.engine.git_show_tab(GitTab::Branches);
     let view = world
         .until(
-            |v| v.git.branches_open && !v.git.branches.is_empty() && !v.git.stashes.is_empty(),
+            |v| {
+                v.git.tab == GitTab::Branches
+                    && !v.git.branches.is_empty()
+                    && !v.git.stashes.is_empty()
+            },
             "the lists",
         )
         .await;

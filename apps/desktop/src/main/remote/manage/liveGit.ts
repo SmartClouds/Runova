@@ -23,6 +23,7 @@ import {
   stashDrop,
   stashPush,
   stashRestore,
+  undoDiscard,
   unstagePaths,
 } from '../../git/workspaceGit';
 import {
@@ -41,6 +42,7 @@ import {
   suggestCommitMessage,
   suggestTag,
   swapVersionFile,
+  syncProject,
   workspaceGitOp,
 } from '../../ipc/git';
 import {
@@ -123,6 +125,11 @@ export const liveGit: ManageGitDeps = {
       return 'Unstaged.';
     }),
   discard: discardChanges,
+  undoDiscard: (projectId, token) =>
+    workspaceGitOp(projectId, async ({ root }) => {
+      await undoDiscard(token, root);
+      return 'Put back.';
+    }),
   commit: commitStagedChanges,
   fetch: async (projectId) => {
     const cwd = await getProjectPath(projectId);
@@ -133,6 +140,7 @@ export const liveGit: ManageGitDeps = {
     return runGitOp(() => runGit(cwd, ['pull']));
   },
   push: pushProject,
+  sync: syncProject,
   checkout: async (projectId, name) => {
     const cwd = await getProjectPath(projectId);
     return runGitOp(() => checkoutBranch(cwd, name));
@@ -145,12 +153,12 @@ export const liveGit: ManageGitDeps = {
     const cwd = await getProjectPath(projectId);
     return runGitOp(() => deleteBranch(cwd, name, { deleteRemote: false, force: false }));
   },
-  stashPush: (projectId, message) =>
-    workspaceGitOp(projectId, ({ root }) =>
-      stashPush(root, { includeUntracked: false, keepIndex: false, message }),
-    ),
+  stashPush: (projectId, options) =>
+    workspaceGitOp(projectId, ({ root }) => stashPush(root, options)),
   stashPop: (projectId, ref) =>
     workspaceGitOp(projectId, ({ root }) => stashRestore(root, ref, 'pop')),
+  stashApply: (projectId, ref) =>
+    workspaceGitOp(projectId, ({ root }) => stashRestore(root, ref, 'apply')),
   stashDrop: (projectId, ref) => workspaceGitOp(projectId, ({ root }) => stashDrop(root, ref)),
   resolve: (projectId, path, pick) =>
     workspaceGitOp(projectId, async ({ root }) => {

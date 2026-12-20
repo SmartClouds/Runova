@@ -128,6 +128,10 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'git.deleteBranch': { scope: 'git', risk: 'danger' },
   'git.stashDrop': { scope: 'git', risk: 'danger' },
   'git.abort': { scope: 'git', risk: 'danger' },
+  // E173: the Git tab's header and changes, as the desktop's panel has them.
+  'git.sync': { scope: 'git', risk: 'write' },
+  'git.undoDiscard': { scope: 'git', risk: 'write' },
+  'git.stashApply': { scope: 'git', risk: 'write' },
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },

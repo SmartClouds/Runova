@@ -115,7 +115,7 @@ fun DeviceShell(
             when (section) {
                 "clis" -> ClisScreen(view, intents)
                 "git" -> Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) { GitChangesScreen(view, intents.git) }
+                    Box(Modifier.weight(1f)) { GitSection(view, intents.git) }
                     view.error?.let { ErrorLine(it) }
                 }
                 "status" -> StatusTab(view, intents.status)

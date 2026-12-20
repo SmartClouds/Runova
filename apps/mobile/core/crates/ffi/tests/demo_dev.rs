@@ -6,7 +6,7 @@ mod common;
 use common::{DemoWorld, connected_demo};
 use runova_ffi::agents::PromptScheduleInput;
 use runova_ffi::view::{
-    AppView, GitGroup, GitVersionState, PipelineRunState, Section, StudioDownloadState,
+    AppView, GitGroup, GitTab, GitVersionState, PipelineRunState, Section, StudioDownloadState,
     VaultLockState,
 };
 
@@ -83,7 +83,7 @@ async fn git_shows_changes_a_diff_branches_and_stashes() {
             "the diff",
         )
         .await;
-    demo.world.engine.open_git_branches();
+    demo.world.engine.git_show_tab(GitTab::Branches);
     let view = demo
         .world
         .until(
@@ -129,7 +129,9 @@ async fn staging_and_stashing_say_they_worked() {
     })
     .await;
 
-    demo.world.engine.git_stash_push(Some("wip".to_owned()));
+    demo.world
+        .engine
+        .git_stash_push(Some("wip".to_owned()), false, false);
     demo.world
         .until(|v| !v.busy && v.notice.is_some(), "stashed")
         .await;
@@ -140,7 +142,7 @@ async fn staging_and_stashing_say_they_worked() {
 async fn the_pull_request_shows_with_a_review_to_read() {
     let demo = on_git().await;
 
-    demo.world.engine.git_open_pr();
+    demo.world.engine.git_show_tab(GitTab::PullRequest);
     let view = demo
         .world
         .until(

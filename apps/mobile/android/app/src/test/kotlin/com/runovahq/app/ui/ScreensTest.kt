@@ -45,7 +45,7 @@ private fun view(
     projects: List<ProjectView> = emptyList(),
     projectsLoading: Boolean = false,
     error: String? = null,
-) = appView(auth, list, connection, projects, projectsLoading, error = error)
+) = appView(auth, list, connection, projects, projectsLoading = projectsLoading, error = error)
 
 private fun connection(
     phase: ConnectionPhase,

@@ -1,7 +1,7 @@
 mod common;
 
 use common::{World, connected};
-use runova_ffi::view::{GitVersionState, Section};
+use runova_ffi::view::{GitTab, GitVersionState, Section};
 use serde_json::{Value, json};
 
 fn state() -> Value {
@@ -33,7 +33,7 @@ async fn on_git() -> World {
 async fn on_pr(pr: Value) -> World {
     let world = on_git().await;
     world.computer.answer("git.pr", status(pr));
-    world.engine.git_open_pr();
+    world.engine.git_show_tab(GitTab::PullRequest);
     world
         .until(
             |v| v.git_more.pr.as_ref().is_some_and(|p| !p.loading),
@@ -69,7 +69,7 @@ async fn no_github_cli_says_so() {
         json!({"cliAvailable": false, "authenticated": true, "repo": "a/b", "branch": "x", "defaultBranch": "main",
                "onDefaultBranch": false, "ahead": 0, "dirty": false, "pr": null, "error": null}),
     );
-    world.engine.git_open_pr();
+    world.engine.git_show_tab(GitTab::PullRequest);
 
     let view = world
         .until(

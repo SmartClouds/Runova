@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -705,4 +706,195 @@ fun RunovaSkeleton(modifier: Modifier = Modifier) {
             .clip(CircleShape)
             .background(RunovaTheme.colors.foreground.copy(alpha = 0.07f)),
     )
+}
+
+/** A row of parts to switch between, as a pill track with the chosen part lit. */
+@Composable
+fun RunovaSegmented(
+    items: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RunovaTheme.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .softSurface(CircleShape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        items.forEachIndexed { index, item ->
+            val on = index == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(CircleShape)
+                    .background(if (on) colors.primary.copy(alpha = 0.15f) else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(index) }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                RunovaText(
+                    item,
+                    style = RunovaType.small.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                    color = if (on) colors.primary else colors.mutedForeground,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Something small to tap that only has an icon, named for a screen reader. */
+@Composable
+fun RunovaIconButton(
+    icon: String,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = RunovaTheme.colors.mutedForeground,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        RunovaIcon(icon, size = 15.dp, color = if (enabled) tint else tint.copy(alpha = 0.4f))
+    }
+}
+
+/**
+ * A panel that rises from the bottom over what is on show. The screen that shows it also handles
+ * the system back gesture, since the kit has no activity to listen to.
+ */
+@Composable
+fun RunovaSheet(
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = RunovaTheme.colors
+    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        )
+        Column(
+            Modifier
+                .padding(top = 28.dp)
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.popover)
+                .border(1.dp, colors.foreground.copy(alpha = 0.1f), shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 9.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(colors.foreground.copy(alpha = 0.18f)),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RunovaText(title, Modifier.weight(1f), RunovaType.heading)
+                RunovaIconButton(RunovaIcons.Close, "Close", onClose)
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/** A short word about what just happened, with one thing to do about it. */
+@Composable
+fun RunovaSnackbar(
+    text: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: () -> Unit = {},
+    onDismiss: (() -> Unit)? = null,
+) {
+    val colors = RunovaTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.popover)
+            .border(1.dp, colors.foreground.copy(alpha = 0.12f), shape)
+            .padding(start = 16.dp, end = 4.dp)
+            .heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RunovaText(text, Modifier.weight(1f).padding(vertical = 10.dp), RunovaType.small, maxLines = 2)
+        if (action != null) {
+            Box(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                RunovaText(action, style = RunovaType.small.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
+            }
+        }
+        if (onDismiss != null) RunovaIconButton(RunovaIcons.Close, "Dismiss", onDismiss)
+    }
+}
+
+/** Lines added and removed, as numbers and five blocks the way the desktop sums a change. */
+@Composable
+fun RunovaDiffStat(additions: Int, deletions: Int, modifier: Modifier = Modifier, blocks: Boolean = true) {
+    val colors = RunovaTheme.colors
+    val total = additions + deletions
+    // Each side that changed at all gets at least one block of the five.
+    var green = if (total == 0) 0 else Math.round(additions * 5f / total)
+    if (additions > 0) green = green.coerceAtLeast(1)
+    if (deletions > 0) green = green.coerceAtMost(4)
+    val red = if (deletions > 0) 5 - green else 0
+    Row(
+        modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$additions line${if (additions == 1) "" else "s"} added, $deletions removed"
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        // A side with no lines says nothing when the other side has some: "-41" reads better than "+0 -41".
+        if (additions > 0 || total == 0) {
+            RunovaText("+$additions", style = RunovaType.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.success)
+        }
+        if (deletions > 0 || total == 0) {
+            RunovaText("-$deletions", style = RunovaType.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.destructive)
+        }
+        if (blocks && total > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(5) { index ->
+                    val fill = when {
+                        index < green -> colors.success
+                        index < green + red -> colors.destructive
+                        else -> colors.foreground.copy(alpha = 0.12f)
+                    }
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(fill))
+                }
+            }
+        }
+    }
 }

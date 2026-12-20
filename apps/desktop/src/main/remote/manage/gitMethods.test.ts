@@ -63,7 +63,10 @@ function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
     deleteBranch: async () => done,
     stashPush: async () => done,
     stashPop: async () => done,
+    stashApply: async () => done,
     stashDrop: async () => done,
+    sync: async () => done,
+    undoDiscard: async () => done,
     resolve: async () => done,
     abort: async () => done,
     tags: async () => ({
@@ -331,12 +334,73 @@ describe('git methods', () => {
     expect(deleteBranch).toHaveBeenCalledWith('p1', 'old');
   });
 
-  it('stashes with an optional message', async () => {
+  it('stashes with an optional message, and only what it is told to', async () => {
     const stashPush = vi.fn(async () => done);
 
     await call(git({ stashPush }), 'git.stashPush', { projectId: 'p1' });
+    await call(git({ stashPush }), 'git.stashPush', {
+      projectId: 'p1',
+      message: 'Half done',
+      includeUntracked: true,
+      keepIndex: true,
+    });
 
-    expect(stashPush).toHaveBeenCalledWith('p1', undefined);
+    expect(stashPush).toHaveBeenNthCalledWith(1, 'p1', {
+      message: undefined,
+      includeUntracked: false,
+      keepIndex: false,
+    });
+    expect(stashPush).toHaveBeenNthCalledWith(2, 'p1', {
+      message: 'Half done',
+      includeUntracked: true,
+      keepIndex: true,
+    });
+    await expect(
+      call(git({ stashPush }), 'git.stashPush', { projectId: 'p1', includeUntracked: 'yes' }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('applies a stash without dropping it', async () => {
+    const stashApply = vi.fn(async () => done);
+
+    await call(git({ stashApply }), 'git.stashApply', { projectId: 'p1', ref: 'stash@{2}' });
+
+    expect(stashApply).toHaveBeenCalledWith('p1', 'stash@{2}');
+  });
+
+  it('syncs in one go: fetch, pull, then push', async () => {
+    const sync = vi.fn(async () => ({ ok: true, message: 'Pushed master.' }));
+
+    await expect(call(git({ sync }), 'git.sync', { projectId: 'p1' })).resolves.toEqual({
+      ok: true,
+      message: 'Pushed master.',
+    });
+    expect(sync).toHaveBeenCalledWith('p1');
+  });
+
+  it('hands back the token that puts a discard back, and takes it again to undo', async () => {
+    const discard = vi.fn(async () => ({ ...done, undoToken: 'tok-1' }));
+    const undoDiscard = vi.fn(async () => ({ ok: true, message: 'Restored.' }));
+    const deps = git({ discard, undoDiscard });
+
+    await expect(
+      call(deps, 'git.discard', { projectId: 'p1', paths: ['a'], side: 'unstaged' }),
+    ).resolves.toEqual({ ok: true, message: 'Done.', undoToken: 'tok-1' });
+    await call(deps, 'git.undoDiscard', { projectId: 'p1', token: 'tok-1' });
+
+    expect(undoDiscard).toHaveBeenCalledWith('p1', 'tok-1');
+    await expect(call(deps, 'git.undoDiscard', { projectId: 'p1' })).rejects.toBeInstanceOf(
+      ManageError,
+    );
+    await expect(
+      call(deps, 'git.undoDiscard', { projectId: 'p1', token: 'x'.repeat(200) }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('says nothing of an undo when there is none', async () => {
+    await expect(
+      call(git(), 'git.discard', { projectId: 'p1', paths: ['a'], side: 'unstaged' }),
+    ).resolves.toEqual({ ok: true, message: 'Done.', undoToken: null });
   });
 
   it('pops and drops a stash by its reference', async () => {

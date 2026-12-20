@@ -762,10 +762,34 @@ final class AppModel: NSObject, ObservableObject {
 
     private var gitIntents: GitIntents {
         GitIntents(
+            showTab: { [weak self] in self?.engine?.gitShowTab(tab: $0) },
             openDiff: { [weak self] in self?.engine?.openGitDiff(path: $0, group: $1) },
             closeDiff: { [weak self] in self?.engine?.closeGitDiff() },
-            openBranches: { [weak self] in self?.engine?.openGitBranches() },
-            closeBranches: { [weak self] in self?.engine?.closeGitBranches() },
+            stage: { [weak self] in self?.engine?.gitStage(paths: $0) },
+            unstage: { [weak self] in self?.engine?.gitUnstage(paths: $0) },
+            discard: { [weak self] in self?.engine?.gitDiscard(path: $0, group: $1) },
+            toggleSelect: { [weak self] in self?.engine?.gitToggleSelect(path: $0, group: $1) },
+            clearSelection: { [weak self] in self?.engine?.gitClearSelection() },
+            actOnSelection: { [weak self] in self?.engine?.gitActOnSelection(action: $0) },
+            actOnGroup: { [weak self] in self?.engine?.gitActOnGroup(group: $0, action: $1) },
+            undoDiscard: { [weak self] in self?.engine?.gitUndoDiscard() },
+            dismissUndo: { [weak self] in self?.engine?.gitDismissUndo() },
+            commit: { [weak self] in self?.engine?.gitCommit(message: $0, push: $1) },
+            sync: { [weak self] in self?.engine?.gitSync() },
+            fetch: { [weak self] in self?.engine?.gitFetch() },
+            pull: { [weak self] in self?.engine?.gitPull() },
+            push: { [weak self] in self?.engine?.gitPush() },
+            checkout: { [weak self] in self?.engine?.gitCheckout(name: $0) },
+            createBranch: { [weak self] in self?.engine?.gitCreateBranch(name: $0) },
+            deleteBranch: { [weak self] in self?.engine?.gitDeleteBranch(name: $0) },
+            stashPush: { [weak self] message, untracked, keepIndex in
+                self?.engine?.gitStashPush(message: message, includeUntracked: untracked, keepIndex: keepIndex)
+            },
+            stashPop: { [weak self] in self?.engine?.gitStashPop(reference: $0) },
+            stashApply: { [weak self] in self?.engine?.gitStashApply(reference: $0) },
+            stashDrop: { [weak self] in self?.engine?.gitStashDrop(reference: $0) },
+            resolve: { [weak self] in self?.engine?.gitResolve(path: $0, pick: $1) },
+            abort: { [weak self] in self?.engine?.gitAbort() },
             openTags: { [weak self] in self?.engine?.gitOpenTags() },
             closeTags: { [weak self] in self?.engine?.gitCloseTags() },
             suggestTag: { [weak self] in self?.engine?.gitSuggestTag() },
@@ -778,8 +802,6 @@ final class AppModel: NSObject, ObservableObject {
             cancelAi: { [weak self] in self?.engine?.gitCancelAi() },
             resolveWithAi: { [weak self] in self?.engine?.gitResolveWithAi(path: $0) },
             deleteTag: { [weak self] in self?.engine?.gitDeleteTag(tag: $0) },
-            openPr: { [weak self] in self?.engine?.gitOpenPr() },
-            closePr: { [weak self] in self?.engine?.gitClosePr() },
             suggestPr: { [weak self] in self?.engine?.gitSuggestPr() },
             prSuggestionTaken: { [weak self] in self?.engine?.gitPrSuggestionTaken() },
             createPr: { [weak self] title, body, draft in
@@ -792,22 +814,7 @@ final class AppModel: NSObject, ObservableObject {
             applyVersion: { [weak self] in self?.engine?.gitApplyVersion(tag: $0) },
             cancelVersion: { [weak self] in self?.engine?.gitCancelVersion() },
             versionToggle: { [weak self] in self?.engine?.gitVersionToggle(path: $0) },
-            closeVersion: { [weak self] in self?.engine?.gitCloseVersion() },
-            stage: { [weak self] in self?.engine?.gitStage(paths: $0) },
-            unstage: { [weak self] in self?.engine?.gitUnstage(paths: $0) },
-            discard: { [weak self] in self?.engine?.gitDiscard(path: $0, group: $1) },
-            commit: { [weak self] in self?.engine?.gitCommit(message: $0, push: $1) },
-            fetch: { [weak self] in self?.engine?.gitFetch() },
-            pull: { [weak self] in self?.engine?.gitPull() },
-            push: { [weak self] in self?.engine?.gitPush() },
-            checkout: { [weak self] in self?.engine?.gitCheckout(name: $0) },
-            createBranch: { [weak self] in self?.engine?.gitCreateBranch(name: $0) },
-            deleteBranch: { [weak self] in self?.engine?.gitDeleteBranch(name: $0) },
-            stashPush: { [weak self] in self?.engine?.gitStashPush(message: $0) },
-            stashPop: { [weak self] in self?.engine?.gitStashPop(reference: $0) },
-            stashDrop: { [weak self] in self?.engine?.gitStashDrop(reference: $0) },
-            resolve: { [weak self] in self?.engine?.gitResolve(path: $0, pick: $1) },
-            abort: { [weak self] in self?.engine?.gitAbort() })
+            closeVersion: { [weak self] in self?.engine?.gitCloseVersion() })
     }
 
     func scene(_ phase: ScenePhase) {

@@ -54,6 +54,11 @@ fun KitGallery() {
             }
             RunovaTextField(value = "", onValueChange = {}, placeholder = "Search projects")
             RunovaTextField(value = "runova-link", onValueChange = {}, placeholder = "")
+            RunovaSegmented(listOf("Changes", "History", "Branches"), selected = 0, onSelect = {})
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                RunovaDiffStat(additions = 24, deletions = 7)
+                RunovaDiffStat(additions = 0, deletions = 41)
+            }
             RunovaSkeleton(Modifier.width(180.dp))
             RunovaEmptyState(RunovaIcons.Folder, "No projects yet", "Add one on your computer.")
         }

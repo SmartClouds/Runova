@@ -262,8 +262,8 @@ private struct VersionCard: View {
     }
 }
 
-/// A branch's pull request, or the form to open one.
-struct PrScreen: View {
+/// A branch's pull request, or the form to open one, as the Git section's last tab.
+struct PrTab: View {
     let pr: GitPrView
     let intents: GitIntents
 
@@ -275,13 +275,14 @@ struct PrScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        RunovaScreen(title: pr.title, subtitle: pr.branchLabel.isEmpty ? nil : pr.branchLabel, onBack: intents.closePr) {
+        VStack(alignment: .leading, spacing: 0) {
             if pr.loading {
                 LoadingRows().frame(maxHeight: .infinity, alignment: .top)
             } else {
                 ScrollView { content.padding(16) }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: pr.suggestion) { suggestion in
             guard let suggestion else { return }
             title = suggestion.title

@@ -38,6 +38,7 @@ import uniffi.runova_ffi.ErrorsScreen
 import uniffi.runova_ffi.EncryptionScreen
 import uniffi.runova_ffi.GitMoreScreen
 import uniffi.runova_ffi.GitScreen
+import uniffi.runova_ffi.GitTab
 import uniffi.runova_ffi.GitToolsScreen
 import uniffi.runova_ffi.MonitorFilter
 import uniffi.runova_ffi.MonitorSummaryView
@@ -66,7 +67,7 @@ import uniffi.runova_ffi.TerminalView
 import uniffi.runova_ffi.VaultLockState
 import uniffi.runova_ffi.VaultScreen
 
-val emptyGit = GitScreen(null, false, null, false, emptyList(), emptyList())
+val emptyGit = GitScreen(null, false, null, emptyList(), emptyList(), tab = GitTab.CHANGES)
 val emptyStatus = StatusScreen(null, false, emptyList(), emptyList(), null, emptyList())
 val emptyDeploy = DeployScreen(emptyList(), false, null, null, null)
 val emptyCloudflare = CloudflareScreen(false, false, null, emptyList(), null, null, null, null, null, null, null, null, null, null, emptyList(), null, null, null, null)

@@ -11,6 +11,7 @@ import type {
   CreatePullRequestInput,
   CreatePullRequestResult,
   CreateTagInput,
+  GitDiscardResult,
   GitOpResult,
   GitTagInfo,
   PrActionResult,
@@ -29,6 +30,14 @@ import { ManageError, type ManageMethods } from './session';
 
 type Calls = ManageMethods['calls'];
 export type GitChangeSide = 'staged' | 'unstaged' | 'untracked';
+
+export interface StashOptions {
+  message: string | undefined;
+  /** Takes new files along too. */
+  includeUntracked: boolean;
+  /** Leaves what is staged in place as well as in the stash. */
+  keepIndex: boolean;
+}
 
 export interface RawGitDiff {
   binary: boolean;
@@ -54,16 +63,25 @@ export interface ManageGitDeps {
   stashes(projectId: string): Promise<ManageGitStash[]>;
   stage(projectId: string, paths: string[]): Promise<GitOpResult>;
   unstage(projectId: string, paths: string[]): Promise<GitOpResult>;
-  discard(projectId: string, paths: string[], side: 'unstaged' | 'untracked'): Promise<GitOpResult>;
+  discard(
+    projectId: string,
+    paths: string[],
+    side: 'unstaged' | 'untracked',
+  ): Promise<GitDiscardResult>;
+  /** Puts back what a discard on this project threw away, for a few minutes after. */
+  undoDiscard(projectId: string, token: string): Promise<GitOpResult>;
   commit(projectId: string, message: string, push: boolean): Promise<GitOpResult>;
   fetch(projectId: string): Promise<GitOpResult>;
   pull(projectId: string): Promise<GitOpResult>;
   push(projectId: string): Promise<GitOpResult>;
+  /** Fetch, pull, then push the current branch, as the desktop's sync button does. */
+  sync(projectId: string): Promise<GitOpResult>;
   checkout(projectId: string, name: string): Promise<GitOpResult>;
   createBranch(projectId: string, name: string): Promise<GitOpResult>;
   deleteBranch(projectId: string, name: string): Promise<GitOpResult>;
-  stashPush(projectId: string, message: string | undefined): Promise<GitOpResult>;
+  stashPush(projectId: string, options: StashOptions): Promise<GitOpResult>;
   stashPop(projectId: string, ref: string): Promise<GitOpResult>;
+  stashApply(projectId: string, ref: string): Promise<GitOpResult>;
   stashDrop(projectId: string, ref: string): Promise<GitOpResult>;
   resolve(projectId: string, path: string, pick: 'ours' | 'theirs'): Promise<GitOpResult>;
   abort(projectId: string): Promise<GitOpResult>;
@@ -243,6 +261,20 @@ function oneOf<T extends string>(params: unknown, name: string, allowed: readonl
   return value as T;
 }
 
+function flag(params: unknown, name: string): boolean {
+  const value = field(params, name);
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new ManageError('bad-params', `${name} is yes or no.`);
+  return value;
+}
+
+/** A discard token is a UUID from this computer; anything longer is not one. */
+function tokenOf(params: unknown): string {
+  const value = text(params, 'token', 'Say which change to put back.');
+  if (value.length > 64) throw new ManageError('bad-params', 'That change is not known here.');
+  return value;
+}
+
 function plain(result: GitOpResult): GitOpResult {
   return { ok: result.ok, message: result.message };
 }
@@ -289,14 +321,16 @@ export function gitMethods(git: ManageGitDeps): Calls {
     'git.stashes': async (params) => git.stashes(project(params)),
     'git.stage': async (params) => plain(await git.stage(project(params), paths(params))),
     'git.unstage': async (params) => plain(await git.unstage(project(params), paths(params))),
-    'git.discard': async (params) =>
-      plain(
-        await git.discard(
-          project(params),
-          paths(params),
-          oneOf(params, 'side', ['unstaged', 'untracked'] as const),
-        ),
-      ),
+    'git.discard': async (params) => {
+      const result = await git.discard(
+        project(params),
+        paths(params),
+        oneOf(params, 'side', ['unstaged', 'untracked'] as const),
+      );
+      return { ...plain(result), undoToken: result.undoToken ?? null };
+    },
+    'git.undoDiscard': async (params) =>
+      plain(await git.undoDiscard(project(params), tokenOf(params))),
     'git.commit': async (params) => {
       const message = text(params, 'message', 'Write a commit message first.');
       if (message.length > MAX_MESSAGE_CHARS) {
@@ -307,6 +341,7 @@ export function gitMethods(git: ManageGitDeps): Calls {
     'git.fetch': async (params) => plain(await git.fetch(project(params))),
     'git.pull': async (params) => plain(await git.pull(project(params))),
     'git.push': async (params) => plain(await git.push(project(params))),
+    'git.sync': async (params) => plain(await git.sync(project(params))),
     'git.tags': async (params) => {
       const info = await git.tags(project(params));
       return {
@@ -559,10 +594,19 @@ export function gitMethods(git: ManageGitDeps): Calls {
       plain(await git.deleteBranch(project(params), text(params, 'name', 'Say which branch.'))),
     'git.stashPush': async (params) => {
       const message = field(params, 'message');
+      if (typeof message === 'string' && message.length > MAX_MESSAGE_CHARS) {
+        throw new ManageError('bad-params', 'That message is too long.');
+      }
       return plain(
-        await git.stashPush(project(params), typeof message === 'string' ? message : undefined),
+        await git.stashPush(project(params), {
+          message: typeof message === 'string' && message.trim() ? message : undefined,
+          includeUntracked: flag(params, 'includeUntracked'),
+          keepIndex: flag(params, 'keepIndex'),
+        }),
       );
     },
+    'git.stashApply': async (params) =>
+      plain(await git.stashApply(project(params), text(params, 'ref', 'Say which stash.'))),
     'git.stashPop': async (params) =>
       plain(await git.stashPop(project(params), text(params, 'ref', 'Say which stash.'))),
     'git.stashDrop': async (params) =>

@@ -104,7 +104,14 @@
   },
   "git.stage": { "result": { "ok": true, "message": "Staged." } },
   "git.unstage": { "result": { "ok": true, "message": "Unstaged." } },
-  "git.discard": { "result": { "ok": true, "message": "Discarded." } },
+  "git.discard": {
+    "result": { "ok": true, "message": "Discarded changes in 1 file.", "undoToken": "demo-undo" }
+  },
+  "git.undoDiscard": { "result": { "ok": true, "message": "Put back." } },
+  "git.sync": {
+    "result": { "ok": true, "message": "Pulled 1 commit and pushed 2 to origin/feature/gift-cards." }
+  },
+  "git.stashApply": { "result": { "ok": true, "message": "The stash is back in your changes, and kept." } },
   "git.commit": { "result": { "ok": true, "message": "Committed to feature/gift-cards." } },
   "git.fetch": {
     "result": { "ok": true, "message": "Fetched from origin. main has 1 new commit." }

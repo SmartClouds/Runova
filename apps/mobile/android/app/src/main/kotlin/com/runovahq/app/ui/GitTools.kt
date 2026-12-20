@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -269,9 +270,9 @@ private fun VersionCard(version: GitVersionView, intents: GitIntents) {
     }
 }
 
-/** A branch's pull request, or the form to open one. */
+/** A branch's pull request, or the form to open one, as the Git section's last tab. */
 @Composable
-fun PrScreen(pr: GitPrView, intents: GitIntents) {
+fun PrTab(pr: GitPrView, intents: GitIntents) {
     val colors = RunovaTheme.colors
     val links = LocalUriHandler.current
     var title by remember { mutableStateOf("") }
@@ -291,7 +292,7 @@ fun PrScreen(pr: GitPrView, intents: GitIntents) {
             intents.prReviewTaken()
         }
     }
-    RunovaScreen(pr.title, subtitle = pr.branchLabel.ifEmpty { null }, onBack = intents.closePr) {
+    Column(Modifier.fillMaxSize()) {
         if (pr.loading) {
             Box(Modifier.weight(1f)) { LoadingRows() }
         } else {

@@ -8,8 +8,7 @@ import XCTest
 final class DeviceTests: XCTestCase {
     private let connected = ConnectionView(
         systemId: 1, systemName: "Sam's desk", phase: .connected, safetyCode: "483921", direct: true, error: nil)
-    private let emptyGit = GitScreen(
-        state: nil, loading: false, diff: nil, branchesOpen: false, branches: [], stashes: [])
+    private let emptyGit = GitScreen(state: nil, loading: false, diff: nil, branches: [], stashes: [], tab: .changes)
 
     private func view(
         terminals: [TerminalItem] = [], terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
@@ -40,20 +39,60 @@ final class DeviceTests: XCTestCase {
             sessionId: "t1", title: "Claude", detail: "Website \u{b7} Claude Code", frame: frame, scrolled: scrolled, ended: ended, endReason: reason)
     }
 
-    private func file(_ path: String, _ group: GitGroup, conflict: String? = nil) -> GitFileView {
-        GitFileView(
-            path: path, origPath: nil, group: group, status: "M", conflict: conflict, additions: 3, deletions: 1,
-            binary: false)
+    private func file(
+        _ path: String, _ group: GitGroup, _ letter: String, _ tone: GitTone, conflict: String? = nil,
+        added: UInt32? = 3, removed: UInt32? = 1, selected: Bool = false
+    ) -> GitFileView {
+        let slash = path.lastIndex(of: "/")
+        return GitFileView(
+            path: path, origPath: nil, group: group, status: letter, conflict: conflict, additions: added,
+            deletions: removed, binary: false, name: slash.map { String(path[path.index(after: $0)...]) } ?? path,
+            folder: slash.map { String(path[..<$0]) }, letter: letter, statusLabel: letter, tone: tone,
+            selected: selected)
     }
 
-    private var state: GitStateView {
-        GitStateView(
-            isRepo: true, branch: "master", detached: false, upstream: "origin/master", ahead: 1, behind: 2,
-            hasRemote: true, operation: nil,
-            files: [
-                file("conflict.ts", .conflict, conflict: "UU"), file("staged.ts", .staged),
-                file("changed.ts", .unstaged), file("new.ts", .untracked),
-            ], truncated: false, hostName: "GitHub", changeLabel: "Pull request")
+    private var files: [GitFileView] {
+        [
+            file("src/conflict.ts", .conflict, "!", .danger, conflict: "UU", added: nil, removed: nil),
+            file("src/checkout/staged.ts", .staged, "M", .warning),
+            file("src/changed.ts", .unstaged, "M", .warning, added: 24, removed: 7),
+            file("old/legacy.ts", .unstaged, "D", .danger, added: 0, removed: 41),
+            file("notes/new.md", .untracked, "U", .success, added: 12, removed: 0),
+        ]
+    }
+
+    private let groups = [
+        GitGroupView(group: .conflict, title: "Conflicts", count: 1, action: nil, actionLabel: nil, canDiscard: false),
+        GitGroupView(
+            group: .staged, title: "Staged", count: 1, action: .unstage, actionLabel: "Unstage all", canDiscard: false),
+        GitGroupView(
+            group: .unstaged, title: "Changes", count: 2, action: .stage, actionLabel: "Stage all", canDiscard: true),
+        GitGroupView(
+            group: .untracked, title: "Untracked", count: 1, action: .stage, actionLabel: "Stage all", canDiscard: true),
+    ]
+
+    private func state(
+        _ list: [GitFileView]? = nil, operation: String? = nil, isRepo: Bool = true, upstream: String? = "origin/master"
+    ) -> GitStateView {
+        let shown = list ?? files
+        return GitStateView(
+            isRepo: isRepo, branch: "master", detached: false, upstream: upstream, ahead: 1, behind: 2,
+            hasRemote: true, operation: operation, files: shown, truncated: false, hostName: "GitHub",
+            changeLabel: "Pull request",
+            groups: groups.filter { group in shown.contains { $0.group == group.group } },
+            syncLabel: upstream == nil ? "Publish" : "Sync",
+            syncDetail: upstream == nil ? "Not on the remote yet" : "1 to push, 2 to pull", canSync: true,
+            stagedCount: UInt32(shown.filter { $0.group == .staged }.count), commitLabel: "Commit 1 file",
+            operationLabel: operation.map { "A \($0) is in progress" })
+    }
+
+    private func screen(
+        _ state: GitStateView?, diff: GitDiffView? = nil, tab: GitTab = .changes, branches: [GitBranchView] = [],
+        stashes: [GitStashView] = [], selection: GitSelectionView? = nil, undo: GitUndoView? = nil
+    ) -> GitScreen {
+        GitScreen(
+            state: state, loading: false, diff: diff, branches: branches, stashes: stashes, tab: tab,
+            selection: selection, undo: undo)
     }
 
     private let minute: Int64 = 60_000
@@ -126,8 +165,38 @@ final class DeviceTests: XCTestCase {
     }
 
     func testGit() throws {
-        let git = GitScreen(state: state, loading: false, diff: nil, branchesOpen: false, branches: [], stashes: [])
-        try renderSnapshot(view(git: git), "git", tab: "git")
+        try renderSnapshot(view(git: screen(state())), "git", tab: "git")
+    }
+
+    func testGitClean() throws {
+        try renderSnapshot(view(git: screen(state([]))), "git-clean", tab: "git")
+    }
+
+    func testGitSelection() throws {
+        let list = files.map { each -> GitFileView in
+            var copy = each
+            copy.selected = each.group == .unstaged
+            return copy
+        }
+        let selection = GitSelectionView(
+            group: .unstaged, paths: ["src/changed.ts", "old/legacy.ts"], count: 2, label: "2 files selected",
+            actions: [.stage, .discard])
+        try renderSnapshot(view(git: screen(state(list), selection: selection)), "git-selection", tab: "git")
+    }
+
+    func testGitCommit() throws {
+        let shown = view(git: screen(state()))
+        // A sheet opens from its button, so the test starts the section with it open and filled in.
+        let root = RunovaTheme(dark: true) {
+            AppRoot(view: shown, tab: .constant("git"), intents: AppIntents())
+        }
+        .environment(\.gitSheetPreset, GitSheetPreset(sheet: .commit, message: "Fix the total"))
+        try renderSnapshot(root, "git-commit")
+    }
+
+    func testGitUndo() throws {
+        let undo = GitUndoView(label: "Discarded changes in 2 files.", token: "t")
+        try renderSnapshot(view(git: screen(state(), undo: undo)), "git-undo", tab: "git")
     }
 
     func testGitDiff() throws {
@@ -139,13 +208,12 @@ final class DeviceTests: XCTestCase {
         ]
         let diff = GitDiffView(
             path: "changed.ts", group: .unstaged, loading: false, binary: false, tooLarge: false, lines: lines)
-        let git = GitScreen(state: state, loading: false, diff: diff, branchesOpen: false, branches: [], stashes: [])
-        try renderSnapshot(view(git: git), "git-diff", tab: "git")
+        try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff", tab: "git")
     }
 
     func testGitBranches() throws {
-        let git = GitScreen(
-            state: state, loading: false, diff: nil, branchesOpen: true,
+        let git = screen(
+            state(), tab: .branches,
             branches: [
                 GitBranchView(name: "master", current: true, local: true),
                 GitBranchView(name: "dev", current: false, local: true),
@@ -400,7 +468,7 @@ func fixtureView(
     projects: [ProjectView] = [], archivedProjects: [ProjectView] = [], projectList: ProjectListView? = nil,
     selected: String? = nil, terminals: [TerminalItem] = [], cliList: CliListView? = nil,
     terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
-    git: GitScreen = GitScreen(state: nil, loading: false, diff: nil, branchesOpen: false, branches: [], stashes: []),
+    git: GitScreen = GitScreen(state: nil, loading: false, diff: nil, branches: [], stashes: [], tab: .changes),
     status: StatusScreen = StatusScreen(system: nil, loading: false, limits: [], providers: [], detail: nil, computer: []),
     vault: VaultScreen = VaultScreen(
         state: .unknown, loading: false, onShow: false, inBackground: false, unlockError: nil, entries: [], openEntry: nil, biometric: nil,

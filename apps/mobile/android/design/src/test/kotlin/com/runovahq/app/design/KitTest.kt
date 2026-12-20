@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -109,6 +111,73 @@ class KitTest {
     fun darkAndLightPalettesAreTheDesktops() {
         assertEquals(0xFF00E673.toInt(), RunovaTokens.Dark.primary.value.shr(32).toInt())
         assertEquals(0xFF00753B.toInt(), RunovaTokens.Light.primary.value.shr(32).toInt())
+    }
+
+    @Test
+    fun segmentedSwitchesToTheTappedPart() {
+        var picked = -1
+        compose.setContent {
+            RunovaTheme(dark = true) {
+                RunovaSegmented(listOf("Changes", "History", "Branches"), selected = 0, onSelect = { picked = it })
+            }
+        }
+
+        compose.onNodeWithText("History").performClick()
+
+        assertEquals(1, picked)
+        compose.onNodeWithText("Changes").assertIsSelected()
+        compose.onNodeWithText("Branches").assertIsNotSelected()
+    }
+
+    @Test
+    fun sheetShowsItsContentAndCloses() {
+        var closed = 0
+        compose.setContent {
+            RunovaTheme(dark = true) {
+                RunovaSheet("Commit", onClose = { closed++ }) { RunovaText("Message") }
+            }
+        }
+
+        compose.onNodeWithText("Message").assertExists()
+        compose.onNodeWithContentDescription("Close").performClick()
+
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun snackbarOffersItsActionAndCanBeWavedAway() {
+        var undone = 0
+        var waved = 0
+        compose.setContent {
+            RunovaTheme(dark = true) {
+                RunovaSnackbar("Discarded 2 files", action = "Undo", onAction = { undone++ }, onDismiss = { waved++ })
+            }
+        }
+
+        compose.onNodeWithText("Discarded 2 files").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithContentDescription("Dismiss").performClick()
+
+        assertEquals(1, undone)
+        assertEquals(1, waved)
+    }
+
+    @Test
+    fun diffStatSaysWhatChanged() {
+        compose.setContent { RunovaTheme(dark = true) { RunovaDiffStat(additions = 12, deletions = 3) } }
+
+        compose.onNodeWithText("+12").assertExists()
+        compose.onNodeWithText("-3").assertExists()
+        compose.onNodeWithContentDescription("12 lines added, 3 removed").assertExists()
+    }
+
+    @Test
+    fun diffStatLeavesOutASideWithNoLines() {
+        compose.setContent { RunovaTheme(dark = true) { RunovaDiffStat(additions = 0, deletions = 41) } }
+
+        compose.onNodeWithText("-41").assertExists()
+        compose.onNodeWithText("+0").assertDoesNotExist()
+        compose.onNodeWithContentDescription("0 lines added, 41 removed").assertExists()
     }
 
     @Test
