@@ -82,16 +82,31 @@
   },
   "git.branches": {
     "result": [
-      { "name": "feature/gift-cards", "current": true, "local": true },
-      { "name": "main", "current": false, "local": true },
-      { "name": "fix/coupon-rounding", "current": false, "local": true },
-      { "name": "chore/upgrade-astro", "current": false, "local": true },
-      { "name": "origin/main", "current": false, "local": false },
-      { "name": "origin/feature/gift-cards", "current": false, "local": false },
-      { "name": "origin/feature/saved-carts", "current": false, "local": false },
-      { "name": "origin/release/1.4", "current": false, "local": false }
+      { "name": "feature/gift-cards", "current": true, "local": true, "remote": true, "default": false, "upstream": "origin/feature/gift-cards", "ahead": 2, "behind": 0, "gone": false },
+      { "name": "main", "current": false, "local": true, "remote": true, "default": true, "upstream": "origin/main", "ahead": 0, "behind": 0, "gone": false },
+      { "name": "chore/upgrade-astro", "current": false, "local": true, "remote": false, "default": false, "upstream": "origin/chore/upgrade-astro", "ahead": 0, "behind": 0, "gone": true },
+      { "name": "fix/coupon-rounding", "current": false, "local": true, "remote": false, "default": false, "worktree": "shop-fix-coupon-rounding" },
+      { "name": "feature/saved-carts", "current": false, "local": false, "remote": true, "default": false },
+      { "name": "release/1.4", "current": false, "local": false, "remote": true, "default": false }
     ]
   },
+  "git.worktrees": {
+    "result": [
+      { "id": "wt-coupon", "folder": "shop-fix-coupon-rounding", "branch": "fix/coupon-rounding", "base": "main", "missing": false, "locked": false, "changes": 3, "ahead": 2, "behind": 1, "merged": false, "unpushed": null },
+      { "id": "wt-spike", "folder": "shop-spike-search", "branch": "spike/search", "base": "main", "missing": true, "locked": false }
+    ]
+  },
+  "git.renameBranch": { "result": { "ok": true, "message": "This is the demo, so the branch keeps its name." } },
+  "git.setDefaultBranch": { "result": { "ok": true, "message": "This is the demo, so main stays the default." } },
+  "git.worktreeCreate": { "result": { "ok": true, "message": "This is the demo, so no folder is made." } },
+  "git.worktreeRemovePreflight": {
+    "result": { "branch": "fix/coupon-rounding", "base": "main", "missing": false, "changes": 3, "ahead": 2, "unpushed": null, "merged": false }
+  },
+  "git.worktreeRemove": { "result": { "ok": true, "message": "This is the demo, so the worktree stays." } },
+  "git.worktreeMergePreflight": { "result": { "ok": false, "blocker": "worktree-dirty", "changes": 3 } },
+  "git.worktreeMerge": { "result": { "ok": true, "message": "This is the demo, so nothing is merged.", "conflicts": [] } },
+  "git.worktreeMergeBaseIn": { "result": { "ok": true, "message": "This is the demo, so main stays where it is.", "conflicts": [] } },
+  "git.worktreePrune": { "result": { "ok": true, "message": "Cleared worktrees whose folders are gone." } },
   "git.stashes": {
     "result": [
       { "ref": "stash@{0}", "message": "On feature/gift-cards: half done balance tooltip", "hash": "6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7" },

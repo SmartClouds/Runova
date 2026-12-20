@@ -5,10 +5,13 @@ import type {
   ManageGitDiff,
   ManageGitHistory,
   ManageGitImageDiff,
+  ManageGitBranch,
   ManageGitStash,
+  ManageGitWorktree,
+  ManageGitWorktreeRemoval,
 } from '@runova/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasGit, initGitRepo } from '../../../test/main/fixtures';
+import { hasGit, initGitRepo, tempDir } from '../../../test/main/fixtures';
 import { useTempUserData } from '../../../test/main/ipcHarness';
 import { gitMethods } from './gitMethods';
 
@@ -239,5 +242,78 @@ describe.runIf(git)('reading history from a phone (E175)', () => {
 
     const detail = (await call('git.commitDetail', { hash: stash?.hash })) as ManageGitCommitDetail;
     expect(detail.files.map((f) => f.path)).toEqual(['a.txt']);
+  });
+});
+
+describe.runIf(git)('branches and worktrees from a phone (E176)', () => {
+  it('lists each branch with what it tracks, the default one, and where it is checked out', async () => {
+    const bare = tempDir('runova-bare-');
+    repo.git('init', '--bare', '--initial-branch=main', bare);
+    repo.git('remote', 'add', 'origin', bare);
+    repo.git('push', '-u', 'origin', 'main');
+    repo.git('remote', 'set-head', 'origin', 'main');
+    repo.git('branch', 'feat/cart');
+    writeFileSync(join(repo.dir, 'a.txt'), 'changed\n');
+    repo.commitAll('ahead by one');
+
+    const made = (await call('git.worktreeCreate', { branch: 'feat/cart', mode: 'existing' })) as {
+      ok: boolean;
+      worktree: ManageGitWorktree;
+    };
+    expect(made.ok).toBe(true);
+
+    const branches = (await call('git.branches', {})) as ManageGitBranch[];
+
+    expect(branches.find((b) => b.name === 'main')).toEqual({
+      name: 'main',
+      current: true,
+      local: true,
+      remote: true,
+      default: true,
+      upstream: 'origin/main',
+      ahead: 1,
+      behind: 0,
+      gone: false,
+    });
+    expect(branches.find((b) => b.name === 'feat/cart')).toEqual({
+      name: 'feat/cart',
+      current: false,
+      local: true,
+      remote: false,
+      default: false,
+      worktree: made.worktree.folder,
+    });
+    expect(JSON.stringify(branches)).not.toContain(repo.dir.replace(/\\/g, '\\\\'));
+  });
+
+  it('renames a branch', async () => {
+    repo.git('branch', 'feat/old');
+
+    const result = await call('git.renameBranch', { name: 'feat/old', to: 'feat/new' });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(repo.git('branch', '--list', 'feat/*').trim()).toBe('feat/new');
+  });
+
+  it('makes a worktree, warns what removing it loses, then removes it with its branch', async () => {
+    const made = (await call('git.worktreeCreate', { branch: 'feat/tidy', mode: 'new' })) as {
+      ok: boolean;
+      worktree: ManageGitWorktree;
+    };
+    expect(made).toMatchObject({ ok: true, worktree: { branch: 'feat/tidy', base: 'main' } });
+
+    const listed = (await call('git.worktrees', {})) as ManageGitWorktree[];
+    expect(listed.map((w) => w.branch)).toEqual(['feat/tidy']);
+    expect(listed[0]).toMatchObject({ changes: 0, ahead: 0, merged: true, missing: false });
+
+    const check = (await call('git.worktreeRemovePreflight', {
+      id: made.worktree.id,
+    })) as ManageGitWorktreeRemoval;
+    expect(check).toMatchObject({ branch: 'feat/tidy', base: 'main', changes: 0, merged: true });
+
+    const removed = await call('git.worktreeRemove', { id: made.worktree.id, deleteBranch: true });
+    expect(removed).toMatchObject({ ok: true });
+    expect(await call('git.worktrees', {})).toEqual([]);
+    expect(repo.git('branch', '--list', 'feat/tidy').trim()).toBe('');
   });
 });

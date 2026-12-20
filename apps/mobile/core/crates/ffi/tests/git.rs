@@ -324,7 +324,7 @@ async fn branches_and_stashes_load_together() {
 async fn deleting_a_branch_and_dropping_a_stash_ask_first() {
     let world = in_project().await;
 
-    world.engine.git_delete_branch("old".into());
+    world.engine.git_delete_branch("old".into(), false);
     world.until(|v| v.confirm.is_some(), "the question").await;
     world.engine.dismiss_confirm();
     world.until(|v| v.confirm.is_none(), "gone").await;

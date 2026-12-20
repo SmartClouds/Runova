@@ -1,4 +1,4 @@
-import { summarizeChecks, versionOnChannel } from '@runova/core';
+import { summarizeChecks, versionOnChannel, type WorktreeInfo } from '@runova/core';
 import type {
   ManageGitBranch,
   ManageGitCommit,
@@ -8,7 +8,11 @@ import type {
   ManageGitImageDiff,
   ManageGitHistory,
   ManageGitImageSide,
+  ManageGitMergeCheck,
+  ManageGitMergeResult,
   ManageGitStash,
+  ManageGitWorktree,
+  ManageGitWorktreeRemoval,
 } from '@runova/protocol';
 import type {
   ApplyVersionInput,
@@ -34,6 +38,9 @@ import type {
   SuggestTagResult,
   SwapVersionFileInput,
   WorkspaceGitState,
+  WorktreeMergePreflight,
+  WorktreeMergeResult,
+  WorktreeRemovePreflight,
 } from '../../../shared/apiTypes';
 import type { HistoryPage } from '../../git/plumbing';
 import type { GitCommitDetail } from '../../git/workspaceGit';
@@ -135,7 +142,37 @@ export interface ManageGitDeps {
   sync(projectId: string): Promise<GitOpResult>;
   checkout(projectId: string, name: string): Promise<GitOpResult>;
   createBranch(projectId: string, name: string): Promise<GitOpResult>;
-  deleteBranch(projectId: string, name: string): Promise<GitOpResult>;
+  deleteBranch(
+    projectId: string,
+    name: string,
+    options: { deleteRemote: boolean; force: boolean },
+  ): Promise<GitOpResult>;
+  renameBranch(
+    projectId: string,
+    from: string,
+    to: string,
+    updateRemote: boolean,
+  ): Promise<GitOpResult>;
+  /** Makes a branch the project's main one, on its host too when the host can be told. */
+  setDefaultBranch(projectId: string, name: string): Promise<GitOpResult>;
+  worktrees(projectId: string): Promise<WorktreeInfo[]>;
+  /** Makes a worktree where Settings puts new ones, as the desktop's New worktree dialog does. */
+  worktreeCreate(
+    projectId: string,
+    input: { branch: string; mode: 'new' | 'existing'; base: string | null },
+  ): Promise<WorktreeInfo>;
+  worktreeRemovePreflight(projectId: string, id: string): Promise<WorktreeRemovePreflight>;
+  worktreeRemove(
+    projectId: string,
+    id: string,
+    options: { force: boolean; deleteBranch: boolean },
+  ): Promise<string>;
+  worktreeMergePreflight(projectId: string, id: string): Promise<WorktreeMergePreflight>;
+  /** Merges a worktree's branch into its base, in the main checkout. */
+  worktreeMerge(projectId: string, id: string): Promise<WorktreeMergeResult>;
+  /** Brings the base's new commits into the worktree. */
+  worktreeMergeBaseIn(projectId: string, id: string): Promise<WorktreeMergeResult>;
+  worktreePrune(projectId: string): Promise<void>;
   stashPush(projectId: string, options: StashOptions): Promise<GitOpResult>;
   stashPop(projectId: string, ref: string): Promise<GitOpResult>;
   stashApply(projectId: string, ref: string): Promise<GitOpResult>;
@@ -472,6 +509,66 @@ function tokenOf(params: unknown): string {
 
 function plain(result: GitOpResult): GitOpResult {
   return { ok: result.ok, message: result.message };
+}
+
+const MAX_BRANCH_CHARS = 255;
+
+/** What went wrong, in the words of whatever threw. */
+function reasonOf(error: unknown): string {
+  return (error as Error | null)?.message?.trim() || 'Something went wrong.';
+}
+
+/** The last part of a folder's path, whichever way its separators lean. */
+function folderName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
+function wireWorktree(info: WorktreeInfo): ManageGitWorktree {
+  return {
+    id: info.id,
+    folder: folderName(info.path),
+    branch: info.branch,
+    base: info.baseBranch,
+    missing: info.missing,
+    locked: info.locked,
+    ...(info.status
+      ? {
+          changes: info.status.changes,
+          ahead: info.status.ahead,
+          behind: info.status.behind,
+          merged: info.status.merged,
+          unpushed: info.status.unpushed,
+        }
+      : {}),
+  };
+}
+
+function wireMergeCheck(check: WorktreeMergePreflight): ManageGitMergeCheck {
+  if (check.ok) return { ok: true };
+  const { blocker } = check;
+  switch (blocker.kind) {
+    case 'worktree-dirty':
+    case 'main-dirty':
+      return { ok: false, blocker: blocker.kind, changes: blocker.changes };
+    case 'main-not-on-base':
+      return { ok: false, blocker: blocker.kind, current: blocker.current };
+    default:
+      return { ok: false, blocker: blocker.kind };
+  }
+}
+
+async function wireMerge(run: () => Promise<WorktreeMergeResult>): Promise<ManageGitMergeResult> {
+  try {
+    const result = await run();
+    if (result.ok) return { ok: true, message: result.message, conflicts: [] };
+    return {
+      ok: false,
+      message: `The merge was backed out. These files clashed: ${result.conflicts.join(', ')}.`,
+      conflicts: result.conflicts,
+    };
+  } catch (error) {
+    return { ok: false, message: reasonOf(error), conflicts: [] };
+  }
 }
 
 /** Git for a phone. Only names of files in a repository cross the link, never where it is. */
@@ -888,8 +985,103 @@ export function gitMethods(git: ManageGitDeps): Calls {
       plain(await git.checkout(project(params), text(params, 'name', 'Say which branch.'))),
     'git.createBranch': async (params) =>
       plain(await git.createBranch(project(params), text(params, 'name', 'Name the branch.'))),
-    'git.deleteBranch': async (params) =>
-      plain(await git.deleteBranch(project(params), text(params, 'name', 'Say which branch.'))),
+    'git.deleteBranch': async (params) => {
+      const result = await git.deleteBranch(
+        project(params),
+        text(params, 'name', 'Say which branch.'),
+        { deleteRemote: flag(params, 'deleteRemote'), force: flag(params, 'force') },
+      );
+      // An unmerged branch is kept, and the phone can offer to delete it anyway.
+      return result.reason ? { ...plain(result), reason: result.reason } : plain(result);
+    },
+    'git.renameBranch': async (params) =>
+      plain(
+        await git.renameBranch(
+          project(params),
+          text(params, 'name', 'Say which branch.'),
+          text(params, 'to', 'Name the branch.', MAX_BRANCH_CHARS),
+          flag(params, 'updateRemote'),
+        ),
+      ),
+    'git.setDefaultBranch': async (params) =>
+      plain(await git.setDefaultBranch(project(params), text(params, 'name', 'Say which branch.'))),
+    'git.worktrees': async (params): Promise<ManageGitWorktree[]> =>
+      (await git.worktrees(project(params))).map(wireWorktree),
+    'git.worktreeCreate': async (params) => {
+      const projectId = project(params);
+      const branch = text(params, 'branch', 'Name the branch.', MAX_BRANCH_CHARS);
+      const mode = oneOf(params, 'mode', ['new', 'existing'] as const);
+      const base = field(params, 'base');
+      try {
+        const made = await git.worktreeCreate(projectId, {
+          branch,
+          mode,
+          base: typeof base === 'string' && base.trim() ? base : null,
+        });
+        const worktree = wireWorktree(made);
+        return {
+          ok: true,
+          message: `Made ${worktree.folder} on ${made.branch ?? branch}.`,
+          worktree,
+        };
+      } catch (error) {
+        return { ok: false, message: reasonOf(error) };
+      }
+    },
+    'git.worktreeRemovePreflight': async (params): Promise<ManageGitWorktreeRemoval> => {
+      const check = await git.worktreeRemovePreflight(
+        project(params),
+        text(params, 'id', 'Say which worktree.'),
+      );
+      return {
+        branch: check.branch,
+        base: check.baseBranch,
+        missing: check.missing,
+        changes: check.changes,
+        ahead: check.ahead,
+        unpushed: check.unpushed,
+        merged: check.merged,
+      };
+    },
+    'git.worktreeRemove': async (params) => {
+      const projectId = project(params);
+      const id = text(params, 'id', 'Say which worktree.');
+      try {
+        const message = await git.worktreeRemove(projectId, id, {
+          force: flag(params, 'force'),
+          deleteBranch: flag(params, 'deleteBranch'),
+        });
+        return { ok: true, message };
+      } catch (error) {
+        return { ok: false, message: reasonOf(error) };
+      }
+    },
+    'git.worktreeMergePreflight': async (params): Promise<ManageGitMergeCheck> =>
+      wireMergeCheck(
+        await git.worktreeMergePreflight(
+          project(params),
+          text(params, 'id', 'Say which worktree.'),
+        ),
+      ),
+    'git.worktreeMerge': async (params) => {
+      const projectId = project(params);
+      const id = text(params, 'id', 'Say which worktree.');
+      return wireMerge(() => git.worktreeMerge(projectId, id));
+    },
+    'git.worktreeMergeBaseIn': async (params) => {
+      const projectId = project(params);
+      const id = text(params, 'id', 'Say which worktree.');
+      return wireMerge(() => git.worktreeMergeBaseIn(projectId, id));
+    },
+    'git.worktreePrune': async (params) => {
+      const projectId = project(params);
+      try {
+        await git.worktreePrune(projectId);
+        return { ok: true, message: 'Cleared worktrees whose folders are gone.' };
+      } catch (error) {
+        return { ok: false, message: reasonOf(error) };
+      }
+    },
     'git.stashPush': async (params) => {
       const message = field(params, 'message');
       if (typeof message === 'string' && message.length > MAX_MESSAGE_CHARS) {

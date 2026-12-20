@@ -1,10 +1,11 @@
 //! A project's git, worked out on the computer. Everything here is about the chosen project.
 
 use crate::engine::{Engine, Runner};
+use crate::git_branches::{BranchDto, branch_view, regroup};
 use crate::host::HostWords;
 use crate::view::{
-    AppView, ConfirmView, GitBranchView, GitFileAction, GitFileView, GitGroup, GitGroupView,
-    GitScreen, GitSelectionView, GitStashView, GitStateView, GitTab, GitTone, GitUndoView,
+    AppView, ConfirmView, GitFileAction, GitFileView, GitGroup, GitGroupView, GitScreen,
+    GitSelectionView, GitStashView, GitStateView, GitTab, GitTone, GitUndoView,
 };
 use runova_rpc::RpcError;
 use serde::Deserialize;
@@ -52,15 +53,6 @@ struct StateDto {
     untracked_truncated: bool,
     #[serde(default)]
     host: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct BranchDto {
-    name: String,
-    #[serde(default)]
-    current: bool,
-    #[serde(default)]
-    local: bool,
 }
 
 #[derive(Deserialize)]
@@ -299,7 +291,7 @@ fn side_name(group: GitGroup) -> Option<&'static str> {
 }
 
 impl Runner {
-    fn chosen(&self) -> Option<String> {
+    pub(crate) fn chosen(&self) -> Option<String> {
         self.view.selected_project.clone()
     }
 
@@ -480,13 +472,18 @@ impl Runner {
     }
 
     /// Runs a git change on the chosen project, or does nothing with no project chosen.
-    fn on_project(&mut self, method: &'static str, params: Value) {
+    pub(crate) fn on_project(&mut self, method: &'static str, params: Value) {
         if let Some(project) = self.chosen() {
             self.git_op(method, project, params);
         }
     }
 
-    fn ask_then_git(&mut self, confirm: ConfirmView, method: &'static str, params: Value) {
+    pub(crate) fn ask_then_git(
+        &mut self,
+        confirm: ConfirmView,
+        method: &'static str,
+        params: Value,
+    ) {
         self.ask(confirm, move |runner| runner.on_project(method, params));
     }
 
@@ -498,14 +495,8 @@ impl Runner {
             "git.branches",
             Some(json!({ "projectId": project })),
             |view: &mut AppView, items: Vec<BranchDto>| {
-                view.git.branches = items
-                    .into_iter()
-                    .map(|b| GitBranchView {
-                        name: b.name,
-                        current: b.current,
-                        local: b.local,
-                    })
-                    .collect();
+                view.git.branches = items.into_iter().map(branch_view).collect();
+                regroup(&mut view.git);
             },
             |_| {},
         );
@@ -525,6 +516,7 @@ impl Runner {
             },
             |_| {},
         );
+        self.load_worktrees();
     }
 }
 
@@ -669,23 +661,8 @@ impl Engine {
         self.run(|r| r.git_working("git.push", "Pushing"));
     }
 
-    pub fn git_checkout(&self, name: String) {
-        self.run(move |r| r.on_project("git.checkout", json!({ "name": name })));
-    }
-
     pub fn git_create_branch(&self, name: String) {
         self.run(move |r| r.on_project("git.createBranch", json!({ "name": name })));
-    }
-
-    pub fn git_delete_branch(&self, name: String) {
-        self.run(move |r| {
-            let detail = format!("{name} is deleted on this computer.");
-            r.ask_then_git(
-                danger("Delete this branch?", detail, "Delete"),
-                "git.deleteBranch",
-                json!({ "name": name }),
-            );
-        });
     }
 
     /// Stashes the changes, with new files too or keeping what is staged when asked.

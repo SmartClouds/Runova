@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -68,15 +67,12 @@ import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.DiffLineKind
 import uniffi.runova_ffi.DiffLineView
 import uniffi.runova_ffi.GitAiKind
-import uniffi.runova_ffi.GitBranchView
 import uniffi.runova_ffi.GitDiffView
 import uniffi.runova_ffi.GitFileAction
 import uniffi.runova_ffi.GitFileView
 import uniffi.runova_ffi.GitGroup
 import uniffi.runova_ffi.GitGroupView
-import uniffi.runova_ffi.GitScreen
 import uniffi.runova_ffi.GitSelectionView
-import uniffi.runova_ffi.GitStashView
 import uniffi.runova_ffi.GitStateView
 import uniffi.runova_ffi.GitTab
 import uniffi.runova_ffi.GitTone
@@ -115,7 +111,15 @@ data class GitIntents(
     val push: () -> Unit = {},
     val checkout: (String) -> Unit = {},
     val createBranch: (String) -> Unit = {},
-    val deleteBranch: (String) -> Unit = {},
+    val deleteBranch: (String, Boolean) -> Unit = { _, _ -> },
+    val searchBranches: (String) -> Unit = {},
+    val renameBranch: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    val setDefaultBranch: (String) -> Unit = {},
+    val createWorktree: (String, String?) -> Unit = { _, _ -> },
+    val removeWorktree: (String, Boolean) -> Unit = { _, _ -> },
+    val mergeWorktree: (String) -> Unit = {},
+    val updateWorktree: (String) -> Unit = {},
+    val pruneWorktrees: () -> Unit = {},
     val stashPush: (String?, Boolean, Boolean) -> Unit = { _, _, _ -> },
     val stashPop: (String) -> Unit = {},
     val stashApply: (String) -> Unit = {},
@@ -220,7 +224,7 @@ private fun LoadedGit(view: AppView, state: GitStateView, intents: GitIntents) {
             Box(Modifier.weight(1f)) {
                 when (git.tab) {
                     GitTab.HISTORY -> HistoryTab(git.history, state, intents)
-                    GitTab.BRANCHES -> BranchesTab(git, intents)
+                    GitTab.BRANCHES -> BranchesTab(git, intents, onSheet = { sheet = it })
                     GitTab.PULL_REQUEST -> view.gitMore.pr?.let { PrTab(it, intents) } ?: LoadingRows()
                     else -> ChangesTab(state, git.selection, intents, onCommit = { sheet = GitSheet.Commit })
                 }
@@ -241,15 +245,23 @@ private fun LoadedGit(view: AppView, state: GitStateView, intents: GitIntents) {
                 onDismiss = intents.dismissUndo,
             )
         }
-        when (sheet) {
+        when (val open = sheet) {
             GitSheet.Commit -> CommitSheet(state, intents) { sheet = null }
             GitSheet.Stash -> StashSheet(intents) { sheet = null }
             null -> {}
+            else -> BranchesSheet(open, git, intents) { sheet = null }
         }
     }
 }
 
-private enum class GitSheet { Commit, Stash }
+/** The sheet open over the Git tab, if any. */
+internal sealed interface GitSheet {
+    data object Commit : GitSheet
+    data object Stash : GitSheet
+    data object NewBranch : GitSheet
+    data class Branch(val name: String) : GitSheet
+    data class Worktree(val id: String) : GitSheet
+}
 
 @Composable
 private fun GitHeader(state: GitStateView, working: String?, intents: GitIntents, onStash: () -> Unit) {
@@ -593,88 +605,9 @@ private fun StashSheet(intents: GitIntents, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         RunovaText(label, Modifier.weight(1f), RunovaType.label)
         RunovaToggle(on, onChange, label)
-    }
-}
-
-@Composable
-private fun BranchesTab(git: GitScreen, intents: GitIntents) {
-    var name by remember { mutableStateOf("") }
-    val asking = LocalGitTools.current.ai?.let { it.kind == GitAiKind.BRANCH && it.loading } == true
-    TakeAiAnswer(GitAiKind.BRANCH, { name = it }, intents.aiTaken)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
-        item(key = "new") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RunovaTextField(name, { name = it }, "New branch name", Modifier.weight(1f), icon = RunovaIcons.Git)
-                AiButton(asking, "Suggest a branch name", intents.suggestBranch, intents.cancelAi)
-                RunovaButton(
-                    "Create",
-                    onClick = {
-                        intents.createBranch(name)
-                        name = ""
-                    },
-                    enabled = name.isNotBlank(),
-                    icon = RunovaIcons.Add,
-                )
-            }
-        }
-        item(key = "ai") { Box(Modifier.padding(vertical = 4.dp)) { AiNote(GitAiKind.BRANCH) } }
-        items(git.branches, key = { "b/${it.name}" }) { BranchRow(it, intents) }
-        item(key = "stash-title") {
-            RunovaSectionTitle("Stashes", Modifier.padding(top = 16.dp, bottom = 4.dp))
-        }
-        if (git.stashes.isEmpty()) {
-            item(key = "no-stash") {
-                RunovaText("Nothing is stashed.", style = RunovaType.small, color = RunovaTheme.colors.mutedForeground)
-            }
-        }
-        items(git.stashes, key = { "s/${it.reference}" }) { StashRow(it, intents) }
-    }
-}
-
-@Composable
-private fun BranchRow(branch: GitBranchView, intents: GitIntents) {
-    RunovaListRow(
-        title = branch.name,
-        detail = if (branch.local) null else "On the remote",
-        icon = RunovaIcons.Git,
-        onClick = if (branch.current) null else ({ intents.checkout(branch.name) }),
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RunovaIconButton(RunovaIcons.History, "History of ${branch.name}", { intents.showHistory(branch.name) })
-                when {
-                    branch.current -> RunovaBadge("Current", BadgeTone.Primary, dot = true)
-                    branch.local -> RunovaChip("Delete", { intents.deleteBranch(branch.name) }, icon = RunovaIcons.Trash, tone = ChipTone.Danger)
-                    else -> Box {}
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun StashRow(stash: GitStashView, intents: GitIntents) {
-    // The actions get their own line, so a stash's message is not cut short to make room for them.
-    Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().runovaGlass(RoundedCornerShape(14.dp))) {
-        RunovaListRow(
-            title = stash.message,
-            detail = stash.reference,
-            icon = RunovaIcons.Stash,
-            flat = true,
-            onClick = { intents.openStash(stash.reference) },
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            RunovaChip("Apply", { intents.stashApply(stash.reference) })
-            RunovaChip("Pop", { intents.stashPop(stash.reference) }, icon = RunovaIcons.Pull)
-            Spacer(Modifier.weight(1f))
-            RunovaIconButton(RunovaIcons.Trash, "Drop ${stash.reference}", { intents.stashDrop(stash.reference) }, tint = RunovaTheme.colors.destructive)
-        }
     }
 }

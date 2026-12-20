@@ -1,3 +1,4 @@
+import type { WorktreeInfo } from '@runova/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { GitOpResult, WorkspaceGitState } from '../../../shared/apiTypes';
 import {
@@ -44,6 +45,22 @@ const FILE_CHANGE = {
   deletions: 1,
   diff: '',
 };
+
+function worktreeOf(change: Partial<WorktreeInfo> = {}): WorktreeInfo {
+  return {
+    id: 'w1',
+    projectId: 'p1',
+    path: 'C:\\Users\\sam\\code\\shop-feat-a',
+    branch: 'feat/a',
+    baseBranch: 'main',
+    createdAt: '2026-12-01T10:00:00Z',
+    createdByApp: true,
+    missing: false,
+    locked: false,
+    status: { changes: 2, ahead: 3, behind: 1, merged: false, unpushed: 3 },
+    ...change,
+  };
+}
 
 function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
   return {
@@ -93,6 +110,24 @@ function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
     checkout: async () => done,
     createBranch: async () => done,
     deleteBranch: async () => done,
+    renameBranch: async () => done,
+    setDefaultBranch: async () => done,
+    worktrees: async () => [],
+    worktreeCreate: async (projectId, input) => worktreeOf({ projectId, branch: input.branch }),
+    worktreeRemovePreflight: async () => ({
+      branch: 'feat/a',
+      baseBranch: 'main',
+      missing: false,
+      changes: 0,
+      ahead: 0,
+      unpushed: null,
+      merged: true,
+    }),
+    worktreeRemove: async () => 'Removed the worktree for feat/a.',
+    worktreeMergePreflight: async () => ({ ok: true }),
+    worktreeMerge: async () => ({ ok: true, message: 'Merged feat/a into main.' }),
+    worktreeMergeBaseIn: async () => ({ ok: true, message: 'Brought main in.' }),
+    worktreePrune: async () => undefined,
     stashPush: async () => done,
     stashPop: async () => done,
     stashApply: async () => done,
@@ -494,7 +529,7 @@ describe('git methods', () => {
 
     expect(checkout).toHaveBeenCalledWith('p1', 'dev');
     expect(createBranch).toHaveBeenCalledWith('p1', 'new');
-    expect(deleteBranch).toHaveBeenCalledWith('p1', 'old');
+    expect(deleteBranch).toHaveBeenCalledWith('p1', 'old', { deleteRemote: false, force: false });
   });
 
   it('stashes with an optional message, and only what it is told to', async () => {
@@ -1203,5 +1238,264 @@ describe('history and commits (E175)', () => {
       { projectId: 'p1', hash: HASH, path: 'logo.png' },
     );
     expect(large).toEqual({ path: 'logo.png', original: null, modified: null, tooLarge: true });
+  });
+});
+
+describe('branches and worktrees (E176)', () => {
+  it('deletes a branch on the remote too, or by force, only when asked', async () => {
+    const deleteBranch = vi.fn(async () => done);
+
+    await call(git({ deleteBranch }), 'git.deleteBranch', {
+      projectId: 'p1',
+      name: 'old',
+      deleteRemote: true,
+      force: true,
+    });
+
+    expect(deleteBranch).toHaveBeenCalledWith('p1', 'old', { deleteRemote: true, force: true });
+  });
+
+  it('says when a branch was kept because its commits are nowhere else', async () => {
+    const deleteBranch = vi.fn(async () => ({
+      ok: false,
+      message: "The branch 'old' is not fully merged.",
+      reason: 'unmerged' as const,
+    }));
+
+    const result = await call(git({ deleteBranch }), 'git.deleteBranch', {
+      projectId: 'p1',
+      name: 'old',
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      message: "The branch 'old' is not fully merged.",
+      reason: 'unmerged',
+    });
+  });
+
+  it('renames a branch, on the remote too when asked', async () => {
+    const renameBranch = vi.fn(async () => done);
+    const deps = git({ renameBranch });
+
+    await call(deps, 'git.renameBranch', { projectId: 'p1', name: 'old', to: 'new' });
+    await call(deps, 'git.renameBranch', {
+      projectId: 'p1',
+      name: 'old',
+      to: 'new',
+      updateRemote: true,
+    });
+
+    expect(renameBranch).toHaveBeenNthCalledWith(1, 'p1', 'old', 'new', false);
+    expect(renameBranch).toHaveBeenNthCalledWith(2, 'p1', 'old', 'new', true);
+    await expect(
+      call(deps, 'git.renameBranch', { projectId: 'p1', name: 'old', to: '  ' }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('makes a branch the default one', async () => {
+    const setDefaultBranch = vi.fn(async () => done);
+
+    await call(git({ setDefaultBranch }), 'git.setDefaultBranch', {
+      projectId: 'p1',
+      name: 'main',
+    });
+
+    expect(setDefaultBranch).toHaveBeenCalledWith('p1', 'main');
+  });
+
+  it('lists worktrees by the name of their folder, never where it is', async () => {
+    const result = await call(
+      git({
+        worktrees: async () => [
+          worktreeOf(),
+          worktreeOf({
+            id: 'w2',
+            path: '/home/sam/code/shop-old',
+            branch: null,
+            missing: true,
+            status: null,
+          }),
+        ],
+      }),
+      'git.worktrees',
+      { projectId: 'p1' },
+    );
+
+    expect(result).toEqual([
+      {
+        id: 'w1',
+        folder: 'shop-feat-a',
+        branch: 'feat/a',
+        base: 'main',
+        missing: false,
+        locked: false,
+        changes: 2,
+        ahead: 3,
+        behind: 1,
+        merged: false,
+        unpushed: 3,
+      },
+      { id: 'w2', folder: 'shop-old', branch: null, base: 'main', missing: true, locked: false },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('sam');
+  });
+
+  it('creates a worktree on a new or an existing branch, where Settings puts it', async () => {
+    const worktreeCreate = vi.fn(async (projectId: string, input: { branch: string }) =>
+      worktreeOf({ projectId, branch: input.branch }),
+    );
+    const deps = git({ worktreeCreate });
+
+    const made = await call(deps, 'git.worktreeCreate', {
+      projectId: 'p1',
+      branch: 'feat/a',
+      mode: 'new',
+      base: 'dev',
+    });
+    await call(deps, 'git.worktreeCreate', { projectId: 'p1', branch: 'feat/b', mode: 'existing' });
+
+    expect(worktreeCreate).toHaveBeenNthCalledWith(1, 'p1', {
+      branch: 'feat/a',
+      mode: 'new',
+      base: 'dev',
+    });
+    expect(worktreeCreate).toHaveBeenNthCalledWith(2, 'p1', {
+      branch: 'feat/b',
+      mode: 'existing',
+      base: null,
+    });
+    expect(made).toMatchObject({ ok: true, message: 'Made shop-feat-a on feat/a.' });
+    await expect(
+      call(deps, 'git.worktreeCreate', { projectId: 'p1', branch: 'x', mode: 'detached' }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it("passes on git's own reason when a worktree cannot be made", async () => {
+    const result = await call(
+      git({
+        worktreeCreate: async () => {
+          throw new Error("fatal: 'feat/a' is already checked out");
+        },
+      }),
+      'git.worktreeCreate',
+      { projectId: 'p1', branch: 'feat/a', mode: 'existing' },
+    );
+
+    expect(result).toEqual({ ok: false, message: "fatal: 'feat/a' is already checked out" });
+  });
+
+  it('says what removing a worktree would lose, then removes it as told', async () => {
+    const worktreeRemove = vi.fn(async () => 'Removed the worktree for feat/a.');
+    const deps = git({
+      worktreeRemovePreflight: async () => ({
+        branch: 'feat/a',
+        baseBranch: 'main',
+        missing: false,
+        changes: 4,
+        ahead: 2,
+        unpushed: 2,
+        merged: false,
+      }),
+      worktreeRemove,
+    });
+
+    expect(await call(deps, 'git.worktreeRemovePreflight', { projectId: 'p1', id: 'w1' })).toEqual({
+      branch: 'feat/a',
+      base: 'main',
+      missing: false,
+      changes: 4,
+      ahead: 2,
+      unpushed: 2,
+      merged: false,
+    });
+    expect(
+      await call(deps, 'git.worktreeRemove', {
+        projectId: 'p1',
+        id: 'w1',
+        force: true,
+        deleteBranch: true,
+      }),
+    ).toEqual({ ok: true, message: 'Removed the worktree for feat/a.' });
+    expect(worktreeRemove).toHaveBeenCalledWith('p1', 'w1', { force: true, deleteBranch: true });
+    await expect(call(deps, 'git.worktreeRemove', { projectId: 'p1' })).rejects.toBeInstanceOf(
+      ManageError,
+    );
+  });
+
+  it('checks a merge first, then merges or names the files that clashed', async () => {
+    const blocked = git({
+      worktreeMergePreflight: async () => ({
+        ok: false,
+        blocker: { kind: 'main-not-on-base', current: 'dev' },
+      }),
+    });
+    expect(
+      await call(blocked, 'git.worktreeMergePreflight', { projectId: 'p1', id: 'w1' }),
+    ).toEqual({
+      ok: false,
+      blocker: 'main-not-on-base',
+      current: 'dev',
+    });
+
+    const dirty = git({
+      worktreeMergePreflight: async () => ({
+        ok: false,
+        blocker: { kind: 'worktree-dirty', changes: 3 },
+      }),
+    });
+    expect(await call(dirty, 'git.worktreeMergePreflight', { projectId: 'p1', id: 'w1' })).toEqual({
+      ok: false,
+      blocker: 'worktree-dirty',
+      changes: 3,
+    });
+
+    const clash = git({
+      worktreeMerge: async () => ({ ok: false, conflicts: ['src/cart.ts', 'README.md'] }),
+    });
+    expect(await call(clash, 'git.worktreeMerge', { projectId: 'p1', id: 'w1' })).toEqual({
+      ok: false,
+      message: 'The merge was backed out. These files clashed: src/cart.ts, README.md.',
+      conflicts: ['src/cart.ts', 'README.md'],
+    });
+
+    expect(await call(git(), 'git.worktreeMerge', { projectId: 'p1', id: 'w1' })).toEqual({
+      ok: true,
+      message: 'Merged feat/a into main.',
+      conflicts: [],
+    });
+    expect(await call(git(), 'git.worktreeMergeBaseIn', { projectId: 'p1', id: 'w1' })).toEqual({
+      ok: true,
+      message: 'Brought main in.',
+      conflicts: [],
+    });
+  });
+
+  it('turns a refused merge into a message', async () => {
+    const result = await call(
+      git({
+        worktreeMerge: async () => {
+          throw new Error('This worktree is on a detached HEAD, not a branch.');
+        },
+      }),
+      'git.worktreeMerge',
+      { projectId: 'p1', id: 'w1' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: 'This worktree is on a detached HEAD, not a branch.',
+      conflicts: [],
+    });
+  });
+
+  it('clears worktrees whose folders are gone', async () => {
+    const worktreePrune = vi.fn(async () => undefined);
+
+    expect(await call(git({ worktreePrune }), 'git.worktreePrune', { projectId: 'p1' })).toEqual({
+      ok: true,
+      message: 'Cleared worktrees whose folders are gone.',
+    });
+    expect(worktreePrune).toHaveBeenCalledWith('p1');
   });
 });

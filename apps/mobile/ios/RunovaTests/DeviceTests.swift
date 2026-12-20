@@ -92,7 +92,8 @@ final class DeviceTests: XCTestCase {
     ) -> GitScreen {
         GitScreen(
             state: state, loading: false, diff: diff, branches: branches, stashes: stashes, tab: tab,
-            selection: selection, undo: undo)
+            selection: selection, undo: undo,
+            branchGroups: branches.isEmpty ? [] : [GitBranchGroupView(title: "Pinned", branches: branches)])
     }
 
     private let minute: Int64 = 60_000
@@ -359,6 +360,64 @@ final class DeviceTests: XCTestCase {
     func testGitStash() throws {
         try renderSnapshot(
             view(git: historyScreen(tab: .branches, commit: sampleCommit(stash: "stash@{0}"))), "git-stash", tab: "git")
+    }
+
+    private func branch(
+        _ name: String, _ detail: String, current: Bool = false, local: Bool = true, remote: Bool = true,
+        isDefault: Bool = false, worktree: String? = nil
+    ) -> GitBranchView {
+        GitBranchView(
+            name: name, current: current, local: local, remote: remote, isDefault: isDefault, upstream: nil,
+            ahead: 0, behind: 0, gone: false, worktree: worktree, detail: detail)
+    }
+
+    private func branchesScreen(sheet: GitSheet? = nil) -> GitScreen {
+        let cart = branch("feat/cart", "origin/feat/cart · 2 to push", current: true)
+        let main = branch("main", "origin/main · 3 to pull", isDefault: true)
+        let groups = [
+            GitBranchGroupView(title: "Pinned", branches: [cart, main]),
+            GitBranchGroupView(
+                title: "On this computer",
+                branches: [
+                    branch("feat/search", "origin/feat/search · Up to date"),
+                    branch("fix/old", "origin/fix/old was deleted", remote: false),
+                    branch(
+                        "fix/tax", "Open in shop-fix-tax · Only on this computer", remote: false,
+                        worktree: "shop-fix-tax"),
+                ]),
+            GitBranchGroupView(title: "Only on the remote", branches: [branch("release", "Only on the remote", local: false)]),
+        ]
+        let worktrees = [
+            GitWorktreeView(
+                id: "w1", folder: "shop-fix-tax", title: "fix/tax", branch: "fix/tax", base: "main", missing: false,
+                locked: false, detail: "2 changes · 3 ahead of main · 1 behind", canMerge: true),
+            GitWorktreeView(
+                id: "w2", folder: "shop-spike", title: "spike", branch: "spike", base: "main", missing: true,
+                locked: false, detail: "Its folder is gone", canMerge: false),
+        ]
+        return GitScreen(
+            state: state(), loading: false, diff: nil, branches: groups.flatMap { $0.branches }, stashes: [],
+            tab: .branches, selection: nil, undo: nil, branchGroups: groups, worktrees: worktrees)
+    }
+
+    func testGitBranchGroups() throws {
+        try renderSnapshot(view(git: branchesScreen()), "git-branches-groups", tab: "git")
+    }
+
+    func testGitBranchSheet() throws {
+        let root = RunovaTheme(dark: true) {
+            AppRoot(view: view(git: branchesScreen()), tab: .constant("git"), intents: AppIntents())
+        }
+        .environment(\.gitSheetPreset, GitSheetPreset(sheet: .branch("feat/search")))
+        try renderSnapshot(root, "git-branch-sheet")
+    }
+
+    func testGitNewBranch() throws {
+        let root = RunovaTheme(dark: true) {
+            AppRoot(view: view(git: branchesScreen()), tab: .constant("git"), intents: AppIntents())
+        }
+        .environment(\.gitSheetPreset, GitSheetPreset(sheet: .newBranch))
+        try renderSnapshot(root, "git-new-branch")
     }
 
     func testGitBranches() throws {

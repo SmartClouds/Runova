@@ -122,6 +122,27 @@ describe('git on a phone, as the desktop has it (E173 to E177)', () => {
       expect(git(name)).toEqual({ scope: 'git', risk: 'read' });
     }
   });
+
+  it('reads worktrees freely and asks first before anything is renamed, merged or removed (E176)', () => {
+    for (const name of [
+      'git.worktrees',
+      'git.worktreeRemovePreflight',
+      'git.worktreeMergePreflight',
+    ]) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'read' });
+    }
+    for (const name of ['git.worktreeCreate', 'git.worktreeMergeBaseIn', 'git.worktreePrune']) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'write' });
+    }
+    for (const name of [
+      'git.renameBranch',
+      'git.setDefaultBranch',
+      'git.worktreeRemove',
+      'git.worktreeMerge',
+    ]) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'danger' });
+    }
+  });
 });
 
 describe('the methods of teams (E169)', () => {

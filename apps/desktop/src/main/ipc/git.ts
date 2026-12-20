@@ -1055,7 +1055,8 @@ function registerCloneHandlers(): void {
 }
 
 /** Where a GitLab project's default branch is changed. GitHub's goes through gh in plumbing.ts. */
-async function branchHost(cwd: string): Promise<DefaultBranchHost | undefined> {
+/** The project's host when it keeps a default branch of its own that git cannot set (GitLab). */
+export async function branchHost(cwd: string): Promise<DefaultBranchHost | undefined> {
   const { forge } = await forgeForFolder(cwd);
   if (forge?.kind !== 'gitlab') return undefined;
   return {

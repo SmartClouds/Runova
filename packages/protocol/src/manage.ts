@@ -140,6 +140,17 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'git.commitDetail': { scope: 'git', risk: 'read' },
   'git.commitDiff': { scope: 'git', risk: 'read' },
   'git.commitImageDiff': { scope: 'git', risk: 'read' },
+  // E176: branches and worktrees, managed as fully as on the desktop.
+  'git.renameBranch': { scope: 'git', risk: 'danger' },
+  'git.setDefaultBranch': { scope: 'git', risk: 'danger' },
+  'git.worktrees': { scope: 'git', risk: 'read' },
+  'git.worktreeCreate': { scope: 'git', risk: 'write' },
+  'git.worktreeRemovePreflight': { scope: 'git', risk: 'read' },
+  'git.worktreeRemove': { scope: 'git', risk: 'danger' },
+  'git.worktreeMergePreflight': { scope: 'git', risk: 'read' },
+  'git.worktreeMerge': { scope: 'git', risk: 'danger' },
+  'git.worktreeMergeBaseIn': { scope: 'git', risk: 'write' },
+  'git.worktreePrune': { scope: 'git', risk: 'write' },
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },
@@ -514,6 +525,69 @@ export interface ManageGitBranch {
   name: string;
   current: boolean;
   local: boolean;
+  /** The fields below are missing from desktops older than E176. On the primary remote too. */
+  remote?: boolean;
+  /** The branch the project counts as its main one. */
+  default?: boolean;
+  /** What it tracks, as `origin/main`. Missing when it tracks nothing. */
+  upstream?: string;
+  /** Commits it has that its upstream does not, and the other way round. */
+  ahead?: number;
+  behind?: number;
+  /** Its upstream was deleted on the remote. */
+  gone?: boolean;
+  /** The folder name of another worktree that has it checked out, never the whole path. */
+  worktree?: string;
+}
+
+/** A linked worktree of the project. Only the name of its folder crosses, never where it is. */
+export interface ManageGitWorktree {
+  id: string;
+  folder: string;
+  /** Null while detached. */
+  branch: string | null;
+  /** What it was branched from, and where Merge sends it back to. */
+  base: string | null;
+  /** The folder is gone, so git will forget it on the next prune. */
+  missing: boolean;
+  locked: boolean;
+  /** Missing when the folder could not be read. */
+  changes?: number;
+  ahead?: number;
+  behind?: number;
+  merged?: boolean;
+  /** Commits on no remote yet. Null when the branch has no upstream. */
+  unpushed?: number | null;
+}
+
+/** What removing a worktree would throw away. */
+export interface ManageGitWorktreeRemoval {
+  branch: string | null;
+  base: string | null;
+  missing: boolean;
+  changes: number;
+  ahead: number;
+  unpushed: number | null;
+  merged: boolean;
+}
+
+/** Why a worktree cannot be merged into its base yet, or nothing when it can. */
+export type ManageGitMergeCheck =
+  | { ok: true }
+  | {
+      ok: false;
+      blocker: 'worktree-dirty' | 'main-dirty' | 'main-not-on-base' | 'nothing-to-merge';
+      /** Changed files in the way, for the two dirty blockers. */
+      changes?: number;
+      /** The branch the main checkout is on, for main-not-on-base. */
+      current?: string | null;
+    };
+
+/** A merge either went through or was backed out because these files clashed. */
+export interface ManageGitMergeResult {
+  ok: boolean;
+  message: string;
+  conflicts: string[];
 }
 
 export interface ManageGitStash {

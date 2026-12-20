@@ -30,6 +30,7 @@ import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.ConfirmView
 import uniffi.runova_ffi.ConnectionPhase
 import uniffi.runova_ffi.ConnectionView
+import uniffi.runova_ffi.GitBranchGroupView
 import uniffi.runova_ffi.GitBranchView
 import uniffi.runova_ffi.GitDiffView
 import uniffi.runova_ffi.GitFileAction
@@ -111,7 +112,10 @@ private fun screen(
     selection: GitSelectionView? = null,
     undo: GitUndoView? = null,
     working: String? = null,
-) = GitScreen(state, false, diff, branches, stashes, tab = tab, selection = selection, undo = undo, working = working)
+) = GitScreen(
+    state, false, diff, branches, stashes, tab = tab, selection = selection, undo = undo, working = working,
+    branchGroups = if (branches.isEmpty()) emptyList() else listOf(GitBranchGroupView("Pinned", branches)),
+)
 
 private fun view(
     git: GitScreen = screen(),

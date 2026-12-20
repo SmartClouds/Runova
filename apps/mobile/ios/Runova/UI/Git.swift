@@ -34,7 +34,15 @@ struct GitIntents {
     var push: () -> Void = {}
     var checkout: (String) -> Void = { _ in }
     var createBranch: (String) -> Void = { _ in }
-    var deleteBranch: (String) -> Void = { _ in }
+    var deleteBranch: (String, Bool) -> Void = { _, _ in }
+    var searchBranches: (String) -> Void = { _ in }
+    var renameBranch: (String, String, Bool) -> Void = { _, _, _ in }
+    var setDefaultBranch: (String) -> Void = { _ in }
+    var createWorktree: (String, String?) -> Void = { _, _ in }
+    var removeWorktree: (String, Bool) -> Void = { _, _ in }
+    var mergeWorktree: (String) -> Void = { _ in }
+    var updateWorktree: (String) -> Void = { _ in }
+    var pruneWorktrees: () -> Void = {}
     var stashPush: (String?, Bool, Bool) -> Void = { _, _, _ in }
     var stashPop: (String) -> Void = { _ in }
     var stashApply: (String) -> Void = { _ in }
@@ -65,7 +73,11 @@ struct GitIntents {
 }
 
 /// A panel the Git section can raise over its content.
-enum GitSheet { case commit, stash }
+enum GitSheet: Equatable {
+    case commit, stash, newBranch
+    case branch(String)
+    case worktree(String)
+}
 
 /// A sheet to start with, already filled in. Only the snapshot tests set it, to draw a sheet that is
 /// open; on a phone the sheets open from their buttons.
@@ -165,7 +177,7 @@ private struct LoadedGit: View {
                     case .history:
                         HistoryTab(history: git.history, state: state, intents: intents)
                     case .branches:
-                        BranchesTab(git: git, intents: intents)
+                        BranchesTab(git: git, intents: intents) { sheet = $0 }
                     case .pullRequest:
                         if let pr = view.gitMore.pr {
                             PrTab(pr: pr, intents: intents)
@@ -195,6 +207,8 @@ private struct LoadedGit: View {
                 CommitSheet(state: state, intents: intents, message: preset?.message ?? "") { sheet = nil }
             } else if sheet == .stash {
                 StashSheet(intents: intents) { sheet = nil }
+            } else if let open = sheet {
+                BranchesSheet(sheet: open, git: git, intents: intents) { sheet = nil }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -614,7 +628,7 @@ private struct StashSheet: View {
     }
 }
 
-private struct ToggleRow: View {
+struct ToggleRow: View {
     let label: String
     let isOn: Bool
     let onChange: (Bool) -> Void
@@ -626,113 +640,6 @@ private struct ToggleRow: View {
             RunovaToggle(isOn: isOn, label: label, onChange: onChange)
         }
         .padding(.vertical, 2)
-    }
-}
-
-private struct BranchesTab: View {
-    let git: GitScreen
-    let intents: GitIntents
-
-    @State private var name = ""
-    @Environment(\.palette) private var palette
-    @Environment(\.gitTools) private var tools
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    RunovaTextField(value: $name, placeholder: "New branch name", icon: RunovaIcons.git)
-                    AiButton(
-                        loading: tools.ai?.kind == .branch && tools.ai?.loading == true,
-                        label: "Suggest a branch name", onAsk: intents.suggestBranch, onStop: intents.cancelAi)
-                    RunovaButton(text: "Create", enabled: !trimmed(name).isEmpty, icon: RunovaIcons.add) {
-                        intents.createBranch(name)
-                        name = ""
-                    }
-                }
-                AiNote(kind: .branch).padding(.vertical, 4)
-                ForEach(git.branches, id: \.name) { BranchRow(branch: $0, intents: intents) }
-                RunovaSectionTitle(text: "Stashes")
-                    .padding(.top, 16)
-                    .padding(.bottom, 4)
-                if git.stashes.isEmpty {
-                    RunovaText("Nothing is stashed.", style: RunovaType.small, color: palette.mutedForeground)
-                }
-                ForEach(git.stashes, id: \.reference) { StashRow(stash: $0, intents: intents) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-        }
-        .takingAiAnswer(tools, kind: .branch, into: $name, onTaken: intents.aiTaken)
-    }
-}
-
-private struct BranchRow: View {
-    let branch: GitBranchView
-    let intents: GitIntents
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if branch.current {
-                RunovaListRow(title: branch.name, detail: nil, icon: RunovaIcons.git, flat: true)
-                historyButton
-                RunovaBadge(text: "Current", tone: .primary, dot: true)
-            } else {
-                Button {
-                    intents.checkout(branch.name)
-                } label: {
-                    RunovaListRow(
-                        title: branch.name, detail: branch.local ? nil : "On the remote", icon: RunovaIcons.git,
-                        flat: true
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                historyButton
-                if branch.local {
-                    RunovaChip(text: "Delete", icon: RunovaIcons.trash, tone: .danger) {
-                        intents.deleteBranch(branch.name)
-                    }
-                }
-            }
-        }
-        .padding(.trailing, 12)
-        .rowCard()
-    }
-
-    private var historyButton: some View {
-        RunovaIconButton(icon: RunovaIcons.history, label: "History of \(branch.name)") {
-            intents.showHistory(branch.name)
-        }
-    }
-}
-
-private struct StashRow: View {
-    let stash: GitStashView
-    let intents: GitIntents
-
-    @Environment(\.palette) private var palette
-
-    // The actions get their own line, so a stash's message is not cut short to make room for them.
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RunovaListRow(
-                title: stash.message, detail: stash.reference, icon: RunovaIcons.stash, flat: true,
-                onTap: { intents.openStash(stash.reference) })
-            HStack(spacing: 6) {
-                RunovaChip(text: "Apply") { intents.stashApply(stash.reference) }
-                RunovaChip(text: "Pop", icon: RunovaIcons.pull) { intents.stashPop(stash.reference) }
-                Spacer(minLength: 0)
-                RunovaIconButton(icon: RunovaIcons.trash, label: "Drop \(stash.reference)", tint: palette.destructive) {
-                    intents.stashDrop(stash.reference)
-                }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
-            .padding(.bottom, 8)
-        }
-        .rowCard()
     }
 }
 

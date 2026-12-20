@@ -358,6 +358,41 @@ export async function listBranches(
     });
 }
 
+/** What a local branch tracks, and how many commits each side has that the other does not. */
+export interface BranchTracking {
+  /** As `origin/main`. */
+  upstream: string;
+  ahead: number;
+  behind: number;
+  /** The upstream was deleted on the remote, so there is nothing to compare with. */
+  gone: boolean;
+}
+
+/**
+ * The upstream of every local branch that has one, keyed by branch name. Read in one pass with
+ * `for-each-ref`, from what the last fetch saw. Empty outside a repository.
+ */
+export async function readBranchTracking(cwd: string): Promise<Map<string, BranchTracking>> {
+  const output = await gitOrNull(cwd, [
+    'for-each-ref',
+    '--format=%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)',
+    'refs/heads',
+  ]);
+  const tracking = new Map<string, BranchTracking>();
+  for (const line of (output ?? '').split('\n')) {
+    const [ref = '', upstream = '', track = ''] = line.split('\0');
+    if (!ref.startsWith('refs/heads/') || !upstream) continue;
+    const count = (word: string) => Number(track.match(new RegExp(`${word} (\\d+)`))?.[1] ?? 0);
+    tracking.set(ref.slice('refs/heads/'.length), {
+      upstream,
+      ahead: count('ahead'),
+      behind: count('behind'),
+      gone: track.trim() === 'gone',
+    });
+  }
+  return tracking;
+}
+
 /** Best-effort guess at the repo's primary branch, e.g. "main" vs "master". */
 export async function detectDefaultBranch(
   cwd: string,

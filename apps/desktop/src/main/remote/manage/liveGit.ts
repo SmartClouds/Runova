@@ -6,7 +6,10 @@ import {
   createBranch,
   deleteBranch,
   readBranchHistory,
+  readBranchTracking,
   readStatus,
+  renameBranch,
+  setDefaultBranch,
   readTagInfo,
   git as runGit,
   runGitOp,
@@ -34,6 +37,7 @@ import {
 } from '../../git/workspaceGit';
 import {
   applyProjectLines,
+  branchHost,
   cancelApplyVersion,
   commitStagedChanges,
   createPullRequest,
@@ -58,6 +62,16 @@ import {
   reviewPullRequestLocally,
   suggestPullRequestText,
 } from '../../ipc/pullRequests';
+import {
+  createWorktree,
+  listProjectWorktrees,
+  mergeBaseIntoProjectWorktree,
+  mergeWorktree,
+  pruneProjectWorktrees,
+  removePreflight,
+  removeProjectWorktree,
+  worktreeMergePreflight,
+} from '../../worktrees/service';
 import type { ManageGitDeps } from './gitMethods';
 
 /** The same git the desktop's changes panel runs. */
@@ -124,12 +138,22 @@ export const liveGit: ManageGitDeps = {
     return readFileImageDiff(root, safe, side, orig);
   },
   branches: async (projectId) => {
-    const status = await readStatus(await getProjectPath(projectId));
-    return status.branches.map((branch) => ({
-      name: branch.name,
-      current: branch.name === status.branch,
-      local: branch.local,
-    }));
+    const cwd = await getProjectPath(projectId);
+    const [status, tracking] = await Promise.all([readStatus(cwd), readBranchTracking(cwd)]);
+    return status.branches.map((branch) => {
+      const upstream = branch.local ? tracking.get(branch.name) : undefined;
+      // Only the folder's name goes to the phone, never where it is.
+      const worktree = branch.worktreePath?.split(/[\\/]/).filter(Boolean).pop();
+      return {
+        name: branch.name,
+        current: branch.name === status.branch,
+        local: branch.local,
+        remote: branch.remote,
+        default: branch.name === status.defaultBranch,
+        ...(upstream ?? {}),
+        ...(worktree ? { worktree } : {}),
+      };
+    });
   },
   stashes: async (projectId) => {
     const { root } = await requireRepo(projectId);
@@ -218,10 +242,27 @@ export const liveGit: ManageGitDeps = {
     const cwd = await getProjectPath(projectId);
     return runGitOp(() => createBranch(cwd, name));
   },
-  deleteBranch: async (projectId, name) => {
+  deleteBranch: async (projectId, name, options) => {
     const cwd = await getProjectPath(projectId);
-    return runGitOp(() => deleteBranch(cwd, name, { deleteRemote: false, force: false }));
+    return runGitOp(() => deleteBranch(cwd, name, options));
   },
+  renameBranch: async (projectId, from, to, updateRemote) => {
+    const cwd = await getProjectPath(projectId);
+    return runGitOp(async () => renameBranch(cwd, from, to, updateRemote, await branchHost(cwd)));
+  },
+  setDefaultBranch: async (projectId, name) => {
+    const cwd = await getProjectPath(projectId);
+    return runGitOp(async () => setDefaultBranch(cwd, name, await branchHost(cwd)));
+  },
+  worktrees: (projectId) => listProjectWorktrees(projectId),
+  worktreeCreate: (projectId, input) => createWorktree({ projectId, ...input, path: null }),
+  worktreeRemovePreflight: (projectId, id) => removePreflight(projectId, id),
+  worktreeRemove: (projectId, id, options) =>
+    removeProjectWorktree({ projectId, worktreeId: id, ...options }),
+  worktreeMergePreflight: (projectId, id) => worktreeMergePreflight(projectId, id),
+  worktreeMerge: (projectId, id) => mergeWorktree(projectId, id),
+  worktreeMergeBaseIn: (projectId, id) => mergeBaseIntoProjectWorktree(projectId, id),
+  worktreePrune: (projectId) => pruneProjectWorktrees(projectId),
   stashPush: (projectId, options) =>
     workspaceGitOp(projectId, ({ root }) => stashPush(root, options)),
   stashPop: (projectId, ref) =>

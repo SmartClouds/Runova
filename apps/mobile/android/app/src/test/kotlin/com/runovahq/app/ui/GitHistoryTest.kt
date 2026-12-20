@@ -25,6 +25,7 @@ import uniffi.runova_ffi.ConnectionView
 import uniffi.runova_ffi.DiffLineKind
 import uniffi.runova_ffi.DiffLineView
 import uniffi.runova_ffi.GitActivityView
+import uniffi.runova_ffi.GitBranchGroupView
 import uniffi.runova_ffi.GitBranchView
 import uniffi.runova_ffi.GitCommitFileView
 import uniffi.runova_ffi.GitCommitRowView
@@ -135,7 +136,10 @@ private fun view(
 ): AppView = appView(
     connection = connected,
     selected = "p1",
-    git = GitScreen(state, false, diff, branches, stashes, tab = tab, history = history, commit = commit),
+    git = GitScreen(
+        state, false, diff, branches, stashes, tab = tab, history = history, commit = commit,
+        branchGroups = if (branches.isEmpty()) emptyList() else listOf(GitBranchGroupView("Pinned", branches)),
+    ),
 )
 
 @RunWith(AndroidJUnit4::class)

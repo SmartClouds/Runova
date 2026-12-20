@@ -795,7 +795,15 @@ final class AppModel: NSObject, ObservableObject {
             push: { [weak self] in self?.engine?.gitPush() },
             checkout: { [weak self] in self?.engine?.gitCheckout(name: $0) },
             createBranch: { [weak self] in self?.engine?.gitCreateBranch(name: $0) },
-            deleteBranch: { [weak self] in self?.engine?.gitDeleteBranch(name: $0) },
+            deleteBranch: { [weak self] in self?.engine?.gitDeleteBranch(name: $0, deleteRemote: $1) },
+            searchBranches: { [weak self] in self?.engine?.gitSearchBranches(query: $0) },
+            renameBranch: { [weak self] in self?.engine?.gitRenameBranch(name: $0, to: $1, updateRemote: $2) },
+            setDefaultBranch: { [weak self] in self?.engine?.gitSetDefaultBranch(name: $0) },
+            createWorktree: { [weak self] in self?.engine?.gitCreateWorktree(branch: $0, base: $1) },
+            removeWorktree: { [weak self] in self?.engine?.gitRemoveWorktree(id: $0, deleteBranch: $1) },
+            mergeWorktree: { [weak self] in self?.engine?.gitMergeWorktree(id: $0) },
+            updateWorktree: { [weak self] in self?.engine?.gitUpdateWorktree(id: $0) },
+            pruneWorktrees: { [weak self] in self?.engine?.gitPruneWorktrees() },
             stashPush: { [weak self] message, untracked, keepIndex in
                 self?.engine?.gitStashPush(message: message, includeUntracked: untracked, keepIndex: keepIndex)
             },

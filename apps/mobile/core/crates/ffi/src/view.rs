@@ -1470,6 +1470,52 @@ pub struct GitBranchView {
     pub name: String,
     pub current: bool,
     pub local: bool,
+    /// On the remote too.
+    #[uniffi(default = false)]
+    pub remote: bool,
+    /// The branch the project counts as its main one.
+    #[uniffi(default = false)]
+    pub is_default: bool,
+    /// What it tracks, as `origin/main`.
+    #[uniffi(default = None)]
+    pub upstream: Option<String>,
+    #[uniffi(default = 0)]
+    pub ahead: u32,
+    #[uniffi(default = 0)]
+    pub behind: u32,
+    /// Its upstream was deleted on the remote.
+    #[uniffi(default = false)]
+    pub gone: bool,
+    /// The folder of another worktree that has it checked out.
+    #[uniffi(default = None)]
+    pub worktree: Option<String>,
+    /// How it stands, in a line: "origin/main · 2 to push" or "Only on the remote".
+    #[uniffi(default = "")]
+    pub detail: String,
+}
+
+/// Branches under one heading of the branch list: pinned, on this computer, or only on the remote.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitBranchGroupView {
+    pub title: String,
+    pub branches: Vec<GitBranchView>,
+}
+
+/// A linked worktree of the project, by the name of its folder.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitWorktreeView {
+    pub id: String,
+    pub folder: String,
+    /// Its branch, or "Detached".
+    pub title: String,
+    pub branch: Option<String>,
+    pub base: Option<String>,
+    pub missing: bool,
+    pub locked: bool,
+    /// "2 changes · 3 ahead of main · 1 behind", or why there is nothing to say.
+    pub detail: String,
+    /// It has a branch and a base to merge into, and a folder to merge from.
+    pub can_merge: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1504,6 +1550,14 @@ pub struct GitScreen {
     /// A commit or a stash opened from the history or the stash list.
     #[uniffi(default = None)]
     pub commit: Option<GitCommitView>,
+    /// What the branch list is searched for.
+    #[uniffi(default = "")]
+    pub branch_query: String,
+    /// The branches that match the search, under their headings. Empty groups are left out.
+    #[uniffi(default = [])]
+    pub branch_groups: Vec<GitBranchGroupView>,
+    #[uniffi(default = [])]
+    pub worktrees: Vec<GitWorktreeView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
