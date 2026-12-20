@@ -361,6 +361,46 @@ describe('attachRtlRendering', () => {
       dispose();
     });
 
+    it('keeps its lines in its order once it names the window after the task', async () => {
+      const dispose = attachRtlRendering(fake.term);
+      fake.setTitle('✳ Claude Code');
+      fake.buffer.active.cursorY = 3;
+      // After the first prompt the title becomes the task, with a spinner while it works.
+      fake.setTitle('⠂ Change site title');
+      fake.setTitle('⠐ Change site title');
+      fake.setTitle('✳ Change site title');
+      // Typed as: change title from "سامانه حراست" to "حراست"
+      fake.renderRow(4, ['> change title from "تسارح هناماس" to "تسارح"']);
+      await flush();
+
+      const [run] = fake.runsIn(4);
+      expect(run.style.direction).toBe('ltr');
+      expect(run.textContent).toBe(`"${RLI}سامانه حراست${PDI}" to "${RLI}حراست${PDI}"`);
+      dispose();
+    });
+
+    it('recognises a session that already named the window after the task', async () => {
+      // The app restarted, or the terminal was opened again, after Claude Code set its title.
+      const dispose = attachRtlRendering(fake.term);
+      fake.setTitle('✳ Change site title');
+      fake.renderRow(0, [CLAUDE_LINE]);
+      await flush();
+
+      expect(fake.runsIn(0)[0].textContent).toBe(SHAPED);
+      dispose();
+    });
+
+    it('does not take a spinner from another program for Claude Code', async () => {
+      const dispose = attachRtlRendering(fake.term);
+      fake.setTitle('⠋ working');
+      fake.renderRow(0, ['سلام دنیا']);
+      await flush();
+
+      expect(fake.runsIn(0)[0].textContent).toBe('سلام دنیا');
+      expect(fake.runsIn(0)[0].style.direction).toBe('rtl');
+      dispose();
+    });
+
     it('treats a second session as its own stretch of lines', async () => {
       const dispose = attachRtlRendering(fake.term);
       fake.setTitle('✳ Claude Code');

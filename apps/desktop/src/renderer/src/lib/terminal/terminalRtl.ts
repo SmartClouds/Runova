@@ -12,10 +12,23 @@ interface RtlTerminal extends Pick<Terminal, 'cols' | 'element' | 'onTitleChange
 /**
  * Claude Code reorders right-to-left text itself before writing it (for terminals without bidi
  * support, with no way to turn that off), so the lines it writes already hold Persian in display
- * order. Laying them out right to left again would reverse them a second time. It names itself
- * in the window title while it runs, and clears the title when it exits.
+ * order. Laying them out right to left again would reverse them a second time. It titles the
+ * window "✳ Claude Code" when it starts and clears the title when it exits. After the first
+ * prompt it renames the window after the task ("✳ Change site title"), swapping the mark for a
+ * braille spinner while it works, so those titles keep it running.
  */
-const PREORDERED_TITLE = /\bClaude Code\b/;
+const CLAUDE_CODE_NAME = /\bClaude Code\b/;
+/** Its idle mark. Other programs spin braille too, so a spinner alone does not start a session. */
+const CLAUDE_CODE_IDLE = /^✳\s/u;
+const CLAUDE_CODE_BUSY = /^[⠀-⣿✢✶✻✽]\s/u;
+
+function startsPreordered(title: string): boolean {
+  return CLAUDE_CODE_NAME.test(title) || CLAUDE_CODE_IDLE.test(title.trimStart());
+}
+
+function keepsPreordered(title: string): boolean {
+  return startsPreordered(title) || CLAUDE_CODE_BUSY.test(title.trimStart());
+}
 
 /** Buffer lines a program that reorders its own text wrote, from `start` up to `end`. */
 interface PreorderedLines {
@@ -199,7 +212,7 @@ export function attachRtlRendering(term: RtlTerminal): () => void {
   const titleListener = term.onTitleChange((title) => {
     const open = preordered.at(-1);
     const running = open !== undefined && open.end === undefined;
-    if (PREORDERED_TITLE.test(title) === running) return;
+    if ((running ? keepsPreordered(title) : startsPreordered(title)) === running) return;
     const marker = term.registerMarker(0);
     if (!marker) return;
     if (running) open.end = marker;
