@@ -89,6 +89,12 @@ describe('stripMarkdown', () => {
       'Key Action\nF1 Help',
     );
   });
+
+  it('leaves pictures out, since search and the help chat only read words', () => {
+    expect(
+      stripMarkdown('Open **Vault**.\n\n![The vault, unlocked](images/vault-unlocked.webp)\n\nDone.'),
+    ).toBe('Open Vault.\nDone.');
+  });
 });
 
 describe('splitSections', () => {

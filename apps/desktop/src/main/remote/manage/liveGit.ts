@@ -5,6 +5,7 @@ import {
   checkoutBranch,
   createBranch,
   deleteBranch,
+  readBranchHistory,
   readStatus,
   readTagInfo,
   git as runGit,
@@ -12,10 +13,14 @@ import {
 } from '../../git/plumbing';
 import {
   abortOperation,
+  assertCommitHash,
   assertConflicted,
   assertRepoPaths,
   assertUntracked,
   listStashes,
+  readCommitDetail,
+  readCommitFileDiff,
+  readCommitFileImageDiff,
   readFileDiff,
   readFileImageDiff,
   readWorkspaceGitState,
@@ -128,7 +133,55 @@ export const liveGit: ManageGitDeps = {
   },
   stashes: async (projectId) => {
     const { root } = await requireRepo(projectId);
-    return (await listStashes(root)).map(({ ref, message }) => ({ ref, message }));
+    return (await listStashes(root)).map(({ ref, message, hash, untrackedHash }) => ({
+      ref,
+      message,
+      hash,
+      ...(untrackedHash ? { untrackedHash } : {}),
+    }));
+  },
+  history: async (projectId, branch, page) => {
+    const { root } = await requireRepo(projectId);
+    const name = branch ?? (await readWorkspaceGitState(root)).branch;
+    if (!name) throw new Error('Check out a branch to see its history.');
+    return readBranchHistory(root, name, page);
+  },
+  commitDetail: async (projectId, hash) => {
+    const { root } = await requireRepo(projectId);
+    return readCommitDetail(root, hash);
+  },
+  commitDiff: async (projectId, hash, path, origPath) => {
+    const { root } = await requireRepo(projectId);
+    const commit = assertCommitHash(hash);
+    const [safe] = assertRepoPaths(root, [path]);
+    const [orig] = origPath ? assertRepoPaths(root, [origPath]) : [undefined];
+    // The same size and binary checks as the desktop's own commit view, before any text is read.
+    const file = await readCommitFileDiff(root, commit, safe, orig);
+    if (file.binary || file.tooLarge) {
+      return { binary: file.binary, tooLarge: file.tooLarge, raw: '', untracked: null };
+    }
+    const raw = await runGit(root, [
+      '--literal-pathspecs',
+      'diff-tree',
+      '-p',
+      '--root',
+      '--no-commit-id',
+      '-M',
+      '--diff-merges=first-parent',
+      '--no-color',
+      '--no-ext-diff',
+      commit,
+      '--',
+      ...(orig ? [orig] : []),
+      safe,
+    ]);
+    return { binary: false, tooLarge: false, raw, untracked: null };
+  },
+  commitImageDiff: async (projectId, hash, path, origPath) => {
+    const { root } = await requireRepo(projectId);
+    const [safe] = assertRepoPaths(root, [path]);
+    const [orig] = origPath ? assertRepoPaths(root, [origPath]) : [undefined];
+    return readCommitFileImageDiff(root, assertCommitHash(hash), safe, orig);
   },
   stage: (projectId, paths) =>
     workspaceGitOp(projectId, async ({ root }) => {

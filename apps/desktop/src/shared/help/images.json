@@ -1,0 +1,258 @@
+{
+  "account-sync-account.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "agent-tools-dev-setup.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "ai-access-settings.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "ai-providers-settings.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "android-sdk-missing.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "api-client-request.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "ask-ai-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "backup-restore-data.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "boards-board.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "boards-card-open.webp": {
+    "width": 1600,
+    "height": 1441
+  },
+  "cli-manager-tab.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "cloudflare-connect.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "command-palette.webp": {
+    "width": 992,
+    "height": 1278
+  },
+  "dashboard-top-cards.webp": {
+    "width": 1600,
+    "height": 213
+  },
+  "deploy-app-store-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-cleanup-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-containers-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-firewall-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-ftp-add.webp": {
+    "width": 1392,
+    "height": 1848
+  },
+  "deploy-logs.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-recaptcha-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-server-backups-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-server-core.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-server-overview.webp": {
+    "width": 1600,
+    "height": 972
+  },
+  "deploy-traffic-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-websites-section.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "deploy-wordpress-connect.webp": {
+    "width": 1200,
+    "height": 1008
+  },
+  "docker-containers.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "getting-started-window.webp": {
+    "width": 1600,
+    "height": 972
+  },
+  "help-center-article.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "help-center-home.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "interface-tour-sidebar.webp": {
+    "width": 464,
+    "height": 1868
+  },
+  "keyboard-shortcuts-settings.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "mail-connect.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "mcp-servers-tab.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "monitoring-errors-tab.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "monitoring-targets.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "notifications-settings.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "orchestrator-start-team.webp": {
+    "width": 1200,
+    "height": 460
+  },
+  "orchestrator-teams.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "pipelines-runs.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "projects-blueprint.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "projects-list.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "projects-new-project.webp": {
+    "width": 1392,
+    "height": 1516
+  },
+  "projects-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "prompt-builder-model-effort.webp": {
+    "width": 1304,
+    "height": 780
+  },
+  "prompt-builder-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "relay-board.webp": {
+    "width": 1600,
+    "height": 972
+  },
+  "relay-questions.webp": {
+    "width": 1392,
+    "height": 1808
+  },
+  "remote-desktop-servers.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "remote-ssh-servers.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "settings-general.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "skills-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "skills-security-check.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "studio-video.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "token-usage-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "vault-page.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "widgets-ai-pet.webp": {
+    "width": 1600,
+    "height": 1027
+  },
+  "workspace-agent-pane.webp": {
+    "width": 984,
+    "height": 1732
+  },
+  "workspace-diff-pane.webp": {
+    "width": 984,
+    "height": 1732
+  },
+  "workspace-git-panel.webp": {
+    "width": 652,
+    "height": 1732
+  },
+  "workspace-layout.webp": {
+    "width": 1600,
+    "height": 972
+  },
+  "worktrees-switcher.webp": {
+    "width": 624,
+    "height": 356
+  },
+  "writing-voice-settings.webp": {
+    "width": 1600,
+    "height": 1027
+  }
+}

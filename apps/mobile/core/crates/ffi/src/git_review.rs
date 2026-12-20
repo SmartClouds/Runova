@@ -177,6 +177,12 @@ fn image_side(dto: Option<ImageSideDto>) -> Option<GitImageSideView> {
 /// counts, what can be picked and done, and the file's place in its group.
 fn shape(view: &mut AppView) {
     let files: Vec<String> = match view.git.diff.as_ref() {
+        Some(diff) if diff.commit.is_some() => view
+            .git
+            .commit
+            .as_ref()
+            .map(|c| c.files.iter().map(|f| f.path.clone()).collect())
+            .unwrap_or_default(),
         Some(diff) => view
             .git
             .state
@@ -213,8 +219,15 @@ fn shape(view: &mut AppView) {
         .iter()
         .filter(|l| l.kind == DiffLineKind::Removed)
         .count() as u32;
-    diff.actions = actions_of(diff.group);
-    diff.can_pick = diff.group != GitGroup::Conflict
+    // A file of a commit is history: it is read, never changed.
+    let history = diff.commit.is_some();
+    diff.actions = if history {
+        Vec::new()
+    } else {
+        actions_of(diff.group)
+    };
+    diff.can_pick = !history
+        && diff.group != GitGroup::Conflict
         && !diff.binary
         && !diff.too_large
         && diff.image.is_none()
@@ -299,27 +312,54 @@ impl Runner {
             .diff
             .as_ref()
             .map_or((false, false), |d| (d.wrap, d.hide_whitespace));
-        self.load_diff(path, group, wrap, hide_whitespace);
+        self.load_diff(path, group, wrap, hide_whitespace, None);
+    }
+
+    /// Opens one file of the commit on show, read only, keeping how the last diff was shown.
+    pub(crate) fn open_commit_diff(&mut self, path: String) {
+        let Some(hash) = self.view.git.commit.as_ref().map(|c| c.hash.clone()) else {
+            return;
+        };
+        let wrap = self.view.git.diff.as_ref().is_some_and(|d| d.wrap);
+        // The group means nothing for history; the screen goes by `commit`.
+        self.load_diff(path, GitGroup::Staged, wrap, false, Some(hash));
     }
 
     /// Reads the open diff again, after a change to the project, with nothing picked.
     pub(crate) fn reload_diff(&mut self) {
-        if let Some(diff) = self.view.git.diff.clone() {
-            self.load_diff(diff.path, diff.group, diff.wrap, diff.hide_whitespace);
+        // History doesn't change when the project does.
+        if let Some(diff) = self.view.git.diff.clone().filter(|d| d.commit.is_none()) {
+            self.load_diff(diff.path, diff.group, diff.wrap, diff.hide_whitespace, None);
         }
     }
 
-    fn load_diff(&mut self, path: String, group: GitGroup, wrap: bool, hide_whitespace: bool) {
+    fn load_diff(
+        &mut self,
+        path: String,
+        group: GitGroup,
+        wrap: bool,
+        hide_whitespace: bool,
+        commit: Option<String>,
+    ) {
         let Some(project) = self.view.selected_project.clone() else {
             return;
         };
-        let orig_path = self
-            .view
-            .git
-            .state
-            .as_ref()
-            .and_then(|s| s.files.iter().find(|f| f.path == path && f.group == group))
-            .and_then(|f| f.orig_path.clone());
+        let orig_path = match &commit {
+            Some(_) => self
+                .view
+                .git
+                .commit
+                .as_ref()
+                .and_then(|c| c.files.iter().find(|f| f.path == path))
+                .and_then(|f| f.orig_path.clone()),
+            None => self
+                .view
+                .git
+                .state
+                .as_ref()
+                .and_then(|s| s.files.iter().find(|f| f.path == path && f.group == group))
+                .and_then(|f| f.orig_path.clone()),
+        };
         let (name, folder) = split_path(&path);
         self.view.git.diff = Some(GitDiffView {
             path: path.clone(),
@@ -346,10 +386,14 @@ impl Runner {
             note: None,
             original_id: None,
             modified_id: None,
+            commit: commit.clone(),
         });
         shape(&mut self.view);
 
-        let mut params = json!({ "projectId": project, "path": path, "side": side_of(group) });
+        let mut params = match &commit {
+            Some(hash) => json!({ "projectId": project, "hash": hash, "path": path }),
+            None => json!({ "projectId": project, "path": path, "side": side_of(group) }),
+        };
         if let Some(orig_path) = orig_path {
             params["origPath"] = Value::String(orig_path);
         }
@@ -373,7 +417,11 @@ impl Runner {
 
         if is_picture(&path) && group != GitGroup::Conflict {
             self.call(
-                "git.imageDiff",
+                if commit.is_some() {
+                    "git.commitImageDiff"
+                } else {
+                    "git.imageDiff"
+                },
                 Some(params),
                 move |view: &mut AppView, dto: ImageDto| {
                     if !still_open(view) {
@@ -394,11 +442,15 @@ impl Runner {
             return;
         }
 
-        if hide_whitespace {
+        if hide_whitespace && commit.is_none() {
             params["whitespace"] = Value::String("hide".to_owned());
         }
         self.call(
-            "git.diff",
+            if commit.is_some() {
+                "git.commitDiff"
+            } else {
+                "git.diff"
+            },
             Some(params),
             move |view: &mut AppView, dto: DiffDto| {
                 if !still_open(view) {
@@ -529,6 +581,27 @@ impl Runner {
         let Some(diff) = self.view.git.diff.as_ref() else {
             return;
         };
+        if diff.commit.is_some() {
+            let files: Vec<String> = self
+                .view
+                .git
+                .commit
+                .as_ref()
+                .map(|c| c.files.iter().map(|f| f.path.clone()).collect())
+                .unwrap_or_default();
+            let at = files.iter().position(|path| *path == diff.path);
+            let next = at.and_then(|at| {
+                if forward {
+                    at.checked_add(1).filter(|next| *next < files.len())
+                } else {
+                    at.checked_sub(1)
+                }
+            });
+            if let Some(next) = next {
+                self.open_commit_diff(files[next].clone());
+            }
+            return;
+        }
         let group = diff.group;
         let files: Vec<String> = self
             .view
@@ -618,8 +691,8 @@ impl Engine {
     /// Hides changes that are only whitespace, or shows them again.
     pub fn git_diff_toggle_whitespace(&self) {
         self.run(|r| {
-            if let Some(diff) = r.view.git.diff.clone() {
-                r.load_diff(diff.path, diff.group, diff.wrap, !diff.hide_whitespace);
+            if let Some(diff) = r.view.git.diff.clone().filter(|d| d.commit.is_none()) {
+                r.load_diff(diff.path, diff.group, diff.wrap, !diff.hide_whitespace, None);
             }
         });
     }

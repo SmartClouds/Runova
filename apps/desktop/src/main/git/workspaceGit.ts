@@ -570,6 +570,56 @@ export async function readCommitFiles(root: string, hash: string): Promise<GitCh
   return withNumstat(entries, parseNumstatZ(stats.toString('utf8')));
 }
 
+/** One commit in full: who made it and when, its whole message, and the files it touched. */
+export interface GitCommitDetail {
+  hash: string;
+  shortHash: string;
+  author: string;
+  email: string;
+  /** ISO-8601 author date. */
+  date: string;
+  subject: string;
+  /** The message after its first line, without the blank line between. Empty when there is none. */
+  body: string;
+  parents: string[];
+  /** Tags that point at this commit. */
+  tags: string[];
+  files: GitChangeEntry[];
+}
+
+export async function readCommitDetail(root: string, hash: string): Promise<GitCommitDetail> {
+  const commit = assertCommitHash(hash);
+  const [head, tags, files] = await Promise.all([
+    runGit(root, [
+      'show',
+      '-s',
+      '--format=%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%s%x1f%b',
+      commit,
+    ]),
+    runGit(root, ['tag', '--points-at', commit]),
+    readCommitFiles(root, commit),
+  ]);
+  const [full, shortHash, author, email, date, parents, subject, body] = head
+    .toString('utf8')
+    .split('\x1f');
+  return {
+    hash: (full ?? '').trim(),
+    shortHash: shortHash ?? '',
+    author: author ?? '',
+    email: email ?? '',
+    date: date ?? '',
+    subject: subject ?? '',
+    body: (body ?? '').trim(),
+    parents: (parents ?? '').split(' ').filter(Boolean),
+    tags: tags
+      .toString('utf8')
+      .split('\n')
+      .map((tag) => tag.trim())
+      .filter(Boolean),
+    files,
+  };
+}
+
 /** One file as a commit changed it: its parent's version against the commit's. */
 export async function readCommitFileDiff(
   root: string,

@@ -111,6 +111,17 @@ describe('git on a phone, as the desktop has it (E173 to E177)', () => {
     expect(git('git.applyLines')).toEqual({ scope: 'git', risk: 'write' });
     expect(git('git.discardLines')).toEqual({ scope: 'git', risk: 'danger' });
   });
+
+  it('reads history, a commit and its files without changing anything (E175)', () => {
+    for (const name of [
+      'git.history',
+      'git.commitDetail',
+      'git.commitDiff',
+      'git.commitImageDiff',
+    ]) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'read' });
+    }
+  });
 });
 
 describe('the methods of teams (E169)', () => {

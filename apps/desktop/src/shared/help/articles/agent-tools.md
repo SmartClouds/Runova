@@ -3,7 +3,7 @@ title: Dev Tools
 category: Agents
 order: 40
 summary: A checklist that installs the developer tools a computer needs (Git, Node.js, .NET, Flutter, Android, Docker), a cleanup for the caches those tools leave behind, plus a curated list of third-party tools that cut agent token spend, add code intelligence or scan your code for security problems.
-keywords: dev tools, agent tools, tools, dev setup, disk cleanup, caches, free space, developer tools, set up, checklist, install everything, git, node, npm, github cli, dotnet, flutter, dart, android sdk, emulator, docker desktop, wsl, winget, homebrew, install, uninstall, update, docker, security scanners, semgrep, trivy, codeql, bearer, sonarqube, strix, rtk, 9router, codegraph, diffray, openclaw, hermes, ponytail, languagetool, token saving
+keywords: dev tools, agent tools, tools, dev setup, disk cleanup, caches, free space, developer tools, set up, checklist, install everything, git, node, npm, github cli, gitlab cli, glab, dotnet, flutter, dart, android sdk, emulator, docker desktop, wsl, winget, homebrew, install, uninstall, update, docker, security scanners, semgrep, trivy, codeql, bearer, sonarqube, strix, rtk, 9router, codegraph, diffray, openclaw, hermes, ponytail, languagetool, token saving
 route: /tools
 ---
 
@@ -27,7 +27,7 @@ Click **Dev Tools** in the sidebar under **Agents**, or open the command palette
 
 | Stack | What it checks and installs |
 | --- | --- |
-| **Essentials** | Git, Node.js (22.12 or newer), npm and the GitHub CLI. pnpm and a GitHub sign-in are listed as optional. On a Mac it also needs Homebrew and the Xcode Command Line Tools. |
+| **Essentials** | Git, Node.js (22.12 or newer), npm and the GitHub CLI. pnpm and a GitHub sign-in are listed as optional, and so are the **GitLab CLI** (`glab`) and a **GitLab sign-in**, which works with gitlab.com or your own GitLab server. On a Mac it also needs Homebrew and the Xcode Command Line Tools. |
 | **.NET** | The .NET SDK (10 or newer) and, as an optional extra, the Entity Framework tool. |
 | **Flutter + Android** | Java 17, the Flutter SDK (which includes Dart), the Android command-line tools, the Android SDK licenses, platform tools, the emulator, an Android 16 platform and an emulator image. Android Studio is an optional extra, and on a Mac so are Xcode and CocoaPods. |
 | **Docker** | Docker Desktop (Docker Engine on Linux), a check that Docker is running and, on Windows, the Windows Subsystem for Linux that Docker Desktop runs on. |

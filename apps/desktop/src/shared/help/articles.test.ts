@@ -86,6 +86,27 @@ describe('the Mail article (E161)', () => {
   });
 });
 
+describe('the WordPress sites article', () => {
+  it('opens Deploy, covers connecting, pulling, deploying and keys, and is found by what people call it', () => {
+    const article = getHelpArticle('deploy-wordpress');
+    expect(article?.category).toBe('Deploy');
+    expect(article?.route).toBe('/deploy');
+    expect(article?.sections.map((section) => section.heading)).toEqual(
+      expect.arrayContaining([
+        'Put the connector on the site',
+        'Connect a site',
+        'Pull from the site',
+        'Deploy to the site',
+        'Roll back a deploy',
+        'Change key',
+      ]),
+    );
+    const search = createHelpSearch(HELP_ARTICLES);
+    for (const words of ['wordpress', 'runova connector', 'change key', 'wp plugin deploy'])
+      expect(search(words)[0]?.slug, words).toBe('deploy-wordpress');
+  });
+});
+
 describe('the Orchestrator article (E152)', () => {
   it('opens the page and covers teams, runs, questions, landing and history', () => {
     const article = getHelpArticle('orchestrator');

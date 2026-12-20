@@ -45,10 +45,7 @@
       "originalId": "3f2a9c1e7b4d58a06e91c2b7d4f0a8e5c61b9d27",
       "modifiedId": "8c1d4e7a2b9f06d3e58a1c7b4f2e9d0a6b3c5e81",
       "lines": [
-        {
-          "kind": "hunk",
-          "text": "@@ -18,9 +18,13 @@ export function cartTotal(cart: Cart): Money {"
-        },
+        { "kind": "hunk", "text": "@@ -18,9 +18,13 @@ export function cartTotal(cart: Cart): Money {" },
         { "kind": "ctx", "text": "  const subtotal = sumLines(cart.lines);", "oldLine": 18, "newLine": 18 },
         { "kind": "ctx", "text": "  const discount = applyDiscounts(subtotal, cart.coupons);", "oldLine": 19, "newLine": 19 },
         { "kind": "ctx", "text": "  const delivery = shipping(cart);", "oldLine": 20, "newLine": 20 },
@@ -66,10 +63,7 @@
         { "kind": "add", "text": "  return Math.max(beforeGiftCards - giftCards, 0);", "newLine": 25 },
         { "kind": "ctx", "text": "}", "oldLine": 22, "newLine": 26 },
         { "kind": "ctx", "text": "", "oldLine": 23, "newLine": 27 },
-        {
-          "kind": "hunk",
-          "text": "@@ -44,6 +48,11 @@ export function formatTotal(total: Money, locale: string): string {"
-        },
+        { "kind": "hunk", "text": "@@ -44,6 +48,11 @@ export function formatTotal(total: Money, locale: string): string {" },
         {
           "kind": "ctx",
           "text": "  return new Intl.NumberFormat(locale, { style: 'currency', currency: total.currency })", "oldLine": 44, "newLine": 48
@@ -100,7 +94,7 @@
   },
   "git.stashes": {
     "result": [
-      { "ref": "stash@{0}", "message": "On feature/gift-cards: half done balance tooltip" },
+      { "ref": "stash@{0}", "message": "On feature/gift-cards: half done balance tooltip", "hash": "6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7" },
       { "ref": "stash@{1}", "message": "On main: try a smaller hero image" }
     ]
   },
@@ -117,6 +111,225 @@
   "git.imageDiff": { "result": { "path": "public/gift-card.png", "original": null, "modified": null, "tooLarge": true } },
   "git.applyLines": { "result": { "ok": true, "message": "Staged 2 lines." } },
   "git.discardLines": { "result": { "ok": true, "message": "Discarded 1 line.", "undoToken": "demo-undo-lines" } },
+  "git.history": {
+    "result": {
+      "branch": "feature/gift-cards",
+      "commits": [
+        {
+          "hash": "7d2e4f1a9b3c5d6e7f8091a2b3c4d5e6f7081920",
+          "shortHash": "7d2e4f1",
+          "author": "Sam Doe",
+          "date": "2026-12-20T09:41:00+01:00",
+          "subject": "Count gift cards in the cart total",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": []
+        },
+        {
+          "hash": "4a8b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3",
+          "shortHash": "4a8b1c2",
+          "author": "Ana Ruiz",
+          "date": "2026-12-19T17:12:00+01:00",
+          "subject": "Merge branch 'fix/rounding' into feature/gift-cards",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c",
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": []
+        },
+        {
+          "hash": "9e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b",
+          "shortHash": "9e1f2a3",
+          "author": "Ana Ruiz",
+          "date": "2026-12-19T15:30:00+01:00",
+          "subject": "Round totals to whole cents",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": []
+        },
+        {
+          "hash": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+          "shortHash": "2b3c4d5",
+          "author": "Sam Doe",
+          "date": "2026-12-18T11:05:00+01:00",
+          "subject": "Show the gift card balance on checkout",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": [
+            "v2.3.0"
+          ]
+        },
+        {
+          "hash": "5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6",
+          "shortHash": "5f6a7b8",
+          "author": "Lee Park",
+          "date": "2026-12-17T08:47:00+01:00",
+          "subject": "Bump the payments SDK to 4.2",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": []
+        },
+        {
+          "hash": "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+          "shortHash": "8c9d0e1",
+          "author": "Sam Doe",
+          "date": "2026-12-15T16:20:00+01:00",
+          "subject": "Add the gift card field to the cart",
+          "parents": [
+            "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+          ],
+          "tags": []
+        }
+      ],
+      "more": true,
+      "activity": [
+        { "date": "2026-09-28", "count": 0 },
+        { "date": "2026-09-29", "count": 2 },
+        { "date": "2026-09-30", "count": 1 },
+        { "date": "2026-10-01", "count": 0 },
+        { "date": "2026-10-02", "count": 3 },
+        { "date": "2026-10-03", "count": 0 },
+        { "date": "2026-10-04", "count": 0 },
+        { "date": "2026-10-05", "count": 1 },
+        { "date": "2026-10-06", "count": 0 },
+        { "date": "2026-10-07", "count": 4 },
+        { "date": "2026-10-08", "count": 2 },
+        { "date": "2026-10-09", "count": 0 },
+        { "date": "2026-10-10", "count": 0 },
+        { "date": "2026-10-11", "count": 0 },
+        { "date": "2026-10-12", "count": 0 },
+        { "date": "2026-10-13", "count": 1 },
+        { "date": "2026-10-14", "count": 1 },
+        { "date": "2026-10-15", "count": 3 },
+        { "date": "2026-10-16", "count": 0 },
+        { "date": "2026-10-17", "count": 0 },
+        { "date": "2026-10-18", "count": 0 },
+        { "date": "2026-10-19", "count": 2 },
+        { "date": "2026-10-20", "count": 0 },
+        { "date": "2026-10-21", "count": 0 },
+        { "date": "2026-10-22", "count": 5 },
+        { "date": "2026-10-23", "count": 1 },
+        { "date": "2026-10-24", "count": 0 },
+        { "date": "2026-10-25", "count": 0 },
+        { "date": "2026-10-26", "count": 0 },
+        { "date": "2026-10-27", "count": 0 },
+        { "date": "2026-10-28", "count": 2 },
+        { "date": "2026-10-29", "count": 2 },
+        { "date": "2026-10-30", "count": 1 },
+        { "date": "2026-10-31", "count": 0 },
+        { "date": "2026-11-01", "count": 0 },
+        { "date": "2026-11-02", "count": 3 },
+        { "date": "2026-11-03", "count": 1 },
+        { "date": "2026-11-04", "count": 0 },
+        { "date": "2026-11-05", "count": 0 },
+        { "date": "2026-11-06", "count": 2 },
+        { "date": "2026-11-07", "count": 0 },
+        { "date": "2026-11-08", "count": 0 },
+        { "date": "2026-11-09", "count": 0 },
+        { "date": "2026-11-10", "count": 4 },
+        { "date": "2026-11-11", "count": 6 },
+        { "date": "2026-11-12", "count": 2 },
+        { "date": "2026-11-13", "count": 1 },
+        { "date": "2026-11-14", "count": 0 },
+        { "date": "2026-11-15", "count": 0 },
+        { "date": "2026-11-16", "count": 1 },
+        { "date": "2026-11-17", "count": 0 },
+        { "date": "2026-11-18", "count": 0 },
+        { "date": "2026-11-19", "count": 2 },
+        { "date": "2026-11-20", "count": 3 },
+        { "date": "2026-11-21", "count": 0 },
+        { "date": "2026-11-22", "count": 0 },
+        { "date": "2026-11-23", "count": 0 },
+        { "date": "2026-11-24", "count": 2 },
+        { "date": "2026-11-25", "count": 1 },
+        { "date": "2026-11-26", "count": 0 },
+        { "date": "2026-11-27", "count": 1 },
+        { "date": "2026-11-28", "count": 0 },
+        { "date": "2026-11-29", "count": 0 },
+        { "date": "2026-11-30", "count": 2 },
+        { "date": "2026-12-01", "count": 3 },
+        { "date": "2026-12-02", "count": 4 },
+        { "date": "2026-12-03", "count": 1 },
+        { "date": "2026-12-04", "count": 0 },
+        { "date": "2026-12-05", "count": 0 },
+        { "date": "2026-12-06", "count": 0 },
+        { "date": "2026-12-07", "count": 0 },
+        { "date": "2026-12-08", "count": 1 },
+        { "date": "2026-12-09", "count": 0 },
+        { "date": "2026-12-10", "count": 2 },
+        { "date": "2026-12-11", "count": 5 },
+        { "date": "2026-12-12", "count": 1 },
+        { "date": "2026-12-13", "count": 0 },
+        { "date": "2026-12-14", "count": 3 },
+        { "date": "2026-12-15", "count": 2 },
+        { "date": "2026-12-16", "count": 6 },
+        { "date": "2026-12-17", "count": 4 },
+        { "date": "2026-12-18", "count": 2 },
+        { "date": "2026-12-19", "count": 0 },
+        { "date": "2026-12-20", "count": 1 }
+      ]
+    }
+  },
+  "git.commitDetail": {
+    "result": {
+      "hash": "7d2e4f1a9b3c5d6e7f8091a2b3c4d5e6f7081920",
+      "shortHash": "7d2e4f1",
+      "author": "Sam Doe",
+      "date": "2026-12-20T09:41:00+01:00",
+      "subject": "Count gift cards in the cart total",
+      "parents": [
+        "1f3c9a7b2d4e6f8091a2b3c4d5e6f708192a3b4c"
+      ],
+      "tags": [],
+      "email": "sam@example.com",
+      "body": "A gift card now comes off the total before tax, the way the shop's\nterms say it should.\n\nCloses #212.",
+      "files": [
+        {
+          "path": "src/cart/total.ts",
+          "status": "M",
+          "additions": 4,
+          "deletions": 1,
+          "binary": false
+        },
+        {
+          "path": "src/cart/total.test.ts",
+          "status": "M",
+          "additions": 18,
+          "deletions": 0,
+          "binary": false
+        },
+        {
+          "path": "public/gift-card.png",
+          "status": "A",
+          "additions": 0,
+          "deletions": 0,
+          "binary": true
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "git.commitDiff": {
+    "result": {
+      "path": "src/cart/total.ts",
+      "binary": false,
+      "tooLarge": false,
+      "lines": [
+        { "kind": "hunk", "text": "@@ -10,3 +10,6 @@ export function cartTotal(cart: Cart): Money {" },
+        { "kind": "ctx", "text": "  const subtotal = sumLines(cart.lines);", "oldLine": 10, "newLine": 10 },
+        { "kind": "del", "text": "  return subtotal - discount;", "oldLine": 11 },
+        { "kind": "add", "text": "  const before = subtotal - discount;", "newLine": 11 },
+        { "kind": "add", "text": "  const cards = giftCards(cart);", "newLine": 12 },
+        { "kind": "add", "text": "  return Math.max(before - cards, 0);", "newLine": 13 },
+        { "kind": "ctx", "text": "}", "oldLine": 12, "newLine": 14 }
+      ]
+    }
+  },
+  "git.commitImageDiff": {"result": {"path": "public/gift-card.png", "original": null, "modified": null, "tooLarge": true}},
   "git.commit": { "result": { "ok": true, "message": "Committed to feature/gift-cards." } },
   "git.fetch": {
     "result": { "ok": true, "message": "Fetched from origin. main has 1 new commit." }

@@ -612,9 +612,16 @@ function parseCommitLog(output: string): GitCommitInfo[] {
     .filter((commit) => commit.hash.length > 0);
 }
 
+/** A page of a branch's history: how many of the newest commits to pass over, and how many to read. */
+export interface HistoryPage {
+  skip?: number;
+  limit?: number;
+}
+
 export async function readBranchHistory(
   cwd: string,
   branchName: string,
+  page: HistoryPage = {},
 ): Promise<GitBranchHistory> {
   const sanitized = safeBranchName(branchName);
   const ref = await resolveBranchRef(cwd, sanitized);
@@ -626,7 +633,8 @@ export async function readBranchHistory(
     gitOrNull(cwd, [
       'log',
       ref,
-      `--max-count=${HISTORY_COMMIT_LIMIT}`,
+      `--skip=${page.skip ?? 0}`,
+      `--max-count=${page.limit ?? HISTORY_COMMIT_LIMIT}`,
       `--pretty=format:${pretty}`,
     ]),
     gitOrNull(cwd, ['log', ref, `--since=${since.toISOString()}`, '--pretty=format:%aI']),

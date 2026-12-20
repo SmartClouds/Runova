@@ -1377,6 +1377,92 @@ pub struct GitDiffView {
     pub original_id: Option<String>,
     #[uniffi(default = None)]
     pub modified_id: Option<String>,
+    /// The commit this file is read from, when it is history rather than a change: read only.
+    #[uniffi(default = None)]
+    pub commit: Option<String>,
+}
+
+/// One commit in a list of history.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitCommitRowView {
+    pub hash: String,
+    pub short_hash: String,
+    pub subject: String,
+    pub author: String,
+    /// "3h ago", "2d ago".
+    pub when: String,
+    pub tags: Vec<String>,
+    /// It has more than one parent.
+    pub merge: bool,
+}
+
+/// Commits a day over the last 12 weeks, oldest first, as a strip of squares.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitActivityView {
+    /// How busy each day was, 0 for none up to 4 for the busiest, oldest day first.
+    pub levels: Vec<u8>,
+    /// "24 commits in the last 12 weeks".
+    pub label: String,
+}
+
+/// A branch's history, a page at a time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct GitHistoryView {
+    pub branch: String,
+    /// It is the branch that is checked out.
+    pub current: bool,
+    pub loading: bool,
+    pub loading_more: bool,
+    pub commits: Vec<GitCommitRowView>,
+    /// More commits can be read.
+    pub more: bool,
+    pub activity: Option<GitActivityView>,
+    /// Why the history could not be read.
+    pub problem: Option<String>,
+}
+
+/// One file a commit touched.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitCommitFileView {
+    pub path: String,
+    pub name: String,
+    pub folder: Option<String>,
+    pub orig_path: Option<String>,
+    /// M, A, D, R, C or T.
+    pub status: String,
+    pub additions: u32,
+    pub deletions: u32,
+    pub binary: bool,
+}
+
+/// A commit, or a stash, opened in full.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct GitCommitView {
+    pub hash: String,
+    /// "Commit c0ffee1", or the stash's message.
+    pub title: String,
+    pub short_hash: String,
+    pub subject: String,
+    pub body: String,
+    pub author: String,
+    pub email: String,
+    /// "3h ago".
+    pub when: String,
+    /// "1 Dec 2026 at 10:04", as the author's clock read.
+    pub date: String,
+    /// Short ids of the parents.
+    pub parents: Vec<String>,
+    pub tags: Vec<String>,
+    pub files: Vec<GitCommitFileView>,
+    pub additions: u32,
+    pub deletions: u32,
+    /// "3 files changed".
+    pub files_label: String,
+    /// The commit touched more files than were sent.
+    pub truncated: bool,
+    pub loading: bool,
+    /// The stash's ref, when this is a stash: what pop, apply and drop take.
+    pub stash: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -1390,6 +1476,12 @@ pub struct GitBranchView {
 pub struct GitStashView {
     pub reference: String,
     pub message: String,
+    /// The stash's own commit, to open it. Missing from older desktops.
+    #[uniffi(default = None)]
+    pub hash: Option<String>,
+    /// The commit holding its untracked files, when it has any.
+    #[uniffi(default = None)]
+    pub untracked_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
@@ -1407,6 +1499,11 @@ pub struct GitScreen {
     /// "Syncing", "Pulling" and the like, while the computer works on it.
     #[uniffi(default = None)]
     pub working: Option<String>,
+    #[uniffi(default = None)]
+    pub history: Option<GitHistoryView>,
+    /// A commit or a stash opened from the history or the stash list.
+    #[uniffi(default = None)]
+    pub commit: Option<GitCommitView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

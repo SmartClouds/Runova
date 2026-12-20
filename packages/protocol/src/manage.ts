@@ -136,6 +136,10 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'git.imageDiff': { scope: 'git', risk: 'read' },
   'git.applyLines': { scope: 'git', risk: 'write' },
   'git.discardLines': { scope: 'git', risk: 'danger' },
+  'git.history': { scope: 'git', risk: 'read' },
+  'git.commitDetail': { scope: 'git', risk: 'read' },
+  'git.commitDiff': { scope: 'git', risk: 'read' },
+  'git.commitImageDiff': { scope: 'git', risk: 'read' },
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },
@@ -460,6 +464,52 @@ export interface ManageGitImageDiff {
   tooLarge: boolean;
 }
 
+export interface ManageGitCommit {
+  hash: string;
+  shortHash: string;
+  author: string;
+  /** ISO-8601. */
+  date: string;
+  subject: string;
+  parents: string[];
+  tags: string[];
+}
+
+export interface ManageGitDayCount {
+  /** Local calendar day, YYYY-MM-DD. */
+  date: string;
+  count: number;
+}
+
+/** One page of a branch's history, newest first. */
+export interface ManageGitHistory {
+  branch: string;
+  commits: ManageGitCommit[];
+  /** More commits follow this page. */
+  more: boolean;
+  /** Commits a day over the last 12 weeks. Only on the first page. */
+  activity: ManageGitDayCount[];
+}
+
+export interface ManageGitCommitFile {
+  path: string;
+  origPath?: string;
+  /** M, A, D, R, C or T, as git gives it. */
+  status: string;
+  additions: number;
+  deletions: number;
+  binary: boolean;
+}
+
+export interface ManageGitCommitDetail extends ManageGitCommit {
+  email: string;
+  /** The message after its first line. */
+  body: string;
+  files: ManageGitCommitFile[];
+  /** The commit touched more files than a phone is sent. */
+  truncated: boolean;
+}
+
 export interface ManageGitBranch {
   name: string;
   current: boolean;
@@ -469,6 +519,10 @@ export interface ManageGitBranch {
 export interface ManageGitStash {
   ref: string;
   message: string;
+  /** The stash's own commit, whose files are the tracked changes. Missing from older desktops. */
+  hash?: string;
+  /** The commit holding the stash's untracked files, when it has any. */
+  untrackedHash?: string;
 }
 
 export interface ManageSystemStats {

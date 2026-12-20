@@ -16,7 +16,8 @@ use crate::terminals::OpenTerminal;
 use crate::vault::PendingReveal;
 use crate::view::{
     AppView, AuthState, ConfirmView, ConnectionPhase, ConnectionView, DeployScreen, GitScreen,
-    MonitoringScreen, PipelinesScreen, Section, StatusScreen, SystemView, ViewListener,
+    MonitoringScreen, PipelinesScreen, Section, StatusScreen, SystemView,
+    ViewListener,
 };
 use async_trait::async_trait;
 use runova_api::auth::{

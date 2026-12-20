@@ -20,6 +20,7 @@ import { type DevHost, startDevHost } from './devHost';
 import { createDevSetupSandbox, type DevSetupSandbox } from './devSetupSandbox';
 import { ACCOUNT, type FakeAccountServer, startFakeAccountServer } from './fakeAccountServer';
 import { SENTRY_TOKEN, startFakeSentry } from './fakeSentryServer';
+import { CONTENT, HELP_PICTURES, PAGE, type ShotClip, WINDOW } from './helpPictures';
 import { APP_ROOT } from './paths';
 
 /**
@@ -30,14 +31,16 @@ import { APP_ROOT } from './paths';
  *   RUNOVA_WEBSITE_SHOTS=1 pnpm --filter desktop test:e2e websiteShots
  *
  * Every shot is 1600x1000 at 2x and lands in the site's src/assets/screenshots/ next to a
- * manifest.json the site reads. Before each capture the page is checked for anything that would
+ * manifest.json the site reads. The same run takes the pictures in the Help articles (helpShot),
+ * WebP files in src/shared/help/images/ with their sizes in images.json, which the app and the
+ * site both show. RUNOVA_HELP_SHOTS_ONLY=1 takes only those and leaves the website's as they are. Before each capture the page is checked for anything that would
  * give away the machine it was taken on: the user data folder, the home folder or the OS user
  * name.
  */
 
 test.skip(
-  process.env.RUNOVA_WEBSITE_SHOTS !== '1',
-  'Website screenshots run only with RUNOVA_WEBSITE_SHOTS=1',
+  process.env.RUNOVA_WEBSITE_SHOTS !== '1' && process.env.RUNOVA_HELP_SHOTS_ONLY !== '1',
+  'Website screenshots run only with RUNOVA_WEBSITE_SHOTS=1 (or RUNOVA_HELP_SHOTS_ONLY=1)',
 );
 test.describe.configure({ mode: 'serial' });
 
@@ -205,6 +208,7 @@ const manifest: ManifestEntry[] = [];
 
 /** Checks the page, then saves it as `<name>.png` and records it for the manifest. */
 async function capture(page: Page, secrets: string[], entry: ManifestEntry): Promise<void> {
+  if (HELP_ONLY) return;
   // Animations and the caret settle before the picture is taken.
   await page.evaluate(() => document.fonts.ready);
   // A hover left over from the last click would light up a menu item in the picture.
@@ -241,12 +245,118 @@ async function capture(page: Page, secrets: string[], entry: ManifestEntry): Pro
   manifest.push(entry);
 }
 
+/** Where the Help articles' pictures go, next to the articles that show them. */
+const HELP_IMAGES_DIR = join(APP_ROOT, 'src', 'shared', 'help', 'images');
+const HELP_IMAGE_SIZES = join(APP_ROOT, 'src', 'shared', 'help', 'images.json');
+/** The most a Help picture may weigh (images.test.ts holds every file to it). */
+const HELP_IMAGE_MAX_BYTES = 150 * 1024;
+/** The widest a Help picture is saved, which is wider than the Help page ever draws it. */
+const HELP_IMAGE_MAX_WIDTH = 1600;
+
+/** Help pictures only: RUNOVA_HELP_SHOTS_ONLY=1 leaves the website's screenshots as they are. */
+const HELP_ONLY = process.env.RUNOVA_HELP_SHOTS_ONLY === '1';
+
+/** Reads width and height from a WebP header (VP8, VP8L or VP8X). */
+function webpSize(bytes: Buffer): { width: number; height: number } {
+  const chunk = bytes.toString('ascii', 12, 16);
+  if (chunk === 'VP8X')
+    return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
+  if (chunk === 'VP8 ')
+    return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+  if (chunk === 'VP8L') {
+    const bits = bytes.readUInt32LE(21);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+  }
+  throw new Error(`Not a WebP picture: ${chunk}`);
+}
+
+function recordHelpImageSize(name: string, size: { width: number; height: number }): void {
+  const sizes: Record<string, { width: number; height: number }> = existsSync(HELP_IMAGE_SIZES)
+    ? JSON.parse(readFileSync(HELP_IMAGE_SIZES, 'utf8'))
+    : {};
+  sizes[name] = size;
+  const sorted = Object.fromEntries(Object.entries(sizes).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(HELP_IMAGE_SIZES, `${JSON.stringify(sorted, null, 2)}\n`);
+}
+
+/** Leaves out the leftovers of the last click (a hover, a toast, a moving caret) before a shot. */
+async function settleForShot(page: Page, secrets: string[]): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(1599, 999);
+  await page.addStyleTag({
+    content: `[data-sonner-toaster] { display: none !important; }
+      *, *::before, *::after {
+        animation-duration: 0s !important;
+        animation-delay: 0s !important;
+        transition: none !important;
+        caret-color: transparent !important;
+      }`,
+  });
+  await page.waitForTimeout(400);
+  await expectOnlyDemoData(page, secrets);
+}
+
+/**
+ * Saves the part of the screen a Help section is about as `images/<name>.webp`: the element with
+ * a little room around it, or the whole window. Small things are saved at 2x so their text stays
+ * sharp, big ones at up to 1600 pixels wide, and the quality steps down until the file fits.
+ */
+async function helpShot(
+  page: Page,
+  secrets: string[],
+  name: string,
+  target?: Locator,
+  options: { pad?: number; clip?: ShotClip } = {},
+): Promise<void> {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error(`Bad help picture name ${name}`);
+  await settleForShot(page, secrets);
+  if (!shotSession) throw new Error('The shot size was never set');
+  let clip: ShotClip = options.clip ?? WINDOW;
+  if (target) {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (!box) throw new Error(`${name}: the element to picture is not on screen`);
+    const pad = options.pad ?? 12;
+    const x = Math.max(0, Math.floor(box.x - pad));
+    const y = Math.max(0, Math.floor(box.y - pad));
+    clip = {
+      x,
+      y,
+      width: Math.min(WIDTH, Math.ceil(box.x + box.width + pad)) - x,
+      height: Math.min(HEIGHT, Math.ceil(box.y + box.height + pad)) - y,
+    };
+  }
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const scale = Math.min(SCALE, HELP_IMAGE_MAX_WIDTH / clip.width);
+  let bytes: Buffer | undefined;
+  for (const quality of [82, 74, 66, 58, 50, 42]) {
+    const { data } = await shotSession.send('Page.captureScreenshot', {
+      format: 'webp',
+      quality,
+      fromSurface: true,
+      clip: { ...clip, scale: scale / ratio },
+    });
+    bytes = Buffer.from(data, 'base64');
+    if (bytes.length <= HELP_IMAGE_MAX_BYTES) break;
+  }
+  if (!bytes || bytes.length > HELP_IMAGE_MAX_BYTES) {
+    throw new Error(`${name}: ${bytes?.length} bytes even at the lowest quality; picture less`);
+  }
+  mkdirSync(HELP_IMAGES_DIR, { recursive: true });
+  writeFileSync(join(HELP_IMAGES_DIR, `${name}.webp`), bytes);
+  recordHelpImageSize(`${name}.webp`, webpSize(bytes));
+}
+
 /** Keeps the entries other tasks wrote and replaces this run's ones by name. */
 function writeManifest(): void {
   const file = join(SHOTS_DIR, 'manifest.json');
   const earlier: ManifestEntry[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
-  const names = new Set(manifest.map((entry) => entry.name));
-  const merged = [...earlier.filter((entry) => !names.has(entry.name)), ...manifest];
+  // Each entry keeps its place, since the site picks the first screenshot taken on a route.
+  const fresh = new Map(manifest.map((entry) => [entry.name, entry]));
+  const merged = [
+    ...earlier.map((entry) => fresh.get(entry.name) ?? entry),
+    ...manifest.filter((entry) => !earlier.some((old) => old.name === entry.name)),
+  ];
   writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`);
 }
 
@@ -997,7 +1107,9 @@ test('workspace', async () => {
     .click();
   await expect(p.locator('.xterm').first()).toBeVisible();
   await expect
-    .poll(() => p.evaluate(() => (window as unknown as ShotsWindow).__shotsOutput))
+    .poll(() => p.evaluate(() => (window as unknown as ShotsWindow).__shotsOutput), {
+      timeout: 90_000,
+    })
     .toContain('All 21 tests pass');
   // The diff goes in a second pane to the right of the agent. The split asks what to open in
   // it; the diff opened from source control is the answer, so the question is dismissed.
@@ -1010,6 +1122,13 @@ test('workspace', async () => {
   await expect(p.getByText('discountCents').first()).toBeVisible();
   await expect(p.locator('.xterm').first()).toBeVisible();
   await capture(p, secrets, { name: 'workspace', route, theme: 'dark', alt: WORKSPACE_ALT.dark });
+  await helpShot(p, secrets, 'workspace-layout', undefined, { clip: PAGE });
+  await helpShot(p, secrets, 'workspace-agent-pane', undefined, {
+    clip: { x: 290, y: 104, width: 492, height: 866 },
+  });
+  await helpShot(p, secrets, 'workspace-diff-pane', undefined, {
+    clip: { x: 780, y: 104, width: 492, height: 866 },
+  });
 });
 
 for (const theme of ['light', 'vscode-dark', 'vs2026'] as const) {
@@ -1046,6 +1165,9 @@ test('workspace-git', async () => {
     theme: 'dark',
     alt: 'Source control in the Northwind storefront workspace: the new discount function in price.ts is staged on its own hunk, while the rest of the change waits unstaged next to a new test file.',
   });
+  await helpShot(p, secrets, 'workspace-git-panel', undefined, {
+    clip: { x: 1270, y: 104, width: 326, height: 866 },
+  });
 });
 
 test('projects', async () => {
@@ -1058,6 +1180,7 @@ test('projects', async () => {
     theme: 'dark',
     alt: 'The Projects page listing the Northwind projects, from the storefront and its API to the admin portal, mailer, docs site, infrastructure, design tokens and company blog.',
   });
+  await helpShot(p, secrets, 'projects-list', undefined, { clip: CONTENT });
 });
 
 test('project-detail', async () => {
@@ -1071,15 +1194,33 @@ test('project-detail', async () => {
     theme: 'dark',
     alt: "The storefront project's page: its description, agent and tags, the standing prompt every agent starts from, and notes for the discount code launch.",
   });
+  await helpShot(p, secrets, 'projects-page', undefined, { clip: CONTENT });
 });
 
 test('dashboard', async () => {
   const p = page();
   await openRoute(p, '/');
-  await expect(p.getByText('storefront').first()).toBeVisible();
+  // The projects card sits below the fold and loads last on a busy machine.
+  await expect(p.getByText('storefront').first()).toBeVisible({ timeout: 60_000 });
   // The location card shows the demo address, and the network card has a live sample.
   await expect(p.getByText(DEMO_IP_GEO.ip).first()).toBeVisible({ timeout: 30_000 });
-  await expect(p.getByText(/^1\/1$/).first()).toBeVisible({ timeout: 30_000 });
+  // A slow network here leaves the target offline, which the website must not show. The old
+  // picture then stays, and the run goes on to the other shots.
+  const online = await p
+    .getByText(/^1\/1$/)
+    .first()
+    .waitFor({ timeout: 45_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!online) {
+    test.info().annotations.push({
+      type: 'warning',
+      description: 'The network target never came online, so dashboard.png was left as it was.',
+    });
+    return;
+  }
   await capture(p, secrets, {
     name: 'dashboard',
     route: '/',
@@ -1103,6 +1244,7 @@ test('blueprint', async () => {
     theme: 'dark',
     alt: "The admin portal's Blueprint partway through: the idea, architecture and backend steps of a wholesale portal are written, with frontend, CI/CD and quality still to come.",
   });
+  await helpShot(p, secrets, 'projects-blueprint', undefined, { clip: CONTENT });
 });
 
 test('prompt-builder', async () => {
@@ -1126,6 +1268,10 @@ test('prompt-builder', async () => {
     theme: 'dark',
     alt: 'Prompt Builder with a generated prompt for Claude Code: a short request about discount codes turned into a structured task with context, steps, constraints and a definition of done.',
   });
+  await helpShot(p, secrets, 'prompt-builder-page', undefined, { clip: CONTENT });
+  await helpShot(p, secrets, 'prompt-builder-model-effort', undefined, {
+    clip: { x: 926, y: 564, width: 652, height: 390 },
+  });
 });
 
 test('cli-manager', async () => {
@@ -1139,6 +1285,7 @@ test('cli-manager', async () => {
     theme: 'dark',
     alt: 'The AI CLIs tab of Dev Tools with Claude Code, Codex, Gemini CLI, OpenCode and GitHub Copilot CLI installed, each with its version, next to the CLIs that are not installed yet.',
   });
+  await helpShot(p, secrets, 'cli-manager-tab', undefined, { clip: CONTENT });
 });
 
 /** Opens the dialog that lists the skills installed for every project. */
@@ -1164,6 +1311,7 @@ test('skills', async () => {
     theme: 'dark',
     alt: 'The Skills page on its directory of popular agent skills, with official publishers marked, install counts, and four skills already installed for every project.',
   });
+  await helpShot(p, secrets, 'skills-page', undefined, { clip: CONTENT });
 });
 
 test('skill-security', async () => {
@@ -1178,6 +1326,7 @@ test('skill-security', async () => {
     theme: 'dark',
     alt: 'A finished security check of the store-setup skill, which flags the instruction to pipe a downloaded script straight into the shell.',
   });
+  await helpShot(p, secrets, 'skills-security-check', undefined, { clip: CONTENT });
 });
 
 test('mcp', async () => {
@@ -1193,6 +1342,7 @@ test('mcp', async () => {
     theme: 'dark',
     alt: 'The MCP directory filtered to the four servers installed in the storefront project: Sentry, Linear, Figma and a copy-paste detector.',
   });
+  await helpShot(p, secrets, 'mcp-servers-tab', undefined, { clip: CONTENT });
 });
 
 test('agent-tools', async () => {
@@ -1205,6 +1355,7 @@ test('agent-tools', async () => {
     theme: 'dark',
     alt: 'Dev Tools on the Dev Setup checklist: Git, Node.js, npm and the GitHub CLI are installed and ready for the coding agents.',
   });
+  await helpShot(p, secrets, 'agent-tools-dev-setup', undefined, { clip: CONTENT });
 });
 
 test('vault', async () => {
@@ -1217,6 +1368,7 @@ test('vault', async () => {
     theme: 'dark',
     alt: 'The Vault with Northwind demo entries: logins for GitHub, Cloudflare and the staging database, Stripe and Sentry keys, and a note.',
   });
+  await helpShot(p, secrets, 'vault-page', undefined, { clip: CONTENT });
 });
 
 test('settings', async () => {
@@ -1229,6 +1381,7 @@ test('settings', async () => {
     theme: 'dark',
     alt: 'Settings on the General tab: the theme picker set to Dark next to Light, System, VS Code Dark and VS 2026, the main menu placement and the status bar limits.',
   });
+  await helpShot(p, secrets, 'settings-general', undefined, { clip: CONTENT });
 });
 
 const DEV_PASSWORD = 'runova-local-password';
@@ -1282,6 +1435,7 @@ test('deploy-overview', async () => {
     theme: 'dark',
     alt: "A server's Overview in Deploy: its health score, live processor, memory and network charts, and the state of the server core, over a live connection.",
   });
+  await helpShot(p, secrets, 'deploy-server-overview', undefined, { clip: PAGE });
 });
 
 test('deploy-containers', async () => {
@@ -1299,6 +1453,7 @@ test('deploy-containers', async () => {
     theme: 'dark',
     alt: "The server's containers grouped by Compose project, each with its state and live processor and memory use.",
   });
+  await helpShot(p, secrets, 'deploy-containers-section', undefined, { clip: CONTENT });
 });
 
 test('deploy-app-store', async () => {
@@ -1312,6 +1467,7 @@ test('deploy-app-store', async () => {
     theme: 'dark',
     alt: 'The Deploy App Store: a catalog of databases, caches and tools that install on the server in one step.',
   });
+  await helpShot(p, secrets, 'deploy-app-store-section', undefined, { clip: CONTENT });
 });
 
 /** Adds a proxy site for a service on the server and applies it. */
@@ -1362,6 +1518,7 @@ test('deploy-websites', async () => {
     theme: 'dark',
     alt: 'Websites on the server, served by nginx that Runova manages: the Northwind shop with its certificate and the API, each proxied to a service on the server.',
   });
+  await helpShot(p, secrets, 'deploy-websites-section', undefined, { clip: CONTENT });
 });
 
 test('deploy-firewall', async () => {
@@ -1375,6 +1532,7 @@ test('deploy-firewall', async () => {
     theme: 'dark',
     alt: "The server's firewall with its rules. Every change is reviewed as the exact commands first and rolls back by itself unless it is kept.",
   });
+  await helpShot(p, secrets, 'deploy-firewall-section', undefined, { clip: CONTENT });
 });
 
 test('deploy-backups', async () => {
@@ -1435,6 +1593,7 @@ test('deploy-backups', async () => {
     theme: 'dark',
     alt: 'Server backups on their Overview: an encrypted nightly plan to a backup disk, with the history of its runs.',
   });
+  await helpShot(p, secrets, 'deploy-server-backups-section', undefined, { clip: CONTENT });
 });
 
 /** Opens one view of the Remote page. Host and Connect are never captured. */
@@ -1473,6 +1632,7 @@ test('ssh', async () => {
     theme: 'dark',
     alt: 'The SSH tab on the Remote page with the saved Northwind servers, from the production shop to the database and mail relay, each ready to open in a terminal.',
   });
+  await helpShot(p, secrets, 'remote-ssh-servers', undefined, { clip: CONTENT });
 });
 
 test('remote-desktop', async () => {
@@ -1508,6 +1668,7 @@ test('remote-desktop', async () => {
     theme: 'dark',
     alt: 'The Remote Desktop tab with saved Windows machines: the office PC, the roastery kiosk and the build server, each opening in its own window.',
   });
+  await helpShot(p, secrets, 'remote-desktop-servers', undefined, { clip: CONTENT });
 });
 
 // The Help home lists every article's summary, and the Remote one speaks of pairing a phone, so
@@ -1541,6 +1702,7 @@ test('ai-pet', async () => {
     theme: 'dark',
     alt: 'The AI Pet in Settings, turned on, with its characters to pick from: a coder pup, an orange voxel, a gremlin, an orca and more.',
   });
+  await helpShot(p, secrets, 'widgets-ai-pet', undefined, { clip: CONTENT });
 });
 
 /** Starts a loopback HTTP server for a test, stopped by afterAll. Returns its base URL. */
@@ -1611,6 +1773,7 @@ test('api-client', async () => {
     theme: 'dark',
     alt: "The API Client with a Northwind collection: a request for the open orders and the API's JSON response next to it.",
   });
+  await helpShot(p, secrets, 'api-client-request', undefined, { clip: CONTENT });
 });
 
 test('studio', async () => {
@@ -1656,6 +1819,7 @@ test('studio', async () => {
     theme: 'dark',
     alt: 'Studio with a short video for the autumn roast launch open: three scenes, each with a title and the narration that will be read over it.',
   });
+  await helpShot(p, secrets, 'studio-video', undefined, { clip: CONTENT });
 });
 
 /** What a Northwind service answers on its health endpoint; the mailer's queue is down. */
@@ -1733,6 +1897,7 @@ test('monitoring-uptime', async () => {
     theme: 'dark',
     alt: "Monitoring's Uptime view: the Northwind storefront, API and admin portal are up, while the mailer is down because its queue refuses connections.",
   });
+  await helpShot(p, secrets, 'monitoring-targets', undefined, { clip: CONTENT });
 });
 
 test('monitoring-errors', async () => {
@@ -1772,6 +1937,7 @@ test('monitoring-errors', async () => {
     theme: 'dark',
     alt: "Monitoring's Errors view with the issues Sentry recorded for the storefront's web app and API, grouped under the project and ready to hand to an agent.",
   });
+  await helpShot(p, secrets, 'monitoring-errors-tab', undefined, { clip: CONTENT });
 });
 
 interface RelayTask {
@@ -1844,6 +2010,7 @@ test('relay', async () => {
     theme: 'dark',
     alt: "The Relay board for the admin portal's wholesale work, with Overview, List, Roadmap and Records beside it: tasks move from To do through In progress and Testing to Done as agent sessions pick them up.",
   });
+  await helpShot(p, secrets, 'relay-board', undefined, { clip: PAGE });
   // The board sits over every page, so it is closed before the next shot.
   await p.getByRole('button', { name: 'Close the board' }).click();
   await expect(inProgress).toBeHidden();
@@ -1891,6 +2058,7 @@ test('relay-questions', async () => {
       theme: 'dark',
       alt: 'Split into tasks on the Prompt Builder: before it plans the standing-order pause for the admin portal, Claude Code asks whether invoices stop too and who may pause an order, with suggested answers to pick.',
     });
+    await helpShot(p, secrets, 'relay-questions', dialog);
     // The plan job would stay in the status bar of every later shot, so it is dropped.
     await dialog.getByRole('button', { name: 'Discard' }).click();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -1901,6 +2069,16 @@ test('relay-questions', async () => {
 });
 
 const DAY_MS = 86_400_000;
+
+/**
+ * When a demo session started, some hours before now on the day it belongs to. Today's never falls
+ * before midnight, so a run just after midnight still shows usage for today.
+ */
+function sessionStart(now: number, day: number, hoursBack: number): number {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return Math.max(now - hoursBack * 3_600_000, midnight.getTime() + 60_000) - day * DAY_MS;
+}
 
 /** Claude Code transcripts for the last two weeks of Northwind work, one session a day. */
 function claudeLogs(projectsRoot: string, now: number): Record<string, string> {
@@ -1918,9 +2096,15 @@ function claudeLogs(projectsRoot: string, now: number): Record<string, string> {
       const turns = Math.round((4 + ((day * 7) % 5) * 2) * weight);
       if (turns === 0) continue;
       const id = `${name}-${day}`;
-      const start = now - day * DAY_MS - 3 * 3_600_000;
+      const start = sessionStart(now, day, 3);
+      // Nothing is dated after now, which a run just after midnight would otherwise do.
       const record = (at: number, fields: Record<string, unknown>): string =>
-        JSON.stringify({ timestamp: new Date(at).toISOString(), cwd, sessionId: id, ...fields });
+        JSON.stringify({
+          timestamp: new Date(Math.min(at, now)).toISOString(),
+          cwd,
+          sessionId: id,
+          ...fields,
+        });
       const lines = [
         record(start, {
           type: 'user',
@@ -1956,13 +2140,13 @@ function codexLogs(projectsRoot: string, now: number): Record<string, string> {
   const files: Record<string, string> = {};
   const cwd = join(projectsRoot, 'northwind-api');
   for (let day = 9; day >= 0; day--) {
-    const start = now - day * DAY_MS - 5 * 3_600_000;
+    const start = sessionStart(now, day, 5);
     const date = new Date(start);
     const y = String(date.getFullYear());
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     const record = (at: number, type: string, payload: unknown): string =>
-      JSON.stringify({ timestamp: new Date(at).toISOString(), type, payload });
+      JSON.stringify({ timestamp: new Date(Math.min(at, now)).toISOString(), type, payload });
     const lines = [
       record(start, 'session_meta', { id: `api-${day}`, cwd }),
       record(start, 'turn_context', { cwd, model: 'gpt-5.5' }),
@@ -2013,6 +2197,7 @@ test('usage', async () => {
     theme: 'dark',
     alt: 'Token Usage built from the local logs of Claude Code and Codex: tokens and cost per day for the last two weeks, by model and by Northwind project.',
   });
+  await helpShot(p, secrets, 'token-usage-page', undefined, { clip: CONTENT });
 });
 
 /** A stable fake hex id, so every run of the spec shows the same SHAs and container ids. */
@@ -2340,6 +2525,7 @@ test('pipelines', async () => {
     theme: 'dark',
     alt: 'Pipelines with the GitHub Actions runs of the Northwind repos: the discount codes branch is still building, the few failed runs stand out in red, and the rest passed.',
   });
+  await helpShot(p, secrets, 'pipelines-runs', undefined, { clip: CONTENT });
 });
 
 interface DemoContainer {
@@ -2503,6 +2689,7 @@ test('docker', async () => {
     theme: 'dark',
     alt: 'The Docker page with the Northwind containers: the storefront, API, Postgres and Redis running with their CPU and memory, and the stopped mail queue easy to spot.',
   });
+  await helpShot(p, secrets, 'docker-containers', undefined, { clip: CONTENT });
 });
 
 /** Last of all, because it signs the demo in and every other shot is of an app without an account. */
@@ -2526,6 +2713,7 @@ test('boards', async () => {
     theme: 'dark',
     alt: "The Northwind team's board for a new storefront: five lists from Ideas to Done, with cards that show their labels, people, due dates, checklists and covers.",
   });
+  await helpShot(p, secrets, 'boards-board', undefined, { clip: CONTENT });
 
   await p.getByRole('link', { name: 'Checkout in one page', exact: true }).click();
   const open = p.getByRole('dialog');
@@ -2537,4 +2725,128 @@ test('boards', async () => {
     theme: 'dark',
     alt: 'The card "Checkout in one page" open on the board: its people, dates and labels, a description, its priority, and a checklist that is half done with a person on every step.',
   });
+  await helpShot(p, secrets, 'boards-card-open', open);
+});
+
+/**
+ * A look at every page, for writing the Help pictures: RUNOVA_SHOTS_SURVEY=<folder> saves a plain
+ * picture of each one there. Nothing in the app or the site uses these.
+ */
+test('survey', async () => {
+  const dir = process.env.RUNOVA_SHOTS_SURVEY;
+  test.skip(!dir, 'Only with RUNOVA_SHOTS_SURVEY');
+  if (!dir) return;
+  test.setTimeout(900_000);
+  mkdirSync(dir, { recursive: true });
+  const p = page();
+  const pid = projectIds.storefront;
+  const routes: Record<string, string> = {
+    dashboard: '/',
+    workspace: `/workspace/${pid}`,
+    projects: '/projects',
+    'boards-list': '/boards',
+    'prompt-builder': '/prompt-builder',
+    'ask-ai': '/ask-ai',
+    'api-client': '/api-client',
+    studio: '/studio',
+    orchestrator: '/orchestrator',
+    usage: '/usage',
+    skills: '/skills',
+    'tools-clis': '/tools?tab=ai-clis',
+    'tools-dev-setup': '/tools?tab=dev-setup',
+    'tools-disk-cleanup': '/tools?tab=disk-cleanup',
+    'tools-mcp': '/tools?tab=mcp',
+    pipelines: '/pipelines',
+    deploy: '/deploy',
+    mail: '/mail',
+    monitoring: '/monitoring',
+    docker: '/docker',
+    android: '/android',
+    remote: '/remote',
+    'remote-anywhere': '/remote?tab=anywhere',
+    'remote-send': '/remote?tab=send',
+    'remote-files': '/remote-files',
+    vault: '/vault',
+    account: '/account',
+    help: '/help',
+    'help-article': '/help/vault',
+  };
+  for (const tab of [
+    'overview',
+    'prompts',
+    'git',
+    'usage',
+    'review',
+    'security',
+    'packages',
+    'docker',
+    'monitoring',
+    'deploy',
+    'terminal',
+    'bootstrap',
+    'skills',
+    'mcp',
+    'hooks',
+    'environments',
+    'config',
+    'cleanup',
+    'schedule',
+  ]) {
+    routes[`project-${tab}`] = `/projects/${pid}?tab=${tab}`;
+  }
+  for (const tab of [
+    'general',
+    'agents',
+    'shortcuts',
+    'companion',
+    'ai',
+    'aiAccess',
+    'notifications',
+    'network',
+    'vault',
+    'data',
+  ]) {
+    routes[`settings-${tab}`] = `/settings?tab=${tab}`;
+  }
+  for (const [name, route] of Object.entries(routes)) {
+    await openRoute(p, route);
+    await p.waitForTimeout(2500);
+    await p.keyboard.press('Escape');
+    await p.screenshot({ path: join(dir, `${name}.png`) }).catch(() => undefined);
+  }
+});
+
+/**
+ * The pictures in the Help articles (helpPictures.ts). Each is taken on its own: one that fails is
+ * listed at the end, and the others are still taken. RUNOVA_HELP_SHOTS_FILTER, a regular
+ * expression, takes only the pictures whose name it matches.
+ */
+test('help pictures', async () => {
+  test.setTimeout(3_600_000);
+  const p = page();
+  const filter = process.env.RUNOVA_HELP_SHOTS_FILTER
+    ? new RegExp(process.env.RUNOVA_HELP_SHOTS_FILTER)
+    : null;
+  const failed: string[] = [];
+  for (const picture of HELP_PICTURES) {
+    if (filter && !filter.test(picture.name)) continue;
+    try {
+      const route =
+        typeof picture.route === 'string' ? picture.route : picture.route({ projectIds });
+      await openRoute(p, route);
+      await picture.ready?.(p);
+      await picture.act?.(p);
+      await helpShot(p, secrets, picture.name, picture.target?.(p), {
+        pad: picture.pad,
+        clip: picture.clip ?? CONTENT,
+      });
+    } catch (error) {
+      failed.push(`${picture.name}: ${(error as Error).message.split('\n')[0]}`);
+    } finally {
+      // Whatever the picture opened is closed again for the next one.
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Escape');
+    }
+  }
+  expect(failed, 'Help pictures that could not be taken').toEqual([]);
 });

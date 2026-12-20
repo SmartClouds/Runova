@@ -7,7 +7,16 @@ import {
   parseArticle,
   resolveHelpLink,
 } from '../../../../../desktop/src/shared/help/parse';
+import helpImageSizes from '../../../../../desktop/src/shared/help/images.json';
 import { applyHelpFilter } from './filter';
+
+export interface HelpImageSize {
+  width: number;
+  height: number;
+}
+
+/** Each picture's size, kept by the app next to the pictures and checked against them there. */
+export const HELP_IMAGE_SIZES: Readonly<Record<string, HelpImageSize>> = helpImageSizes;
 
 /**
  * The app's help articles as site pages (docs/epics/40-website.md, Help articles on the site). The
@@ -44,6 +53,17 @@ export interface HelpArticleEntry {
   data: HelpArticleData;
   /** The Markdown body, filtered and with links pointing at site pages. */
   body: string;
+}
+
+/** Where the build writes the articles' pictures; `src/pages/help-images/[name].ts` serves them. */
+export const HELP_IMAGES_PATH = '/help-images';
+
+/** `images/vault-unlocked.webp` becomes `/help-images/vault-unlocked.webp`. */
+function rewriteImages(markdown: string): string {
+  return markdown.replace(
+    /(!\[[^\]]*\]\()(?:\.\/)?images\/([a-z0-9][a-z0-9-]*\.webp)\)/g,
+    (_, start: string, name: string) => `${start}${HELP_IMAGES_PATH}/${name})`,
+  );
 }
 
 /** `vault.md#unlock` becomes `/help/vault#unlock`; anchors on the page and outside links stay. */
@@ -98,7 +118,7 @@ export function prepareHelpArticle(fileName: string, source: string): HelpArticl
           level: section.level as 2 | 3,
         })),
     },
-    body: escapePlaceholders(rewriteLinks(article.body, slug)),
+    body: escapePlaceholders(rewriteLinks(rewriteImages(article.body), slug)),
   };
 }
 
@@ -113,11 +133,24 @@ const CALLOUT_LABELS: Record<string, string> = { note: 'Note', tip: 'Tip', warni
 
 /**
  * The rendered HTML with the app's heading anchors (the `##` and `###` headings in order, as the
- * table of contents lists them) and `> [!NOTE]`, `[!TIP]` and `[!WARNING]` quotes as callouts.
+ * table of contents lists them), `> [!NOTE]`, `[!TIP]` and `[!WARNING]` quotes as callouts, and
+ * each picture in a figure of its own with its size, so the page keeps its room before it loads.
  */
-export function finishHelpHtml(html: string, toc: HelpTocItem[]): string {
+export function finishHelpHtml(
+  html: string,
+  toc: HelpTocItem[],
+  sizes: Readonly<Record<string, HelpImageSize>> = HELP_IMAGE_SIZES,
+): string {
   let next = 0;
   return html
+    .replace(
+      /<p>(<img src="\/help-images\/([^"]+)"[^>]*?)\s*\/?><\/p>/g,
+      (_, img: string, name: string) => {
+        const size = sizes[name];
+        if (!size) throw new Error(`The help picture ${name} has no size in images.json`);
+        return `<figure class="help-picture">${img} width="${size.width}" height="${size.height}" loading="lazy" decoding="async"></figure>`;
+      },
+    )
     .replace(/<h([23])((?:\s[^>]*)?)>/g, (tag, level: string, attributes: string) => {
       const item = toc[next];
       if (!item || String(item.level) !== level) return tag;

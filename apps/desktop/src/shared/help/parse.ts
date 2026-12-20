@@ -76,13 +76,20 @@ export function slugifyHeading(heading: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** Markdown as the plain text a reader would see, one line per block line. */
+/** A line that is nothing but a picture, `![alt](images/name.webp)`. */
+export const HELP_IMAGE_LINE = /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
+
+/**
+ * Markdown as the plain text a reader would see, one line per block line. Pictures are left out:
+ * their alt text says what the screen looks like, which search and the help chat have no use for.
+ */
 export function stripMarkdown(markdown: string): string {
   return markdown
     .split('\n')
     .map((line) =>
       stripInline(
         line
+          .replace(HELP_IMAGE_LINE, '')
           .replace(/^\s*>\s?/, '')
           .replace(/^\s*\[!(NOTE|TIP|WARNING)\]\s*$/i, '')
           .replace(/^\s*```.*$/, '')

@@ -57,6 +57,30 @@ function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
       modified: null,
       tooLarge: false,
     }),
+    history: async (_projectId, branch) => ({
+      branch: branch ?? 'master',
+      commits: [],
+      activity: [],
+    }),
+    commitDetail: async (_projectId, hash) => ({
+      hash,
+      shortHash: hash.slice(0, 7),
+      author: 'Sam',
+      email: 'sam@example.com',
+      date: '2026-12-01T10:00:00Z',
+      subject: 'Fix',
+      body: '',
+      parents: [],
+      tags: [],
+      files: [],
+    }),
+    commitDiff: async () => ({ binary: false, tooLarge: false, raw: '', untracked: null }),
+    commitImageDiff: async (_projectId, _hash, path) => ({
+      path,
+      original: null,
+      modified: null,
+      tooLarge: false,
+    }),
     branches: async () => [],
     stashes: async () => [],
     stage: async () => done,
@@ -967,5 +991,217 @@ describe('lines and pictures (E174)', () => {
     });
 
     expect(result).toEqual({ path: 'logo.png', original: null, modified: null, tooLarge: true });
+  });
+});
+
+describe('history and commits (E175)', () => {
+  const HASH = 'c0ffee1234567890c0ffee1234567890c0ffee12';
+
+  function commitOf(n: number) {
+    return {
+      hash: `${n}`.padStart(40, '0'),
+      shortHash: `${n}`.padStart(7, '0'),
+      author: 'Sam',
+      date: '2026-12-01T10:00:00Z',
+      subject: `change ${n}`,
+      parents: [],
+      tags: n === 1 ? ['v1.0.0'] : [],
+    };
+  }
+
+  it('reads a page of history and says whether more follows', async () => {
+    const history = vi.fn(async (_projectId: string, branch: string | undefined) => ({
+      branch: branch ?? 'master',
+      commits: [1, 2, 3].map(commitOf),
+      activity: [{ date: '2026-12-01', count: 3 }],
+    }));
+
+    const result = await call(git({ history }), 'git.history', { projectId: 'p1', limit: 2 });
+
+    // One more than the page is read, to know whether another page follows.
+    expect(history).toHaveBeenCalledWith('p1', undefined, { skip: 0, limit: 3 });
+    expect(result).toEqual({
+      branch: 'master',
+      commits: [commitOf(1), commitOf(2)],
+      more: true,
+      activity: [{ date: '2026-12-01', count: 3 }],
+    });
+  });
+
+  it('leaves the activity off later pages and reads another branch when asked', async () => {
+    const history = vi.fn(async (_projectId: string, branch: string | undefined) => ({
+      branch: branch ?? 'master',
+      commits: [commitOf(4)],
+      activity: [{ date: '2026-12-01', count: 3 }],
+    }));
+
+    const result = await call(git({ history }), 'git.history', {
+      projectId: 'p1',
+      branch: 'dev',
+      skip: 50,
+    });
+
+    expect(history).toHaveBeenCalledWith('p1', 'dev', { skip: 50, limit: 51 });
+    expect(result).toEqual({ branch: 'dev', commits: [commitOf(4)], more: false, activity: [] });
+  });
+
+  it('refuses a page it cannot read', async () => {
+    for (const page of [{ skip: -1 }, { skip: 1.5 }, { limit: 0 }, { limit: 101 }, { skip: '2' }]) {
+      await expect(
+        call(git(), 'git.history', { projectId: 'p1', ...page }),
+        JSON.stringify(page),
+      ).rejects.toBeInstanceOf(ManageError);
+    }
+  });
+
+  it('reads one commit in full, with what each file changed', async () => {
+    const commitDetail = vi.fn(async (_projectId: string, hash: string) => ({
+      hash,
+      shortHash: 'c0ffee1',
+      author: 'Sam',
+      email: 'sam@example.com',
+      date: '2026-12-01T10:00:00Z',
+      subject: 'Fix the total',
+      body: 'Gift cards now count.',
+      parents: ['a'.repeat(40)],
+      tags: ['v1.2.0'],
+      files: [
+        { path: 'src/total.ts', status: 'M' as const, additions: 3, deletions: 1 },
+        { path: 'logo.png', status: 'A' as const, binary: true },
+        {
+          path: 'src/new.ts',
+          origPath: 'src/old.ts',
+          status: 'R' as const,
+          additions: 0,
+          deletions: 0,
+        },
+      ],
+    }));
+
+    const result = await call(git({ commitDetail }), 'git.commitDetail', {
+      projectId: 'p1',
+      hash: HASH,
+    });
+
+    expect(commitDetail).toHaveBeenCalledWith('p1', HASH);
+    expect(result).toEqual({
+      hash: HASH,
+      shortHash: 'c0ffee1',
+      author: 'Sam',
+      email: 'sam@example.com',
+      date: '2026-12-01T10:00:00Z',
+      subject: 'Fix the total',
+      body: 'Gift cards now count.',
+      parents: ['a'.repeat(40)],
+      tags: ['v1.2.0'],
+      files: [
+        { path: 'src/total.ts', status: 'M', additions: 3, deletions: 1, binary: false },
+        { path: 'logo.png', status: 'A', additions: 0, deletions: 0, binary: true },
+        {
+          path: 'src/new.ts',
+          origPath: 'src/old.ts',
+          status: 'R',
+          additions: 0,
+          deletions: 0,
+          binary: false,
+        },
+      ],
+      truncated: false,
+    });
+  });
+
+  it('sends a phone at most 500 files of one commit', async () => {
+    const files = Array.from({ length: 501 }, (_, i) => ({
+      path: `f${i}.ts`,
+      status: 'M' as const,
+    }));
+    const base = await git().commitDetail('p1', HASH);
+    const result = (await call(
+      git({ commitDetail: async () => ({ ...base, files }) }),
+      'git.commitDetail',
+      { projectId: 'p1', hash: HASH },
+    )) as { files: unknown[]; truncated: boolean };
+
+    expect(result.files).toHaveLength(500);
+    expect(result.truncated).toBe(true);
+  });
+
+  it('takes only a commit id, never an option or a ref name', async () => {
+    for (const hash of ['--output=x', 'HEAD', 'abc', 'g'.repeat(40), '', 42]) {
+      await expect(
+        call(git(), 'git.commitDetail', { projectId: 'p1', hash }),
+        String(hash),
+      ).rejects.toBeInstanceOf(ManageError);
+      await expect(
+        call(git(), 'git.commitDiff', { projectId: 'p1', hash, path: 'a.ts' }),
+        String(hash),
+      ).rejects.toBeInstanceOf(ManageError);
+    }
+  });
+
+  it('reads one file of a commit as numbered lines, with nothing to pick', async () => {
+    const commitDiff = vi.fn(async () => ({
+      binary: false,
+      tooLarge: false,
+      raw: ['--- a/a.ts', '+++ b/a.ts', '@@ -1 +1 @@', '-old', '+new', ''].join('\n'),
+      untracked: null,
+      originalId: 'a'.repeat(40),
+      modifiedId: 'b'.repeat(40),
+    }));
+
+    const result = await call(git({ commitDiff }), 'git.commitDiff', {
+      projectId: 'p1',
+      hash: HASH,
+      path: 'a.ts',
+      origPath: 'old.ts',
+    });
+
+    expect(commitDiff).toHaveBeenCalledWith('p1', HASH, 'a.ts', 'old.ts');
+    expect(result).toEqual({
+      path: 'a.ts',
+      binary: false,
+      tooLarge: false,
+      lines: [
+        { kind: 'hunk', text: '@@ -1 +1 @@' },
+        { kind: 'del', text: 'old', oldLine: 1 },
+        { kind: 'add', text: 'new', newLine: 1 },
+      ],
+    });
+  });
+
+  it('reads a picture a commit changed, within what a phone is sent', async () => {
+    const side = (bytes: number) => ({ dataUrl: 'data:image/png;base64,AA', bytes, extra: 1 });
+    const small = await call(
+      git({
+        commitImageDiff: async (_p, _h, path) => ({
+          path,
+          original: side(10),
+          modified: side(20),
+          tooLarge: false,
+        }),
+      }),
+      'git.commitImageDiff',
+      { projectId: 'p1', hash: HASH, path: 'logo.png' },
+    );
+    expect(small).toEqual({
+      path: 'logo.png',
+      original: { dataUrl: 'data:image/png;base64,AA', bytes: 10 },
+      modified: { dataUrl: 'data:image/png;base64,AA', bytes: 20 },
+      tooLarge: false,
+    });
+
+    const large = await call(
+      git({
+        commitImageDiff: async (_p, _h, path) => ({
+          path,
+          original: null,
+          modified: side(2 * 1024 * 1024),
+          tooLarge: false,
+        }),
+      }),
+      'git.commitImageDiff',
+      { projectId: 'p1', hash: HASH, path: 'logo.png' },
+    );
+    expect(large).toEqual({ path: 'logo.png', original: null, modified: null, tooLarge: true });
   });
 });

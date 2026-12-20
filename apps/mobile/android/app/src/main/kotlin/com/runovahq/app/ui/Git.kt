@@ -93,6 +93,12 @@ data class GitIntents(
     val diffStep: (Boolean) -> Unit = {},
     val diffToggleWhitespace: () -> Unit = {},
     val diffToggleWrap: () -> Unit = {},
+    val showHistory: (String?) -> Unit = {},
+    val historyMore: () -> Unit = {},
+    val openCommit: (String) -> Unit = {},
+    val openStash: (String) -> Unit = {},
+    val closeCommit: () -> Unit = {},
+    val openCommitFile: (String) -> Unit = {},
     val stage: (List<String>) -> Unit = {},
     val unstage: (List<String>) -> Unit = {},
     val discard: (String, GitGroup) -> Unit = { _, _ -> },
@@ -142,6 +148,7 @@ data class GitIntents(
 /** The tabs on show, in order, with what each is called. */
 private fun tabsOf(state: GitStateView): List<Pair<GitTab, String>> = listOf(
     GitTab.CHANGES to "Changes",
+    GitTab.HISTORY to "History",
     GitTab.BRANCHES to "Branches",
     GitTab.PULL_REQUEST to state.changeLabel,
 )
@@ -156,6 +163,10 @@ fun GitOverlay(view: AppView, intents: AppIntents): Boolean {
     val diff = view.git.diff
     if (diff != null) {
         DiffScreen(view.git, diff, intents.git)
+        return true
+    }
+    view.git.commit?.let {
+        CommitScreen(it, intents.git)
         return true
     }
     return false
@@ -208,6 +219,7 @@ private fun LoadedGit(view: AppView, state: GitStateView, intents: GitIntents) {
             )
             Box(Modifier.weight(1f)) {
                 when (git.tab) {
+                    GitTab.HISTORY -> HistoryTab(git.history, state, intents)
                     GitTab.BRANCHES -> BranchesTab(git, intents)
                     GitTab.PULL_REQUEST -> view.gitMore.pr?.let { PrTab(it, intents) } ?: LoadingRows()
                     else -> ChangesTab(state, git.selection, intents, onCommit = { sheet = GitSheet.Commit })
@@ -631,10 +643,13 @@ private fun BranchRow(branch: GitBranchView, intents: GitIntents) {
         icon = RunovaIcons.Git,
         onClick = if (branch.current) null else ({ intents.checkout(branch.name) }),
         trailing = {
-            when {
-                branch.current -> RunovaBadge("Current", BadgeTone.Primary, dot = true)
-                branch.local -> RunovaChip("Delete", { intents.deleteBranch(branch.name) }, icon = RunovaIcons.Trash, tone = ChipTone.Danger)
-                else -> Box {}
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RunovaIconButton(RunovaIcons.History, "History of ${branch.name}", { intents.showHistory(branch.name) })
+                when {
+                    branch.current -> RunovaBadge("Current", BadgeTone.Primary, dot = true)
+                    branch.local -> RunovaChip("Delete", { intents.deleteBranch(branch.name) }, icon = RunovaIcons.Trash, tone = ChipTone.Danger)
+                    else -> Box {}
+                }
             }
         },
     )
@@ -644,7 +659,13 @@ private fun BranchRow(branch: GitBranchView, intents: GitIntents) {
 private fun StashRow(stash: GitStashView, intents: GitIntents) {
     // The actions get their own line, so a stash's message is not cut short to make room for them.
     Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().runovaGlass(RoundedCornerShape(14.dp))) {
-        RunovaListRow(title = stash.message, detail = stash.reference, icon = RunovaIcons.Stash, flat = true)
+        RunovaListRow(
+            title = stash.message,
+            detail = stash.reference,
+            icon = RunovaIcons.Stash,
+            flat = true,
+            onClick = { intents.openStash(stash.reference) },
+        )
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

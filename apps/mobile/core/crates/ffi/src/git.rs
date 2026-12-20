@@ -69,6 +69,9 @@ struct StashDto {
     reference: String,
     #[serde(default)]
     message: String,
+    hash: Option<String>,
+    #[serde(rename = "untrackedHash")]
+    untracked_hash: Option<String>,
 }
 
 /// The letter, its meaning and its colour, the way the desktop's changes panel shows a status.
@@ -341,9 +344,19 @@ impl Runner {
         self.view.git.working = None;
         self.load_git();
         self.reload_diff();
-        if self.view.git.tab == GitTab::Branches {
+        // Popping or dropping a stash numbers the rest again, and applying one sends you to your
+        // changes, so a stash on show closes once anything has changed.
+        let stash_open = self.view.git.commit.as_ref().is_some_and(|c| c.stash.is_some());
+        if stash_open {
+            self.view.git.commit = None;
+            if self.view.git.diff.as_ref().is_some_and(|d| d.commit.is_some()) {
+                self.view.git.diff = None;
+            }
+        }
+        if stash_open || self.view.git.tab == GitTab::Branches {
             self.load_branches();
         }
+        self.refresh_history();
     }
 
     /// Runs a git change that takes a while, saying what is going on until it ends.
@@ -362,7 +375,8 @@ impl Runner {
         match tab {
             GitTab::Branches => self.load_branches(),
             GitTab::PullRequest => self.open_pr(),
-            GitTab::Changes | GitTab::History => {}
+            GitTab::History => self.load_history(None),
+            GitTab::Changes => {}
         }
     }
 
@@ -493,6 +507,8 @@ impl Runner {
                     .map(|s| GitStashView {
                         reference: s.reference,
                         message: s.message,
+                        hash: s.hash,
+                        untracked_hash: s.untracked_hash,
                     })
                     .collect();
             },

@@ -1,16 +1,61 @@
+import { type HelpImage, helpImage } from '@shared/help/images';
 import { type HelpSection, resolveHelpLink } from '@shared/help/parse';
-import { Children, isValidElement } from 'react';
+import { Children, isValidElement, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import { CircleInfo, Sparkles, TriangleAlert } from '@/components/icons';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 /**
  * Renders a Help article's Markdown in the app's own type and colours. Links between articles stay
- * inside the Help page, `> [!TIP]` blocks become callouts, and key names written in code ticks
- * (`Ctrl+K`, `F1`) are drawn as keycaps.
+ * inside the Help page, `> [!TIP]` blocks become callouts, key names written in code ticks
+ * (`Ctrl+K`, `F1`) are drawn as keycaps, and pictures of the app open full size when clicked.
  */
+
+/**
+ * A picture of the app under a section. It holds its room before it loads, so a link to a heading
+ * further down still lands on that heading. Clicking it shows it as large as the window allows.
+ */
+function HelpPicture({ image, alt }: { image: HelpImage; alt: string }): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Show larger: ${alt}`}
+        // The edge is drawn over the picture, since an inset ring on the button would sit under it.
+        className="relative my-5 block w-full cursor-zoom-in overflow-hidden rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-xl after:ring-1 after:ring-inset after:ring-foreground/[0.12] after:transition-shadow hover:after:ring-foreground/30 focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+      >
+        <img
+          src={image.url}
+          alt={alt}
+          width={image.width}
+          height={image.height}
+          loading="lazy"
+          decoding="async"
+          className="block h-auto w-full"
+        />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[92vh] w-auto max-w-[92vw] grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 pt-4">
+          <DialogTitle className="pr-10 pl-1 text-sm font-medium text-muted-foreground">
+            {alt}
+          </DialogTitle>
+          <img
+            src={image.url}
+            alt={alt}
+            width={image.width}
+            height={image.height}
+            className="mx-auto block h-auto max-h-[80vh] w-auto max-w-full rounded-lg"
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 type CalloutKind = 'note' | 'tip' | 'warning';
 
@@ -234,6 +279,10 @@ export function HelpMarkdown({ slug, markdown, sections }: HelpMarkdownProps): R
     ),
     td: ({ children }) => <td className="px-3 py-2 align-top text-foreground/85">{children}</td>,
     hr: () => <hr className="my-8 h-px border-0 bg-foreground/[0.08]" />,
+    img: ({ src, alt }) => {
+      const image = helpImage(typeof src === 'string' ? src : undefined);
+      return image ? <HelpPicture image={image} alt={alt ?? ''} /> : null;
+    },
   };
 
   return (

@@ -198,7 +198,7 @@ The window shows the disk and what it would look like after the cleanup, then ev
 - **Package caches**: npm, pnpm, Yarn, pip, Gradle, Maven, NuGet, Go and Cargo. Runova uses the tool's own clean command when the tool is installed.
 - **Runners that are gone**: folders of runners GitHub no longer lists for their repo or org, or that were never registered. Removing one stops and removes its service and deletes the whole folder. On Linux that needs `sudo` without a password; if it is not there, the row says which command to run on the machine.
 
-The safe picks are made for you. **Downloads again** marks things the next job has to download or build again, which only makes that job slower. Use **Recommended**, **All** or **None**, or tick rows yourself, then **Clean up**. Runova asks once more and lists everything that will go. Each row then shows what it freed, or why it could not. You can close the window while it works; a message says how much was freed when it is done.
+The safe picks are made for you. **Downloads again** marks things the next job has to download or build again, which only makes that job slower. Use **Recommended**, **All** or **None**, or tick rows yourself, then **Clean up**. Runova asks once more and lists everything that will go. It then works down the list in the order the window shows it, with runners that are gone last. The row being cleaned has a spinner, rows still in line say **Waiting**, and each finished row shows what it freed, or why it could not. You can close the window while it works; a message says how much was freed when it is done.
 
 ### Schedule
 

@@ -1,6 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ManageGitDiff, ManageGitImageDiff } from '@runova/protocol';
+import type {
+  ManageGitCommitDetail,
+  ManageGitDiff,
+  ManageGitHistory,
+  ManageGitImageDiff,
+  ManageGitStash,
+} from '@runova/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasGit, initGitRepo } from '../../../test/main/fixtures';
 import { useTempUserData } from '../../../test/main/ipcHarness';
@@ -169,5 +175,69 @@ describe.runIf(git)('reviewing a diff from a phone', () => {
       bytes: 6,
     });
     expect(image.modified?.bytes).toBe(7);
+  });
+});
+
+describe.runIf(git)('reading history from a phone (E175)', () => {
+  it('pages through the current branch, newest first', async () => {
+    for (const n of [1, 2, 3]) {
+      writeFileSync(join(repo.dir, 'a.txt'), `version ${n}\n`);
+      repo.commitAll(`change ${n}`);
+    }
+
+    const first = (await call('git.history', { limit: 2 })) as ManageGitHistory;
+    expect(first.branch).toBe('main');
+    expect(first.commits.map((c) => c.subject)).toEqual(['change 3', 'change 2']);
+    expect(first.more).toBe(true);
+    expect(first.activity.length).toBeGreaterThan(0);
+
+    const second = (await call('git.history', { skip: 2, limit: 2 })) as ManageGitHistory;
+    expect(second.commits.map((c) => c.subject)).toEqual(['change 1', 'first commit']);
+    expect(second.more).toBe(false);
+    expect(second.activity).toEqual([]);
+  });
+
+  it('opens a commit and reads one of its files as numbered lines', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'one\nTWO\nthree\nfour\n');
+    repo.git('add', '.');
+    repo.git('commit', '-q', '-m', 'Shout two', '-m', 'It was too quiet.');
+    const hash = repo.git('rev-parse', 'HEAD').trim();
+
+    const detail = (await call('git.commitDetail', { hash })) as ManageGitCommitDetail;
+    expect(detail).toMatchObject({
+      subject: 'Shout two',
+      body: 'It was too quiet.',
+      truncated: false,
+    });
+    expect(detail.files).toEqual([
+      { path: 'a.txt', status: 'M', additions: 1, deletions: 1, binary: false },
+    ]);
+
+    const diff = (await call('git.commitDiff', { hash, path: 'a.txt' })) as ManageGitDiff;
+    expect(diff.lines.filter((l) => l.kind !== 'ctx')).toEqual([
+      { kind: 'hunk', text: '@@ -1,4 +1,4 @@' },
+      { kind: 'del', text: 'two', oldLine: 2 },
+      { kind: 'add', text: 'TWO', newLine: 2 },
+    ]);
+    expect(diff.originalId).toBeUndefined();
+  });
+
+  it('reads the first commit, which has nothing before it', async () => {
+    const hash = repo.git('rev-list', '--max-parents=0', 'HEAD').trim();
+    const diff = (await call('git.commitDiff', { hash, path: 'a.txt' })) as ManageGitDiff;
+    expect(diff.lines.filter((l) => l.kind === 'add').map((l) => l.newLine)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('lists a stash with its commit, which opens like any other', async () => {
+    writeFileSync(join(repo.dir, 'a.txt'), 'stashed\n');
+    repo.git('stash', 'push', '-q', '-m', 'wip');
+
+    const [stash] = (await call('git.stashes', {})) as ManageGitStash[];
+    expect(stash?.ref).toBe('stash@{0}');
+    expect(stash?.hash).toMatch(/^[0-9a-f]{40}$/);
+    expect(stash?.untrackedHash).toBeUndefined();
+
+    const detail = (await call('git.commitDetail', { hash: stash?.hash })) as ManageGitCommitDetail;
+    expect(detail.files.map((f) => f.path)).toEqual(['a.txt']);
   });
 });

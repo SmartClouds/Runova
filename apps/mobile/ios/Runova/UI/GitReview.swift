@@ -8,10 +8,19 @@ struct DiffScreen: View {
     let diff: GitDiffView
     let intents: GitIntents
 
+    /// Where the file sits, and the commit it is read from when it is history.
+    private var subtitle: String? {
+        let parts = [
+            diff.origPath.map { "Renamed from \($0)" } ?? diff.folder,
+            diff.commit.map { "commit \($0.prefix(7))" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         RunovaScreen(
             title: diff.name.isEmpty ? diff.path : diff.name,
-            subtitle: diff.origPath.map { "Renamed from \($0)" } ?? diff.folder,
+            subtitle: subtitle,
             onBack: intents.closeDiff,
             trailing: {
                 if diff.additions + diff.deletions > 0 {
@@ -62,7 +71,8 @@ private struct DiffToolbar: View {
             Spacer(minLength: 0)
             if text {
                 ToggleChip(text: "Wrap", on: diff.wrap, action: intents.diffToggleWrap)
-                if diff.group != .conflict {
+                // History is read as it was, so there is no whitespace to hide and nothing to pick.
+                if diff.group != .conflict && diff.commit == nil {
                     ToggleChip(text: "Hide whitespace", on: diff.hideWhitespace, action: intents.diffToggleWhitespace)
                 }
             }
@@ -343,7 +353,9 @@ private struct DiffBottomBar: View {
     let intents: GitIntents
 
     var body: some View {
-        if let label = diff.selectionLabel {
+        if diff.commit != nil {
+            EmptyView()
+        } else if let label = diff.selectionLabel {
             HStack(spacing: 6) {
                 RunovaIconButton(icon: RunovaIcons.close, label: "Let go of the picked lines", action: intents.diffClearSelection)
                 RunovaText(label, style: RunovaType.labelStrong)

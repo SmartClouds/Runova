@@ -126,6 +126,21 @@ const { html, class: className } = Astro.props;
     padding-left: 1rem;
   }
 
+  /* A picture of the app under a help section: the full column, framed like the screenshots. */
+  .prose :global(figure.help-picture) {
+    margin-top: 1.25rem;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-box);
+    background: hsl(var(--card));
+  }
+
+  .prose :global(figure.help-picture img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
   .prose :global(blockquote.callout) {
     border: 1px solid hsl(var(--border));
     border-left-width: 4px;

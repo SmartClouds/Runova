@@ -22,7 +22,7 @@ Open **Settings** and choose **AI access**. Nothing can use Runova until you tur
 - **Databases**: saved connections, their tables, and read-only queries. Anything that is not a read is refused before Runova connects.
 - **Pipelines, tests, security scans and packages**: why a run failed, running tests, scan reports, outdated packages and updating them.
 - **Skills, prompts and blueprints**: installed skills, prompt templates and blueprint steps.
-- **Servers**: Deploy apps and websites, Cloudflare DNS, WordPress sites, SSH commands and folders, remote devices and error tracking.
+- **Servers**: Deploy apps and websites, Cloudflare DNS, [WordPress sites](deploy-wordpress.md), SSH commands and folders, remote devices and error tracking.
 - **Vault, Studio, Relay and usage**: vault entries (a value only when revealed), Studio videos and scenes, the Relay board, and your AI usage.
 
 Some things stay in Runova's own screens because they take several steps or need you: unlocking the vault or the Servers passkey, uploading a new app version, certificates, connecting a WordPress site, writing to a database, rendering a Studio video.

@@ -106,6 +106,35 @@ describe('prepareHelpArticle', () => {
   it('fails on an article without a title, like the app', () => {
     expect(() => prepareHelpArticle('broken.md', '---\norder: 1\n---\nText')).toThrow(/title/);
   });
+
+  it('points pictures at the site path the build writes them to', () => {
+    const entry = prepareHelpArticle(
+      'vault.md',
+      '---\ntitle: Vault\n---\nOpen it.\n\n![The vault, unlocked](images/vault-unlocked.webp)\n',
+    );
+    expect(entry.body).toContain('![The vault, unlocked](/help-images/vault-unlocked.webp)');
+  });
+});
+
+describe('finishHelpHtml pictures', () => {
+  const sizes = { 'vault-unlocked.webp': { width: 1200, height: 700 } };
+
+  it('gives a picture its size and a figure of its own, and loads it lazily', () => {
+    const html = finishHelpHtml(
+      '<p>Open it.</p>\n<p><img src="/help-images/vault-unlocked.webp" alt="The vault, unlocked"></p>',
+      [],
+      sizes,
+    );
+    expect(html).toBe(
+      '<p>Open it.</p>\n<figure class="help-picture"><img src="/help-images/vault-unlocked.webp" alt="The vault, unlocked" width="1200" height="700" loading="lazy" decoding="async"></figure>',
+    );
+  });
+
+  it('fails the build on a picture with no size on record', () => {
+    expect(() =>
+      finishHelpHtml('<p><img src="/help-images/missing.webp" alt="Gone"></p>', [], sizes),
+    ).toThrow(/missing\.webp/);
+  });
 });
 
 describe('finishHelpHtml', () => {

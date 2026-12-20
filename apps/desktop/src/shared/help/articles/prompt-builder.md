@@ -88,7 +88,7 @@ The panel always shows:
 When the AI has sized the prompt, the panel adds:
 
 - A one-line summary and a task label, **Light task**, **Moderate task** or **Complex task**, with a small meter.
-- A check mark badge on the suggested model and a dot on the suggested effort. **Use recommended** puts the model and the effort back to the suggestion. It shows beside **Model** or **Effort**, whichever you changed.
+- A **Best fit** tab on the top edge of the suggested model's card and a dot on the suggested effort. **Use recommended** puts the model and the effort back to the suggestion. It shows beside **Model** or **Effort**, whichever you changed.
 - **Why**: small up and down arrows with reasons that made the task heavier or lighter.
 
 Other controls:

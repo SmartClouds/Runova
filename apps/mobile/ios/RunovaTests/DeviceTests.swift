@@ -283,6 +283,84 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(view(git: screen(state(), diff: diff)), "git-diff-image", tab: "git")
     }
 
+    private let historyHash = "7d2e4f1a9b3c5d6e7f8091a2b3c4d5e6f7081920"
+
+    private func historyRow(
+        _ hash: String, _ subject: String, _ author: String, _ when: String, tags: [String] = [], merge: Bool = false
+    ) -> GitCommitRowView {
+        GitCommitRowView(
+            hash: hash, shortHash: String(hash.prefix(7)), subject: subject, author: author, when: when, tags: tags,
+            merge: merge)
+    }
+
+    private func sampleHistory() -> GitHistoryView {
+        let levels = Data((0..<84).map { day -> UInt8 in
+            if day > 70 { return [0, 2, 3, 1, 4, 2, 0][day % 7] }
+            if day % 5 == 0 { return 1 }
+            return day % 11 == 0 ? 2 : 0
+        })
+        return GitHistoryView(
+            branch: "master", current: true, loading: false, loadingMore: false,
+            commits: [
+                historyRow(historyHash, "Count gift cards in the cart total", "Sam Doe", "3h ago"),
+                historyRow(
+                    "4a8b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3", "Merge branch 'fix/rounding' into master", "Ana Ruiz",
+                    "19h ago", merge: true),
+                historyRow("9e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b", "Round totals to whole cents", "Ana Ruiz", "21h ago"),
+                historyRow(
+                    "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e", "Show the gift card balance on checkout", "Sam Doe",
+                    "2d ago", tags: ["v2.3.0"]),
+            ],
+            more: true, activity: GitActivityView(levels: levels, label: "41 commits in the last 12 weeks"),
+            problem: nil)
+    }
+
+    private func sampleCommit(stash: String? = nil) -> GitCommitView {
+        func file(_ path: String, _ status: String, _ added: UInt32, _ removed: UInt32, from: String? = nil, binary: Bool = false)
+            -> GitCommitFileView
+        {
+            let parts = path.split(separator: "/")
+            return GitCommitFileView(
+                path: path, name: String(parts.last ?? ""),
+                folder: parts.count > 1 ? parts.dropLast().joined(separator: "/") : nil, origPath: from,
+                status: status, additions: added, deletions: removed, binary: binary)
+        }
+        return GitCommitView(
+            hash: historyHash,
+            title: stash == nil ? "Commit 7d2e4f1" : "On master: half done balance tooltip", shortHash: "7d2e4f1",
+            subject: "Count gift cards in the cart total",
+            body: "A gift card now comes off the total before tax, the way the shop's terms say it should.\n\nCloses #212.",
+            author: "Sam Doe", email: "sam@example.com", when: "3h ago", date: "20 Dec 2026 at 09:41",
+            parents: ["1f3c9a7"], tags: ["v2.4.0"],
+            files: [
+                file("src/cart/total.ts", "M", 4, 1),
+                file("src/cart/total.test.ts", "M", 18, 0),
+                file("src/cart/cards.ts", "R", 0, 0, from: "src/cart/giftCards.ts"),
+                file("public/gift-card.png", "A", 0, 0, binary: true),
+            ],
+            additions: 22, deletions: 1, filesLabel: "4 files changed", truncated: false, loading: false, stash: stash)
+    }
+
+    private func historyScreen(tab: GitTab, commit: GitCommitView? = nil) -> GitScreen {
+        GitScreen(
+            state: state(), loading: false, diff: nil, branches: [], stashes: [], tab: tab, selection: nil, undo: nil,
+            working: nil, history: sampleHistory(), commit: commit)
+    }
+
+    func testGitHistory() throws {
+        try renderSnapshot(view(git: historyScreen(tab: .history)), "git-history", tab: "git")
+    }
+
+    func testGitCommitDetail() throws {
+        try renderSnapshot(
+            view(git: historyScreen(tab: .history, commit: sampleCommit())), "git-commit-detail", tab: "git")
+    }
+
+    func testGitStash() throws {
+        try renderSnapshot(
+            view(git: historyScreen(tab: .branches, commit: sampleCommit(stash: "stash@{0}"))), "git-stash", tab: "git")
+    }
+
     func testGitBranches() throws {
         let git = screen(
             state(), tab: .branches,

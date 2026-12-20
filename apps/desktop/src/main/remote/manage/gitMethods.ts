@@ -1,15 +1,20 @@
 import { summarizeChecks, versionOnChannel } from '@runova/core';
 import type {
   ManageGitBranch,
+  ManageGitCommit,
+  ManageGitCommitDetail,
   ManageGitDiff,
   ManageGitDiffLine,
   ManageGitImageDiff,
+  ManageGitHistory,
   ManageGitImageSide,
   ManageGitStash,
 } from '@runova/protocol';
 import type {
   ApplyVersionInput,
   ApplyVersionResult,
+  GitBranchHistory,
+  GitCommitInfo,
   CreatePullRequestInput,
   CreatePullRequestResult,
   CreateTagInput,
@@ -30,6 +35,8 @@ import type {
   SwapVersionFileInput,
   WorkspaceGitState,
 } from '../../../shared/apiTypes';
+import type { HistoryPage } from '../../git/plumbing';
+import type { GitCommitDetail } from '../../git/workspaceGit';
 import { hostKindOf, hostProblemOf } from './forgeWords';
 import { ManageError, type ManageMethods } from './session';
 
@@ -87,6 +94,26 @@ export interface ManageGitDeps {
     projectId: string,
     path: string,
     side: GitChangeSide,
+    origPath: string | undefined,
+  ): Promise<GitImageDiff>;
+  /** A page of a branch's history, the current branch when none is named. */
+  history(
+    projectId: string,
+    branch: string | undefined,
+    page: Required<HistoryPage>,
+  ): Promise<GitBranchHistory>;
+  commitDetail(projectId: string, hash: string): Promise<GitCommitDetail>;
+  /** One file as a commit changed it, as `git diff` output against the commit's first parent. */
+  commitDiff(
+    projectId: string,
+    hash: string,
+    path: string,
+    origPath: string | undefined,
+  ): Promise<RawGitDiff>;
+  commitImageDiff(
+    projectId: string,
+    hash: string,
+    path: string,
     origPath: string | undefined,
   ): Promise<GitImageDiff>;
   branches(projectId: string): Promise<ManageGitBranch[]>;
@@ -197,6 +224,13 @@ const MAX_LINE_RANGES = 10_000;
 /** A side of a picture past this is not sent to a phone. */
 const MAX_PHONE_IMAGE_BYTES = 1024 * 1024;
 const BLOB_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+/** A commit id, short or full. Never a ref name or anything git could read as an option. */
+const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
+/** Commits on one page of history, when the phone doesn't say. */
+const HISTORY_PAGE = 50;
+const MAX_HISTORY_PAGE = 100;
+/** Files of one commit sent to a phone. */
+const MAX_COMMIT_FILES = 500;
 /** A conflict marker: seven of one character, alone or followed by a space and a label. */
 const CONFLICT_MARKER = /^(<{7}|={7}|>{7}|\|{7})( |$)/;
 const MAX_MESSAGE_CHARS = 16 * 1024;
@@ -374,6 +408,51 @@ function blobId(params: unknown, name: string): string {
   return value;
 }
 
+/** A whole number from the phone, or the fallback when it sent none. */
+function count(params: unknown, name: string, fallback: number, min: number, max: number): number {
+  const value = field(params, name);
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new ManageError('bad-params', `That ${name} can't be read.`);
+  }
+  return value;
+}
+
+function commitId(params: unknown): string {
+  const value = field(params, 'hash');
+  if (typeof value !== 'string' || !COMMIT_ID.test(value)) {
+    throw new ManageError('bad-params', 'That is not a commit id.');
+  }
+  return value;
+}
+
+function wireCommit(commit: GitCommitInfo): ManageGitCommit {
+  return {
+    hash: commit.hash,
+    shortHash: commit.shortHash,
+    author: commit.author,
+    date: commit.date,
+    subject: commit.subject,
+    parents: commit.parents,
+    tags: commit.tags,
+  };
+}
+
+/** A picture for a phone: both sides, or neither when one is past what a phone is sent. */
+function phoneImage(path: string, image: GitImageDiff): ManageGitImageDiff {
+  const tooBig = (part: ManageGitImageSide | null) =>
+    part !== null && part.bytes > MAX_PHONE_IMAGE_BYTES;
+  if (image.tooLarge || tooBig(image.original) || tooBig(image.modified)) {
+    return { path, original: null, modified: null, tooLarge: true };
+  }
+  return {
+    path,
+    original: phoneImageSide(image.original),
+    modified: phoneImageSide(image.modified),
+    tooLarge: false,
+  };
+}
+
 function optionalPath(params: unknown): string | undefined {
   const value = field(params, 'origPath');
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -478,18 +557,63 @@ export function gitMethods(git: ManageGitDeps): Calls {
     'git.imageDiff': async (params): Promise<ManageGitImageDiff> => {
       const path = text(params, 'path', 'Say which file.');
       const side = oneOf(params, 'side', ['staged', 'unstaged', 'untracked'] as const);
-      const image = await git.imageDiff(project(params), path, side, optionalPath(params));
-      const tooBig = (part: ManageGitImageSide | null) =>
-        part !== null && part.bytes > MAX_PHONE_IMAGE_BYTES;
-      if (image.tooLarge || tooBig(image.original) || tooBig(image.modified)) {
-        return { path, original: null, modified: null, tooLarge: true };
-      }
-      return {
+      return phoneImage(
         path,
-        original: phoneImageSide(image.original),
-        modified: phoneImageSide(image.modified),
-        tooLarge: false,
+        await git.imageDiff(project(params), path, side, optionalPath(params)),
+      );
+    },
+    'git.history': async (params): Promise<ManageGitHistory> => {
+      const projectId = project(params);
+      const branchValue = field(params, 'branch');
+      const branch =
+        branchValue === undefined || branchValue === null
+          ? undefined
+          : text(params, 'branch', 'Say which branch.', 255);
+      const skip = count(params, 'skip', 0, 0, 1_000_000);
+      const limit = count(params, 'limit', HISTORY_PAGE, 1, MAX_HISTORY_PAGE);
+      // One more than the page is read, to know whether another page follows.
+      const history = await git.history(projectId, branch, { skip, limit: limit + 1 });
+      return {
+        branch: history.branch,
+        commits: history.commits.slice(0, limit).map(wireCommit),
+        more: history.commits.length > limit,
+        activity: skip === 0 ? history.activity.map(({ date, count }) => ({ date, count })) : [],
       };
+    },
+    'git.commitDetail': async (params): Promise<ManageGitCommitDetail> => {
+      const detail = await git.commitDetail(project(params), commitId(params));
+      return {
+        ...wireCommit(detail),
+        email: detail.email,
+        body: detail.body,
+        files: detail.files.slice(0, MAX_COMMIT_FILES).map((file) => ({
+          path: file.path,
+          ...(file.origPath ? { origPath: file.origPath } : {}),
+          status: file.status,
+          additions: file.additions ?? 0,
+          deletions: file.deletions ?? 0,
+          binary: file.binary ?? false,
+        })),
+        truncated: detail.files.length > MAX_COMMIT_FILES,
+      };
+    },
+    'git.commitDiff': async (params): Promise<ManageGitDiff> => {
+      const hash = commitId(params);
+      const path = text(params, 'path', 'Say which file.');
+      const raw = await git.commitDiff(project(params), hash, path, optionalPath(params));
+      if (raw.binary || raw.tooLarge) {
+        return { path, binary: raw.binary, tooLarge: raw.tooLarge, lines: [] };
+      }
+      // A commit is history: its lines are read, never picked, so no ids go along.
+      return { path, binary: false, ...parseUnifiedDiff(raw.raw) };
+    },
+    'git.commitImageDiff': async (params): Promise<ManageGitImageDiff> => {
+      const hash = commitId(params);
+      const path = text(params, 'path', 'Say which file.');
+      return phoneImage(
+        path,
+        await git.commitImageDiff(project(params), hash, path, optionalPath(params)),
+      );
     },
     'git.branches': async (params) => git.branches(project(params)),
     'git.stashes': async (params) => git.stashes(project(params)),

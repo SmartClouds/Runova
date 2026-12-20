@@ -27,6 +27,7 @@ The app is organised around a menu with a few pages at the top and four headed g
 | **Dashboard** | Your AI CLIs, projects and system health at a glance. See [Dashboard](dashboard.md). |
 | **Workspace** | Terminals, agents, files, git and a browser side by side for one project. See [Workspace](workspace.md). |
 | **Projects** | The list of projects you work on, and each project's own page. See [Projects](projects.md). |
+| **Boards** | Task boards you share with your team. See [Boards](boards.md). |
 
 ### Build
 
@@ -35,11 +36,13 @@ The app is organised around a menu with a few pages at the top and four headed g
 | **Prompt Builder** | Turn a rough request into a clear prompt for an AI tool. See [Prompt Builder](prompt-builder.md). |
 | **Ask AI** | Chat with an AI model you have set up. See [Ask AI](ask-ai.md). |
 | **API Client** | Build and send HTTP requests. See [API Client](api-client.md). |
+| **Studio** | Make product videos from a sentence. See [Studio](studio.md). |
 
 ### Agents
 
 | Page | What it is for |
 | --- | --- |
+| **Orchestrator** | Run a team of agents on one goal and follow its work. See [Orchestrator](orchestrator.md). |
 | **Token Usage** | Track tokens, cost and limits across your AI providers. See [Token Usage](token-usage.md). |
 | **Skills** | Find and install skills for your agents. See [Skills](skills.md). |
 | **Dev Tools** | See which AI coding CLIs are installed and install the missing ones, set up your developer tools, clear out the caches they keep, install MCP servers into a project, and add helper tools such as code reviewers and security scanners. See [AI CLIs](cli-manager.md), [Disk Cleanup](disk-cleanup.md), [MCP Servers](mcp-servers.md) and [Dev Tools](agent-tools.md). |
@@ -49,7 +52,9 @@ The app is organised around a menu with a few pages at the top and four headed g
 | Page | What it is for |
 | --- | --- |
 | **Pipelines** | Watch GitHub Actions and GitLab pipelines. See [Pipelines](pipelines.md). |
-| **Deploy** | Set up servers, containers, sites and certificates. See [Deploy](deploy.md). |
+| **Deploy** | Set up servers, containers, sites and certificates, and work on WordPress sites. See [Deploy](deploy.md) and [WordPress sites](deploy-wordpress.md). |
+| **Mail** | Run your own email server with mailboxes at your domains. See [Mail](mail.md). |
+| **Monitoring** | Watch whether your sites are up and collect their errors. See [Monitoring](monitoring.md). |
 | **Docker** | Manage containers on this machine. See [Docker](docker.md). |
 | **Android** | Manage the Android SDK, emulators and devices. See [Android](android.md). |
 

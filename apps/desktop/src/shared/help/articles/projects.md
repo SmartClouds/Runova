@@ -247,7 +247,7 @@ A clone runs on its own, so you can keep working while a big repository download
 **Initialize repository** starts a new repository instead. The setup wizard walks through two steps:
 
 1. **Set up git for this project**: choose the **Initial branch** (default `master`), and whether to commit the files already in the folder (**Commit the files that are already in the folder**, with a **Commit message**, default "Initial commit"). Click **Initialize repository**.
-2. **Where should it live?** Pick **GitHub** or one of your GitLab servers, or **Add a GitLab server**. On GitHub, with the GitHub CLI installed and signed in, choose an **Owner** (your account or an organization) and a **Repository name**. On GitLab, choose a **Group** (your own space, a group or a subgroup) and a **Project name**. Then click **Check**, then **Connect and push** (or **Create repository and push** if it does not exist yet, with an optional description and who can see it: private or public, and internal too on your own GitLab). **Connect over SSH instead of HTTPS** is available. For any other host, use **Use a remote URL instead** and paste a remote address. A final step says what was pushed and links to the repository.
+2. **Where should it live?** Pick **GitHub** or one of your GitLab servers, or **Add a GitLab server**. On GitHub, with the GitHub CLI installed and signed in, choose an **Owner** (your account or an organization, each shown with its picture) and a **Repository name**. On GitLab, choose a **Group** (your own space, a group or a subgroup) and a **Project name**. Then click **Check**, then **Connect and push** (or **Create repository and push** if it does not exist yet, with an optional description and who can see it: private or public, and internal too on your own GitLab). **Connect over SSH instead of HTTPS** is available. For any other host, use **Use a remote URL instead** and paste a remote address. A final step says what was pushed and links to the repository.
 
 In an existing repository the top of the section shows:
 
@@ -488,6 +488,7 @@ A chip above the result can size the prompt and suggest a model and effort, in w
 - [Prompt Builder](prompt-builder.md)
 - [Scheduled tasks](scheduled-tasks.md)
 - [Dev Tools](agent-tools.md)
+- [WordPress sites](deploy-wordpress.md)
 - [Skills](skills.md)
 - [MCP Servers](mcp-servers.md)
 - [Docker](docker.md)

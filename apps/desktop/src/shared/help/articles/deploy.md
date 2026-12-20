@@ -177,6 +177,7 @@ To skip the question altogether, tick **Remember my password on this computer** 
 - [Deploy: firewall and security](deploy-firewall-security.md)
 - [Deploy: assistant and logs](deploy-assistant-logs.md)
 - [Deploy: registries](deploy-registries.md)
+- [WordPress sites](deploy-wordpress.md)
 - [FTP and SFTP sites](deploy-ftp-sftp.md)
 - [Cloudflare](cloudflare.md)
 - [Remote](remote.md)

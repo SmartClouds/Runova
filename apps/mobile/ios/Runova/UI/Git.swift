@@ -12,6 +12,12 @@ struct GitIntents {
     var diffStep: (Bool) -> Void = { _ in }
     var diffToggleWhitespace: () -> Void = {}
     var diffToggleWrap: () -> Void = {}
+    var showHistory: (String?) -> Void = { _ in }
+    var historyMore: () -> Void = {}
+    var openCommit: (String) -> Void = { _ in }
+    var openStash: (String) -> Void = { _ in }
+    var closeCommit: () -> Void = {}
+    var openCommitFile: (String) -> Void = { _ in }
     var stage: ([String]) -> Void = { _ in }
     var unstage: ([String]) -> Void = { _ in }
     var discard: (String, GitGroup) -> Void = { _, _ in }
@@ -86,7 +92,7 @@ private func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .wh
 
 /// The tabs on show, in order, with what each is called.
 private func tabsOf(_ state: GitStateView) -> [(tab: GitTab, title: String)] {
-    [(.changes, "Changes"), (.branches, "Branches"), (.pullRequest, state.changeLabel)]
+    [(.changes, "Changes"), (.history, "History"), (.branches, "Branches"), (.pullRequest, state.changeLabel)]
 }
 
 /// The Git section: where the branch stands, then its changes, branches or pull request.
@@ -156,6 +162,8 @@ private struct LoadedGit: View {
                 .padding(.vertical, 4)
                 Group {
                     switch git.tab {
+                    case .history:
+                        HistoryTab(history: git.history, state: state, intents: intents)
                     case .branches:
                         BranchesTab(git: git, intents: intents)
                     case .pullRequest:
@@ -668,6 +676,7 @@ private struct BranchRow: View {
         HStack(spacing: 8) {
             if branch.current {
                 RunovaListRow(title: branch.name, detail: nil, icon: RunovaIcons.git, flat: true)
+                historyButton
                 RunovaBadge(text: "Current", tone: .primary, dot: true)
             } else {
                 Button {
@@ -680,6 +689,7 @@ private struct BranchRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                historyButton
                 if branch.local {
                     RunovaChip(text: "Delete", icon: RunovaIcons.trash, tone: .danger) {
                         intents.deleteBranch(branch.name)
@@ -689,6 +699,12 @@ private struct BranchRow: View {
         }
         .padding(.trailing, 12)
         .rowCard()
+    }
+
+    private var historyButton: some View {
+        RunovaIconButton(icon: RunovaIcons.history, label: "History of \(branch.name)") {
+            intents.showHistory(branch.name)
+        }
     }
 }
 
@@ -701,7 +717,9 @@ private struct StashRow: View {
     // The actions get their own line, so a stash's message is not cut short to make room for them.
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RunovaListRow(title: stash.message, detail: stash.reference, icon: RunovaIcons.stash, flat: true)
+            RunovaListRow(
+                title: stash.message, detail: stash.reference, icon: RunovaIcons.stash, flat: true,
+                onTap: { intents.openStash(stash.reference) })
             HStack(spacing: 6) {
                 RunovaChip(text: "Apply") { intents.stashApply(stash.reference) }
                 RunovaChip(text: "Pop", icon: RunovaIcons.pull) { intents.stashPop(stash.reference) }

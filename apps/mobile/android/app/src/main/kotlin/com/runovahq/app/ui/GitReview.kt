@@ -89,7 +89,10 @@ fun DiffScreen(git: GitScreen, diff: GitDiffView, intents: GitIntents) {
     }
     RunovaScreen(
         diff.name.ifEmpty { diff.path },
-        subtitle = diff.origPath?.let { "Renamed from $it" } ?: diff.folder,
+        subtitle = listOfNotNull(
+            diff.origPath?.let { "Renamed from $it" } ?: diff.folder,
+            diff.commit?.let { "commit ${it.take(7)}" },
+        ).joinToString(" · ").ifEmpty { null },
         onBack = intents.closeDiff,
         trailing = {
             if (diff.additions + diff.deletions > 0u) {
@@ -132,7 +135,8 @@ private fun DiffToolbar(diff: GitDiffView, intents: GitIntents) {
         Spacer(Modifier.weight(1f))
         if (text) {
             ToggleChip("Wrap", diff.wrap, intents.diffToggleWrap)
-            if (diff.group != GitGroup.CONFLICT) {
+            // History is read as it was, so there is no whitespace to hide and nothing to pick.
+            if (diff.group != GitGroup.CONFLICT && diff.commit == null) {
                 ToggleChip("Hide whitespace", diff.hideWhitespace, intents.diffToggleWhitespace)
             }
         }
@@ -407,6 +411,7 @@ private fun CodeLine(
 private fun DiffBottomBar(diff: GitDiffView, intents: GitIntents) {
     val label = diff.selectionLabel
     when {
+        diff.commit != null -> {}
         label != null -> Row(
             Modifier
                 .fillMaxWidth()
