@@ -139,7 +139,14 @@ async fn the_history_tab_reads_the_current_branch() {
     let rows: Vec<(&str, &str, &str, bool)> = history
         .commits
         .iter()
-        .map(|c| (c.subject.as_str(), c.short_hash.as_str(), c.when.as_str(), c.merge))
+        .map(|c| {
+            (
+                c.subject.as_str(),
+                c.short_hash.as_str(),
+                c.when.as_str(),
+                c.merge,
+            )
+        })
         .collect();
     assert_eq!(
         rows,
@@ -157,7 +164,14 @@ async fn activity_becomes_a_strip_of_twelve_weeks() {
     let world = in_project().await;
     history_tab(&world).await;
 
-    let activity = world.latest().unwrap().git.history.unwrap().activity.unwrap();
+    let activity = world
+        .latest()
+        .unwrap()
+        .git
+        .history
+        .unwrap()
+        .activity
+        .unwrap();
     assert_eq!(activity.levels.len(), 84);
     assert_eq!(activity.levels[83], 4);
     assert_eq!(activity.levels[80], 1);
@@ -205,7 +219,12 @@ async fn another_branch_can_be_read_from_the_branch_list() {
     world.engine.git_show_history(Some("dev".to_owned()));
     world
         .until(
-            |v| v.git.history.as_ref().is_some_and(|h| h.branch == "dev" && !h.loading),
+            |v| {
+                v.git
+                    .history
+                    .as_ref()
+                    .is_some_and(|h| h.branch == "dev" && !h.loading)
+            },
             "dev's history",
         )
         .await;
@@ -223,9 +242,11 @@ async fn another_branch_can_be_read_from_the_branch_list() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_history_that_cannot_be_read_says_why() {
     let world = in_project().await;
-    world
-        .computer
-        .refuse("git.history", "failed", "Check out a branch to see its history.");
+    world.computer.refuse(
+        "git.history",
+        "failed",
+        "Check out a branch to see its history.",
+    );
     world.engine.git_show_tab(GitTab::History);
     world
         .until(
@@ -296,10 +317,15 @@ async fn a_file_of_a_commit_reads_like_a_diff_but_changes_nothing() {
     let world = in_project().await;
     world.engine.git_open_commit(HASH.to_owned());
     world
-        .until(|v| v.git.commit.as_ref().is_some_and(|c| !c.loading), "the commit")
+        .until(
+            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading),
+            "the commit",
+        )
         .await;
 
-    world.engine.git_open_commit_file("src/cart/total.ts".to_owned());
+    world
+        .engine
+        .git_open_commit_file("src/cart/total.ts".to_owned());
     world
         .until(
             |v| v.git.diff.as_ref().is_some_and(|d| !d.loading),
@@ -326,7 +352,12 @@ async fn a_file_of_a_commit_reads_like_a_diff_but_changes_nothing() {
     world.engine.git_diff_step(true);
     world
         .until(
-            |v| v.git.diff.as_ref().is_some_and(|d| d.path == "public/logo.png"),
+            |v| {
+                v.git
+                    .diff
+                    .as_ref()
+                    .is_some_and(|d| d.path == "public/logo.png")
+            },
             "the next file",
         )
         .await;
@@ -334,7 +365,9 @@ async fn a_file_of_a_commit_reads_like_a_diff_but_changes_nothing() {
 
     // Closing the file goes back to the commit, and closing that back to the history.
     world.engine.close_git_diff();
-    world.until(|v| v.git.diff.is_none(), "the commit again").await;
+    world
+        .until(|v| v.git.diff.is_none(), "the commit again")
+        .await;
     assert!(world.latest().unwrap().git.commit.is_some());
     world.engine.git_close_commit();
     world.until(|v| v.git.commit.is_none(), "the list").await;
@@ -345,14 +378,19 @@ async fn a_renamed_file_of_a_commit_sends_where_it_came_from() {
     let world = in_project().await;
     world.engine.git_open_commit(HASH.to_owned());
     world
-        .until(|v| v.git.commit.as_ref().is_some_and(|c| !c.loading), "the commit")
+        .until(
+            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading),
+            "the commit",
+        )
         .await;
 
     world.engine.git_open_commit_file("src/new.ts".to_owned());
 
     assert_eq!(
         sent(&world, "git.commitDiff", 1).await[0],
-        Some(json!({"projectId": "p1", "hash": HASH, "path": "src/new.ts", "origPath": "src/old.ts"}))
+        Some(
+            json!({"projectId": "p1", "hash": HASH, "path": "src/new.ts", "origPath": "src/old.ts"})
+        )
     );
 }
 
@@ -365,10 +403,15 @@ async fn a_picture_in_a_commit_shows_both_sides() {
     );
     world.engine.git_open_commit(HASH.to_owned());
     world
-        .until(|v| v.git.commit.as_ref().is_some_and(|c| !c.loading), "the commit")
+        .until(
+            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading),
+            "the commit",
+        )
         .await;
 
-    world.engine.git_open_commit_file("public/logo.png".to_owned());
+    world
+        .engine
+        .git_open_commit_file("public/logo.png".to_owned());
     world
         .until(
             |v| v.git.diff.as_ref().is_some_and(|d| d.image.is_some()),
@@ -380,7 +423,17 @@ async fn a_picture_in_a_commit_shows_both_sides() {
         sent(&world, "git.commitImageDiff", 1).await[0],
         Some(json!({"projectId": "p1", "hash": HASH, "path": "public/logo.png"}))
     );
-    assert!(world.latest().unwrap().git.diff.unwrap().image.unwrap().too_large);
+    assert!(
+        world
+            .latest()
+            .unwrap()
+            .git
+            .diff
+            .unwrap()
+            .image
+            .unwrap()
+            .too_large
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -398,7 +451,10 @@ async fn a_stash_opens_with_its_files_and_its_own_actions() {
 
     world.engine.git_open_stash("stash@{0}".to_owned());
     world
-        .until(|v| v.git.commit.as_ref().is_some_and(|c| !c.loading), "the stash")
+        .until(
+            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading),
+            "the stash",
+        )
         .await;
 
     assert_eq!(
@@ -432,7 +488,12 @@ async fn a_stash_with_new_files_shows_them_too() {
         .await;
     world
         .until(
-            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading && c.files.len() == 6),
+            |v| {
+                v.git
+                    .commit
+                    .as_ref()
+                    .is_some_and(|c| !c.loading && c.files.len() == 6)
+            },
             "the files of both",
         )
         .await;
@@ -456,9 +517,7 @@ async fn a_stash_from_an_older_computer_says_it_cannot_open() {
         .await;
 
     world.engine.git_open_stash("stash@{0}".to_owned());
-    world
-        .until(|v| v.notice.is_some(), "the notice")
-        .await;
+    world.until(|v| v.notice.is_some(), "the notice").await;
 
     let view = world.latest().unwrap();
     assert!(view.git.commit.is_none());
@@ -472,7 +531,9 @@ async fn a_stash_from_an_older_computer_says_it_cannot_open() {
 async fn a_commit_made_on_the_phone_shows_in_the_history() {
     let world = in_project().await;
     history_tab(&world).await;
-    world.computer.answer("git.commit", json!({"ok": true, "message": "Committed."}));
+    world
+        .computer
+        .answer("git.commit", json!({"ok": true, "message": "Committed."}));
 
     world.engine.git_commit("Fix".to_owned(), false);
 
@@ -487,14 +548,19 @@ async fn popping_a_stash_from_its_screen_closes_it() {
         json!([{"ref": "stash@{0}", "message": "wip", "hash": STASH}]),
     );
     world.computer.answer("git.branches", json!([]));
-    world.computer.answer("git.stashPop", json!({"ok": true, "message": "Popped."}));
+    world
+        .computer
+        .answer("git.stashPop", json!({"ok": true, "message": "Popped."}));
     world.engine.git_show_tab(GitTab::Branches);
     world
         .until(|v| !v.git.stashes.is_empty(), "the stashes")
         .await;
     world.engine.git_open_stash("stash@{0}".to_owned());
     world
-        .until(|v| v.git.commit.as_ref().is_some_and(|c| !c.loading), "the stash")
+        .until(
+            |v| v.git.commit.as_ref().is_some_and(|c| !c.loading),
+            "the stash",
+        )
         .await;
     world.computer.answer("git.stashes", json!([]));
 

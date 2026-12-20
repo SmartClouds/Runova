@@ -346,10 +346,21 @@ impl Runner {
         self.reload_diff();
         // Popping or dropping a stash numbers the rest again, and applying one sends you to your
         // changes, so a stash on show closes once anything has changed.
-        let stash_open = self.view.git.commit.as_ref().is_some_and(|c| c.stash.is_some());
+        let stash_open = self
+            .view
+            .git
+            .commit
+            .as_ref()
+            .is_some_and(|c| c.stash.is_some());
         if stash_open {
             self.view.git.commit = None;
-            if self.view.git.diff.as_ref().is_some_and(|d| d.commit.is_some()) {
+            if self
+                .view
+                .git
+                .diff
+                .as_ref()
+                .is_some_and(|d| d.commit.is_some())
+            {
                 self.view.git.diff = None;
             }
         }

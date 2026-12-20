@@ -207,12 +207,7 @@ impl Runner {
         let checked_out = self.view.git.state.as_ref().and_then(|s| s.branch.clone());
         let current = branch.is_none() || branch == checked_out;
         let shown = branch.clone().or(checked_out).unwrap_or_default();
-        let keep = self
-            .view
-            .git
-            .history
-            .take()
-            .filter(|h| h.branch == shown);
+        let keep = self.view.git.history.take().filter(|h| h.branch == shown);
         self.view.git.history = Some(GitHistoryView {
             branch: shown.clone(),
             current,
@@ -295,7 +290,9 @@ impl Runner {
                         .extend(dto.commits.into_iter().map(|c| row_of(c, now)));
                     history.more = dto.more;
                 }
-                Ok(Err(_)) => runner.view.error = Some("That history could not be read.".to_owned()),
+                Ok(Err(_)) => {
+                    runner.view.error = Some("That history could not be read.".to_owned())
+                }
                 Err(error) => runner.view.error = problem_of(error),
             }
         });
@@ -316,7 +313,13 @@ impl Runner {
         self.load_history(branch);
     }
 
-    fn open_commit(&mut self, hash: String, title: String, stash: Option<String>, untracked: Option<String>) {
+    fn open_commit(
+        &mut self,
+        hash: String,
+        title: String,
+        stash: Option<String>,
+        untracked: Option<String>,
+    ) {
         let Some(project) = self.view.selected_project.clone() else {
             return;
         };
@@ -333,7 +336,8 @@ impl Runner {
             "git.commitDetail",
             json!({ "projectId": project.clone(), "hash": hash }),
             move |runner, outcome| {
-                let still_open = |view: &AppView| view.git.commit.as_ref().is_some_and(|c| c.hash == asked);
+                let still_open =
+                    |view: &AppView| view.git.commit.as_ref().is_some_and(|c| c.hash == asked);
                 if !still_open(&runner.view) {
                     return;
                 }
@@ -384,7 +388,10 @@ impl Runner {
                         commit.truncated |= dto.truncated;
                         shape_commit(commit);
                     }
-                    Ok(Err(_)) => runner.view.error = Some("Some files of that stash could not be read.".to_owned()),
+                    Ok(Err(_)) => {
+                        runner.view.error =
+                            Some("Some files of that stash could not be read.".to_owned())
+                    }
                     Err(error) => runner.view.error = problem_of(error),
                 }
             },
@@ -474,21 +481,33 @@ mod tests {
 
     #[test]
     fn activity_says_when_there_is_none_or_one() {
-        assert_eq!(activity_of(&days(&[0, 0])).unwrap().label, "No commits in the last 12 weeks");
-        assert_eq!(activity_of(&days(&[1, 0])).unwrap().label, "1 commit in the last 12 weeks");
+        assert_eq!(
+            activity_of(&days(&[0, 0])).unwrap().label,
+            "No commits in the last 12 weeks"
+        );
+        assert_eq!(
+            activity_of(&days(&[1, 0])).unwrap().label,
+            "1 commit in the last 12 weeks"
+        );
         assert!(activity_of(&[]).is_none());
     }
 
     #[test]
     fn a_date_reads_as_the_author_wrote_it() {
-        assert_eq!(date_label("2026-12-01T10:04:00+01:00"), "1 Dec 2026 at 10:04");
+        assert_eq!(
+            date_label("2026-12-01T10:04:00+01:00"),
+            "1 Dec 2026 at 10:04"
+        );
         assert_eq!(date_label("2026-03-09T23:59:59Z"), "9 Mar 2026 at 23:59");
         assert_eq!(date_label("soon"), "soon");
     }
 
     #[test]
     fn when_is_how_long_ago() {
-        let now = "2026-12-20T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let now = "2026-12-20T12:00:00Z"
+            .parse::<jiff::Timestamp>()
+            .unwrap()
+            .as_millisecond();
         assert_eq!(when_of("2026-12-20T09:00:00Z", now), "3h ago");
         assert_eq!(when_of("2026-12-18T12:00:00+02:00", now), "2d ago");
         assert_eq!(when_of("not a date", now), "");
@@ -511,7 +530,14 @@ mod tests {
             ..GitCommitView::default()
         };
         shape_commit(&mut commit);
-        assert_eq!((commit.files_label.as_str(), commit.additions, commit.deletions), ("1 file changed", 2, 1));
+        assert_eq!(
+            (
+                commit.files_label.as_str(),
+                commit.additions,
+                commit.deletions
+            ),
+            ("1 file changed", 2, 1)
+        );
         commit.files.push(file(3));
         commit.truncated = true;
         shape_commit(&mut commit);

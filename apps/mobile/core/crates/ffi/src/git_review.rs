@@ -692,7 +692,13 @@ impl Engine {
     pub fn git_diff_toggle_whitespace(&self) {
         self.run(|r| {
             if let Some(diff) = r.view.git.diff.clone().filter(|d| d.commit.is_none()) {
-                r.load_diff(diff.path, diff.group, diff.wrap, !diff.hide_whitespace, None);
+                r.load_diff(
+                    diff.path,
+                    diff.group,
+                    diff.wrap,
+                    !diff.hide_whitespace,
+                    None,
+                );
             }
         });
     }
