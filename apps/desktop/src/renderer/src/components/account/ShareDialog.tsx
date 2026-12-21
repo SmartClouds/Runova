@@ -2,25 +2,7 @@ import type { ShareableGroup, TeamView } from '@shared/syncTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  Blocks,
-  Bolt,
-  Bug,
-  Database,
-  File,
-  FileCog,
-  FolderKanban,
-  Key,
-  Monitor,
-  Search,
-  Send,
-  SettingsIcon,
-  Sparkles,
-  Spinner,
-  TerminalSquare,
-  Users,
-  X,
-} from '@/components/icons';
+import { Search, Send, Spinner, Users, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -36,26 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { errorText } from '@/hooks/useAccount';
 import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
-
-type Glyph = typeof File;
-
-/** The glyph of each shareable collection, so a long mixed list scans by kind at a glance. */
-const KIND_ICON: Record<string, Glyph> = {
-  projects: FolderKanban,
-  environments: FileCog,
-  'ssh-servers': TerminalSquare,
-  'rdp-servers': Monitor,
-  'database-connections': Database,
-  'vault-entries': Key,
-  'health-targets': Bolt,
-  'api-collections': Send,
-  'error-tracking': Bug,
-  'prompt-templates': Sparkles,
-  blueprints: Blocks,
-  settings: SettingsIcon,
-};
-
-const iconOf = (collection: string): Glyph => KIND_ICON[collection] ?? File;
+import { type Glyph, iconOf } from './shareKinds';
 
 /** One key per item across collections; the NUL can't appear in a collection id. */
 const keyOf = (collection: string, itemId: string) => `${collection}\u0000${itemId}`;

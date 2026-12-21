@@ -14,6 +14,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 import { confirmDialog } from '@/stores/confirmStore';
 import { ShareDialog } from './ShareDialog';
+import { SharedItems } from './SharedItems';
 
 /**
  * Teams (E48): the teams of the account, invitations waiting for it, the people in a team, and
@@ -248,15 +249,11 @@ function TeamDetail({ team }: { team: TeamView }) {
             read what the team shares.
           </Notice>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">Shared items</p>
-          {scope?.canWrite && (
-            <Button shape="pill" size="sm" onClick={() => setSharing(true)}>
-              Share something
-            </Button>
-          )}
-        </div>
-        <SharedList teamId={team.id} />
+        <SharedItems
+          teamId={team.id}
+          canShare={scope?.canWrite ?? false}
+          onShare={() => setSharing(true)}
+        />
         <div>
           <p className="mb-2 text-sm font-medium">People</p>
           <ul className="grid gap-1">
@@ -315,48 +312,5 @@ function TeamDetail({ team }: { team: TeamView }) {
       </div>
       {sharing && <ShareDialog team={team} onClose={() => setSharing(false)} />}
     </SectionCard>
-  );
-}
-
-function SharedList({ teamId }: { teamId: number }) {
-  const shareable = useQuery({
-    queryKey: queryKeys.syncShareable,
-    queryFn: () => window.runova.sync.shareable(),
-  });
-  const client = useQueryClient();
-  const shared = (shareable.data ?? []).flatMap((g) =>
-    g.items.filter((i) => i.teamId === teamId).map((i) => ({ ...i, group: g })),
-  );
-  const unshare = async (collection: string, itemId: string) => {
-    await window.runova.sync.share({ collection, itemId, teamId: null });
-    void client.invalidateQueries({ queryKey: queryKeys.syncShareable });
-  };
-  if (shared.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Nothing shared yet. Shared items show up on every member’s computer.
-      </p>
-    );
-  }
-  return (
-    <ul className="grid gap-1">
-      {shared.map((item) => (
-        <li
-          key={`${item.group.collection}/${item.id}`}
-          className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-foreground/[0.03]"
-        >
-          <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
-          <Chip>{item.group.label}</Chip>
-          <Button
-            size="xs"
-            shape="pill"
-            variant="ghost"
-            onClick={() => unshare(item.group.collection, item.id)}
-          >
-            Stop sharing
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }
