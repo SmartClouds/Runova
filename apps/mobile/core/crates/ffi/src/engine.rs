@@ -370,6 +370,7 @@ pub(crate) struct Runner {
     pub(crate) traffic: crate::traffic::TrafficState,
     /// What the computer and Runova last said about the monitors.
     pub(crate) monitors: crate::monitors::MonitorsState,
+    pub(crate) dashboard: crate::dashboard::DashboardState,
     pub(crate) tasks: crate::tasks::TasksState,
     pub(crate) teams: crate::teams::TeamsState,
     pub(crate) app_lock: crate::app_lock::LockState,
@@ -453,6 +454,7 @@ impl Runner {
             cloudflare: Default::default(),
             traffic: Default::default(),
             monitors: Default::default(),
+            dashboard: Default::default(),
             tasks: Default::default(),
             teams: Default::default(),
             app_lock: Default::default(),
@@ -595,6 +597,7 @@ impl Runner {
                 self.refresh_version_run();
             }
             Some(Section::Status) => self.refresh_status(),
+            Some(Section::Dashboard) => self.refresh_dashboard(),
             Some(Section::Vault) => self.refresh_vault(),
             Some(Section::Deploy) => self.refresh_deploy(),
             Some(Section::Cloudflare) => self.refresh_cloudflare(),
@@ -713,6 +716,7 @@ impl Runner {
         self.view.studio_tools = Default::default();
         self.view.git_more = Default::default();
         self.view.status = StatusScreen::default();
+        self.clear_dashboard();
         self.clear_vault();
         self.view.deploy = DeployScreen::default();
         // Where a tapped notification asked to go waits for the computer it is connecting to.

@@ -21,6 +21,7 @@ let menuGroups = [
     MenuGroup(
         title: "Operations",
         items: [
+            TabItem(id: "status", title: "Status", icon: RunovaIcons.bolt),
             TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
             TabItem(id: "deploy", title: "Deploy", icon: RunovaIcons.deploy),
             TabItem(id: "cloudflare", title: "Cloudflare", icon: RunovaIcons.cloud),

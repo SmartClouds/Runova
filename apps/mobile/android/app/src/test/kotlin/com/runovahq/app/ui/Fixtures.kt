@@ -3,6 +3,7 @@ package com.runovahq.app.ui
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import uniffi.runova_ffi.DashboardScreen
 import uniffi.runova_ffi.ProjectPageView
 import uniffi.runova_ffi.projectPageSample
 import uniffi.runova_ffi.AccountItem
@@ -74,6 +75,7 @@ import uniffi.runova_ffi.VaultScreen
 
 val emptyGit = GitScreen(null, false, null, emptyList(), emptyList(), tab = GitTab.CHANGES)
 val emptyStatus = StatusScreen(null, false, emptyList(), emptyList(), null, emptyList())
+val emptyDashboard = DashboardScreen(false, null, null, emptyList(), emptyList(), emptyList(), null, null, emptyList(), null)
 val emptyDeploy = DeployScreen(emptyList(), false, null, null, null)
 val emptyCloudflare = CloudflareScreen(false, false, null, emptyList(), null, null, null, null, null, null, null, null, null, null, emptyList(), null, null, null, null)
 val emptyMonitoring = MonitoringScreen(
@@ -202,6 +204,7 @@ fun appView(
     processes: List<TerminalProcessView> = emptyList(),
     git: GitScreen = emptyGit,
     status: StatusScreen = emptyStatus,
+    dashboard: DashboardScreen = emptyDashboard,
     vault: VaultScreen = emptyVault,
     deploy: DeployScreen = emptyDeploy,
     cloudflare: CloudflareScreen = emptyCloudflare,
@@ -267,6 +270,7 @@ fun appView(
     processes,
     git,
     status,
+    dashboard,
     vault,
     deploy,
     cloudflare,

@@ -31,6 +31,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     terminalProcesses: async () => [],
     git: {} as ManageGitDeps,
     status: {} as ManageStatusDeps,
+    dashboard: {} as never,
     vault: {} as ManageVaultDeps,
     deploy: {} as ManageDeployDeps,
     traffic: {} as never,

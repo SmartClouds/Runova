@@ -86,7 +86,7 @@ final class ScreensTests: XCTestCase {
 
     func testProjects() throws {
         let project = fixtureProject("p1", "Website", tags: ["web", "astro"], pinned: true)
-        try render(view(connection: connection(.connected), projects: [project]), "projects")
+        try renderSnapshot(view(connection: connection(.connected), projects: [project]), "projects", tab: "projects")
     }
 
     func testKeychainRoundTrip() {

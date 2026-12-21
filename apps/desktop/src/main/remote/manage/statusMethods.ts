@@ -140,7 +140,8 @@ function githubReader(deps: ManageStatusBarDeps, now: () => number): () => Promi
   return remembered(now, freshFor, read);
 }
 
-function agentsOf(tabs: { cliId: string | undefined; status: string | null }[]) {
+/** How many agents work, wait for an answer, finished or sit idle. */
+export function agentsOf(tabs: { cliId: string | undefined; status: string | null }[]) {
   const counts = { working: 0, waiting: 0, finished: 0, idle: 0 };
   for (const tab of tabs) {
     if (!tab.cliId || tab.status === 'exited') continue;

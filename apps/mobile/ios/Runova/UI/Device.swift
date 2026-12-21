@@ -1,9 +1,9 @@
 import SwiftUI
 
 let deviceTabs = [
+    TabItem(id: "dashboard", title: "Dashboard", icon: RunovaIcons.chart),
     TabItem(id: "projects", title: "Projects", icon: RunovaIcons.folder),
     TabItem(id: "clis", title: "CLIs", icon: RunovaIcons.terminal),
-    TabItem(id: "status", title: "Status", icon: RunovaIcons.monitoring),
     TabItem(id: "notifications", title: "Inbox", icon: RunovaIcons.notifications),
     TabItem(id: "pipelines", title: "Pipelines", icon: RunovaIcons.pipelines),
 ]
@@ -25,7 +25,8 @@ struct DeviceShell: View {
     private var projectPart: ProjectSection { shownSection(view.projectPage.sections, asked ?? .clis) }
     private var section: String {
         if pageProject != nil { return projectTabId }
-        return (deviceTabs + menuSections).first { $0.id == tab }?.id ?? "projects"
+        // A project's tab with no project open shows the list to open one from, anything else the dashboard.
+        return (deviceTabs + menuSections).first { $0.id == tab }?.id ?? (asked != nil ? "projects" : deviceTabs[0].id)
     }
 
     /// Leaving the page lets the project go, so the CLIs tab shows every project again.
@@ -43,6 +44,7 @@ struct DeviceShell: View {
         guard view.terminal == nil else { return nil }
         if pageProject != nil { return projectPart.shows }
         switch section {
+        case "dashboard": return .dashboard
         case "clis": return .clis
         case "status": return .status
         case "vault": return .vault
@@ -147,6 +149,7 @@ struct DeviceShell: View {
                     RunovaIsland {
                         Group {
                             switch section {
+                            case "dashboard": DashboardTab(view: view, connection: connection) { go($0) }
                             case "clis": ClisScreen(view: view, intents: intents)
                             case "status": StatusTab(view: view, intents: intents.status)
                             case "vault":

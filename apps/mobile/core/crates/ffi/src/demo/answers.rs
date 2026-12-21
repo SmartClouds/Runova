@@ -18,6 +18,7 @@ const FILES: &[(&str, &str)] = &[
     ("terminals", include_str!("answers/terminals.json")),
     ("git", include_str!("answers/git.json")),
     ("status", include_str!("answers/status.json")),
+    ("dashboard", include_str!("answers/dashboard.json")),
     ("vault", include_str!("answers/vault.json")),
     ("agents", include_str!("answers/agents.json")),
     ("studio", include_str!("answers/studio.json")),

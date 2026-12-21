@@ -60,8 +60,8 @@ private val project = project("p1", "Website", listOf("web", "astro"), true, tru
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show(view: AppView, intents: AppIntents = AppIntents(), dark: Boolean = true) {
-        compose.setContent { RunovaTheme(dark = dark) { AppRoot(view, "systems", {}, intents) } }
+    private fun show(view: AppView, intents: AppIntents = AppIntents(), dark: Boolean = true, tab: String = "systems") {
+        compose.setContent { RunovaTheme(dark = dark) { AppRoot(view, tab, {}, intents) } }
     }
 
     private fun snapshot(name: String) {
@@ -187,7 +187,7 @@ class ScreensTest {
 
     @Test
     fun connectedShowsTheRouteTheSafetyCodeAndProjects() {
-        show(view(connection = connection(ConnectionPhase.CONNECTED), projects = listOf(project)))
+        show(view(connection = connection(ConnectionPhase.CONNECTED), projects = listOf(project)), tab = "projects")
 
         compose.onNodeWithText("Direct").assertExists()
         compose.onNodeWithText("Safety code 483921").assertExists()
@@ -198,7 +198,7 @@ class ScreensTest {
 
     @Test
     fun aComputerWithNoProjectsSaysSo() {
-        show(view(connection = connection(ConnectionPhase.CONNECTED)))
+        show(view(connection = connection(ConnectionPhase.CONNECTED)), tab = "projects")
 
         compose.onNodeWithText("No projects yet").assertExists()
     }

@@ -6,6 +6,7 @@ import {
   cloudflareOriginMethods,
   type ManageCloudflareOriginDeps,
 } from './cloudflareOriginMethods';
+import { dashboardMethods, type ManageDashboardDeps } from './dashboardMethods';
 import { deployMethods, type ManageDeployDeps } from './deployMethods';
 import { gitMethods, type ManageGitDeps } from './gitMethods';
 import {
@@ -48,6 +49,8 @@ export interface ManageMethodDeps {
   terminalProcesses(sessionId: string): Promise<ManageTerminalProcess[]>;
   git: ManageGitDeps;
   status: ManageStatusDeps;
+  /** The dashboard a phone opens on (E179). */
+  dashboard: ManageDashboardDeps;
   vault: ManageVaultDeps;
   deploy: ManageDeployDeps;
   /** Website traffic and attacks of a Deploy server (E111). */
@@ -161,6 +164,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       },
       ...gitMethods(deps.git),
       ...statusMethods(deps.status),
+      ...dashboardMethods(deps.dashboard),
       ...vaultMethods(deps.vault),
       ...deployMethods(deps.deploy),
       ...trafficMethods(deps.traffic),

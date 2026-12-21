@@ -539,7 +539,7 @@ fn provider_of(dto: ProviderDto) -> ProviderUsageView {
     }
 }
 
-fn days_ago(back: usize) -> String {
+pub(crate) fn days_ago(back: usize) -> String {
     match back {
         0 => "Today".to_owned(),
         1 => "Yesterday".to_owned(),

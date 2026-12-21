@@ -89,6 +89,16 @@ describe('the method table', () => {
     expect(MANAGE_METHODS['projects.list']).toEqual({ scope: 'core', risk: 'read' });
   });
 
+  it('lets any paired phone read the dashboard, and change nothing through it (E179)', () => {
+    const dashboard = Object.entries(MANAGE_METHODS).filter(([name]) =>
+      name.startsWith('dashboard.'),
+    );
+    expect(dashboard).toEqual([
+      ['dashboard.live', { scope: 'core', risk: 'read' }],
+      ['dashboard.info', { scope: 'core', risk: 'read' }],
+    ]);
+  });
+
   it('lets a phone read suspicious processes but never kill or stop one (T038)', () => {
     expect(MANAGE_METHODS['deploy.processEvidence']).toEqual({ scope: 'deploy', risk: 'read' });
     expect(Object.keys(MANAGE_METHODS).filter((name) => /^deploy\..*process/i.test(name))).toEqual([

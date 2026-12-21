@@ -149,7 +149,7 @@ class DeviceMenuTest {
         show()
         openMenu()
 
-        for (name in listOf("Studio", "Prompt Builder", "Teams", "Boards", "Vault", "Deploy", "Cloudflare", "Monitoring", "Remote")) {
+        for (name in listOf("Studio", "Prompt Builder", "Teams", "Boards", "Status", "Vault", "Deploy", "Cloudflare", "Monitoring", "Remote")) {
             compose.onNode(inMenu(name)).assertExists()
         }
         compose.onNode(inMenu("Pipelines")).assertDoesNotExist()

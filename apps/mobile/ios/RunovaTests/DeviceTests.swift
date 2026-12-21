@@ -736,6 +736,11 @@ final class DeviceTests: XCTestCase {
     }
 }
 
+/// The dashboard before anything has come (E179).
+let emptyDashboard = DashboardScreen(
+    loading: false, outdated: nil, hero: nil, gauges: [], cores: [], trends: [], network: nil, tokens: nil, disks: [],
+    agents: nil)
+
 /// One place to build what the core publishes, so a new screen changes only this function.
 func fixtureView(
     auth: AuthState = .signedIn, systems: [SystemView] = [], connection: ConnectionView? = nil,
@@ -744,6 +749,7 @@ func fixtureView(
     terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
     git: GitScreen = GitScreen(state: nil, loading: false, diff: nil, branches: [], stashes: [], tab: .changes),
     status: StatusScreen = StatusScreen(system: nil, loading: false, limits: [], providers: [], detail: nil, computer: []),
+    dashboard: DashboardScreen = emptyDashboard,
     vault: VaultScreen = VaultScreen(
         state: .unknown, loading: false, onShow: false, inBackground: false, unlockError: nil, entries: [], openEntry: nil, biometric: nil,
         revealed: nil),
@@ -804,7 +810,7 @@ func fixtureView(
         projectList: projectList ?? fixtureProjectList(projects, archived: archivedProjects),
         projectsLoading: false, selectedProject: selected,
         cliList: cliList ?? sampleClis(terminals, projects: projects, selected: selected), terminals: terminals,
-        terminalsLoading: false, terminal: terminal, terminalProcesses: processes, git: git, status: status, vault: vault, deploy: deploy,
+        terminalsLoading: false, terminal: terminal, terminalProcesses: processes, git: git, status: status, dashboard: dashboard, vault: vault, deploy: deploy,
         cloudflare: cloudflare, monitoring: monitoring, errors: errors, pipelines: pipelines, account: account,
         notifications: notifications,
         remote: remote, phoneFingerprint: nil,

@@ -293,6 +293,8 @@ pub enum Section {
     Boards,
     /// Teams of agents on the connected computer (E170).
     Teams,
+    /// The computer's dashboard, the first tab (E179).
+    Dashboard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1085,6 +1087,167 @@ pub struct StatusScreen {
     /// The provider whose detail is open.
     pub detail: Option<String>,
     pub computer: Vec<ComputerItemView>,
+}
+
+/// How busy a ring reads: amber from three quarters, red from nine tenths, as `RunovaProgress`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GaugeTone {
+    Calm,
+    Busy,
+    Hot,
+}
+
+/// One ring on the dashboard.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct GaugeView {
+    /// "cpu", "memory" or "gpu".
+    pub id: String,
+    pub label: String,
+    /// 0 to 100.
+    pub percent: f64,
+    /// The whole percent, as "38%".
+    pub value_label: String,
+    /// Under the ring: a temperature, the cores, or how much of the memory is used.
+    pub detail: Option<String>,
+    pub tone: GaugeTone,
+    /// What a screen reader says for the ring.
+    pub description: String,
+}
+
+/// A line of recent samples. Points run oldest first, each a share of the scale from 0 to 1.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrendView {
+    /// "cpu", "memory" or "network".
+    pub id: String,
+    pub label: String,
+    /// The latest sample.
+    pub value_label: String,
+    pub points: Vec<f64>,
+    /// A second line on the same scale: the upload, for the network. Empty for the others.
+    pub second: Vec<f64>,
+    /// What the top of the chart stands for.
+    pub scale_label: String,
+    pub summary: String,
+}
+
+/// Which computer this is, at the top of the dashboard.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DashboardHeroView {
+    pub name: String,
+    /// "windows", "macos" or "linux", for the picture.
+    pub platform: String,
+    /// "Windows 11 · x64".
+    pub system_label: String,
+    pub version_label: String,
+    /// "Up 1 day, 2 hours".
+    pub uptime_label: String,
+    /// "AMD Ryzen 9 7950X · 32 cores · 64 GB".
+    pub chip_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AddressView {
+    /// The adapter's name.
+    pub name: String,
+    pub address: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PingQuality {
+    Good,
+    Fair,
+    Poor,
+    Down,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PingView {
+    pub host: String,
+    /// "12 ms", or "No reply".
+    pub latency_label: String,
+    pub quality: PingQuality,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DashboardNetworkView {
+    pub down_label: String,
+    pub up_label: String,
+    /// `None` when the computer could not look it up.
+    pub public_ip: Option<String>,
+    pub country: Option<String>,
+    /// The country's flag as an emoji.
+    pub flag: Option<String>,
+    pub addresses: Vec<AddressView>,
+    pub pings: Vec<PingView>,
+}
+
+/// A day of tokens. `value` is a share of the busiest day, from 0 to 1.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TokenBarView {
+    pub value: f64,
+    pub axis: String,
+    pub readout: String,
+}
+
+/// One provider's part of this week's tokens.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TokenShareView {
+    pub provider_id: String,
+    pub name: String,
+    /// `#rrggbb`, light enough to see on a dark card.
+    pub color: String,
+    /// From 0 to 1.
+    pub share: f64,
+    pub percent_label: String,
+    /// This week's tokens.
+    pub tokens_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct DashboardTokensView {
+    pub today_label: String,
+    pub today_cost_label: Option<String>,
+    pub week_label: String,
+    pub week_cost_label: Option<String>,
+    pub month_label: String,
+    pub month_cost_label: Option<String>,
+    pub bars: Vec<TokenBarView>,
+    pub average_label: String,
+    pub providers: Vec<TokenShareView>,
+    /// No tokens at all this week.
+    pub empty: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DiskView {
+    pub label: String,
+    pub read_label: String,
+    pub write_label: String,
+    pub temp_label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DashboardAgentsView {
+    pub working: u32,
+    pub waiting: u32,
+}
+
+/// The dashboard the device screen opens on (E179).
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct DashboardScreen {
+    /// Nothing has come yet.
+    pub loading: bool,
+    /// Set when the computer runs a Runova without the dashboard, asking to update it.
+    pub outdated: Option<String>,
+    pub hero: Option<DashboardHeroView>,
+    pub gauges: Vec<GaugeView>,
+    /// Each core's load, from 0 to 1.
+    pub cores: Vec<f64>,
+    pub trends: Vec<TrendView>,
+    pub network: Option<DashboardNetworkView>,
+    pub tokens: Option<DashboardTokensView>,
+    pub disks: Vec<DiskView>,
+    pub agents: Option<DashboardAgentsView>,
 }
 
 /// One account on this phone (E118).
@@ -2283,6 +2446,8 @@ pub struct AppView {
     pub terminal_processes: Vec<TerminalProcessView>,
     pub git: GitScreen,
     pub status: StatusScreen,
+    /// The dashboard the device screen opens on (E179).
+    pub dashboard: DashboardScreen,
     pub vault: VaultScreen,
     pub deploy: DeployScreen,
     pub cloudflare: CloudflareScreen,
@@ -2364,6 +2529,7 @@ impl AppView {
             terminal_processes: Vec::new(),
             git: GitScreen::default(),
             status: StatusScreen::default(),
+            dashboard: DashboardScreen::default(),
             vault: VaultScreen::default(),
             deploy: DeployScreen::default(),
             cloudflare: CloudflareScreen::default(),

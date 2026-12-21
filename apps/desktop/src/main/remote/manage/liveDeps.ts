@@ -1,4 +1,5 @@
 import { open, stat } from 'node:fs/promises';
+import os from 'node:os';
 import type { ManageTerminal } from '@runova/protocol';
 import { agentStatus } from '../../agents/statusTracker';
 import { androidSnapshot } from '../../android/runtime';
@@ -15,6 +16,7 @@ import {
   listHealthSummaries,
   setHealthPaused,
 } from '../../ipc/health';
+import { ipGeo } from '../../ipc/ipGeo';
 import { setProjectArchived } from '../../ipc/projects';
 import { sampleSystemStats } from '../../ipc/systemStats';
 import {
@@ -35,8 +37,8 @@ import {
   fetchWorkflowRefs,
 } from '../../pipelines/forgePipelines';
 import { refreshProjectPipelineStatus, schedulePipelineCheck } from '../../pipelines/watcher';
-import { phoneProjectIcon } from '../../projectIcons';
 import { keepAwake } from '../../power/keepAwake';
+import { phoneProjectIcon } from '../../projectIcons';
 import { getRelayRuntime } from '../../relay/runtime';
 import { runningSftpTransfers } from '../../sftp';
 import { store } from '../../store';
@@ -44,6 +46,7 @@ import { studioService } from '../../studio';
 import { onStudioEvent } from '../../studio/host';
 import { getAllUsage } from '../../usage';
 import { getVaultService } from '../../vault';
+import { listNetworkInterfaces } from '../networkInterfaces';
 import { liveAgents } from './liveAgents';
 import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
 import { liveDeploy, liveProcessWatch, liveSshGuard, liveTraffic } from './liveDeploy';
@@ -139,6 +142,30 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
       keepAwake: () => keepAwake.status(),
       feed: () => statusFeed.current(),
     },
+  },
+  dashboard: {
+    system: sampleSystemStats,
+    usage: async () => getAllUsage((await store.getSettings()).usageProviderConfigs ?? {}),
+    interfaces: listNetworkInterfaces,
+    ipGeo,
+    computer: () => {
+      const cpus = os.cpus();
+      return {
+        hostname: os.hostname(),
+        platform: process.platform,
+        release: os.release(),
+        arch: os.arch(),
+        uptimeSeconds: Math.round(os.uptime()),
+        cpuModel: cpus[0]?.model.trim() ?? '',
+        cpuCoreCount: cpus.length,
+        memTotalBytes: os.totalmem(),
+      };
+    },
+    agents: () =>
+      agentStatus.tabs().map((tab) => ({
+        cliId: tab.cliId,
+        status: agentStatus.status(tab.sessionId),
+      })),
   },
   vault: {
     status: () => getVaultService().status(),

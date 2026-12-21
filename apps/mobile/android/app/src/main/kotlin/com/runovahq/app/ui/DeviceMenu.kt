@@ -77,6 +77,7 @@ internal val MenuGroups = listOf(
     MenuGroup(
         "Operations",
         listOf(
+            TabItem("status", "Status", RunovaIcons.Bolt),
             TabItem("vault", "Vault", RunovaIcons.Vault),
             TabItem("deploy", "Deploy", RunovaIcons.Deploy),
             TabItem("cloudflare", "Cloudflare", RunovaIcons.Cloud),

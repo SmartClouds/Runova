@@ -41,12 +41,18 @@ import uniffi.runova_ffi.ProjectSection
 import uniffi.runova_ffi.Section
 
 val DeviceTabs = listOf(
+    TabItem("dashboard", "Dashboard", RunovaIcons.Chart),
     TabItem("projects", "Projects", RunovaIcons.Folder),
     TabItem("clis", "CLIs", RunovaIcons.Terminal),
-    TabItem("status", "Status", RunovaIcons.Monitoring),
     TabItem("notifications", "Inbox", RunovaIcons.Notifications),
     TabItem("pipelines", "Pipelines", RunovaIcons.Pipelines),
 )
+
+/**
+ * Where a tab the device screen has not got lands: a project's tab with no project open shows the
+ * list to open one from, anything else the dashboard.
+ */
+private fun fallbackTab(asked: ProjectSection?) = if (asked != null) "projects" else DeviceTabs.first().id
 
 @Composable
 fun DeviceShell(
@@ -62,7 +68,7 @@ fun DeviceShell(
     // The page shows once the core has the project, until then the list stays.
     val pageProject = project?.takeIf { asked != null }
     val onPage = pageProject != null
-    val section = if (onPage) PROJECT_TAB else (DeviceTabs + MenuSections).firstOrNull { it.id == tab }?.id ?: "projects"
+    val section = if (onPage) PROJECT_TAB else (DeviceTabs + MenuSections).firstOrNull { it.id == tab }?.id ?: fallbackTab(asked)
     val projectSection = shownSection(page.sections, asked ?: ProjectSection.CLIS)
     var switching by remember { mutableStateOf(false) }
     val menu = rememberSideMenu()
@@ -79,6 +85,7 @@ fun DeviceShell(
     val onShow = when {
         terminal != null -> null
         onPage -> projectSection.shows()
+        section == "dashboard" -> Section.DASHBOARD
         section == "clis" -> Section.CLIS
         section == "status" -> Section.STATUS
         section == "vault" -> Section.VAULT
@@ -148,6 +155,7 @@ fun DeviceShell(
             RunovaIsland(Modifier.weight(1f).swipesIn(menu)) {
                 Box(Modifier.weight(1f)) {
                     when (section) {
+                        "dashboard" -> DashboardTab(view, connection, go)
                         "clis" -> ClisScreen(view, intents)
                         "status" -> StatusTab(view, intents.status)
                         "vault" -> Column(Modifier.fillMaxSize()) {

@@ -160,6 +160,9 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },
+  // E179: the dashboard the phone opens on, live numbers and the slower facts apart.
+  'dashboard.live': { scope: 'core', risk: 'read' },
+  'dashboard.info': { scope: 'core', risk: 'read' },
   'vault.status': { scope: 'vault', risk: 'read' },
   'vault.unlock': { scope: 'vault', risk: 'write' },
   'vault.lock': { scope: 'vault', risk: 'write' },
@@ -646,6 +649,80 @@ export interface ManageSystemStats {
   memTotalBytes: number;
   netRxBytesPerSec: number;
   netTxBytesPerSec: number;
+}
+
+/** What the dashboard redraws every few seconds: the shared sample the desktop's dashboard draws. */
+export interface ManageDashboardLive {
+  cpuPercent: number;
+  cpuCorePercents: number[];
+  cpuTempC: number | null;
+  memPercent: number;
+  memUsedBytes: number;
+  memTotalBytes: number;
+  netRxBytesPerSec: number;
+  netTxBytesPerSec: number;
+  gpus: {
+    label: string;
+    percent: number;
+    memUsedBytes: number;
+    memTotalBytes: number;
+    tempC: number | null;
+  }[];
+  disks: {
+    label: string;
+    readBytesPerSec: number;
+    writeBytesPerSec: number;
+    tempC: number | null;
+  }[];
+  pings: { host: string; alive: boolean; latencyMs: number | null }[];
+}
+
+export interface ManageDashboardTokens {
+  todayTokens: number;
+  weekTokens: number;
+  monthTokens: number;
+  /** Null when no provider that answered can price its calls. */
+  todayUsd: number | null;
+  weekUsd: number | null;
+  monthUsd: number | null;
+  /** Tokens a day, oldest first, today last. */
+  series: number[];
+  /** The providers that answered, most used this week first. */
+  providers: {
+    providerId: string;
+    name: string;
+    /** `#rrggbb`, the colour the desktop gives the provider. */
+    accentColor: string;
+    todayTokens: number;
+    weekTokens: number;
+    monthTokens: number;
+    todayUsd: number | null;
+  }[];
+}
+
+/** The slower facts on the dashboard: which computer, where it is on the network, and AI use. */
+export interface ManageDashboardInfo {
+  computer: {
+    hostname: string;
+    platform: string;
+    osName: string;
+    osVersion: string;
+    arch: string;
+    uptimeSeconds: number;
+    cpuModel: string;
+    cpuCoreCount: number;
+    memTotalBytes: number;
+  };
+  network: {
+    /** IPv4 addresses with their adapter's name, private ranges first. */
+    addresses: { name: string; address: string }[];
+    /** Null when the lookup failed or the computer is offline. */
+    publicIp: string | null;
+    country: string | null;
+    countryCode: string | null;
+  };
+  tokens: ManageDashboardTokens;
+  agents: { working: number; waiting: number };
 }
 
 export interface ManageUsageLimit {

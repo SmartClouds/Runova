@@ -1,0 +1,98 @@
+{
+  "dashboard.live": {
+    "result": {
+      "cpuPercent": 23.4,
+      "cpuCorePercents": [31, 12, 44, 8, 19, 27, 62, 15, 9, 22, 37, 11, 18, 26, 41, 13],
+      "cpuTempC": 58,
+      "memPercent": 58.2,
+      "memUsedBytes": 19998441472,
+      "memTotalBytes": 34359738368,
+      "netRxBytesPerSec": 2411724,
+      "netTxBytesPerSec": 348160,
+      "gpus": [
+        {
+          "label": "NVIDIA GeForce RTX 4080",
+          "percent": 41,
+          "memUsedBytes": 6871947673,
+          "memTotalBytes": 17179869184,
+          "tempC": 54
+        }
+      ],
+      "disks": [
+        { "label": "C:", "readBytesPerSec": 18874368, "writeBytesPerSec": 4194304, "tempC": 41 },
+        { "label": "D:", "readBytesPerSec": 524288, "writeBytesPerSec": 0, "tempC": null }
+      ],
+      "pings": [
+        { "host": "1.1.1.1", "alive": true, "latencyMs": 14 },
+        { "host": "8.8.8.8", "alive": true, "latencyMs": 21 },
+        { "host": "github.com", "alive": true, "latencyMs": 96 }
+      ]
+    }
+  },
+  "dashboard.info": {
+    "result": {
+      "computer": {
+        "hostname": "northwind-studio",
+        "platform": "windows",
+        "osName": "Windows 11",
+        "osVersion": "10.0.26100",
+        "arch": "x64",
+        "uptimeSeconds": 273600,
+        "cpuModel": "AMD Ryzen 9 7950X",
+        "cpuCoreCount": 16,
+        "memTotalBytes": 34359738368
+      },
+      "network": {
+        "addresses": [
+          { "name": "Ethernet", "address": "192.168.1.42" },
+          { "name": "vEthernet (WSL)", "address": "172.24.160.1" }
+        ],
+        "publicIp": "203.0.113.24",
+        "country": "Netherlands",
+        "countryCode": "NL"
+      },
+      "tokens": {
+        "todayTokens": 1842000,
+        "weekTokens": 11240000,
+        "monthTokens": 43900000,
+        "todayUsd": 4.12,
+        "weekUsd": 26.8,
+        "monthUsd": 98.45,
+        "series": [
+          820000, 1240000, 640000, 1910000, 2230000, 1120000, 380000, 960000, 1480000, 2050000,
+          1630000, 2410000, 1760000, 1842000
+        ],
+        "providers": [
+          {
+            "providerId": "claude-code",
+            "name": "Claude Code",
+            "accentColor": "#D97757",
+            "todayTokens": 1210000,
+            "weekTokens": 7320000,
+            "monthTokens": 28100000,
+            "todayUsd": 2.9
+          },
+          {
+            "providerId": "codex",
+            "name": "Codex",
+            "accentColor": "#10A37F",
+            "todayTokens": 452000,
+            "weekTokens": 2960000,
+            "monthTokens": 11200000,
+            "todayUsd": 1.02
+          },
+          {
+            "providerId": "gemini-cli",
+            "name": "Gemini CLI",
+            "accentColor": "#4F9DFF",
+            "todayTokens": 180000,
+            "weekTokens": 960000,
+            "monthTokens": 4600000,
+            "todayUsd": 0.2
+          }
+        ]
+      },
+      "agents": { "working": 1, "waiting": 1 }
+    }
+  }
+}

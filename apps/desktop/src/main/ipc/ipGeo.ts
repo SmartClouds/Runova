@@ -72,6 +72,11 @@ function cachedIpGeo(force: boolean): Promise<IpGeoInfo> {
   return inFlight;
 }
 
+/** This machine's public address and country, from the same cached lookup the status bar uses. */
+export function ipGeo(): Promise<IpGeoInfo> {
+  return cachedIpGeo(false);
+}
+
 /** This machine's public address, from the same cached lookup the status bar uses. */
 export async function publicIpAddress(): Promise<string | null> {
   const { ip } = await cachedIpGeo(false);
