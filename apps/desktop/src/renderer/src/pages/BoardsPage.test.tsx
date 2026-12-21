@@ -107,6 +107,17 @@ describe('boards in the app', () => {
     );
   });
 
+  it('are read again from the refresh button', async () => {
+    const { user, request } = open('/boards/3', { 'GET /boards/3': CONTENT });
+    await screen.findByRole('link', { name: 'Write the post' });
+    await user.click(screen.getByRole('button', { name: 'Refresh the board' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ path: expect.stringContaining('/boards/3/changes') }),
+      ),
+    );
+  });
+
   it('have my work and a search of their own', async () => {
     const { unmount } = open('/boards/work', {
       'GET /accounts/me/assignments': { cards: [], items: [] },

@@ -772,6 +772,7 @@ const KEYS: [string[], string][] = [
   [['/'], 'Find cards'],
   [['N'], 'New card, in the list you are in'],
   [['M'], 'This menu'],
+  [['R'], 'Refresh the board'],
   [['Enter'], 'Open the card that has the focus'],
   [['Alt', '↑ ↓'], 'Move that card up or down'],
   [['Alt', '← →'], 'Move it to the list beside'],

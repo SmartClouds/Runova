@@ -15,6 +15,7 @@ import {
   Lock,
   PanelRight,
   previewUrl,
+  RefreshCw,
   RotateCcw,
   SimpleTooltip,
   Star,
@@ -25,7 +26,16 @@ import {
   Unplug,
   Zap,
 } from '@boards-kit';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { BoardStore } from '../boardStore';
 import { type BoardContent, canManage, canWrite, problemText } from '../model';
 import { labelColor } from '../palette';
@@ -41,6 +51,30 @@ import { ViewSwitch } from './ViewSwitch';
 
 /** While the hub is away the board is read this often. */
 const POLL_MS = 30_000;
+
+/**
+ * How long "Connecting" may show. A connection that has not come by then (a slow or filtered
+ * network can keep SignalR retrying for good) is shown as not live, which is what it is.
+ */
+export const CONNECTING_GRACE_MS = 15_000;
+
+/**
+ * The hub's state as the board shows it. A connection that took too long, or was lost, stays
+ * "not live" through every new try, until it is live again.
+ */
+function useShownLive(live: LiveState): LiveState {
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (live === 'live') setGaveUp(false);
+    else if (live === 'away') setGaveUp(true);
+    else {
+      const timer = setTimeout(() => setGaveUp(true), CONNECTING_GRACE_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [live]);
+  if (live === 'live') return 'live';
+  return gaveUp ? 'away' : live;
+}
 
 function Loading() {
   return (
@@ -81,6 +115,7 @@ export default function BoardPage({ boardId, meId }: { boardId: number; meId: nu
   );
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [live, setLive] = useState<LiveState>('connecting');
+  const shownLive = useShownLive(live);
 
   useEffect(() => {
     void store.load().then(() => {
@@ -119,7 +154,7 @@ export default function BoardPage({ boardId, meId }: { boardId: number; meId: nu
   return (
     <TooltipProvider>
       {state.content ? (
-        <OpenBoard store={store} content={state.content} me={meId} live={live} />
+        <OpenBoard store={store} content={state.content} me={meId} live={shownLive} />
       ) : state.phase === 'loading' ? (
         <Loading />
       ) : (
@@ -169,6 +204,7 @@ function OpenBoard({
   const [rules, setRules] = useState(false);
   const [said, setSaid] = useState('');
   const search = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
   const now = useNow();
   const closed = board.closedAt !== null;
   const writable = canWrite(board.access) && !closed;
@@ -190,17 +226,23 @@ function OpenBoard({
   );
   const shown = useShown(content, filter, now);
 
+  const readAgain = useCallback(() => {
+    setReading(true);
+    void store.refresh().finally(() => setReading(false));
+  }, [store]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTaken(event)) return;
       if (event.key === '/') search.current?.focus();
       else if (event.key === 'm') setMenu(true);
+      else if (event.key === 'r') readAgain();
       else return;
       event.preventDefault();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [readAgain]);
 
   const buttons = content.buttons.filter((button) => button.trigger === 'board-button');
   const press = async (id: number, name: string) => {
@@ -305,6 +347,14 @@ function OpenBoard({
               onChange={setFilter}
               field={search}
             />
+            <IconButton
+              label="Refresh the board"
+              aria-busy={reading}
+              className="hover:bg-white/15"
+              onClick={readAgain}
+            >
+              <RefreshCw className={cn(reading && 'animate-spin motion-reduce:animate-none')} />
+            </IconButton>
             <IconButton
               label="Board menu"
               className="hover:bg-white/15"

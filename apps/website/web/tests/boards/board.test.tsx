@@ -2,7 +2,7 @@
 import '../setup/dom';
 import type { BoardChanges, BoardPerson, CardDetail } from '@boards-shared/model';
 import { aBoard, aCard, aContent, aList } from '@boards-shared/testing';
-import BoardPage from '@boards-shared/ui/BoardPage';
+import BoardPage, { CONNECTING_GRACE_MS } from '@boards-shared/ui/BoardPage';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,12 +11,14 @@ import { fakeFetch, json, problem } from '../helpers/fakeAdminFetch';
 
 /** One board, open (E141): its columns, the keyboard, filters, live changes, and a card over it. */
 
-const hub = vi.hoisted(() => ({ handlers: null as HubHandlers | null }));
+const hub = vi.hoisted(() => ({ handlers: null as HubHandlers | null, answers: true }));
 vi.mock('../../src/components/account/hub', () => ({
   connectHub: (handlers: HubHandlers) => {
     hub.handlers = handlers;
-    handlers.state('live');
-    handlers.connected(false);
+    if (hub.answers) {
+      handlers.state('live');
+      handlers.connected(false);
+    } else handlers.state('connecting');
     return () => undefined;
   },
 }));
@@ -115,6 +117,7 @@ const titles = (within_: HTMLElement) =>
     .map((link) => link.textContent);
 
 beforeEach(() => {
+  hub.answers = true;
   document.cookie = 'XSRF-TOKEN=xsrf; path=/';
   window.history.replaceState(null, '', '/account/boards/1');
   localStorage.clear();
@@ -214,6 +217,41 @@ describe('an open board', () => {
     expect(api.seen.some((each) => each.path.includes('/changes'))).toBe(false);
     act(() => hub.handlers?.on.BoardChanged({ teamId: 7, boardId: 1, revision: 11, home: false }));
     expect(await within(todo).findByRole('link', { name: 'From Kai' })).toBeVisible();
+  });
+
+  it('reads the board again from a button, and with R', async () => {
+    const api = routes();
+    open();
+    await column('To do');
+    const changes = () => api.seen.filter((each) => each.path.includes('/changes')).length;
+    expect(changes()).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh the board' }));
+    await waitFor(() => expect(changes()).toBe(1));
+    await userEvent.keyboard('r');
+    await waitFor(() => expect(changes()).toBe(2));
+  });
+
+  it('does not say it is connecting for ever when the connection does not come', async () => {
+    hub.answers = false;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      routes();
+      open();
+      await column('To do');
+      expect(screen.getByText('Connecting')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(CONNECTING_GRACE_MS));
+      expect(screen.queryByText('Connecting')).not.toBeInTheDocument();
+      expect(screen.getByText('Not live')).toBeInTheDocument();
+      // Trying again does not bring "Connecting" back; only being live does.
+      act(() => hub.handlers?.state('away'));
+      act(() => hub.handlers?.state('connecting'));
+      expect(screen.getByText('Not live')).toBeInTheDocument();
+      act(() => hub.handlers?.state('live'));
+      expect(screen.queryByText('Not live')).not.toBeInTheDocument();
+      expect(screen.queryByText('Connecting')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('filters by words and keeps the filter in the address', async () => {

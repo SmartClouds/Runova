@@ -54,6 +54,7 @@ export {
   Pencil,
   Plug as Unplug,
   Plus,
+  RefreshCw,
   Repeat,
   Search,
   Search as SearchX,

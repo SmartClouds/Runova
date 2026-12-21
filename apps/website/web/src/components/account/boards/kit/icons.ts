@@ -54,6 +54,7 @@ export {
   Paperclip,
   Pencil,
   Plus,
+  RefreshCw,
   Repeat,
   RotateCcw,
   Search,
