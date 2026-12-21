@@ -393,10 +393,17 @@ export async function pruneOrphanHealthTargets(
     const liveProjects = new Set(projects.map((project) => project.id));
     const liveEnvironments = new Set(environments.map((environment) => environment.id));
 
+    // A team's monitor can point at a project (and environment) that stays on the teammate's
+    // computer. Missing here is normal for it, and dropping it would go back to the team as a
+    // delete. Only a project or environment deleted here takes it.
+    const orphaned = (target: StoredHealthTarget, live: Set<string>, id: string) =>
+      target.syncTeamId === undefined && !live.has(id);
+
     const changed = await mutateHealth((state) => {
       const ids: string[] = [];
       state.targets = state.targets.filter((target) => {
-        if (liveProjects.has(target.projectId) && !goneProjects.has(target.projectId)) return true;
+        const projectId = target.projectId;
+        if (!goneProjects.has(projectId) && !orphaned(target, liveProjects, projectId)) return true;
         ids.push(target.id);
         delete state.results[target.id];
         return false;
@@ -404,7 +411,12 @@ export async function pruneOrphanHealthTargets(
       for (const target of state.targets) {
         const environmentId = target.environmentId;
         if (environmentId === null) continue;
-        if (liveEnvironments.has(environmentId) && !goneEnvironments.has(environmentId)) continue;
+        if (
+          !goneEnvironments.has(environmentId) &&
+          !orphaned(target, liveEnvironments, environmentId)
+        ) {
+          continue;
+        }
         target.environmentId = null;
         ids.push(target.id);
       }

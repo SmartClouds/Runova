@@ -70,13 +70,26 @@ function sendToMainWindow(channel: string, payload?: unknown): void {
 }
 
 let service: VaultService | null = null;
+const unlockListeners = new Set<() => void>();
+
+/**
+ * Runs `listener` each time the Vault opens. Sync uses it: entries shared by a team wait while
+ * the Vault is locked, and should arrive as soon as it opens, not at the next timed sync.
+ */
+export function onPasswordVaultUnlocked(listener: () => void): () => void {
+  unlockListeners.add(listener);
+  return () => unlockListeners.delete(listener);
+}
 
 export function getVaultService(): VaultService {
   service ??= new VaultService({
     files: electronVaultFiles,
     clipboard,
     events: {
-      stateChanged: (event) => sendToMainWindow(IPC.vault.onStateChanged, event),
+      stateChanged: (event) => {
+        sendToMainWindow(IPC.vault.onStateChanged, event);
+        if (event.state === 'unlocked') for (const listener of unlockListeners) listener();
+      },
       entriesChanged: () => sendToMainWindow(IPC.vault.onEntriesChanged),
       clipboardSettled: (event) => sendToMainWindow(IPC.vault.onClipboardSettled, event),
       loginFilled: (event) => sendToMainWindow(IPC.vault.onLoginFilled, event),

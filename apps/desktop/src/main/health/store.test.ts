@@ -346,6 +346,46 @@ describe('pruneOrphanHealthTargets', () => {
     expect((await health.readHealthTargets()).length).toBe(2);
     expect(window.webContents.sentOn(IPC.health.onChanged)).toEqual([]);
   });
+
+  // A teammate's monitor arrives through sync without its project, which stays on the
+  // teammate's computer. Sweeping it here was sent back to the team as a delete, and every
+  // member (the owner too) lost the monitor at their next sync.
+  it('keeps a team monitor whose project and environment were never on this computer', async () => {
+    const window = new FakeBrowserWindow();
+    const shared = {
+      ...(await storedTarget({ id: 'shared', projectId: 'their-project' })),
+      environmentId: 'their-env',
+      syncTeamId: 5,
+    };
+    await health.mutateHealth((state) => {
+      state.targets.push(shared);
+    });
+    userData.writeData('projects.json', [
+      { id: 'p1', name: 'Shop', folderPath: tempDir(), createdAt: '2026-01-01T00:00:00Z' },
+    ]);
+
+    await health.pruneOrphanHealthTargets();
+
+    const targets = await health.readHealthTargets();
+    expect(targets.find((target) => target.id === 'shared')).toMatchObject({
+      projectId: 'their-project',
+      environmentId: 'their-env',
+      syncTeamId: 5,
+    });
+    expect(targets.map((target) => target.id)).toEqual(['keep', 'shared']);
+    expect(window.webContents.sentOn(IPC.health.onChanged)).toEqual([[{ targetIds: ['orphan'] }]]);
+  });
+
+  it('still removes a team monitor when its project is deleted on this computer', async () => {
+    const shared = { ...(await storedTarget({ id: 'shared', projectId: 'p2' })), syncTeamId: 5 };
+    await health.mutateHealth((state) => {
+      state.targets.push(shared);
+    });
+
+    await health.pruneOrphanHealthTargets({ projectIds: ['p2'] });
+
+    expect((await health.readHealthTargets()).map((target) => target.id)).toEqual(['keep']);
+  });
 });
 
 describe('healthSealedKeys', () => {

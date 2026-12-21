@@ -11,6 +11,7 @@ import { endRemoteOnSignOut } from '../remote/signOut';
 import { onVaultUnlocked } from '../ssh/vault';
 import { liveSyncAdapters, refreshSecretsState } from '../sync/adapters/live';
 import type { SyncAdapter } from '../sync/types';
+import { onPasswordVaultUnlocked } from '../vault';
 import { type AccountRuntime, createAccountRuntime, syncOnFocus } from './runtime';
 
 /**
@@ -69,6 +70,8 @@ export async function startAccount(): Promise<void> {
   syncOnFocus(account);
   // Secrets that waited for the Servers passkey go out as soon as it opens.
   onVaultUnlocked(() => account.trigger(0));
+  // So do Vault entries, team ones included, that waited for the Vault to open.
+  onPasswordVaultUnlocked(() => account.trigger(0));
   await account.start();
   void getAnywhere(account).start();
 }

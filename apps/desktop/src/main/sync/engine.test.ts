@@ -841,4 +841,60 @@ describe('sync engine', () => {
     expect(b.projects.items.get('t1')?.teamId).toBeNull();
     expect(b.engine.conflicts()).toEqual([]);
   });
+
+  // A member whose team went missing from the list (removed and invited again, or one listing
+  // without it) had the team's items taken off their computer but kept the revisions. When the
+  // team came back, every item looked deleted there and went out as a delete, so the whole team
+  // (the owner too) lost them, and the member never got them back.
+  it('gives a member the team’s items again when the team comes back, and deletes nothing', async () => {
+    const server = createMemorySyncServer([{ id: 1 }, { id: 2 }]);
+    server.addScope({ id: 5, teamId: 5 });
+    let visible = [2, 5];
+    const owner = computer(server, { visible: () => [1, 5] });
+    const member = computer(server, { visible: () => visible });
+    owner.projects.items.set('t1', project('t1', 'Team project', 'C:\\t', 5));
+    await owner.engine.sync();
+    await member.engine.sync();
+    expect(member.projects.items.has('t1')).toBe(true);
+
+    visible = [2];
+    await member.engine.sync();
+    expect(member.projects.items.has('t1')).toBe(false);
+
+    visible = [2, 5];
+    await member.engine.sync();
+    await owner.engine.sync();
+
+    expect(server.stored(5, 'projects', 't1')).toMatchObject({ deleted: false, revision: 1 });
+    expect(owner.projects.items.get('t1')?.value.name).toBe('Team project');
+    expect(member.projects.items.get('t1')).toMatchObject({ teamId: 5 });
+    expect(member.engine.conflicts()).toEqual([]);
+  });
+
+  it('brings the team’s Vault entries back to a member’s Vault and never deletes the owner’s', async () => {
+    const server = createMemorySyncServer([{ id: 1 }, { id: 2 }]);
+    server.addScope({ id: 5, teamId: 5, keyVersion: 1 });
+    let visible = [2, 5];
+    const owner = computer(server, { visible: () => [1, 5] });
+    const member = computer(server, { visible: () => visible });
+    owner.keys.set(5, KEY);
+    member.keys.set(5, KEY);
+    const entry = { id: 'v1', title: 'Team bank', password: 'pw-123' };
+    owner.vault.items.set('v1', { id: 'v1', teamId: 5, value: { ...entry } });
+    await owner.engine.sync();
+    await member.engine.sync();
+    expect(member.vault.items.get('v1')?.value).toEqual(entry);
+
+    visible = [2];
+    await member.engine.sync();
+    expect(member.vault.items.size).toBe(0);
+
+    visible = [2, 5];
+    await member.engine.sync();
+    await owner.engine.sync();
+
+    expect(server.stored(5, 'vault-entries', 'v1')?.deleted).toBe(false);
+    expect(owner.vault.items.get('v1')?.value).toEqual(entry);
+    expect(member.vault.items.get('v1')).toEqual({ id: 'v1', teamId: 5, value: entry });
+  });
 });

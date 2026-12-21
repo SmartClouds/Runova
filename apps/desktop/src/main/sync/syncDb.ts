@@ -93,6 +93,11 @@ export function openSyncDb(file: string) {
     db.prepare('DELETE FROM pending WHERE scope_id = ?'),
     db.prepare('DELETE FROM conflicts WHERE scope_id = ?'),
   ];
+  const knownScopes = db.prepare(
+    `SELECT scope_id FROM scopes UNION SELECT scope_id FROM items
+     UNION SELECT scope_id FROM pending UNION SELECT scope_id FROM conflicts`,
+  );
+  const dropScope = db.prepare('DELETE FROM scopes WHERE scope_id = ?');
   const setCursor = db.prepare(
     'INSERT INTO scopes (scope_id, cursor) VALUES (?, ?) ON CONFLICT(scope_id) DO UPDATE SET cursor = excluded.cursor',
   );
@@ -146,6 +151,20 @@ export function openSyncDb(file: string) {
     startEpoch(scopeId: number, epoch: number): void {
       for (const statement of forgetScope) statement.run(scopeId);
       setEpoch.run(scopeId, epoch);
+    },
+    /** Every scope this computer keeps anything of. */
+    scopes(): number[] {
+      return (knownScopes.all() as { scope_id: number }[]).map((r) => r.scope_id);
+    },
+    /**
+     * Forgets everything this computer knew of a scope it can no longer see, cursor included, so
+     * the scope starts again from nothing if it is ever listed again.
+     */
+    forgetScope(scopeId: number): void {
+      db.transaction(() => {
+        for (const statement of forgetScope) statement.run(scopeId);
+        dropScope.run(scopeId);
+      })();
     },
     synced(scopeId: number, collection: string): Map<string, SyncedState> {
       const rows = itemsOf.all(scopeId, collection) as {

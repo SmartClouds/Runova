@@ -138,4 +138,34 @@ describe('hostile input is data, never SQL', () => {
     expect([...db.synced(2, ALWAYS_TRUE)]).toEqual([]);
     expect(db.epoch(2)).toBe(5);
   });
+
+  it('forgets a scope it can no longer see whole, and leaves the others as they were', () => {
+    const db = open();
+    db.setCursor(1, 10);
+    db.setSynced(1, ALWAYS_TRUE, 'a', { revision: 1, hash: 'h' });
+    db.setCursor(5, 52);
+    db.setSynced(5, ALWAYS_TRUE, ALWAYS_TRUE, { revision: 3, hash: ALWAYS_TRUE });
+    db.addPending(5, wire(ALWAYS_TRUE, ALWAYS_TRUE, '{}'));
+    db.addConflict({
+      scopeId: 5,
+      collection: ALWAYS_TRUE,
+      itemId: ALWAYS_TRUE,
+      remote: wire(ALWAYS_TRUE, ALWAYS_TRUE, '{}'),
+      localDeleted: false,
+      detectedAt: 1,
+    });
+    db.addPending(9, wire('plain', 'plain', '{}'));
+    expect(db.scopes().sort()).toEqual([1, 5, 9]);
+
+    db.forgetScope(5);
+
+    expect(db.scopes().sort()).toEqual([1, 9]);
+    expect(db.cursor(5)).toBe(0);
+    expect([...db.synced(5, ALWAYS_TRUE)]).toEqual([]);
+    expect(db.pending(5)).toEqual([]);
+    expect(db.conflicts()).toEqual([]);
+    expect(db.cursor(1)).toBe(10);
+    expect([...db.synced(1, ALWAYS_TRUE)]).toEqual([['a', { revision: 1, hash: 'h' }]]);
+    expect(db.pending(9)).toHaveLength(1);
+  });
 });

@@ -543,8 +543,17 @@ export function createSyncEngine(deps: SyncEngineDeps) {
     }
   }
 
-  /** Items of teams the account can no longer see leave this computer too. */
+  /**
+   * Items of teams the account can no longer see leave this computer too, and so does what it
+   * knew of those scopes. Kept revisions would make the items look deleted here if the team came
+   * back (the person invited again, or one listing without it), and the next push would delete
+   * them for every member. Forgotten, the scope starts again and its items come back.
+   */
   async function dropLostTeams(scopes: SyncScopeInfo[]): Promise<void> {
+    const listed = new Set(scopes.map((s) => s.id));
+    for (const scopeId of deps.db.scopes()) {
+      if (!listed.has(scopeId)) deps.db.forgetScope(scopeId);
+    }
     const teams = new Set(scopes.map((s) => s.teamId).filter((t): t is number => t !== null));
     for (const adapter of deps.adapters) {
       if (!(adapter.ready?.() ?? true)) continue;
