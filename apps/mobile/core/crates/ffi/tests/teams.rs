@@ -621,7 +621,8 @@ fn a_team_has_a_screen_of_its_own_and_a_relay_stays_in_the_inbox() {
         of("relay", Some("team:f6d852a4")),
         NotificationDestination::Teams
     );
-    assert_eq!(of("relay", Some("p1")), NotificationDestination::Inbox);
+    // Any other relay names its project, whose CLIs it ran in.
+    assert_eq!(of("relay", Some("p1")), NotificationDestination::Clis);
     assert_eq!(of("relay", None), NotificationDestination::Inbox);
     // Only a relay's category may name a team.
     assert_eq!(

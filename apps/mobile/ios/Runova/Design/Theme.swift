@@ -32,6 +32,11 @@ struct RunovaTextStyle {
 
     var uiFont: UIFont { variable(name: fontName, size: size, weight: weight) }
     var font: Font { Font(uiFont) }
+
+    /// The same size at another weight, as for an unread row.
+    func weight(_ weight: CGFloat) -> RunovaTextStyle {
+        RunovaTextStyle(size: size, lineHeight: lineHeight, weight: weight, tracking: tracking, fontName: fontName)
+    }
 }
 
 /// The desktop's type scale, the same as `Theme.kt`.

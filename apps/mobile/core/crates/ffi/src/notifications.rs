@@ -3,6 +3,7 @@
 use crate::backend::BackendError;
 use crate::encryption::{CopyDto, open_copy};
 use crate::engine::{Done, Engine, Runner};
+use crate::labels::ago_label;
 use crate::teams::is_team_target;
 use crate::view::{
     AppView, NotificationDestination, NotificationItemView, NotificationPreferenceView,
@@ -59,6 +60,8 @@ struct ItemDto {
     #[serde(default)]
     sealed: Option<Vec<CopyDto>>,
     item_id: Option<String>,
+    #[serde(default)]
+    created_at: String,
 }
 
 #[derive(Deserialize)]
@@ -82,7 +85,19 @@ struct PreferencesDto {
     items: Vec<PreferenceDto>,
 }
 
-fn item_of(dto: ItemDto, key: &SealKey) -> NotificationItemView {
+fn now_ms() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+/// "5m ago" for the time the server stored, or nothing when it can't be read.
+fn when_label(created_at: &str, now_ms: i64) -> String {
+    created_at
+        .parse::<jiff::Timestamp>()
+        .map(|at| ago_label(now_ms - at.as_millisecond()))
+        .unwrap_or_default()
+}
+
+fn item_of(dto: ItemDto, key: &SealKey, now_ms: i64) -> NotificationItemView {
     let category = dto.category.unwrap_or(dto.kind);
     // With no copy for this phone, the generic line the server stored is what there is to show.
     let opened = dto
@@ -97,24 +112,54 @@ fn item_of(dto: ItemDto, key: &SealKey) -> NotificationItemView {
         category,
         read: dto.read_at.is_some(),
         item_id: dto.item_id,
+        when_label: when_label(&dto.created_at, now_ms),
     }
 }
 
 /// Which screen a notification opens. Native code uses this for a tapped push too. A team of agents
-/// shares its category with the relays, and is told apart by what the message names.
+/// shares its category with the relays, and is told apart by what the message names. What happened
+/// in a project opens that project's page, so only when the message names the project.
 #[uniffi::export]
 pub fn notification_destination(
     category: String,
     item_id: Option<String>,
 ) -> NotificationDestination {
+    let names_one = item_id.is_some();
     match category.as_str() {
         "relay" if is_team_target(item_id.as_deref()) => NotificationDestination::Teams,
         "monitors" => NotificationDestination::Monitors,
         "account" => NotificationDestination::Account,
         "deploys" => NotificationDestination::Deploy,
         "boards" => NotificationDestination::Boards,
+        "agent-finished" | "agent-needs-input" | "relay" if names_one => {
+            NotificationDestination::Clis
+        }
+        "pipelines" if names_one => NotificationDestination::Pipelines,
+        "tasks" if names_one => NotificationDestination::Tasks,
         _ => NotificationDestination::Inbox,
     }
+}
+
+/// What the button to go to a notification's screen says, or `None` when it has nowhere to go:
+/// a computer's own pages need the computer open.
+#[uniffi::export]
+pub fn notification_action(
+    destination: NotificationDestination,
+    connected: bool,
+) -> Option<String> {
+    let label = match destination {
+        NotificationDestination::Inbox => return None,
+        NotificationDestination::Monitors => "Open monitors",
+        NotificationDestination::Boards => "Open card",
+        NotificationDestination::Account if !connected => "Open account",
+        NotificationDestination::Deploy if connected => "Open server",
+        NotificationDestination::Teams if connected => "Open team",
+        NotificationDestination::Clis if connected => "Open CLIs",
+        NotificationDestination::Pipelines if connected => "Open pipelines",
+        NotificationDestination::Tasks if connected => "Open tasks",
+        _ => return None,
+    };
+    Some(label.to_owned())
 }
 
 impl Runner {
@@ -129,12 +174,13 @@ impl Runner {
         self.rest(
             LIST,
             move |view: &mut AppView, dto: ListDto| {
+                let now = now_ms();
                 view.notifications.loading = false;
                 view.notifications.unread = dto.unread;
                 view.notifications.items = dto
                     .items
                     .into_iter()
-                    .map(|item| item_of(item, &key))
+                    .map(|item| item_of(item, &key, now))
                     .collect();
             },
             |view| view.notifications.loading = false,
@@ -163,7 +209,7 @@ impl Runner {
                     return;
                 };
                 let key = self.seal_key();
-                let item = item_of(dto, &key);
+                let item = item_of(dto, &key, now_ms());
                 let screen = &mut self.view.notifications;
                 // A phone that is connected gets both the push and this, with the same id.
                 if screen.items.iter().any(|known| known.id == item.id) {
@@ -239,16 +285,26 @@ impl Runner {
             NotificationDestination::Deploy => self.open_deploy_target(target),
             NotificationDestination::Boards => self.open_card_target(&target),
             NotificationDestination::Teams => self.open_team_target(&target),
+            NotificationDestination::Clis
+            | NotificationDestination::Pipelines
+            | NotificationDestination::Tasks => self.open_project_target(target),
             _ => {}
         }
     }
 
-    fn open_notification(&mut self, id: i64) {
-        let screen = &mut self.view.notifications;
-        if screen.banner.as_ref().is_some_and(|b| b.id == id) {
-            screen.banner = None;
+    /// A project's page lives on the computer, so with none open the message is only read.
+    fn open_project_target(&mut self, project: String) {
+        if self.session.is_none() {
+            return;
         }
-        let target = screen
+        self.view.pipelines.show_all = false;
+        self.select_project(Some(project));
+    }
+
+    fn open_notification(&mut self, id: i64) {
+        let target = self
+            .view
+            .notifications
             .items
             .iter()
             .find(|i| i.id == id)
@@ -256,7 +312,14 @@ impl Runner {
         if let Some((destination, target)) = target {
             self.open_destination(destination, target);
         }
+        self.mark_read(id);
+    }
+
+    fn mark_read(&mut self, id: i64) {
         let screen = &mut self.view.notifications;
+        if screen.banner.as_ref().is_some_and(|b| b.id == id) {
+            screen.banner = None;
+        }
         let Some(item) = screen.items.iter_mut().find(|i| i.id == id && !i.read) else {
             return;
         };
@@ -358,6 +421,11 @@ impl Engine {
             }
             r.route_tap(id, category, item_id);
         });
+    }
+
+    /// Marks one read where it is, without opening what it is about.
+    pub fn notification_mark_read(&self, id: i64) {
+        self.run(move |r| r.mark_read(id));
     }
 
     pub fn notification_dismiss_banner(&self) {

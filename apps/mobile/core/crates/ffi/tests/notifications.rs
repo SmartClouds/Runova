@@ -1,7 +1,7 @@
 mod common;
 
-use common::{World, signed_in};
-use runova_ffi::notifications::notification_destination;
+use common::{World, connected, signed_in};
+use runova_ffi::notifications::{notification_action, notification_destination};
 use runova_ffi::view::{NotificationDestination, Section};
 use serde_json::{Value, json};
 
@@ -12,6 +12,12 @@ fn item(id: i64, title: &str, category: &str, read: bool) -> Value {
     json!({"id": id, "kind": category, "title": title, "body": "", "severity": "info",
            "createdAt": "2026-01-02T03:04:05Z", "readAt": if read { json!("x") } else { Value::Null },
            "category": category})
+}
+
+fn about(id: i64, title: &str, category: &str, project: &str) -> Value {
+    let mut item = item(id, title, category, false);
+    item["itemId"] = json!(project);
+    item
 }
 
 fn answer(world: &World) {
@@ -249,4 +255,144 @@ fn each_category_opens_the_screen_it_is_about() {
         notification_destination("agent-needs-input".into(), None),
         NotificationDestination::Inbox
     );
+}
+
+#[test]
+fn what_a_project_is_about_opens_that_projects_page() {
+    use NotificationDestination::{Clis, Inbox, Pipelines, Tasks};
+    let cases = [
+        ("agent-finished", Some("p1"), Clis),
+        ("agent-needs-input", Some("p1"), Clis),
+        ("relay", Some("p1"), Clis),
+        ("pipelines", Some("p1"), Pipelines),
+        ("tasks", Some("p1"), Tasks),
+        // Without the project it names there is no page to open.
+        ("agent-finished", None, Inbox),
+        ("pipelines", None, Inbox),
+        ("tasks", None, Inbox),
+    ];
+
+    for (category, item, destination) in cases {
+        let found = notification_destination(category.into(), item.map(str::to_owned));
+        assert_eq!(found, destination, "{category} {item:?}");
+    }
+}
+
+#[test]
+fn the_action_says_where_it_goes_and_is_missing_where_it_goes_nowhere() {
+    use NotificationDestination::{
+        Account, Boards, Clis, Deploy, Inbox, Monitors, Pipelines, Tasks, Teams,
+    };
+    let cases = [
+        (Clis, true, Some("Open CLIs")),
+        (Pipelines, true, Some("Open pipelines")),
+        (Tasks, true, Some("Open tasks")),
+        (Monitors, false, Some("Open monitors")),
+        (Boards, false, Some("Open card")),
+        (Deploy, true, Some("Open server")),
+        (Teams, true, Some("Open team")),
+        (Account, false, Some("Open account")),
+        // A computer's own pages need the computer open.
+        (Clis, false, None),
+        (Deploy, false, None),
+        (Teams, false, None),
+        // On a computer the account's messages are this inbox.
+        (Account, true, None),
+        (Inbox, true, None),
+    ];
+
+    for (destination, connected, label) in cases {
+        let action = notification_action(destination, connected);
+        assert_eq!(action.as_deref(), label, "{destination:?} {connected}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_one_says_how_long_ago_it_came() {
+    let world = on_inbox().await;
+    let mut fresh = item(3, "Just now", "monitors", false);
+    fresh["createdAt"] = json!(jiff::Timestamp::now().to_string());
+
+    world.feed.notification(fresh);
+    let view = world
+        .until(|v| v.notifications.items.len() == 3, "the new one")
+        .await;
+
+    assert_eq!(view.notifications.items[0].when_label, "just now");
+    assert!(view.notifications.items[1].when_label.ends_with("d ago"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_can_be_marked_read_without_going_anywhere() {
+    let world = on_inbox().await;
+    world.backend.answer("/api/v1/notifications/1", json!({}));
+
+    world.engine.notification_mark_read(1);
+    let view = world.until(|v| v.notifications.items[0].read, "read").await;
+
+    assert_eq!(view.notifications.unread, 0);
+    assert_eq!(view.notifications.banner, None);
+    assert_eq!(
+        world.backend.sent()[0],
+        (
+            "PATCH".to_owned(),
+            "/api/v1/notifications/1".to_owned(),
+            json!({"read": true})
+        )
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn marking_one_already_read_sends_nothing() {
+    let world = on_inbox().await;
+
+    world.engine.notification_mark_read(2);
+    tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+
+    assert!(world.backend.sent().is_empty());
+}
+
+async fn agent_finished(world: &World) {
+    world.backend.answer(
+        LIST,
+        json!({"items": [about(7, "Claude Code finished in Shop", "agent-finished", "p1")],
+               "unread": 1}),
+    );
+    world.backend.answer(PREFERENCES, json!({"items": []}));
+    world.backend.answer("/api/v1/notifications/7", json!({}));
+    world.engine.open_section(Some(Section::Notifications));
+    world
+        .until(|v| !v.notifications.items.is_empty(), "the inbox")
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_what_an_agent_did_opens_its_project() {
+    let world = connected().await;
+    agent_finished(&world).await;
+
+    world.engine.notification_open(7);
+    let view = world
+        .until(
+            |v| v.selected_project.as_deref() == Some("p1"),
+            "the project",
+        )
+        .await;
+
+    assert_eq!(
+        view.notifications.items[0].destination,
+        NotificationDestination::Clis
+    );
+    assert!(view.notifications.items[0].read);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_computer_open_it_is_only_marked_read() {
+    let world = signed_in().await;
+    agent_finished(&world).await;
+
+    world.engine.notification_open(7);
+    let view = world.until(|v| v.notifications.items[0].read, "read").await;
+
+    assert_eq!(view.selected_project, None);
 }

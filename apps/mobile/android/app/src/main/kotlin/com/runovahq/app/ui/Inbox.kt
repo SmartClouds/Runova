@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,29 +25,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.runovahq.app.design.BadgeTone
-import com.runovahq.app.design.RunovaBadge
 import com.runovahq.app.design.RunovaChip
 import com.runovahq.app.design.RunovaEmptyState
 import com.runovahq.app.design.RunovaIcon
+import com.runovahq.app.design.RunovaIconTile
 import com.runovahq.app.design.RunovaIcons
-import com.runovahq.app.design.RunovaListRow
 import com.runovahq.app.design.RunovaShape
+import com.runovahq.app.design.RunovaSwipe
+import com.runovahq.app.design.RunovaSwipeRow
 import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaToggle
 import com.runovahq.app.design.RunovaScreen
-import com.runovahq.app.design.RunovaTopBar
 import com.runovahq.app.design.RunovaType
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.NotificationDestination
 import uniffi.runova_ffi.NotificationItemView
 import uniffi.runova_ffi.NotificationsScreen
+import uniffi.runova_ffi.ProjectSection
+import uniffi.runova_ffi.notificationAction
 
 data class NotificationIntents(
     val open: (Long) -> Unit = {},
+    /** Marks one read where it is, for a swipe to the right. */
+    val markRead: (Long) -> Unit = {},
     val dismissBanner: () -> Unit = {},
     val markAllRead: () -> Unit = {},
     val openSettings: () -> Unit = {},
@@ -59,6 +70,22 @@ fun tabFor(destination: NotificationDestination, connected: Boolean): String = w
     NotificationDestination.DEPLOY -> if (connected) "deploy" else "inbox"
     NotificationDestination.BOARDS -> "boards"
     NotificationDestination.TEAMS -> if (connected) "teams" else "inbox"
+    NotificationDestination.CLIS -> if (connected) projectTab(ProjectSection.CLIS) else "inbox"
+    NotificationDestination.PIPELINES -> if (connected) projectTab(ProjectSection.PIPELINES) else "inbox"
+    NotificationDestination.TASKS -> if (connected) projectTab(ProjectSection.TASKS) else "inbox"
+}
+
+/** What it is about, at a glance. */
+private fun iconOf(destination: NotificationDestination): String = when (destination) {
+    NotificationDestination.CLIS -> RunovaIcons.Terminal
+    NotificationDestination.PIPELINES -> RunovaIcons.Pipelines
+    NotificationDestination.TASKS -> RunovaIcons.DoneAll
+    NotificationDestination.DEPLOY -> RunovaIcons.Deploy
+    NotificationDestination.MONITORS -> RunovaIcons.Monitoring
+    NotificationDestination.BOARDS -> RunovaIcons.Boards
+    NotificationDestination.TEAMS -> RunovaIcons.Team
+    NotificationDestination.ACCOUNT -> RunovaIcons.Account
+    NotificationDestination.INBOX -> RunovaIcons.Notifications
 }
 
 private fun isConnected(view: AppView) = view.connection != null
@@ -71,26 +98,31 @@ fun InboxTab(view: AppView, intents: NotificationIntents, onTab: (String) -> Uni
         return
     }
     if (showTitle) {
-        RunovaScreen(
-            "Inbox",
-            trailing = {
-                RunovaChip("Settings", intents.openSettings, Modifier.padding(end = 8.dp), icon = RunovaIcons.Settings)
-            },
-        ) { InboxBody(view, intents, onTab) }
+        RunovaScreen("Inbox") { InboxBody(view, intents, onTab) }
     } else {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                RunovaChip("Settings", intents.openSettings, icon = RunovaIcons.Settings)
-            }
-            InboxBody(view, intents, onTab)
-        }
+        InboxBody(view, intents, onTab)
+    }
+}
+
+/** Mark all read at the start and Settings at the end, on one row over the list. */
+@Composable
+private fun InboxToolbar(unread: UInt, intents: NotificationIntents) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (unread > 0u) RunovaChip("Mark all read", intents.markAllRead, icon = RunovaIcons.DoneAll)
+        Spacer(Modifier.weight(1f))
+        RunovaChip("Settings", intents.openSettings, icon = RunovaIcons.Settings)
     }
 }
 
 @Composable
 private fun InboxBody(view: AppView, intents: NotificationIntents, onTab: (String) -> Unit) {
     val screen = view.notifications
+    val connected = isConnected(view)
     Column(Modifier.fillMaxSize()) {
+        InboxToolbar(screen.unread, intents)
         when {
             screen.items.isEmpty() && screen.loading -> LoadingRows()
             screen.items.isEmpty() -> RunovaEmptyState(
@@ -98,30 +130,83 @@ private fun InboxBody(view: AppView, intents: NotificationIntents, onTab: (Strin
                 "Nothing new",
                 "What needs you shows up here.",
             )
-            else -> LazyColumn(contentPadding = PaddingValues(16.dp)) {
-                if (screen.unread > 0u) {
-                    item(key = "mark") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            RunovaChip("Mark all read", intents.markAllRead, icon = RunovaIcons.DoneAll)
-                        }
-                    }
-                }
+            else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(screen.items, key = { it.id }) { item ->
-                    RunovaListRow(
-                        title = item.title,
-                        detail = item.body.ifEmpty { null },
-                        icon = RunovaIcons.Notifications,
-                        iconTone = if (item.read) BadgeTone.Neutral else BadgeTone.Primary,
-                        onClick = {
+                    NotificationRow(
+                        item,
+                        action = notificationAction(item.destination, connected),
+                        onOpen = {
                             intents.open(item.id)
-                            onTab(tabFor(item.destination, isConnected(view)))
+                            onTab(tabFor(item.destination, connected))
                         },
-                        trailing = { if (!item.read) RunovaBadge("New", BadgeTone.Primary) },
+                        onRead = { intents.markRead(item.id) },
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * One message. A swipe to the right marks it read where it is, and one to the left, or a tap,
+ * goes where it is about. [action] says where, and is null when it goes nowhere from here.
+ */
+@Composable
+private fun NotificationRow(item: NotificationItemView, action: String?, onOpen: () -> Unit, onRead: () -> Unit) {
+    val colors = RunovaTheme.colors
+    val toRight = if (item.read) null else RunovaSwipe(RunovaIcons.EnvelopeOpen, "Mark as read", colors.severityInfo, run = onRead)
+    val toLeft = action?.let { RunovaSwipe(RunovaIcons.Forward, it, colors.primary, showLabel = true, run = onOpen) }
+    val weight = if (item.read) FontWeight.Normal else FontWeight.SemiBold
+    RunovaSwipeRow(toRight, toLeft) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onOpen)
+                .semantics {
+                    if (!item.read) stateDescription = "Unread"
+                    customActions = listOfNotNull(toRight, toLeft).map { it.asAction() }
+                }
+                .padding(start = 6.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
+                    if (!item.read) Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
+                }
+                RunovaIconTile(iconOf(item.destination), if (item.read) BadgeTone.Neutral else BadgeTone.Primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RunovaText(
+                        item.title,
+                        Modifier.weight(1f),
+                        style = RunovaType.label.copy(fontWeight = weight),
+                        color = colors.foreground.copy(alpha = if (item.read) 0.8f else 1f),
+                        maxLines = 2,
+                    )
+                    if (item.whenLabel.isNotEmpty()) {
+                        RunovaText(
+                            item.whenLabel,
+                            Modifier.padding(top = 1.dp),
+                            style = RunovaType.small.copy(fontWeight = weight),
+                            color = if (item.read) colors.mutedForeground else colors.primary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (item.body.isNotEmpty()) {
+                    RunovaText(item.body, style = RunovaType.small, color = colors.mutedForeground, maxLines = 2)
+                }
+                if (action != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        RunovaText(action, style = RunovaType.caption, color = colors.primary.copy(alpha = 0.9f), maxLines = 1)
+                        RunovaIcon(RunovaIcons.Forward, size = 8.dp, color = colors.primary.copy(alpha = 0.9f))
+                    }
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().padding(start = 76.dp).height(1.dp).background(colors.border.copy(alpha = 0.5f)))
 }
 
 @Composable

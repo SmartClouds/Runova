@@ -305,6 +305,12 @@ pub enum NotificationDestination {
     Boards,
     /// The run of a team of agents (E170).
     Teams,
+    /// The CLIs of the project it names, for an agent that finished or waits, or a relay.
+    Clis,
+    /// The pipelines of the project it names.
+    Pipelines,
+    /// The tasks of the project it names.
+    Tasks,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -315,8 +321,11 @@ pub struct NotificationItemView {
     pub category: String,
     pub destination: NotificationDestination,
     pub read: bool,
-    /// What it is about, as the computer named it: a server, or `<server>:<site>` for an attack.
+    /// What it is about, as the computer named it: a server, `<server>:<site>` for an attack, or
+    /// the project for an agent, a pipeline, a task or a relay.
     pub item_id: Option<String>,
+    /// "5m ago", or nothing when the server sent no time.
+    pub when_label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

@@ -211,6 +211,7 @@ final class AppModel: NSObject, ObservableObject {
             forgetThisPhone: { [weak self] in self?.engine?.forgetThisPhone() },
             notifications: NotificationIntents(
                 open: { [weak self] in self?.engine?.notificationOpen(id: $0) },
+                markRead: { [weak self] in self?.engine?.notificationMarkRead(id: $0) },
                 dismissBanner: { [weak self] in self?.engine?.notificationDismissBanner() },
                 markAllRead: { [weak self] in self?.engine?.notificationsMarkAllRead() },
                 openSettings: { [weak self] in self?.engine?.notificationsOpenSettings() },

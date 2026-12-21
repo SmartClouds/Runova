@@ -667,7 +667,7 @@ final class DeviceTests: XCTestCase {
             items: [
                 NotificationItemView(
                     id: 1, title: "Deploy failed on prod", body: "", category: "deploys", destination: .inbox,
-                    read: false, itemId: nil)
+                    read: false, itemId: nil, whenLabel: "1h ago")
             ],
             unread: 1, loading: false, preferences: [], settingsOpen: false, banner: nil)
         try renderSnapshot(fixtureView(notifications: screen), "inbox", tab: "inbox")

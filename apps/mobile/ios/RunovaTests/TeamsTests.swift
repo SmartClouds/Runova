@@ -110,6 +110,6 @@ final class TeamsTests: XCTestCase {
         XCTAssertEqual(tabFor(.teams, connected: true), "teams")
         XCTAssertEqual(tabFor(.teams, connected: false), "inbox")
         XCTAssertEqual(notificationDestination(category: "relay", itemId: "team:r1"), .teams)
-        XCTAssertEqual(notificationDestination(category: "relay", itemId: "p1"), .inbox)
+        XCTAssertEqual(notificationDestination(category: "relay", itemId: "p1"), .clis)
     }
 }

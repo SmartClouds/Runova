@@ -1,11 +1,5 @@
 import SwiftUI
 
-extension RunovaTextStyle {
-    func weight(_ weight: CGFloat) -> RunovaTextStyle {
-        RunovaTextStyle(size: size, lineHeight: lineHeight, weight: weight, tracking: tracking, fontName: fontName)
-    }
-}
-
 /// A round button with nothing but a sign, at least as large as a finger.
 struct RoundButton: View {
     let icon: String
