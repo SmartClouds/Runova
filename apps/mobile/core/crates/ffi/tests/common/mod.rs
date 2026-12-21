@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod cloudflare;
+pub mod sync_server;
 pub mod website;
 
 use async_trait::async_trait;
@@ -12,7 +13,8 @@ use runova_api::auth::Session;
 use runova_api::http::{HttpError, HttpReply, HttpTransport};
 use runova_crypto::handshake::{Identity, Mode, base64url, derive_password_secret, os_random};
 use runova_ffi::backend::{
-    Backend, BackendError, FileDownload, FileUpload, PhoneRegistration, Refusal, SystemEntry,
+    Backend, BackendError, FileDownload, FileUpload, PhoneRegistration, RawReply, Refusal,
+    SystemEntry,
 };
 use runova_ffi::demo::DemoSwitch;
 use runova_ffi::demo::boards::BoardServer;
@@ -103,6 +105,8 @@ pub struct FakeBackend {
     pub boards: Mutex<Option<BoardServer>>,
     /// Every request made to the boards.
     pub asked: Mutex<Vec<(String, String, Option<Value>)>>,
+    /// The end-to-end sync routes, for the Codes page (E183).
+    pub sync: Mutex<Option<Arc<sync_server::SyncServer>>>,
 }
 
 impl FakeBackend {
@@ -226,6 +230,22 @@ impl Backend for FakeBackend {
                 bytes: vec![1, 2, 3],
             })
             .map_err(|text| Refusal::Problem { status: 0, text })
+    }
+
+    async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+        _max_bytes: usize,
+    ) -> Result<RawReply, Refusal> {
+        let server = self.sync.lock().unwrap().clone();
+        match server {
+            Some(server) if !self.down.load(Ordering::SeqCst) => {
+                server.exchange(method, path, body).await
+            }
+            _ => Err(Refusal::offline()),
+        }
     }
 
     async fn send_json(
@@ -1079,23 +1099,47 @@ pub fn signed_in_store() -> Arc<MemoryStore> {
 
 /// Starts the app over `store`, as a cold start would, and waits for the computers.
 pub async fn start_signed_in(store: Arc<MemoryStore>, unattended: bool) -> World {
-    start_with(store, unattended, None).await
+    start_with(store, unattended, None, None).await
+}
+
+/// The account all Codes tests are signed in as.
+pub const CODES_ACCOUNT: i64 = 11;
+
+/// An app signed in as account 11, whose website has these sync scopes (E183).
+pub async fn signed_in_with_codes(server: Arc<sync_server::SyncServer>) -> World {
+    start_with_codes(signed_in_store(), server).await
+}
+
+/// The same over `store`, as a cold start would.
+pub async fn start_with_codes(
+    store: Arc<MemoryStore>,
+    server: Arc<sync_server::SyncServer>,
+) -> World {
+    start_with(store, false, None, Some(server)).await
 }
 
 /// An app signed in to a website that answers from its OpenAPI snapshot, from the first call on.
 pub async fn signed_in_against(website: Arc<website::Website>) -> World {
-    start_with(signed_in_store(), false, Some(website)).await
+    start_with(signed_in_store(), false, Some(website), None).await
 }
 
 async fn start_with(
     store: Arc<MemoryStore>,
     unattended: bool,
     website: Option<Arc<website::Website>>,
+    codes: Option<Arc<sync_server::SyncServer>>,
 ) -> World {
     let views = Arc::new(Views::default());
     let computer = Arc::new(Computer::default());
     let backend = Arc::new(FakeBackend::default());
     *backend.website.lock().unwrap() = website;
+    if let Some(codes) = codes {
+        backend.answer(
+            "/api/v1/accounts/me",
+            json!({ "id": CODES_ACCOUNT, "email": "erin@example.com" }),
+        );
+        *backend.sync.lock().unwrap() = Some(codes);
+    }
     let feed = Arc::new(FakeFeed::default());
     backend.unattended.store(unattended, Ordering::SeqCst);
     let tokens = AccountTokens::new(store.clone());

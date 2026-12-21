@@ -295,6 +295,8 @@ pub enum Section {
     Teams,
     /// The computer's dashboard, the first tab (E179).
     Dashboard,
+    /// The phone's own one-time codes, synced end to end (E183). Needs no computer.
+    Codes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -2549,6 +2551,8 @@ pub struct AppView {
     pub boards: BoardsScreen,
     /// One project's page and the projects to switch to (E178).
     pub project_page: crate::project_page::ProjectPageView,
+    /// The phone's own one-time codes (E183).
+    pub codes: crate::authenticator::view::CodesScreen,
 }
 
 impl AppView {
@@ -2579,6 +2583,7 @@ impl AppView {
             errors: ErrorsScreen::default(),
             boards: BoardsScreen::default(),
             project_page: Default::default(),
+            codes: Default::default(),
             pipelines: PipelinesScreen::default(),
             account: AccountScreen::default(),
             notifications: NotificationsScreen::default(),

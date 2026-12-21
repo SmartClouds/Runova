@@ -8,7 +8,8 @@ mod host;
 mod hub;
 
 use crate::backend::{
-    Backend, BackendError, FileDownload, FileUpload, PhoneRegistration, Refusal, SystemEntry,
+    Backend, BackendError, FileDownload, FileUpload, PhoneRegistration, RawReply, Refusal,
+    SystemEntry,
 };
 use crate::engine::HubConnector;
 use crate::notifications::{FeedConnector, FeedEvent};
@@ -235,5 +236,19 @@ impl Backend for DemoBackend {
             Some(answer) => answer,
             None => self.live.download(path).await,
         }
+    }
+
+    async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+        max_bytes: usize,
+    ) -> Result<RawReply, Refusal> {
+        // The demo's codes are made up and never synced: nothing of it reaches a real server.
+        if self.switch.in_demo() {
+            return Err(Refusal::offline());
+        }
+        self.live.exchange(method, path, body, max_bytes).await
     }
 }

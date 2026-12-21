@@ -5,5 +5,6 @@
 pub mod client;
 pub mod keyring;
 pub mod store;
+pub mod strength;
 pub mod vault;
 pub mod wire;

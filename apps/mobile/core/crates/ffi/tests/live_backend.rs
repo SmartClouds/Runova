@@ -57,6 +57,15 @@ impl Received {
 
 /// A server that answers every request with `answer` and keeps what it was sent.
 async fn server(answer: &'static str) -> (String, Arc<Mutex<Vec<Received>>>) {
+    answering("200 OK", "", answer.to_owned()).await
+}
+
+/// A server that answers every request with this status, these extra header lines and `answer`.
+async fn answering(
+    status: &'static str,
+    extra: &'static str,
+    answer: String,
+) -> (String, Arc<Mutex<Vec<Received>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let site = format!("http://{}", listener.local_addr().unwrap());
     let received = Arc::new(Mutex::new(Vec::new()));
@@ -67,6 +76,7 @@ async fn server(answer: &'static str) -> (String, Arc<Mutex<Vec<Received>>>) {
                 return;
             };
             let keep = keep.clone();
+            let answer = answer.clone();
             tokio::spawn(async move {
                 let mut bytes = Vec::new();
                 let mut chunk = [0u8; 4096];
@@ -106,7 +116,7 @@ async fn server(answer: &'static str) -> (String, Arc<Mutex<Vec<Received>>>) {
                     body,
                 });
                 let reply = format!(
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
+                    "HTTP/1.1 {status}\r\n{extra}content-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
                     answer.len()
                 );
                 let _ = socket.write_all(reply.as_bytes()).await;
@@ -206,4 +216,50 @@ async fn a_change_as_another_account_goes_out_with_one_content_type_too() {
     let request = received.lock().unwrap()[0].clone();
     assert_eq!(request.all("content-type"), vec!["application/json"]);
     assert_eq!(request.all("authorization"), vec!["Bearer rdt1.other"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exchange_gives_back_the_status_the_body_and_the_server_clock_as_they_came() {
+    let (site, received) = answering(
+        "409 Conflict",
+        "date: Tue, 22 Dec 2026 10:00:00 GMT\r\n",
+        r#"{"title":"This scope already has a key."}"#.to_owned(),
+    )
+    .await;
+
+    let reply = backend(&site)
+        .exchange(
+            "PUT",
+            "/api/v1/sync-scopes/7/keys/current",
+            Some(r#"{"version":1}"#.to_owned()),
+            1024,
+        )
+        .await
+        .expect("an answer");
+
+    assert_eq!(reply.status, 409);
+    assert_eq!(reply.body, r#"{"title":"This scope already has a key."}"#);
+    assert_eq!(reply.date_ms, Some(1_797_933_600_000));
+    let request = received.lock().unwrap()[0].clone();
+    assert_eq!(
+        request.line,
+        "PUT /api/v1/sync-scopes/7/keys/current HTTP/1.1"
+    );
+    assert_eq!(request.all("authorization"), vec!["Bearer rdt1.access"]);
+    assert_eq!(request.all("content-type"), vec!["application/json"]);
+    assert_eq!(request.body, r#"{"version":1}"#);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exchange_reads_no_more_of_an_answer_than_it_can_use() {
+    let (site, _) = answering("200 OK", "", "x".repeat(5000)).await;
+
+    let reply = backend(&site)
+        .exchange("GET", "/api/v1/sync-scopes", None, 1000)
+        .await
+        .expect("an answer");
+
+    // One byte over the limit, so the caller sees that it was too large.
+    assert_eq!(reply.body.len(), 1001);
+    assert_eq!(reply.date_ms, None);
 }

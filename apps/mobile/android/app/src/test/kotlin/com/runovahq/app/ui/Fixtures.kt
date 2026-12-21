@@ -11,6 +11,7 @@ import uniffi.runova_ffi.AccountsView
 import uniffi.runova_ffi.PushLabelView
 import uniffi.runova_ffi.AccountScreen
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.CodesScreen
 import uniffi.runova_ffi.ProjectAgentView
 import uniffi.runova_ffi.ProjectCiView
 import uniffi.runova_ffi.ProjectListView
@@ -252,6 +253,7 @@ fun appView(
         terminals,
         selected,
     ),
+    codes: CodesScreen = CodesScreen(),
 ) = AppView(
     auth,
     true,
@@ -309,6 +311,7 @@ fun appView(
     teams,
     boards,
     projectPage,
+    codes,
 )
 
 /** A project as the core sends it, with what a test does not care about left plain. */

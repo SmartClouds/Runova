@@ -2,7 +2,8 @@
 //! scanned here is read the same.
 
 use runova_crypto::phrase::{
-    PhraseQr, canonical_secret, is_valid_phrase, parse_phrase_qr, phrase_to_entropy,
+    PhraseQr, canonical_secret, entropy_to_phrase, is_valid_phrase, parse_phrase_qr,
+    phrase_to_entropy,
 };
 use serde_json::Value;
 
@@ -29,6 +30,27 @@ fn reads_the_bytes_behind_each_vector_phrase() {
         let entropy = phrase_to_entropy(text(case, "phrase")).expect("a phrase");
         assert_eq!(hex::encode(entropy.as_slice()), text(case, "entropy"));
         assert!(is_valid_phrase(text(case, "phrase")));
+    }
+}
+
+#[test]
+fn writes_each_vector_phrase_from_its_bytes() {
+    let file = vectors();
+    for case in list(&file, "entropy") {
+        let bytes: [u8; 32] = hex::decode(text(case, "entropy"))
+            .unwrap()
+            .try_into()
+            .unwrap();
+        assert_eq!(entropy_to_phrase(&bytes).as_str(), text(case, "phrase"));
+    }
+}
+
+#[test]
+fn a_written_phrase_reads_back_to_the_same_bytes() {
+    for seed in 0u8..=40 {
+        let bytes = [seed.wrapping_mul(37).wrapping_add(11); 32].map(|b| b ^ seed);
+        let phrase = entropy_to_phrase(&bytes);
+        assert_eq!(phrase_to_entropy(&phrase).unwrap().as_slice(), &bytes);
     }
 }
 

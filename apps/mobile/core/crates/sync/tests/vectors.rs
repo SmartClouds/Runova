@@ -5,8 +5,8 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use runova_sync::keyring::{
-    KeyError, Place, ScopeKey, kdf_within_bounds, open_record, read_envelope, seal_record,
-    seal_record_with_iv, unwrap_with_passphrase, unwrap_with_recovery,
+    KdfCost, KeyError, Place, ScopeKey, kdf_within_bounds, make_scope_key, open_record,
+    read_envelope, seal_record, seal_record_with_iv, unwrap_with_passphrase, unwrap_with_recovery,
 };
 use runova_sync::wire::{Decoded, decode_record, encode_sealed_all};
 use serde_json::{Map, Value, json};
@@ -333,4 +333,75 @@ fn a_record_without_its_key_waits_and_a_newer_format_is_refused() {
             "{junk}"
         );
     }
+}
+
+fn same_shape(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(k, v)| b.get(k).is_some_and(|w| same_shape(v, w)))
+        }
+        (Value::String(_), Value::String(_)) => true,
+        (Value::Number(_), Value::Number(_)) => true,
+        _ => false,
+    }
+}
+
+#[test]
+fn a_key_made_here_is_wrapped_exactly_as_the_desktop_wraps_one() {
+    let file = vectors();
+    let cheap = KdfCost {
+        log_n: 10,
+        r: 8,
+        p: 1,
+    };
+    let made = make_scope_key(7, "a long passphrase here", 1, cheap).expect("makes");
+    assert!(
+        same_shape(&made.envelope, &file["envelope"]),
+        "{}",
+        made.envelope
+    );
+    assert_eq!(made.envelope["version"], 1);
+    assert_eq!(made.envelope["passphrase"]["kdf"]["N"], 1024);
+    assert!(kdf_within_bounds(&made.envelope["passphrase"]["kdf"]));
+    let envelope = read_envelope(&made.envelope).expect("reads");
+    let by_passphrase = unwrap_with_passphrase(&envelope, "a long passphrase here", 7).unwrap();
+    assert_eq!(by_passphrase, made.key);
+    assert_eq!(made.recovery_phrase.split(' ').count(), 24);
+    let by_phrase = unwrap_with_recovery(&envelope, &made.recovery_phrase, 7).unwrap();
+    assert_eq!(by_phrase, made.key);
+    // It is bound to its scope and version, like the desktop's.
+    assert!(unwrap_with_passphrase(&envelope, "a long passphrase here", 8).is_err());
+    // Each key, salt and IV is new.
+    let again = make_scope_key(7, "a long passphrase here", 1, cheap).unwrap();
+    assert_ne!(again.key, made.key);
+    assert_ne!(again.recovery_phrase, made.recovery_phrase);
+    assert_ne!(
+        again.envelope["passphrase"]["kdf"]["salt"],
+        made.envelope["passphrase"]["kdf"]["salt"]
+    );
+    assert_ne!(
+        again.envelope["recovery"]["iv"],
+        made.envelope["recovery"]["iv"]
+    );
+    assert!(!format!("{made:?}").contains(made.recovery_phrase.as_str()));
+}
+
+#[test]
+fn a_key_is_made_only_with_a_passphrase_as_long_as_the_desktop_asks_for() {
+    let cost = KdfCost::DEFAULT;
+    assert_eq!((cost.log_n, cost.r, cost.p), (16, 8, 1));
+    assert_eq!(
+        make_scope_key(7, "eleven char", 1, cost).err(),
+        Some(KeyError::ShortPassphrase)
+    );
+    assert_eq!(
+        make_scope_key(7, "            ", 1, cost).err(),
+        Some(KeyError::WeakPassphrase)
+    );
+    assert_eq!(
+        make_scope_key(7, "password1234", 1, cost).err(),
+        Some(KeyError::WeakPassphrase)
+    );
 }

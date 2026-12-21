@@ -9,6 +9,7 @@ pub mod accounts;
 pub mod agents;
 pub mod app_lock;
 pub(crate) mod app_lock_view;
+pub mod authenticator;
 pub mod backend;
 pub mod boards;
 pub mod clis;

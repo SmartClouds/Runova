@@ -17,7 +17,8 @@
 
 use crate::client::{self, PUSH_LIMIT, PushRecord, RecordDto, ScopeInfo, SyncError, SyncTransport};
 use crate::keyring::{
-    ItemPlace, ScopeKey, read_envelope, unwrap_with_passphrase, unwrap_with_recovery,
+    ItemPlace, KdfCost, MadeKey, ScopeKey, make_scope_key, read_envelope, unwrap_with_passphrase,
+    unwrap_with_recovery,
 };
 use crate::wire::{Decoded, decode_record, encode_sealed_all};
 use base64::Engine as _;
@@ -266,6 +267,23 @@ fn now_ms() -> i64 {
 }
 
 impl VaultSync {
+    /// A state made on the phone alone and never synced: the demo's sample codes. Each scope comes
+    /// with its key and the entries it holds.
+    pub fn offline(scopes: Vec<(ScopeInfo, ScopeKey, Vec<Entry>)>) -> Self {
+        let mut sync = VaultSync::default();
+        for (info, key, entries) in scopes {
+            let mut scope = ScopeState::new(info);
+            scope.keys.insert(key.version(), key);
+            for entry in entries {
+                if let Some(id) = entry.get("id").and_then(Value::as_str).map(str::to_owned) {
+                    scope.held.insert(id, Held::new(1, Some(entry), false));
+                }
+            }
+            sync.scopes.insert(scope.info.id, scope);
+        }
+        sync
+    }
+
     /// The scopes the account can see, as the last sync found them.
     pub fn scopes(&self) -> impl Iterator<Item = &ScopeInfo> {
         self.scopes.values().map(|s| &s.info)
@@ -298,6 +316,13 @@ impl VaultSync {
         self.scopes
             .get(&scope_id)
             .is_some_and(|s| s.info.key_version.is_some() && s.current_key().is_none())
+    }
+
+    /// The account has no key for this scope at all yet: nothing can be synced until one is made.
+    pub fn has_no_key_yet(&self, scope_id: i64) -> bool {
+        self.scopes
+            .get(&scope_id)
+            .is_some_and(|s| s.info.key_version.is_none() && s.max_key_version.is_none())
     }
 
     /// Records this phone could not open for want of a key.
@@ -362,6 +387,82 @@ impl VaultSync {
         Ok(())
     }
 
+    /// Makes the first key of the account's own scope, stores it wrapped on the server and holds
+    /// it. Returns the recovery phrase, to be shown once. Refused for a team (made by its owner on
+    /// a computer) and whenever the server has a key already.
+    pub async fn set_up_key(
+        &mut self,
+        transport: &dyn SyncTransport,
+        scope_id: i64,
+        passphrase: &str,
+        cost: KdfCost,
+    ) -> Result<Zeroizing<String>, SyncError> {
+        let made = self
+            .make_first_key(transport, scope_id, passphrase, cost)
+            .await?;
+        self.store_first_key(transport, scope_id, &made).await?;
+        Ok(made.recovery_phrase)
+    }
+
+    /// The first step of `set_up_key`: a new key for the account's own scope, made only when the
+    /// server says once more that it has none. Nothing is stored or held yet, so the caller can
+    /// keep the recovery phrase before the key reaches the server.
+    pub async fn make_first_key(
+        &self,
+        transport: &dyn SyncTransport,
+        scope_id: i64,
+        passphrase: &str,
+        cost: KdfCost,
+    ) -> Result<MadeKey, SyncError> {
+        let scope = self.scopes.get(&scope_id).ok_or(SyncError::NotFound)?;
+        if scope.info.team_id.is_some() || !scope.info.can_write {
+            return Err(SyncError::Forbidden);
+        }
+        if !self.has_no_key_yet(scope_id) {
+            return Err(SyncError::KeyChanged);
+        }
+        // Asked again just before: a list that left a key out must not fork the account.
+        if client::current_key(transport, scope_id).await?.is_some() {
+            return Err(SyncError::KeyChanged);
+        }
+        let passphrase = Zeroizing::new(passphrase.to_owned());
+        let made =
+            tokio::task::spawn_blocking(move || make_scope_key(scope_id, &passphrase, 1, cost))
+                .await
+                .map_err(|_| SyncError::Server(0))??;
+        Ok(made)
+    }
+
+    /// The second step: stores the made key on the server and holds it. Sending the same key
+    /// again is safe. When the answer is lost, or the server says it has a key, the server is asked
+    /// which key it holds: if it is this one, it was stored.
+    pub async fn store_first_key(
+        &mut self,
+        transport: &dyn SyncTransport,
+        scope_id: i64,
+        made: &MadeKey,
+    ) -> Result<(), SyncError> {
+        let scope = self.scopes.get(&scope_id).ok_or(SyncError::NotFound)?;
+        if scope.info.team_id.is_some() || !scope.info.can_write {
+            return Err(SyncError::Forbidden);
+        }
+        if let Err(error) = client::put_key(transport, scope_id, 1, &made.envelope).await {
+            let ours = match client::current_key(transport, scope_id).await {
+                Ok(Some(held)) => held == made.envelope,
+                _ => false,
+            };
+            if !ours {
+                return Err(error);
+            }
+        }
+        if let Some(scope) = self.scopes.get_mut(&scope_id) {
+            scope.info.key_version = Some(1);
+            scope.max_key_version = Some(1);
+            scope.keys.insert(1, made.key.clone());
+        }
+        Ok(())
+    }
+
     fn writable(&mut self, scope_id: i64) -> Result<&mut ScopeState, SyncError> {
         let scope = self.scopes.get_mut(&scope_id).ok_or(SyncError::NotFound)?;
         if !scope.info.can_write {
@@ -381,8 +482,10 @@ impl VaultSync {
             .filter(|id| valid_item_id(id))
             .ok_or(SyncError::Malformed)?
             .to_owned();
-        let size = entry_size(&entry);
         let scope = self.writable(scope_id)?;
+        let held = scope.held.get(&id).and_then(|h| h.entry.as_ref());
+        let (entry, _) = with_higher_counter(held, entry);
+        let size = entry_size(&entry);
         if !scope.fits(&id, size) {
             return Err(SyncError::TooLarge);
         }

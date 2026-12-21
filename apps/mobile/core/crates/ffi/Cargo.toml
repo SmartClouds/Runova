@@ -15,6 +15,7 @@ runova-api = { path = "../api" }
 runova-link = { path = "../link" }
 runova-protocol.workspace = true
 runova-sync.workspace = true
+runova-otp.workspace = true
 runova-rpc = { path = "../rpc" }
 runova-session = { path = "../session" }
 runova-term = { path = "../term" }

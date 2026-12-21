@@ -499,7 +499,6 @@ pub fn read_otp(text: &str) -> Result<OtpParams, OtpError> {
     })
 }
 
-/// The canonical link: every setting written out, so any authenticator reads it the same.
 /// What to keep when a synced copy of an entry arrives. An HOTP counter only ever goes up, or codes
 /// already used would work again, so when both copies hold the same key and settings the higher
 /// counter is kept. Anything else is taken as it arrived. `packages/core` does the same.
@@ -520,6 +519,7 @@ pub fn keep_higher_otp_counter(local: &str, incoming: &str) -> String {
     write_otp_link(&kept)
 }
 
+/// The canonical link: every setting written out, so any authenticator reads it the same.
 pub fn write_otp_link(otp: &OtpParams) -> String {
     // With no issuer, an account holding a colon gets an empty issuer before it, or it would be
     // read back as `issuer:account`.

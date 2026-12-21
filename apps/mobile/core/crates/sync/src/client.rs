@@ -131,13 +131,13 @@ pub struct Pushed {
 /// The largest key answer read: an envelope is a few hundred bytes.
 const MAX_KEY_REPLY_BYTES: usize = 64 * 1024;
 
-async fn call<T: DeserializeOwned>(
+async fn exchange(
     transport: &dyn SyncTransport,
     method: &str,
     path: &str,
     body: Option<Value>,
     max_bytes: usize,
-) -> Result<(T, Option<i64>), SyncError> {
+) -> Result<Reply, SyncError> {
     let reply = transport
         .request(method, path, body.map(|b| b.to_string()))
         .await
@@ -155,6 +155,17 @@ async fn call<T: DeserializeOwned>(
         429 => return Err(SyncError::Busy),
         status => return Err(SyncError::Server(status)),
     }
+    Ok(reply)
+}
+
+async fn call<T: DeserializeOwned>(
+    transport: &dyn SyncTransport,
+    method: &str,
+    path: &str,
+    body: Option<Value>,
+    max_bytes: usize,
+) -> Result<(T, Option<i64>), SyncError> {
+    let reply = exchange(transport, method, path, body, max_bytes).await?;
     // Read straight into the shapes below, so an answer of any other shape fails at its first
     // wrong value instead of being built up in memory first.
     let value = serde_json::from_str(&reply.body).map_err(|_| SyncError::Malformed)?;
@@ -333,4 +344,19 @@ pub async fn push(
             .map(record_of)
             .collect::<Result<_, _>>()?,
     })
+}
+
+/// Stores a scope's first key. The server answers 409 when it has one already, and that answer is
+/// kept to: a key is never made over another.
+pub async fn put_key(
+    transport: &dyn SyncTransport,
+    scope_id: i64,
+    version: u32,
+    envelope: &Value,
+) -> Result<(), SyncError> {
+    let path = format!("/api/v1/sync-scopes/{scope_id}/keys/current");
+    let body = json!({ "version": version, "envelope": envelope });
+    exchange(transport, "PUT", &path, Some(body), MAX_KEY_REPLY_BYTES)
+        .await
+        .map(|_| ())
 }

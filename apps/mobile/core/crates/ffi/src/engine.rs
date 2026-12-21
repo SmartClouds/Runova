@@ -381,6 +381,8 @@ pub(crate) struct Runner {
     pub(crate) receive: crate::receive::ReceiveState,
     /// Several accounts on the phone (E118).
     pub(crate) accounts: AccountsState,
+    /// The phone's own one-time codes (E183).
+    pub(crate) codes: crate::authenticator::CodesState,
     commands: mpsc::UnboundedSender<Command>,
 }
 
@@ -462,6 +464,7 @@ impl Runner {
             send: Default::default(),
             receive: Default::default(),
             accounts: Default::default(),
+            codes: Default::default(),
             commands,
         }
     }
@@ -558,6 +561,7 @@ impl Runner {
             self.forget_secret();
         }
         self.view.vault.on_show = on_vault;
+        self.codes_shown(section == Some(Section::Codes));
         self.section = section;
         self.start_ticking();
     }
@@ -569,7 +573,13 @@ impl Runner {
         // Cloud monitors come from Runova itself, so they need no computer.
         let needs_computer = !matches!(
             self.section,
-            Some(Section::Monitoring | Section::Account | Section::Notifications | Section::Boards)
+            Some(
+                Section::Monitoring
+                    | Section::Account
+                    | Section::Notifications
+                    | Section::Boards
+                    | Section::Codes
+            )
         );
         if self.section.is_none() || (needs_computer && self.session.is_none()) {
             return;
@@ -611,6 +621,7 @@ impl Runner {
             Some(Section::Tasks) => self.refresh_tasks(),
             Some(Section::Boards) => self.refresh_boards(),
             Some(Section::Teams) => self.refresh_teams(),
+            Some(Section::Codes) => self.refresh_codes(),
             None => {}
         }
     }
@@ -737,6 +748,7 @@ impl Runner {
     }
 
     fn publish(&mut self) {
+        self.draw_codes();
         crate::failures::plain_errors(&mut self.view);
         crate::clis::draw(&mut self.view);
         crate::project_page::draw(&mut self.view);
@@ -746,8 +758,16 @@ impl Runner {
                     vault,
                     cloudflare,
                     recovery_phrases,
+                    codes,
                     ..
                 } = old;
+                if let Some(mut shown) = codes.revealed {
+                    shown.key.zeroize();
+                    shown.link.zeroize();
+                }
+                if let Some(mut set_up) = codes.set_up {
+                    set_up.phrase.iter_mut().for_each(Zeroize::zeroize);
+                }
                 if let Some(mut shown) = recovery_phrases.revealed {
                     shown.words.iter_mut().for_each(Zeroize::zeroize);
                     shown.qr_payload.zeroize();
@@ -886,6 +906,7 @@ impl Runner {
         self.view.notifications = Default::default();
         self.clear_boards();
         self.clear_teams();
+        self.clear_codes();
         self.view.encryption = None;
         self.pending_step_up = None;
         self.stop_all_sends();
@@ -1151,12 +1172,14 @@ impl Runner {
                 self.let_go_at = Some(Instant::now() + Duration::from_millis(grace_ms));
                 self.app_lock_backgrounded();
                 self.phrase_hide();
+                self.codes_backgrounded();
             }
             Command::Lifecycle(AppLifecycle::Foregrounded) => {
                 self.view.vault.in_background = false;
                 self.let_go_at = None;
                 self.send.hold_hub = false;
                 self.app_lock_foregrounded();
+                self.codes_foregrounded();
                 if self.view.auth == AuthState::SignedIn && self.hub.is_none() {
                     self.boot();
                 }

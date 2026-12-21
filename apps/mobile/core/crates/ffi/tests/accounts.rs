@@ -8,7 +8,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use runova_api::auth::Session;
 use runova_api::http::{HttpError, HttpReply, HttpTransport};
 use runova_ffi::accounts::push_account_label;
-use runova_ffi::backend::{Backend, BackendError, PhoneRegistration, SystemEntry};
+use runova_ffi::backend::{
+    Backend, BackendError, PhoneRegistration, RawReply, Refusal, SystemEntry,
+};
 use runova_ffi::engine::{Dependencies, Engine, HubConnector};
 use runova_ffi::secure::{AccountTokens, SecureStore};
 use runova_ffi::view::ViewListener;
@@ -161,6 +163,47 @@ impl Backend for FakeBackend {
             unattended: false,
             features: None,
         }])
+    }
+
+    /// The sync routes the Codes page reads (E183). Each account has one scope with no key yet,
+    /// named for it; the home account's list comes slowly.
+    async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        _body: Option<String>,
+        _max_bytes: usize,
+    ) -> Result<RawReply, Refusal> {
+        let token = self.token().await.map_err(|_| Refusal::SignedOut)?;
+        let bare = path.split('?').next().unwrap_or("");
+        let body = match (method, bare) {
+            ("GET", "/api/v1/sync-scopes") => {
+                let (id, name) = if token == "rd1.2" {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    (70, "Home scope")
+                } else {
+                    (10, "Work scope")
+                };
+                json!({ "items": [{
+                    "id": id, "kind": "personal", "teamId": null, "name": name,
+                    "canWrite": true, "canManage": true, "latestRevision": 0, "epoch": 1,
+                    "keyVersion": null, "policy": {},
+                }] })
+            }
+            ("GET", changes) if changes.ends_with("/changes") => {
+                json!({ "records": [], "next": 0, "more": false })
+            }
+            _ => json!({ "title": "Not here" }),
+        };
+        Ok(RawReply {
+            status: if body.get("title").is_some() {
+                404
+            } else {
+                200
+            },
+            body: body.to_string(),
+            date_ms: None,
+        })
     }
 
     async fn get_json(&self, path: &str) -> Result<Value, BackendError> {
@@ -877,4 +920,19 @@ fn a_push_names_its_account_only_when_the_phone_holds_more_than_one() {
         None
     );
     assert_eq!(push_account_label(None, Some("work-tag-123".into())), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn codes_synced_for_the_account_left_behind_never_land_in_the_next_ones() {
+    let world = two_accounts().await;
+    // The home account's first sync of its codes is still on its way.
+    world.engine.switch_account(11);
+    world.until(|v| in_use(v, WORK), "the work account").await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+
+    let work = world.store.get("vault-sync:11".into()).unwrap_or_default();
+    assert!(work.contains("Work scope"), "{work}");
+    assert!(!work.contains("Home scope"), "{work}");
+    let home = world.store.get("vault-sync:22".into()).unwrap_or_default();
+    assert!(!home.contains("Work scope"), "{home}");
 }

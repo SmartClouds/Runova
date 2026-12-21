@@ -136,23 +136,57 @@ impl Runner {
             self.view.recovery_phrases.notice = Some(ALREADY_SAVED.to_owned());
             return;
         }
-        let id = URL_SAFE_NO_PAD.encode(os_random(9));
         let label = read
             .label
             .filter(|l| !l.trim().is_empty())
             .unwrap_or_else(|| PLAIN_NAME.to_owned());
-        self.deps
-            .secure
-            .set(phrase_key(&id), read.phrase.as_str().to_owned());
+        self.keep_phrase(&mut saved, &read.phrase, label.clone(), read.purpose);
+        self.view.recovery_phrases.notice = Some(format!("Saved {label}."));
+    }
+
+    fn keep_phrase(
+        &mut self,
+        saved: &mut Vec<Saved>,
+        phrase: &str,
+        label: String,
+        purpose: Option<String>,
+    ) -> String {
+        let id = URL_SAFE_NO_PAD.encode(os_random(9));
+        self.deps.secure.set(phrase_key(&id), phrase.to_owned());
         saved.push(Saved {
-            id,
-            label: label.clone(),
-            purpose: read.purpose,
+            id: id.clone(),
+            label,
+            purpose,
             saved_at_ms: now_ms(),
         });
+        self.save_index(saved);
+        self.load_recovery_phrases();
+        id
+    }
+
+    /// Keeps a phrase made on this phone (E183): the recovery phrase of the account's first sync
+    /// key, kept like a scanned one, behind the same check.
+    /// Returns the id it is kept under.
+    pub(crate) fn keep_made_phrase(&mut self, phrase: &str, label: &str, purpose: &str) -> String {
+        let mut saved = self.saved_phrases();
+        self.keep_phrase(
+            &mut saved,
+            phrase,
+            label.to_owned(),
+            Some(purpose.to_owned()),
+        )
+    }
+
+    /// Takes back a phrase made on this phone whose key the server refused, so it opens nothing.
+    pub(crate) fn forget_made_phrase(&mut self, id: &str) {
+        let saved: Vec<Saved> = self
+            .saved_phrases()
+            .into_iter()
+            .filter(|s| s.id != id)
+            .collect();
+        self.deps.secure.remove(phrase_key(id));
         self.save_index(&saved);
         self.load_recovery_phrases();
-        self.view.recovery_phrases.notice = Some(format!("Saved {label}."));
     }
 
     fn phrase_reveal(&mut self, id: String) {

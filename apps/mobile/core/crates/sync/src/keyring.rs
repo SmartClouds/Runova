@@ -13,8 +13,8 @@ use aes_gcm::{Aes256Gcm, Key, Nonce};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hkdf::Hkdf;
-use runova_crypto::phrase::{canonical_secret, phrase_to_entropy};
-use serde_json::Value;
+use runova_crypto::phrase::{canonical_secret, entropy_to_phrase, phrase_to_entropy};
+use serde_json::{Value, json};
 use sha2::Sha256;
 use std::fmt;
 use thiserror::Error;
@@ -46,6 +46,44 @@ pub enum KeyError {
     NotSealed,
     #[error("A record that does not open: changed, or not where it belongs.")]
     DoesNotOpen,
+    #[error("Use at least 12 characters. A few unrelated words work well.")]
+    ShortPassphrase,
+    #[error("That passphrase is too easy to guess. Add more words or make it longer.")]
+    WeakPassphrase,
+}
+
+/// What scrypt costs for a new key: N as a power of two, r and p.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KdfCost {
+    pub log_n: u8,
+    pub r: u32,
+    pub p: u32,
+}
+
+impl KdfCost {
+    /// The desktop's `DEFAULT_VAULT_KDF_COST`: N 2^16, r 8, p 1 (64 MB).
+    pub const DEFAULT: KdfCost = KdfCost {
+        log_n: 16,
+        r: 8,
+        p: 1,
+    };
+}
+
+/// A new scope key, its envelope for the server, and the recovery phrase to show once.
+#[derive(Clone)]
+pub struct MadeKey {
+    pub key: ScopeKey,
+    pub envelope: Value,
+    pub recovery_phrase: Zeroizing<String>,
+}
+
+impl fmt::Debug for MadeKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MadeKey")
+            .field("version", &self.key.version)
+            .field("recovery_phrase", &"<hidden>")
+            .finish()
+    }
 }
 
 /// A scope's data key and its version. Wiped when dropped; never printed.
@@ -246,6 +284,110 @@ fn open(key: &[u8; KEY_BYTES], wrapped: &Wrapped, aad: &str) -> Option<Zeroizing
         .map(Zeroizing::new)
 }
 
+fn random<const N: usize>() -> [u8; N] {
+    let mut bytes = [0u8; N];
+    getrandom::fill(&mut bytes).expect("the OS random generator");
+    bytes
+}
+
+/// `{iv, authTag, ciphertext}` as the desktop's `encrypt` writes them, under a fresh IV.
+fn wrap(key: &[u8; KEY_BYTES], plaintext: &[u8], aad: &str) -> Value {
+    let iv = random::<IV_BYTES>();
+    let sealed = cipher(key)
+        .encrypt(
+            &Nonce::from(iv),
+            Payload {
+                msg: plaintext,
+                aad: aad.as_bytes(),
+            },
+        )
+        .expect("AES-GCM seals 32 bytes");
+    let (ciphertext, tag) = sealed.split_at(sealed.len() - TAG_BYTES);
+    json!({
+        "iv": STANDARD.encode(iv),
+        "authTag": STANDARD.encode(tag),
+        "ciphertext": STANDARD.encode(ciphertext),
+    })
+}
+
+fn passphrase_kek(
+    secret: &str,
+    salt: &str,
+    log_n: u8,
+    r: u32,
+    p: u32,
+) -> Result<Zeroizing<[u8; KEY_BYTES]>, KeyError> {
+    let params = scrypt::Params::new(log_n, r, p).map_err(|_| KeyError::OutOfRange)?;
+    let mut kek = Zeroizing::new([0u8; KEY_BYTES]);
+    // The desktop passes the base64 salt to Node's scrypt as a string: its UTF-8 bytes are the salt.
+    scrypt::scrypt(secret.as_bytes(), salt.as_bytes(), &params, kek.as_mut())
+        .map_err(|_| KeyError::OutOfRange)?;
+    Ok(kek)
+}
+
+fn recovery_kek(
+    recovery: &[u8; KEY_BYTES],
+    salt: &[u8],
+) -> Result<Zeroizing<[u8; KEY_BYTES]>, KeyError> {
+    let mut kek = Zeroizing::new([0u8; KEY_BYTES]);
+    Hkdf::<Sha256>::new(Some(salt), recovery)
+        .expand(KEY_FORMAT.as_bytes(), kek.as_mut())
+        .map_err(|_| KeyError::BadEnvelope)?;
+    Ok(kek)
+}
+
+/// A new data key for a scope, wrapped by the passphrase and by a new recovery key, as the
+/// desktop's `createScopeKey` makes one. The phrase is shown once and kept nowhere.
+pub fn make_scope_key(
+    scope_id: i64,
+    passphrase: &str,
+    version: u32,
+    cost: KdfCost,
+) -> Result<MadeKey, KeyError> {
+    match crate::strength::passphrase_problem(passphrase) {
+        Some(crate::strength::PassphraseProblem::Short) => return Err(KeyError::ShortPassphrase),
+        Some(crate::strength::PassphraseProblem::Weak) => return Err(KeyError::WeakPassphrase),
+        None => {}
+    }
+    let data = Zeroizing::new(random::<KEY_BYTES>());
+    let recovery = Zeroizing::new(random::<KEY_BYTES>());
+    let salt = STANDARD.encode(random::<32>());
+    let secret = canonical_secret(passphrase);
+    let kek = passphrase_kek(&secret, &salt, cost.log_n, cost.r, cost.p)?;
+    let mut by_passphrase = wrap(
+        &kek,
+        data.as_slice(),
+        &wrap_aad(scope_id, version, "passphrase"),
+    );
+    by_passphrase["kdf"] = json!({
+        "name": "scrypt",
+        "N": 1u64 << cost.log_n,
+        "r": cost.r,
+        "p": cost.p,
+        "salt": salt,
+    });
+    let recovery_salt = random::<32>();
+    let mut by_recovery = wrap(
+        &*recovery_kek(&recovery, &recovery_salt)?,
+        data.as_slice(),
+        &wrap_aad(scope_id, version, "recovery"),
+    );
+    by_recovery["salt"] = Value::from(STANDARD.encode(recovery_salt));
+    let envelope = json!({
+        "version": version,
+        "passphrase": by_passphrase,
+        "recovery": by_recovery,
+    });
+    if read_kdf(&envelope["passphrase"]["kdf"]).is_none() {
+        return Err(KeyError::OutOfRange);
+    }
+    Ok(MadeKey {
+        key: ScopeKey::new(version, *data),
+        envelope,
+        recovery_phrase: entropy_to_phrase(&recovery),
+    })
+}
+
 fn wrap_aad(scope_id: i64, version: u32, how: &str) -> String {
     format!("{KEY_FORMAT}|{scope_id}|{version}|{how}")
 }
@@ -263,17 +405,8 @@ pub fn unwrap_with_passphrase(
     scope_id: i64,
 ) -> Result<ScopeKey, KeyError> {
     let kdf = read_kdf(&envelope.kdf).ok_or(KeyError::OutOfRange)?;
-    let params = scrypt::Params::new(kdf.log_n, kdf.r, kdf.p).map_err(|_| KeyError::OutOfRange)?;
     let secret = canonical_secret(passphrase);
-    let mut kek = Zeroizing::new([0u8; KEY_BYTES]);
-    // The desktop passes the base64 salt to Node's scrypt as a string: its UTF-8 bytes are the salt.
-    scrypt::scrypt(
-        secret.as_bytes(),
-        kdf.salt.as_bytes(),
-        &params,
-        kek.as_mut(),
-    )
-    .map_err(|_| KeyError::OutOfRange)?;
+    let kek = passphrase_kek(&secret, &kdf.salt, kdf.log_n, kdf.r, kdf.p)?;
     let aad = wrap_aad(scope_id, envelope.version, "passphrase");
     let opened = open(&kek, &envelope.passphrase, &aad).ok_or(KeyError::WrongPassphrase)?;
     as_key(envelope.version, &opened).ok_or(KeyError::BadEnvelope)
@@ -325,10 +458,7 @@ pub fn unwrap_with_recovery(
     let recovery = phrase_to_entropy(recovery)
         .or_else(|| legacy_recovery_key(recovery))
         .ok_or(KeyError::NotRecoveryKey)?;
-    let mut kek = Zeroizing::new([0u8; KEY_BYTES]);
-    Hkdf::<Sha256>::new(Some(&envelope.recovery_salt), recovery.as_slice())
-        .expand(KEY_FORMAT.as_bytes(), kek.as_mut())
-        .map_err(|_| KeyError::BadEnvelope)?;
+    let kek = recovery_kek(&recovery, &envelope.recovery_salt)?;
     let aad = wrap_aad(scope_id, envelope.version, "recovery");
     let opened = open(&kek, &envelope.recovery, &aad).ok_or(KeyError::WrongRecoveryKey)?;
     as_key(envelope.version, &opened).ok_or(KeyError::BadEnvelope)
@@ -368,9 +498,7 @@ pub fn open_record(
 
 /// Seals `plaintext` (JSON text) for its place under a fresh random IV.
 pub fn seal_record(key: &ScopeKey, place: &Place<'_>, plaintext: &str) -> String {
-    let mut iv = [0u8; IV_BYTES];
-    getrandom::fill(&mut iv).expect("the OS random generator");
-    seal_record_with_iv(key, place, plaintext, iv)
+    seal_record_with_iv(key, place, plaintext, random::<IV_BYTES>())
 }
 
 /// `seal_record` with a chosen IV, so tests can compare with the desktop byte for byte. An IV must

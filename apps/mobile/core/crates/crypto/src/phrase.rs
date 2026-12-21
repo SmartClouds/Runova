@@ -27,6 +27,16 @@ pub const PURPOSES: [&str; 6] = [
     "servers-passkey",
 ];
 
+fn word_list() -> &'static [&'static str] {
+    static LIST: OnceLock<Vec<&'static str>> = OnceLock::new();
+    LIST.get_or_init(|| {
+        include_str!("phrase_words.txt")
+            .lines()
+            .filter(|line| !line.is_empty())
+            .collect()
+    })
+}
+
 fn words() -> &'static HashMap<&'static str, u16> {
     static WORDS: OnceLock<HashMap<&'static str, u16>> = OnceLock::new();
     WORDS.get_or_init(|| {
@@ -72,6 +82,27 @@ pub fn is_valid_phrase(text: &str) -> bool {
 /// The text a key is derived from: a phrase in its one form, anything else exactly as typed.
 pub fn canonical_secret(text: &str) -> Zeroizing<String> {
     read(text).map_or_else(|| Zeroizing::new(text.to_owned()), |(phrase, _)| phrase)
+}
+
+/// The 24 words for 32 bytes, as the desktop writes a new recovery key.
+pub fn entropy_to_phrase(entropy: &[u8; ENTROPY_BYTES]) -> Zeroizing<String> {
+    let mut bits = Zeroizing::new([0u8; ENTROPY_BYTES + 1]);
+    bits[..ENTROPY_BYTES].copy_from_slice(entropy);
+    bits[ENTROPY_BYTES] = Sha256::digest(entropy)[0];
+    let list = word_list();
+    let mut phrase = Zeroizing::new(String::with_capacity(WORD_COUNT * 9));
+    for n in 0..WORD_COUNT {
+        let mut index = 0usize;
+        for bit in 0..11 {
+            let at = n * 11 + bit;
+            index = index << 1 | usize::from(bits[at / 8] >> (7 - at % 8) & 1);
+        }
+        if n > 0 {
+            phrase.push(' ');
+        }
+        phrase.push_str(list[index]);
+    }
+    phrase
 }
 
 pub fn phrase_to_entropy(text: &str) -> Option<Zeroizing<[u8; ENTROPY_BYTES]>> {

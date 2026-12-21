@@ -195,6 +195,13 @@ worked out by `crates/otp`, held to `packages/core` by `otp-v1.json`.
   epoch going back is refused. The server's scrypt settings are checked against the desktop's bounds before scrypt
   runs, and every answer is capped in size before it is read.
 - An HOTP counter never goes back: when two copies of an entry meet, the higher counter is kept, on both sides.
+- The Codes page (`ffi/src/authenticator/`, `Section::Codes`, `AppView.codes`) needs no computer. Network work runs
+  on a copy of the state, one job at a time, and changes made meanwhile are done again on the copy when it returns; a
+  job that ends after the account changed is dropped. Codes are drawn at each publish and the core wakes itself at the
+  next rollover while the page shows; native code animates the ring from `valid_until_ms`.
+- A key reaches native code only after the phone's check, in `codes.revealed`, which closes after 60 seconds, when the
+  page or the app is left, and is wiped from the old view at each publish. Deleting needs the check and a yes. A
+  scanned QR code that is not an `otpauth` link or a Google export is said not to be a sign-in code and is never opened.
 
 ## Tests
 

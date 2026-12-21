@@ -324,6 +324,7 @@ impl Runner {
     /// A start finished for the account in use.
     pub(crate) fn account_started(&mut self) {
         self.view.accounts.switching = None;
+        self.codes_account_started();
         if let Some(notice) = self.accounts.after_boot_notice.take() {
             self.view.notice = Some(notice);
         }

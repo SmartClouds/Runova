@@ -333,6 +333,7 @@ impl Runner {
     fn biometric_result(&mut self, id: u64, confirmed: bool) {
         if self.app_lock_biometric_result(id, confirmed)
             || self.phrase_biometric_result(id, confirmed)
+            || self.codes_biometric_result(id, confirmed)
         {
             return;
         }

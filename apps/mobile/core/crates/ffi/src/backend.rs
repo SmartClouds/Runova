@@ -107,6 +107,33 @@ pub trait Backend: Send + Sync {
     async fn download(&self, _path: &str) -> Result<FileDownload, Refusal> {
         Err(Refusal::offline())
     }
+
+    /// A request whose answer is read as it came, whatever its status (E183): the end-to-end sync
+    /// checks every answer itself. At most `max_bytes` + 1 bytes of the body are read, so a longer
+    /// one is seen to be too long without being held whole. `Err` only when no answer came.
+    async fn exchange(
+        &self,
+        _method: &str,
+        _path: &str,
+        _body: Option<String>,
+        _max_bytes: usize,
+    ) -> Result<RawReply, Refusal> {
+        Err(Refusal::offline())
+    }
+}
+
+/// An answer as it came: its status, its body, and the server's clock from its `Date` line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawReply {
+    pub status: u16,
+    pub body: String,
+    pub date_ms: Option<i64>,
+}
+
+/// An HTTP date (`Tue, 22 Dec 2026 10:00:00 GMT`) in ms since 1970.
+fn http_date_ms(text: &str) -> Option<i64> {
+    let zoned = jiff::fmt::rfc2822::parse(text).ok()?;
+    Some(zoned.timestamp().as_millisecond())
 }
 
 /// Why a request came to nothing.
@@ -426,6 +453,50 @@ impl Backend for LiveBackend {
             .body(body);
         let response = self.ask_for(request).await?;
         response.json().await.map_err(|_| Refusal::offline())
+    }
+
+    async fn exchange(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+        max_bytes: usize,
+    ) -> Result<RawReply, Refusal> {
+        let token = self.token().await.map_err(|error| match error {
+            BackendError::SignedOut => Refusal::SignedOut,
+            BackendError::Failed(_) => Refusal::offline(),
+        })?;
+        let method =
+            reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| Refusal::offline())?;
+        let mut request = self
+            .client
+            .request(method, format!("{}{path}", self.site))
+            .bearer_auth(token);
+        if let Some(body) = body {
+            request = request
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body);
+        }
+        let mut response = request.send().await.map_err(|_| Refusal::offline())?;
+        let status = response.status().as_u16();
+        let date_ms = response
+            .headers()
+            .get(reqwest::header::DATE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(http_date_ms);
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| Refusal::offline())? {
+            let room = max_bytes + 1 - bytes.len();
+            bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
+            if bytes.len() > max_bytes {
+                break;
+            }
+        }
+        Ok(RawReply {
+            status,
+            body: String::from_utf8_lossy(&bytes).into_owned(),
+            date_ms,
+        })
     }
 
     async fn download(&self, path: &str) -> Result<FileDownload, Refusal> {

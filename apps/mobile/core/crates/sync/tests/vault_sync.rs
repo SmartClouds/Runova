@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use runova_sync::client::{Reply, SyncError, SyncTransport, TransportError};
-use runova_sync::keyring::{ItemPlace, ScopeKey};
+use runova_sync::keyring::{ItemPlace, KdfCost, ScopeKey};
 use runova_sync::vault::{Unlock, VaultSync};
 use runova_sync::wire::{Decoded, decode_record, encode_sealed_all};
 use serde_json::{Map, Value, json};
@@ -254,6 +254,21 @@ impl SyncTransport for Fake {
                     ),
                     _ => reply(404, json!({ "title": "No key yet" })),
                 }
+            }
+            ("PUT", ["", "api", "v1", "sync-scopes", id, "keys", "current"]) => {
+                let id: i64 = id.parse().unwrap();
+                let sent: Value = serde_json::from_str(body.as_deref().unwrap()).unwrap();
+                let scope = server.scopes.iter_mut().find(|s| s.id == id).unwrap();
+                if scope.envelope.is_some() {
+                    return reply(409, json!({ "title": "This scope already has a key." }));
+                }
+                scope.key_version = Some(sent["version"].as_u64().unwrap() as u32);
+                scope.envelope = Some(sent["envelope"].clone());
+                Ok(Reply {
+                    status: 204,
+                    body: String::new(),
+                    date_ms: None,
+                })
             }
             ("GET", ["", "api", "v1", "sync-scopes", _, "changes"]) if server.endless => {
                 let since = query(path, "since").unwrap_or(0);
@@ -1048,4 +1063,113 @@ async fn an_entry_too_large_to_send_is_refused_when_saved() {
     let mut huge = entry("big", "Big", GITHUB);
     huge.insert("notes".into(), json!("x".repeat(600 * 1024)));
     assert_eq!(sync.save(SCOPE, huge).err(), Some(SyncError::TooLarge));
+}
+
+fn keyless() -> Scope {
+    Scope {
+        id: SCOPE,
+        team: None,
+        can_write: true,
+        epoch: 1,
+        key_version: None,
+        envelope: None,
+    }
+}
+
+const CHEAP: KdfCost = KdfCost {
+    log_n: 10,
+    r: 8,
+    p: 1,
+};
+
+#[tokio::test]
+async fn an_account_with_no_key_gets_one_made_here_and_its_codes_go_out_under_it() {
+    let server = Fake::new(vec![keyless()]);
+    let mut sync = VaultSync::default();
+    sync.sync(&server).await.expect("syncs");
+    assert!(sync.has_no_key_yet(SCOPE));
+    assert!(!sync.needs_key(SCOPE));
+    let phrase = sync
+        .set_up_key(&server, SCOPE, "violet lantern orbit 42", CHEAP)
+        .await
+        .expect("sets up");
+    assert!(sync.has_key(SCOPE));
+    assert!(!sync.has_no_key_yet(SCOPE));
+    sync.save(SCOPE, entry("a", "GitHub", GITHUB))
+        .expect("saves");
+    sync.sync(&server).await.expect("syncs");
+    // Another device opens it with the passphrase, or with the phrase the phone showed.
+    let mut other = VaultSync::default();
+    other.sync(&server).await.unwrap();
+    other
+        .unlock(&server, SCOPE, Unlock::Recovery(&phrase))
+        .await
+        .expect("the phrase opens it");
+    other.sync(&server).await.unwrap();
+    assert_eq!(other.entries(SCOPE).count(), 1);
+    let mut third = VaultSync::default();
+    third.sync(&server).await.unwrap();
+    third
+        .unlock(
+            &server,
+            SCOPE,
+            Unlock::Passphrase("violet lantern orbit 42"),
+        )
+        .await
+        .expect("the passphrase opens it");
+}
+
+#[tokio::test]
+async fn a_key_is_never_made_over_one_that_exists() {
+    let server = Fake::new(vec![personal()]);
+    let mut sync = VaultSync::default();
+    sync.sync(&server).await.unwrap();
+    assert_eq!(
+        sync.set_up_key(&server, SCOPE, "violet lantern orbit 42", CHEAP)
+            .await
+            .err(),
+        Some(SyncError::KeyChanged)
+    );
+    // The server hid its key from the list, but still has it: its answer is kept to.
+    let server = Fake::new(vec![keyless()]);
+    let mut sync = VaultSync::default();
+    sync.sync(&server).await.unwrap();
+    server.with(|s| s.scopes[0].envelope = Some(vectors()["envelope"].clone()));
+    assert_eq!(
+        sync.set_up_key(&server, SCOPE, "violet lantern orbit 42", CHEAP)
+            .await
+            .err(),
+        Some(SyncError::KeyChanged)
+    );
+    assert!(!sync.has_key(SCOPE));
+}
+
+#[tokio::test]
+async fn a_team_key_is_not_made_on_the_phone() {
+    let mut keyless_team = team(true);
+    keyless_team.key_version = None;
+    let server = Fake::new(vec![keyless(), keyless_team]);
+    let mut sync = VaultSync::default();
+    sync.sync(&server).await.unwrap();
+    assert_eq!(
+        sync.set_up_key(&server, TEAM_SCOPE, "violet lantern orbit 42", CHEAP)
+            .await
+            .err(),
+        Some(SyncError::Forbidden)
+    );
+    assert!(server.0.lock().unwrap().scopes[1].envelope.is_none());
+}
+
+#[tokio::test]
+async fn saving_never_moves_an_hotp_counter_back() {
+    let server = Fake::new(vec![personal()]);
+    let at = |c: u32| format!("otpauth://hotp/Bank:erin?secret=JBSWY3DPEHPK3PXP&counter={c}");
+    server.put(SCOPE, "h", &entry("h", "Bank", &at(10)));
+    let mut sync = unlocked(&server).await;
+    // An edit made from an older copy, such as a rename that waited while a sync ran.
+    sync.save(SCOPE, entry("h", "Renamed", &at(3)))
+        .expect("saves");
+    let (_, held) = sync.entries(SCOPE).next().unwrap();
+    assert_eq!(held["title"], "Renamed");
+    assert!(held["totpSecret"].as_str().unwrap().contains("counter=10"));
 }

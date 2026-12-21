@@ -799,7 +799,8 @@ func fixtureView(
     tasks: TasksScreen = noTasks,
     teams: TeamsScreen = noTeams,
     boards: BoardsScreen = noBoards,
-    projectPage: ProjectPageView? = nil
+    projectPage: ProjectPageView? = nil,
+    codes: CodesScreen = CodesScreen()
 ) -> AppView {
     // A test that only names the chosen project still gets a page to show it on.
     let known = projects + archivedProjects
@@ -820,7 +821,8 @@ func fixtureView(
         accounts: accounts, demo: demo, tasks: tasks, teams: teams, boards: boards,
         projectPage: projectPage
             ?? projectPageSample(
-                projects: known + (standIn.map { [$0] } ?? []), terminals: terminals, selectedProject: selected))
+                projects: known + (standIn.map { [$0] } ?? []), terminals: terminals, selectedProject: selected),
+        codes: codes)
 }
 
 /// A project as the core sends it, with what a test does not care about left plain.
