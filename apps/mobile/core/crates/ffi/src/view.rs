@@ -48,7 +48,8 @@ pub struct ProjectView {
     pub tags: Vec<String>,
     pub pinned: bool,
     pub has_repository: bool,
-    /// The tile's colour and the folder glyph's, as `#rrggbb`. `None` keeps the theme's.
+    /// The tile's colour and the folder glyph's, as `#rrggbbaa` with the opacity picked on the
+    /// desktop. `None` keeps the theme's.
     pub icon_bg_color: Option<String>,
     pub icon_color: Option<String>,
     /// How its GitHub Actions stand, once the computer has said. `None` with no runs to show.

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { nativeImage } from 'electron';
 import type { FaviconResult } from '../shared/apiTypes';
+import { drawIconInPage } from './iconPage';
 
 /**
  * Icons are saved as their own files next to the app data, so the limits here
@@ -344,52 +345,82 @@ export async function readIconFile(filePath: string): Promise<string> {
 
 /**
  * A phone draws a project's icon in a tile about 40 points across, so 96 pixels is sharp on any
- * screen, and the whole list still crosses the link in one small answer.
+ * screen, and the whole list still crosses the link in one small answer. A busy picture whose
+ * PNG is still heavy at 96 gets one more try at 64, which is still sharp at that size.
  */
-const PHONE_ICON_DIMENSION = 96;
+const PHONE_ICON_BOXES = [96, 64];
 const PHONE_ICON_MAX_BYTES = 32 * 1024;
 const PHONE_ICON_CACHE = 64;
 
 /** Data URL in, what the phone gets out. Icons rarely change, and the list is read on every connect. */
-const phoneIcons = new Map<string, string | null>();
+const phoneIcons = new Map<string, Promise<string | null>>();
 
-function shrinkForPhone(dataUrl: string): string | null {
-  const parsed = parseIconDataUrl(dataUrl);
-  // A phone decodes PNG and JPEG everywhere, and SVG nowhere without a library of its own.
-  if (!parsed || parsed.mime === 'image/svg+xml') return null;
-  const image = nativeImage.createFromBuffer(parsed.bytes);
-  if (image.isEmpty()) return null;
-  const { width, height } = image.getSize();
-  const scale = Math.min(1, PHONE_ICON_DIMENSION / Math.max(width, height));
-  if (
-    scale === 1 &&
-    parsed.mime === 'image/png' &&
-    parsed.bytes.byteLength <= PHONE_ICON_MAX_BYTES
-  ) {
-    return dataUrl;
-  }
-  const resized =
-    scale < 1
-      ? image.resize({
-          width: Math.max(1, Math.round(width * scale)),
-          height: Math.max(1, Math.round(height * scale)),
-          quality: 'best',
-        })
-      : image;
-  const png = resized.toPNG();
-  return png.byteLength <= PHONE_ICON_MAX_BYTES ? toDataUrl('image/png', png) : null;
+function pngBytes(dataUrl: string): number {
+  return Buffer.byteLength(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
 }
 
-/** A project's icon as a small PNG for a phone, or null when there is nothing a phone can draw. */
-export function phoneProjectIcon(dataUrl: string | null): string | null {
+/** PNG and JPEG, which `nativeImage` reads everywhere (and .ico on Windows). */
+function shrinkWithNativeImage(parsed: IconImage, dataUrl: string): string | null | undefined {
+  if (parsed.mime === 'image/svg+xml') return undefined;
+  const image = nativeImage.createFromBuffer(parsed.bytes);
+  if (image.isEmpty()) return undefined;
+  const { width, height } = image.getSize();
+  for (const box of PHONE_ICON_BOXES) {
+    const scale = Math.min(1, box / Math.max(width, height));
+    if (
+      scale === 1 &&
+      parsed.mime === 'image/png' &&
+      parsed.bytes.byteLength <= PHONE_ICON_MAX_BYTES
+    ) {
+      return dataUrl;
+    }
+    const resized =
+      scale < 1
+        ? image.resize({
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+            quality: 'best',
+          })
+        : image;
+    const png = resized.toPNG();
+    if (png.byteLength <= PHONE_ICON_MAX_BYTES) return toDataUrl('image/png', png);
+  }
+  return null;
+}
+
+/** Everything else (SVG, WebP, AVIF, most .ico files), drawn by Chromium as the desktop shows it. */
+async function shrinkInPage(dataUrl: string): Promise<string | null> {
+  for (const box of PHONE_ICON_BOXES) {
+    const png = await drawIconInPage(dataUrl, box);
+    if (!png) return null;
+    if (pngBytes(png) <= PHONE_ICON_MAX_BYTES) return png;
+  }
+  return null;
+}
+
+/**
+ * A project's icon as a small PNG for a phone, or null when there is nothing a phone can draw.
+ * Any picture the desktop shows reaches the phone: what `nativeImage` cannot read is drawn in a
+ * hidden page instead.
+ */
+export async function phoneProjectIcon(dataUrl: string | null): Promise<string | null> {
   if (!dataUrl) return null;
   const known = phoneIcons.get(dataUrl);
   if (known !== undefined) return known;
-  const icon = shrinkForPhone(dataUrl);
+  const parsed = parseIconDataUrl(dataUrl);
+  if (!parsed) return null;
+  const quick = shrinkWithNativeImage(parsed, dataUrl);
+  const icon = quick !== undefined ? Promise.resolve(quick) : shrinkInPage(dataUrl);
   if (phoneIcons.size >= PHONE_ICON_CACHE) {
     const oldest = phoneIcons.keys().next().value;
     if (oldest !== undefined) phoneIcons.delete(oldest);
   }
   phoneIcons.set(dataUrl, icon);
+  // A page that failed to draw may do better next time, so only its pictures are kept.
+  if (quick === undefined) {
+    void icon.then((drawn) => {
+      if (drawn === null && phoneIcons.get(dataUrl) === icon) phoneIcons.delete(dataUrl);
+    });
+  }
   return icon;
 }

@@ -86,6 +86,28 @@ fn icon_key(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// A colour picked on the desktop as `#rrggbbaa`, the one form both phones read, or `None` for
+/// anything that is not a hex colour. The desktop writes `#rrggbb`, and `#rrggbbaa` once an
+/// opacity is dialled in; the short forms are what CSS allows, so a hand-edited file may hold them.
+fn colour_of(value: Option<String>) -> Option<String> {
+    let value = value?;
+    let digits = value.trim().strip_prefix('#')?;
+    if !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let digits = digits.to_ascii_lowercase();
+    let long = match digits.len() {
+        3 | 4 => digits.chars().flat_map(|c| [c, c]).collect(),
+        6 | 8 => digits,
+        _ => return None,
+    };
+    Some(if long.len() == 6 {
+        format!("#{long}ff")
+    } else {
+        format!("#{long}")
+    })
+}
+
 fn detail_of(description: &str, tags: &[String]) -> Option<String> {
     let description = description.trim();
     if !description.is_empty() {
@@ -125,8 +147,8 @@ pub(crate) fn read_projects(value: Value) -> Result<LoadedProjects, String> {
                 tags: p.tags,
                 pinned: p.pinned && !p.archived,
                 has_repository: p.has_repository,
-                icon_bg_color: p.icon_bg_color,
-                icon_color: p.icon_color,
+                icon_bg_color: colour_of(p.icon_bg_color),
+                icon_color: colour_of(p.icon_color),
                 ci: None,
                 description,
                 agent_type,
@@ -425,6 +447,49 @@ mod tests {
         assert_eq!(icon_bytes("https://example.com/a.png"), None);
         let huge = base64::engine::general_purpose::STANDARD.encode(vec![1u8; ICON_MAX_BYTES + 1]);
         assert_eq!(icon_bytes(&format!("data:image/png;base64,{huge}")), None);
+    }
+
+    #[test]
+    fn a_colour_reaches_the_phone_with_its_opacity() {
+        // The desktop stores a colour with an opacity as eight digits: almost every project
+        // picked one, and both phones read only six, so they all fell back to the theme green.
+        assert_eq!(
+            colour_of(Some("#eab30840".into())).as_deref(),
+            Some("#eab30840")
+        );
+        assert_eq!(
+            colour_of(Some("#2563eb".into())).as_deref(),
+            Some("#2563ebff")
+        );
+        assert_eq!(
+            colour_of(Some(" #2563EB ".into())).as_deref(),
+            Some("#2563ebff")
+        );
+        assert_eq!(colour_of(Some("#f80".into())).as_deref(), Some("#ff8800ff"));
+        assert_eq!(
+            colour_of(Some("#f808".into())).as_deref(),
+            Some("#ff880088")
+        );
+        assert_eq!(
+            colour_of(Some("#00000000".into())).as_deref(),
+            Some("#00000000")
+        );
+        for bad in [
+            "",
+            "#",
+            "2563eb",
+            "#25",
+            "#2563e",
+            "#2563ebf",
+            "#zzzzzz",
+            "#2563eb4000",
+            "#+12345",
+            "red",
+            "rgb(1, 2, 3)",
+        ] {
+            assert_eq!(colour_of(Some(bad.into())), None, "{bad}");
+        }
+        assert_eq!(colour_of(None), None);
     }
 
     #[test]

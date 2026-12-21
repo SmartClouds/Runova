@@ -11,22 +11,22 @@ final class ProjectsTests: XCTestCase {
         systemId: 1, systemName: "Sam's desk", phase: .connected, safetyCode: "483921", direct: true, error: nil)
 
     private let shop = fixtureProject(
-        "shop", "northwind-shop", tags: ["web"], pinned: true, iconBgColor: "#2563eb", iconColor: "#ffffff",
+        "shop", "northwind-shop", tags: ["web"], pinned: true, iconBgColor: "#2563ebff", iconColor: "#ffffffff",
         ci: ProjectCiView(state: .success, label: "Passing"), description: "The storefront and checkout", icon: "bag")
     private let api = fixtureProject(
-        "api", "northwind-api", tags: ["api"], pinned: true, iconBgColor: "#16a34a", iconColor: "#ffffff",
+        "api", "northwind-api", tags: ["api"], pinned: true, iconBgColor: "#16a34aff", iconColor: "#ffffffff",
         ci: ProjectCiView(state: .failed, label: "Failed"), description: "Orders, stock and payments",
         agentType: "codex", agentLabel: "Codex")
     private let site = fixtureProject(
-        "site", "marketing-site", tags: ["web"], iconBgColor: "#db2777", iconColor: "#ffffff",
+        "site", "marketing-site", tags: ["web"], iconBgColor: "#db2777ff", iconColor: "#ffffffff",
         description: "Landing pages and the blog")
     private let infra = fixtureProject(
         "infra", "infra", tags: ["ops"], agentType: "gemini", agentLabel: "Gemini CLI")
     private let notes = fixtureProject(
-        "notes", "design-notes", hasRepository: false, iconBgColor: "#ea580c", iconColor: "#ffffff",
+        "notes", "design-notes", hasRepository: false, iconBgColor: "#ea580cff", iconColor: "#ffffffff",
         agentType: "generic", agentLabel: "Generic")
     private let spring = fixtureProject(
-        "spring", "spring-campaign", tags: ["web"], iconBgColor: "#0891b2", iconColor: "#ffffff",
+        "spring", "spring-campaign", tags: ["web"], iconBgColor: "#0891b2ff", iconColor: "#ffffffff",
         description: "Last spring's sale pages", archived: true)
     private let legacy = fixtureProject(
         "legacy", "legacy-admin", tags: ["php"], agentType: "generic", agentLabel: "Generic", archived: true)
@@ -109,11 +109,22 @@ final class ProjectsTests: XCTestCase {
         try renderSnapshot(view(moving: ["site"]), "projects-moving", tab: "projects", intents: intents)
     }
 
-    func testColoursComeFromTheDesktopsHex() {
-        XCTAssertNotNil(projectColor("#2563eb"))
-        XCTAssertNil(projectColor("2563eb"))
+    func testColoursComeFromTheDesktopsHexWithTheirOpacity() {
+        // The desktop keeps the opacity it was given, and the core hands every colour over as
+        // eight digits. A tile tinted at a quarter must not come out solid, or as the theme green.
+        let tint = UIColor(projectColor("#eab30840")!)
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        XCTAssertTrue(tint.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+        XCTAssertEqual(red, 0xea / 255, accuracy: 0.002)
+        XCTAssertEqual(green, 0xb3 / 255, accuracy: 0.002)
+        XCTAssertEqual(blue, 0x08 / 255, accuracy: 0.002)
+        XCTAssertEqual(alpha, 0x40 / 255, accuracy: 0.002)
+        XCTAssertNotNil(projectColor("#2563ebff"))
+        XCTAssertNil(projectColor("2563ebff"))
+        XCTAssertNil(projectColor("#2563eb"))
         XCTAssertNil(projectColor("#25"))
-        XCTAssertNil(projectColor("#zzzzzz"))
+        XCTAssertNil(projectColor("#zzzzzzzz"))
+        XCTAssertNil(projectColor("#+2563eb4"))
         XCTAssertNil(projectColor(nil))
     }
 }

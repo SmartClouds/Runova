@@ -19,7 +19,7 @@ fn projects() -> Value {
     json!([
         {"id": "shop", "name": "Shop", "description": "The storefront", "tags": ["web"],
          "agentType": "claude-code", "agentLabel": "Claude Code", "pinned": true,
-         "archived": false, "icon": png_url(), "iconBgColor": "#2563eb", "iconColor": "#ffffff",
+         "archived": false, "icon": png_url(), "iconBgColor": "#2563eb40", "iconColor": "#fff",
          "hasRepository": true},
         {"id": "api", "name": "API", "description": "", "tags": ["backend", "go"],
          "agentType": "codex", "agentLabel": "Codex", "pinned": false, "archived": false,
@@ -82,7 +82,8 @@ async fn a_project_carries_what_the_desktop_shows_of_it() {
 
     assert_eq!(shop.agent_type, "claude-code");
     assert_eq!(shop.agent_label, "Claude Code");
-    assert_eq!(shop.icon_bg_color.as_deref(), Some("#2563eb"));
+    assert_eq!(shop.icon_bg_color.as_deref(), Some("#2563eb40"));
+    assert_eq!(shop.icon_color.as_deref(), Some("#ffffffff"));
     // The description says most, then the tags, then nothing.
     assert_eq!(shop.detail.as_deref(), Some("The storefront"));
     assert_eq!(api.detail.as_deref(), Some("backend, go"));

@@ -9,13 +9,13 @@ final class ProjectPageTests: XCTestCase {
     private let connected = ConnectionView(
         systemId: 1, systemName: "Sam's desk", phase: .connected, safetyCode: "483921", direct: true, error: nil)
     private let shop = fixtureProject(
-        "shop", "northwind-shop", tags: ["web"], pinned: true, iconBgColor: "#2563eb", iconColor: "#ffffff",
+        "shop", "northwind-shop", tags: ["web"], pinned: true, iconBgColor: "#2563ebff", iconColor: "#ffffffff",
         ci: ProjectCiView(state: .failed, label: "Failed"), description: "The storefront and checkout")
     private let api = fixtureProject(
-        "api", "northwind-api", tags: ["api"], pinned: true, iconBgColor: "#16a34a", iconColor: "#ffffff",
+        "api", "northwind-api", tags: ["api"], pinned: true, iconBgColor: "#16a34aff", iconColor: "#ffffffff",
         agentType: "codex", agentLabel: "Codex")
     private let notes = fixtureProject(
-        "notes", "design-notes", hasRepository: false, iconBgColor: "#ea580c", iconColor: "#ffffff")
+        "notes", "design-notes", hasRepository: false, iconBgColor: "#ea580cff", iconColor: "#ffffffff")
 
     private func item(_ id: String, _ project: String?, _ status: AgentState?) -> TerminalItem {
         TerminalItem(

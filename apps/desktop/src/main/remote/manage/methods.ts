@@ -36,7 +36,7 @@ export interface ManageMethodDeps {
   /** Moves a project in or out of the archive, the same way the Projects page does. Null when it is gone. */
   setProjectArchived(projectId: string, archived: boolean): Promise<Project | null>;
   /** The project's icon shrunk for a phone, or null when there is nothing a phone can draw. */
-  phoneIcon(dataUrl: string | null): string | null;
+  phoneIcon(dataUrl: string | null): Promise<string | null>;
   listTerminals(): Promise<ManageTerminal[]>;
   /** The shell a session already runs, which an attach has to name or it would be recorded wrong. */
   terminalShell(sessionId: string): string;
@@ -76,10 +76,10 @@ export interface ManageMethodDeps {
 /** Far past anything typed or pasted on a phone. */
 const MAX_INPUT_CHARS = 64 * 1024;
 
-function toManageProject(
+async function toManageProject(
   project: Project,
   phoneIcon: ManageMethodDeps['phoneIcon'],
-): ManageProject {
+): Promise<ManageProject> {
   const agentType = project.agentType ?? 'generic';
   return {
     id: project.id,
@@ -90,7 +90,7 @@ function toManageProject(
     agentLabel: agentTypeLabel(agentType),
     pinned: project.pinned === true,
     archived: project.archived === true,
-    icon: project.iconDataUrl ? phoneIcon(project.iconDataUrl) : null,
+    icon: project.iconDataUrl ? await phoneIcon(project.iconDataUrl) : null,
     iconBgColor: project.iconBgColor ?? null,
     iconColor: project.iconColor ?? null,
     hasRepository: Boolean(project.repoUrl),
@@ -132,7 +132,9 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
   return {
     calls: {
       'projects.list': async () =>
-        (await deps.listProjects()).map((project) => toManageProject(project, deps.phoneIcon)),
+        Promise.all(
+          (await deps.listProjects()).map((project) => toManageProject(project, deps.phoneIcon)),
+        ),
       'projects.setArchived': async (params) => {
         const { projectId, archived } = archiveParamsOf(params);
         const updated = await deps.setProjectArchived(projectId, archived);

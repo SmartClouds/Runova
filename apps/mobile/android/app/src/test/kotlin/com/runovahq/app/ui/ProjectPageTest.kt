@@ -34,15 +34,15 @@ private val SCREENSHOTS = RoborazziOptions(
 
 private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
 private val shop = project(
-    "shop", "northwind-shop", listOf("web"), pinned = true, iconBgColor = "#2563eb", iconColor = "#ffffff",
+    "shop", "northwind-shop", listOf("web"), pinned = true, iconBgColor = "#2563ebff", iconColor = "#ffffffff",
     description = "The storefront and checkout",
     ci = ProjectCiView(PipelineRunState.FAILED, "Failed"),
 )
 private val api = project(
-    "api", "northwind-api", listOf("api"), pinned = true, iconBgColor = "#16a34a", iconColor = "#ffffff",
+    "api", "northwind-api", listOf("api"), pinned = true, iconBgColor = "#16a34aff", iconColor = "#ffffffff",
     agentType = "codex", agentLabel = "Codex",
 )
-private val notes = project("notes", "design-notes", hasRepository = false, iconBgColor = "#ea580c", iconColor = "#ffffff")
+private val notes = project("notes", "design-notes", hasRepository = false, iconBgColor = "#ea580cff", iconColor = "#ffffffff")
 private const val MINUTE = 60_000L
 private val running = listOf(
     TerminalItem("t1", "Claude", "shop", "claude-code", AgentState.NEEDS_INPUT, FIXED_NOW - 5 * MINUTE),

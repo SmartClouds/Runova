@@ -383,9 +383,17 @@ private fun ProjectRow(
     }
 }
 
-private fun hexColor(hex: String?): Color? {
-    val digits = hex?.removePrefix("#")?.takeIf { it.length == 6 } ?: return null
-    return digits.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+/** `#rrggbbaa`, the form the core hands every picked colour over in, with its opacity, or `null`. */
+internal fun projectColor(hex: String?): Color? {
+    val digits = hex?.takeIf { it.startsWith("#") }?.drop(1) ?: return null
+    if (digits.length != 8 || !digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val value = digits.toLong(16)
+    return Color(
+        red = ((value shr 24) and 0xFF).toInt(),
+        green = ((value shr 16) and 0xFF).toInt(),
+        blue = ((value shr 8) and 0xFF).toInt(),
+        alpha = (value and 0xFF).toInt(),
+    )
 }
 
 /** Decoded pictures by key. A key names the picture itself, so it never goes stale. */
@@ -404,8 +412,8 @@ private object ProjectIcons {
 @Composable
 internal fun ProjectTile(project: ProjectView, read: (String) -> ByteArray?, modifier: Modifier = Modifier, size: Dp = 42.dp) {
     val colors = RunovaTheme.colors
-    val fill = hexColor(project.iconBgColor)
-    val ink = hexColor(project.iconColor) ?: colors.primary
+    val fill = projectColor(project.iconBgColor)
+    val ink = projectColor(project.iconColor) ?: colors.primary
     val picture = project.icon?.let { key -> remember(key) { ProjectIcons.of(key, read) } }
     val shape = RoundedCornerShape(size * 0.3f)
     Box(

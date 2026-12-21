@@ -232,6 +232,11 @@ describe('fetchSiteFavicon through the proxy shim', () => {
   });
 });
 
+const drawIconInPage = vi.hoisted(() =>
+  vi.fn<(dataUrl: string, box: number) => Promise<string | null>>(async () => null),
+);
+vi.mock('./iconPage', () => ({ drawIconInPage }));
+
 describe('phoneProjectIcon', () => {
   /** A decoded image of this size whose PNG, at any size, is `bytes` long. */
   function decoded(width: number, height: number, bytes = 600) {
@@ -252,66 +257,121 @@ describe('phoneProjectIcon', () => {
     return (await loadIcons()).phoneProjectIcon;
   }
 
+  /** A data URL no earlier test used, since what the phone gets is remembered per picture. */
+  let unique = 0;
+  function picture(mime: string, bytes = 200): string {
+    unique += 1;
+    return `data:${mime};base64,${Buffer.alloc(bytes, unique % 250).toString('base64')}`;
+  }
+
+  function png(bytes: number): string {
+    return `data:image/png;base64,${Buffer.alloc(bytes, 7).toString('base64')}`;
+  }
+
   afterEach(() => {
     vi.restoreAllMocks();
+    drawIconInPage.mockReset();
+    drawIconInPage.mockResolvedValue(null);
   });
 
   it('shrinks a large logo to a small PNG for the phone', async () => {
     const image = decoded(512, 256);
     const phoneProjectIcon = await withImage(image);
 
-    const icon = phoneProjectIcon(
-      `data:image/jpeg;base64,${Buffer.alloc(9000, 2).toString('base64')}`,
-    );
+    const icon = await phoneProjectIcon(picture('image/jpeg', 9000));
 
     expect(image.resize).toHaveBeenCalledWith({ width: 96, height: 48, quality: 'best' });
     expect(icon).toBe(`data:image/png;base64,${Buffer.alloc(600, 1).toString('base64')}`);
+    expect(drawIconInPage).not.toHaveBeenCalled();
   });
 
   it('keeps a small PNG as it is', async () => {
     const image = decoded(64, 64);
     const phoneProjectIcon = await withImage(image);
-    const small = `data:image/png;base64,${Buffer.alloc(300, 3).toString('base64')}`;
+    const small = picture('image/png', 300);
 
-    expect(phoneProjectIcon(small)).toBe(small);
+    expect(await phoneProjectIcon(small)).toBe(small);
     expect(image.resize).not.toHaveBeenCalled();
   });
 
   it('turns a small image of another type into a PNG the phone can draw', async () => {
-    const image = decoded(32, 32);
-    const phoneProjectIcon = await withImage(image);
+    const phoneProjectIcon = await withImage(decoded(32, 32));
 
-    const icon = phoneProjectIcon(
-      `data:image/x-icon;base64,${Buffer.alloc(200, 3).toString('base64')}`,
-    );
+    const icon = await phoneProjectIcon(picture('image/x-icon'));
 
     expect(icon).toBe(`data:image/png;base64,${Buffer.alloc(600, 1).toString('base64')}`);
+  });
+
+  it('tries a smaller size when a busy picture is still heavy at the first', async () => {
+    const image = decoded(400, 400);
+    image.resize.mockImplementation(({ width: w, height: h }) =>
+      Object.assign(decoded(w, h, w === 96 ? 40 * 1024 : 900), { resized: true }),
+    );
+    const phoneProjectIcon = await withImage(image);
+
+    const icon = await phoneProjectIcon(picture('image/png', 90_000));
+
+    expect(image.resize).toHaveBeenLastCalledWith({ width: 64, height: 64, quality: 'best' });
+    expect(icon).toBe(`data:image/png;base64,${Buffer.alloc(900, 1).toString('base64')}`);
+  });
+
+  it.each([
+    ['an SVG', 'image/svg+xml'],
+    ['a WebP', 'image/webp'],
+    ['an .ico this computer can not read', 'image/x-icon'],
+  ])('draws %s in a page, as the desktop shows it', async (_name, mime) => {
+    const phoneProjectIcon = await withImage({ isEmpty: () => true });
+    drawIconInPage.mockResolvedValue(png(500));
+    const dataUrl = picture(mime);
+
+    expect(await phoneProjectIcon(dataUrl)).toBe(png(500));
+    expect(drawIconInPage).toHaveBeenCalledWith(dataUrl, 96);
+  });
+
+  it('draws a page picture smaller when it is heavy at the first size', async () => {
+    const phoneProjectIcon = await withImage({ isEmpty: () => true });
+    drawIconInPage.mockImplementation(async (_url, box) => png(box === 96 ? 40 * 1024 : 700));
+
+    expect(await phoneProjectIcon(picture('image/webp'))).toBe(png(700));
+    expect(drawIconInPage.mock.calls.map(([, box]) => box)).toEqual([96, 64]);
+  });
+
+  it('remembers what it drew, and tries again a picture the page could not draw', async () => {
+    const phoneProjectIcon = await withImage({ isEmpty: () => true });
+    const drawn = picture('image/svg+xml');
+    const failed = picture('image/avif');
+    drawIconInPage.mockImplementation(async (url) => (url === drawn ? png(400) : null));
+
+    expect(await phoneProjectIcon(drawn)).toBe(png(400));
+    expect(await phoneProjectIcon(drawn)).toBe(png(400));
+    expect(await phoneProjectIcon(failed)).toBeNull();
+    expect(await phoneProjectIcon(failed)).toBeNull();
+
+    expect(drawIconInPage.mock.calls.filter(([url]) => url === drawn)).toHaveLength(1);
+    expect(drawIconInPage.mock.calls.filter(([url]) => url === failed)).toHaveLength(2);
   });
 
   it.each([
     ['nothing', null],
     ['an empty string', ''],
     ['a web address', 'https://example.com/icon.png'],
-    ['an SVG, which a phone does not decode', 'data:image/svg+xml;base64,PHN2Zy8+'],
+    ['text that is not a picture', 'data:text/plain;base64,aGVsbG8='],
   ])('sends no icon for %s', async (_name, dataUrl) => {
     const phoneProjectIcon = await withImage(decoded(64, 64));
 
-    expect(phoneProjectIcon(dataUrl)).toBeNull();
+    expect(await phoneProjectIcon(dataUrl)).toBeNull();
+    expect(drawIconInPage).not.toHaveBeenCalled();
   });
 
-  it('sends no icon for an image this computer can not decode', async () => {
+  it('sends no icon for a picture neither this computer nor a page can draw', async () => {
     const phoneProjectIcon = await withImage({ isEmpty: () => true });
 
-    expect(
-      phoneProjectIcon(`data:image/avif;base64,${Buffer.alloc(50, 1).toString('base64')}`),
-    ).toBeNull();
+    expect(await phoneProjectIcon(picture('image/avif', 50))).toBeNull();
   });
 
   it('sends no icon that would still be heavy after shrinking', async () => {
     const phoneProjectIcon = await withImage(decoded(400, 400, 40 * 1024));
 
-    expect(
-      phoneProjectIcon(`data:image/png;base64,${Buffer.alloc(90_000, 1).toString('base64')}`),
-    ).toBeNull();
+    expect(await phoneProjectIcon(picture('image/png', 90_000))).toBeNull();
   });
 });

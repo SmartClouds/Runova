@@ -21,7 +21,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     setProjectArchived: async () => {
       throw new Error('not used');
     },
-    phoneIcon: () => null,
+    phoneIcon: async () => null,
     listTerminals: async () => [],
     terminalShell: () => 'bash',
     attachTerminal: async () => ({ data: 'screen', cols: 120, rows: 30 }),
@@ -135,7 +135,7 @@ function project(change: Partial<Project> = {}): Project {
 
 describe('projects.list', () => {
   it('gives the phone what it shows and leaves paths, prompts and large icons behind', async () => {
-    const phoneIcon = vi.fn(() => 'data:image/png;base64,c21hbGw=');
+    const phoneIcon = vi.fn(async () => 'data:image/png;base64,c21hbGw=');
     const methods = createManageMethods(
       deps({ listProjects: vi.fn(async () => [project()]), phoneIcon }),
     );
@@ -165,7 +165,7 @@ describe('projects.list', () => {
   });
 
   it('sends no icon when the project has none or it will not shrink', async () => {
-    const phoneIcon = vi.fn(() => null);
+    const phoneIcon = vi.fn(async () => null);
     const methods = createManageMethods(
       deps({
         listProjects: vi.fn(async () => [

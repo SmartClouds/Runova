@@ -40,19 +40,19 @@ private val SCREENSHOTS = RoborazziOptions(
 private val connected = ConnectionView(1, "Sam's desk", ConnectionPhase.CONNECTED, "483921", true, null)
 
 private val shop = project(
-    "shop", "northwind-shop", listOf("web"), pinned = true, iconBgColor = "#2563eb", iconColor = "#ffffff",
+    "shop", "northwind-shop", listOf("web"), pinned = true, iconBgColor = "#2563ebff", iconColor = "#ffffffff",
     description = "The storefront and checkout", icon = "bag",
     ci = ProjectCiView(PipelineRunState.SUCCESS, "Passing"),
 )
 private val api = project(
-    "api", "northwind-api", listOf("api"), pinned = true, iconBgColor = "#16a34a", iconColor = "#ffffff",
+    "api", "northwind-api", listOf("api"), pinned = true, iconBgColor = "#16a34aff", iconColor = "#ffffffff",
     description = "Orders, stock and payments", agentType = "codex", agentLabel = "Codex",
     ci = ProjectCiView(PipelineRunState.FAILED, "Failed"),
 )
-private val site = project("site", "marketing-site", listOf("web"), iconBgColor = "#db2777", iconColor = "#ffffff", description = "Landing pages and the blog")
+private val site = project("site", "marketing-site", listOf("web"), iconBgColor = "#db2777ff", iconColor = "#ffffffff", description = "Landing pages and the blog")
 private val infra = project("infra", "infra", listOf("ops"), agentType = "gemini", agentLabel = "Gemini CLI")
-private val notes = project("notes", "design-notes", hasRepository = false, iconBgColor = "#ea580c", iconColor = "#ffffff", agentType = "generic", agentLabel = "Generic")
-private val spring = project("spring", "spring-campaign", listOf("web"), archived = true, iconBgColor = "#0891b2", iconColor = "#ffffff", description = "Last spring's sale pages")
+private val notes = project("notes", "design-notes", hasRepository = false, iconBgColor = "#ea580cff", iconColor = "#ffffffff", agentType = "generic", agentLabel = "Generic")
+private val spring = project("spring", "spring-campaign", listOf("web"), archived = true, iconBgColor = "#0891b2ff", iconColor = "#ffffffff", description = "Last spring's sale pages")
 private val legacy = project("legacy", "legacy-admin", listOf("php"), archived = true, agentType = "generic", agentLabel = "Generic")
 
 private val active = listOf(shop, api, site, infra, notes)
@@ -121,6 +121,18 @@ class ProjectsTest {
 
     private fun snapshot(name: String) {
         compose.onRoot().captureRoboImage("src/test/snapshots/$name.png", SCREENSHOTS)
+    }
+
+    @Test
+    fun coloursComeFromTheDesktopsHexWithTheirOpacity() {
+        // The desktop keeps the opacity it was given, and the core hands every colour over as
+        // eight digits. A tile tinted at a quarter must not come out solid, or as the theme green.
+        assertEquals(androidx.compose.ui.graphics.Color(0xEA, 0xB3, 0x08, 0x40), projectColor("#eab30840"))
+        assertEquals(androidx.compose.ui.graphics.Color(0x25, 0x63, 0xEB), projectColor("#2563EBff"))
+        for (bad in listOf("2563ebff", "#2563eb", "#25", "#zzzzzzzz", "#+2563eb4", "#-2563eb4", "")) {
+            assertEquals(bad, null, projectColor(bad))
+        }
+        assertEquals(null, projectColor(null))
     }
 
     @Test

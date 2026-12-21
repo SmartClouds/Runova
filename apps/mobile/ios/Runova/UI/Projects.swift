@@ -338,14 +338,17 @@ private struct ProjectRow: View {
     }
 }
 
-/// `#rrggbb` as a colour, or `nil` for anything else.
+/// `#rrggbbaa`, the form the core hands every picked colour over in, as a colour with its opacity,
+/// or `nil` for anything else.
 func projectColor(_ hex: String?) -> Color? {
-    guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else {
+    guard let hex, hex.hasPrefix("#") else { return nil }
+    let digits = hex.dropFirst()
+    guard digits.count == 8, digits.allSatisfy(\.isHexDigit), let value = UInt32(digits, radix: 16) else {
         return nil
     }
     return Color(
-        red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
-        blue: Double(value & 0xFF) / 255)
+        .sRGB, red: Double((value >> 24) & 0xFF) / 255, green: Double((value >> 16) & 0xFF) / 255,
+        blue: Double((value >> 8) & 0xFF) / 255, opacity: Double(value & 0xFF) / 255)
 }
 
 /// Decoded pictures by key. A key names the picture itself, so it never goes stale.
