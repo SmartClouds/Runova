@@ -1,11 +1,11 @@
-import type { SendRecipient } from '@shared/fileSend';
+import type { SendRecipient, SendTeammateWithoutDevices } from '@shared/fileSend';
 import { useMemo, useState } from 'react';
 import { Check, Monitor, Search, Smartphone } from '@/components/icons';
-import { Chip, Notice, SECTION_HEADING } from '@/components/pageKit';
+import { Notice, SECTION_HEADING } from '@/components/pageKit';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { persianTextProps } from '@/lib/rtl';
 import { cn } from '@/lib/utils';
-import { initials } from './fileKinds';
+import { NotSharedYet, PersonHeading } from '../teammates';
 
 /** A search field once a list gets longer than this. */
 const SEARCH_FROM = 7;
@@ -39,20 +39,28 @@ function whyLong(recipient: SendRecipient, why: NonNullable<SendRecipient['unava
 /**
  * Who files go to (E112): my own devices first, then each teammate with the devices they show to
  * a team I am in. One device at a time, as radio cards; one that can not take files right now is
- * there but can not be picked, and says why in its own row.
+ * there but can not be picked, and says why in its own row. A teammate who has shown no device
+ * yet is named last, with what they need to do, so nobody wonders where they went.
  */
 export function RecipientPicker({
   recipients,
   value,
   onChange,
   websiteOutdated,
+  waiting = [],
 }: {
   recipients: SendRecipient[];
   value: string | null;
   onChange: (remoteId: string) => void;
   websiteOutdated: boolean;
+  /** Teammates with no device files could go to yet. */
+  waiting?: SendTeammateWithoutDevices[];
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
+  const matches = (texts: string[]) => {
+    const q = query.trim().toLowerCase();
+    return !q || texts.some((text) => text.toLowerCase().includes(q));
+  };
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return recipients;
@@ -60,6 +68,9 @@ export function RecipientPicker({
       [r.name, r.owner.displayName, ...r.teams].some((text) => text.toLowerCase().includes(q)),
     );
   }, [recipients, query]);
+  const waitingShown = waiting
+    .filter((person) => matches([person.displayName, ...person.teams]))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName));
   const mine = shown.filter((r) => r.relation === 'own');
   const people = useMemo(() => {
     const byOwner = new Map<
@@ -77,12 +88,15 @@ export function RecipientPicker({
       entry.devices.push(r);
       byOwner.set(r.owner.userId, entry);
     }
-    return [...byOwner.values()].sort((a, b) =>
-      a.owner.displayName.localeCompare(b.owner.displayName),
+    const ready = (devices: SendRecipient[]) => devices.some((d) => d.unavailable === null);
+    return [...byOwner.values()].sort(
+      (a, b) =>
+        Number(ready(b.devices)) - Number(ready(a.devices)) ||
+        a.owner.displayName.localeCompare(b.owner.displayName),
     );
   }, [shown]);
 
-  if (recipients.length === 0) {
+  if (recipients.length === 0 && waiting.length === 0) {
     return (
       <p className="rounded-xl bg-foreground/[0.025] px-4 py-5 text-center text-xs leading-relaxed text-muted-foreground">
         Your other computers show up here once Runova is signed in on them. A teammate's computers
@@ -99,7 +113,7 @@ export function RecipientPicker({
           own once it has it.
         </Notice>
       ) : null}
-      {recipients.length >= SEARCH_FROM ? (
+      {recipients.length + waiting.length >= SEARCH_FROM ? (
         <label className="search-pill flex h-8 items-center gap-2 rounded-full px-3">
           <Search className="h-3 w-3 text-muted-foreground" />
           <input
@@ -130,20 +144,12 @@ export function RecipientPicker({
         ) : null}
         {people.map(({ owner, teams, devices }) => (
           <div key={owner.userId} className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary"
-              >
-                {initials(owner.displayName)}
-              </span>
-              <span className="text-xs font-medium" {...persianTextProps(owner.displayName)}>
-                {owner.displayName}
-              </span>
-              {[...teams].map((team) => (
-                <Chip key={team}>{team}</Chip>
-              ))}
-            </div>
+            <PersonHeading
+              name={owner.displayName}
+              teams={[...teams]}
+              live={devices.some((d) => d.unavailable === null)}
+              size="sm"
+            />
             <div className="grid gap-1.5 @lg/send:grid-cols-2">
               {devices.map((r) => (
                 <DeviceCard
@@ -156,7 +162,15 @@ export function RecipientPicker({
             </div>
           </div>
         ))}
-        {shown.length === 0 ? (
+        {waitingShown.map((person) => (
+          <div key={person.userId} className="space-y-1">
+            <PersonHeading name={person.displayName} teams={person.teams} live={false} size="sm" />
+            <div className="rounded-xl bg-foreground/[0.02] ring-1 ring-inset ring-foreground/[0.05]">
+              <NotSharedYet name={person.displayName} teams={person.teams} compact />
+            </div>
+          </div>
+        ))}
+        {shown.length === 0 && waitingShown.length === 0 ? (
           <p className="px-1 text-xs text-muted-foreground">Nothing matches that.</p>
         ) : null}
       </div>

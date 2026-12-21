@@ -153,7 +153,8 @@ internal static class DemoData
             [
                 new(-13, "000000003", "Northwind build box", "linux", RemoteDeviceKinds.Agent, IdentityKey("000000003"), UnattendedEnabled: false, Online: true, now, maya, [new(NorthwindTeamId, "Northwind")], []),
             ],
-            []);
+            [],
+            [new(maya.UserId, maya.DisplayName, [new(NorthwindTeamId, "Northwind")])]);
     }
 
     /// <summary>The phone's registration for Runova Anywhere, answered and kept nowhere.</summary>

@@ -100,6 +100,7 @@ export function SendComposer(): React.JSX.Element {
             value={recipient?.remoteId ?? null}
             onChange={pick}
             websiteOutdated={state.websiteOutdated}
+            waiting={state.teammatesWithoutDevices}
           />
         </div>
 

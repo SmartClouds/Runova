@@ -66,6 +66,19 @@ public class RemoteMapperTests
     }
 
     [Fact]
+    public void A_teammate_carries_a_name_and_the_shared_teams_and_nothing_else()
+    {
+        var teammate = RemoteMapper.ToTeammate(_sam, [new RemoteTeamDto(2, "Ops")]);
+
+        Assert.Equal(3, teammate.UserId);
+        Assert.Equal("Sam", teammate.DisplayName);
+        Assert.Equal([new RemoteTeamDto(2, "Ops")], teammate.Teams);
+        Assert.Equal(
+            ["DisplayName", "Teams", "UserId"],
+            typeof(RemoteTeammateDto).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void An_owner_with_no_email_gets_an_empty_one()
     {
         Assert.Equal(new RemoteOwnerDto(4, "Kim", ""), RemoteMapper.ToOwner(new AppUser { Id = 4, DisplayName = "Kim" }));

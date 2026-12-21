@@ -44,13 +44,21 @@ public sealed record RemoteDirectoryEntryDto(
     IReadOnlyList<string> Features);
 
 /// <summary>
-/// The caller's computers, teammates' computers shown to a shared team, and the caller's phones
-/// (E114), each online or not and with what it takes while online.
+/// Someone the caller shares a team with, and which teams those are. Only the name: a teammate's
+/// computers come apart in the directory, and only those shown to a shared team.
+/// </summary>
+public sealed record RemoteTeammateDto(long UserId, string DisplayName, IReadOnlyList<RemoteTeamDto> Teams);
+
+/// <summary>
+/// The caller's computers, teammates' computers shown to a shared team, the caller's phones
+/// (E114), each online or not and with what it takes while online, and everyone the caller shares
+/// a team with, so a teammate who has shown no computer yet can still be named.
 /// </summary>
 public sealed record RemoteDirectoryDto(
     IReadOnlyList<RemoteDirectoryEntryDto> Mine,
     IReadOnlyList<RemoteDirectoryEntryDto> Teammates,
-    IReadOnlyList<RemoteDirectoryEntryDto> Phones);
+    IReadOnlyList<RemoteDirectoryEntryDto> Phones,
+    IReadOnlyList<RemoteTeammateDto> People);
 
 /// <summary>A past or live session the caller was in, from either side.</summary>
 public sealed record RemoteSessionDto(

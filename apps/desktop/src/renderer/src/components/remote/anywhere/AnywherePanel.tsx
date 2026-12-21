@@ -2,6 +2,7 @@ import {
   type AnywhereDirectoryEntry,
   type AnywhereIntent,
   type AnywhereState,
+  type AnywhereTeammate,
   formatRemoteId,
   formatTypedRemoteId,
   parseRemoteId,
@@ -9,7 +10,9 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
+  Check,
   Folder,
   Globe,
   History,
@@ -17,6 +20,7 @@ import {
   Link,
   Lock,
   Monitor,
+  Plus,
   Power,
   Route,
   Send,
@@ -24,9 +28,10 @@ import {
   ShieldSolid,
   SignIn,
   Trash2,
+  UserPlus,
   Users,
 } from '@/components/icons';
-import { Chip, Notice, SECTION_HEADING } from '@/components/pageKit';
+import { Chip, FOOTER_HAIRLINE, Notice, SECTION_HEADING } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { relativeTime } from '@/hooks/useAccount';
@@ -34,9 +39,11 @@ import { cn } from '@/lib/utils';
 import { useAnywhere } from '@/stores/anywhereStore';
 import { useFileSendStore } from '@/stores/fileSendStore';
 import { REMOTE_CARD, RemoteCardHeader } from '../remoteCard';
+import { joinNames, NotSharedYet, PersonHeading } from '../teammates';
 import { AccessSettingsDialog } from './AccessSettingsDialog';
 import { ConnectionSheet } from './ConnectionSheet';
 import { type Presence, RemoteIdDial } from './RemoteIdDial';
+import { useDirectoryRefresh } from './useDirectoryRefresh';
 
 const connect = (remoteId: string, intent: AnywhereIntent) =>
   void window.runova.anywhere.connect({ remoteId, intent });
@@ -47,6 +54,7 @@ const connect = (remoteId: string, intent: AnywhereIntent) =>
  */
 export function AnywherePanel(): React.JSX.Element {
   const state = useAnywhere();
+  useDirectoryRefresh(state.status === 'online');
   if (state.status === 'signed-out') return <SignedOut />;
   return (
     <div className="flex flex-col gap-2">
@@ -178,10 +186,10 @@ function presenceOf(state: AnywhereState): Presence {
 function ThisComputer({ state }: { state: AnywhereState }): React.JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const s = state.settings;
-  const teams = state.teams.filter((t) => s.teamIds.includes(t.id));
+  const shownToTeams = state.teams.some((t) => s.teamIds.includes(t.id));
+  // The teams are not repeated here: the strip under this row shows and changes them.
   const ways: string[] = [];
   if (s.allowOwnDevices) ways.push('My computers');
-  for (const team of teams) ways.push(`${team.name} can ask`);
   if (s.passwordSet) ways.push('Password set');
   return (
     <section className={REMOTE_CARD} aria-label="This computer">
@@ -206,7 +214,7 @@ function ThisComputer({ state }: { state: AnywhereState }): React.JSX.Element {
               <Chip tone="warning" dot>
                 Not taking connections
               </Chip>
-            ) : ways.length === 0 ? (
+            ) : ways.length === 0 && !shownToTeams ? (
               <Chip tone="neutral" dot>
                 Nobody can connect yet
               </Chip>
@@ -230,8 +238,142 @@ function ThisComputer({ state }: { state: AnywhereState }): React.JSX.Element {
           </Button>
         </div>
       </div>
+      <TeamVisibility state={state} />
       <AccessSettingsDialog state={state} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </section>
+  );
+}
+
+/**
+ * Which teams see this computer, changed in one click (E61). Teammates only find a computer its
+ * owner showed to a team they share, so this is where a person who can not see a teammate's
+ * computer, or whose teammate can not see theirs, finds out why. Showing only lets members ask:
+ * someone here still accepts each request.
+ */
+function TeamVisibility({ state }: { state: AnywhereState }): React.JSX.Element {
+  const navigate = useNavigate();
+  const s = state.settings;
+  const shown = state.teams.filter((t) => s.teamIds.includes(t.id));
+  const off = !s.acceptConnections;
+  const update = (teamIds: number[]) =>
+    void window.runova.anywhere
+      .updateSettings({ teamIds })
+      .catch((error: unknown) => toast.error(String(error)));
+
+  let title: string;
+  let text: string;
+  if (state.teams.length === 0) {
+    title = 'Work with your team';
+    text =
+      'Make a team or accept an invitation, then show this computer to it. Teammates can then ask to connect or send you files.';
+  } else if (off) {
+    title = 'No team can see this computer';
+    text =
+      'Connections to this computer are off in Access settings, so it is hidden from every team.';
+  } else if (shown.length === 0) {
+    title = 'Your teammates can not see this computer yet';
+    text =
+      'Pick a team. Its members see this computer and can ask to connect or send you files. You accept each time.';
+  } else {
+    title = 'Teammates can find this computer';
+    text = `${joinNames(shown.map((t) => t.name))} ${shown.length === 1 ? 'sees' : 'see'} this computer and can ask to connect or send you files. You accept each time.`;
+  }
+  const calling = state.teams.length > 0 && shown.length === 0 && !off;
+
+  return (
+    <div
+      role="group"
+      aria-label="Teams that see this computer"
+      className={cn(
+        'flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5 transition-colors',
+        FOOTER_HAIRLINE,
+        calling && 'bg-primary/[0.045]',
+      )}
+    >
+      <div className="flex min-w-[min(100%,18rem)] flex-1 items-start gap-3">
+        <span
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+            shown.length > 0 && !off
+              ? 'bg-primary/12 text-primary'
+              : calling
+                ? 'bg-primary/12 text-primary motion-safe:animate-[pulse_2.4s_ease-in-out_3]'
+                : 'bg-foreground/[0.06] text-muted-foreground',
+          )}
+        >
+          <Users className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0 space-y-0.5">
+          <div className="text-[13px] font-medium">{title}</div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{text}</p>
+        </div>
+      </div>
+      {state.teams.length === 0 ? (
+        <Button
+          size="sm"
+          variant="soft"
+          shape="pill"
+          onClick={() => navigate('/account?tab=teams')}
+        >
+          <UserPlus />
+          Open Teams
+        </Button>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {state.teams.map((team) => {
+            const on = s.teamIds.includes(team.id);
+            return (
+              <TeamToggle
+                key={team.id}
+                name={team.name}
+                on={on && !off}
+                disabled={off}
+                onToggle={() =>
+                  update(on ? s.teamIds.filter((t) => t !== team.id) : [...s.teamIds, team.id])
+                }
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One team as an on/off pill: a check while this computer is shown to it, a plus while not. */
+function TeamToggle({
+  name,
+  on,
+  disabled,
+  onToggle,
+}: {
+  name: string;
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}): React.JSX.Element {
+  return (
+    <SimpleTooltip
+      label={
+        disabled ? null : on ? `Hide this computer from ${name}` : `Show this computer to ${name}`
+      }
+    >
+      <button
+        type="button"
+        aria-pressed={on}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(
+          'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium ring-1 ring-inset transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3 [&_svg]:shrink-0',
+          on
+            ? 'bg-primary/12 text-primary ring-primary/35 shadow-[0_0_18px_-10px_hsl(var(--primary)/0.9)]'
+            : 'bg-foreground/[0.05] text-muted-foreground ring-foreground/[0.08] hover:bg-primary/[0.08] hover:text-foreground hover:ring-primary/25',
+        )}
+      >
+        {on ? <Check /> : <Plus />}
+        {name}
+      </button>
+    </SimpleTooltip>
   );
 }
 
@@ -286,15 +428,15 @@ function ConnectCard({ state }: { state: AnywhereState }): React.JSX.Element {
   const [typed, setTyped] = useState('');
   const remoteId = parseRemoteId(typed);
   const mine = state.directory.mine.filter((e) => e.remoteId !== state.device?.remoteId);
-  const teammates = state.directory.teammates;
-  const nothing = mine.length === 0 && teammates.length === 0 && state.recent.length === 0;
+  const people = teammatesOf(state.directory.people, state.directory.teammates);
+  const nothing = mine.length === 0 && people.length === 0 && state.recent.length === 0;
 
   return (
     <section className={REMOTE_CARD} aria-label="Connect to a computer">
       <RemoteCardHeader
         icon={Link}
         title="Connect to a computer"
-        description="By its Runova ID, or pick one you have used before."
+        description="By its Runova ID, or pick one of yours or a teammate's below."
       />
       <form
         className="flex flex-wrap items-center gap-2 px-5 pb-4"
@@ -343,9 +485,7 @@ function ConnectCard({ state }: { state: AnywhereState }): React.JSX.Element {
       ) : (
         <div className="space-y-4 px-2 pb-3">
           {mine.length > 0 ? <DeviceList title="My computers" entries={mine} /> : null}
-          {teammates.length > 0 ? (
-            <DeviceList title="Teammates" entries={teammates} teammates />
-          ) : null}
+          {people.length > 0 ? <TeammateList people={people} /> : null}
           {state.recent.length > 0 ? <RecentList state={state} /> : null}
         </div>
       )}
@@ -361,121 +501,214 @@ function carriesFiles(event: React.DragEvent): boolean {
 function DeviceList({
   title,
   entries,
-  teammates = false,
 }: {
   title: string;
   entries: AnywhereDirectoryEntry[];
-  teammates?: boolean;
 }): React.JSX.Element {
-  const navigate = useNavigate();
-  const [dropOn, setDropOn] = useState<string | null>(null);
-
-  /** Opens the Send files tab with this device picked (E112). */
-  const sendTo = (entry: AnywhereDirectoryEntry) => {
-    useFileSendStore.getState().pick(entry.remoteId);
-    navigate(`/remote?tab=send&to=${entry.remoteId}`);
-  };
-
   return (
     <div>
       <h3 className={cn(SECTION_HEADING, 'px-3 pb-1')}>{title}</h3>
       <ul aria-label={title}>
         {entries.map((entry) => (
-          <li
-            key={entry.id}
-            className={cn(
-              'group relative flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-foreground/[0.04]',
-              dropOn === entry.remoteId &&
-                'bg-primary/10 outline-1 -outline-offset-1 outline-dashed outline-primary/60',
-            )}
-            onDragOver={(event) => {
-              if (!carriesFiles(event) || !entry.online) return;
-              event.preventDefault();
-              setDropOn(entry.remoteId);
-            }}
-            onDragLeave={(event) => {
-              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-              setDropOn(null);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDropOn(null);
-              if (!carriesFiles(event) || !entry.online) return;
-              const paths = Array.from(event.dataTransfer?.files ?? [])
-                .map((file) => window.runova.shell.pathForFile(file))
-                .filter(Boolean);
-              if (paths.length === 0) return;
-              void window.runova.fileSend.stagePaths(paths).catch(() => undefined);
-              sendTo(entry);
-            }}
-          >
-            <span
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                entry.online
-                  ? 'bg-primary/12 text-primary'
-                  : 'bg-foreground/[0.06] text-muted-foreground',
-              )}
-            >
-              <Monitor className="h-3.5 w-3.5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{entry.name}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {dropOn === entry.remoteId
-                  ? `Drop to send to ${entry.name}`
-                  : teammates
-                    ? `${entry.owner.displayName} · ${entry.teams.map((t) => t.name).join(', ')}`
-                    : formatRemoteId(entry.remoteId)}
-              </div>
+          <DeviceRow key={entry.id} entry={entry} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A teammate with the computers they show to a team both are in, which may be none yet. */
+interface TeammateGroup {
+  userId: number;
+  displayName: string;
+  teams: string[];
+  devices: AnywhereDirectoryEntry[];
+  live: boolean;
+}
+
+/**
+ * Everyone this account shares a team with, each with their computers. A website too old to name
+ * people still lists teammates' computers, so their owners are named from those.
+ */
+export function teammatesOf(
+  people: AnywhereTeammate[],
+  devices: AnywhereDirectoryEntry[],
+): TeammateGroup[] {
+  const groups = new Map<number, TeammateGroup>();
+  const group = (userId: number, displayName: string): TeammateGroup => {
+    const found = groups.get(userId);
+    if (found) return found;
+    const created = { userId, displayName, teams: [], devices: [], live: false };
+    groups.set(userId, created);
+    return created;
+  };
+  for (const person of people) {
+    group(person.userId, person.displayName).teams = person.teams.map((t) => t.name);
+  }
+  for (const device of devices) {
+    const g = group(device.owner.userId, device.owner.displayName);
+    g.devices.push(device);
+    for (const team of device.teams) if (!g.teams.includes(team.name)) g.teams.push(team.name);
+  }
+  const rank = (g: TeammateGroup) => (g.live ? 0 : g.devices.length > 0 ? 1 : 2);
+  return [...groups.values()]
+    .map((g) => ({
+      ...g,
+      teams: [...g.teams].sort((a, b) => a.localeCompare(b)),
+      devices: [...g.devices].sort(
+        (a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name),
+      ),
+      live: g.devices.some((d) => d.online),
+    }))
+    .sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName));
+}
+
+/**
+ * Teammates, one group each: their name and shared teams over their computers, those with one
+ * online first. A teammate with no computer shown yet is named too, with what they need to do,
+ * so nobody is left wondering where a colleague went.
+ */
+function TeammateList({ people }: { people: TeammateGroup[] }): React.JSX.Element {
+  const online = people.filter((p) => p.live).length;
+  return (
+    <div>
+      <h3 className={cn(SECTION_HEADING, 'flex items-center gap-1.5 px-3 pb-1')}>
+        <Users className="h-3 w-3" />
+        Teammates
+        {online > 0 ? (
+          <span className="font-medium normal-case tracking-normal text-success/80">
+            · {online} online
+          </span>
+        ) : null}
+      </h3>
+      <ul aria-label="Teammates" className="space-y-1">
+        {people.map((person) => (
+          <li key={person.userId} className="rounded-xl py-1">
+            <div className="px-3 pb-0.5 pt-1">
+              <PersonHeading name={person.displayName} teams={person.teams} live={person.live} />
             </div>
-            {entry.online ? (
-              <Chip tone="success" dot>
-                Online
-              </Chip>
-            ) : (
-              <Chip tone="neutral">Offline</Chip>
-            )}
-            <div className="flex items-center gap-1">
-              <SimpleTooltip label="Send files">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  shape="pill"
-                  aria-label={`Send files to ${entry.name}`}
-                  disabled={!entry.online}
-                  onClick={() => sendTo(entry)}
-                >
-                  <Send />
-                </Button>
-              </SimpleTooltip>
-              <SimpleTooltip label="Files only">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  shape="pill"
-                  aria-label={`Open files on ${entry.name}`}
-                  disabled={!entry.online}
-                  onClick={() => connect(entry.remoteId, 'files')}
-                >
-                  <Folder />
-                </Button>
-              </SimpleTooltip>
-              <Button
-                size="sm"
-                variant="tint"
-                shape="pill"
-                aria-label={`Connect to ${entry.name}`}
-                disabled={!entry.online}
-                onClick={() => connect(entry.remoteId, 'control')}
-              >
-                Connect
-              </Button>
+            <div className="ml-[1.6rem] pl-1 shadow-[inset_1px_0_0_hsl(var(--foreground)/0.08)]">
+              {person.devices.length > 0 ? (
+                <ul aria-label={`${person.displayName}'s computers`}>
+                  {person.devices.map((entry) => (
+                    <DeviceRow key={entry.id} entry={entry} />
+                  ))}
+                </ul>
+              ) : (
+                <NotSharedYet name={person.displayName} teams={person.teams} compact />
+              )}
             </div>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** One computer: drop files on it, send files, open its files, or connect. */
+function DeviceRow({ entry }: { entry: AnywhereDirectoryEntry }): React.JSX.Element {
+  const navigate = useNavigate();
+  const [dropping, setDropping] = useState(false);
+
+  /** Opens the Send files tab with this device picked (E112). */
+  const sendTo = () => {
+    useFileSendStore.getState().pick(entry.remoteId);
+    navigate(`/remote?tab=send&to=${entry.remoteId}`);
+  };
+
+  return (
+    <li
+      className={cn(
+        'group relative flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-foreground/[0.04]',
+        dropping && 'bg-primary/10 outline-1 -outline-offset-1 outline-dashed outline-primary/60',
+      )}
+      onDragOver={(event) => {
+        if (!carriesFiles(event) || !entry.online) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setDropping(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDropping(false);
+        if (!carriesFiles(event) || !entry.online) return;
+        const paths = Array.from(event.dataTransfer?.files ?? [])
+          .map((file) => window.runova.shell.pathForFile(file))
+          .filter(Boolean);
+        if (paths.length === 0) return;
+        void window.runova.fileSend.stagePaths(paths).catch(() => undefined);
+        sendTo();
+      }}
+    >
+      <span
+        className={cn(
+          'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+          entry.online
+            ? 'bg-primary/12 text-primary'
+            : 'bg-foreground/[0.06] text-muted-foreground',
+        )}
+      >
+        <Monitor className="h-3.5 w-3.5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] font-medium">{entry.name}</div>
+        <div className="truncate text-xs text-muted-foreground">
+          {dropping ? (
+            `Drop to send to ${entry.name}`
+          ) : (
+            <span className="font-mono tabular-nums tracking-wide">
+              {formatRemoteId(entry.remoteId)}
+            </span>
+          )}
+        </div>
+      </div>
+      {entry.online ? (
+        <Chip tone="success" dot>
+          Online
+        </Chip>
+      ) : (
+        <Chip tone="neutral">Offline</Chip>
+      )}
+      <div className="flex items-center gap-1">
+        <SimpleTooltip label="Send files">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            shape="pill"
+            aria-label={`Send files to ${entry.name}`}
+            disabled={!entry.online}
+            onClick={sendTo}
+          >
+            <Send />
+          </Button>
+        </SimpleTooltip>
+        <SimpleTooltip label="Files only">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            shape="pill"
+            aria-label={`Open files on ${entry.name}`}
+            disabled={!entry.online}
+            onClick={() => connect(entry.remoteId, 'files')}
+          >
+            <Folder />
+          </Button>
+        </SimpleTooltip>
+        <Button
+          size="sm"
+          variant="tint"
+          shape="pill"
+          aria-label={`Connect to ${entry.name}`}
+          disabled={!entry.online}
+          onClick={() => connect(entry.remoteId, 'control')}
+        >
+          Connect
+        </Button>
+      </div>
+    </li>
   );
 }
 

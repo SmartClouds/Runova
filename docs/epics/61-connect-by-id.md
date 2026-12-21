@@ -71,3 +71,24 @@ while anyone is connected. Signed out, the tab asks to sign in.
 
 The relay (E62), control on macOS and Linux (E63), and access while no one is signed in to the
 computer (E64, E65). The mobile app connects by pairing code only.
+
+## Follow-up: finding teammates (2026-12-21)
+
+Teammates could not find each other's computers: the app read the directory once when it went
+online, so a computer shown to a team later (or a team joined later) never appeared until a
+restart, and showing a computer to a team was a checkbox deep in Access settings that nothing
+pointed to.
+
+- **The website** names everyone the caller shares a team with in `reachable-devices` (`people`:
+  the id, the display name and the shared teams, never the email, at most 500), and when a
+  computer's teams change it sends `PresenceChanged` to whoever gained it (where it stands) and to
+  whoever lost it (offline, so they do not learn it is still online). No table or hub method
+  changed.
+- **The app** reads the directory again shortly after a presence change for a computer it does not
+  list or a teammate's computer, after the hub reconnects, and when the Anywhere or Send files tab
+  opens or its window comes back (at most every 15 seconds). Reads that overlap are folded into
+  one, plus one more for the latest.
+- **On screen**, the This computer card ends with **Teams that see this computer**, one click per
+  team, or **Open Teams** for someone in no team. The Connect card lists teammates by person, those
+  with a computer online first, and names a teammate with no computer shown yet with what they need
+  to do. The Send files picker does the same.

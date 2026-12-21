@@ -39,6 +39,10 @@ internal static partial class RemoteMapper
     [MapProperty(nameof(AppUser.Email), nameof(RemoteOwnerDto.Email), Use = nameof(OrEmpty))]
     public static partial RemoteOwnerDto ToOwner(AppUser user);
 
+    /// <summary>The teams the caller shares with this person come from elsewhere.</summary>
+    [MapProperty(nameof(AppUser.Id), nameof(RemoteTeammateDto.UserId))]
+    public static partial RemoteTeammateDto ToTeammate(AppUser user, IReadOnlyList<RemoteTeamDto> teams);
+
     public static partial RemoteHostDto ToHost(RemoteDevice device);
 
     [MapProperty([nameof(RemotePeerRow.User), nameof(AppUser.Id)], nameof(RemotePeerDto.UserId))]

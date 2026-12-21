@@ -163,6 +163,7 @@ export function createSendService(deps: SendServiceDeps) {
       status: anywhere.status,
       websiteOutdated,
       recipients: list,
+      teammatesWithoutDevices: withoutDevices(anywhere, list),
       staged: staged.map((entry) => entry.item),
       batches: views,
       offers: [...incoming.values()]
@@ -562,6 +563,21 @@ export function createSendService(deps: SendServiceDeps) {
 }
 
 export type SendService = ReturnType<typeof createSendService>;
+
+/** Teammates who own none of the devices files could go to, so the screen can say why. */
+function withoutDevices(
+  anywhere: AnywhereState,
+  recipients: SendRecipient[],
+): FileSendState['teammatesWithoutDevices'] {
+  const owners = new Set(recipients.map((r) => r.owner.userId));
+  return anywhere.directory.people
+    .filter((person) => !owners.has(person.userId))
+    .map((person) => ({
+      userId: person.userId,
+      displayName: person.displayName,
+      teams: person.teams.map((team) => team.name),
+    }));
+}
 
 /**
  * Why a device can not take files now. What an app can do is known only while it is online (the

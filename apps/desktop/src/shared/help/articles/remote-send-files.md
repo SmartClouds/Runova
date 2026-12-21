@@ -50,4 +50,4 @@ The **Receiving on this computer** card on the **Send files** tab sets this:
 - **Accept from my own devices without asking**: files you send yourself from another computer go straight in.
 - **Save files to**: Downloads unless you choose another folder.
 
-Teammates can send to a computer while it is shown to a team you share. Choose the teams under **Who can connect** on the **Anywhere** tab.
+Teammates can send to a computer while it is shown to a team you share. Choose the teams under **Teams that see this computer** on the **Anywhere** tab. A teammate who has not shown a computer to your team yet is listed under **Send to** with what they need to do, and their computer appears there once they do.

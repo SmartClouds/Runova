@@ -163,6 +163,11 @@ export interface AnywhereServiceDeps {
 }
 
 const RETRY_REGISTER_MS = 60_000;
+/**
+ * How long a presence change that the directory can not place waits before the directory is read
+ * again, so a burst of changes (a computer shown to three teams) costs one read.
+ */
+const DIRECTORY_SETTLE_MS = 300;
 
 interface Outgoing {
   attempt: number;
@@ -208,7 +213,7 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
   let identity: IdentityKeyPair | null = null;
   let settings: AnywhereSettings | null = null;
   let passwordSet = false;
-  let directory: AnywhereDirectory = { mine: [], teammates: [], phones: [] };
+  let directory: AnywhereDirectory = { mine: [], teammates: [], phones: [], people: [] };
   let teams: { id: number; name: string }[] = [];
   let recent: AnywhereState['recent'] = [];
   let outgoing: Outgoing | null = null;
@@ -234,6 +239,10 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
   let agentInstalled = false;
   /** Goes up with every start and stop, so work a sign-out overtook can tell. */
   let generation = 0;
+  /** The directory read under way, and whether another was asked for while it ran. */
+  let reading: Promise<void> | null = null;
+  let readAgain = false;
+  let rereadTimer: NodeJS.Timeout | null = null;
 
   /** What this app tells the hub it can do while online (E112); the hub keeps it in memory only. */
   function features(): string[] {
@@ -299,6 +308,10 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
     signal: (sessionId, payload) => deps.links.deliverSignal(sessionId, payload),
     ended: (ended) => onEnded(ended.sessionId, ended.reason),
     presence: (presence) => {
+      // A computer the list does not have was just shown to a team of ours, and a teammate's
+      // computer may just have been hidden from us: either way the list itself changed.
+      const mine = [...directory.mine, ...directory.phones].some((e) => e.id === presence.deviceId);
+      if (!mine) rereadSoon();
       const flip = (list: AnywhereDirectoryEntry[]) =>
         list.map((e) =>
           e.id === presence.deviceId
@@ -310,6 +323,7 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
             : e,
         );
       directory = {
+        ...directory,
         mine: flip(directory.mine),
         teammates: flip(directory.teammates),
         phones: flip(directory.phones),
@@ -320,6 +334,8 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
       if (device) void deps.hub.goOnline(device.id, features()).catch(() => undefined);
       status = 'online';
       announce();
+      // Presence that changed while the hub was away never came.
+      rereadSoon();
     },
     disconnected: () => {
       if (status === 'online') status = 'offline';
@@ -329,14 +345,25 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
     },
   };
 
+  /** Reads the directory again shortly, once for however many changes come together. */
+  function rereadSoon(): void {
+    if (rereadTimer) return;
+    rereadTimer = setTimeout(() => {
+      rereadTimer = null;
+      void refresh();
+    }, DIRECTORY_SETTLE_MS);
+  }
+
   function forgetAccount(): void {
+    if (rereadTimer) clearTimeout(rereadTimer);
+    rereadTimer = null;
     account = null;
     device = null;
     identity = null;
     settings = null;
     passwordSet = false;
     agentInstalled = false;
-    directory = { mine: [], teammates: [], phones: [] };
+    directory = { mine: [], teammates: [], phones: [], people: [] };
     teams = [];
     recent = [];
     error = null;
@@ -419,13 +446,39 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
     await deps.hub.stop().catch(() => undefined);
   }
 
-  async function refresh(): Promise<void> {
+  /**
+   * Reads the directory and the teams again. Asks that come while a read is under way share it,
+   * and one more read follows for them, so the screen ends up with the latest and the website
+   * sees two reads at most however often the page asks.
+   */
+  function refresh(): Promise<void> {
+    if (reading) {
+      readAgain = true;
+      return reading;
+    }
+    reading = (async () => {
+      do {
+        readAgain = false;
+        await readDirectory();
+      } while (readAgain);
+    })().finally(() => {
+      reading = null;
+    });
+    return reading;
+  }
+
+  async function readDirectory(): Promise<void> {
     if (!device) return;
     const run = generation;
     try {
       const [reachable, myTeams] = await Promise.all([deps.api.reachable(), deps.api.teams()]);
       if (overtaken(run)) return;
-      directory = { ...reachable, phones: reachable.phones ?? [] };
+      directory = {
+        mine: reachable.mine,
+        teammates: reachable.teammates,
+        phones: reachable.phones ?? [],
+        people: reachable.people ?? [],
+      };
       teams = myTeams;
     } catch (e) {
       log(`reading the directory failed: ${String(e)}`);

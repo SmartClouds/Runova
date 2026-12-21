@@ -72,6 +72,10 @@ class FakeServer {
   readonly phones: { id: number; remoteId: string; name: string; userId: number }[] = [];
   /** An older website, from before phones took files, lists none at all. */
   listsPhones = true;
+  /** An older website names no teammates, only their computers. */
+  namesPeople = true;
+  /** How many times each account read the directory. */
+  readonly directoryReads = new Map<number, number>();
   private nextId = 1;
   private nextSession = 1;
 
@@ -81,6 +85,42 @@ class FakeServer {
 
   team(id: number, name: string, members: number[]): void {
     this.teams.set(id, { name, members });
+  }
+
+  private countRead<T>(userId: number, directory: T): T {
+    this.directoryReads.set(userId, (this.directoryReads.get(userId) ?? 0) + 1);
+    return directory;
+  }
+
+  /** The other accounts that see a computer, through a team it is shown to. */
+  private audience(device: ServerDevice): Set<number> {
+    return new Set(
+      [...this.users.keys()].filter(
+        (other) => other !== device.userId && this.shared(device, other).length > 0,
+      ),
+    );
+  }
+
+  /**
+   * As the real website does: whoever gained the computer hears where it stands, whoever lost it
+   * hears only that it is offline.
+   */
+  private audienceChanged(device: ServerDevice, before: Set<number>): void {
+    const after = this.audience(device);
+    const online = this.online.has(device.id);
+    for (const [deviceId, handlers] of this.online) {
+      const owner = this.devices.find((d) => d.id === deviceId)?.userId;
+      if (owner === undefined) continue;
+      const gained = after.has(owner) && !before.has(owner);
+      const lost = before.has(owner) && !after.has(owner);
+      if (!gained && !lost) continue;
+      handlers.presence({
+        deviceId: device.id,
+        remoteId: device.remoteId,
+        online: gained && online,
+        features: gained && online ? (this.featuresOf.get(device.id) ?? []) : [],
+      });
+    }
   }
 
   private shared(device: ServerDevice, userId: number): string[] {
@@ -144,43 +184,60 @@ class FakeServer {
       update: async (id, patch) => {
         const device = this.devices.find((d) => d.id === id && d.userId === userId);
         if (!device) throw new Error('404');
+        const before = this.audience(device);
         Object.assign(
           device,
           Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
         );
+        if (patch.teamIds) this.audienceChanged(device, before);
         return toDto(device);
       },
       remove: async () => undefined,
-      reachable: async () => ({
-        mine: this.devices.filter((d) => d.userId === userId).map(entry),
-        teammates: this.devices
-          .filter((d) => d.userId !== userId && this.shared(d, userId).length > 0)
-          .map(entry),
-        ...(this.listsPhones
-          ? {
-              phones: this.phones
-                .filter((p) => p.userId === userId)
-                .map((p) => ({
-                  id: p.id,
-                  remoteId: p.remoteId,
-                  name: p.name,
-                  platform: 'android' as const,
-                  kind: 'phone' as const,
-                  identityKey: `key-${p.remoteId}`,
-                  unattendedEnabled: false,
-                  online: this.online.has(p.id),
-                  lastSeenAt: '2026-11-18T09:00:00Z',
-                  features: this.online.has(p.id) ? ['receive-files'] : [],
-                  owner: {
-                    userId,
-                    displayName: this.users.get(userId)?.displayName ?? '',
-                    email: '',
-                  },
-                  teams: [],
-                })),
-            }
-          : {}),
-      }),
+      reachable: async () =>
+        this.countRead(userId, {
+          mine: this.devices.filter((d) => d.userId === userId).map(entry),
+          teammates: this.devices
+            .filter((d) => d.userId !== userId && this.shared(d, userId).length > 0)
+            .map(entry),
+          ...(this.namesPeople
+            ? {
+                people: [...this.users.keys()]
+                  .filter((other) => other !== userId)
+                  .map((other) => ({
+                    userId: other,
+                    displayName: this.users.get(other)?.displayName ?? '',
+                    teams: [...this.teams.entries()]
+                      .filter(([, t]) => t.members.includes(userId) && t.members.includes(other))
+                      .map(([id, t]) => ({ id, name: t.name })),
+                  }))
+                  .filter((person) => person.teams.length > 0),
+              }
+            : {}),
+          ...(this.listsPhones
+            ? {
+                phones: this.phones
+                  .filter((p) => p.userId === userId)
+                  .map((p) => ({
+                    id: p.id,
+                    remoteId: p.remoteId,
+                    name: p.name,
+                    platform: 'android' as const,
+                    kind: 'phone' as const,
+                    identityKey: `key-${p.remoteId}`,
+                    unattendedEnabled: false,
+                    online: this.online.has(p.id),
+                    lastSeenAt: '2026-11-18T09:00:00Z',
+                    features: this.online.has(p.id) ? ['receive-files'] : [],
+                    owner: {
+                      userId,
+                      displayName: this.users.get(userId)?.displayName ?? '',
+                      email: '',
+                    },
+                    teams: [],
+                  })),
+              }
+            : {}),
+        }),
       teams: async () =>
         [...this.teams.entries()]
           .filter(([, t]) => t.members.includes(userId))
@@ -1050,6 +1107,87 @@ describe('Runova Anywhere service: other outcomes', () => {
       teamIds: [10],
     });
     expect(sam.state().settings).toMatchObject({ allowOwnDevices: true, teamIds: [10] });
+  });
+});
+
+describe('Runova Anywhere service: finding teammates', () => {
+  it('lists a teammate computer as soon as it is shown to a shared team, with no restart', async () => {
+    const { sam, kim } = await world();
+    expect(kim.state().directory.teammates).toEqual([]);
+
+    await sam.service.updateSettings({ teamIds: [10] });
+
+    await until(() => kim.state().directory.teammates.length === 1, "Sam's desk on Kim's list");
+    expect(kim.state().directory.teammates[0]).toMatchObject({
+      name: "Sam's desk",
+      online: true,
+      owner: { displayName: 'Sam' },
+    });
+  });
+
+  it('takes a teammate computer off the list once it is no longer shown to the team', async () => {
+    const { sam, kim } = await world();
+    await sam.service.updateSettings({ teamIds: [10] });
+    await until(() => kim.state().directory.teammates.length === 1, "Sam's desk on Kim's list");
+
+    await sam.service.updateSettings({ teamIds: [] });
+
+    await until(
+      () => kim.state().directory.teammates.length === 0,
+      "Sam's desk gone from Kim's list",
+    );
+  });
+
+  it('names the people I share a team with, even before they show a computer', async () => {
+    const { sam, lee } = await world();
+
+    expect(sam.state().directory.people).toEqual([
+      { userId: 2, displayName: 'Kim', teams: [{ id: 10, name: 'Ops' }] },
+    ]);
+    expect(lee.state().directory.people).toEqual([]);
+  });
+
+  it('names nobody when the website is too old to say who is in my teams', async () => {
+    const { server, sam } = await world();
+    server.namesPeople = false;
+
+    await sam.service.refresh();
+
+    expect(sam.state().directory.people).toEqual([]);
+  });
+
+  it('reads the directory again after the hub reconnects, since it missed what changed meanwhile', async () => {
+    const { server, kim } = await world();
+    const before = server.directoryReads.get(2) ?? 0;
+
+    kim.hub.handlers?.reconnected();
+
+    await until(() => (server.directoryReads.get(2) ?? 0) > before, 'a fresh directory');
+  });
+
+  it('reads the directory once for many asks that come together, then once more for the latest', async () => {
+    const { server, kim } = await world();
+    const before = server.directoryReads.get(2) ?? 0;
+
+    await Promise.all([
+      kim.service.refresh(),
+      kim.service.refresh(),
+      kim.service.refresh(),
+      kim.service.refresh(),
+    ]);
+
+    expect((server.directoryReads.get(2) ?? 0) - before).toBeLessThanOrEqual(2);
+  });
+
+  it('does not reread the directory when one of my own known computers comes or goes', async () => {
+    const { server, sam } = await world();
+    const desk = sam.state().directory.mine[0];
+    const before = server.directoryReads.get(1) ?? 0;
+
+    sam.hub.handlers?.presence({ deviceId: desk.id, remoteId: desk.remoteId, online: false });
+    await new Promise((r) => setTimeout(r, 600));
+
+    expect(server.directoryReads.get(1) ?? 0).toBe(before);
   });
 });
 

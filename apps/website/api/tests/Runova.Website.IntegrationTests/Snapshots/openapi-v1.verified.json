@@ -15309,6 +15309,64 @@
         },
         "additionalProperties": false
       },
+      "CloudMonitorServiceDto": {
+        "required": [
+          "key",
+          "status",
+          "componentType",
+          "observedValue",
+          "observedUnit",
+          "message",
+          "code",
+          "hint"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "componentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observedValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observedUnit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "CloudMonitorStatusDto": {
         "required": [
           "verdict",
@@ -15320,7 +15378,8 @@
           "region",
           "confirming",
           "openIncident",
-          "uptime24h"
+          "uptime24h",
+          "services"
         ],
         "type": "object",
         "properties": {
@@ -15391,6 +15450,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloudMonitorServiceDto"
+            }
           }
         },
         "additionalProperties": false
@@ -20243,7 +20308,8 @@
         "required": [
           "mine",
           "teammates",
-          "phones"
+          "phones",
+          "people"
         ],
         "type": "object",
         "properties": {
@@ -20263,6 +20329,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RemoteDirectoryEntryDto"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemoteTeammateDto"
             }
           }
         },
@@ -20443,6 +20515,34 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RemoteTeammateDto": {
+        "required": [
+          "userId",
+          "displayName",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemoteTeamDto"
+            }
           }
         },
         "additionalProperties": false

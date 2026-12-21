@@ -27,12 +27,40 @@ internal sealed class RemoteAudience(AppDbContext db, IHubContext<RemoteHub, IRe
     /// <summary>Tells everyone who may see the computer that it came online or went offline.</summary>
     public async Task PresenceAsync(RemoteDevice device, bool online, IReadOnlyList<string>? features = null)
     {
-        var members = await (from link in db.RemoteDeviceTeams
-                             join member in db.TeamMembers on link.TeamId equals member.TeamId
-                             where link.RemoteDeviceId == device.Id
-                                 && db.TeamMembers.Any(m => m.TeamId == link.TeamId && m.UserId == device.UserId)
-                             select member.UserId).Distinct().ToListAsync();
+        var members = await TeammatesWhoSeeAsync(device);
         var users = members.Append(device.UserId).Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
         await hub.Clients.Users(users).PresenceChanged(new PresenceChangedDto(device.Id, device.RemoteId, online, online ? features ?? [] : []));
+    }
+
+    /// <summary>The other accounts that see the computer now, through a team it is shown to.</summary>
+    public async Task<IReadOnlySet<long>> TeammatesWhoSeeAsync(RemoteDevice device) =>
+        (await (from link in db.RemoteDeviceTeams
+                join member in db.TeamMembers on link.TeamId equals member.TeamId
+                where link.RemoteDeviceId == device.Id
+                    && member.UserId != device.UserId
+                    && db.TeamMembers.Any(m => m.TeamId == link.TeamId && m.UserId == device.UserId)
+                select member.UserId).Distinct().ToListAsync()).ToHashSet();
+
+    /// <summary>
+    /// The computer was shown to other teams. Whoever sees it now and did not before hears where it
+    /// stands, so their app lists it at once. Whoever no longer sees it hears only that it is
+    /// offline, so they do not learn that it is still online, and their app takes it off its list.
+    /// </summary>
+    public async Task AudienceChangedAsync(RemoteDevice device, IReadOnlySet<long> before, bool online, IReadOnlyList<string> features)
+    {
+        var after = await TeammatesWhoSeeAsync(device);
+        var gained = after.Except(before).Select(Key).ToList();
+        var lost = before.Except(after).Select(Key).ToList();
+        if (gained.Count > 0)
+        {
+            await hub.Clients.Users(gained).PresenceChanged(new PresenceChangedDto(device.Id, device.RemoteId, online, online ? features : []));
+        }
+
+        if (lost.Count > 0)
+        {
+            await hub.Clients.Users(lost).PresenceChanged(new PresenceChangedDto(device.Id, device.RemoteId, false, []));
+        }
+
+        static string Key(long id) => id.ToString(CultureInfo.InvariantCulture);
     }
 }

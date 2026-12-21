@@ -33,6 +33,9 @@ internal static class RemoteEndpoints
     /// <summary>How long a session record is kept.</summary>
     public static readonly TimeSpan KeepRecordsFor = TimeSpan.FromDays(30);
 
+    /// <summary>The most teammates the directory names, so a huge team can not make it huge.</summary>
+    public const int PeopleMax = 500;
+
     public static RouteGroupBuilder MapRemote(this RouteGroupBuilder api)
     {
         var devices = api.MapGroup("/remote-devices").RequireAuthorization(Policies.Account);
@@ -132,7 +135,7 @@ internal static class RemoteEndpoints
     }
 
     private static async Task<Results<Ok<RemoteDeviceDto>, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        long id, HttpContext http, AppDbContext db, RemotePresence presence, IOptions<JsonOptions> json)
+        long id, HttpContext http, AppDbContext db, RemotePresence presence, RemoteAudience audience, IOptions<JsonOptions> json)
     {
         var me = CurrentAccount.Id(http);
         if (await db.RemoteDevices.SingleOrDefaultAsync(d => d.Id == id && d.UserId == me && d.RevokedAt == null) is not { } device)
@@ -175,6 +178,7 @@ internal static class RemoteEndpoints
         device.Name = name ?? device.Name;
         device.AllowOwnDevices = request.AllowOwnDevices ?? device.AllowOwnDevices;
         device.UnattendedEnabled = request.UnattendedEnabled ?? device.UnattendedEnabled;
+        var sawItBefore = teamIds is null ? null : await audience.TeammatesWhoSeeAsync(device);
         if (teamIds is not null)
         {
             await db.RemoteDeviceTeams.Where(l => l.RemoteDeviceId == id).ExecuteDeleteAsync();
@@ -182,6 +186,11 @@ internal static class RemoteEndpoints
         }
 
         await db.SaveChangesAsync();
+        if (sawItBefore is not null)
+        {
+            await audience.AudienceChangedAsync(device, sawItBefore, presence.IsOnline(id), presence.FeaturesOf(id));
+        }
+
         var teams = await TeamIdsAsync(db, [id]);
         return TypedResults.Ok(RemoteMapper.ToDto(device, [.. teams[id]], presence.IsOnline(id)));
     }
@@ -251,7 +260,29 @@ internal static class RemoteEndpoints
         return TypedResults.Ok(new RemoteDirectoryDto(
             [.. mine.Select(d => RemoteMapper.ToEntry(d, self, [], presence.IsOnline(d.Id), presence.FeaturesOf(d.Id)))],
             teammates,
-            [.. phones.Select(d => RemoteMapper.ToEntry(d, self, [], presence.IsOnline(d.Id), presence.FeaturesOf(d.Id)))]));
+            [.. phones.Select(d => RemoteMapper.ToEntry(d, self, [], presence.IsOnline(d.Id), presence.FeaturesOf(d.Id)))],
+            await PeopleAsync(db, me, myTeams)));
+    }
+
+    /// <summary>
+    /// Everyone the caller shares a team with, by name, so the app can say who has not shown a
+    /// computer yet. Team members already see each other's names on the team, so nothing new is
+    /// told, and their email is left out.
+    /// </summary>
+    private static async Task<List<RemoteTeammateDto>> PeopleAsync(AppDbContext db, long me, IQueryable<long> myTeams)
+    {
+        var rows = await (from member in db.TeamMembers
+                          join team in db.Teams on member.TeamId equals team.Id
+                          join person in db.Users on member.UserId equals person.Id
+                          where member.UserId != me && myTeams.Contains(member.TeamId)
+                          select new { Person = person, Team = team }).AsNoTracking().ToListAsync();
+        return [.. rows
+            .GroupBy(r => r.Person.Id)
+            .Select(g => RemoteMapper.ToTeammate(
+                g.First().Person,
+                [.. g.Select(r => new RemoteTeamDto(r.Team.Id, r.Team.Name)).OrderBy(t => t.Name, StringComparer.Ordinal)]))
+            .OrderBy(p => p.DisplayName, StringComparer.Ordinal).ThenBy(p => p.UserId)
+            .Take(PeopleMax)];
     }
 
     private static async Task<Results<Ok<Page<RemoteSessionDto>>, ValidationProblem>> SessionsAsync(

@@ -2,6 +2,7 @@ import type {
   AnywhereDirectoryEntry,
   AnywherePlatform,
   AnywhereSessionRecord,
+  AnywhereTeammate,
   AnywhereThisDevice,
 } from '../../../shared/anywhere';
 
@@ -41,12 +42,13 @@ export function createAnywhereApi(request: Request) {
 
     remove: (id: number) => request<void>('DELETE', `/remote-devices/${id}`),
 
-    /** `phones` is missing from a website older than E114. */
+    /** `phones` is missing from a website older than E114, and `people` from an older one still. */
     reachable: () =>
       request<{
         mine: AnywhereDirectoryEntry[];
         teammates: AnywhereDirectoryEntry[];
         phones?: AnywhereDirectoryEntry[];
+        people?: AnywhereTeammate[];
       }>('GET', '/reachable-devices'),
 
     async teams(): Promise<{ id: number; name: string }[]> {

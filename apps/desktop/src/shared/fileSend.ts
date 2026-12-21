@@ -99,6 +99,14 @@ export interface SendRecipient {
   unavailable: 'offline' | 'outdated' | 'website-outdated' | null;
 }
 
+/** A teammate with no device that files could go to: they have not shown one to a shared team. */
+export interface SendTeammateWithoutDevices {
+  userId: number;
+  displayName: string;
+  /** The teams both are in. */
+  teams: string[];
+}
+
 /** Something picked to send. Main keeps where it is; the screen only has the id. */
 export interface StagedItem {
   id: string;
@@ -143,6 +151,8 @@ export interface FileSendState {
   /** The website does not say which devices take files yet: it needs an update. */
   websiteOutdated: boolean;
   recipients: SendRecipient[];
+  /** Teammates who can not be sent files until they show a computer to a team we share. */
+  teammatesWithoutDevices: SendTeammateWithoutDevices[];
   staged: StagedItem[];
   batches: SendBatchView[];
   offers: SendOfferView[];
@@ -206,6 +216,7 @@ export const EMPTY_FILE_SEND_STATE: FileSendState = {
   status: 'signed-out',
   websiteOutdated: false,
   recipients: [],
+  teammatesWithoutDevices: [],
   staged: [],
   batches: [],
   offers: [],

@@ -21,7 +21,7 @@ Click **Remote** in the sidebar, then the **Anywhere** tab. The top card, **This
 2. Click **Connect** for the screen, mouse and keyboard, or **Files** to only send and receive files.
 3. A window shows each step: finding the computer, someone accepting (when it asks), securing the connection, and connected.
 
-Your own computers and the computers your teammates show to your teams are listed below the field with whether they are online. Click **Connect** on one instead of typing its ID. Click the paper plane on a row, or drop files on it, to send that computer files (see [Send files](remote-send-files.md)). Computers you connected to recently are listed under **Recent**; a key next to one means its password is saved.
+Your own computers are listed below the field with whether they are online. Under **Teammates**, everyone you share a team with is listed with the computers they show to that team, those with a computer online first. A teammate who has not shown a computer yet is listed too, with **Has not shown a computer to Ops yet** (or whichever team it is): ask them to pick that team under **Teams that see this computer** on their own **Anywhere** tab. The list updates by itself as soon as they do, and whenever you come back to the window. Click **Connect** on a computer instead of typing its ID. Click the paper plane on a row, or drop files on it, to send that computer files (see [Send files](remote-send-files.md)). Computers you connected to recently are listed under **Recent**; a key next to one means its password is saved.
 
 ### When it asks for a password
 
@@ -45,10 +45,14 @@ When connected, the window shows a six-digit **Safety code**. The person at the 
 
 ## Let others connect to this computer
 
-Nothing can connect to a new computer until you allow it. Click **Access settings** on the **This computer** card. The chips on the card sum up what is on.
+Nothing can connect to a new computer until you allow it.
+
+Teammates find a computer only once you show it to a team you share. The **Teams that see this computer** row at the bottom of the **This computer** card does that in one click: click a team to show the computer to it, and click it again to hide it. A team with a check sees this computer. Its members can then ask to connect or send you files, and someone here still accepts each time. If you are in no team yet, **Open Teams** takes you to the **Teams** tab of your account to make one or accept an invitation.
+
+Everything else is in **Access settings** on the same card. The chips on the card sum up what is on.
 
 - **My other computers connect without asking**: computers signed in to your own account get in with no one accepting. The first time each computer connects, someone here accepts it once; after that it gets straight in. A teammate you always let in works the same way for each of their computers.
-- **Teammates who can ask**: tick the teams that can see this computer. Their members can ask to connect, and someone at this computer accepts each time.
+- **Teammates who can ask**: the same teams as **Teams that see this computer**, ticked here instead. Their members can ask to connect, and someone at this computer accepts each time.
 - **Unattended access**: set a password for when no one is at the computer. Anyone signed in to Runova with the ID and the password can connect without anyone accepting. Use at least 10 characters; a short phrase works well. **Remove password** turns it off.
 - **A new session may**: what someone who connects may do unless you change it when you accept. Turn off **Use the mouse and keyboard** for view only. **Share the clipboard** and **Send and receive files** are separate.
 - **Always connect through the Runova relay**: slower, but the other computer never learns this computer's network address.
@@ -82,6 +86,7 @@ The website keeps which computers belong to your account and their IDs, and a li
 
 - **That computer is offline**: Runova has to be open and signed in there. It can run minimized.
 - **There is no computer with that ID, or it does not take requests from you**: check the ID, or ask the owner for the password or to show the computer to your team.
+- **I can not see a teammate's computer**: find them under **Teammates**. If it says they have not shown a computer to your team yet, they pick your team under **Teams that see this computer** on their computer. If they are not listed at all, you are not in a team together yet: invite them from the **Teams** tab of your account.
 - **No one answered in time** or **declined**: try again when someone is there, or use the password.
 - **On Linux with Wayland**, others can see the screen but not use the mouse and keyboard yet. Sign in to an X11 session for full control.
 - **On macOS**, the tab asks for the Accessibility and Screen Recording permissions before others can see and control the Mac. Click **Allow control** and **Allow screen recording**, then turn Runova on in System Settings.

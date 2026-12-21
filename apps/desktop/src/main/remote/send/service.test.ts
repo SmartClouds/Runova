@@ -69,6 +69,8 @@ function entry(
 /** Computers that find each other through a pretend Anywhere: a dial pairs two memory links. */
 function network() {
   const computers: Computer[] = [];
+  /** People in a team with everyone here, whether or not they have a computer here. */
+  const people = new Map<number, string>();
 
   function add(
     remoteId: string,
@@ -118,6 +120,18 @@ function network() {
             phones: computers
               .filter((c) => c.userId === userId && c.phone)
               .map((c) => entry(c, computer, c.online ? ['receive-files'] : [])),
+            people: [
+              ...new Map([
+                ...computers.map((c) => [c.userId, c.person] as const),
+                ...people.entries(),
+              ]).entries(),
+            ]
+              .filter(([id]) => id !== userId)
+              .map(([id, displayName]) => ({
+                userId: id,
+                displayName,
+                teams: [{ id: 10, name: 'Ops' }],
+              })),
           },
         }),
         dial: async (to) => {
@@ -170,7 +184,12 @@ function network() {
     return computer;
   }
 
-  return { add };
+  /** Someone in Ops with everyone here who has shown no computer. */
+  function teammate(userId: number, displayName: string): void {
+    people.set(userId, displayName);
+  }
+
+  return { add, teammate };
 }
 
 function picked(): { root: string; paths: string[] } {
@@ -421,6 +440,17 @@ describe('what the screens are told', () => {
         online: false,
         unavailable: 'offline',
       }),
+    ]);
+  });
+
+  it('names the teammates who have shown no computer yet, apart from the devices', () => {
+    const net = network();
+    const sam = net.add('100000111', 1, "Sam's desk", 'Sam');
+    net.add('100000222', 2, "Kim's laptop", 'Kim');
+    net.teammate(3, 'Lee');
+
+    expect(state(sam).teammatesWithoutDevices).toEqual([
+      { userId: 3, displayName: 'Lee', teams: ['Ops'] },
     ]);
   });
 

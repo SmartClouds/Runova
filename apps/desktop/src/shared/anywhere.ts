@@ -53,10 +53,23 @@ export interface AnywhereDirectoryEntry {
   features?: string[];
 }
 
+/** Someone this account shares a team with: only the name, never the email. */
+export interface AnywhereTeammate {
+  userId: number;
+  displayName: string;
+  /** The teams both are in. */
+  teams: { id: number; name: string }[];
+}
+
 export interface AnywhereDirectory {
   mine: AnywhereDirectoryEntry[];
   teammates: AnywhereDirectoryEntry[];
   phones: AnywhereDirectoryEntry[];
+  /**
+   * Everyone this account shares a team with, whether or not they have shown it a computer, so a
+   * teammate who has not can still be named. Empty when the website is too old to say.
+   */
+  people: AnywhereTeammate[];
 }
 
 export interface AnywhereRecentEntry {
@@ -275,7 +288,7 @@ export const EMPTY_ANYWHERE_STATE: AnywhereState = {
     autoAcceptOwn: false,
     saveFolder: null,
   },
-  directory: { mine: [], teammates: [], phones: [] },
+  directory: { mine: [], teammates: [], phones: [], people: [] },
   recent: [],
   teams: [],
   outgoing: null,

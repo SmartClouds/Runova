@@ -419,6 +419,37 @@ public sealed class RemoteHubTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Teammates_hear_at_once_when_a_computer_is_shown_to_their_team_or_hidden_again()
+    {
+        var (_, sam) = await AccountAsync(_factory);
+        var (kimUser, kim) = await AccountAsync(_factory, "Kim");
+        var (_, lee) = await AccountAsync(_factory, "Lee");
+        var team = await CreateTeamAsync(sam, "Ops");
+        await JoinAsync(sam, team, kimUser, kim);
+        var host = await RegisterAsync(sam, name: "Sam's desk");
+        var hostId = host.GetProperty("id").GetInt64();
+        await using var hostApp = await ConnectAsync(_factory, await DeviceTokenAsync(_factory, sam));
+        await using var kimApp = await ConnectAsync(_factory, await DeviceTokenAsync(_factory, kim));
+        await using var leeApp = await ConnectAsync(_factory, await DeviceTokenAsync(_factory, lee));
+        await hostApp.GoOnlineWithFeaturesAsync(hostId, [RemoteFeatures.ReceiveFiles]);
+        await RemoteApp.NothingAsync(kimApp.Presence);
+
+        await UpdateAsync(sam, hostId, new { teamIds = new[] { team } });
+        var shown = await RemoteApp.NextAsync(kimApp.Presence);
+        await UpdateAsync(sam, hostId, new { name = "Desk" });
+        await RemoteApp.NothingAsync(kimApp.Presence);
+        await UpdateAsync(sam, hostId, new { teamIds = Array.Empty<long>() });
+        var hidden = await RemoteApp.NextAsync(kimApp.Presence);
+
+        Assert.Equal((hostId, true), (shown.DeviceId, shown.Online));
+        Assert.Equal([RemoteFeatures.ReceiveFiles], shown.Features);
+        // Kim can no longer see it, so Kim does not learn that it is still online.
+        Assert.Equal((hostId, false), (hidden.DeviceId, hidden.Online));
+        Assert.Empty(hidden.Features);
+        await RemoteApp.NothingAsync(leeApp.Presence);
+    }
+
+    [Fact]
     public async Task Either_side_can_delete_a_record()
     {
         await using var pair = await TeammatesAsync();

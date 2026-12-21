@@ -74,7 +74,11 @@ describe('AnywherePanel signed in', () => {
 
     expect(screen.getByText('Password set')).toBeInTheDocument();
     expect(screen.getByText('My computers')).toBeInTheDocument();
-    expect(screen.getByText('Ops can ask')).toBeInTheDocument();
+    const teams = screen.getByRole('group', { name: 'Teams that see this computer' });
+    expect(within(teams).getByRole('button', { name: 'Ops' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('says when connections are paused', () => {
@@ -135,6 +139,7 @@ describe('AnywherePanel signed in', () => {
         ],
         teammates: [entry({})],
         phones: [],
+        people: [],
       },
     });
 
@@ -144,7 +149,9 @@ describe('AnywherePanel signed in', () => {
     expect(within(mine).getByText('Offline')).toBeInTheDocument();
     const teammates = screen.getByRole('list', { name: 'Teammates' });
     expect(within(teammates).getByText("Kim's laptop")).toBeInTheDocument();
-    expect(within(teammates).getByText(/Kim · Ops/)).toBeInTheDocument();
+    expect(within(teammates).getByRole('heading', { name: 'Kim' })).toBeInTheDocument();
+    expect(within(teammates).getByText('Ops')).toBeInTheDocument();
+    expect(within(teammates).getByText('111 222 333')).toBeInTheDocument();
 
     await userEvent.click(
       within(teammates).getByRole('button', { name: "Connect to Kim's laptop" }),
@@ -281,7 +288,12 @@ describe('AnywherePanel signed in', () => {
 describe('AnywherePanel sending files (E112)', () => {
   const withKim: AnywhereState = {
     ...online,
-    directory: { mine: [], teammates: [entry({ features: ['receive-files'] })], phones: [] },
+    directory: {
+      mine: [],
+      teammates: [entry({ features: ['receive-files'] })],
+      phones: [],
+      people: [],
+    },
   };
 
   it('opens the Send files tab with a device picked, from its row', async () => {
@@ -320,10 +332,150 @@ describe('AnywherePanel sending files (E112)', () => {
           mine: [],
           teammates: [entry({ online: false, features: ['receive-files'] })],
           phones: [],
+          people: [],
         },
       }),
     );
 
     expect(screen.getByRole('button', { name: "Send files to Kim's laptop" })).toBeDisabled();
+  });
+});
+
+describe('AnywherePanel teammates', () => {
+  const kim = { userId: 4, displayName: 'Kim', teams: [{ id: 10, name: 'Ops' }] };
+  const lee = { userId: 6, displayName: 'Lee Brown', teams: [{ id: 10, name: 'Ops' }] };
+  const ana = { userId: 8, displayName: 'Ana', teams: [{ id: 10, name: 'Ops' }] };
+
+  it('says when teammates can not see this computer, and shows it to a team in one click', async () => {
+    const { bridge } = show(online);
+
+    const teams = screen.getByRole('group', { name: 'Teams that see this computer' });
+    expect(within(teams).getByText('Your teammates can not see this computer yet')).toBeVisible();
+    const ops = within(teams).getByRole('button', { name: 'Ops' });
+    expect(ops).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(ops);
+
+    expect(bridge.$fn('anywhere.updateSettings')).toHaveBeenCalledWith({ teamIds: [10] });
+  });
+
+  it('hides this computer from a team again', async () => {
+    const { bridge } = show({
+      ...online,
+      teams: [
+        { id: 10, name: 'Ops' },
+        { id: 11, name: 'Design' },
+      ],
+      settings: { ...online.settings, teamIds: [10, 11] },
+    });
+
+    const teams = screen.getByRole('group', { name: 'Teams that see this computer' });
+    expect(within(teams).getByText(/Ops and Design see this computer/)).toBeVisible();
+    await userEvent.click(within(teams).getByRole('button', { name: 'Ops' }));
+
+    expect(bridge.$fn('anywhere.updateSettings')).toHaveBeenCalledWith({ teamIds: [11] });
+  });
+
+  it('can not show this computer to a team while it takes no connections', () => {
+    show({ ...online, settings: { ...online.settings, acceptConnections: false } });
+
+    const teams = screen.getByRole('group', { name: 'Teams that see this computer' });
+    expect(within(teams).getByRole('button', { name: 'Ops' })).toBeDisabled();
+    expect(within(teams).getByText(/Connections to this computer are off/)).toBeVisible();
+  });
+
+  it('sends someone in no team to the Teams page', async () => {
+    const view = renderWithProviders(<AnywherePanel />, { route: '/remote', path: '/remote' });
+    act(() => useAnywhereStore.getState().set({ ...online, teams: [] }));
+
+    const teams = screen.getByRole('group', { name: 'Teams that see this computer' });
+    expect(within(teams).getByText(/Make a team or accept an invitation/)).toBeVisible();
+    await view.user.click(within(teams).getByRole('button', { name: 'Open Teams' }));
+
+    expect(screen.queryByRole('group', { name: 'Teams that see this computer' })).toBeNull();
+  });
+
+  it('names each teammate once, with their computers under them, those with one online first', () => {
+    show({
+      ...online,
+      directory: {
+        mine: [],
+        teammates: [
+          entry({ id: 2, remoteId: '111222333', name: "Kim's laptop", online: false }),
+          entry({
+            id: 3,
+            remoteId: '111222444',
+            name: "Kim's desk",
+            online: false,
+          }),
+          entry({
+            id: 9,
+            remoteId: '999888777',
+            name: "Ana's PC",
+            owner: { userId: 8, displayName: 'Ana', email: '' },
+          }),
+        ],
+        phones: [],
+        people: [kim, ana],
+      },
+    });
+
+    const teammates = screen.getByRole('list', { name: 'Teammates' });
+    expect(
+      within(teammates)
+        .getAllByRole('heading')
+        .map((h) => h.textContent),
+    ).toEqual(['Ana', 'Kim']);
+    const kims = within(teammates).getByRole('list', { name: "Kim's computers" });
+    expect(within(kims).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('names a teammate who has shown no computer yet and says what they need to do', () => {
+    show({
+      ...online,
+      directory: { mine: [], teammates: [entry({})], phones: [], people: [kim, lee] },
+    });
+
+    const teammates = screen.getByRole('list', { name: 'Teammates' });
+    expect(within(teammates).getByRole('heading', { name: 'Lee Brown' })).toBeInTheDocument();
+    expect(within(teammates).getByText('Has not shown a computer to Ops yet')).toBeVisible();
+    expect(within(teammates).getByText('LB')).toBeInTheDocument();
+  });
+
+  it('lists teammates even when none has shown a computer, instead of the empty hint', () => {
+    show({ ...online, directory: { mine: [], teammates: [], phones: [], people: [lee] } });
+
+    expect(screen.getByRole('list', { name: 'Teammates' })).toBeInTheDocument();
+    expect(screen.queryByText(/Type the ID shown in Runova on the other computer/)).toBeNull();
+  });
+});
+
+describe('AnywherePanel keeps the list fresh', () => {
+  it('reads the directory when it opens and when the window comes back, at most every 15 seconds', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-21T10:00:00Z'));
+      const { bridge } = show(online);
+      const refresh = bridge.$fn('anywhere.refresh');
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date('2026-12-21T10:00:16Z'));
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not ask while signed out', () => {
+    const { bridge } = show(EMPTY_ANYWHERE_STATE);
+
+    expect(() => bridge.$fn('anywhere.refresh')).toThrow(/has not been touched/);
   });
 });

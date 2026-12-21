@@ -1,4 +1,4 @@
-import type { SendRecipient } from '@shared/fileSend';
+import type { SendRecipient, SendTeammateWithoutDevices } from '@shared/fileSend';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../../test/renderer/renderWithProviders';
@@ -36,7 +36,14 @@ const offline = recipient({
 });
 const older = recipient({ remoteId: '100000444', name: 'Old desk', unavailable: 'outdated' });
 
-function picker(recipients: SendRecipient[], value: string | null = null, websiteOutdated = false) {
+const lee: SendTeammateWithoutDevices = { userId: 3, displayName: 'Lee Brown', teams: ['Ops'] };
+
+function picker(
+  recipients: SendRecipient[],
+  value: string | null = null,
+  websiteOutdated = false,
+  waiting: SendTeammateWithoutDevices[] = [],
+) {
   const onChange = vi.fn();
   const view = renderWithProviders(
     <RecipientPicker
@@ -44,6 +51,7 @@ function picker(recipients: SendRecipient[], value: string | null = null, websit
       value={value}
       onChange={onChange}
       websiteOutdated={websiteOutdated}
+      waiting={waiting}
     />,
   );
   return { ...view, onChange };
@@ -116,6 +124,53 @@ describe('picking who to send to', () => {
     picker([]);
 
     expect(screen.getByText(/Your other computers show up here/)).toBeInTheDocument();
+  });
+
+  it('names a teammate who has shown no computer yet, who can not be picked, and says why', () => {
+    picker([laptop, kims], null, false, [lee]);
+
+    const group = screen.getByRole('radiogroup', { name: 'Send to' });
+    expect(within(group).getByRole('heading', { name: 'Lee Brown' })).toBeInTheDocument();
+    expect(within(group).getByText('Has not shown a computer to Ops yet')).toBeVisible();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('puts teammates who can take files now above those who can not', () => {
+    const anas = recipient({
+      remoteId: '100000555',
+      name: "Ana's PC",
+      relation: 'teammate',
+      owner: { userId: 5, displayName: 'Ana', email: '' },
+      teams: ['Ops'],
+      online: false,
+      unavailable: 'offline',
+    });
+    picker([anas, kims], null, false, [lee]);
+
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+      'Kim Park',
+      'Ana',
+      'Lee Brown',
+    ]);
+  });
+
+  it('shows teammates with no computer instead of the empty hint when nobody can take files', () => {
+    picker([], null, false, [lee]);
+
+    expect(screen.getByRole('heading', { name: 'Lee Brown' })).toBeInTheDocument();
+    expect(screen.queryByText(/Your other computers show up here/)).toBeNull();
+  });
+
+  it('finds a teammate with no computer by name too', async () => {
+    const many = Array.from({ length: 7 }, (_, i) =>
+      recipient({ remoteId: `10000090${i}`, name: `Desk ${i}` }),
+    );
+    const view = picker(many, null, false, [lee]);
+
+    await view.user.type(screen.getByRole('searchbox', { name: 'Find a device' }), 'lee');
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Lee Brown' })).toBeInTheDocument();
   });
 
   it('says when the website has to be updated first', () => {

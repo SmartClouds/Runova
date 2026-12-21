@@ -194,6 +194,31 @@ public sealed class RemoteDevicesTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task The_directory_names_my_teammates_even_before_they_show_a_computer()
+    {
+        var (_, sam) = await AccountAsync(_factory);
+        var (kimUser, kim) = await AccountAsync(_factory, "Kim");
+        var (leeUser, lee) = await AccountAsync(_factory, "Lee");
+        var (maxUser, max) = await AccountAsync(_factory, "Max");
+        var ops = await CreateTeamAsync(sam, "Ops");
+        var design = await CreateTeamAsync(sam, "Design");
+        var kimsClub = await CreateTeamAsync(kim, "Kim's club");
+        await JoinAsync(sam, ops, kimUser, kim);
+        await JoinAsync(sam, design, kimUser, kim);
+        await JoinAsync(sam, design, leeUser, lee);
+        await JoinAsync(kim, kimsClub, maxUser, max);
+
+        var directory = await ApiClient.ReadJsonAsync(await sam.GetAsync("/api/v1/reachable-devices"), HttpStatusCode.OK);
+
+        var people = directory.GetProperty("people").EnumerateArray().ToList();
+        Assert.Equal(["Kim", "Lee"], people.Select(p => p.GetProperty("displayName").GetString()));
+        Assert.Equal(kimUser.Id, people[0].GetProperty("userId").GetInt64());
+        Assert.Equal(["Design", "Ops"], people[0].GetProperty("teams").EnumerateArray().Select(t => t.GetProperty("name").GetString()));
+        Assert.Equal(["Design"], people[1].GetProperty("teams").EnumerateArray().Select(t => t.GetProperty("name").GetString()));
+        Assert.All(people, p => Assert.False(p.TryGetProperty("email", out _)));
+    }
+
+    [Fact]
     public async Task Leaving_the_team_hides_the_computer_from_it()
     {
         var (_, sam) = await AccountAsync(_factory);
