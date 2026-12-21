@@ -51,6 +51,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
 import com.runovahq.app.design.ButtonKind
@@ -78,6 +79,26 @@ fun readQrCode(luminance: ByteArray, rowStride: Int, width: Int, height: Int): S
     }
 }
 
+/**
+ * The text of a QR code in a picture's pixels (ARGB, row by row), or null when there is none. A
+ * picture is read harder than a camera frame, since there is only the one.
+ */
+fun readQrPicture(pixels: IntArray, width: Int, height: Int): String? {
+    val reader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            ),
+        )
+    }
+    return try {
+        reader.decodeWithState(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(width, height, pixels)))).text
+    } catch (_: ReaderException) {
+        null
+    }
+}
+
 private class QrAnalyzer(private val onCode: (String) -> Unit) : ImageAnalysis.Analyzer {
     private val found = AtomicBoolean(false)
 
@@ -98,11 +119,13 @@ private class QrAnalyzer(private val onCode: (String) -> Unit) : ImageAnalysis.A
 }
 
 @Composable
-private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier = Modifier, torch: Boolean = false) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onCode)
     val preview = remember { PreviewView(context) }
+    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    LaunchedEffect(camera, torch) { camera?.cameraControl?.enableTorch(torch) }
     DisposableEffect(owner) {
         val worker = Executors.newSingleThreadExecutor()
         val main = ContextCompat.getMainExecutor(context)
@@ -127,7 +150,7 @@ private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
             analysis.setAnalyzer(worker, QrAnalyzer { text -> main.execute { latest(text) } })
             val provider = future.get()
             provider.unbindAll()
-            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, shown, analysis)
+            camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, shown, analysis)
         }, main)
         onDispose {
             closed = true
@@ -139,9 +162,15 @@ private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
     AndroidView({ preview }, modifier)
 }
 
-/** The camera, with the square to hold the code in. */
+/** The camera, with the square to hold the code in, and a torch for a dim room. */
 @Composable
-fun QrScanScreen(onCode: (String) -> Unit, onCancel: () -> Unit) {
+fun QrScanScreen(
+    onCode: (String) -> Unit,
+    onCancel: () -> Unit,
+    title: String = "Scan to sign in",
+    hint: String = "Show the code in Runova on your computer (Account, Devices) or on runovahq.com (Devices and sessions).",
+    refusedHint: String = "Runova needs the camera to read the code. Allow it in the phone's settings, or sign in with the browser.",
+) {
     BackHandler(onBack = onCancel)
     val context = LocalContext.current
     var allowed by remember {
@@ -158,25 +187,31 @@ fun QrScanScreen(onCode: (String) -> Unit, onCancel: () -> Unit) {
         if (!allowed) ask.launch(Manifest.permission.CAMERA)
     }
     val colors = RunovaTheme.colors
+    var torch by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (allowed) QrCamera(onCode, Modifier.fillMaxSize())
+        if (allowed) QrCamera(onCode, Modifier.fillMaxSize(), torch)
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RunovaText("Scan to sign in", style = RunovaType.heading, color = Color.White)
+            RunovaText(title, style = RunovaType.heading, color = Color.White)
             Spacer(Modifier.height(6.dp))
             RunovaText(
-                if (refused) {
-                    "Runova needs the camera to read the code. Allow it in the phone's settings, or sign in with the browser."
-                } else {
-                    "Show the code in Runova on your computer (Account, Devices) or on runovahq.com (Devices and sessions)."
-                },
+                if (refused) refusedHint else hint,
                 color = Color.White.copy(alpha = 0.78f),
                 align = TextAlign.Center,
             )
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(248.dp).border(2.dp, colors.primary, RoundedCornerShape(20.dp)))
+            }
+            if (allowed) {
+                RunovaButton(
+                    if (torch) "Torch off" else "Torch on",
+                    onClick = { torch = !torch },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    kind = ButtonKind.Ghost,
+                    icon = RunovaIcons.Bolt,
+                )
             }
             RunovaButton("Cancel", onClick = onCancel, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.Soft)
         }

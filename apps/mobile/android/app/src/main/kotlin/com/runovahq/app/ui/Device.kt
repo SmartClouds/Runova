@@ -1,5 +1,8 @@
 package com.runovahq.app.ui
 
+import com.runovahq.app.design.RunovaSegmented
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,6 +75,8 @@ fun DeviceShell(
     val section = if (onPage) PROJECT_TAB else (DeviceTabs + MenuSections).firstOrNull { it.id == tab }?.id ?: fallbackTab(asked)
     val projectSection = shownSection(page.sections, asked ?: ProjectSection.CLIS)
     var switching by remember { mutableStateOf(false) }
+    // A computer's Vault page opens on its passwords, with the account's codes beside them (E184).
+    var vaultPart by rememberSaveable { mutableIntStateOf(0) }
     val menu = rememberSideMenu()
     val go: (String) -> Unit = { next ->
         // Leaving the page lets the project go, so the CLIs tab shows every project again.
@@ -89,7 +94,7 @@ fun DeviceShell(
         section == "dashboard" -> Section.DASHBOARD
         section == "clis" -> Section.CLIS
         section == "status" -> Section.STATUS
-        section == "vault" -> Section.VAULT
+        section == "vault" -> if (vaultPart == 1) Section.CODES else Section.VAULT
         section == "deploy" -> Section.DEPLOY
         section == "cloudflare" -> Section.CLOUDFLARE
         section == "monitoring" -> Section.MONITORING
@@ -163,7 +168,15 @@ fun DeviceShell(
                         "clis" -> ClisScreen(view, intents)
                         "status" -> StatusTab(view, intents.status)
                         "vault" -> Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f)) { VaultTab(view, intents.vault) }
+                            RunovaSegmented(
+                                listOf("Passwords", "Codes"),
+                                vaultPart,
+                                { vaultPart = it },
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                            )
+                            Box(Modifier.weight(1f)) {
+                                if (vaultPart == 1) CodesTab(view, intents.codes, withTitle = false) else VaultTab(view, intents.vault)
+                            }
                             view.error?.let { ErrorLine(it, intents.dismissError) }
                         }
                         "deploy" -> DeployTab(view, intents.deploy)

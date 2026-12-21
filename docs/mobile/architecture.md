@@ -202,6 +202,10 @@ worked out by `crates/otp`, held to `packages/core` by `otp-v1.json`.
 - A key reaches native code only after the phone's check, in `codes.revealed`, which closes after 60 seconds, when the
   page or the app is left, and is wiped from the old view at each publish. Deleting needs the check and a yes. A
   scanned QR code that is not an `otpauth` link or a Google export is said not to be a sign-in code and is never opened.
+- On Android (`ui/Authenticator.kt`) the ring and the next code are drawn from `valid_until_ms` and the clock at draw
+  time (`LocalCodeClock` in tests). The Codes page keeps FLAG_SECURE on, a key or delete asks for strong biometrics
+  only, and a copied code is marked sensitive and cleared after a minute. A computer's Vault page has a Passwords and
+  Codes switch that shows the same account codes.
 
 ## Tests
 

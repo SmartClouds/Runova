@@ -120,6 +120,7 @@ data class AppIntents(
     val tasks: TaskIntents = TaskIntents(),
     val teams: TeamIntents = TeamIntents(),
     val boards: BoardIntents = BoardIntents(),
+    val codes: CodesIntents = CodesIntents(),
     val lock: LockIntents = LockIntents(),
     val passcode: PasscodeIntents = PasscodeIntents(),
     val phrases: PhraseIntents = PhraseIntents(),
@@ -130,6 +131,7 @@ data class AppIntents(
 val AppTabs = listOf(
     TabItem("systems", "Systems", RunovaIcons.Systems),
     TabItem("boards", "Boards", RunovaIcons.Boards),
+    TabItem("vault", "Vault", RunovaIcons.Vault),
     TabItem("monitors", "Monitors", RunovaIcons.Monitoring),
     TabItem("inbox", "Inbox", RunovaIcons.Notifications),
     TabItem("account", "Account", RunovaIcons.Account),
@@ -261,6 +263,7 @@ private fun Shell(view: AppView, tab: String, onTab: (String) -> Unit, intents: 
         "account" -> Section.ACCOUNT
         "inbox" -> Section.NOTIFICATIONS
         "boards" -> Section.BOARDS
+        "vault" -> Section.CODES
         else -> null
     }
     // The key goes back to the first tab and only leaves the app from there. What opens over a tab
@@ -279,6 +282,7 @@ private fun Shell(view: AppView, tab: String, onTab: (String) -> Unit, intents: 
                 "account" -> AccountTab(view, intents)
                 "inbox" -> InboxTab(view, intents.notifications, onTab)
                 "boards" -> BoardsTab(view, intents.boards)
+                "vault" -> CodesTab(view, intents.codes)
                 "monitors" -> RunovaScreen("Monitors") {
                     MonitoringTab(view, intents.monitoring)
                 }

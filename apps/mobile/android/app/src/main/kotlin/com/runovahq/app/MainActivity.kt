@@ -74,6 +74,10 @@ import com.runovahq.app.ui.TaskIntents
 import com.runovahq.app.ui.TeamIntents
 import com.runovahq.app.ui.boards.BoardIntents
 import com.runovahq.app.ui.VaultIntents
+import com.runovahq.app.ui.CodesIntents
+import com.runovahq.app.ui.readQrPicture
+import uniffi.runova_ffi.CodeRowView
+import uniffi.runova_ffi.CodesIntent
 import com.runovahq.app.ui.StartingScreen
 import uniffi.runova_ffi.AppLifecycle
 import uniffi.runova_ffi.AppView
@@ -620,6 +624,11 @@ class MainActivity : FragmentActivity(), ViewListener {
                 shareVideo = ::shareVideo,
             ),
             boards = boardIntents(),
+            codes = CodesIntents(
+                act = { engine.codes(it) },
+                copy = { copyCode(it) },
+                pickPicture = { pickCodePicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            ),
         )
         setContent {
             RunovaTheme {
@@ -723,6 +732,33 @@ class MainActivity : FragmentActivity(), ViewListener {
     private val pickBackground = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) readPicked(uri) { name, mime, bytes -> engine.boardSetPicture(name, mime, bytes) }
     }
+    // Codes (E184): a picture of a QR code is read here, so it never leaves the phone.
+    private val pickCodePicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            background.execute {
+                val text = runCatching { codeInPicture(uri) }.getOrNull()
+                // Nothing found reads as nothing, which the core says is not a sign-in code.
+                main.post { engine.codes(CodesIntent.Read(text.orEmpty())) }
+            }
+        }
+    }
+
+    /** The QR code in a picked picture, read at no more than 2048 pixels a side. */
+    private fun codeInPicture(uri: Uri): String? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+            ?: return null
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val (width, height) = bitmap.width to bitmap.height
+        bitmap.recycle()
+        return readQrPicture(pixels, width, height)
+    }
+
     private var importTo: Pair<Long, Boolean>? = null
     private val pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val to = importTo
@@ -837,7 +873,15 @@ class MainActivity : FragmentActivity(), ViewListener {
      * preview do not show it, and cleared after a minute if it is still the phrase.
      */
     private fun copySensitive(text: String) {
-        val clip = ClipData.newPlainText("Recovery phrase", text)
+        putSensitive("Recovery phrase", text)
+        Toast.makeText(this, "Copied. The clipboard clears in a minute.", Toast.LENGTH_SHORT).show()
+    }
+
+    /** A one-time code on the clipboard (E184), kept the same way as a phrase. The page says it was copied. */
+    private fun copyCode(row: CodeRowView) = putSensitive("One-time code", row.code)
+
+    private fun putSensitive(label: String, text: String) {
+        val clip = ClipData.newPlainText(label, text)
         clip.description.extras = PersistableBundle().apply {
             putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
         }
@@ -846,7 +890,6 @@ class MainActivity : FragmentActivity(), ViewListener {
             val now = clipboard().primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
             if (now == text) clipboard().clearPrimaryClip()
         }, 60_000)
-        Toast.makeText(this, "Copied. The clipboard clears in a minute.", Toast.LENGTH_SHORT).show()
     }
 
     private var pendingPhraseFile: String? = null
@@ -994,10 +1037,20 @@ class MainActivity : FragmentActivity(), ViewListener {
         // Before Android 13 the only way to keep a locked app out of Recents is FLAG_SECURE.
         val hideLocked = view.lock.enabled && Build.VERSION.SDK_INT < 33
         val phraseShown = view.recoveryPhrases.revealed != null
-        if (view.vault.onShow || view.cloudflare.revealedSecret != null || phraseShown || hideLocked) {
+        // Codes, and a code's key once shown, stay out of screenshots and the app switcher too.
+        val codesShown = view.codes.onShow || view.codes.revealed != null || view.codes.setUp?.phrase?.isNotEmpty() == true
+        if (view.vault.onShow || view.cloudflare.revealedSecret != null || phraseShown || codesShown || hideLocked) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        // A code's key and deleting a code take the phone's strong biometrics, never its PIN (E184).
+        view.codes.biometric?.let { codes ->
+            if (codes.id != lastBiometric) {
+                lastBiometric = codes.id
+                confirmIdentity(codes, strong = true)
+            }
+            return
         }
         // The same check guards a Cloudflare token pasted on the phone.
         val request = view.vault.biometric ?: view.cloudflare.biometric ?: view.recoveryPhrases.biometric ?: return
@@ -1007,8 +1060,8 @@ class MainActivity : FragmentActivity(), ViewListener {
         }
     }
 
-    private fun confirmIdentity(request: BiometricRequestView) {
-        val allowed = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+    private fun confirmIdentity(request: BiometricRequestView, strong: Boolean = false) {
+        val allowed = if (strong) BIOMETRIC_STRONG else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
         if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
             engine.biometricResult(request.id, false)
             return
@@ -1026,6 +1079,8 @@ class MainActivity : FragmentActivity(), ViewListener {
             .setTitle("Confirm it's you")
             .setSubtitle(request.reason)
             .setAllowedAuthenticators(allowed)
+            // Without the phone's PIN on offer, the prompt needs its own way out.
+            .apply { if (strong) setNegativeButtonText("Cancel") }
             .build()
         BiometricPrompt(this, mainExecutor, callback).authenticate(prompt)
     }

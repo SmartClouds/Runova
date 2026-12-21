@@ -115,7 +115,7 @@ class BackKeyTest {
     fun everyOtherTabGoesBackToTheComputersFirst() {
         show(appView(systems = listOf(desk)))
 
-        for (other in listOf("boards", "monitors", "inbox", "account")) {
+        for (other in listOf("boards", "vault", "monitors", "inbox", "account")) {
             goTo(other)
             assertTrue("$other should answer the key", interceptsBack())
             pressBack()
