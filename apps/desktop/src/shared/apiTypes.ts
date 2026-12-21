@@ -4586,6 +4586,24 @@ export interface VaultStateEvent {
   reason?: VaultLockReason;
 }
 
+/**
+ * An entry's one-time code (E181), worked out in main so the key never reaches the renderer. A
+ * damaged key comes back as plain words, never as the key.
+ */
+export type VaultOtpCode =
+  | {
+      ok: true;
+      kind: 'totp' | 'hotp';
+      code: string;
+      /** The code after this one, or null after HOTP's last counter. */
+      next: string | null;
+      digits: number;
+      period: number;
+      /** When a TOTP code stops being good (epoch ms). Null for HOTP. */
+      validUntil: number | null;
+    }
+  | { ok: false; message: string };
+
 export interface VaultCopyResult {
   /** When the clipboard will be cleared (epoch ms), or null when clearing is off. */
   clearsAt: number | null;

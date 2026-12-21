@@ -12,8 +12,12 @@ import {
   type ImportMapResult,
   loginTargetUrl,
   mapImportRows,
+  type OtpParams,
+  otpCode,
+  otpErrorText,
   parseCsv,
   planImport,
+  readOtp,
   type SaveVaultCategoryInput,
   type SaveVaultEntryInput,
   suggestGenericMapping,
@@ -23,6 +27,7 @@ import {
   type VaultExportFormat,
   type VaultFieldRef,
   type VaultImportFormat,
+  writeOtpLink,
 } from '@runova/core';
 import type {
   VaultCopyResult,
@@ -32,6 +37,7 @@ import type {
   VaultLoginFilledEvent,
   VaultLoginResult,
   VaultLoginTarget,
+  VaultOtpCode,
   VaultStateEvent,
   VaultStatus,
   VaultUnlockResult,
@@ -224,6 +230,61 @@ export class VaultService {
     this.idle.touch();
     this.session.markUsed(id);
     return this.clipboardGuard.copy(value, this.timers.clipboardClearMs);
+  }
+
+  /**
+   * The code for a login's authenticator key (E181). Worked out here so the renderer only ever
+   * holds the code. Showing a code is not a use of the entry; copying it is.
+   */
+  async otpCode(id: string): Promise<VaultOtpCode> {
+    // No idle touch: the code row asks again each time a code runs out, and a code left on
+    // show must not keep the vault open.
+    const key = this.session.reveal(id, 'totpSecret');
+    if (!key.trim()) throw new VaultError('not-found', 'This entry has no authenticator key.');
+    const read = readOtp(key);
+    if (!read.ok) return { ok: false, message: otpErrorText(read.error) };
+    return this.shownCode(read.otp);
+  }
+
+  private async shownCode(otp: OtpParams): Promise<VaultOtpCode> {
+    const shown = await otpCode(otp, Date.now());
+    // A counter code's next one is only for after Next is pressed, so it is never handed out.
+    const next = otp.type === 'hotp' ? null : shown.next;
+    return { ok: true, kind: otp.type, digits: otp.digits, ...shown, next };
+  }
+
+  async copyOtpCode(id: string): Promise<VaultCopyResult> {
+    const shown = await this.otpCode(id);
+    if (!shown.ok) throw new VaultError('invalid', shown.message);
+    this.idle.touch();
+    this.session.markUsed(id);
+    return this.clipboardGuard.copy(shown.code, this.timers.clipboardClearMs);
+  }
+
+  /**
+   * The next code of a counter-based (HOTP) entry. The counter is moved on and saved, inside the
+   * vault's write queue, before the code is given, and a synced copy never moves it back, so each
+   * press gives a code no press gave before.
+   */
+  async otpNext(id: string): Promise<VaultOtpCode> {
+    const saved = await this.changed(
+      this.session.rewriteTotpSecret(id, (current) => {
+        const read = readOtp(current);
+        if (!read.ok || read.otp.type !== 'hotp') {
+          throw new VaultError('invalid', 'Only a counter-based code has a next code.');
+        }
+        const counter = BigInt(read.otp.counter);
+        if (counter >= 2n ** 64n - 1n) {
+          throw new VaultError('invalid', 'This code has used every counter it has.');
+        }
+        return writeOtpLink({ ...read.otp, counter: (counter + 1n).toString() });
+      }),
+    );
+    // The code of the counter this press saved, not a fresh read that a second press could
+    // already have moved on.
+    const read = readOtp(saved);
+    if (!read.ok) throw new VaultError('invalid', otpErrorText(read.error));
+    return this.shownCode(read.otp);
   }
 
   save(input: SaveVaultEntryInput): Promise<VaultEntrySummary> {

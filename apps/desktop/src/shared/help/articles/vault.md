@@ -97,7 +97,7 @@ Favorites are pinned in a **Favorites** group above **All entries** when you are
 
 If nothing matches, the list says what it looked for and offers **Create "your search"** (start a new entry with that title) and **Clear filters**.
 
-Each row shows a round icon (the site's icon or a colored letter), the title, and a line underneath (username or website for logins, service and key ID for API keys, "Secure note", or the number of fields for custom entries). Hover or select a row to see its quick buttons: **Log in** for logins that have a website (see [One-click login](#one-click-login)), **Copy username** and **Copy password** (or **Copy secret** for API keys). A star marks favorites. Press `Delete` with the list focused to delete the selected entry.
+Each row shows a round icon (the site's icon or a colored letter), the title, and a line underneath (username or website for logins, service and key ID for API keys, "Secure note", or the number of fields for custom entries). Hover or select a row to see its quick buttons: **Log in** for logins that have a website (see [One-click login](#one-click-login)), **Copy username** and **Copy password** (or **Copy secret** for API keys), and **Copy code** (clock icon) for a login with an authenticator key. A small clock marks entries that have a one-time code, and a star marks favorites. Press `Delete` with the list focused to delete the selected entry.
 
 ### Entry types
 
@@ -117,6 +117,7 @@ Selecting an entry shows its details. Secrets are hidden behind dots.
 - **Show** (eye icon) reveals a secret for 20 seconds, then hides it again. **Hide** hides it at once.
 - **Copy** (copy icon) copies a value. A toast says what was copied and counts down to when the clipboard is cleared. It only names the field, never the value.
 - Login passwords show how long ago they changed.
+- A login with an authenticator key shows its **One-time code**, worked out on this computer, with a ring that empties as the code's time runs out. The ring turns amber in the last 10 seconds and red in the last 5, when the next code appears under it. **Copy code** copies it, and the clipboard is cleared like any copied secret. A counter-based code has a **Next code** button instead of a ring. The key itself stays hidden behind **Show**.
 - API keys show their expiry date. A date in the past, or within 14 days, is flagged in yellow.
 - Websites have an **Open** button that opens the site in your browser.
 - Notes are hidden until you click **Show**.
@@ -131,7 +132,7 @@ Selecting an entry shows its details. Secrets are hidden behind dots.
 2. When adding, choose the entry type: **Login**, **API key**, **Secure note** or **Custom**. The type can't be changed afterwards.
 3. Enter a **Title**. This is the only required field.
 4. Fill in the fields for that type:
-   - **Login:** **Username or email**, **Password** (with a strength meter and a **Generate a password** button), **Website** (use **Add another website** for more), **Sign in automatically** (see [One-click login](#one-click-login)), and **Add an authenticator key** to store a setup key or an `otpauth://` link.
+   - **Login:** **Username or email**, **Password** (with a strength meter and a **Generate a password** button), **Website** (use **Add another website** for more), **Sign in automatically** (see [One-click login](#one-click-login)), and **Add an authenticator key** to store a setup key or an `otpauth://` link. Runova checks the key as you type: it says what is wrong with it in plain words, or which codes it gives and the code it makes right now, so you can compare it with the site before you save.
    - **API key:** **Service**, **Key ID**, **Secret**, **Website**, **Expires**.
    - **Custom:** click **Add field**, give each field a **Name** and **Value**, and use the switch to hide or show it in the details. The trash button removes a field.
    - **Notes** (or **Note** for a secure note), **Category** (pick one, or **New category...** to make one on the spot) and **Tags** (type a tag and press `Enter`, or end it with a comma).

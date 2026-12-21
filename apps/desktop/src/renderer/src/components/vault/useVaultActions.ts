@@ -34,6 +34,17 @@ export function useVaultActions() {
         }
       },
 
+      /** The entry's one-time code, worked out and copied in main (E181). */
+      async copyCode(id: string): Promise<void> {
+        try {
+          const { clearsAt } = await window.runova.vault.copyOtpCode(id);
+          patchCache(id, { lastUsedAt: Date.now() });
+          showCopiedToast('Code', clearsAt);
+        } catch (error) {
+          toast.error('Could not copy the code', { description: vaultErrorMessage(error) });
+        }
+      },
+
       async setFavorite(id: string, favorite: boolean): Promise<void> {
         patchCache(id, { favorite });
         try {

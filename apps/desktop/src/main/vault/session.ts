@@ -3,6 +3,7 @@ import {
   applyCategoryInput,
   applySaveInput,
   duplicateEntry,
+  keepHigherOtpCounter,
   masterPasswordProblem,
   moveToCategory,
   normalizeTags,
@@ -286,8 +287,31 @@ export class VaultSession {
         delete next.categoryId;
       }
       const index = entries.findIndex((one) => one.id === next.id);
+      const current = entries[index];
+      // A copy from another device never moves an HOTP counter back (E181).
+      if (current?.type === 'login' && next.type === 'login') {
+        next.totpSecret = keepHigherOtpCounter(current.totpSecret, next.totpSecret);
+      }
       if (index === -1) entries.push(next);
       else entries[index] = next;
+    });
+  }
+
+  /**
+   * Rewrites a login's authenticator key from what is stored at the moment of the write, inside
+   * the write queue, so two presses or a save in between are never lost. `rewrite` may throw.
+   */
+  rewriteTotpSecret(id: string, rewrite: (current: string) => string): Promise<string> {
+    return this.mutate((entries) => {
+      const index = entries.findIndex((entry) => entry.id === id);
+      const current = entries[index];
+      if (!current) throw new VaultError('not-found', 'That entry no longer exists.');
+      if (current.type !== 'login') {
+        throw new VaultError('invalid', 'Only a login has an authenticator key.');
+      }
+      const totpSecret = rewrite(current.totpSecret);
+      entries[index] = { ...current, totpSecret, updatedAt: this.now() };
+      return totpSecret;
     });
   }
 

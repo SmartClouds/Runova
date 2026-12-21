@@ -40,6 +40,7 @@ import { CategoryTile } from './CategoryTile';
 import { CATEGORY_COLORS } from './categoryMeta';
 import { EntryAvatar } from './EntryAvatar';
 import { ENTRY_TYPE_META } from './entryTypes';
+import { OtpCodeRow } from './OtpCodeRow';
 import { SecretText } from './SecretText';
 import type { useVaultActions } from './useVaultActions';
 import { VaultLoginButton } from './VaultLoginButton';
@@ -228,7 +229,10 @@ export function VaultDetailPane({
         ) : undefined;
       rows.push(secretRow('password', 'Password', age));
     }
-    if (entry.hasTotp) rows.push(secretRow('totpSecret', 'Authenticator key'));
+    if (entry.hasTotp) {
+      rows.push(<OtpCodeRow key="otp" entryId={entry.id} version={entry.updatedAt} />);
+      rows.push(secretRow('totpSecret', 'Authenticator key'));
+    }
   }
   if (entry.type === 'apiKey') {
     if (entry.service) {

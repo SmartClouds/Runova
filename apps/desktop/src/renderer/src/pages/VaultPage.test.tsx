@@ -236,6 +236,41 @@ describe('VaultPage list', () => {
   });
 });
 
+describe('VaultPage one-time codes', () => {
+  const figma = summary({ id: 'fg', title: 'Figma', username: 'design', hasTotp: true });
+
+  it('shows the live code in the detail, keeps the key behind Show, and marks the row', async () => {
+    renderPage([github, figma]);
+    await screen.findByRole('listbox', { name: 'Vault entries' });
+    const row = await within(listbox()).findByRole('option', { name: /Figma/ });
+    expect(within(row).getByText('Has a one-time code')).toBeTruthy();
+    fireEvent.click(row);
+    const detail = await screen.findByRole('region', { name: 'Figma' });
+    expect(await within(detail).findByLabelText('Code 2 8 7 0 8 2')).toBeTruthy();
+    expect(mock.api.otpCode).toHaveBeenCalledWith('fg');
+    expect(within(detail).getByRole('button', { name: 'Show authenticator key' })).toBeTruthy();
+    expect(mock.api.reveal).not.toHaveBeenCalled();
+  });
+
+  it('copies the code straight from the row without opening it', async () => {
+    renderPage([github, figma]);
+    await screen.findByRole('listbox', { name: 'Vault entries' });
+    const row = await within(listbox()).findByRole('option', { name: /Figma/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy code' }));
+    await waitFor(() => expect(mock.api.copyOtpCode).toHaveBeenCalledWith('fg'));
+    expect(clipboardToast.showCopiedToast).toHaveBeenCalledWith('Code', expect.any(Number));
+    expect(screen.queryByRole('region', { name: 'Figma' })).toBeNull();
+  });
+
+  it('gives no code action to entries without a key', async () => {
+    renderPage([github, figma]);
+    await screen.findByRole('listbox', { name: 'Vault entries' });
+    const row = await within(listbox()).findByRole('option', { name: /GitHub/ });
+    expect(within(row).queryByRole('button', { name: 'Copy code' })).toBeNull();
+    expect(within(row).queryByText('Has a one-time code')).toBeNull();
+  });
+});
+
 describe('VaultPage deep links', () => {
   it('opens the entry picked in the command palette, even when filters would hide it', async () => {
     useVaultStore.getState().setTypeFilter('apiKey');

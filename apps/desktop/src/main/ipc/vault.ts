@@ -174,6 +174,9 @@ export function registerVaultHandlers({
   handle(IPC.vault.copy, (id, ref) =>
     service.copy(text(id, 'Entry id', VAULT_LIMITS.id), fieldRef(ref)),
   );
+  handle(IPC.vault.otpCode, (id) => service.otpCode(text(id, 'Entry id', VAULT_LIMITS.id)));
+  handle(IPC.vault.copyOtpCode, (id) => service.copyOtpCode(text(id, 'Entry id', VAULT_LIMITS.id)));
+  handle(IPC.vault.otpNext, (id) => service.otpNext(text(id, 'Entry id', VAULT_LIMITS.id)));
   handle(IPC.vault.save, (input) => {
     const parsed = SaveVaultEntryInputSchema.safeParse(input);
     if (!parsed.success) throw invalid('That entry could not be saved. Check the fields.');

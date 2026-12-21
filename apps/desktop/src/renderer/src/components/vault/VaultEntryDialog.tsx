@@ -32,6 +32,7 @@ import { confirmDialog } from '@/stores/confirmStore';
 import { CategoryPicker } from './CategoryPicker';
 import { EntryAvatar } from './EntryAvatar';
 import { ENTRY_TYPE_META, ENTRY_TYPE_ORDER } from './entryTypes';
+import { OtpKeyCheck } from './OtpKeyCheck';
 import { PasswordGeneratorPopover } from './PasswordGeneratorPopover';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { TagInput } from './TagInput';
@@ -491,6 +492,7 @@ export function VaultEntryDialog({
                       onChange={(value) => set('totpSecret', value)}
                       placeholder="Setup key or otpauth:// link"
                     />
+                    <OtpKeyCheck value={draft.totpSecret} />
                   </div>
                 ) : (
                   <button

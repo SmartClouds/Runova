@@ -136,6 +136,7 @@ export * from './vault/exporters.js';
 export * from './vault/generator.js';
 export * from './vault/importers.js';
 export * from './vault/masterPassword.js';
+export * from './vault/otp.js';
 export * from './vault/search.js';
 export * from './vault/settings.js';
 export * from './vault/strength.js';

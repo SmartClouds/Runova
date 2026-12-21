@@ -42,6 +42,8 @@ export default defineConfig({
         // Disk Cleanup (E50): which folders may be treated as caches, which versions a clean-up keeps
         // and which it removes. A silent mistake here deletes the wrong thing.
         'src/systemCleanup/**': { lines: 95, branches: 90 },
+        // One-time codes (E181): what a QR code anyone can print is read as.
+        'src/vault/otp.ts': { lines: 95, branches: 90 },
       },
     },
   },

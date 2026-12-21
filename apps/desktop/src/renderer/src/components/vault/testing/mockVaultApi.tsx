@@ -21,6 +21,9 @@ type InvokeName =
   | 'getForEdit'
   | 'reveal'
   | 'copy'
+  | 'otpCode'
+  | 'copyOtpCode'
+  | 'otpNext'
   | 'save'
   | 'remove'
   | 'patch'
@@ -79,6 +82,17 @@ export function createVaultApiMock(initial: Partial<VaultStatus> = {}): VaultApi
     getForEdit: vi.fn(),
     reveal: vi.fn(async () => ''),
     copy: vi.fn(async () => ({ clearsAt: Date.now() + 30_000 })),
+    otpCode: vi.fn(async () => ({
+      ok: true,
+      kind: 'totp',
+      code: '287082',
+      next: '359152',
+      digits: 6,
+      period: 30,
+      validUntil: Date.now() + 18_000,
+    })),
+    copyOtpCode: vi.fn(async () => ({ clearsAt: Date.now() + 30_000 })),
+    otpNext: vi.fn(),
     save: vi.fn(),
     remove: vi.fn(async (ids: string[]) => ids.length),
     patch: vi.fn(),

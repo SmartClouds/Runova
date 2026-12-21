@@ -228,6 +228,37 @@ describe('vault IPC handlers', () => {
     expect(clipboardText).toBe(`${SENTINEL}-secret`);
   });
 
+  it('hands out one-time codes but never the key, and only to the main window', async () => {
+    const key = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    await ipc.invoke(IPC.vault.create, PASSWORD);
+    const totp = await ipc.invoke<{ id: string }>(IPC.vault.save, {
+      type: 'login',
+      title: 'GitHub',
+      tags: [],
+      favorite: false,
+      totpSecret: key,
+    } satisfies SaveVaultEntryInput);
+    const hotp = await ipc.invoke<{ id: string }>(IPC.vault.save, {
+      type: 'login',
+      title: 'Bank',
+      tags: [],
+      favorite: false,
+      totpSecret: `otpauth://hotp/Bank?secret=${key}&counter=0`,
+    } satisfies SaveVaultEntryInput);
+
+    const shown = await ipc.invoke<{ ok: boolean; code: string }>(IPC.vault.otpCode, totp.id);
+    expect(shown).toMatchObject({ ok: true, code: expect.stringMatching(/^\d{6}$/) });
+    expect(JSON.stringify(shown)).not.toContain(key);
+    await ipc.invoke(IPC.vault.copyOtpCode, totp.id);
+    expect(clipboardText).toMatch(/^\d{6}$/);
+    expect(await ipc.invoke(IPC.vault.otpNext, hotp.id)).toMatchObject({ code: '287082' });
+
+    for (const channel of [IPC.vault.otpCode, IPC.vault.copyOtpCode, IPC.vault.otpNext]) {
+      expect(await codeOf(ipc.invokeAs(ipc.otherSender, channel, totp.id))).toBe('forbidden');
+      expect(await codeOf(ipc.invoke(channel, 42))).toBe('invalid');
+    }
+  });
+
   it('returns null when the import file picker is cancelled', async () => {
     await ipc.invoke(IPC.vault.create, PASSWORD);
     expect(await ipc.invoke(IPC.vault.importOpen)).toBeNull();

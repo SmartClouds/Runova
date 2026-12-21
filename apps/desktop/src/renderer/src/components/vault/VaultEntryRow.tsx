@@ -1,6 +1,6 @@
 import type { VaultCategory, VaultEntrySummary } from '@runova/core';
 import { motion } from 'framer-motion';
-import { Copy, Key, Star } from '@/components/icons';
+import { Clock, Copy, Key, Star } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -55,6 +55,7 @@ export function VaultEntryRow({
 }): React.JSX.Element {
   const secret = primarySecret(entry);
   const canCopyUsername = entry.type === 'login' && entry.username !== '';
+  const hasCode = entry.type === 'login' && entry.hasTotp;
 
   return (
     <div
@@ -153,7 +154,34 @@ export function VaultEntryRow({
             </Button>
           </SimpleTooltip>
         )}
+        {hasCode && (
+          <SimpleTooltip label="Copy code">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Copy code"
+              onClick={(event) => {
+                event.stopPropagation();
+                void actions.copyCode(entry.id);
+              }}
+            >
+              <Clock />
+            </Button>
+          </SimpleTooltip>
+        )}
       </div>
+      {hasCode && (
+        // Out of the way while the row's own buttons show, which have a Copy code clock of their own.
+        <span
+          className={cn(
+            'shrink-0 text-muted-foreground/70',
+            selected ? 'hidden' : 'group-hover:hidden group-focus-within:hidden',
+          )}
+        >
+          <Clock className="h-3 w-3" aria-hidden />
+          <span className="sr-only">Has a one-time code</span>
+        </span>
+      )}
       {entry.favorite && <Star className="h-3 w-3 shrink-0 text-warning" />}
     </div>
   );

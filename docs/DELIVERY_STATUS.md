@@ -185,6 +185,7 @@ Plan: docs/ROADMAP.md
 | E170 | Teams on the phone: following a run and acting on it | Complete | see git log | The Teams section in the core and on Android: runs, a run with its timeline, tasks and talk, and answering, approving, pausing, stopping and landing. Words are kept when the connection drops. Not tried from a real phone yet |
 | E171 | Teams on the phone: who did what, and starting a team | Complete | see git log | A task's story, the log of a run, a search over every run, and starting a team from a goal or open tasks, in the core and on Android |
 | E172 | Teams on the phone: iOS and the docs | In progress | see git log | The same screens in SwiftUI, with Help, README and architecture notes. Left: the Mobile iOS job has to compile and pass it, which needs a push |
+| E181 | One-time codes in the core and on the desktop | Complete | see git log | TOTP and HOTP codes, `otpauth://` links and Google Authenticator exports in Rust (`crates/otp`) and TypeScript (`vault/otp.ts`), held together by `otp-v1.json`. The desktop Vault shows a live code with a countdown and copies it from the list; the key stays in main. First of E181 to E185, which make Runova an authenticator on the phone with codes synced and shared |
 
 Status values: Not started, In progress, Blocked, Complete.
 

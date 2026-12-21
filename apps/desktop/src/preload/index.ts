@@ -403,6 +403,7 @@ import type {
   VaultLoginFilledEvent,
   VaultLoginResult,
   VaultLoginTarget,
+  VaultOtpCode,
   VaultStateEvent,
   VaultStatus,
   VaultUnlockResult,
@@ -3283,6 +3284,12 @@ const vault = {
     ipcRenderer.invoke(IPC.vault.reveal, id, field),
   copy: (id: string, field: VaultFieldRef): Promise<VaultCopyResult> =>
     ipcRenderer.invoke(IPC.vault.copy, id, field),
+  /** The entry's one-time code, worked out in main: the key never comes here (E181). */
+  otpCode: (id: string): Promise<VaultOtpCode> => ipcRenderer.invoke(IPC.vault.otpCode, id),
+  copyOtpCode: (id: string): Promise<VaultCopyResult> =>
+    ipcRenderer.invoke(IPC.vault.copyOtpCode, id),
+  /** A counter-based entry's next code; the counter is saved first and only goes up. */
+  otpNext: (id: string): Promise<VaultOtpCode> => ipcRenderer.invoke(IPC.vault.otpNext, id),
   save: (input: SaveVaultEntryInput): Promise<VaultEntrySummary> =>
     ipcRenderer.invoke(IPC.vault.save, input),
   remove: (ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.vault.remove, ids),

@@ -386,3 +386,30 @@ describe('VaultEntryDialog: category and one-click login', () => {
     expect(within(dialog()).queryByRole('switch', { name: 'Sign in automatically' })).toBeNull();
   });
 });
+
+describe('VaultEntryDialog: authenticator key', () => {
+  it('checks the key as it is typed and says what is wrong in plain words', async () => {
+    renderDialog({ mode: 'new' });
+    type('Title', 'GitHub');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add an authenticator key' }));
+    type('Authenticator key', 'https://example.com/?secret=x');
+    expect(
+      await within(dialog()).findByText("That isn't an authenticator code or key."),
+    ).toBeTruthy();
+    type('Authenticator key', 'JBSW');
+    expect(await within(dialog()).findByText('The key is too short to be safe.')).toBeTruthy();
+  });
+
+  it('shows what a good key gives, with the code it makes now', async () => {
+    renderDialog({ mode: 'new' });
+    type('Title', 'GitHub');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add an authenticator key' }));
+    type(
+      'Authenticator key',
+      'otpauth://totp/GitHub:octo?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8&period=60',
+    );
+    const check = await within(dialog()).findByRole('status', { name: 'Key check' });
+    await waitFor(() => expect(check.textContent).toMatch(/8-digit codes every 60 seconds/));
+    await waitFor(() => expect(check.textContent).toMatch(/\d{4} \d{4}/));
+  });
+});

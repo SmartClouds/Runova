@@ -476,3 +476,147 @@ describe('VaultService one-click login', () => {
     });
   });
 });
+
+describe('VaultService one-time codes', () => {
+  // RFC 6238's SHA-1 key: at 59 s the 6-digit code is 287082, then 359152.
+  const RFC_KEY = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+  it('works out the code in main from the key, with the next one and when it ends', async () => {
+    vi.setSystemTime(59_250);
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput({ totpSecret: RFC_KEY }));
+    expect(await service.otpCode(entry.id)).toEqual({
+      ok: true,
+      kind: 'totp',
+      code: '287082',
+      next: '359152',
+      digits: 6,
+      period: 30,
+      validUntil: 60_000,
+    });
+  });
+
+  it('follows the settings of a full link', async () => {
+    vi.setSystemTime(59_250);
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(
+      loginInput({ totpSecret: `otpauth://totp/GitHub:octo?secret=${RFC_KEY}&digits=8` }),
+    );
+    const shown = await service.otpCode(entry.id);
+    expect(shown).toMatchObject({ ok: true, code: '94287082', digits: 8 });
+  });
+
+  it('says in plain words when the key is damaged, and never repeats it', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput({ totpSecret: 'NOT A KEY 1!' }));
+    const shown = await service.otpCode(entry.id);
+    expect(shown).toEqual({ ok: false, message: "That isn't an authenticator code or key." });
+    expect(JSON.stringify(shown)).not.toContain('NOT A KEY');
+  });
+
+  it('refuses an entry without a key, and a locked vault', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput());
+    await expect(service.otpCode(entry.id)).rejects.toMatchObject({ code: 'not-found' });
+    await service.lock('manual');
+    await expect(service.otpCode(entry.id)).rejects.toMatchObject({ code: 'locked' });
+  });
+
+  it('copies the code, not the key, and clears it like any copied secret', async () => {
+    vi.setSystemTime(59_250);
+    const { service, clipboard } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput({ totpSecret: RFC_KEY }));
+    expect(await service.copyOtpCode(entry.id)).toEqual({ clearsAt: 59_250 + 30_000 });
+    expect(clipboard()).toBe('287082');
+    expect(service.list()[0].lastUsedAt).toBe(59_250);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(clipboard()).toBe('');
+  });
+
+  it('moves an HOTP counter on, saves it, and never goes back', async () => {
+    const { service, events } = setup();
+    await service.create(PASSWORD);
+    const link = `otpauth://hotp/Bank:erin?secret=${RFC_KEY}&issuer=Bank&counter=0`;
+    const entry = await service.save(loginInput({ totpSecret: link }));
+    // A counter code has no "next" to give out: only pressing Next moves it on.
+    expect(await service.otpCode(entry.id)).toMatchObject({
+      kind: 'hotp',
+      code: '755224',
+      next: null,
+    });
+    vi.mocked(events.entriesChanged).mockClear();
+
+    expect(await service.otpNext(entry.id)).toMatchObject({ code: '287082', next: null });
+    expect(events.entriesChanged).toHaveBeenCalled();
+    expect(await service.otpCode(entry.id)).toMatchObject({ code: '287082' });
+    expect(service.reveal(entry.id, 'totpSecret')).toBe(
+      `otpauth://hotp/Bank:erin?secret=${RFC_KEY}&issuer=Bank&algorithm=SHA1&digits=6&counter=1`,
+    );
+    // The rest of the entry is untouched.
+    expect(service.reveal(entry.id, 'password')).toBe('S3NT1NEL-password');
+  });
+
+  it('moves the counter once per press, even when two presses race', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const link = `otpauth://hotp/Bank:erin?secret=${RFC_KEY}&counter=0`;
+    const entry = await service.save(loginInput({ totpSecret: link }));
+    const [one, two] = await Promise.all([service.otpNext(entry.id), service.otpNext(entry.id)]);
+    expect(new Set([one, two].map((shown) => shown.ok && shown.code))).toEqual(
+      new Set(['287082', '359152']),
+    );
+    expect(service.reveal(entry.id, 'totpSecret')).toContain('counter=2');
+  });
+
+  it('changes only the counter, so a title saved meanwhile is kept', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const link = `otpauth://hotp/Bank:erin?secret=${RFC_KEY}&counter=0`;
+    const entry = await service.save(loginInput({ totpSecret: link }));
+    await Promise.all([
+      service.save({ ...loginInput({ totpSecret: link }), id: entry.id, title: 'Renamed' }),
+      service.otpNext(entry.id),
+    ]);
+    expect(service.list()[0].title).toBe('Renamed');
+  });
+
+  it('keeps the higher counter when another device sends an older one', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const at = (counter: number) => `otpauth://hotp/Bank:erin?secret=${RFC_KEY}&counter=${counter}`;
+    const entry = await service.save(loginInput({ totpSecret: at(5) }));
+    const full = service.entriesForSync().find((one) => one.id === entry.id);
+    if (full?.type !== 'login') throw new Error('expected a login');
+    await service.putFromSync({ ...full, title: 'From the phone', totpSecret: at(3) });
+    expect(service.list()[0].title).toBe('From the phone');
+    expect(service.reveal(entry.id, 'totpSecret')).toContain('counter=5');
+    // A different key is a new key, not an older counter, and is taken as it is.
+    const other = `otpauth://hotp/Bank:erin?secret=JBSWY3DPEHPK3PXP&counter=1`;
+    await service.putFromSync({ ...full, totpSecret: other });
+    expect(service.reveal(entry.id, 'totpSecret')).toBe(other);
+  });
+
+  it('does not keep the vault open while a code is on show', async () => {
+    const { service } = setup({ settings: { vaultAutoLockMinutes: 1 } });
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput({ totpSecret: RFC_KEY }));
+    for (let second = 0; second < 70; second += 10) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      if ((await service.status()).state === 'locked') break;
+      await service.otpCode(entry.id).catch(() => undefined);
+    }
+    await vi.waitFor(async () => expect((await service.status()).state).toBe('locked'));
+  });
+
+  it('only moves HOTP entries on', async () => {
+    const { service } = setup();
+    await service.create(PASSWORD);
+    const entry = await service.save(loginInput({ totpSecret: RFC_KEY }));
+    await expect(service.otpNext(entry.id)).rejects.toMatchObject({ code: 'invalid' });
+  });
+});
