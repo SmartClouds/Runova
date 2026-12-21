@@ -1943,6 +1943,7 @@ dependencies = [
  "runova-rpc",
  "runova-session",
  "runova-signalr",
+ "runova-sync",
  "runova-term",
  "runova-transfer",
  "serde",
@@ -2086,6 +2087,26 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-tungstenite",
+]
+
+[[package]]
+name = "runova-sync"
+version = "4.11.0"
+dependencies = [
+ "aes-gcm",
+ "async-trait",
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "hkdf",
+ "runova-crypto",
+ "runova-otp",
+ "scrypt",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "zeroize",
 ]
 
 [[package]]

@@ -179,6 +179,23 @@ what the server said last, and undone with its reason when it refuses. Dates, fi
 lanes, numbers and sentences are the website's own, written again in Rust and held to the TypeScript by
 `packages/protocol/test-vectors/boards-logic-v1.json`. In the demo the boards are a small server inside the app.
 
+## Authenticator
+
+The Vault's one-time codes (E181 to E185) live on the phone itself, so they work offline and with no computer on. The
+phone is a client of the account's end-to-end encrypted sync, like a computer, for the `vault-entries` collection only
+(`crates/sync`). Its key ring and record format are the desktop's, held together by
+`packages/protocol/test-vectors/sync-record-v1.json`, which a desktop test writes with the desktop's own code. Codes are
+worked out by `crates/otp`, held to `packages/core` by `otp-v1.json`.
+
+- Only entries with an authenticator key are kept, each whole (password included) so an edit sends everything back.
+  They and the scope keys sit in the secure store under `vault-sync:{account}`, which every sign-out removes with the
+  account's tokens. A scope the server no longer lists (someone removed from a team) takes its keys and codes with it.
+- Entries travel only sealed whole under the scope's current key; with no key the phone sends nothing. A record opens
+  only at the place it was asked for, one that does not is refused and the last good copy stays, and a key version or
+  epoch going back is refused. The server's scrypt settings are checked against the desktop's bounds before scrypt
+  runs, and every answer is capped in size before it is read.
+- An HOTP counter never goes back: when two copies of an entry meet, the higher counter is kept, on both sides.
+
 ## Tests
 
 Work is test-first: every epic starts with failing tests.

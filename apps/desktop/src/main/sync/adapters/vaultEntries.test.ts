@@ -1,5 +1,8 @@
-import type { VaultEntry } from '@runova/core';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type VaultEntry, VaultEntrySchema } from '@runova/core';
 import { describe, expect, it } from 'vitest';
+import { decodeRecord } from '../wire';
 import { TEAM_FIELD } from './arrayStore';
 import { vaultEntriesAdapter } from './vaultEntries';
 
@@ -92,6 +95,53 @@ describe('vaultEntriesAdapter', () => {
       lastUsedAt: 9,
       categoryId: 'work',
     });
+  });
+
+  it('opens and keeps an entry made on a phone, and sends it back unchanged (E182)', async () => {
+    // The phone core seals this same record in its own tests (crates/sync/tests/vectors.rs).
+    const vectors = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../../../../packages/protocol/test-vectors/sync-record-v1.json'),
+        'utf-8',
+      ),
+    );
+    const record = vectors.records.find((r: { note: string }) => r.note === 'made on a phone');
+    const decoded = decodeRecord({
+      place: {
+        scopeId: record.place.scopeId,
+        collection: record.place.collection,
+        itemId: record.place.itemId,
+      },
+      encryption: 'e2ee',
+      keyVersion: record.place.keyVersion,
+      payload: record.payload,
+      keyFor: (version) =>
+        version === vectors.keyVersion
+          ? { version, key: Buffer.from(vectors.dataKey, 'base64') }
+          : null,
+    });
+    if (decoded === 'needs-key') throw new Error('expected the record to open');
+    const vault = memoryVault();
+    // The real vault parses every entry it is given; a phone's must pass as it is.
+    const put = vault.port.putFromSync;
+    vault.port.putFromSync = (next) => put(VaultEntrySchema.parse(next));
+    const adapter = vaultEntriesAdapter(vault.port);
+
+    await adapter.apply({ id: record.place.itemId, teamId: null, value: decoded.secret ?? {} });
+
+    const stored = vault.get()[0];
+    expect(stored).toMatchObject({
+      id: 'p-2f8c1a9e0b7d4c3a',
+      type: 'login',
+      title: 'GitHub',
+      password: '',
+      lastUsedAt: null,
+    });
+    expect(stored?.type === 'login' && stored.totpSecret).toMatch(/^otpauth:\/\/totp\//);
+    // Listed back without this computer's own fields, it is exactly what the phone sealed.
+    const [listed] = await adapter.list();
+    const { lastUsedAt: _used, ...value } = listed?.value ?? {};
+    expect(value).toEqual(decoded.secret);
   });
 
   it('removes an entry', async () => {

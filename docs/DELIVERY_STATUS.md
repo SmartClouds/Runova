@@ -186,6 +186,7 @@ Plan: docs/ROADMAP.md
 | E171 | Teams on the phone: who did what, and starting a team | Complete | see git log | A task's story, the log of a run, a search over every run, and starting a team from a goal or open tasks, in the core and on Android |
 | E172 | Teams on the phone: iOS and the docs | In progress | see git log | The same screens in SwiftUI, with Help, README and architecture notes. Left: the Mobile iOS job has to compile and pass it, which needs a push |
 | E181 | One-time codes in the core and on the desktop | Complete | see git log | TOTP and HOTP codes, `otpauth://` links and Google Authenticator exports in Rust (`crates/otp`) and TypeScript (`vault/otp.ts`), held together by `otp-v1.json`. The desktop Vault shows a live code with a countdown and copies it from the list; the key stays in main. First of E181 to E185, which make Runova an authenticator on the phone with codes synced and shared |
+| E182 | The phone's own sync for the Vault | Complete | see git log | `crates/sync`: the desktop's key ring and record format in Rust, held to it by `sync-record-v1.json`, and a client for the sync routes that keeps only the entries with a code, sealed whole, in the secure store per account. Refuses moved or clear records, downgrades and out-of-bounds scrypt; sign-out and leaving a team wipe it. Wired into the app by E183 |
 
 Status values: Not started, In progress, Blocked, Complete.
 

@@ -30,6 +30,7 @@ zeroize = { version = "1", features = ["derive"] }
 runova-protocol = { path = "crates/protocol" }
 runova-crypto = { path = "crates/crypto" }
 runova-otp = { path = "crates/otp" }
+runova-sync = { path = "crates/sync" }
 runova-signalr = { path = "crates/signalr" }
 
 # The password key derivation is far too slow unoptimized, even in tests.

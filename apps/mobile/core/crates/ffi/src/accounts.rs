@@ -470,6 +470,9 @@ impl Runner {
         )
         .await;
         self.deps.session.sign_out().await;
+        if let Some(id) = active {
+            self.deps.secure.remove(runova_sync::store::slot(id));
+        }
         let mut index = self.accounts_index();
         index.items.retain(|i| Some(i.id) != active);
         let next = index
@@ -519,6 +522,8 @@ impl Runner {
         })
         .await;
         self.deps.secure.remove(slot_of(Some(id)));
+        // The account's Vault codes and scope keys (E182) go with its tokens.
+        self.deps.secure.remove(runova_sync::store::slot(id));
         let mut index = self.accounts_index();
         index.items.retain(|i| i.id != id);
         self.save_accounts(&index);
@@ -555,6 +560,7 @@ impl Runner {
         let index = self.accounts_index();
         for item in &index.items {
             self.deps.secure.remove(slot_of(Some(item.id)));
+            self.deps.secure.remove(runova_sync::store::slot(item.id));
         }
         self.deps.secure.remove(PENDING.to_owned());
         self.deps.secure.remove(INDEX.to_owned());

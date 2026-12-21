@@ -568,6 +568,8 @@ async fn a_late_answer_for_the_account_left_behind_counts_for_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn signing_out_of_an_account_not_in_use_ends_its_own_session_only() {
     let world = two_accounts().await;
+    world.store.set("vault-sync:11".into(), "{}".into());
+    world.store.set("vault-sync:22".into(), "{}".into());
 
     world.engine.sign_out_account(11);
     let asked = world.until(|v| v.confirm.is_some(), "the question").await;
@@ -583,6 +585,11 @@ async fn signing_out_of_an_account_not_in_use_ends_its_own_session_only() {
         vec![("rd1.1".to_owned(), "DELETE".to_owned(), json!({}))]
     );
     assert!(!world.store.has("tokens:11"));
+    assert!(
+        !world.store.has("vault-sync:11"),
+        "its codes and keys go too"
+    );
+    assert!(world.store.has("vault-sync:22"));
     assert_eq!(
         world.hub_tokens().len(),
         2,
@@ -594,6 +601,8 @@ async fn signing_out_of_an_account_not_in_use_ends_its_own_session_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn signing_out_of_the_account_in_use_moves_to_the_other_one() {
     let world = two_accounts().await;
+    world.store.set("vault-sync:11".into(), "{}".into());
+    world.store.set("vault-sync:22".into(), "{}".into());
 
     world.engine.sign_out();
     let view = world.until(|v| in_use(v, WORK), "the work account").await;
@@ -605,6 +614,11 @@ async fn signing_out_of_the_account_in_use_moves_to_the_other_one() {
     );
     assert!(!world.store.has("tokens:22"));
     assert!(
+        !world.store.has("vault-sync:22"),
+        "its codes and keys go too"
+    );
+    assert!(world.store.has("vault-sync:11"));
+    assert!(
         world.store.has("identity-seed"),
         "the phone keeps its identity"
     );
@@ -614,6 +628,8 @@ async fn signing_out_of_the_account_in_use_moves_to_the_other_one() {
 #[tokio::test(flavor = "multi_thread")]
 async fn signing_out_of_the_only_account_left_clears_the_phone() {
     let world = two_accounts().await;
+    world.store.set("vault-sync:11".into(), "{}".into());
+    world.store.set("vault-sync:22".into(), "{}".into());
     world.engine.sign_out();
     world.until(|v| in_use(v, WORK), "the work account").await;
 
@@ -626,7 +642,11 @@ async fn signing_out_of_the_only_account_left_clears_the_phone() {
     assert!(!world.store.has("identity-seed"));
     assert!(!world.store.has("accounts"));
     assert!(
-        world.store.keys().iter().all(|k| !k.starts_with("tokens")),
+        world
+            .store
+            .keys()
+            .iter()
+            .all(|k| !k.starts_with("tokens") && !k.starts_with("vault-sync")),
         "{:?}",
         world.store.keys()
     );

@@ -181,6 +181,44 @@ public sealed class DeviceTokensTests : IAsyncLifetime
         Assert.Equal("Phone", phone.GetProperty("platform").GetString());
     }
 
+    [Fact]
+    public async Task A_phone_reads_and_writes_its_vault_codes_through_sync()
+    {
+        // E182: the phone is a sync client of its own, with the token it signed in with.
+        var user = await TestAccounts.CreateAsync(_factory.Services);
+        var browser = await TestAccounts.SignedInClientAsync(_factory, user);
+        var (verifier, challenge) = Pkce();
+        var approved = await ApiClient.ReadJsonAsync(
+            await browser.SendAsync(HttpMethod.Post, "/api/v1/device-authorizations", PhoneApproval(challenge)),
+            HttpStatusCode.Created);
+        var code = System.Web.HttpUtility.ParseQueryString(new Uri(approved.GetProperty("redirectUrl").GetString()!).Query)["code"]!;
+        var tokens = await ApiClient.ReadJsonAsync(await TradeAsync(code, verifier, PhoneRedirect), HttpStatusCode.OK);
+        var phone = Bearer(tokens.GetProperty("accessToken").GetString()!);
+        var cancel = TestContext.Current.CancellationToken;
+
+        var scopes = await ApiClient.ReadJsonAsync(await phone.GetAsync("/api/v1/sync-scopes", cancel), HttpStatusCode.OK);
+        var scope = Assert.Single(scopes.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64();
+        var envelope = new { version = 1, passphrase = new { iv = "aXY=" }, recovery = new { salt = "c2FsdA==" } };
+        await ApiClient.ReadJsonAsync(
+            await phone.PutAsJsonAsync($"/api/v1/sync-scopes/{scope}/keys/current", new { version = 1, envelope }, cancel),
+            HttpStatusCode.OK);
+        const string sealedPayload = """{"v":1,"shared":null,"sealed":"v1.aXY=.dGFn.Y3Q="}""";
+        var pushed = await ApiClient.ReadJsonAsync(
+            await phone.PostAsJsonAsync(
+                $"/api/v1/sync-scopes/{scope}/records",
+                new { records = new[] { new { collection = "vault-entries", itemId = "p-1", baseRevision = 0L, deleted = false, encryption = "e2ee", keyVersion = (int?)1, payload = sealedPayload } } },
+                cancel),
+            HttpStatusCode.OK);
+        var changes = await ApiClient.ReadJsonAsync(await phone.GetAsync($"/api/v1/sync-scopes/{scope}/changes?since=0&limit=25", cancel), HttpStatusCode.OK);
+        var key = await ApiClient.ReadJsonAsync(await phone.GetAsync($"/api/v1/sync-scopes/{scope}/keys/current", cancel), HttpStatusCode.OK);
+
+        Assert.Single(pushed.GetProperty("accepted").EnumerateArray());
+        var record = Assert.Single(changes.GetProperty("records").EnumerateArray());
+        Assert.Equal("vault-entries", record.GetProperty("collection").GetString());
+        Assert.Equal(sealedPayload, record.GetProperty("payload").GetString());
+        Assert.Equal(1, key.GetProperty("version").GetInt32());
+    }
+
     [Theory]
     [InlineData("com.runovahq.app:/elsewhere", "runova-mobile", "ios")]
     [InlineData("com.other.app:/auth/callback", "runova-mobile", "ios")]
