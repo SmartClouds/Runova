@@ -5,6 +5,7 @@ import type {
   AnywherePlatform,
   AnywhereRelation,
 } from '../../../shared/anywhere';
+import { websiteHubOptions } from '../../network/websiteHub';
 
 export interface HubConnectResult {
   status: 'ringing' | 'offline' | 'unavailable' | 'rate-limited' | 'self';
@@ -87,11 +88,7 @@ export function websiteAnywhereHub(input: {
   log?: (message: string) => void;
 }): AnywhereHub {
   const connection = new HubConnectionBuilder()
-    .withUrl(`${input.siteUrl}/hubs/remote`, {
-      accessTokenFactory: input.accessToken,
-      // Signaling carries addresses; nothing of it goes to a log.
-      logMessageContent: false,
-    })
+    .withUrl(`${input.siteUrl}/hubs/remote`, websiteHubOptions(input.accessToken))
     .withAutomaticReconnect({
       nextRetryDelayInMilliseconds: (context) =>
         RECONNECT_DELAYS_MS[Math.min(context.previousRetryCount, RECONNECT_DELAYS_MS.length - 1)],

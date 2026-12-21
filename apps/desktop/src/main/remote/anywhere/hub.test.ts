@@ -30,6 +30,7 @@ vi.mock('@microsoft/signalr', () => {
   return {
     HubConnectionBuilder: Builder,
     HubConnectionState: { Connected: 'Connected', Disconnected: 'Disconnected' },
+    HttpTransportType: { None: 0, WebSockets: 1, ServerSentEvents: 2, LongPolling: 4 },
     LogLevel: { None: 6 },
   };
 });

@@ -2,6 +2,7 @@ import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/s
 import type { BoardLiveState } from '../../shared/boards/bridge';
 import type { ServerNotification } from '../../shared/dependencyAlerts';
 import type { CloudMonitorLive } from '../health/cloud';
+import { websiteHubOptions } from '../network/websiteHub';
 import type { AlertHub } from './service';
 
 /** After a drop: at once, then a little longer each time, and every minute from then on. */
@@ -19,10 +20,7 @@ export function websiteAlertHub(input: {
   log?: (message: string) => void;
 }): AlertHub {
   const connection = new HubConnectionBuilder()
-    .withUrl(`${input.siteUrl}/hubs/notifications`, {
-      accessTokenFactory: input.accessToken,
-      logMessageContent: false,
-    })
+    .withUrl(`${input.siteUrl}/hubs/notifications`, websiteHubOptions(input.accessToken))
     .withAutomaticReconnect({
       nextRetryDelayInMilliseconds: (context) =>
         RECONNECT_DELAYS_MS[Math.min(context.previousRetryCount, RECONNECT_DELAYS_MS.length - 1)],
