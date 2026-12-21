@@ -11,6 +11,7 @@ import {
   readClaudeAccount,
 } from './claudeAccount';
 import { codexSubscription } from './codexLimits';
+import { geminiQuotaDay } from './geminiQuota';
 import {
   type LocalLogProvider,
   retentionSinceMs,
@@ -282,6 +283,8 @@ export async function scanLocalProvider(
     Object.assign(usage, await claudeLimits(entries, options.accountLimitsOnly === true));
   } else if (provider === 'codex') {
     usage.subscription = codexSubscription(result.limits);
+  } else if (provider === 'gemini-cli') {
+    usage.quotaDay = geminiQuotaDay(entries, Date.now());
   }
   const projectDaily = await projectDailyFor(entries, options);
   if (projectDaily) usage.projectDaily = projectDaily;

@@ -5,10 +5,12 @@
 use crate::engine::{Done, Runner, Task, UNREADABLE};
 use crate::labels::{bytes_label, usd_label};
 use crate::view::{
-    AddressView, DashboardAgentsView, DashboardHeroView, DashboardNetworkView, DashboardScreen,
-    DashboardTokensView, DiskView, GaugeTone, GaugeView, PingQuality, PingView, TokenBarView,
-    TokenShareView, TrendView,
+    AddressView, CliLimitView, CliLimitWindowView, DashboardAgentsView, DashboardHeroView,
+    DashboardNetworkView, DashboardScreen, DashboardTokensView, DiskView, GaugeTone, GaugeView,
+    LimitState, PingQuality, PingView, TokenBarView, TokenShareView, TrendView,
 };
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use runova_rpc::RpcError;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -149,12 +151,39 @@ struct AgentsDto {
 }
 
 #[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct LimitWindowDto {
+    label: String,
+    percent: Option<f64>,
+    reset_in_ms: Option<i64>,
+    used: Option<f64>,
+    limit: Option<f64>,
+    unit: Option<String>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct LimitDto {
+    provider_id: String,
+    name: String,
+    accent_color: String,
+    plan: Option<String>,
+    state: String,
+    problem: Option<String>,
+    today_tokens: f64,
+    week_tokens: f64,
+    windows: Vec<LimitWindowDto>,
+}
+
+#[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 struct InfoDto {
     computer: ComputerDto,
     network: NetworkDto,
     tokens: TokensDto,
     agents: AgentsDto,
+    /// Absent from a computer on a Runova before E180.
+    limits: Vec<LimitDto>,
 }
 
 /// One point of each chart.
@@ -173,6 +202,8 @@ pub(crate) struct DashboardState {
     /// The cores a computer without the dashboard said it has.
     fallback_cores: Option<u32>,
     info: Option<InfoDto>,
+    /// The phone's time when the info came, which the computer's times until a reset count from.
+    info_at: Option<Timestamp>,
     history: VecDeque<Sample>,
     /// The computer answers neither dashboard method.
     outdated: bool,
@@ -224,6 +255,7 @@ impl Runner {
             |runner, outcome: Result<InfoDto, RpcError>| match outcome {
                 Ok(info) => {
                     runner.dashboard.info = Some(info);
+                    runner.dashboard.info_at = Some(Timestamp::now());
                     runner.arrange_dashboard();
                 }
                 Err(error) => runner.dashboard_failed(error),
@@ -347,7 +379,168 @@ impl Runner {
                 working: i.agents.working,
                 waiting: i.agents.waiting,
             }),
+            limits: info
+                .map(|i| {
+                    let clock = LimitClock {
+                        asked: state.info_at.unwrap_or_else(Timestamp::now),
+                        now: Timestamp::now(),
+                        zone: TimeZone::get(&self.boards.zone).unwrap_or(TimeZone::UTC),
+                    };
+                    i.limits
+                        .iter()
+                        .enumerate()
+                        .map(|(index, limit)| cli_limit_of(limit, index, &clock))
+                        .collect()
+                })
+                .unwrap_or_default(),
         };
+    }
+}
+
+/// The phone's clock for the limits: when it asked, what time it is now, and where.
+struct LimitClock {
+    asked: Timestamp,
+    now: Timestamp,
+    zone: TimeZone,
+}
+
+/// When a limit starts again on the phone's clock, and how long that is from now.
+pub(crate) fn reset_text(
+    reset_at: Timestamp,
+    now: Timestamp,
+    zone: &TimeZone,
+) -> (String, Option<String>) {
+    if reset_at <= now {
+        return ("Reset since".to_owned(), None);
+    }
+    let there = reset_at.to_zoned_datetime(zone.clone());
+    let here = now.to_zoned_datetime(zone.clone());
+    let days = (crate::boards::time::day_number(there.date())
+        - crate::boards::time::day_number(here.date())) as i64;
+    let time = format!("{:02}:{:02}", there.hour(), there.minute());
+    let day = match days {
+        0 => "today".to_owned(),
+        1 => "tomorrow".to_owned(),
+        2..=6 => crate::boards::time::WEEKDAYS[there.weekday().to_sunday_zero_offset() as usize]
+            .to_owned(),
+        _ => format!(
+            "{} {}",
+            SHORT_MONTHS[(there.month() - 1) as usize],
+            there.day()
+        ),
+    };
+    let minutes = (reset_at.as_millisecond() - now.as_millisecond()) / 60_000;
+    let (d, h, m) = (minutes / 1440, (minutes % 1440) / 60, minutes % 60);
+    let left = match (d, h, m) {
+        (0, 0, 0) => "in under a minute".to_owned(),
+        (0, 0, _) => format!("in {m}m"),
+        (0, _, _) => format!("in {h}h {m}m"),
+        _ => format!("in {d}d {h}h"),
+    };
+    (format!("Resets {day} at {time}"), Some(left))
+}
+
+const SHORT_MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+fn spent_label(tokens: f64, when: &str) -> String {
+    if tokens > 0.0 {
+        format!("{} {when}", tokens_label(tokens))
+    } else {
+        format!("None {when}")
+    }
+}
+
+fn first_upper(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+fn limit_window_of(window: &LimitWindowDto, clock: &LimitClock) -> CliLimitWindowView {
+    let percent = window.percent.map(|p| p.clamp(0.0, 100.0));
+    let count = |value: f64| crate::traffic::grouped(value.round() as i64);
+    let used_label = match (window.unit.as_deref(), window.used, window.limit, percent) {
+        (Some("requests"), Some(used), Some(limit), _) => {
+            format!("{} of {} requests", count(used), count(limit))
+        }
+        (Some("requests"), Some(used), None, _) => format!("{} requests", count(used)),
+        (Some("tokens"), Some(used), _, Some(p)) => {
+            format!("{} used · {} tokens", whole_percent(p), tokens_label(used))
+        }
+        (_, _, _, Some(p)) => format!("{} used", whole_percent(p)),
+        _ => "Not counted".to_owned(),
+    };
+    let left_label = percent.map(|p| format!("{} left", whole_percent(100.0 - p)));
+    let reset = window.reset_in_ms.map(|ms| {
+        let at = clock.asked + SignedDuration::from_millis(ms);
+        reset_text(at, clock.now, &clock.zone)
+    });
+    let (reset_label, reset_in_label) = match reset {
+        Some((label, left)) => (Some(label), left),
+        None => (None, None),
+    };
+    let mut description = format!("{}: {used_label}", window.label);
+    if let Some(left) = &left_label {
+        description.push_str(&format!(", {left}"));
+    }
+    match &reset_label {
+        Some(reset) => {
+            let mut chars = reset.chars();
+            let lower: String = chars
+                .next()
+                .map(|c| c.to_lowercase().chain(chars).collect())
+                .unwrap_or_default();
+            description.push_str(&format!(", {lower}"));
+        }
+        None => description.push_str(", no reset time"),
+    }
+    CliLimitWindowView {
+        label: window.label.clone(),
+        used: percent.map(|p| p / 100.0),
+        used_label,
+        left_label,
+        tone: percent.map(tone_of).unwrap_or(GaugeTone::Calm),
+        reset_label,
+        reset_in_label,
+        description,
+    }
+}
+
+fn cli_limit_of(limit: &LimitDto, index: usize, clock: &LimitClock) -> CliLimitView {
+    let state = match limit.state.as_str() {
+        "ok" => LimitState::Ok,
+        "estimate" => LimitState::Estimate,
+        "stale" => LimitState::Stale,
+        _ => LimitState::Unavailable,
+    };
+    CliLimitView {
+        provider_id: limit.provider_id.clone(),
+        name: limit.name.clone(),
+        color: visible_color(&limit.accent_color, index),
+        plan: limit.plan.clone().filter(|p| !p.is_empty()),
+        state,
+        state_label: match state {
+            LimitState::Ok => None,
+            LimitState::Estimate => Some("Estimate".to_owned()),
+            LimitState::Stale => Some("Out of date".to_owned()),
+            LimitState::Unavailable => Some("Unavailable".to_owned()),
+        },
+        note: limit
+            .problem
+            .as_deref()
+            .filter(|p| !p.is_empty())
+            .map(first_upper),
+        today_label: spent_label(limit.today_tokens, "today"),
+        week_label: spent_label(limit.week_tokens, "this week"),
+        windows: limit
+            .windows
+            .iter()
+            .map(|w| limit_window_of(w, clock))
+            .collect(),
     }
 }
 
@@ -737,6 +930,88 @@ fn tokens_of(tokens: &TokensDto) -> DashboardTokensView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn at(iso: &str) -> Timestamp {
+        iso.parse().unwrap()
+    }
+
+    fn zone(name: &str) -> TimeZone {
+        TimeZone::get(name).unwrap()
+    }
+
+    #[test]
+    fn a_reset_reads_as_a_time_on_the_phones_clock() {
+        let now = at("2026-12-21T10:00:00Z");
+        let utc = zone("UTC");
+
+        assert_eq!(
+            reset_text(at("2026-12-21T14:40:00Z"), now, &utc),
+            (
+                "Resets today at 14:40".to_owned(),
+                Some("in 4h 40m".to_owned())
+            )
+        );
+        assert_eq!(
+            reset_text(at("2026-12-22T09:00:00Z"), now, &utc),
+            (
+                "Resets tomorrow at 09:00".to_owned(),
+                Some("in 23h 0m".to_owned())
+            )
+        );
+        // 25 December 2026 is a Friday.
+        assert_eq!(
+            reset_text(at("2026-12-25T09:05:00Z"), now, &utc),
+            (
+                "Resets Friday at 09:05".to_owned(),
+                Some("in 3d 23h".to_owned())
+            )
+        );
+        assert_eq!(
+            reset_text(at("2027-01-02T08:00:00Z"), now, &utc),
+            (
+                "Resets Jan 2 at 08:00".to_owned(),
+                Some("in 11d 22h".to_owned())
+            )
+        );
+        assert_eq!(
+            reset_text(at("2026-12-21T10:12:30Z"), now, &utc),
+            (
+                "Resets today at 10:12".to_owned(),
+                Some("in 12m".to_owned())
+            )
+        );
+        assert_eq!(
+            reset_text(at("2026-12-21T10:00:30Z"), now, &utc),
+            (
+                "Resets today at 10:00".to_owned(),
+                Some("in under a minute".to_owned())
+            )
+        );
+    }
+
+    #[test]
+    fn the_day_and_time_are_where_the_phone_is() {
+        // 22:30 UTC is already 02:00 the next day in Tehran, three and a half hours ahead.
+        let now = at("2026-12-21T10:00:00Z");
+        assert_eq!(
+            reset_text(at("2026-12-21T22:30:00Z"), now, &zone("Asia/Tehran")).0,
+            "Resets tomorrow at 02:00"
+        );
+        // Midnight Pacific, when Gemini's quota starts again, is 03:00 in New York.
+        assert_eq!(
+            reset_text(at("2026-12-22T08:00:00Z"), now, &zone("America/New_York")).0,
+            "Resets tomorrow at 03:00"
+        );
+    }
+
+    #[test]
+    fn a_reset_gone_by_says_so() {
+        let now = at("2026-12-21T10:00:00Z");
+        assert_eq!(
+            reset_text(at("2026-12-21T09:00:00Z"), now, &zone("UTC")),
+            ("Reset since".to_owned(), None)
+        );
+    }
 
     #[test]
     fn tokens_read_short() {

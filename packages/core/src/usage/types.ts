@@ -225,6 +225,12 @@ export interface ProviderUsage {
   lastLimits?: LastKnownLimits;
   /** Set when the plan limits could not be read this time, which is not the same as having none. */
   limitsError?: string;
+  /**
+   * Model requests and tokens since a daily request quota last started again, for a CLI that never
+   * reports its limit. Gemini CLI's quotas start again at midnight Pacific time. Only the phone's
+   * dashboard reads it (E180), so the desktop's limits views and alerts never take it for one.
+   */
+  quotaDay?: { requests: number; tokens: number; since: string };
   /** Recent per-hour (or per-day) token totals for the burn-rate sparkline. */
   series?: number[];
   /** Daily cost totals aligned with `series`, when the source can price calls. */

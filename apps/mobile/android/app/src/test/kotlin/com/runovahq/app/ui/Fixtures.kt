@@ -75,7 +75,7 @@ import uniffi.runova_ffi.VaultScreen
 
 val emptyGit = GitScreen(null, false, null, emptyList(), emptyList(), tab = GitTab.CHANGES)
 val emptyStatus = StatusScreen(null, false, emptyList(), emptyList(), null, emptyList())
-val emptyDashboard = DashboardScreen(false, null, null, emptyList(), emptyList(), emptyList(), null, null, emptyList(), null)
+val emptyDashboard = DashboardScreen(false, null, null, emptyList(), emptyList(), emptyList(), null, null, emptyList(), null, emptyList())
 val emptyDeploy = DeployScreen(emptyList(), false, null, null, null)
 val emptyCloudflare = CloudflareScreen(false, false, null, emptyList(), null, null, null, null, null, null, null, null, null, null, emptyList(), null, null, null, null)
 val emptyMonitoring = MonitoringScreen(

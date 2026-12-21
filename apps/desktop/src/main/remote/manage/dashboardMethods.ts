@@ -1,10 +1,17 @@
-import { getUsageProvider, type ProviderUsage } from '@runova/core';
+import {
+  buildLimitChips,
+  getUsageProvider,
+  type LimitChip,
+  type ProviderUsage,
+} from '@runova/core';
 import type {
   ManageDashboardInfo,
+  ManageDashboardLimit,
   ManageDashboardLive,
   ManageDashboardTokens,
 } from '@runova/protocol';
 import type { IpGeoInfo, SystemStatsSample } from '../../../shared/apiTypes';
+import { geminiQuotaFor, nextPacificMidnight, pacificDayStart } from '../../usage/geminiQuota';
 import type { ManageMethods } from './session';
 import { agentsOf } from './statusMethods';
 
@@ -32,6 +39,9 @@ export interface ManageDashboardDeps {
   ipGeo(): Promise<IpGeoInfo>;
   computer(): DashboardComputer;
   agents(): { cliId: string | undefined; status: string | null }[];
+  /** The sign-in Gemini CLI is set to, which says how big its daily quota is (E180). */
+  geminiAuth(): Promise<string | null>;
+  now(): number;
 }
 
 /** As many days as the phone's token chart has room for. */
@@ -122,6 +132,112 @@ function tokensOf(usage: ProviderUsage[]): ManageDashboardTokens {
   };
 }
 
+/** The coding CLIs the dashboard shows limits for, in the order it shows them. */
+const LIMIT_CLIS = ['claude-code', 'codex', 'cursor', 'gemini-cli'] as const;
+const DEFAULT_ACCENT = '#00994d';
+const GEMINI_PLANS: Record<string, string> = {
+  'oauth-personal': 'Google sign-in',
+  'gemini-api-key': 'API key',
+  'vertex-ai': 'Vertex AI',
+};
+
+function spent(usage: ProviderUsage): Pick<ManageDashboardLimit, 'todayTokens' | 'weekTokens'> {
+  return { todayTokens: usage.today.tokens.total, weekTokens: usage.last7d.tokens.total };
+}
+
+function named(
+  providerId: string,
+): Pick<ManageDashboardLimit, 'providerId' | 'name' | 'accentColor'> {
+  const provider = getUsageProvider(providerId);
+  return {
+    providerId,
+    name: provider?.name ?? providerId,
+    accentColor: provider?.accentColor ?? DEFAULT_ACCENT,
+  };
+}
+
+/** A limit the status bar draws, with the time to its reset measured on this computer. */
+function limitOfChip(chip: LimitChip, usage: ProviderUsage, now: number): ManageDashboardLimit {
+  return {
+    ...named(chip.providerId),
+    plan: chip.plan,
+    state: chip.state,
+    problem: chip.problem,
+    ...spent(usage),
+    windows: chip.windows.map((window) => ({
+      label: window.label,
+      percent: window.percent,
+      resetInMs: window.resetAt ? Date.parse(window.resetAt) - now : null,
+      used: window.usedTokens ?? null,
+      limit: null,
+      unit: window.usedTokens != null ? ('tokens' as const) : null,
+    })),
+  };
+}
+
+/** Gemini CLI reports no limit, so its requests today go against the quota of its sign-in. */
+function geminiLimit(usage: ProviderUsage, auth: string | null, now: number): ManageDashboardLimit {
+  const { limit, note } = geminiQuotaFor(auth);
+  // A count from before the last midnight in California belongs to a quota that started again.
+  const day = usage.quotaDay;
+  const requests = day && Date.parse(day.since) >= pacificDayStart(now) ? day.requests : 0;
+  return {
+    ...named('gemini-cli'),
+    plan: auth ? (GEMINI_PLANS[auth] ?? null) : null,
+    state: 'estimate',
+    problem: note,
+    ...spent(usage),
+    windows: [
+      {
+        label: 'Today',
+        percent: limit ? Math.min(100, Math.round((requests / limit) * 1000) / 10) : null,
+        resetInMs: nextPacificMidnight(now) - now,
+        used: requests,
+        limit,
+        unit: 'requests',
+      },
+    ],
+  };
+}
+
+function limitsOf(
+  usage: ProviderUsage[],
+  geminiAuth: string | null,
+  now: number,
+): ManageDashboardLimit[] {
+  // Every window goes to the phone, whichever the status bar is set to show.
+  const chips = buildLimitChips(usage, undefined);
+  const limits: ManageDashboardLimit[] = [];
+  for (const providerId of LIMIT_CLIS) {
+    const one = usage.find((u) => u.providerId === providerId);
+    if (!one) continue;
+    const used = one.status === 'ok' && one.last30d.tokens.total > 0;
+    if (providerId === 'gemini-cli') {
+      if (one.status === 'ok' && (used || geminiAuth || (one.quotaDay?.requests ?? 0) > 0)) {
+        limits.push(geminiLimit(one, geminiAuth, now));
+      }
+      continue;
+    }
+    const chip = chips.find((c) => c.providerId === providerId);
+    if (chip) {
+      limits.push(limitOfChip(chip, one, now));
+    } else if (used) {
+      const paidPerToken = one.subscription?.mode === 'api';
+      limits.push({
+        ...named(providerId),
+        plan: one.subscription?.plan?.label ?? null,
+        state: paidPerToken ? 'ok' : 'unavailable',
+        problem: paidPerToken
+          ? 'Paid per token, so there are no plan limits.'
+          : 'No plan limits came back.',
+        ...spent(one),
+        windows: [],
+      });
+    }
+  }
+  return limits;
+}
+
 export function dashboardMethods(deps: ManageDashboardDeps): ManageMethods['calls'] {
   return {
     'dashboard.live': async (): Promise<ManageDashboardLive> => {
@@ -156,9 +272,10 @@ export function dashboardMethods(deps: ManageDashboardDeps): ManageMethods['call
       };
     },
     'dashboard.info': async (): Promise<ManageDashboardInfo> => {
-      const [geo, usage] = await Promise.all([
+      const [geo, usage, geminiAuth] = await Promise.all([
         deps.ipGeo().catch(() => null),
         deps.usage().catch(() => [] as ProviderUsage[]),
+        deps.geminiAuth().catch(() => null),
       ]);
       const computer = deps.computer();
       const { platform, osName } = osOf(computer.platform, computer.release);
@@ -183,6 +300,7 @@ export function dashboardMethods(deps: ManageDashboardDeps): ManageMethods['call
         },
         tokens: tokensOf(usage),
         agents: { working, waiting },
+        limits: limitsOf(usage, geminiAuth, deps.now()),
       };
     },
   };

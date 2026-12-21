@@ -723,6 +723,40 @@ export interface ManageDashboardInfo {
   };
   tokens: ManageDashboardTokens;
   agents: { working: number; waiting: number };
+  /** Each coding CLI's plan limits (E180). Absent from a computer on an earlier Runova. */
+  limits?: ManageDashboardLimit[];
+}
+
+/** One limit of a CLI's plan, as the dashboard draws it (E180). */
+export interface ManageDashboardLimitWindow {
+  label: string;
+  /** 0 to 100 used. Null when the limit is not known, so only what was used can show. */
+  percent: number | null;
+  /** Measured on the computer, since a phone's clock may disagree with it. */
+  resetInMs: number | null;
+  /** How much of the limit went, when it is counted: requests against a daily quota, or tokens. */
+  used: number | null;
+  /** The quota the percent was worked out against, when it is a count. */
+  limit: number | null;
+  unit: 'requests' | 'tokens' | null;
+}
+
+/** A coding CLI's plan limits and what it spent, for the phone's dashboard (E180). */
+export interface ManageDashboardLimit {
+  providerId: string;
+  name: string;
+  accentColor: string;
+  plan: string | null;
+  /**
+   * ok: the account's own numbers. estimate: worked out on the computer. stale: the last numbers
+   * the account gave. unavailable: none could be read.
+   */
+  state: 'ok' | 'estimate' | 'stale' | 'unavailable';
+  /** What to say about the numbers: why they are not current, or what an estimate assumed. */
+  problem: string | null;
+  todayTokens: number;
+  weekTokens: number;
+  windows: ManageDashboardLimitWindow[];
 }
 
 export interface ManageUsageLimit {

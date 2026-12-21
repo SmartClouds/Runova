@@ -45,6 +45,7 @@ import { store } from '../../store';
 import { studioService } from '../../studio';
 import { onStudioEvent } from '../../studio/host';
 import { getAllUsage } from '../../usage';
+import { readGeminiAuth } from '../../usage/geminiQuota';
 import { getVaultService } from '../../vault';
 import { listNetworkInterfaces } from '../networkInterfaces';
 import { liveAgents } from './liveAgents';
@@ -166,6 +167,8 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
         cliId: tab.cliId,
         status: agentStatus.status(tab.sessionId),
       })),
+    geminiAuth: () => readGeminiAuth(),
+    now: Date.now,
   },
   vault: {
     status: () => getVaultService().status(),

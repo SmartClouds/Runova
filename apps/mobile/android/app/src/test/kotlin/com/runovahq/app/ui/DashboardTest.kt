@@ -26,6 +26,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import uniffi.runova_ffi.AddressView
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.CliLimitView
+import uniffi.runova_ffi.CliLimitWindowView
 import uniffi.runova_ffi.ConnectionPhase
 import uniffi.runova_ffi.ConnectionView
 import uniffi.runova_ffi.DashboardAgentsView
@@ -36,6 +38,7 @@ import uniffi.runova_ffi.DashboardTokensView
 import uniffi.runova_ffi.DiskView
 import uniffi.runova_ffi.GaugeTone
 import uniffi.runova_ffi.GaugeView
+import uniffi.runova_ffi.LimitState
 import uniffi.runova_ffi.PingQuality
 import uniffi.runova_ffi.PingView
 import uniffi.runova_ffi.Section
@@ -118,6 +121,47 @@ private val disks = listOf(
     DiskView("D:", "512 KB/s", "0 B/s", null),
 )
 
+private fun window(label: String, used: Double, left: String, tone: GaugeTone, reset: String, resetIn: String, usedLabel: String = "${(used * 100).toInt()}% used") =
+    CliLimitWindowView(label, used, usedLabel, left, tone, reset, resetIn, "$label: $usedLabel, $left, ${reset.replaceFirstChar { it.lowercase() }}")
+
+private const val GEMINI_NOTE =
+    "Estimated against the 1,000 requests a day of a free Google sign-in. AI Pro allows 1,500 and AI Ultra 2,000."
+
+private val limits = listOf(
+    CliLimitView(
+        "claude-code", "Claude Code", "#D97757", "Max 5x", LimitState.OK, null, null, "1.2M today", "8.4M this week",
+        listOf(
+            window("Session (5h)", 0.62, "38% left", GaugeTone.CALM, "Resets today at 14:40", "in 3h 12m"),
+            window("Weekly", 0.34, "66% left", GaugeTone.CALM, "Resets Friday at 09:00", "in 3d 18h"),
+            window("Weekly (Opus)", 0.81, "19% left", GaugeTone.BUSY, "Resets Friday at 09:00", "in 3d 18h"),
+        ),
+    ),
+    CliLimitView(
+        "codex", "Codex", "#10A37F", "Plus", LimitState.OK, null, null, "470K today", "2.9M this week",
+        listOf(
+            window("Session (5h)", 0.18, "82% left", GaugeTone.CALM, "Resets today at 13:41", "in 2h 13m"),
+            window("Weekly", 0.47, "53% left", GaugeTone.CALM, "Resets Sunday at 08:20", "in 4d 18h"),
+        ),
+    ),
+    CliLimitView(
+        "cursor", "Cursor", "#4F9DFF", "Pro", LimitState.OK, null, null, "120K today", "940K this week",
+        listOf(
+            window("Auto + Composer", 0.93, "7% left", GaugeTone.HOT, "Resets Dec 31 at 11:28", "in 10d 0h"),
+            window("API", 0.22, "78% left", GaugeTone.CALM, "Resets Dec 31 at 11:28", "in 10d 0h"),
+        ),
+    ),
+    CliLimitView(
+        "gemini-cli", "Gemini CLI", "#1C69FF", "Google sign-in", LimitState.ESTIMATE, "Estimate", GEMINI_NOTE,
+        "96K today", "960K this week",
+        listOf(
+            window(
+                "Today", 0.312, "69% left", GaugeTone.CALM, "Resets tomorrow at 03:00", "in 16h 30m",
+                usedLabel = "312 of 1,000 requests",
+            ),
+        ),
+    ),
+)
+
 private val full = DashboardScreen(
     false,
     null,
@@ -129,6 +173,7 @@ private val full = DashboardScreen(
     tokens,
     disks,
     DashboardAgentsView(2u, 1u),
+    limits,
 )
 
 private fun view(screen: DashboardScreen = full) = appView(
@@ -292,12 +337,68 @@ class DashboardTest {
             null,
             emptyList(),
             null,
+            emptyList(),
         )
         show(view(older))
         snapshot("dashboard-outdated")
 
         compose.onNodeWithText(older.outdated!!).assertExists()
         compose.onNodeWithContentDescription("CPU 38%, 58 °C").assertExists()
+    }
+
+    @Test
+    fun eachCliSaysWhatIsUsedAndLeftAndExactlyWhenItResets() {
+        show()
+        scrollTo("Weekly (Opus)")
+        snapshot("dashboard-limits")
+
+        compose.onNodeWithText("AI LIMITS").assertExists()
+        compose.onNodeWithText("Max 5x").assertExists()
+        compose.onNodeWithText("1.2M today · 8.4M this week").assertExists()
+        compose.onNodeWithContentDescription("Session (5h): 62% used, 38% left, resets today at 14:40").assertExists()
+        compose.onNodeWithText("38% left").assertExists()
+        compose.onNodeWithText("Resets today at 14:40").assertExists()
+        compose.onNodeWithText("in 3h 12m").assertExists()
+        compose.onNodeWithText("19% left").assertExists()
+    }
+
+    @Test
+    fun geminiShowsItsRequestsAgainstTheDailyQuotaAsAnEstimate() {
+        show()
+        scrollTo(GEMINI_NOTE)
+        snapshot("dashboard-limits-gemini")
+
+        compose.onNodeWithText("Estimate").assertExists()
+        compose.onNodeWithText("Google sign-in").assertExists()
+        compose.onNodeWithText("312 of 1,000 requests").assertExists()
+        compose.onNodeWithText("69% left").assertExists()
+        compose.onNodeWithText("Resets tomorrow at 03:00").assertExists()
+        compose.onNodeWithText("7% left").assertExists()
+    }
+
+    @Test
+    fun limitsThatAreOldOrMissingSaySo() {
+        val old = limits[1].copy(state = LimitState.STALE, stateLabel = "Out of date", note = "Account unreachable")
+        val missing = limits[2].copy(
+            state = LimitState.UNAVAILABLE,
+            stateLabel = "Unavailable",
+            note = "Cursor sign-in has expired.",
+            windows = emptyList(),
+        )
+        show(view(full.copy(limits = listOf(old, missing))))
+        scrollTo("Cursor sign-in has expired.")
+
+        compose.onNodeWithText("Out of date").assertExists()
+        compose.onNodeWithText("Account unreachable").assertExists()
+        compose.onNodeWithText("Unavailable").assertExists()
+    }
+
+    @Test
+    fun aComputerWithoutLimitsShowsNoLimits() {
+        show(view(full.copy(limits = emptyList())))
+        scrollTo("D:")
+
+        compose.onNodeWithText("AI LIMITS").assertDoesNotExist()
     }
 
     @Test

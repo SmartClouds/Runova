@@ -4,7 +4,7 @@
 mod common;
 
 use common::{World, connected};
-use runova_ffi::view::{GaugeTone, PingQuality, Section};
+use runova_ffi::view::{GaugeTone, LimitState, PingQuality, Section};
 use serde_json::{Value, json};
 
 const GB: u64 = 1024 * 1024 * 1024;
@@ -396,4 +396,197 @@ async fn the_dashboard_is_cleared_when_the_computer_goes() {
     assert!(view.dashboard.gauges.is_empty());
     assert!(view.dashboard.trends.is_empty());
     assert!(view.dashboard.hero.is_none());
+}
+
+// --- Each CLI's limits (E180) ------------------------------------------------------------------
+
+const HOUR_MS: i64 = 3_600_000;
+
+fn info_with_limits(limits: Value) -> Value {
+    let mut info = info();
+    info["limits"] = limits;
+    info
+}
+
+async fn limits_of(limits: Value) -> Vec<runova_ffi::view::CliLimitView> {
+    let world = connected().await;
+    world.computer.answer("dashboard.live", live());
+    world
+        .computer
+        .answer("dashboard.info", info_with_limits(limits));
+    let world = on_dashboard(world).await;
+    world.latest().unwrap().dashboard.limits
+}
+
+fn window(label: &str, percent: Value, reset_in_ms: Value) -> Value {
+    json!({"label": label, "percent": percent, "resetInMs": reset_in_ms, "used": null, "limit": null, "unit": null})
+}
+
+fn claude(windows: Value) -> Value {
+    json!({
+        "providerId": "claude-code", "name": "Claude Code", "accentColor": "#D97757", "plan": "Max 5x",
+        "state": "ok", "problem": null, "todayTokens": 1_200_000, "weekTokens": 8_400_000,
+        "windows": windows,
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_cli_says_what_is_used_and_left_and_when_it_resets() {
+    let limits = limits_of(json!([claude(json!([
+        window("Session (5h)", json!(62.0), json!(3 * HOUR_MS)),
+        window("Weekly", json!(18.0), Value::Null),
+    ]))]))
+    .await;
+
+    let one = &limits[0];
+    assert_eq!(one.provider_id, "claude-code");
+    assert_eq!(one.name, "Claude Code");
+    assert_eq!(one.color, "#D97757");
+    assert_eq!(one.plan.as_deref(), Some("Max 5x"));
+    assert_eq!(one.state, LimitState::Ok);
+    assert_eq!(one.state_label, None);
+    assert_eq!(one.note, None);
+    assert_eq!(one.today_label, "1.2M today");
+    assert_eq!(one.week_label, "8.4M this week");
+
+    let session = &one.windows[0];
+    assert_eq!(session.label, "Session (5h)");
+    assert_eq!(session.used, Some(0.62));
+    assert_eq!(session.used_label, "62% used");
+    assert_eq!(session.left_label.as_deref(), Some("38% left"));
+    assert_eq!(session.tone, GaugeTone::Calm);
+    let reset = session.reset_label.clone().unwrap();
+    assert!(
+        reset.starts_with("Resets ") && reset.contains(" at "),
+        "{reset}"
+    );
+    let left = session.reset_in_label.clone().unwrap();
+    assert!(left == "in 2h 59m" || left == "in 3h 0m", "{left}");
+    assert!(
+        session
+            .description
+            .starts_with("Session (5h): 62% used, 38% left, resets ")
+    );
+
+    let week = &one.windows[1];
+    assert_eq!(week.left_label.as_deref(), Some("82% left"));
+    assert_eq!(week.reset_label, None);
+    assert_eq!(week.reset_in_label, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_limit_warms_up_at_three_quarters_and_runs_hot_at_ninety() {
+    let limits = limits_of(json!([claude(json!([
+        window("Session (5h)", json!(80.0), Value::Null),
+        window("Weekly", json!(95.4), Value::Null),
+        window("Opus", json!(120.0), Value::Null),
+    ]))]))
+    .await;
+
+    let windows = &limits[0].windows;
+    assert_eq!(windows[0].tone, GaugeTone::Busy);
+    assert_eq!(windows[1].tone, GaugeTone::Hot);
+    assert_eq!(windows[1].left_label.as_deref(), Some("5% left"));
+    // Past the limit is all of it, with nothing left.
+    assert_eq!(windows[2].used, Some(1.0));
+    assert_eq!(windows[2].left_label.as_deref(), Some("0% left"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_estimate_says_so_and_what_it_counted() {
+    let limits = limits_of(json!([{
+        "providerId": "claude-code", "name": "Claude Code", "accentColor": "#D97757", "plan": "Pro",
+        "state": "estimate", "problem": "account unreachable", "todayTokens": 0, "weekTokens": 0,
+        "windows": [{"label": "Session (5h)", "percent": 30.0, "resetInMs": HOUR_MS,
+                     "used": 2_500_000, "limit": null, "unit": "tokens"}],
+    }]))
+    .await;
+
+    let one = &limits[0];
+    assert_eq!(one.state, LimitState::Estimate);
+    assert_eq!(one.state_label.as_deref(), Some("Estimate"));
+    assert_eq!(one.note.as_deref(), Some("Account unreachable"));
+    assert_eq!(one.today_label, "None today");
+    assert_eq!(one.windows[0].used_label, "30% used · 2.5M tokens");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gemini_counts_requests_against_its_daily_quota() {
+    let note = "Estimated against the 1,000 requests a day of a free Google sign-in. AI Pro allows 1,500 and AI Ultra 2,000.";
+    let limits = limits_of(json!([
+        {
+            "providerId": "gemini-cli", "name": "Gemini CLI", "accentColor": "#1C69FF",
+            "plan": "Google sign-in", "state": "estimate", "problem": note,
+            "todayTokens": 4_100_000, "weekTokens": 9_000_000,
+            "windows": [{"label": "Today", "percent": 31.2, "resetInMs": 16 * HOUR_MS,
+                         "used": 312, "limit": 1000, "unit": "requests"}],
+        },
+        {
+            "providerId": "gemini-cli", "name": "Gemini CLI", "accentColor": "#1C69FF",
+            "plan": "Vertex AI", "state": "estimate", "problem": "Vertex AI sets its own quota, so only the requests show.",
+            "todayTokens": 1, "weekTokens": 1,
+            "windows": [{"label": "Today", "percent": null, "resetInMs": 16 * HOUR_MS,
+                         "used": 40, "limit": null, "unit": "requests"}],
+        },
+    ]))
+    .await;
+
+    let quota = &limits[0];
+    assert_eq!(quota.state_label.as_deref(), Some("Estimate"));
+    assert_eq!(quota.note.as_deref(), Some(note));
+    assert_eq!(quota.windows[0].used_label, "312 of 1,000 requests");
+    assert_eq!(quota.windows[0].left_label.as_deref(), Some("69% left"));
+    assert!(quota.windows[0].reset_label.is_some());
+
+    let unknown = &limits[1].windows[0];
+    assert_eq!(unknown.used, None);
+    assert_eq!(unknown.left_label, None);
+    assert_eq!(unknown.used_label, "40 requests");
+    assert_eq!(unknown.tone, GaugeTone::Calm);
+    assert!(
+        unknown
+            .description
+            .starts_with("Today: 40 requests, resets ")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn old_or_missing_limits_say_so() {
+    let limits = limits_of(json!([
+        {
+            "providerId": "codex", "name": "Codex", "accentColor": "#000000", "plan": "Plus",
+            "state": "stale", "problem": "Codex has not run since the last reset.",
+            "todayTokens": 0, "weekTokens": 0,
+            "windows": [window("Weekly", json!(41.0), json!(-HOUR_MS))],
+        },
+        {
+            "providerId": "cursor", "name": "Cursor", "accentColor": "#000000", "plan": null,
+            "state": "unavailable", "problem": "Cursor sign-in has expired.",
+            "todayTokens": 0, "weekTokens": 0, "windows": [],
+        },
+    ]))
+    .await;
+
+    assert_eq!(limits[0].state_label.as_deref(), Some("Out of date"));
+    // A reset already gone by, from numbers read before it.
+    assert_eq!(
+        limits[0].windows[0].reset_label.as_deref(),
+        Some("Reset since")
+    );
+    assert_eq!(limits[0].windows[0].reset_in_label, None);
+    // A dark accent is swapped for one that shows on the dark card.
+    assert_ne!(limits[0].color, "#000000");
+    assert_eq!(limits[1].state_label.as_deref(), Some("Unavailable"));
+    assert_eq!(
+        limits[1].note.as_deref(),
+        Some("Cursor sign-in has expired.")
+    );
+    assert!(limits[1].windows.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_computer_that_sends_no_limits_shows_none() {
+    let world = dashboard().await;
+
+    assert!(world.latest().unwrap().dashboard.limits.is_empty());
 }

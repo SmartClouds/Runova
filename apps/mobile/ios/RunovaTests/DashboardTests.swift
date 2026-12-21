@@ -66,6 +66,54 @@ final class DashboardTests: XCTestCase {
             empty: false)
     }
 
+    private func window(
+        _ label: String, _ used: Double, _ left: String, _ tone: GaugeTone, _ reset: String, _ resetIn: String,
+        usedLabel: String? = nil
+    ) -> CliLimitWindowView {
+        let usedText = usedLabel ?? "\(Int(used * 100))% used"
+        return CliLimitWindowView(
+            label: label, used: used, usedLabel: usedText, leftLabel: left, tone: tone, resetLabel: reset,
+            resetInLabel: resetIn, description: "\(label): \(usedText), \(left), \(reset.prefix(1).lowercased() + reset.dropFirst())")
+    }
+
+    private var limits: [CliLimitView] {
+        [
+            CliLimitView(
+                providerId: "claude-code", name: "Claude Code", color: "#D97757", plan: "Max 5x", state: .ok,
+                stateLabel: nil, note: nil, todayLabel: "1.2M today", weekLabel: "8.4M this week",
+                windows: [
+                    window("Session (5h)", 0.62, "38% left", .calm, "Resets today at 14:40", "in 3h 12m"),
+                    window("Weekly", 0.34, "66% left", .calm, "Resets Friday at 09:00", "in 3d 18h"),
+                    window("Weekly (Opus)", 0.81, "19% left", .busy, "Resets Friday at 09:00", "in 3d 18h"),
+                ]),
+            CliLimitView(
+                providerId: "codex", name: "Codex", color: "#10A37F", plan: "Plus", state: .ok, stateLabel: nil,
+                note: nil, todayLabel: "470K today", weekLabel: "2.9M this week",
+                windows: [
+                    window("Session (5h)", 0.18, "82% left", .calm, "Resets today at 13:41", "in 2h 13m"),
+                    window("Weekly", 0.47, "53% left", .calm, "Resets Sunday at 08:20", "in 4d 18h"),
+                ]),
+            CliLimitView(
+                providerId: "cursor", name: "Cursor", color: "#4F9DFF", plan: "Pro", state: .ok, stateLabel: nil,
+                note: nil, todayLabel: "120K today", weekLabel: "940K this week",
+                windows: [
+                    window("Auto + Composer", 0.93, "7% left", .hot, "Resets Dec 31 at 11:28", "in 10d 0h"),
+                    window("API", 0.22, "78% left", .calm, "Resets Dec 31 at 11:28", "in 10d 0h"),
+                ]),
+            CliLimitView(
+                providerId: "gemini-cli", name: "Gemini CLI", color: "#1C69FF", plan: "Google sign-in",
+                state: .estimate, stateLabel: "Estimate",
+                note:
+                    "Estimated against the 1,000 requests a day of a free Google sign-in. AI Pro allows 1,500 and AI Ultra 2,000.",
+                todayLabel: "96K today", weekLabel: "960K this week",
+                windows: [
+                    window(
+                        "Today", 0.312, "69% left", .calm, "Resets tomorrow at 03:00", "in 16h 30m",
+                        usedLabel: "312 of 1,000 requests")
+                ]),
+        ]
+    }
+
     private var full: DashboardScreen {
         DashboardScreen(
             loading: false, outdated: nil,
@@ -92,7 +140,7 @@ final class DashboardTests: XCTestCase {
                 DiskView(label: "C:", readLabel: "18 MB/s", writeLabel: "4 MB/s", tempLabel: "41 °C"),
                 DiskView(label: "D:", readLabel: "512 KB/s", writeLabel: "0 B/s", tempLabel: nil),
             ],
-            agents: DashboardAgentsView(working: 2, waiting: 1))
+            agents: DashboardAgentsView(working: 2, waiting: 1), limits: limits)
     }
 
     private func view(_ dashboard: DashboardScreen? = nil) -> AppView {
@@ -124,19 +172,36 @@ final class DashboardTests: XCTestCase {
             outdated:
                 "Update Runova on this computer to see its whole dashboard. Until then only its processor and memory show.",
             hero: nil, gauges: Array(gauges.prefix(2)), cores: [], trends: Array(trends.prefix(2)), network: nil,
-            tokens: nil, disks: [], agents: nil)
+            tokens: nil, disks: [], agents: nil, limits: [])
         try renderSnapshot(view(older), "dashboard-outdated", tab: "dashboard")
     }
 
     func testDashboardLoading() throws {
         let loading = DashboardScreen(
             loading: true, outdated: nil, hero: nil, gauges: [], cores: [], trends: [], network: nil, tokens: nil,
-            disks: [], agents: nil)
+            disks: [], agents: nil, limits: [])
         try renderSnapshot(view(loading), "dashboard-loading", tab: "dashboard")
     }
 
+    /// The limits sit below the first screen, so their picture is the card on its own.
+    func testDashboardLimits() throws {
+        let cards = limits
+        try renderSnapshot(
+            RunovaTheme(dark: true) {
+                VStack(spacing: 12) {
+                    ForEach(Array(cards.enumerated()), id: \.offset) { _, limit in
+                        CliLimitCard(limit: limit)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(16)
+                .background(RunovaTokens.dark.background)
+            },
+            "dashboard-limits")
+    }
+
     func testRingToneFollowsTheProgressBarsColours() {
-        let palette = RunovaPalette.dark
+        let palette = RunovaTokens.dark
         XCTAssertEqual(RingTone.calm.color(palette), palette.primary)
         XCTAssertEqual(RingTone.busy.color(palette), palette.warning)
         XCTAssertEqual(RingTone.hot.color(palette), palette.destructive)

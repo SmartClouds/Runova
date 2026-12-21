@@ -1232,6 +1232,46 @@ pub struct DashboardAgentsView {
     pub waiting: u32,
 }
 
+/// One limit of a CLI's plan on the dashboard (E180).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct CliLimitWindowView {
+    /// "Session (5h)", "Weekly", "Today".
+    pub label: String,
+    /// How much of the limit went, from 0 to 1. None when the limit is not known.
+    pub used: Option<f64>,
+    /// "62% used", "30% used · 2.5M tokens", "312 of 1,000 requests" or "40 requests".
+    pub used_label: String,
+    /// "38% left", when the limit is known.
+    pub left_label: Option<String>,
+    pub tone: GaugeTone,
+    /// When it starts again on the phone's clock: "Resets today at 14:40", or "Reset since".
+    pub reset_label: Option<String>,
+    /// How long until then: "in 3h 12m".
+    pub reset_in_label: Option<String>,
+    /// What a screen reader says for the limit.
+    pub description: String,
+}
+
+/// A coding CLI's plan limits and what it spent, on the dashboard (E180).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct CliLimitView {
+    pub provider_id: String,
+    pub name: String,
+    /// The provider's colour, or a stand-in when it is too dark to show on a dark card.
+    pub color: String,
+    pub plan: Option<String>,
+    pub state: LimitState,
+    /// "Estimate", "Out of date" or "Unavailable". None for the account's own current numbers.
+    pub state_label: Option<String>,
+    /// Why the numbers are not current, or what an estimate assumed.
+    pub note: Option<String>,
+    /// "1.2M today".
+    pub today_label: String,
+    /// "8.4M this week".
+    pub week_label: String,
+    pub windows: Vec<CliLimitWindowView>,
+}
+
 /// The dashboard the device screen opens on (E179).
 #[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
 pub struct DashboardScreen {
@@ -1248,6 +1288,8 @@ pub struct DashboardScreen {
     pub tokens: Option<DashboardTokensView>,
     pub disks: Vec<DiskView>,
     pub agents: Option<DashboardAgentsView>,
+    /// Each coding CLI's plan limits (E180).
+    pub limits: Vec<CliLimitView>,
 }
 
 /// One account on this phone (E118).

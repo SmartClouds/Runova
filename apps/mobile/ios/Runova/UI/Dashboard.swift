@@ -20,6 +20,12 @@ struct DashboardTab: View {
                     if !board.trends.isEmpty { ActivityCard(trends: board.trends, cores: board.cores) }
                     if let network = board.network { NetworkCard(network: network) }
                     if let tokens = board.tokens { TokensCard(tokens: tokens) { go("status") } }
+                    if !board.limits.isEmpty {
+                        LimitsHeading()
+                        ForEach(Array(board.limits.enumerated()), id: \.offset) { _, limit in
+                            CliLimitCard(limit: limit)
+                        }
+                    }
                     if !board.disks.isEmpty { DisksCard(disks: board.disks) }
                     DashboardTiles(projects: view.projects.count, agents: board.agents, go: go)
                 }
@@ -590,6 +596,141 @@ private struct Shares: View {
                 }
             }
         }
+    }
+}
+
+/// Over the CLIs' cards: the reset times under it are on this phone's clock.
+private struct LimitsHeading: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack {
+            RunovaSectionTitle(text: "AI limits")
+            Spacer(minLength: 0)
+            RunovaText("Times on this phone", style: RunovaType.caption, color: palette.mutedForeground)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 8)
+    }
+}
+
+private func badgeTone(_ state: LimitState) -> BadgeTone {
+    switch state {
+    case .ok: return .primary
+    case .estimate: return .neutral
+    case .stale: return .warning
+    case .unavailable: return .danger
+    }
+}
+
+/// One CLI: its plan, what it spent, and each limit with what is left and when it starts again (E180).
+/// Not private, so the tests can draw the cards that sit below the first screen.
+struct CliLimitCard: View {
+    let limit: CliLimitView
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let accent = hexColor(limit.color) ?? palette.primary
+        RunovaCard {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(accent.opacity(0.16))
+                        .frame(width: 40, height: 40)
+                        .overlay(RunovaIcon(glyph: RunovaIcons.agent, size: 18, color: accent))
+                    VStack(alignment: .leading, spacing: 3) {
+                        // The badges go under the name when they do not fit beside it, so the name stays whole.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) {
+                                name
+                                badges
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                name
+                                HStack(spacing: 8) { badges }
+                            }
+                        }
+                        RunovaText(
+                            "\(limit.todayLabel) · \(limit.weekLabel)", style: RunovaType.small,
+                            color: palette.mutedForeground, maxLines: 1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                ForEach(Array(limit.windows.enumerated()), id: \.offset) { _, window in
+                    LimitWindow(window: window)
+                }
+                if let note = limit.note {
+                    HStack(alignment: .top, spacing: 8) {
+                        RunovaIcon(glyph: RunovaIcons.info, size: 12, color: palette.mutedForeground)
+                            .padding(.top, 2)
+                        RunovaText(note, style: RunovaType.small, color: palette.mutedForeground)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension CliLimitCard {
+    fileprivate var name: some View {
+        RunovaText(limit.name, style: RunovaType.title, maxLines: 1).fixedSize()
+    }
+
+    @ViewBuilder fileprivate var badges: some View {
+        if let plan = limit.plan { RunovaBadge(text: plan) }
+        if let state = limit.stateLabel { RunovaBadge(text: state, tone: badgeTone(limit.state), dot: true) }
+    }
+}
+
+private struct LimitWindow: View {
+    let window: CliLimitWindowView
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let tint: Color = {
+            switch window.tone {
+            case .calm: return palette.primary
+            case .busy: return palette.warning
+            case .hot: return palette.destructive
+            }
+        }()
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .lastTextBaseline) {
+                RunovaText(window.label, style: RunovaType.label, maxLines: 1)
+                Spacer(minLength: 0)
+                if let left = window.leftLabel {
+                    RunovaText(left, style: RunovaType.labelStrong, color: tint)
+                }
+            }
+            if let used = window.used {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(palette.foreground.opacity(0.08))
+                        Capsule()
+                            .fill(LinearGradient(colors: [tint.opacity(0.65), tint], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: geometry.size.width * min(max(used, 0.02), 1))
+                    }
+                }
+                .frame(height: 8)
+            }
+            HStack {
+                RunovaText(window.usedLabel, style: RunovaType.small, color: palette.mutedForeground, maxLines: 1)
+                Spacer(minLength: 0)
+                if let left = window.resetInLabel {
+                    RunovaText(left, style: RunovaType.small, color: palette.mutedForeground)
+                }
+            }
+            if let reset = window.resetLabel {
+                HStack(spacing: 6) {
+                    RunovaIcon(glyph: RunovaIcons.clock, size: 11, color: tint)
+                    RunovaText(reset, style: RunovaType.smallMedium)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(window.description)
     }
 }
 

@@ -739,7 +739,7 @@ final class DeviceTests: XCTestCase {
 /// The dashboard before anything has come (E179).
 let emptyDashboard = DashboardScreen(
     loading: false, outdated: nil, hero: nil, gauges: [], cores: [], trends: [], network: nil, tokens: nil, disks: [],
-    agents: nil)
+    agents: nil, limits: [])
 
 /// One place to build what the core publishes, so a new screen changes only this function.
 func fixtureView(

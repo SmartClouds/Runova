@@ -52,7 +52,10 @@ async function scanCodex() {
   return scan('codex');
 }
 
-async function scan(provider: 'codex' | 'claude-code', options?: { accountLimitsOnly: boolean }) {
+async function scan(
+  provider: 'codex' | 'claude-code' | 'gemini-cli',
+  options?: { accountLimitsOnly: boolean },
+) {
   vi.resetModules();
   const { scanLocalProvider } = await import('./localScanner');
   return scanLocalProvider(provider, options);
@@ -174,6 +177,38 @@ describe('scanLocalProvider for Codex', () => {
  * Claude Code's plan limits come from the account, and its answer is held for a while between
  * reads. The card has to say when the account answered, or the status bar calls a cached answer new.
  */
+describe('scanLocalProvider for Gemini CLI', () => {
+  function writeGeminiChat(times: number[]): void {
+    const dir = join(root, 'gemini', 'tmp', 'abc123', 'chats');
+    mkdirSync(dir, { recursive: true });
+    const lines = times.map((at, index) =>
+      JSON.stringify({
+        id: `m${index}`,
+        timestamp: new Date(at).toISOString(),
+        model: 'gemini-2.5-pro',
+        usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 100 },
+      }),
+    );
+    writeFileSync(join(dir, 'session-1.jsonl'), `${lines.join('\n')}\n`, 'utf-8');
+  }
+
+  it('counts the requests since midnight Pacific for the daily quota (E180)', async () => {
+    vi.stubEnv('GEMINI_HOME', join(root, 'gemini'));
+    // 12:00 UTC on 5 October is 05:00 in California, whose day began at 07:00 UTC.
+    writeGeminiChat([now - 6 * HOUR_MS, now - 4 * HOUR_MS, now - 2 * HOUR_MS, now - HOUR_MS]);
+
+    const usage = await scan('gemini-cli');
+
+    expect(usage.quotaDay).toEqual({
+      requests: 3,
+      tokens: 3_000,
+      since: '2026-10-05T07:00:00.000Z',
+    });
+    // The desktop's own views still see no plan limits for Gemini.
+    expect(usage.subscription).toBeUndefined();
+  });
+});
+
 describe('scanLocalProvider for Claude Code', () => {
   const PLAN = { id: 'max20x', label: 'Ultra' };
   const SESSION = {

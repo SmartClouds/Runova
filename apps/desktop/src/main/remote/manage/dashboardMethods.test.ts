@@ -28,6 +28,10 @@ const sample: SystemStatsSample = {
   pings: [{ host: '1.1.1.1', alive: true, latencyMs: 12 }],
 };
 
+/** 15:30 UTC on 21 December, 07:30 in California, whose day began at 08:00 UTC. */
+const NOW = Date.parse('2026-12-21T15:30:00Z');
+const HOUR_MS = 3_600_000;
+
 function period(total: number, costUsd: number | null) {
   return { tokens: { ...emptyUsageTokens(), total }, costUsd };
 }
@@ -70,6 +74,8 @@ function deps(change: Partial<ManageDashboardDeps> = {}): ManageDashboardDeps {
       { cliId: 'codex', status: 'needs-input' },
       { cliId: 'codex', status: 'exited' },
     ],
+    geminiAuth: async () => null,
+    now: () => NOW,
     ...change,
   };
 }
@@ -257,5 +263,283 @@ describe('osOf', () => {
   it('names Linux and anything else as it is', () => {
     expect(osOf('linux', '6.8.0')).toEqual({ platform: 'linux', osName: 'Linux' });
     expect(osOf('freebsd', '14.0')).toEqual({ platform: 'freebsd', osName: 'freebsd' });
+  });
+});
+
+describe('dashboard.info limits (E180)', () => {
+  const claudeLive = usage('claude-code', {
+    today: period(1_200_000, 4),
+    last7d: period(8_400_000, 20),
+    subscription: {
+      mode: 'subscription',
+      plan: { id: 'max_5x', label: 'Max 5x' },
+      source: 'account',
+      windows: [
+        {
+          key: 'session',
+          label: 'Session (5h)',
+          percent: 62,
+          resetAt: new Date(NOW + 3 * HOUR_MS).toISOString(),
+        },
+        { key: 'week', label: 'Weekly', percent: 18, resetAt: null },
+      ],
+    },
+  });
+
+  it("sends each CLI's windows with the time left until each resets, measured here", async () => {
+    const result = await info(deps({ usage: async () => [claudeLive] }));
+
+    expect(result.limits).toEqual([
+      {
+        providerId: 'claude-code',
+        name: 'Claude Code',
+        accentColor: expect.stringMatching(/^#/),
+        plan: 'Max 5x',
+        state: 'ok',
+        problem: null,
+        todayTokens: 1_200_000,
+        weekTokens: 8_400_000,
+        windows: [
+          {
+            label: 'Session (5h)',
+            percent: 62,
+            resetInMs: 3 * HOUR_MS,
+            used: null,
+            limit: null,
+            unit: null,
+          },
+          { label: 'Weekly', percent: 18, resetInMs: null, used: null, limit: null, unit: null },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps Claude Code, Codex, Cursor and Gemini CLI in that order, whatever spent most', async () => {
+    const result = await info(
+      deps({
+        geminiAuth: async () => 'oauth-personal',
+        usage: async () => [
+          usage('gemini-cli', {
+            quotaDay: { requests: 1, tokens: 1, since: '2026-12-21T08:00:00.000Z' },
+          }),
+          usage('cursor', {
+            subscription: {
+              mode: 'subscription',
+              plan: { id: 'pro', label: 'Pro' },
+              source: 'account',
+              windows: [{ key: 'month', label: 'Monthly', percent: 40, resetAt: null }],
+            },
+          }),
+          usage('codex', {
+            last7d: period(99_000_000, 1),
+            subscription: {
+              mode: 'subscription',
+              plan: { id: 'plus', label: 'Plus' },
+              source: 'account',
+              windows: [{ key: 'session', label: 'Session (5h)', percent: 5, resetAt: null }],
+            },
+          }),
+          claudeLive,
+          usage('openai'),
+        ],
+      }),
+    );
+
+    expect(result.limits?.map((one) => one.providerId)).toEqual([
+      'claude-code',
+      'codex',
+      'cursor',
+      'gemini-cli',
+    ]);
+  });
+
+  it('marks an estimate from the logs and sends the tokens it counted', async () => {
+    const result = await info(
+      deps({
+        usage: async () => [
+          usage('claude-code', {
+            subscription: {
+              mode: 'subscription',
+              plan: { id: 'pro', label: 'Pro' },
+              source: 'estimate',
+              estimateReason: 'account unreachable',
+              windows: [
+                {
+                  key: 'session',
+                  label: 'Session (5h)',
+                  percent: 30,
+                  resetAt: new Date(NOW + HOUR_MS).toISOString(),
+                  usedTokens: 2_500_000,
+                },
+              ],
+            },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({
+      state: 'estimate',
+      problem: 'account unreachable',
+      windows: [{ percent: 30, resetInMs: HOUR_MS, used: 2_500_000, unit: 'tokens' }],
+    });
+  });
+
+  it('says why when the limits could not be read', async () => {
+    const result = await info(
+      deps({
+        usage: async () => [
+          usage('claude-code', { limitsError: 'Claude Code sign-in has expired.' }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({
+      state: 'unavailable',
+      problem: 'Claude Code sign-in has expired.',
+      windows: [],
+    });
+  });
+
+  it('says a sign-in paid per token has no plan limits', async () => {
+    const result = await info(
+      deps({
+        usage: async () => [
+          usage('codex', {
+            subscription: { mode: 'api', plan: null, source: 'account', windows: [] },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({
+      providerId: 'codex',
+      state: 'ok',
+      problem: 'Paid per token, so there are no plan limits.',
+      windows: [],
+      todayTokens: 100,
+    });
+  });
+
+  it('leaves out a CLI the computer has never used', async () => {
+    const result = await info(
+      deps({
+        usage: async () => [
+          usage('cursor', {
+            today: period(0, 0),
+            last7d: period(0, 0),
+            last30d: period(0, 0),
+          }),
+          usage('codex', { status: 'connect' }),
+        ],
+      }),
+    );
+
+    expect(result.limits).toEqual([]);
+  });
+
+  it("estimates Gemini CLI against its sign-in's daily quota, reset at midnight Pacific", async () => {
+    const result = await info(
+      deps({
+        geminiAuth: async () => 'oauth-personal',
+        usage: async () => [
+          usage('gemini-cli', {
+            quotaDay: { requests: 312, tokens: 4_100_000, since: '2026-12-21T08:00:00.000Z' },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits).toEqual([
+      {
+        providerId: 'gemini-cli',
+        name: 'Gemini CLI',
+        accentColor: expect.stringMatching(/^#/),
+        plan: 'Google sign-in',
+        state: 'estimate',
+        problem:
+          'Estimated against the 1,000 requests a day of a free Google sign-in. AI Pro allows 1,500 and AI Ultra 2,000.',
+        todayTokens: 100,
+        weekTokens: 700,
+        windows: [
+          {
+            label: 'Today',
+            percent: 31.2,
+            // Midnight Pacific is 08:00 UTC on the 22nd, 16 and a half hours away.
+            resetInMs: 16.5 * HOUR_MS,
+            used: 312,
+            limit: 1_000,
+            unit: 'requests',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('sends Gemini CLI requests alone when its quota is not known', async () => {
+    const result = await info(
+      deps({
+        geminiAuth: async () => 'vertex-ai',
+        usage: async () => [
+          usage('gemini-cli', {
+            quotaDay: { requests: 40, tokens: 1, since: '2026-12-21T08:00:00.000Z' },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({
+      plan: 'Vertex AI',
+      state: 'estimate',
+      problem: 'Vertex AI sets its own quota, so only the requests show.',
+      windows: [{ label: 'Today', percent: null, used: 40, limit: null, unit: 'requests' }],
+    });
+  });
+
+  it("starts Gemini CLI's count again once midnight Pacific has passed", async () => {
+    const result = await info(
+      deps({
+        geminiAuth: async () => 'gemini-api-key',
+        usage: async () => [
+          usage('gemini-cli', {
+            quotaDay: { requests: 249, tokens: 1, since: '2026-12-20T08:00:00.000Z' },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({
+      plan: 'API key',
+      windows: [{ percent: 0, used: 0, limit: 250 }],
+    });
+  });
+
+  it('still answers when the Gemini settings cannot be read', async () => {
+    const result = await info(
+      deps({
+        geminiAuth: async () => {
+          throw new Error('locked');
+        },
+        usage: async () => [
+          usage('gemini-cli', {
+            quotaDay: { requests: 2, tokens: 1, since: '2026-12-21T08:00:00.000Z' },
+          }),
+        ],
+      }),
+    );
+
+    expect(result.limits?.[0]).toMatchObject({ plan: null, windows: [{ used: 2, percent: null }] });
+  });
+
+  it('sends no limits when the usage cannot be read', async () => {
+    const result = await info(
+      deps({
+        usage: async () => {
+          throw new Error('broken');
+        },
+      }),
+    );
+
+    expect(result.limits).toEqual([]);
   });
 });

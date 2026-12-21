@@ -72,6 +72,8 @@ import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaType
 import kotlinx.coroutines.delay
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.CliLimitView
+import uniffi.runova_ffi.CliLimitWindowView
 import uniffi.runova_ffi.ConnectionView
 import uniffi.runova_ffi.DashboardAgentsView
 import uniffi.runova_ffi.DashboardHeroView
@@ -80,6 +82,7 @@ import uniffi.runova_ffi.DashboardScreen
 import uniffi.runova_ffi.DashboardTokensView
 import uniffi.runova_ffi.DiskView
 import uniffi.runova_ffi.GaugeTone
+import uniffi.runova_ffi.LimitState
 import uniffi.runova_ffi.GaugeView
 import uniffi.runova_ffi.PingQuality
 import uniffi.runova_ffi.PingView
@@ -104,6 +107,10 @@ fun DashboardTab(view: AppView, connection: ConnectionView, go: (String) -> Unit
         if (board.trends.isNotEmpty()) item(key = "activity") { ActivityCard(board.trends, board.cores) }
         board.network?.let { network -> item(key = "network") { NetworkCard(network) } }
         board.tokens?.let { tokens -> item(key = "tokens") { TokensCard(tokens) { go("status") } } }
+        if (board.limits.isNotEmpty()) {
+            item(key = "limits") { LimitsHeading() }
+            board.limits.forEachIndexed { i, limit -> item(key = "limit-$i") { CliLimitCard(limit) } }
+        }
         if (board.disks.isNotEmpty()) item(key = "disks") { DisksCard(board.disks) }
         item(key = "tiles") { Tiles(view.projects.size, board.agents, go) }
     }
@@ -622,6 +629,118 @@ private fun Shares(tokens: DashboardTokensView) {
                     RunovaType.small.copy(fontWeight = FontWeight.SemiBold),
                     align = TextAlign.End,
                 )
+            }
+        }
+    }
+}
+
+/** Over the CLIs' cards: the reset times under it are on this phone's clock. */
+@Composable
+private fun LimitsHeading() {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RunovaSectionTitle("AI limits", Modifier.weight(1f))
+        RunovaText("Times on this phone", style = RunovaType.caption, color = RunovaTheme.colors.mutedForeground)
+    }
+}
+
+private fun badgeOf(state: LimitState) = when (state) {
+    LimitState.OK -> BadgeTone.Primary
+    LimitState.ESTIMATE -> BadgeTone.Neutral
+    LimitState.STALE -> BadgeTone.Warning
+    LimitState.UNAVAILABLE -> BadgeTone.Danger
+}
+
+/** One CLI: its plan, what it spent, and each limit with what is left and when it starts again (E180). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CliLimitCard(limit: CliLimitView) {
+    val colors = RunovaTheme.colors
+    val accent = colorOf(limit.color, colors.primary)
+    RunovaCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RunovaIcon(RunovaIcons.Agent, size = 18.dp, color = accent)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    // The badges go under the name when they do not fit beside it, so the name stays whole.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RunovaText(limit.name, style = RunovaType.title, maxLines = 1)
+                        limit.plan?.let { RunovaBadge(it, BadgeTone.Neutral) }
+                        limit.stateLabel?.let { RunovaBadge(it, badgeOf(limit.state), dot = true) }
+                    }
+                    RunovaText(
+                        "${limit.todayLabel} · ${limit.weekLabel}",
+                        style = RunovaType.small,
+                        color = colors.mutedForeground,
+                        maxLines = 1,
+                    )
+                }
+            }
+            limit.windows.forEach { LimitWindow(it) }
+            limit.note?.let { note ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RunovaIcon(RunovaIcons.Info, Modifier.padding(top = 3.dp), size = 12.dp, color = colors.mutedForeground)
+                    RunovaText(note, style = RunovaType.small, color = colors.mutedForeground)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LimitWindow(window: CliLimitWindowView) {
+    val colors = RunovaTheme.colors
+    val tint = when (window.tone) {
+        GaugeTone.CALM -> colors.primary
+        GaugeTone.BUSY -> colors.warning
+        GaugeTone.HOT -> colors.destructive
+    }
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = window.description },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            RunovaText(window.label, Modifier.weight(1f), RunovaType.label, maxLines = 1)
+            window.leftLabel?.let {
+                RunovaText(it, style = RunovaType.label.copy(fontWeight = FontWeight.SemiBold), color = tint)
+            }
+        }
+        window.used?.let { used ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(colors.foreground.copy(alpha = 0.08f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(used.toFloat().coerceIn(0.02f, 1f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.65f), tint))),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RunovaText(window.usedLabel, Modifier.weight(1f), RunovaType.small, colors.mutedForeground, maxLines = 1)
+            window.resetInLabel?.let { RunovaText(it, style = RunovaType.small, color = colors.mutedForeground) }
+        }
+        window.resetLabel?.let { reset ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RunovaIcon(RunovaIcons.Clock, size = 11.dp, color = tint)
+                RunovaText(reset, style = RunovaType.small.copy(fontWeight = FontWeight.Medium))
             }
         }
     }
