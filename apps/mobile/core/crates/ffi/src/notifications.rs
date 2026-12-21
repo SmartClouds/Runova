@@ -423,11 +423,6 @@ impl Engine {
         });
     }
 
-    /// Marks one read where it is, without opening what it is about.
-    pub fn notification_mark_read(&self, id: i64) {
-        self.run(move |r| r.mark_read(id));
-    }
-
     pub fn notification_dismiss_banner(&self) {
         self.run(|r| r.view.notifications.banner = None);
     }

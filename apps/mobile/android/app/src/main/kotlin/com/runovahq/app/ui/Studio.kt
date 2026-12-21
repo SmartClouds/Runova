@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.activity.compose.BackHandler
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -904,7 +903,6 @@ private val QUALITIES = listOf("draft" to "Draft", "standard" to "Standard", "hi
 @Composable
 private fun RenderSheet(sheet: StudioRenderSheetView, intents: StudioIntents) {
     val colors = RunovaTheme.colors
-    BackHandler(onBack = intents.closeRender)
     val motion = motionOn()
     val glow = pulse(motion && sheet.loading)
     var quality by remember { mutableStateOf(sheet.quality) }

@@ -545,6 +545,7 @@ private fun CommitSheet(state: GitStateView, intents: GitIntents, onClose: () ->
     var message by remember { mutableStateOf("") }
     val asking = LocalGitTools.current.ai?.let { it.kind == GitAiKind.COMMIT && it.loading } == true
     TakeAiAnswer(GitAiKind.COMMIT, { message = it }, intents.aiTaken)
+    BackHandler(onBack = onClose)
     val send = { push: Boolean ->
         intents.commit(message.trim(), push)
         onClose()
@@ -587,6 +588,7 @@ private fun StashSheet(intents: GitIntents, onClose: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var untracked by remember { mutableStateOf(false) }
     var keepStaged by remember { mutableStateOf(false) }
+    BackHandler(onBack = onClose)
     RunovaSheet("Stash changes", onClose) {
         RunovaText(
             "Puts your changes aside so the working tree is clean. Bring them back from Branches.",

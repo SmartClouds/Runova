@@ -223,6 +223,7 @@ internal fun ProjectSwitcher(view: AppView, icon: (String) -> ByteArray?, onPick
     val page = view.projectPage
     val current = page.project?.id
     val colors = RunovaTheme.colors
+    BackHandler(onBack = onClose)
     RunovaSheet("Switch project", onClose) {
         LazyColumn(
             Modifier.heightIn(max = 520.dp),

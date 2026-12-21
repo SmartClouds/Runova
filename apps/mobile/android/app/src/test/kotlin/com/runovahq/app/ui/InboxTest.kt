@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getBoundsInRoot
@@ -127,68 +126,29 @@ class InboxTest {
     }
 
     @Test
-    fun aSwipeToTheLeftGoesWhereItIsAbout() {
+    fun aSwipeLeavesTheRowWhereItIs() {
         var opened = 0L
         var tab = ""
         showOnComputer(intents = NotificationIntents(open = { opened = it }), onTab = { tab = it })
+        val row = compose.onNodeWithText("Claude Code finished in Runova")
+        val before = row.getBoundsInRoot()
 
-        compose.onNodeWithText("Claude Code finished in Runova").performTouchInput { swipeLeft() }
+        row.performTouchInput { swipeRight() }
+        row.performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
-        assertEquals(3L, opened)
-        assertEquals("project", tab)
-    }
-
-    @Test
-    fun aSwipeToTheRightOnlyMarksItRead() {
-        var marked = 0L
-        var opened = 0L
-        var tab = ""
-        showOnComputer(
-            intents = NotificationIntents(open = { opened = it }, markRead = { marked = it }),
-            onTab = { tab = it },
-        )
-
-        compose.onNodeWithText("Claude Code finished in Runova").performTouchInput { swipeRight() }
-        compose.waitForIdle()
-
-        assertEquals(3L, marked)
+        assertEquals(before, row.getBoundsInRoot())
         assertEquals(0L, opened)
         assertEquals("", tab)
     }
 
     @Test
-    fun oneAlreadyReadHasNothingToMark() {
-        var marked = 0L
-        showOnComputer(intents = NotificationIntents(markRead = { marked = it }))
-
-        compose.onNodeWithText("Shop is down").performTouchInput { swipeRight() }
-        compose.waitForIdle()
-
-        assertEquals(0L, marked)
-    }
-
-    @Test
-    fun aScreenReaderGetsBothSwipesAsActions() {
-        var marked = 0L
-        showOnComputer(intents = NotificationIntents(markRead = { marked = it }))
+    fun aScreenReaderOnlyGetsTheTap() {
+        showOnComputer()
 
         val row = compose.onNodeWithText("Claude Code finished in Runova").fetchSemanticsNode()
-        val actions = row.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-        actions.first { it.label == "Mark as read" }.action()
 
-        assertEquals(listOf("Mark as read", "Open CLIs"), actions.map { it.label })
-        assertEquals(3L, marked)
-    }
-
-    @Test
-    fun theSwipeShowsWhatItDoes() {
-        showOnComputer()
-        compose.onNodeWithText("Claude Code finished in Runova").performTouchInput {
-            down(centerRight)
-            repeat(10) { moveBy(Offset(-width / 22f, 0f)) }
-        }
-        snapshot("inbox-swipe")
+        assertEquals(null, row.config.getOrNull(SemanticsActions.CustomActions))
     }
 
     @Test

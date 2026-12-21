@@ -1,9 +1,8 @@
 import SwiftUI
 
 struct NotificationIntents {
+    /// Marks one read and goes where it is about, if anywhere.
     var open: (Int64) -> Void = { _ in }
-    /// Marks one read where it is, for a swipe to the right.
-    var markRead: (Int64) -> Void = { _ in }
     var dismissBanner: () -> Void = {}
     var markAllRead: () -> Void = {}
     var openSettings: () -> Void = {}
@@ -41,23 +40,10 @@ private func iconOf(_ destination: NotificationDestination) -> String {
     }
 }
 
-/// What pulling a row to one side does.
-struct InboxSwipe {
-    enum Kind { case read, open }
-
-    let kind: Kind
-    let label: String
-
-    var icon: String { kind == .read ? RunovaIcons.envelopeOpen : RunovaIcons.forward }
-}
-
-/// A swipe to the right marks one read while it is unread; one to the left goes where it is about,
-/// when it goes anywhere from here.
-func inboxSwipes(_ item: NotificationItemView, connected: Bool) -> (toRight: InboxSwipe?, toLeft: InboxSwipe?) {
-    let toRight = item.read ? nil : InboxSwipe(kind: .read, label: "Mark as read")
-    let toLeft = notificationAction(destination: item.destination, connected: connected)
-        .map { InboxSwipe(kind: .open, label: $0) }
-    return (toRight, toLeft)
+/// Where a tap on a row goes, said under its title. Nil when it goes nowhere from here, and the
+/// tap only marks it read.
+func inboxLink(_ item: NotificationItemView, connected: Bool) -> String? {
+    notificationAction(destination: item.destination, connected: connected)
 }
 
 struct InboxTab: View {
@@ -110,8 +96,7 @@ struct InboxTab: View {
                             onOpen: {
                                 intents.open(item.id)
                                 tab = tabFor(item.destination, connected: connected)
-                            },
-                            onRead: { intents.markRead(item.id) })
+                            })
                     }
                 }
                 .listStyle(.plain)
@@ -122,20 +107,18 @@ struct InboxTab: View {
     }
 }
 
-/// One message. A tap, or a swipe to the left, goes where it is about; a swipe to the right marks
-/// it read where it is.
+/// One message. A tap marks it read and goes where it is about.
 private struct NotificationRow: View {
     let item: NotificationItemView
     let connected: Bool
     let onOpen: () -> Void
-    let onRead: () -> Void
 
     @Environment(\.palette) private var palette
 
     private var weight: CGFloat { item.read ? 400 : 600 }
 
     var body: some View {
-        let swipes = inboxSwipes(item, connected: connected)
+        let link = inboxLink(item, connected: connected)
         HStack(alignment: .top, spacing: 10) {
             HStack(spacing: 0) {
                 Circle().fill(item.read ? .clear : palette.primary).frame(width: 7, height: 7).frame(width: 12)
@@ -160,9 +143,9 @@ private struct NotificationRow: View {
                 if !item.body.isEmpty {
                     RunovaText(item.body, style: RunovaType.small, color: palette.mutedForeground, maxLines: 2)
                 }
-                if let open = swipes.toLeft {
+                if let link {
                     HStack(spacing: 5) {
-                        RunovaText(open.label, style: RunovaType.caption, color: palette.primary.opacity(0.9), maxLines: 1)
+                        RunovaText(link, style: RunovaType.caption, color: palette.primary.opacity(0.9), maxLines: 1)
                         RunovaIcon(glyph: RunovaIcons.forward, size: 8, color: palette.primary.opacity(0.9))
                     }
                 }
@@ -180,43 +163,9 @@ private struct NotificationRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(item.read ? "" : "Unread")
         .accessibilityAction(.default, onOpen)
-        .modifier(SwipeAccessibility(swipes: [swipes.toRight, swipes.toLeft].compactMap { $0 }, run: run))
-        .swipeActions(edge: .leading, allowsFullSwipe: true) { button(swipes.toRight) }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) { button(swipes.toLeft) }
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
-    }
-
-    private func run(_ swipe: InboxSwipe) {
-        swipe.kind == .read ? onRead() : onOpen()
-    }
-
-    @ViewBuilder private func button(_ swipe: InboxSwipe?) -> some View {
-        if let swipe {
-            Button {
-                run(swipe)
-            } label: {
-                Label {
-                    Text(swipe.label)
-                } icon: {
-                    Image(uiImage: GlyphImage.of(swipe.icon))
-                }
-            }
-            .tint(swipe.kind == .read ? palette.severityInfo : palette.primary)
-        }
-    }
-}
-
-/// Both swipes as actions, for a screen reader, which cannot swipe a row.
-private struct SwipeAccessibility: ViewModifier {
-    let swipes: [InboxSwipe]
-    let run: (InboxSwipe) -> Void
-
-    func body(content: Content) -> some View {
-        swipes.reduce(AnyView(content)) { view, swipe in
-            AnyView(view.accessibilityAction(named: Text(swipe.label)) { run(swipe) })
-        }
     }
 }
 

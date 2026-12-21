@@ -1,6 +1,7 @@
 package com.runovahq.app.design
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,10 +17,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,16 +71,21 @@ fun RunovaSwipeRow(
     val colors = RunovaTheme.colors
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val pulled = remember { Animatable(0f) }
+    // Moved as the finger moves, in step with it. A swipe judged on a value still waiting to be
+    // set was missed, and a late move stopped the way back and left the row stuck to one side.
+    var pulled by remember { mutableFloatStateOf(0f) }
+    var settling by remember { mutableStateOf<Job?>(null) }
     var width by remember { mutableIntStateOf(1) }
     var isFar by remember { mutableStateOf(false) }
+    val right by rememberUpdatedState(toRight)
+    val left by rememberUpdatedState(toLeft)
     val enough = width * 0.32f
-    val swipe = if (pulled.value > 0f) toRight else toLeft
+    val swipe = if (pulled > 0f) toRight else toLeft
     val drag = rememberDraggableState { by ->
-        val next = pulled.value + by
+        val next = pulled + by
         // With nothing to do on that side it only gives a little, so the finger knows.
-        val isFree = (next > 0f && toRight != null) || (next < 0f && toLeft != null)
-        scope.launch { pulled.snapTo(if (isFree) next else pulled.value + by * 0.15f) }
+        val isFree = (next > 0f && right != null) || (next < 0f && left != null)
+        pulled = if (isFree) next else pulled + by * 0.15f
         if (isFree && (abs(next) > enough) != isFar) {
             isFar = !isFar
             haptics.performHapticFeedback(
@@ -84,9 +93,29 @@ fun RunovaSwipeRow(
             )
         }
     }
+    suspend fun slideTo(target: Float, spec: AnimationSpec<Float>) {
+        animate(pulled, target, animationSpec = spec) { value, _ -> pulled = value }
+    }
+    // Its own job, not the finger's, so the row still comes back when what the swipe did takes
+    // the swipe away, and a new touch stops it where it is.
+    fun settle(speed: Float) {
+        settling = scope.launch {
+            val isThrown = speed * pulled > 0f && abs(speed) > 2_400f && abs(pulled) > enough / 3
+            val chosen = if (pulled > 0f) right else left
+            if (chosen != null && (isFar || isThrown)) {
+                if (!isFar) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                slideTo(if (pulled > 0f) width.toFloat() else -width.toFloat(), tween(170))
+                chosen.run()
+                // It is still here when it was nothing that takes it away.
+                delay(700)
+            }
+            isFar = false
+            slideTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+        }
+    }
     Box(modifier.onSizeChanged { width = it.width.coerceAtLeast(1) }) {
-        if (swipe != null && pulled.value != 0f) {
-            val way = min(1f, abs(pulled.value) / enough)
+        if (swipe != null && pulled != 0f) {
+            val way = min(1f, abs(pulled) / enough)
             val grown by animateFloatAsState(
                 if (isFar) 1.2f else 0.8f + way * 0.2f,
                 spring(dampingRatio = 0.45f),
@@ -97,7 +126,7 @@ fun RunovaSwipeRow(
                 Modifier.matchParentSize()
                     .background(swipe.color.copy(alpha = if (isFar) 0.9f else 0.14f + way * 0.2f))
                     .padding(horizontal = 26.dp),
-                contentAlignment = if (pulled.value > 0f) Alignment.CenterStart else Alignment.CenterEnd,
+                contentAlignment = if (pulled > 0f) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RunovaIcon(
@@ -117,24 +146,13 @@ fun RunovaSwipeRow(
         }
         Box(
             Modifier
-                .offset { IntOffset(pulled.value.roundToInt(), 0) }
+                .offset { IntOffset(pulled.roundToInt(), 0) }
                 .draggable(
                     drag,
                     Orientation.Horizontal,
                     enabled = toRight != null || toLeft != null,
-                    onDragStopped = { speed ->
-                        val isThrown = speed * pulled.value > 0f && abs(speed) > 2_400f && abs(pulled.value) > enough / 3
-                        val chosen = if (pulled.value > 0f) toRight else toLeft
-                        if (chosen != null && (isFar || isThrown)) {
-                            if (!isFar) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                            pulled.animateTo(if (pulled.value > 0f) width.toFloat() else -width.toFloat(), tween(170))
-                            chosen.run()
-                            // It is still here when it was nothing that takes it away.
-                            delay(700)
-                        }
-                        isFar = false
-                        pulled.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
-                    },
+                    onDragStarted = { settling?.cancel() },
+                    onDragStopped = { settle(it) },
                 )
                 .background(colors.background),
         ) { content() }

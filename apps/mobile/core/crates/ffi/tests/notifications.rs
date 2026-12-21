@@ -323,30 +323,10 @@ async fn each_one_says_how_long_ago_it_came() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn one_can_be_marked_read_without_going_anywhere() {
-    let world = on_inbox().await;
-    world.backend.answer("/api/v1/notifications/1", json!({}));
-
-    world.engine.notification_mark_read(1);
-    let view = world.until(|v| v.notifications.items[0].read, "read").await;
-
-    assert_eq!(view.notifications.unread, 0);
-    assert_eq!(view.notifications.banner, None);
-    assert_eq!(
-        world.backend.sent()[0],
-        (
-            "PATCH".to_owned(),
-            "/api/v1/notifications/1".to_owned(),
-            json!({"read": true})
-        )
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn marking_one_already_read_sends_nothing() {
+async fn opening_one_already_read_sends_nothing() {
     let world = on_inbox().await;
 
-    world.engine.notification_mark_read(2);
+    world.engine.notification_open(2);
     tokio::time::sleep(std::time::Duration::from_millis(60)).await;
 
     assert!(world.backend.sent().is_empty());

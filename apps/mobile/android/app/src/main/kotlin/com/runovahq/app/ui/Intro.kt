@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.ContextWrapper
 import android.provider.Settings
@@ -401,10 +400,6 @@ fun IntroScreen(onDone: () -> Unit, startPage: Int = 0) {
         val pager = rememberPagerState(startPage) { IntroPages.size }
         val scope = rememberCoroutineScope()
         val last = pager.currentPage == IntroPages.lastIndex
-        // The key turns back a page, and only leaves from the first.
-        BackHandler(enabled = pager.currentPage > 0) {
-            scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-        }
         val tints = IntroPages.map { it.tint(colors) }
         // Where the pager is, between pages while a finger drags it.
         val position = {

@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -258,6 +259,7 @@ private fun CommitRow(commit: GitCommitRowView, first: Boolean, last: Boolean, o
 fun CommitScreen(commit: GitCommitView, intents: GitIntents) {
     val colors = RunovaTheme.colors
     val clipboard = LocalClipboardManager.current
+    BackHandler(onBack = intents.closeCommit)
     RunovaScreen(
         commit.title,
         subtitle = commit.stash ?: commit.`when`.ifEmpty { null },

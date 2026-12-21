@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -162,6 +163,7 @@ fun SendFilesScreen(
     onClose: () -> Unit,
 ) {
     val picks = intents.picks
+    BackHandler(onBack = onClose)
     RunovaScreen("Send files", subtitle = "To your computers and your team's", onBack = onClose) {
         // What is going now comes first; what has finished waits below the composer.
         val live = screen.batches.filter { it.phase in ACTIVE }

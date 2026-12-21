@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +36,6 @@ import com.runovahq.app.design.RunovaIcon
 import com.runovahq.app.design.RunovaIconTile
 import com.runovahq.app.design.RunovaIcons
 import com.runovahq.app.design.RunovaShape
-import com.runovahq.app.design.RunovaSwipe
-import com.runovahq.app.design.RunovaSwipeRow
 import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaToggle
@@ -52,9 +49,8 @@ import uniffi.runova_ffi.ProjectSection
 import uniffi.runova_ffi.notificationAction
 
 data class NotificationIntents(
+    /** Marks one read and goes where it is about, if anywhere. */
     val open: (Long) -> Unit = {},
-    /** Marks one read where it is, for a swipe to the right. */
-    val markRead: (Long) -> Unit = {},
     val dismissBanner: () -> Unit = {},
     val markAllRead: () -> Unit = {},
     val openSettings: () -> Unit = {},
@@ -139,7 +135,6 @@ private fun InboxBody(view: AppView, intents: NotificationIntents, onTab: (Strin
                             intents.open(item.id)
                             onTab(tabFor(item.destination, connected))
                         },
-                        onRead = { intents.markRead(item.id) },
                     )
                 }
             }
@@ -148,60 +143,53 @@ private fun InboxBody(view: AppView, intents: NotificationIntents, onTab: (Strin
 }
 
 /**
- * One message. A swipe to the right marks it read where it is, and one to the left, or a tap,
- * goes where it is about. [action] says where, and is null when it goes nowhere from here.
+ * One message. A tap marks it read and goes where it is about. [action] says where, and is null
+ * when it goes nowhere from here, so the tap only marks it read.
  */
 @Composable
-private fun NotificationRow(item: NotificationItemView, action: String?, onOpen: () -> Unit, onRead: () -> Unit) {
+private fun NotificationRow(item: NotificationItemView, action: String?, onOpen: () -> Unit) {
     val colors = RunovaTheme.colors
-    val toRight = if (item.read) null else RunovaSwipe(RunovaIcons.EnvelopeOpen, "Mark as read", colors.severityInfo, run = onRead)
-    val toLeft = action?.let { RunovaSwipe(RunovaIcons.Forward, it, colors.primary, showLabel = true, run = onOpen) }
     val weight = if (item.read) FontWeight.Normal else FontWeight.SemiBold
-    RunovaSwipeRow(toRight, toLeft) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onOpen)
-                .semantics {
-                    if (!item.read) stateDescription = "Unread"
-                    customActions = listOfNotNull(toRight, toLeft).map { it.asAction() }
-                }
-                .padding(start = 6.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
-                    if (!item.read) Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
-                }
-                RunovaIconTile(iconOf(item.destination), if (item.read) BadgeTone.Neutral else BadgeTone.Primary)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics { if (!item.read) stateDescription = "Unread" }
+            .padding(start = 6.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
+                if (!item.read) Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RunovaIconTile(iconOf(item.destination), if (item.read) BadgeTone.Neutral else BadgeTone.Primary)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RunovaText(
+                    item.title,
+                    Modifier.weight(1f),
+                    style = RunovaType.label.copy(fontWeight = weight),
+                    color = colors.foreground.copy(alpha = if (item.read) 0.8f else 1f),
+                    maxLines = 2,
+                )
+                if (item.whenLabel.isNotEmpty()) {
                     RunovaText(
-                        item.title,
-                        Modifier.weight(1f),
-                        style = RunovaType.label.copy(fontWeight = weight),
-                        color = colors.foreground.copy(alpha = if (item.read) 0.8f else 1f),
-                        maxLines = 2,
+                        item.whenLabel,
+                        Modifier.padding(top = 1.dp),
+                        style = RunovaType.small.copy(fontWeight = weight),
+                        color = if (item.read) colors.mutedForeground else colors.primary,
+                        maxLines = 1,
                     )
-                    if (item.whenLabel.isNotEmpty()) {
-                        RunovaText(
-                            item.whenLabel,
-                            Modifier.padding(top = 1.dp),
-                            style = RunovaType.small.copy(fontWeight = weight),
-                            color = if (item.read) colors.mutedForeground else colors.primary,
-                            maxLines = 1,
-                        )
-                    }
                 }
-                if (item.body.isNotEmpty()) {
-                    RunovaText(item.body, style = RunovaType.small, color = colors.mutedForeground, maxLines = 2)
-                }
-                if (action != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        RunovaText(action, style = RunovaType.caption, color = colors.primary.copy(alpha = 0.9f), maxLines = 1)
-                        RunovaIcon(RunovaIcons.Forward, size = 8.dp, color = colors.primary.copy(alpha = 0.9f))
-                    }
+            }
+            if (item.body.isNotEmpty()) {
+                RunovaText(item.body, style = RunovaType.small, color = colors.mutedForeground, maxLines = 2)
+            }
+            if (action != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    RunovaText(action, style = RunovaType.caption, color = colors.primary.copy(alpha = 0.9f), maxLines = 1)
+                    RunovaIcon(RunovaIcons.Forward, size = 8.dp, color = colors.primary.copy(alpha = 0.9f))
                 }
             }
         }

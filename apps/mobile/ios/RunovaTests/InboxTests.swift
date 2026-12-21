@@ -41,11 +41,9 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(tabFor(.tasks, connected: false), "inbox")
     }
 
-    func testEachRowSaysWhatItsSwipesDo() {
-        XCTAssertEqual(inboxSwipes(agent, connected: true).toRight?.label, "Mark as read")
-        XCTAssertEqual(inboxSwipes(agent, connected: true).toLeft?.label, "Open CLIs")
-        XCTAssertNil(inboxSwipes(agent, connected: false).toLeft)
-        XCTAssertNil(inboxSwipes(monitor, connected: false).toRight)
-        XCTAssertEqual(inboxSwipes(monitor, connected: false).toLeft?.label, "Open monitors")
+    func testATapGoesWhereTheRowSays() {
+        XCTAssertEqual(inboxLink(agent, connected: true), "Open CLIs")
+        XCTAssertNil(inboxLink(agent, connected: false))
+        XCTAssertEqual(inboxLink(monitor, connected: false), "Open monitors")
     }
 }

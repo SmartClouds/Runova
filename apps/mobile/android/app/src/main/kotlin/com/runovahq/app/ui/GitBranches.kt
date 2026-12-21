@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,6 +200,7 @@ internal fun NewBranchSheet(git: GitScreen, intents: GitIntents, onClose: () -> 
     val asking = LocalGitTools.current.ai?.let { it.kind == GitAiKind.BRANCH && it.loading } == true
     val base = git.branches.firstOrNull { it.isDefault }?.name
     TakeAiAnswer(GitAiKind.BRANCH, { name = it }, intents.aiTaken)
+    BackHandler(onBack = onClose)
     RunovaSheet("New branch", onClose) {
         RunovaText(
             "A branch starts from where you are now. In a worktree it starts from ${base ?: "the default branch"} in a folder of its own, so this checkout stays as it is.",
@@ -240,6 +242,7 @@ internal fun BranchSheet(branch: GitBranchView, intents: GitIntents, onClose: ()
     var renaming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(branch.name) }
     var onRemote by remember { mutableStateOf(false) }
+    BackHandler(onBack = onClose)
     RunovaSheet(branch.name, onClose) {
         if (renaming) {
             RunovaTextField(name, { name = it }, "New name", icon = RunovaIcons.Edit)
@@ -285,6 +288,7 @@ internal fun BranchSheet(branch: GitBranchView, intents: GitIntents, onClose: ()
 /** Removing a worktree, with its branch or without. The core asks again with what is lost. */
 @Composable
 internal fun WorktreeSheet(worktree: GitWorktreeView, intents: GitIntents, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
     RunovaSheet("Remove ${worktree.folder}", onClose) {
         RunovaText(
             "The folder goes. Anything in it that is not committed goes with it.",

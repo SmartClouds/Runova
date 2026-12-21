@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,7 +81,6 @@ private fun LazyListScope.heading(text: String) {
 @Composable
 fun StepUpOverlay(stepUp: StepUpView, intents: AccountIntents) {
     val colors = RunovaTheme.colors
-    BackHandler(onBack = intents.cancelStepUp)
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     Box(

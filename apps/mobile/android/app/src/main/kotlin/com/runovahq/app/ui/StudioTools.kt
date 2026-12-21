@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -138,7 +137,6 @@ fun DownloadCard(download: StudioDownloadView, intents: StudioIntents) {
 @Composable
 fun VoiceSheet(voice: StudioVoiceView, intents: StudioIntents) {
     val colors = RunovaTheme.colors
-    BackHandler(onBack = intents.closeVoice)
     val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val engine = voice.engines.firstOrNull { it.id == voice.engine }
     Box(
@@ -290,7 +288,6 @@ private fun TrackCard(track: StudioTrackView, selected: String?, onSelect: (Stri
 @Composable
 private fun ClipPanel(clip: StudioClipView, intents: StudioIntents, onClose: () -> Unit) {
     val colors = RunovaTheme.colors
-    BackHandler(onBack = onClose)
     Column(
         Modifier.fillMaxWidth().padding(12.dp).runovaGlass().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

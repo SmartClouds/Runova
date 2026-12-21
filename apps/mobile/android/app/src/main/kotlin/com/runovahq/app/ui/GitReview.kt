@@ -84,6 +84,9 @@ import uniffi.runova_ffi.GitScreen
  */
 @Composable
 fun DiffScreen(git: GitScreen, diff: GitDiffView, intents: GitIntents) {
+    BackHandler {
+        if (diff.selectionLabel != null) intents.diffClearSelection() else intents.closeDiff()
+    }
     RunovaScreen(
         diff.name.ifEmpty { diff.path },
         subtitle = listOfNotNull(
@@ -97,10 +100,6 @@ fun DiffScreen(git: GitScreen, diff: GitDiffView, intents: GitIntents) {
             }
         },
     ) {
-        // After the bar, so this one answers first: the key puts a selection away before it leaves.
-        BackHandler {
-            if (diff.selectionLabel != null) intents.diffClearSelection() else intents.closeDiff()
-        }
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 DiffToolbar(diff, intents)

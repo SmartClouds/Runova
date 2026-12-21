@@ -506,7 +506,6 @@ class MainActivity : FragmentActivity(), ViewListener {
             ),
             notifications = NotificationIntents(
                 open = { engine.notificationOpen(it) },
-                markRead = { engine.notificationMarkRead(it) },
                 dismissBanner = { engine.notificationDismissBanner() },
                 markAllRead = { engine.notificationsMarkAllRead() },
                 openSettings = { engine.notificationsOpenSettings() },

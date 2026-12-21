@@ -1,6 +1,5 @@
 package com.runovahq.app.design
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -497,12 +496,7 @@ fun RunovaTextField(
     }
 }
 
-/**
- * A page's title on the chrome, with a line about it when there is one. A page with an arrow
- * answers the phone's back key the same way, so the key never closes the app from a page that has
- * somewhere to go back to. When several handlers are on show the one composed last answers first,
- * so a sheet or a mode inside the page, composed after its bar, gets the key before the page.
- */
+/** A page's title on the chrome, with a line about it when there is one. */
 @Composable
 fun RunovaTopBar(
     title: String,
@@ -510,7 +504,6 @@ fun RunovaTopBar(
     onBack: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    if (onBack != null) BackHandler(onBack = onBack)
     val colors = RunovaTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
@@ -777,8 +770,8 @@ fun RunovaIconButton(
 }
 
 /**
- * A panel that rises from the bottom over what is on show. The phone's back key closes it, and
- * since it is composed after the page under it, the key reaches it before the page.
+ * A panel that rises from the bottom over what is on show. The screen that shows it also handles
+ * the system back gesture, since the kit has no activity to listen to.
  */
 @Composable
 fun RunovaSheet(
@@ -787,8 +780,6 @@ fun RunovaSheet(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The key closes it, as a tap beside it does.
-    BackHandler(onBack = onClose)
     val colors = RunovaTheme.colors
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

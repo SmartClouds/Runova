@@ -1,6 +1,5 @@
 package com.runovahq.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -153,9 +152,6 @@ fun DeviceShell(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             DeviceTopBar(connection, intents, menu::open)
-            // After the bar: on any tab but the first the key goes to the first, and only from there
-            // does it disconnect. What opens inside a tab is composed after this and answers first.
-            BackHandler(enabled = section != DeviceTabs.first().id) { go(DeviceTabs.first().id) }
             RunovaIsland(Modifier.weight(1f).swipesIn(menu)) {
                 Box(Modifier.weight(1f)) {
                     when (section) {
