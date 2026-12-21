@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
+import type { Duplex } from 'node:stream';
 import { Client, type ConnectConfig } from 'ssh2';
 import type { SshAuthMethod } from '../../shared/apiTypes';
 import { encodeSshError } from '../../shared/sshErrors';
 import { type AccessRoute, openAccessStream } from './cloudflareAccess';
+import { openThroughProxy } from './proxySocket';
 
 /**
  * How every SSH connection in the app is opened: terminal sessions, and the Deploy section's
@@ -81,6 +83,17 @@ const UNREACHABLE: ReadonlySet<string> = new Set([
 ]);
 const HUNG_UP: ReadonlySet<string> = new Set(['ECONNRESET', 'ECONNABORTED', 'EPIPE']);
 
+/**
+ * What SSH runs over: the Cloudflare Tunnel's WebSocket, a socket through the proxy in the
+ * Network settings, or undefined for ssh2 to connect straight to host and port.
+ */
+async function openSshSocket(
+  endpoint: Pick<SshEndpoint, 'host' | 'port' | 'via'>,
+): Promise<Duplex | undefined> {
+  if (endpoint.via?.kind === 'cloudflare') return openAccessStream(endpoint.via);
+  return (await openThroughProxy(endpoint.host, endpoint.port)) ?? undefined;
+}
+
 export async function buildConnectConfig(
   endpoint: SshEndpoint,
   extra: Partial<ConnectConfig> = {},
@@ -90,8 +103,7 @@ export async function buildConnectConfig(
       ? await readFile(endpoint.privateKeyPath)
       : undefined;
   const verdict: HostKeyVerdict = { unknown: null, mismatch: null };
-  const sock =
-    endpoint.via?.kind === 'cloudflare' ? await openAccessStream(endpoint.via) : undefined;
+  const sock = await openSshSocket(endpoint);
 
   const config: ConnectConfig = {
     ...(sock ? { sock } : {}),
@@ -177,8 +189,7 @@ export async function probeEndpointHostKey(
   timeoutMs = READY_TIMEOUT_MS,
 ): Promise<string> {
   const { host, port } = endpoint;
-  const sock =
-    endpoint.via?.kind === 'cloudflare' ? await openAccessStream(endpoint.via) : undefined;
+  const sock = await openSshSocket(endpoint);
   return new Promise((resolve, reject) => {
     const client = new Client();
     let presented: string | null = null;

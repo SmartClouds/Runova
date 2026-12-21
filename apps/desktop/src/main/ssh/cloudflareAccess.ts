@@ -1,6 +1,9 @@
+import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
+import { connect as tlsConnect } from 'node:tls';
 import WebSocket, { type ClientOptions, createWebSocketStream } from 'ws';
 import { encodeSshError } from '../../shared/sshErrors';
+import { openThroughProxy } from './proxySocket';
 
 /**
  * SSH through the Cloudflare Tunnel (E95, "Cloudflare only" SSH). The server's sshd has no open
@@ -25,13 +28,32 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 const defaultFactory: AccessSocketFactory = (url, options) => new WebSocket(url, options);
 
+/**
+ * The WebSocket's connection over a socket already opened through the proxy: TLS on top for
+ * wss, the socket itself for ws (only tests use that).
+ */
+function overTunnel(tunnel: Socket, secure: boolean, hostname: string): () => Socket {
+  return () => {
+    // Nothing comes from the far end before the client speaks, so resuming loses nothing.
+    tunnel.resume();
+    return secure ? tlsConnect({ socket: tunnel, servername: hostname }) : tunnel;
+  };
+}
+
 /** Opens the stream, or fails with words a person can act on (never the secret). */
-export function openAccessStream(
+export async function openAccessStream(
   route: AccessRoute,
   factory: AccessSocketFactory = defaultFactory,
 ): Promise<Duplex> {
   const url = route.url ?? `wss://${route.hostname}/`;
   const timeoutMs = route.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const target = new URL(url);
+  const secure = target.protocol === 'wss:';
+  // Cloudflare's edge may be out of reach too on a network that needs the proxy for the web.
+  const tunnel = await openThroughProxy(
+    target.hostname,
+    Number(target.port) || (secure ? 443 : 80),
+  );
   return new Promise<Duplex>((resolve, reject) => {
     let socket: WebSocket;
     try {
@@ -43,8 +65,10 @@ export function openAccessStream(
         handshakeTimeout: timeoutMs,
         followRedirects: false,
         perMessageDeflate: false,
+        ...(tunnel ? { createConnection: overTunnel(tunnel, secure, target.hostname) } : {}),
       });
     } catch (error) {
+      tunnel?.destroy();
       reject(error instanceof Error ? error : new Error(String(error)));
       return;
     }
