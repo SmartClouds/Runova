@@ -9,6 +9,7 @@ private final class QrCameraPreview: UIView {
 
 private struct QrCamera: UIViewRepresentable {
     let onCode: (String) -> Void
+    var torch = false
 
     final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
         let session = AVCaptureSession()
@@ -54,6 +55,15 @@ private struct QrCamera: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         context.coordinator.onCode = onCode
+        let on = torch
+        // On the camera's own queue, after the session has started there.
+        context.coordinator.queue.async {
+            guard let camera = AVCaptureDevice.default(for: .video), camera.hasTorch,
+                (try? camera.lockForConfiguration()) != nil
+            else { return }
+            camera.torchMode = on ? .on : .off
+            camera.unlockForConfiguration()
+        }
     }
 
     static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
@@ -62,11 +72,17 @@ private struct QrCamera: UIViewRepresentable {
     }
 }
 
-/// The camera, with the square to hold the code in.
+/// The camera, with the square to hold the code in, and a torch for a dim room.
 struct QrScanScreen: View {
     let onCode: (String) -> Void
     let onCancel: () -> Void
+    var title = "Scan to sign in"
+    var hint =
+        "Show the code in Runova on your computer (Account, Devices) or on runovahq.com (Devices and sessions)."
+    var refusedHint =
+        "Runova needs the camera to read the code. Allow it in the phone's settings, or sign in with the browser."
 
+    @State private var torch = false
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
     @Environment(\.palette) private var palette
 
@@ -76,19 +92,21 @@ struct QrScanScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if access == .authorized {
-                QrCamera(onCode: onCode).ignoresSafeArea()
+                QrCamera(onCode: onCode, torch: torch).ignoresSafeArea()
             }
             VStack(spacing: 0) {
-                RunovaText("Scan to sign in", style: RunovaType.heading, color: .white)
+                RunovaText(title, style: RunovaType.heading, color: .white)
                 Spacer().frame(height: 6)
-                RunovaText(
-                    refused
-                        ? "Runova needs the camera to read the code. Allow it in the phone's settings, or sign in with the browser."
-                        : "Show the code in Runova on your computer (Account, Devices) or on runovahq.com (Devices and sessions).",
-                    color: .white.opacity(0.78), alignment: .center)
+                RunovaText(refused ? refusedHint : hint, color: .white.opacity(0.78), alignment: .center)
                 Spacer(minLength: 0)
                 RoundedRectangle(cornerRadius: 20).stroke(palette.primary, lineWidth: 2).frame(width: 248, height: 248)
                 Spacer(minLength: 0)
+                if access == .authorized {
+                    RunovaButton(text: torch ? "Torch off" : "Torch on", kind: .ghost, icon: RunovaIcons.bolt, wide: true) {
+                        torch.toggle()
+                    }
+                    .padding(.bottom, 8)
+                }
                 RunovaButton(text: "Cancel", kind: .soft, action: onCancel).frame(maxWidth: .infinity)
             }
             .padding(24)

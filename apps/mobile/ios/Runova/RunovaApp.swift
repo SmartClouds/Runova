@@ -19,9 +19,12 @@ struct RunovaApp: App {
                 .overlay {
                     // iOS has no way to refuse a screenshot, but the app switcher can show this instead.
                     // A Cloudflare secret on show hides the same way, and so does the whole app with a passcode set.
+                    // So do the codes (E185), a code's key once shown, and a new recovery phrase.
                     if phase != .active
                         && (model.view?.vault.onShow == true || model.view?.cloudflare.revealedSecret != nil
                             || model.view?.recoveryPhrases.revealed != nil
+                            || model.view?.codes.onShow == true || model.view?.codes.revealed != nil
+                            || model.view?.codes.setUp?.phrase.isEmpty == false
                             || model.view?.lock.enabled == true)
                     {
                         RunovaTokens.dark.background.ignoresSafeArea()

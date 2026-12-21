@@ -206,6 +206,9 @@ worked out by `crates/otp`, held to `packages/core` by `otp-v1.json`.
   time (`LocalCodeClock` in tests). The Codes page keeps FLAG_SECURE on, a key or delete asks for strong biometrics
   only, and a copied code is marked sensitive and cleared after a minute. A computer's Vault page has a Passwords and
   Codes switch that shows the same account codes.
+- On iOS (`UI/Authenticator.swift`) each card redraws from a `TimelineView` (`codeClock` in tests). Keys and deleting
+  ask for Face ID or Touch ID with no passcode fallback, a copied code is local-only and expires after a minute, and
+  the app switcher shows a cover while codes are on show.
 
 ## Tests
 

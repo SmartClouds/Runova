@@ -257,6 +257,9 @@ final class AppModel: NSObject, ObservableObject {
                 resume: { [weak self] in self?.engine?.tasksResume() }),
             teams: teamIntents,
             boards: boardIntents,
+            codes: CodesIntents(
+                act: { [weak self] in self?.engine?.codes(intent: $0) },
+                copy: { Self.copySensitive($0.code) }),
             lock: LockIntents(
                 key: { [weak self] in self?.engine?.lockKey(digit: $0) },
                 backspace: { [weak self] in self?.engine?.lockBackspace() },
@@ -641,6 +644,24 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Runs the phone's own check. The core only asks for the value if this says yes.
     func confirmIdentityIfAsked(_ view: AppView) {
+        // A code's key and deleting a code take Face ID or Touch ID, never the passcode (E185).
+        if let request = view.codes.biometric {
+            guard request.id != lastBiometric else { return }
+            lastBiometric = request.id
+            let id = request.id
+            let context = LAContext()
+            context.localizedFallbackTitle = ""
+            var problem: NSError?
+            guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &problem) else {
+                engine?.biometricResult(id: id, confirmed: false)
+                return
+            }
+            context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: request.reason) {
+                [weak self] ok, _ in
+                Task { @MainActor in self?.engine?.biometricResult(id: id, confirmed: ok) }
+            }
+            return
+        }
         // The same check guards a Cloudflare token pasted on the phone.
         guard let request = view.vault.biometric ?? view.cloudflare.biometric ?? view.recoveryPhrases.biometric,
             request.id != lastBiometric

@@ -58,7 +58,7 @@ targets:
       path: Runova/Info.plist
       properties:
         NSFaceIDUsageDescription: Unlocks Runova and confirms it's you before showing a Vault secret.
-        NSCameraUsageDescription: Reads the QR code that signs you in.
+        NSCameraUsageDescription: Reads the QR code that signs you in, and the codes you add to the Vault.
         # Files computers send to the phone (E114) show in the Files app, under Runova.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

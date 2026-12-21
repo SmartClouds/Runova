@@ -56,6 +56,8 @@ struct AppIntents {
     var tasks = TaskIntents()
     var teams = TeamIntents()
     var boards = BoardIntents()
+    /// The Vault tab's one-time codes (E185).
+    var codes = CodesIntents()
     var lock = LockIntents()
     var passcode = PasscodeIntents()
     var phrases = PhraseIntents()
@@ -66,6 +68,7 @@ struct AppIntents {
 let appTabs = [
     TabItem(id: "systems", title: "Systems", icon: RunovaIcons.systems),
     TabItem(id: "boards", title: "Boards", icon: RunovaIcons.boards),
+    TabItem(id: "vault", title: "Vault", icon: RunovaIcons.vault),
     TabItem(id: "monitors", title: "Monitors", icon: RunovaIcons.monitoring),
     TabItem(id: "inbox", title: "Inbox", icon: RunovaIcons.notifications),
     TabItem(id: "account", title: "Account", icon: RunovaIcons.account),
@@ -206,6 +209,10 @@ struct AppRoot: View {
                 case "boards":
                     BoardsTab(view: view, intents: intents.boards)
                         .onAppear { intents.openSection(.boards) }
+                        .onDisappear { intents.openSection(nil) }
+                case "vault":
+                    CodesTab(view: view, intents: intents.codes)
+                        .onAppear { intents.openSection(.codes) }
                         .onDisappear { intents.openSection(nil) }
                 case "monitors":
                     RunovaScreen(title: "Monitors") {

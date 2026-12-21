@@ -15,6 +15,8 @@ struct DeviceShell: View {
     let intents: AppIntents
 
     @State private var switching = false
+    /// A computer's Vault page opens on its passwords, with the account's codes beside them (E185).
+    @State var vaultPart = 0
     /// Whether the side menu is in. Open from the start only in a picture of it.
     @State var showsMenu = false
 
@@ -47,7 +49,7 @@ struct DeviceShell: View {
         case "dashboard": return .dashboard
         case "clis": return .clis
         case "status": return .status
-        case "vault": return .vault
+        case "vault": return vaultPart == 1 ? .codes : .vault
         case "deploy": return .deploy
         case "cloudflare": return .cloudflare
         case "monitoring": return .monitoring
@@ -154,8 +156,17 @@ struct DeviceShell: View {
                             case "status": StatusTab(view: view, intents: intents.status)
                             case "vault":
                                 VStack(alignment: .leading, spacing: 0) {
-                                    VaultTab(view: view, intents: intents.vault)
-                                        .frame(maxHeight: .infinity, alignment: .top)
+                                    RunovaSegmented(items: ["Passwords", "Codes"], selected: vaultPart) { vaultPart = $0 }
+                                        .padding(.horizontal, 16)
+                                        .padding(.top, 12)
+                                    Group {
+                                        if vaultPart == 1 {
+                                            CodesTab(view: view, intents: intents.codes, withTitle: false)
+                                        } else {
+                                            VaultTab(view: view, intents: intents.vault)
+                                        }
+                                    }
+                                    .frame(maxHeight: .infinity, alignment: .top)
                                     if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
                                 }
                             case "deploy": DeployTab(view: view, intents: intents.deploy)
