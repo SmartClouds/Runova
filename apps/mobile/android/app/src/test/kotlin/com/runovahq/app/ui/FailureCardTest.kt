@@ -4,18 +4,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.runovahq.app.design.RunovaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +67,10 @@ class FailureCardTest {
         compose.onNodeWithText(RAW_DNS, substring = true).assertDoesNotExist()
         snapshot("failure-offline")
 
+        // A small chip under the words, not a full-size button.
+        val retry = compose.onNodeWithText("Try again").getUnclippedBoundsInRoot()
+        assertTrue("height ${retry.height}", retry.height <= 30.5.dp)
+        assertTrue("width ${retry.width}", retry.width <= 110.dp)
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, refreshed)
         compose.onNodeWithContentDescription("Dismiss").performClick()

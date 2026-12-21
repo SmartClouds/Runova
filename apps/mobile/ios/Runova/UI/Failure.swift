@@ -42,7 +42,7 @@ struct FailureCard: View {
                 RunovaIconButton(icon: RunovaIcons.close, label: "Dismiss", action: onDismiss)
             }
             if showsRetry, let onRetry {
-                RunovaButton(text: "Try again", kind: .soft, icon: RunovaIcons.refresh, action: onRetry)
+                RetryPill(ink: ink, action: onRetry)
                     .padding(.leading, 52)
             }
         }
@@ -52,5 +52,25 @@ struct FailureCard: View {
         .background(ZStack { shape.fill(palette.card); shape.fill(ink.opacity(0.07)) })
         .overlay(shape.strokeBorder(ink.opacity(0.3), lineWidth: 1))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Try again as a small pill in the card's own colour, so it reads as part of the card.
+private struct RetryPill: View {
+    let ink: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                RunovaIcon(glyph: RunovaIcons.refresh, size: 11, color: ink)
+                RunovaText("Try again", style: RunovaTextStyle(size: 12, lineHeight: 16, weight: 600), color: ink, maxLines: 1)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 30)
+            .background(Capsule().fill(ink.opacity(0.14)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
