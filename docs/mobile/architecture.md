@@ -76,6 +76,23 @@ intents back, so behavior is the same on both OS and almost all of it is tested 
 - Things the OS owns still differ: status bar, keyboard, system back gesture and how system
   notifications look.
 
+## The back key on Android
+
+The phone's back key and the back gesture do what the arrow on the page does. Without that,
+Android closes the app from any page, since it only knows the activity.
+
+- The kit does it. `RunovaTopBar` with an `onBack` and `RunovaSheet` register their own
+  `BackHandler`, so a page or a sheet built on them needs nothing more. A modal drawn by hand (a
+  scrim and a card) needs a `BackHandler` that does what a tap beside it does.
+- Android asks the handler that was composed last. A sheet, a selection mode or a process list
+  inside a page is composed after the page's bar, so the key reaches it first. Put a `BackHandler`
+  of your own after the bar, never before it, or the bar's plain "leave" wins.
+- From any tab but the first, the key goes to the first tab (Systems, or Projects on a computer).
+  Only from there does it leave a page or the app: on a computer it disconnects, like the arrow.
+- The intro turns back a page, and a file offer is turned away by the key, as it is by silence.
+- `BackKeyTest` in `design` and in `app` holds these rules. A page with an arrow and no handler is
+  the bug to look for.
+
 ## Errors on screen
 
 - Every error the screens get goes through `failures.rs` in the core. Text written for a

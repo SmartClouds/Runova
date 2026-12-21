@@ -380,7 +380,6 @@ internal fun Sheet(title: String, onClose: () -> Unit, content: @Composable Colu
 @Composable
 internal fun PanelPage(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = RunovaTheme.colors
-    BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(colors.background)) {
         RunovaTopBar(title, onBack = onBack, trailing = trailing)
         Column(Modifier.weight(1f).imePadding(), content = content)

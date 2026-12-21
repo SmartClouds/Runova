@@ -50,6 +50,8 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
+    // The kit's pages and sheets answer the phone's back key, so they ask Android for it.
+    implementation("androidx.activity:activity-compose:1.13.0")
 
     testImplementation(composeBom)
     testImplementation("junit:junit:4.13.2")
@@ -58,8 +60,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
-    // The empty activity the tests draw in.
-    debugImplementation("androidx.activity:activity-compose:1.13.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 

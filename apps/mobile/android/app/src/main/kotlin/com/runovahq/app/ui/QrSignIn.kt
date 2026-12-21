@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -141,6 +142,7 @@ private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
 /** The camera, with the square to hold the code in. */
 @Composable
 fun QrScanScreen(onCode: (String) -> Unit, onCancel: () -> Unit) {
+    BackHandler(onBack = onCancel)
     val context = LocalContext.current
     var allowed by remember {
         mutableStateOf(
@@ -184,6 +186,7 @@ fun QrScanScreen(onCode: (String) -> Unit, onCancel: () -> Unit) {
 /** After the scan: the digits both screens show, until the other side answers. */
 @Composable
 fun QrWaitingScreen(view: QrSignInView, onCancel: () -> Unit) {
+    BackHandler(onBack = onCancel)
     val colors = RunovaTheme.colors
     Column(
         Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),

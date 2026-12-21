@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,6 +116,7 @@ fun FixAgentSheet(
     onClose: () -> Unit,
 ) {
     val colors = RunovaTheme.colors
+    BackHandler(onBack = onClose)
     val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     var cli by remember { mutableStateOf<String?>(null) }
     var model by remember { mutableStateOf<String?>(null) }
@@ -400,6 +402,7 @@ private fun PromptLibrary(
 ) {
     val colors = RunovaTheme.colors
     var query by remember { mutableStateOf("") }
+    BackHandler { onSection(null) }
     LaunchedEffect(Unit) { intents.loadLibrary(null) }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
