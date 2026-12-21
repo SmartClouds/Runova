@@ -2,6 +2,7 @@
 //! connection run on the computer.
 
 use crate::engine::{Done, Engine, Runner, Task};
+use crate::git_pr::{ReviewDto, fill_review};
 use crate::host::HostWords;
 use crate::ops::asking;
 use crate::view::{
@@ -34,6 +35,8 @@ struct PrDto {
     checks_failed: u32,
     checks_running: u32,
     unresolved: u32,
+    #[serde(flatten)]
+    worked: ReviewDto,
 }
 
 #[derive(Deserialize)]
@@ -106,13 +109,21 @@ fn checks_label(dto: &PrDto) -> String {
             dto.checks_failed, dto.checks_total
         )
     } else if dto.checks_running > 0 {
-        format!("{} checks running", dto.checks_running)
+        format!(
+            "{} {} running",
+            dto.checks_running,
+            if dto.checks_running == 1 {
+                "check"
+            } else {
+                "checks"
+            }
+        )
     } else {
         format!("{} checks passed", dto.checks_total)
     }
 }
 
-fn pr_info(dto: PrDto, words: HostWords) -> GitPrInfoView {
+fn pr_info(dto: PrDto, words: HostWords, dirty: bool, branch: Option<&str>) -> GitPrInfoView {
     let state_label = if dto.is_draft {
         "Draft".to_owned()
     } else {
@@ -128,7 +139,7 @@ fn pr_info(dto: PrDto, words: HostWords) -> GitPrInfoView {
         Some("REVIEW_REQUIRED") => Some("Review needed".to_owned()),
         _ => None,
     };
-    GitPrInfoView {
+    let mut info = GitPrInfoView {
         number_label: words.number(dto.number),
         meta: format!(
             "+{} -{}, {}",
@@ -136,6 +147,7 @@ fn pr_info(dto: PrDto, words: HostWords) -> GitPrInfoView {
             dto.deletions,
             checks_label(&dto)
         ),
+        checks_label: checks_label(&dto),
         unresolved_label: (dto.unresolved > 0).then(|| {
             format!(
                 "{} open review {}",
@@ -153,7 +165,34 @@ fn pr_info(dto: PrDto, words: HostWords) -> GitPrInfoView {
         url: dto.url,
         state_label,
         review_label,
+        head: String::new(),
+        base: String::new(),
+        checks: Vec::new(),
+        open_threads: Vec::new(),
+        resolved_threads: Vec::new(),
+        threads_label: String::new(),
+        blockers: Vec::new(),
+        warnings: Vec::new(),
+        methods: Vec::new(),
+        is_open: false,
+        can_mark_ready: false,
+        can_merge: false,
+        can_clean_up: false,
+        cleanup_note: None,
+    };
+    // With the checks listed on their own, the summary keeps to the size of the change.
+    if !dto.worked.checks_empty() {
+        info.meta = format!("+{} -{}", dto.additions, dto.deletions);
     }
+    fill_review(
+        &mut info,
+        dto.worked,
+        &dto.state,
+        dto.is_draft,
+        dirty,
+        branch,
+    );
+    info
 }
 
 /// The words a pull request page starts with, before the computer has said more.
@@ -189,6 +228,9 @@ fn apply_status(view: &mut GitPrView, dto: StatusDto) {
     } else {
         dto.error
     };
+    view.pr = dto
+        .pr
+        .map(|pr| pr_info(pr, words, dto.dirty, dto.branch.as_deref()));
     view.branch_label = dto.branch.unwrap_or_else(|| "Detached".to_owned());
     view.base = dto.default_branch.unwrap_or_else(|| "main".to_owned());
     view.ahead_label = format!(
@@ -197,8 +239,7 @@ fn apply_status(view: &mut GitPrView, dto: StatusDto) {
         if dto.ahead == 1 { "commit" } else { "commits" }
     );
     view.dirty = dto.dirty;
-    view.can_create = can_read && !dto.on_default_branch && dto.pr.is_none();
-    view.pr = dto.pr.map(|pr| pr_info(pr, words));
+    view.can_create = can_read && !dto.on_default_branch && view.pr.is_none();
 }
 
 fn written_by(cli: Option<String>) -> String {
@@ -247,7 +288,7 @@ impl Runner {
         });
     }
 
-    fn load_pr(&mut self) {
+    pub(crate) fn load_pr(&mut self) {
         let Some(project) = self.view.selected_project.clone() else {
             return;
         };
@@ -371,6 +412,8 @@ impl Runner {
             review_note: None,
             fallback_url: None,
             error: None,
+            merging: false,
+            merge_result: None,
         };
         label_pr(&mut view, words);
         r.view.git_more.pr = Some(view);
@@ -505,7 +548,7 @@ impl Engine {
             let words = r.host_words();
             r.ask(
                 asking(
-                    "Post this review?",
+                    "Post this comment?",
                     format!(
                         "It goes on {} {} as a comment everyone can see.",
                         words.change,

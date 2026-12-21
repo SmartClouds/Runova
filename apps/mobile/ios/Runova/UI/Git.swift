@@ -66,6 +66,12 @@ struct GitIntents {
     var prReviewTaken: () -> Void = {}
     var postReview: (String) -> Void = { _ in }
     var cancelPrAi: () -> Void = {}
+    var prReply: (String, String) -> Void = { _, _ in }
+    var prResolveThread: (String, Bool) -> Void = { _, _ in }
+    var prMarkReady: () -> Void = {}
+    var prMerge: (String, Bool) -> Void = { _, _ in }
+    var prCleanUp: () -> Void = {}
+    var prMergeResultSeen: () -> Void = {}
     var applyVersion: (String) -> Void = { _ in }
     var cancelVersion: () -> Void = {}
     var versionToggle: (String) -> Void = { _ in }

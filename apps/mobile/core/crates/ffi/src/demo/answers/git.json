@@ -434,6 +434,34 @@
     }
   },
   "git.cancelAi": { "result": { "cancelled": true } },
+  "git.prReply": { "result": { "ok": true, "message": "Replied." } },
+  "git.prResolveThread": { "result": { "ok": true, "message": "Resolved." } },
+  "git.prMarkReady": { "result": { "ok": true, "message": "Ready for review." } },
+  "git.prMerge": {
+    "result": {
+      "ok": true,
+      "merged": true,
+      "message": "Deleted feature/gift-cards.",
+      "steps": [
+        { "step": "merge", "ok": true, "message": "Merged #214." },
+        { "step": "checkout", "ok": true, "message": "Switched to main." },
+        { "step": "pull", "ok": true, "message": "Pulled 3 commits." },
+        { "step": "delete", "ok": true, "message": "Deleted feature/gift-cards." }
+      ]
+    }
+  },
+  "git.prCleanup": {
+    "result": {
+      "ok": true,
+      "merged": true,
+      "message": "Deleted feature/gift-cards.",
+      "steps": [
+        { "step": "checkout", "ok": true, "message": "Switched to main." },
+        { "step": "pull", "ok": true, "message": "Pulled 3 commits." },
+        { "step": "delete", "ok": true, "message": "Deleted feature/gift-cards." }
+      ]
+    }
+  },
   "git.pr": {
     "result": {
       "cliAvailable": true,
@@ -456,7 +484,55 @@
         "checksTotal": 6,
         "checksFailed": 0,
         "checksRunning": 1,
-        "unresolved": 2
+        "unresolved": 2,
+        "base": "main",
+        "head": "feature/gift-cards",
+        "checks": [
+          { "name": "e2e (chromium)", "state": "running", "url": "https://example.com/northwind/shop/actions/runs/88" },
+          { "name": "build", "state": "passed", "url": "https://example.com/northwind/shop/actions/runs/87" },
+          { "name": "unit tests", "state": "passed", "url": "https://example.com/northwind/shop/actions/runs/87" },
+          { "name": "lint", "state": "passed", "url": "https://example.com/northwind/shop/actions/runs/87" },
+          { "name": "typecheck", "state": "passed", "url": "https://example.com/northwind/shop/actions/runs/87" },
+          { "name": "preview deploy", "state": "passed", "url": null }
+        ],
+        "threads": [
+          {
+            "id": "PRRT_1",
+            "path": "src/checkout/giftCard.ts",
+            "line": 42,
+            "resolved": false,
+            "outdated": false,
+            "comments": [
+              { "author": "priya", "body": "Should a gift card with a zero balance still show up here? It reads as if it can be picked.", "at": "2026-12-19T09:12:00Z" },
+              { "author": "sam", "body": "Good catch, I'll hide empty ones.", "at": "2026-12-19T09:40:00Z" }
+            ]
+          },
+          {
+            "id": "PRRT_2",
+            "path": "src/checkout/total.ts",
+            "line": 18,
+            "resolved": false,
+            "outdated": false,
+            "comments": [
+              { "author": "priya", "body": "Round after taking the card off, not before, or totals drift by a cent.", "at": "2026-12-19T09:15:00Z" }
+            ]
+          },
+          {
+            "id": "PRRT_3",
+            "path": "README.md",
+            "line": null,
+            "resolved": true,
+            "outdated": false,
+            "comments": [
+              { "author": "lee", "body": "Mention the new env var here.", "at": "2026-12-18T16:02:00Z" }
+            ]
+          }
+        ],
+        "blockers": [
+          { "kind": "running-checks", "message": "1 check still running." },
+          { "kind": "review-required", "message": "It needs an approving review." }
+        ],
+        "mergeMethods": ["squash", "merge", "rebase"]
       },
       "error": null
     }

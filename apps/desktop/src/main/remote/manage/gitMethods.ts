@@ -1,4 +1,13 @@
-import { summarizeChecks, versionOnChannel, type WorktreeInfo } from '@runova/core';
+import {
+  checkBucket,
+  mergeBlockers,
+  summarizeChecks,
+  versionOnChannel,
+  type MergeMethod,
+  type PrReviewThread,
+  type PullRequestInfo,
+  type WorktreeInfo,
+} from '@runova/core';
 import type {
   ManageGitBranch,
   ManageGitCommit,
@@ -10,6 +19,9 @@ import type {
   ManageGitImageSide,
   ManageGitMergeCheck,
   ManageGitMergeResult,
+  ManageGitPrCheck,
+  ManageGitPrMergeResult,
+  ManageGitPrThread,
   ManageGitStash,
   ManageGitWorktree,
   ManageGitWorktreeRemoval,
@@ -28,8 +40,13 @@ import type {
   GitLineRanges,
   GitOpResult,
   GitTagInfo,
+  CleanupAfterMergeInput,
+  MergePullRequestIpcInput,
+  MergePullRequestResult,
   PrActionResult,
   PrCommentInput,
+  PrThreadReplyInput,
+  PrThreadResolveInput,
   ProjectForgeHome,
   PullRequestStatus,
   ResolveConflictWithAiResult,
@@ -192,6 +209,11 @@ export interface ManageGitDeps {
   createPr(input: CreatePullRequestInput): Promise<CreatePullRequestResult>;
   reviewPr(projectId: string, requestId: string): Promise<SuggestGitTextResult>;
   prComment(input: PrCommentInput): Promise<PrActionResult>;
+  prReply(input: PrThreadReplyInput): Promise<PrActionResult>;
+  prResolveThread(input: PrThreadResolveInput): Promise<PrActionResult>;
+  prMarkReady(projectId: string, number: number): Promise<PrActionResult>;
+  prMerge(input: MergePullRequestIpcInput): Promise<MergePullRequestResult>;
+  prCleanup(input: CleanupAfterMergeInput): Promise<MergePullRequestResult>;
   applyVersion(
     input: ApplyVersionInput,
     onLines: (lines: string[]) => void,
@@ -272,6 +294,65 @@ const MAX_COMMIT_FILES = 500;
 const CONFLICT_MARKER = /^(<{7}|={7}|>{7}|\|{7})( |$)/;
 const MAX_MESSAGE_CHARS = 16 * 1024;
 const MAX_PR_BODY = 64 * 1024;
+
+/** What a phone is sent of a pull request's review: enough to read, never a whole archive. */
+const MAX_PR_THREADS = 100;
+const MAX_THREAD_COMMENTS = 50;
+const MAX_COMMENT_CHARS = 8_000;
+const MAX_PR_CHECKS = 100;
+
+const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase'];
+
+function clip(value: string, limit: number): string {
+  return value.length > limit ? `${value.slice(0, limit)}…` : value;
+}
+
+function wireCheck(check: PullRequestInfo['checks'][number]): ManageGitPrCheck {
+  return { name: check.name, state: checkBucket(check), url: check.detailsUrl };
+}
+
+function wireThread(thread: PrReviewThread): ManageGitPrThread {
+  return {
+    id: thread.id,
+    path: thread.path,
+    line: thread.line,
+    resolved: thread.isResolved,
+    outdated: thread.isOutdated,
+    comments: thread.comments.slice(0, MAX_THREAD_COMMENTS).map((comment) => ({
+      author: comment.author,
+      body: clip(comment.body, MAX_COMMENT_CHARS),
+      at: comment.createdAt,
+    })),
+  };
+}
+
+/** The step that went wrong, or the last one when all went through. */
+function wirePrMerge(result: MergePullRequestResult): ManageGitPrMergeResult {
+  const failed = result.steps.find((step) => !step.ok);
+  const last = result.steps.at(-1);
+  return {
+    ok: result.ok,
+    merged: result.merged,
+    message: (failed ?? last)?.message ?? (result.merged ? 'Merged.' : 'It was not merged.'),
+    steps: result.steps.map((step) => ({ step: step.step, ok: step.ok, message: step.message })),
+  };
+}
+
+function prNumber(params: unknown): number {
+  const number = field(params, 'number');
+  if (typeof number !== 'number' || !Number.isInteger(number) || number <= 0) {
+    throw new ManageError('bad-params', 'Say which pull or merge request.');
+  }
+  return number;
+}
+
+function done(
+  result: PrActionResult,
+  said: string,
+  failed: string,
+): { ok: boolean; message: string } {
+  return result.ok ? { ok: true, message: said } : { ok: false, message: result.error ?? failed };
+}
 const MAX_VERSION_RUNS = 10;
 const MAX_VERSION_LINES = 8;
 
@@ -789,6 +870,11 @@ export function gitMethods(git: ManageGitDeps): Calls {
                 checksFailed: checks.failed,
                 checksRunning: checks.running,
                 unresolved: pr.threads.filter((one) => !one.isResolved).length,
+                head: pr.head,
+                checks: pr.checks.slice(0, MAX_PR_CHECKS).map(wireCheck),
+                threads: pr.threads.slice(0, MAX_PR_THREADS).map(wireThread),
+                blockers: mergeBlockers(pr, hostKindOf(status) ?? 'github'),
+                mergeMethods: pr.mergeMethods ?? [...MERGE_METHODS],
               }
             : null,
       };
@@ -835,15 +921,47 @@ export function gitMethods(git: ManageGitDeps): Calls {
       body: null,
     }),
     'git.prComment': async (params) => {
-      const number = field(params, 'number');
+      const number = prNumber(params);
       const body = text(params, 'body', 'There is nothing to post.', MAX_PR_BODY);
-      if (typeof number !== 'number' || !Number.isInteger(number) || number <= 0) {
-        throw new ManageError('bad-params', 'Say which pull or merge request.');
-      }
       const result = await git.prComment({ projectId: project(params), number, body });
-      return result.ok
-        ? { ok: true, message: 'Posted.' }
-        : { ok: false, message: result.error ?? 'That could not be posted.' };
+      return done(result, 'Posted.', 'That could not be posted.');
+    },
+    'git.prReply': async (params) => {
+      const projectId = project(params);
+      const threadId = text(params, 'threadId', 'Say which thread.', 256);
+      const body = text(params, 'body', 'There is nothing to send.', MAX_PR_BODY);
+      return done(
+        await git.prReply({ projectId, threadId, body }),
+        'Replied.',
+        'That reply did not go.',
+      );
+    },
+    'git.prResolveThread': async (params) => {
+      const projectId = project(params);
+      const threadId = text(params, 'threadId', 'Say which thread.', 256);
+      const resolved = flag(params, 'resolved');
+      const result = await git.prResolveThread({ projectId, threadId, resolved });
+      return done(result, resolved ? 'Resolved.' : 'Opened again.', 'That thread did not change.');
+    },
+    'git.prMarkReady': async (params) => {
+      const projectId = project(params);
+      const result = await git.prMarkReady(projectId, prNumber(params));
+      return done(result, 'Ready for review.', 'It could not be marked ready.');
+    },
+    'git.prMerge': async (params) => {
+      const projectId = project(params);
+      const number = prNumber(params);
+      const base = text(params, 'base', 'Say which branch it merges into.', MAX_BRANCH_CHARS);
+      const head = text(params, 'head', 'Say which branch it comes from.', MAX_BRANCH_CHARS);
+      const method = oneOf(params, 'method', MERGE_METHODS);
+      const cleanup = flag(params, 'cleanup');
+      return wirePrMerge(await git.prMerge({ projectId, number, base, head, method, cleanup }));
+    },
+    'git.prCleanup': async (params) => {
+      const projectId = project(params);
+      const base = text(params, 'base', 'Say which branch to go back to.', MAX_BRANCH_CHARS);
+      const head = text(params, 'head', 'Say which branch was merged.', MAX_BRANCH_CHARS);
+      return wirePrMerge(await git.prCleanup({ projectId, base, head }));
     },
     'git.applyVersion': async (params) => {
       const requestId = requestOf(params);

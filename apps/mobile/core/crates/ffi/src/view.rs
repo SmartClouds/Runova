@@ -2027,6 +2027,113 @@ pub struct GitPrInfoView {
     pub meta: String,
     pub unresolved_label: Option<String>,
     pub checks_failed: bool,
+    /// The branch it comes from.
+    #[uniffi(default = "")]
+    pub head: String,
+    /// The branch it merges into.
+    #[uniffi(default = "")]
+    pub base: String,
+    /// Failed first, then running, then the rest.
+    #[uniffi(default = [])]
+    pub checks: Vec<GitPrCheckView>,
+    /// "1 failed · 1 running · 4 passed", or "No checks".
+    #[uniffi(default = "")]
+    pub checks_label: String,
+    #[uniffi(default = [])]
+    pub open_threads: Vec<GitPrThreadView>,
+    #[uniffi(default = [])]
+    pub resolved_threads: Vec<GitPrThreadView>,
+    /// "2 open · 1 resolved", or empty with no threads.
+    #[uniffi(default = "")]
+    pub threads_label: String,
+    /// What stops a merge outright: a draft, conflicts, or one that isn't open.
+    #[uniffi(default = [])]
+    pub blockers: Vec<String>,
+    /// What the host may still refuse a merge for: failing checks or a missing review.
+    #[uniffi(default = [])]
+    pub warnings: Vec<String>,
+    /// The ways of merging the project allows.
+    #[uniffi(default = [])]
+    pub methods: Vec<GitPrMethodView>,
+    /// Still open, so it can be readied or merged.
+    #[uniffi(default = false)]
+    pub is_open: bool,
+    #[uniffi(default = false)]
+    pub can_mark_ready: bool,
+    #[uniffi(default = false)]
+    pub can_merge: bool,
+    /// Merged, with its branch still checked out here.
+    #[uniffi(default = false)]
+    pub can_clean_up: bool,
+    /// Why cleaning up after a merge can't run yet: changes that a branch switch would carry.
+    #[uniffi(default = None)]
+    pub cleanup_note: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GitPrCheckState {
+    Failed,
+    Running,
+    Passed,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrCheckView {
+    pub name: String,
+    pub state: GitPrCheckState,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrCommentView {
+    pub author: String,
+    pub body: String,
+    /// "3h ago".
+    pub ago: String,
+}
+
+/// A review thread on a line of a file, or on the file as a whole.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrThreadView {
+    pub id: String,
+    /// "src/cart.ts · line 12", or just the path.
+    pub place: String,
+    pub resolved: bool,
+    /// The code it was written on has changed since.
+    pub outdated: bool,
+    pub comments: Vec<GitPrCommentView>,
+}
+
+/// One way of merging: squash, a merge commit, or rebase.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrMethodView {
+    /// What the computer is sent: `squash`, `merge` or `rebase`.
+    pub key: String,
+    /// "Squash and merge".
+    pub label: String,
+    /// "All commits become one commit on main".
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrStepView {
+    /// "Merge on GitHub", "Switch to main", "Pull main", "Delete feat/cart".
+    pub label: String,
+    pub ok: bool,
+    pub message: String,
+}
+
+/// How a merge, or the cleanup after one, went, step by step.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitPrMergeResultView {
+    /// "Merged", "Merged, but the cleanup stopped", "Not merged" or "Cleaned up".
+    pub title: String,
+    pub merged: bool,
+    pub ok: bool,
+    pub steps: Vec<GitPrStepView>,
+    /// Merged on the host, but a step after it failed.
+    pub can_retry_cleanup: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -2064,6 +2171,12 @@ pub struct GitPrView {
     /// With no GitHub CLI, the page that finishes opening it.
     pub fallback_url: Option<String>,
     pub error: Option<String>,
+    /// A merge or a cleanup on its way.
+    #[uniffi(default = false)]
+    pub merging: bool,
+    /// What the last merge or cleanup did, until it is put away.
+    #[uniffi(default = None)]
+    pub merge_result: Option<GitPrMergeResultView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

@@ -143,6 +143,15 @@ describe('git on a phone, as the desktop has it (E173 to E177)', () => {
       expect(git(name)).toEqual({ scope: 'git', risk: 'danger' });
     }
   });
+
+  it('answers review threads freely and asks first before a pull request is readied or merged (E177)', () => {
+    for (const name of ['git.prReply', 'git.prResolveThread', 'git.prCleanup']) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'write' });
+    }
+    for (const name of ['git.prMarkReady', 'git.prMerge']) {
+      expect(git(name)).toEqual({ scope: 'git', risk: 'danger' });
+    }
+  });
 });
 
 describe('the methods of teams (E169)', () => {

@@ -333,6 +333,51 @@ export async function commentOnProjectPullRequest(input: PrCommentInput): Promis
   return runOn(input.projectId, (forge) => forge.comment(input.number, input.body));
 }
 
+export function replyToThread(input: PrThreadReplyInput): Promise<PrActionResult> {
+  return runOn(input.projectId, (forge) => forge.reply(input.threadId, input.body));
+}
+
+export function resolveThread(input: PrThreadResolveInput): Promise<PrActionResult> {
+  return runOn(input.projectId, (forge) => forge.resolveThread(input.threadId, input.resolved));
+}
+
+export function markPullRequestReady(projectId: string, number: number): Promise<PrActionResult> {
+  return runOn(projectId, (forge) => forge.markReady(number));
+}
+
+/** Merges on the project's host, then cleans up locally when asked, step by step. */
+export async function mergeProjectPullRequest(
+  input: MergePullRequestIpcInput,
+): Promise<MergePullRequestResult> {
+  if (!MERGE_METHODS.includes(input.method)) {
+    return {
+      ok: false,
+      merged: false,
+      steps: [{ step: 'merge', ok: false, message: `Unknown merge method "${input.method}".` }],
+    };
+  }
+  const cwd = (await getProject(input.projectId)).folderPath;
+  const { number, base, head, method, cleanup } = input;
+  const { forge } = await forgeForFolder(cwd);
+  const merge =
+    forge?.kind === 'gitlab' ? { run: () => forge.merge(number, method), sigil: '!' } : undefined;
+  const change = { number, base, head, method, cleanup };
+  const result = await (merge
+    ? mergePullRequest(cwd, change, merge)
+    : mergePullRequest(cwd, change));
+  if (result.merged) schedulePipelineCheck(input.projectId);
+  return result;
+}
+
+/** After a merge made elsewhere: back to the base, pull it, and delete the merged branch. */
+export async function cleanupProjectAfterMerge(
+  input: CleanupAfterMergeInput,
+): Promise<MergePullRequestResult> {
+  const cwd = (await getProject(input.projectId)).folderPath;
+  const steps = await cleanupAfterMerge(cwd, { base: input.base, head: input.head });
+  return { ok: steps.every((step) => step.ok), merged: true, steps };
+}
+
 export function registerPullRequestHandlers(): void {
   ipcMain.handle(
     IPC.pullRequests.status,
@@ -365,56 +410,23 @@ export function registerPullRequestHandlers(): void {
     commentOnProjectPullRequest(input),
   );
 
-  ipcMain.handle(
-    IPC.pullRequests.replyThread,
-    (_event, input: PrThreadReplyInput): Promise<PrActionResult> =>
-      runOn(input.projectId, (forge) => forge.reply(input.threadId, input.body)),
+  ipcMain.handle(IPC.pullRequests.replyThread, (_event, input: PrThreadReplyInput) =>
+    replyToThread(input),
   );
 
-  ipcMain.handle(
-    IPC.pullRequests.resolveThread,
-    (_event, input: PrThreadResolveInput): Promise<PrActionResult> =>
-      runOn(input.projectId, (forge) => forge.resolveThread(input.threadId, input.resolved)),
+  ipcMain.handle(IPC.pullRequests.resolveThread, (_event, input: PrThreadResolveInput) =>
+    resolveThread(input),
   );
 
-  ipcMain.handle(
-    IPC.pullRequests.markReady,
-    (_event, projectId: string, number: number): Promise<PrActionResult> =>
-      runOn(projectId, (forge) => forge.markReady(number)),
+  ipcMain.handle(IPC.pullRequests.markReady, (_event, projectId: string, number: number) =>
+    markPullRequestReady(projectId, number),
   );
 
-  ipcMain.handle(
-    IPC.pullRequests.merge,
-    async (_event, input: MergePullRequestIpcInput): Promise<MergePullRequestResult> => {
-      if (!MERGE_METHODS.includes(input.method)) {
-        return {
-          ok: false,
-          merged: false,
-          steps: [{ step: 'merge', ok: false, message: `Unknown merge method "${input.method}".` }],
-        };
-      }
-      const cwd = (await getProject(input.projectId)).folderPath;
-      const { number, base, head, method, cleanup } = input;
-      const { forge } = await forgeForFolder(cwd);
-      const merge =
-        forge?.kind === 'gitlab'
-          ? { run: () => forge.merge(number, method), sigil: '!' }
-          : undefined;
-      const change = { number, base, head, method, cleanup };
-      const result = await (merge
-        ? mergePullRequest(cwd, change, merge)
-        : mergePullRequest(cwd, change));
-      if (result.merged) schedulePipelineCheck(input.projectId);
-      return result;
-    },
+  ipcMain.handle(IPC.pullRequests.merge, (_event, input: MergePullRequestIpcInput) =>
+    mergeProjectPullRequest(input),
   );
 
-  ipcMain.handle(
-    IPC.pullRequests.cleanup,
-    async (_event, input: CleanupAfterMergeInput): Promise<MergePullRequestResult> => {
-      const cwd = (await getProject(input.projectId)).folderPath;
-      const steps = await cleanupAfterMerge(cwd, { base: input.base, head: input.head });
-      return { ok: steps.every((step) => step.ok), merged: true, steps };
-    },
+  ipcMain.handle(IPC.pullRequests.cleanup, (_event, input: CleanupAfterMergeInput) =>
+    cleanupProjectAfterMerge(input),
   );
 }

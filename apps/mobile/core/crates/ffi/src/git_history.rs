@@ -84,12 +84,12 @@ struct DetailDto {
     truncated: bool,
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
 /// "3h ago" for an ISO date, or nothing when it can't be read.
-fn when_of(date: &str, now_ms: i64) -> String {
+pub(crate) fn when_of(date: &str, now_ms: i64) -> String {
     date.parse::<jiff::Timestamp>()
         .map(|at| ago_label(now_ms - at.as_millisecond()))
         .unwrap_or_default()

@@ -26,6 +26,7 @@ pub mod git;
 pub mod git_branches;
 pub mod git_history;
 pub mod git_more;
+pub mod git_pr;
 pub mod git_review;
 pub mod git_tools;
 pub mod host;

@@ -151,6 +151,12 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'git.worktreeMerge': { scope: 'git', risk: 'danger' },
   'git.worktreeMergeBaseIn': { scope: 'git', risk: 'write' },
   'git.worktreePrune': { scope: 'git', risk: 'write' },
+  // E177: a pull request's threads answered, and the request readied and merged.
+  'git.prReply': { scope: 'git', risk: 'write' },
+  'git.prResolveThread': { scope: 'git', risk: 'write' },
+  'git.prMarkReady': { scope: 'git', risk: 'danger' },
+  'git.prMerge': { scope: 'git', risk: 'danger' },
+  'git.prCleanup': { scope: 'git', risk: 'write' },
   'status.system': { scope: 'core', risk: 'read' },
   'status.usage': { scope: 'core', risk: 'read' },
   'status.bar': { scope: 'core', risk: 'read' },
@@ -582,6 +588,38 @@ export type ManageGitMergeCheck =
       /** The branch the main checkout is on, for main-not-on-base. */
       current?: string | null;
     };
+
+/** One check run on a pull request, sorted into how it went. */
+export interface ManageGitPrCheck {
+  name: string;
+  state: 'passed' | 'failed' | 'running' | 'other';
+  url: string | null;
+}
+
+export interface ManageGitPrComment {
+  author: string;
+  body: string;
+  /** ISO time it was written. */
+  at: string;
+}
+
+/** A review thread on a line of a file, or on the file as a whole. */
+export interface ManageGitPrThread {
+  id: string;
+  path: string;
+  line: number | null;
+  resolved: boolean;
+  outdated: boolean;
+  comments: ManageGitPrComment[];
+}
+
+/** What came of each step of a merge: the merge itself, then the cleanup after it. */
+export interface ManageGitPrMergeResult {
+  ok: boolean;
+  merged: boolean;
+  message: string;
+  steps: { step: 'merge' | 'checkout' | 'pull' | 'delete'; ok: boolean; message: string }[];
+}
 
 /** A merge either went through or was backed out because these files clashed. */
 export interface ManageGitMergeResult {

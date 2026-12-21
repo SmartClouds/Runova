@@ -190,6 +190,19 @@ function git(change: Partial<ManageGitDeps> = {}): ManageGitDeps {
     createPr: vi.fn(async () => ({ ok: true, url: 'u' })),
     reviewPr: async () => ({ ok: true, text: 'Fine', cliName: 'Codex' }),
     prComment: vi.fn(async () => ({ ok: true })),
+    prReply: async () => ({ ok: true }),
+    prResolveThread: async () => ({ ok: true }),
+    prMarkReady: async () => ({ ok: true }),
+    prMerge: async () => ({
+      ok: true,
+      merged: true,
+      steps: [{ step: 'merge' as const, ok: true, message: 'Merged #12.' }],
+    }),
+    prCleanup: async () => ({
+      ok: true,
+      merged: true,
+      steps: [{ step: 'checkout' as const, ok: true, message: 'Switched to main.' }],
+    }),
     applyVersion: vi.fn(async (_input, onLines) => {
       onLines(['Reading']);
       return { ok: true, output: '', changes: [FILE_CHANGE] };
@@ -816,7 +829,7 @@ describe('the host a project is on, for the words on the phone', () => {
 });
 
 describe('pull requests and version updates on a phone', () => {
-  it('sums up a pull request without its threads', async () => {
+  it('sums up a pull request', async () => {
     const status = (await call(git(), 'git.pr', { projectId: 'p1' })) as {
       repo: string;
       pr: Record<string, unknown>;
@@ -828,7 +841,6 @@ describe('pull requests and version updates on a phone', () => {
       unresolved: 1,
       checksTotal: 0,
     });
-    expect(status.pr.threads).toBeUndefined();
   });
 
   it('opens a pull request with what it was given', async () => {
@@ -1497,5 +1509,259 @@ describe('branches and worktrees (E176)', () => {
       message: 'Cleared worktrees whose folders are gone.',
     });
     expect(worktreePrune).toHaveBeenCalledWith('p1');
+  });
+});
+
+describe('a pull request worked from a phone (E177)', () => {
+  const comment = (author: string, body: string) => ({
+    author,
+    body,
+    createdAt: '2026-12-19T10:00:00Z',
+    url: 'https://github.com/a/b/pull/12#c',
+  });
+
+  async function prWith(change: Record<string, unknown>) {
+    const base = await git().prStatus('p1');
+    return git({
+      prStatus: async () => ({
+        ...base,
+        pr: { ...(base.pr as NonNullable<typeof base.pr>), ...change },
+      }),
+    });
+  }
+
+  it('sends the checks, the review threads and what stands in the way of a merge', async () => {
+    const deps = await prWith({
+      isDraft: true,
+      head: 'feat/cart',
+      mergeStateStatus: 'BLOCKED',
+      checks: [
+        {
+          name: 'build',
+          workflow: 'CI',
+          status: 'completed',
+          conclusion: 'success',
+          detailsUrl: 'https://ci/1',
+          runId: 1,
+        },
+        {
+          name: 'test',
+          workflow: 'CI',
+          status: 'completed',
+          conclusion: 'failure',
+          detailsUrl: null,
+          runId: null,
+        },
+        {
+          name: 'lint',
+          workflow: 'CI',
+          status: 'in_progress',
+          conclusion: null,
+          detailsUrl: null,
+          runId: null,
+        },
+      ],
+      threads: [
+        {
+          id: 't1',
+          isResolved: false,
+          isOutdated: false,
+          path: 'src/cart.ts',
+          line: 12,
+          comments: [comment('ana', 'Round this?'), comment('sam', 'Done.')],
+        },
+      ],
+      mergeMethods: ['squash'],
+    });
+
+    const status = (await call(deps, 'git.pr', { projectId: 'p1' })) as {
+      pr: Record<string, unknown>;
+    };
+
+    expect(status.pr).toMatchObject({
+      base: 'main',
+      head: 'feat/cart',
+      checks: [
+        { name: 'build', state: 'passed', url: 'https://ci/1' },
+        { name: 'test', state: 'failed', url: null },
+        { name: 'lint', state: 'running', url: null },
+      ],
+      threads: [
+        {
+          id: 't1',
+          path: 'src/cart.ts',
+          line: 12,
+          resolved: false,
+          outdated: false,
+          comments: [
+            { author: 'ana', body: 'Round this?', at: '2026-12-19T10:00:00Z' },
+            { author: 'sam', body: 'Done.', at: '2026-12-19T10:00:00Z' },
+          ],
+        },
+      ],
+      mergeMethods: ['squash'],
+    });
+    expect(status.pr.blockers).toEqual([
+      { kind: 'draft', message: 'It is still a draft. Mark it ready for review.' },
+      { kind: 'failing-checks', message: '1 check failed.' },
+      { kind: 'running-checks', message: '1 check still running.' },
+      expect.objectContaining({ kind: 'unresolved-threads' }),
+    ]);
+  });
+
+  it('keeps a long thread and a long comment within what a phone is sent', async () => {
+    const many = Array.from({ length: 80 }, (_, i) => comment('ana', `note ${i}`));
+    const deps = await prWith({
+      threads: [
+        {
+          id: 't1',
+          isResolved: false,
+          isOutdated: true,
+          path: 'a.ts',
+          line: null,
+          comments: [comment('sam', 'x'.repeat(20_000)), ...many],
+        },
+      ],
+    });
+
+    const status = (await call(deps, 'git.pr', { projectId: 'p1' })) as {
+      pr: { threads: { comments: { body: string }[] }[] };
+    };
+
+    const kept = status.pr.threads[0]?.comments ?? [];
+    expect(kept.length).toBe(50);
+    expect(kept[0]?.body.length).toBeLessThanOrEqual(8_001);
+    expect(kept[0]?.body.endsWith('…')).toBe(true);
+  });
+
+  it('every way of merging is offered when the host does not say', async () => {
+    const status = (await call(git(), 'git.pr', { projectId: 'p1' })) as {
+      pr: { mergeMethods: string[] };
+    };
+    expect(status.pr.mergeMethods).toEqual(['squash', 'merge', 'rebase']);
+  });
+
+  it('replies to a thread and resolves or reopens it', async () => {
+    const prReply = vi.fn(async () => ({ ok: true }));
+    const prResolveThread = vi.fn(async () => ({ ok: true }));
+    const deps = git({ prReply, prResolveThread });
+
+    expect(
+      await call(deps, 'git.prReply', { projectId: 'p1', threadId: 't1', body: 'Fixed in 3f2a.' }),
+    ).toEqual({ ok: true, message: 'Replied.' });
+    expect(
+      await call(deps, 'git.prResolveThread', { projectId: 'p1', threadId: 't1', resolved: true }),
+    ).toEqual({ ok: true, message: 'Resolved.' });
+    expect(
+      await call(deps, 'git.prResolveThread', { projectId: 'p1', threadId: 't1', resolved: false }),
+    ).toEqual({ ok: true, message: 'Opened again.' });
+
+    expect(prReply).toHaveBeenCalledWith({
+      projectId: 'p1',
+      threadId: 't1',
+      body: 'Fixed in 3f2a.',
+    });
+    expect(prResolveThread).toHaveBeenLastCalledWith({
+      projectId: 'p1',
+      threadId: 't1',
+      resolved: false,
+    });
+    await expect(
+      call(deps, 'git.prReply', { projectId: 'p1', threadId: 't1', body: '  ' }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it("says the host's own reason when a reply does not go", async () => {
+    const deps = git({ prReply: async () => ({ ok: false, error: 'Thread is locked.' }) });
+
+    expect(
+      await call(deps, 'git.prReply', { projectId: 'p1', threadId: 't1', body: 'Hi' }),
+    ).toEqual({ ok: false, message: 'Thread is locked.' });
+  });
+
+  it('marks a draft ready', async () => {
+    const prMarkReady = vi.fn(async () => ({ ok: true }));
+
+    expect(
+      await call(git({ prMarkReady }), 'git.prMarkReady', { projectId: 'p1', number: 12 }),
+    ).toEqual({
+      ok: true,
+      message: 'Ready for review.',
+    });
+    expect(prMarkReady).toHaveBeenCalledWith('p1', 12);
+    await expect(
+      call(git(), 'git.prMarkReady', { projectId: 'p1', number: -1 }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('merges the way it is told, cleaning up after when asked, and says how each step went', async () => {
+    const prMerge = vi.fn(async () => ({
+      ok: false,
+      merged: true,
+      steps: [
+        { step: 'merge' as const, ok: true, message: 'Merged #12.' },
+        { step: 'checkout' as const, ok: true, message: 'Switched to main.' },
+        { step: 'delete' as const, ok: false, message: 'feat/cart has commits nowhere else.' },
+      ],
+    }));
+
+    const result = await call(git({ prMerge }), 'git.prMerge', {
+      projectId: 'p1',
+      number: 12,
+      base: 'main',
+      head: 'feat/cart',
+      method: 'squash',
+      cleanup: true,
+    });
+
+    expect(prMerge).toHaveBeenCalledWith({
+      projectId: 'p1',
+      number: 12,
+      base: 'main',
+      head: 'feat/cart',
+      method: 'squash',
+      cleanup: true,
+    });
+    expect(result).toEqual({
+      ok: false,
+      merged: true,
+      message: 'feat/cart has commits nowhere else.',
+      steps: [
+        { step: 'merge', ok: true, message: 'Merged #12.' },
+        { step: 'checkout', ok: true, message: 'Switched to main.' },
+        { step: 'delete', ok: false, message: 'feat/cart has commits nowhere else.' },
+      ],
+    });
+    await expect(
+      call(git(), 'git.prMerge', {
+        projectId: 'p1',
+        number: 12,
+        base: 'main',
+        head: 'feat/cart',
+        method: 'octopus',
+      }),
+    ).rejects.toBeInstanceOf(ManageError);
+  });
+
+  it('cleans up after a merge made elsewhere', async () => {
+    const prCleanup = vi.fn(async () => ({
+      ok: true,
+      merged: true,
+      steps: [{ step: 'checkout' as const, ok: true, message: 'Switched to main.' }],
+    }));
+
+    expect(
+      await call(git({ prCleanup }), 'git.prCleanup', {
+        projectId: 'p1',
+        base: 'main',
+        head: 'feat/cart',
+      }),
+    ).toEqual({
+      ok: true,
+      merged: true,
+      message: 'Switched to main.',
+      steps: [{ step: 'checkout', ok: true, message: 'Switched to main.' }],
+    });
+    expect(prCleanup).toHaveBeenCalledWith({ projectId: 'p1', base: 'main', head: 'feat/cart' });
   });
 });

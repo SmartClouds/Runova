@@ -420,6 +420,62 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(root, "git-new-branch")
     }
 
+    private func prPage(merged: GitPrMergeResultView? = nil) -> GitPrView {
+        let info = GitPrInfoView(
+            number: 214, numberLabel: "#214", title: "Pay with gift cards at checkout", url: "https://x/214",
+            stateLabel: "Open", reviewLabel: "Review needed", meta: "+412 -38", unresolvedLabel: "1 open review thread",
+            checksFailed: true, head: "feat/gift-cards", base: "main",
+            checks: [
+                GitPrCheckView(name: "e2e (chromium)", state: .failed, url: "https://ci/88"),
+                GitPrCheckView(name: "lint", state: .running, url: nil),
+                GitPrCheckView(name: "build", state: .passed, url: "https://ci/87"),
+            ],
+            checksLabel: "1 failed · 1 running · 1 passed",
+            openThreads: [
+                GitPrThreadView(
+                    id: "t1", place: "src/checkout/giftCard.ts · line 42", resolved: false, outdated: false,
+                    comments: [
+                        GitPrCommentView(author: "priya", body: "Should a card with no balance left still show up here?", ago: "3h ago"),
+                        GitPrCommentView(author: "sam", body: "Good catch, I'll hide empty ones.", ago: "2h ago"),
+                    ]),
+            ],
+            resolvedThreads: [
+                GitPrThreadView(
+                    id: "t2", place: "README.md", resolved: true, outdated: false,
+                    comments: [GitPrCommentView(author: "lee", body: "Mention the new env var.", ago: "1d ago")]),
+            ],
+            threadsLabel: "1 open · 1 resolved",
+            warnings: ["1 check failed.", "It needs an approving review."],
+            methods: [
+                GitPrMethodView(key: "squash", label: "Squash and merge", detail: "All commits become one commit on main"),
+                GitPrMethodView(key: "rebase", label: "Rebase and merge", detail: "Commits are replayed onto main one by one"),
+            ],
+            isOpen: true, canMerge: true)
+        return GitPrView(
+            loading: false, title: "Pull request", openLabel: "Open on GitHub", createLabel: "Open pull request",
+            finishLabel: "Finish on GitHub", branchLabel: "feat/gift-cards", base: "main", aheadLabel: "0 commits to send",
+            dirty: false, canCreate: false, note: nil, pr: info, suggesting: false, suggestion: nil, reviewing: false,
+            review: nil, reviewNote: nil, fallbackUrl: nil, error: nil, mergeResult: merged)
+    }
+
+    func testGitPrReview() throws {
+        let more = GitMoreScreen(pr: prPage(), version: nil)
+        try renderSnapshot(view(git: screen(state(), tab: .pullRequest), gitMore: more), "git-pr-checks", tab: "git")
+    }
+
+    func testGitPrMerged() throws {
+        let result = GitPrMergeResultView(
+            title: "Merged, but the cleanup stopped", merged: true, ok: false,
+            steps: [
+                GitPrStepView(label: "Merge on GitHub", ok: true, message: "Merged #214."),
+                GitPrStepView(label: "Switch to main", ok: true, message: "Switched to main."),
+                GitPrStepView(label: "Delete feat/gift-cards", ok: false, message: "feat/gift-cards has commits nowhere else."),
+            ],
+            canRetryCleanup: true)
+        let more = GitMoreScreen(pr: prPage(merged: result), version: nil)
+        try renderSnapshot(view(git: screen(state(), tab: .pullRequest), gitMore: more), "git-pr-merged", tab: "git")
+    }
+
     func testGitBranches() throws {
         let git = screen(
             state(), tab: .branches,

@@ -57,8 +57,13 @@ import {
   workspaceGitOp,
 } from '../../ipc/git';
 import {
+  cleanupProjectAfterMerge,
   commentOnProjectPullRequest,
+  markPullRequestReady,
+  mergeProjectPullRequest,
   readStatus as readPullRequestStatus,
+  replyToThread,
+  resolveThread,
   reviewPullRequestLocally,
   suggestPullRequestText,
 } from '../../ipc/pullRequests';
@@ -85,6 +90,11 @@ export const liveGit: ManageGitDeps = {
   createPr: createPullRequest,
   reviewPr: reviewPullRequestLocally,
   prComment: commentOnProjectPullRequest,
+  prReply: replyToThread,
+  prResolveThread: resolveThread,
+  prMarkReady: markPullRequestReady,
+  prMerge: mergeProjectPullRequest,
+  prCleanup: cleanupProjectAfterMerge,
   applyVersion: runApplyVersion,
   cancelVersion: cancelApplyVersion,
   swapVersionFile,
