@@ -20,10 +20,26 @@ final class InboxTests: XCTestCase {
         id: 2, title: "Shop is down", body: "Checked from 3 places.", category: "monitors", destination: .monitors,
         read: true, itemId: nil, whenLabel: "3d ago")
 
-    private func inbox(unread: UInt32 = 2) -> NotificationsScreen {
+    /// One that has just come in, as a banner shows it.
+    private let outage = NotificationItemView(
+        id: 4, title: "Shop is down", body: "Checked from 3 places. The last answer was a 502.",
+        category: "monitors", destination: .monitors, read: false, itemId: nil, whenLabel: "just now")
+
+    private func inbox(unread: UInt32 = 2, banner: NotificationItemView? = nil) -> NotificationsScreen {
         NotificationsScreen(
             items: [agent, deploy, monitor], unread: unread, loading: false, preferences: [], settingsOpen: false,
-            banner: nil)
+            banner: banner)
+    }
+
+    func testABannerSaysWhatHappenedWhenAndWhereItGoes() throws {
+        try renderSnapshot(fixtureView(notifications: inbox(banner: outage)), "inbox-banner")
+    }
+
+    func testABannerGoesWhenPushedUpOrFlungUp() {
+        XCTAssertTrue(bannerFlickedAway(translation: -60, predicted: -60))
+        XCTAssertTrue(bannerFlickedAway(translation: -20, predicted: -200))
+        XCTAssertFalse(bannerFlickedAway(translation: -20, predicted: -40))
+        XCTAssertFalse(bannerFlickedAway(translation: 10, predicted: 30))
     }
 
     func testTheInboxOfAComputer() throws {

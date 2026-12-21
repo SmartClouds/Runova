@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -18,6 +19,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.runovahq.app.design.RunovaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +43,8 @@ private val computer = ConnectionView(1, "CYRUS-LAPTOP", ConnectionPhase.CONNECT
 private val agent = NotificationItemView(3, "Claude Code finished in Runova", "", "agent-finished", NotificationDestination.CLIS, false, "p1", "2m ago")
 private val deploy = NotificationItemView(1, "Deploy failed on prod", "", "deploys", NotificationDestination.INBOX, false, null, "1h ago")
 private val monitor = NotificationItemView(2, "Shop is down", "Checked from 3 places.", "monitors", NotificationDestination.MONITORS, true, null, "3d ago")
+/** One that has just come in, as a banner shows it. */
+private val outage = NotificationItemView(4, "Shop is down", "Checked from 3 places. The last answer was a 502.", "monitors", NotificationDestination.MONITORS, false, null, "just now")
 private val preferences = listOf(
     NotificationPreferenceView("deploys", "Deploys", true),
     NotificationPreferenceView("monitors", "Monitors", false),
@@ -224,21 +228,84 @@ class InboxTest {
     fun aBannerAppearsOverAnyScreenAndOpens() {
         var opened = 0L
         var tab = ""
-        show(inbox(banner = monitor), NotificationIntents(open = { opened = it }), tab = "systems", onTab = { tab = it })
+        show(inbox(banner = outage), NotificationIntents(open = { opened = it }), tab = "systems", onTab = { tab = it })
 
         compose.onNodeWithText("Shop is down").performClick()
 
-        assertEquals(2L, opened)
+        assertEquals(4L, opened)
         assertEquals("monitors", tab)
+    }
+
+    @Test
+    fun aBannerSaysWhatHappenedWhenAndWhereItGoes() {
+        show(inbox(banner = outage), tab = "systems")
+
+        compose.onNodeWithText("Shop is down").assertExists()
+        compose.onNodeWithText("Checked from 3 places. The last answer was a 502.").assertExists()
+        compose.onNodeWithText("just now").assertExists()
+        compose.onNodeWithText("Open monitors").assertExists()
         snapshot("inbox-banner")
+    }
+
+    @Test
+    fun aBannerSitsBelowTheStatusBarAtTheTop() {
+        show(inbox(banner = outage), tab = "systems")
+
+        val title = compose.onNodeWithText("Shop is down").getBoundsInRoot()
+
+        assertTrue(title.top < 120.dp)
     }
 
     @Test
     fun aBannerCanBePutAway() {
         var dismissed = false
-        show(inbox(banner = monitor), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
+        show(inbox(banner = outage), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
 
         compose.onNode(hasContentDescription("Dismiss")).performClick()
+
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun aBannerPushedBackUpGoes() {
+        var dismissed = false
+        show(inbox(banner = outage), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
+
+        compose.onNodeWithText("Shop is down").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun aBannerNudgedALittleStays() {
+        var dismissed = false
+        show(inbox(banner = outage), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
+
+        compose.onNodeWithText("Shop is down").performTouchInput { swipeUp(startY = centerY, endY = centerY - 20f) }
+
+        assertFalse(dismissed)
+    }
+
+    @Test
+    fun aBannerGoesByItselfAfterAWhile() {
+        var dismissed = false
+        compose.mainClock.autoAdvance = false
+        show(inbox(banner = outage), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
+
+        compose.mainClock.advanceTimeBy(BANNER_SHOWN_MS - 1_000)
+        assertFalse(dismissed)
+
+        compose.mainClock.advanceTimeBy(2_000)
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun aBannerCanBeDismissedFromAScreenReader() {
+        var dismissed = false
+        show(inbox(banner = outage), NotificationIntents(dismissBanner = { dismissed = true }), tab = "systems")
+
+        val actions = compose.onNodeWithText("Shop is down").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)
+        actions!!.single { it.label == "Dismiss" }.action()
 
         assertTrue(dismissed)
     }

@@ -194,7 +194,41 @@ private struct NotificationSettings: View {
     }
 }
 
-/// One that just arrived, over whatever is on screen.
+/// How long a banner stays before it goes by itself. With VoiceOver on it stays until put away.
+let bannerShownSeconds: Double = 6
+
+/// How far up a banner is pushed, or flung, before letting go puts it away.
+let bannerFlick: CGFloat = 36
+
+/// Whether letting go of a banner after a drag puts it away: pushed far enough up, or flung up.
+func bannerFlickedAway(translation: CGFloat, predicted: CGFloat) -> Bool {
+    translation < -bannerFlick || predicted < -bannerFlick * 3
+}
+
+/// The one that just arrived, sliding down over whatever is on screen and back up when it goes.
+struct NotificationBannerHost: View {
+    let banner: NotificationItemView?
+    let connected: Bool
+    let intents: NotificationIntents
+    @Binding var tab: String
+
+    @Environment(\.runovaMotion) private var motion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let banner {
+                NotificationBanner(item: banner, connected: connected, intents: intents, tab: $tab)
+                    .id(banner.id)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(motion ? .spring(response: 0.42, dampingFraction: 0.82) : nil, value: banner?.id)
+    }
+}
+
+/// One that just arrived: what it is about, what happened, and where a tap takes you. It goes by
+/// itself after `bannerShownSeconds` (held while a finger is on it), or when pushed back up.
 struct NotificationBanner: View {
     let item: NotificationItemView
     let connected: Bool
@@ -202,35 +236,94 @@ struct NotificationBanner: View {
     @Binding var tab: String
 
     @Environment(\.palette) private var palette
+    @State private var lift: CGFloat = 0
+    @State private var held = false
+
+    private var action: String? { notificationAction(destination: item.destination, connected: connected) }
+
+    private func open() {
+        intents.open(item.id)
+        tab = tabFor(item.destination, connected: connected)
+    }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button {
-                intents.open(item.id)
-                tab = tabFor(item.destination, connected: connected)
-            } label: {
-                HStack(spacing: 10) {
-                    RunovaIcon(glyph: RunovaIcons.notifications, color: palette.primary)
-                    RunovaText(item.title, maxLines: 2)
+        let shape = RoundedRectangle(cornerRadius: RunovaShape.island, style: .continuous)
+        HStack(alignment: .top, spacing: 12) {
+            RunovaIconTile(icon: iconOf(item.destination), tone: .primary, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .top, spacing: 8) {
+                    RunovaText(
+                        item.title, style: RunovaType.label.weight(600), color: palette.popoverForeground, maxLines: 2)
                     Spacer(minLength: 0)
+                    if !item.whenLabel.isEmpty {
+                        RunovaText(
+                            item.whenLabel, style: RunovaType.caption, color: palette.mutedForeground, maxLines: 1
+                        )
+                        .fixedSize()
+                        .padding(.top, 1)
+                    }
                 }
-                .contentShape(Rectangle())
+                if !item.body.isEmpty {
+                    RunovaText(item.body, style: RunovaType.small, color: palette.mutedForeground, maxLines: 2)
+                }
+                if let action {
+                    HStack(spacing: 5) {
+                        RunovaText(action, style: RunovaType.caption.weight(600), color: palette.primary, maxLines: 1)
+                        RunovaIcon(glyph: RunovaIcons.forward, size: 8, color: palette.primary)
+                    }
+                    .padding(.top, 4)
+                }
             }
-            .buttonStyle(.plain)
+            .padding(.top, 1)
             Button(action: intents.dismissBanner) {
-                RunovaIcon(glyph: RunovaIcons.close, color: palette.mutedForeground).frame(width: 44, height: 44)
+                RunovaIcon(glyph: RunovaIcons.close, size: 12, color: palette.mutedForeground)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")
         }
-        .padding(.leading, 14)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: RunovaShape.lg)
-                .fill(palette.popover)
-                .overlay(
-                    RoundedRectangle(cornerRadius: RunovaShape.lg).strokeBorder(palette.primary.opacity(0.35), lineWidth: 1))
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 12)
+        .background(shape.fill(palette.popover))
+        .overlay(shape.strokeBorder(palette.foreground.opacity(0.09), lineWidth: 1))
+        // The handle that says it can be pushed back up, as the phone's own banners can.
+        .overlay(alignment: .bottom) {
+            Capsule().fill(palette.foreground.opacity(0.16)).frame(width: 28, height: 3).padding(.bottom, 5)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        .contentShape(shape)
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
+        .accessibilityAction(named: "Dismiss", intents.dismissBanner)
+        .offset(y: lift)
+        .opacity(1 - Double(min(max(-lift / (bannerFlick * 3), 0), 0.6)))
+        .gesture(
+            DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .onChanged { drag in
+                    held = true
+                    lift = min(drag.translation.height, bannerFlick / 3)
+                }
+                .onEnded { drag in
+                    held = false
+                    let away = bannerFlickedAway(
+                        translation: drag.translation.height, predicted: drag.predictedEndTranslation.height)
+                    if away {
+                        intents.dismissBanner()
+                    } else {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { lift = 0 }
+                    }
+                }
         )
-        .padding(12)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .task(id: held) {
+            guard !held, !UIAccessibility.isVoiceOverRunning else { return }
+            try? await Task.sleep(nanoseconds: UInt64(bannerShownSeconds * 1_000_000_000))
+            if !Task.isCancelled { intents.dismissBanner() }
+        }
     }
 }

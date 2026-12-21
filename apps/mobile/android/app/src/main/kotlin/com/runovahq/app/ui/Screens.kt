@@ -179,11 +179,13 @@ fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: App
                 } }
             }
         }
-        view.notifications.banner?.let {
-            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) {
-                NotificationBanner(it, view.connection != null, intents.notifications, onTab)
-            }
-        }
+        NotificationBannerHost(
+            view.notifications.banner,
+            view.connection != null,
+            intents.notifications,
+            onTab,
+            Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+        )
         // What the core says about a switch, over the tabs (a connected computer has its own bar).
         if (view.auth == AuthState.SIGNED_IN && view.connection == null && view.accounts.switching == null) {
             view.notice?.let { notice ->

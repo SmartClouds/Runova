@@ -123,13 +123,9 @@ struct AppRoot: View {
                     signedIn.frame(maxHeight: .infinity)
                 }
             }
-            if let banner = view.notifications.banner {
-                VStack {
-                    NotificationBanner(
-                        item: banner, connected: view.connection != nil, intents: intents.notifications, tab: $tab)
-                    Spacer(minLength: 0)
-                }
-            }
+            NotificationBannerHost(
+                banner: view.notifications.banner, connected: view.connection != nil, intents: intents.notifications,
+                tab: $tab)
             // What the core says about a switch, over the tabs (a connected computer has its own bar).
             if view.auth == .signedIn, view.connection == nil, view.accounts.switching == nil, let notice = view.notice {
                 VStack {
