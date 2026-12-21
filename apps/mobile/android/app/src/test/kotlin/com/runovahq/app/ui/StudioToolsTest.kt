@@ -1,7 +1,8 @@
 package com.runovahq.app.ui
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -91,7 +92,7 @@ private val timeline = StudioTimelineView(
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class StudioToolsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun show(tools: StudioToolsScreen, renders: List<StudioRenderView> = emptyList(), intents: StudioIntents = StudioIntents()) {
         val view: AppView = appView(
@@ -121,6 +122,17 @@ class StudioToolsTest {
 
         assertEquals(1, voiceOpened)
         assertEquals(1, timelineOpened)
+    }
+
+    @Test
+    fun theKeyClosesTheVoiceSheet() {
+        var closed = 0
+        show(StudioToolsScreen(voice, null, null, null), intents = StudioIntents(closeVoice = { closed++ }))
+        compose.onNodeWithText("Speak 2 scenes").assertExists()
+
+        compose.pressBack()
+
+        assertEquals(1, closed)
     }
 
     @Test

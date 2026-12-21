@@ -1,11 +1,12 @@
 package com.runovahq.app.ui
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -262,7 +263,7 @@ private fun view(screen: TrafficScreen?) = appView(
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class TrafficTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun show(view: AppView, traffic: TrafficIntents = TrafficIntents(), dark: Boolean = true) {
         compose.setContent {
@@ -368,6 +369,22 @@ class TrafficTest {
         compose.onNodeWithContentDescription("Show details for 198.51.100.23").performClick()
 
         assertEquals(listOf(41L), opened)
+    }
+
+    @Test
+    fun theKeyClosesAnAttackAndNotTheTrafficPageUnderIt() {
+        var closedAttack = false
+        var closedTraffic = false
+        show(
+            view(traffic(TrafficTab.ATTACKS, attack = attack)),
+            TrafficIntents(closeAttack = { closedAttack = true }, close = { closedTraffic = true }),
+        )
+        compose.onNodeWithText("Scans on blog.example.com").assertExists()
+
+        compose.pressBack()
+
+        assertEquals(true, closedAttack)
+        assertEquals(false, closedTraffic)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -71,6 +72,7 @@ import uniffi.runova_ffi.TrafficRequestView
 @Composable
 internal fun AttackSheet(attack: TrafficAttackDetailView, intents: TrafficIntents) {
     val colors = RunovaTheme.colors
+    BackHandler(onBack = intents.closeAttack)
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     BoxWithConstraints(

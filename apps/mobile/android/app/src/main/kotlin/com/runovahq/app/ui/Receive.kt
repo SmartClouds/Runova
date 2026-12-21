@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,6 +91,8 @@ private fun runwayPhase(phase: ReceivePhase): SendPhase = when (phase) {
 @Composable
 fun IncomingOfferSheet(offer: IncomingOfferView, intents: ReceiveIntents) {
     val colors = RunovaTheme.colors
+    // Backing out turns the files away, as saying nothing for a minute does.
+    BackHandler { intents.answer(offer.id, false) }
     val shape = RoundedCornerShape(24.dp)
     Box(
         Modifier

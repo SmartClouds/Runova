@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -224,6 +225,7 @@ private fun DemoBanner() {
 @Composable
 private fun ConfirmOverlay(confirm: ConfirmView, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val colors = RunovaTheme.colors
+    BackHandler(onBack = onDismiss)
     Box(
         Modifier
             .fillMaxSize()
@@ -259,6 +261,9 @@ private fun Shell(view: AppView, tab: String, onTab: (String) -> Unit, intents: 
         "boards" -> Section.BOARDS
         else -> null
     }
+    // The key goes back to the first tab and only leaves the app from there. What opens over a tab
+    // is composed after this, so it answers the key before the tab does.
+    BackHandler(enabled = section != AppTabs.first().id) { onTab(AppTabs.first().id) }
     DisposableEffect(onShow) {
         if (onShow != null) intents.openSection(onShow)
         onDispose { if (onShow != null) intents.openSection(null) }

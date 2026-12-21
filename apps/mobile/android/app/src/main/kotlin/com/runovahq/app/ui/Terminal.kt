@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -161,6 +162,8 @@ fun TerminalScreen(
             }
         },
     ) {
+        // After the bar, so the key leaves the process list before it leaves the terminal.
+        BackHandler(enabled = showProcesses) { showProcesses = false }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (showProcesses) {
                 ProcessList(processes)

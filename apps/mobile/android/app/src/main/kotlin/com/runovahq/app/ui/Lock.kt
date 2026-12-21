@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
@@ -154,6 +155,7 @@ fun AppLockScreen(lock: LockScreen, intents: LockIntents) {
 @Composable
 private fun ForgotSheet(kind: PasscodeKind, answer: (Boolean) -> Unit) {
     val colors = RunovaTheme.colors
+    BackHandler { answer(false) }
     Box(
         Modifier
             .fillMaxSize()

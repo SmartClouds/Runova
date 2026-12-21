@@ -1,7 +1,8 @@
 package com.runovahq.app.ui
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -84,7 +85,7 @@ private fun promptsScreen(
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class AgentsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun show(view: AppView, tab: String, intents: AppIntents = AppIntents()) {
         compose.setContent { RunovaTheme(dark = true) { AppRoot(view, tab, {}, intents) } }
@@ -128,6 +129,30 @@ class AgentsTest {
 
         assertEquals(7L, fixed)
         assertEquals(7L, auto)
+    }
+
+    @Test
+    fun theKeyClosesTheFixSheetBeforeAnythingElse() {
+        show(onPipelines(PipelineRunState.FAILED), "pipelines")
+        compose.onNodeWithText("Fix with AI").performClick()
+        compose.onNodeWithText("Start the agent").assertExists()
+
+        compose.pressBack()
+
+        compose.onNodeWithText("Start the agent").assertDoesNotExist()
+        compose.onNodeWithText("Fix with AI").assertExists()
+    }
+
+    @Test
+    fun theKeyLeavesThePromptLibraryBeforeThePrompts() {
+        val template = PromptTemplateView("t1", "Bug report", "Testing", "Codex", "Write the tests")
+        show(onPrompts(promptsScreen(templates = listOf(template))), "prompts")
+        compose.onNodeWithText("Templates").performClick()
+        compose.onNodeWithText("Bug report").assertExists()
+
+        compose.pressBack()
+
+        compose.onNodeWithText("Bug report").assertDoesNotExist()
     }
 
     @Test

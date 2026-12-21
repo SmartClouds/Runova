@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -192,6 +193,7 @@ fun AccountSwitcherSheet(
     onClose: () -> Unit,
 ) {
     val colors = RunovaTheme.colors
+    BackHandler(onBack = onClose)
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     Box(
         Modifier
