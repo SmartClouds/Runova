@@ -19,8 +19,14 @@ import { endsWithPasswordPrompt } from '../agents/shellCommand';
 import { readSecret } from '../phrase';
 import { keepAwake } from '../power/keepAwake';
 import { closeSftpSessionsForServer } from '../sftp';
-import { probeHostKey } from '../ssh/connectConfig';
-import { findSavedServer, reorderSshServers, updateSshServer } from '../ssh/savedServers';
+import { probeEndpointHostKey } from '../ssh/connectConfig';
+import {
+  findSavedServer,
+  reorderSshServers,
+  savedServerAddress,
+  savedServerEndpoint,
+  updateSshServer,
+} from '../ssh/savedServers';
 import { SshSessionManager } from '../ssh/sessionManager';
 import {
   decryptSecret,
@@ -311,26 +317,14 @@ export function registerSshHandlers(): void {
 
       owners.set(sessionId, event.sender);
 
-      let password: string | undefined;
-      let passphrase: string | undefined;
-      if (server.secretEnvelope) {
-        const secret = await decryptSecret(server.secretEnvelope);
-        if (server.authMethod === 'password') password = secret;
-        else passphrase = secret;
-      }
-
       try {
+        // The same endpoint Deploy and Files use, so a terminal takes the tunnel too when SSH is
+        // closed at the server's address (E95).
+        const endpoint = await savedServerEndpoint(server.id);
         await manager.create(
           sessionId,
           {
-            host: server.host,
-            port: server.port,
-            username: server.username,
-            authMethod: server.authMethod,
-            password,
-            privateKeyPath: server.privateKeyPath,
-            passphrase,
-            storedFingerprint: server.hostKeyFingerprint,
+            ...endpoint,
             cols: options.cols,
             rows: options.rows,
             initialInput: options.initialInput,
@@ -359,7 +353,7 @@ export function registerSshHandlers(): void {
     IPC.ssh.hostKeyStatus,
     async (_event, serverId: unknown): Promise<SshHostKeyStatus> => {
       const server = await findSavedServer(String(serverId));
-      const presented = await probeHostKey(server.host, server.port);
+      const presented = await probeEndpointHostKey(await savedServerAddress(server.id));
       return {
         serverId: server.id,
         nickname: server.nickname,
@@ -380,7 +374,7 @@ export function registerSshHandlers(): void {
       const server = await findSavedServer(String(serverId));
       // Read the key again, so what gets stored is what the server presents right now and the
       // user saw, not whatever was passed in.
-      const presented = await probeHostKey(server.host, server.port);
+      const presented = await probeEndpointHostKey(await savedServerAddress(server.id));
       if (presented !== fingerprint) {
         throw new Error(
           `${server.nickname} presented a different key just now. Check it again before trusting it.`,

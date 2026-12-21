@@ -72,6 +72,38 @@ export async function routedServerEndpoint(
   return endpoint;
 }
 
+/**
+ * Where a saved server's SSH is reached, without its login: what a host key check needs, so it
+ * looks at the same server the connection will, and never decrypts the login to do it.
+ */
+export async function savedServerAddress(
+  serverId: string,
+): Promise<Pick<SshEndpoint, 'host' | 'port' | 'via'>> {
+  const server = await findSavedServer(serverId);
+  return { port: server.port, ...(await routeOf(server, server.sshRoute)) };
+}
+
+/** Through the tunnel (E95): the same login and pinned host key, another way to the server. */
+async function routeOf(
+  server: StoredSshServer,
+  route: SshRoute | undefined,
+): Promise<Pick<SshEndpoint, 'host' | 'via'>> {
+  const tunnel = server.cloudflareTunnel;
+  if (route === 'mesh' && tunnel?.meshAddress) return { host: tunnel.meshAddress };
+  if (route === 'cloudflare' && tunnel?.hostname && tunnel.clientId && tunnel.clientSecret) {
+    return {
+      host: server.host,
+      via: {
+        kind: 'cloudflare',
+        hostname: tunnel.hostname,
+        clientId: tunnel.clientId,
+        clientSecret: await decryptSecret(tunnel.clientSecret),
+      },
+    };
+  }
+  return { host: server.host };
+}
+
 async function endpointOf(
   server: StoredSshServer,
   route: SshRoute | undefined,
@@ -83,9 +115,7 @@ async function endpointOf(
     if (server.authMethod === 'password') password = secret;
     else passphrase = secret;
   }
-  const tunnel = server.cloudflareTunnel;
-  const endpoint: SshEndpoint = {
-    host: server.host,
+  return {
     port: server.port,
     username: server.username,
     authMethod: server.authMethod,
@@ -93,23 +123,8 @@ async function endpointOf(
     privateKeyPath: server.privateKeyPath,
     passphrase,
     storedFingerprint: server.hostKeyFingerprint,
+    ...(await routeOf(server, route)),
   };
-  // Through the tunnel (E95): the same login and pinned host key, another way to the server.
-  if (route === 'mesh' && tunnel?.meshAddress) {
-    return { ...endpoint, host: tunnel.meshAddress };
-  }
-  if (route === 'cloudflare' && tunnel?.hostname && tunnel.clientId && tunnel.clientSecret) {
-    return {
-      ...endpoint,
-      via: {
-        kind: 'cloudflare',
-        hostname: tunnel.hostname,
-        clientId: tunnel.clientId,
-        clientSecret: await decryptSecret(tunnel.clientSecret),
-      },
-    };
-  }
-  return endpoint;
 }
 
 /**

@@ -164,6 +164,21 @@ export function probeHostKey(
   port: number,
   timeoutMs = READY_TIMEOUT_MS,
 ): Promise<string> {
+  return probeEndpointHostKey({ host, port }, timeoutMs);
+}
+
+/**
+ * The same, over the way the app reaches the server: through the Cloudflare Tunnel when SSH is
+ * closed at the server's address, so the key the user is asked to trust is the one that route
+ * presents.
+ */
+export async function probeEndpointHostKey(
+  endpoint: Pick<SshEndpoint, 'host' | 'port' | 'via'>,
+  timeoutMs = READY_TIMEOUT_MS,
+): Promise<string> {
+  const { host, port } = endpoint;
+  const sock =
+    endpoint.via?.kind === 'cloudflare' ? await openAccessStream(endpoint.via) : undefined;
   return new Promise((resolve, reject) => {
     const client = new Client();
     let presented: string | null = null;
@@ -182,6 +197,7 @@ export function probeHostKey(
     client.on('error', (error) => finish(error));
     client.on('ready', () => finish());
     client.connect({
+      ...(sock ? { sock } : {}),
       host,
       port,
       username: 'runova-host-key-probe',

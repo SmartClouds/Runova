@@ -23,6 +23,35 @@ import {
 // The SFTP file manager's sessions are main/sftp's own business; here only the hook is checked.
 vi.mock('../sftp', () => ({ closeSftpSessionsForServer: vi.fn() }));
 
+// Cloudflare's edge, for a server whose SSH goes through the tunnel: the "WebSocket" is a plain
+// TCP connection to the fake SSH server, and each route it was asked for is kept.
+const edge = vi.hoisted(() => ({ target: 0, routes: [] as Record<string, unknown>[] }));
+vi.mock('../ssh/cloudflareAccess', async (importOriginal) => {
+  const { connect } = await import('node:net');
+  return {
+    ...(await importOriginal<typeof import('../ssh/cloudflareAccess')>()),
+    openAccessStream: vi.fn(async (route: Record<string, unknown>) => {
+      edge.routes.push(route);
+      const socket = connect(edge.target, '127.0.0.1');
+      await new Promise((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('error', reject);
+      });
+      return socket;
+    }),
+  };
+});
+
+/** A local port nothing listens on: the server's own address once its SSH port is closed. */
+async function closedPort(): Promise<number> {
+  const { createServer } = await import('node:net');
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as { port: number };
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  return port;
+}
+
 const userData = useTempUserData();
 let server: FakeSshServer;
 let ssh: typeof import('./ssh');
@@ -276,6 +305,64 @@ describe('ssh:create', () => {
         .join('');
       expect(output).toContain('claude --resume abc-12345');
     });
+  });
+});
+
+describe('a server whose SSH goes only through the Cloudflare Tunnel (E95)', () => {
+  /** Port 22 is closed at the address, so only the tunnel gets in. */
+  async function tunnelOnly(overrides: Partial<StoredSshServer> = {}): Promise<void> {
+    const vault = await import('../ssh/vault');
+    edge.target = server.port;
+    edge.routes = [];
+    userData.writeData('ssh-servers.json', [
+      saved({
+        host: '127.0.0.1',
+        port: await closedPort(),
+        secretEnvelope: await vault.encryptSecret('correct horse battery staple'),
+        sshRoute: 'cloudflare',
+        cloudflareTunnel: {
+          hostname: 'ssh.example.com',
+          clientId: 'id.access',
+          clientSecret: await vault.encryptSecret('access secret'),
+        },
+        ...overrides,
+      }),
+    ]);
+  }
+
+  it('opens a terminal through the tunnel, not at the closed address', async () => {
+    await tunnelOnly({ hostKeyFingerprint: server.fingerprint() });
+
+    await invokeFrom(fakeWebContents(), IPC.ssh.create, {
+      sessionId: 'tab-1',
+      savedServerId: 'srv-1',
+    });
+
+    await vi.waitFor(() => expect(server.shells).toHaveLength(1));
+    expect(edge.routes).toEqual([
+      expect.objectContaining({
+        hostname: 'ssh.example.com',
+        clientId: 'id.access',
+        clientSecret: 'access secret',
+      }),
+    ]);
+  });
+
+  it('reads the host key through the tunnel', async () => {
+    await tunnelOnly();
+
+    const status = (await invoke(IPC.ssh.hostKeyStatus, 'srv-1')) as SshHostKeyStatus;
+
+    expect(status.presented).toBe(server.fingerprint());
+    expect(edge.routes).toHaveLength(1);
+  });
+
+  it('trusts the host key it reads through the tunnel', async () => {
+    await tunnelOnly();
+
+    await invoke(IPC.ssh.trustHostKey, 'srv-1', server.fingerprint());
+
+    expect(storedServers()[0].hostKeyFingerprint).toBe(server.fingerprint());
   });
 });
 
