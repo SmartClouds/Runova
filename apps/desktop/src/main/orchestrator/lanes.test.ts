@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { hasGit, initGitRepo, tempDir, writeTree } from '../../test/main/fixtures';
@@ -26,6 +26,17 @@ import {
 vi.mock('../git/plumbing', async (original) => {
   const real = await original<typeof plumbing>();
   return { ...real, git: vi.fn(real.git) };
+});
+
+// A copy gets a time of its own on a Mac and on Linux. Windows keeps the time of the original.
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  const copyFile: typeof real.copyFile = async (from, to, mode) => {
+    await real.copyFile(from, to, mode);
+    const now = new Date();
+    await real.utimes(to, now, now);
+  };
+  return { ...real, copyFile };
 });
 
 const files = { 'README.md': '# test\n', 'a.txt': 'one\ntwo\nthree\n', 'b.txt': 'b\n' };
@@ -331,5 +342,22 @@ describe.runIf(hasGit())('lanes', { timeout: 60_000 }, () => {
     expect(diff).not.toContain('before the task');
     expect(repo.git('diff', '--cached', '--name-only').trim()).toBe('');
     expect(await snapshotFolder(tempDir())).toBeNull();
+  });
+
+  it('sees an edit of the same size in the second the index was written', async () => {
+    const repo = initGitRepo({ 'a.txt': 'a\n' });
+    repo.git('config', 'core.autocrlf', 'false');
+    // The change time can not be set from here, so git has to go by the other one.
+    repo.git('config', 'core.trustctime', 'false');
+    const file = join(repo.dir, 'a.txt');
+    const second = Math.floor(Date.now() / 1000) - 60;
+    utimesSync(file, second, second);
+    repo.git('add', '.');
+    utimesSync(join(repo.dir, '.git/index'), second, second);
+
+    const since = await snapshotFolder(repo.dir);
+    writeTree(repo.dir, { 'a.txt': 'A\n' });
+    utimesSync(file, second, second);
+    expect(await folderDiff(repo.dir, since ?? '')).toContain('+A');
   });
 });

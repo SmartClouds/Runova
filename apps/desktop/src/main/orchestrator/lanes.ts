@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { appendFile, copyFile, mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { defaultWorktreePath, TEAM_FOLDER, uniquePath } from '@runova/core';
@@ -508,6 +508,20 @@ export async function cleanRun(
 }
 
 /**
+ * Copies git's index together with its time. Git reads a file again when it is not older than the
+ * index, because an edit in the same second that keeps the size looks like no edit at all. A copy
+ * with a time of its own would look newer than such a file, and the edit would be missed.
+ */
+async function copyIndex(source: string, copy: string): Promise<void> {
+  // The time is read first, so an index written meanwhile only makes git check more files.
+  const { mtimeMs } = await stat(source);
+  await copyFile(source, copy);
+  // Whole seconds, rounded down: earlier is safe, later is not.
+  const seconds = Math.floor(mtimeMs / 1000);
+  await utimes(copy, seconds, seconds);
+}
+
+/**
  * The state of a folder the team shares with the user, as a tree git can compare with. It is made
  * with an index of its own, so what the user has staged is not touched. Null without git.
  */
@@ -520,7 +534,8 @@ export async function snapshotFolder(folder: string): Promise<string | null> {
   const env = { GIT_INDEX_FILE: copy };
   try {
     // Starting from the real index saves hashing every file again.
-    await copyFile(source, copy).catch(() => undefined);
+    // Without a copy git starts an empty one, which is slower and just as right.
+    await copyIndex(source, copy).catch(() => rm(copy, { force: true }));
     await git(folder, ['add', '-A', '--', '.'], SLOW_MS, env);
     return (await git(folder, ['write-tree'], SLOW_MS, env)).trim();
   } catch {
