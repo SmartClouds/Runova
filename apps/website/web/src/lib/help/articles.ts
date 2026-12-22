@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Loader } from 'astro/loaders';
+import helpImageSizes from '../../../../../desktop/src/shared/help/images.json';
 import {
   HELP_CATEGORIES,
   parseArticle,
   resolveHelpLink,
 } from '../../../../../desktop/src/shared/help/parse';
-import helpImageSizes from '../../../../../desktop/src/shared/help/images.json';
 import { applyHelpFilter } from './filter';
 
 export interface HelpImageSize {
