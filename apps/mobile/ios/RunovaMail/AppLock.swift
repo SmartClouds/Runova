@@ -18,12 +18,18 @@ final class AppLock: ObservableObject {
 
     private let settings: UserDefaults
     private let now: () -> TimeInterval
+    private let whenLocked: @MainActor () -> Void
     private var leftAt: TimeInterval?
     private var isAsking = false
 
-    init(settings: UserDefaults = MailGroup.settings, now: @escaping () -> TimeInterval = secondsRunning) {
+    /// `whenLocked` closes what is open above the app, such as an attachment, which the lock is not in front of.
+    init(
+        settings: UserDefaults = MailGroup.settings, now: @escaping () -> TimeInterval = secondsRunning,
+        whenLocked: @escaping @MainActor () -> Void = { Front.closeAll() }
+    ) {
         self.settings = settings
         self.now = now
+        self.whenLocked = whenLocked
         isOn = settings.bool(forKey: MailGroup.lock)
         isLocked = settings.bool(forKey: MailGroup.lock)
     }
@@ -43,7 +49,10 @@ final class AppLock: ObservableObject {
     func returned() {
         guard let leftAt else { return }
         self.leftAt = nil
-        if isOn && now() - leftAt >= lockAfter { isLocked = true }
+        if isOn && now() - leftAt >= lockAfter {
+            isLocked = true
+            whenLocked()
+        }
     }
 
     func unlocked() { isLocked = false }

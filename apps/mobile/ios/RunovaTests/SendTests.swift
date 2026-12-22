@@ -76,4 +76,18 @@ final class SendTests: XCTestCase {
             progressPercent: 44)
         try renderSnapshot(fixtureView(send: screen), "send-systems")
     }
+
+    func testCopiesOfPickedPhotosGoAfterADay() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? files.removeItem(at: folder) }
+        let (old, new) = (folder.appendingPathComponent("old"), folder.appendingPathComponent("new"))
+        for one in [old, new] { try files.createDirectory(at: one, withIntermediateDirectories: true) }
+        try files.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -25 * 60 * 60)], ofItemAtPath: old.path)
+
+        PickedMedia.tidy(folder)
+
+        XCTAssertFalse(files.fileExists(atPath: old.path))
+        XCTAssertTrue(files.fileExists(atPath: new.path))
+    }
 }

@@ -553,8 +553,6 @@ struct ErrorText: View {
     var body: some View { RunovaText(message, style: RunovaType.small, color: palette.destructive) }
 }
 
-private func digits(_ text: String, max: Int = 5) -> String { String(text.filter(\.isNumber).prefix(max)) }
-
 private struct RecordScreen: View {
     let form: CloudflareRecordFormView
     let intents: CloudflareIntents
@@ -677,7 +675,7 @@ private struct RecordScreen: View {
     }
 
     private func digitsOnly(_ binding: Binding<String>, max: Int = 5) -> Binding<String> {
-        Binding(get: { binding.wrappedValue }, set: { binding.wrappedValue = digits($0, max: max) })
+        Binding(get: { binding.wrappedValue }, set: { binding.wrappedValue = asciiDigits($0, max: max) })
     }
 }
 

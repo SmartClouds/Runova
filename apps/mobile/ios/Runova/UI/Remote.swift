@@ -253,7 +253,7 @@ private struct KeyboardPanel: View {
                 }
             }
             HStack(spacing: 8) {
-                RunovaTextField(value: $text, placeholder: "Type on the computer", icon: RunovaIcons.keyboard)
+                RunovaTextField(value: $text, placeholder: "Type on the computer", icon: RunovaIcons.keyboard, asIs: true)
                 RunovaButton(text: "Send", icon: RunovaIcons.send) {
                     if !text.isEmpty { intents.text(text) }
                     intents.key(.enter)

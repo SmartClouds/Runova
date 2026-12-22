@@ -388,16 +388,13 @@ final class AppModel: NSObject, ObservableObject {
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         sheet.excludedActivityTypes = [.postToFacebook, .postToTwitter, .postToWeibo, .assignToContact, .addToReadingList]
         sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
+        Front.show(sheet)
     }
 
     private static func share(_ path: String) { share(items: [URL(fileURLWithPath: path)]) }
 
     private static func share(items: [Any]) {
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
+        Front.show(UIActivityViewController(activityItems: items, applicationActivities: nil))
     }
 
     private var teamIntents: TeamIntents {

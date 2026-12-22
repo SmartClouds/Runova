@@ -42,4 +42,12 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertNil(pushAccountLabel(accountsJson: one, tag: "work-tag-123"))
         XCTAssertNil(pushAccountLabel(accountsJson: two, tag: nil))
     }
+
+    /// iOS ends an app that asks for one of these without saying why.
+    func testEverythingTheAppAsksForSaysWhy() {
+        for key in ["NSCameraUsageDescription", "NSFaceIDUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
+            let why = Bundle.main.object(forInfoDictionaryKey: key) as? String
+            XCTAssertFalse(why?.isEmpty ?? true, key)
+        }
+    }
 }

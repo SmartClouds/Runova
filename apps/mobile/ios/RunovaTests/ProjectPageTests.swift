@@ -68,7 +68,7 @@ final class ProjectPageTests: XCTestCase {
     func testSwitcher() throws {
         try renderSnapshot(
             RunovaTheme(dark: true) {
-                ProjectSwitcher(page: view().projectPage, read: { _ in nil }, onPick: { _ in }, onClose: {})
+                ProjectSwitcher(page: self.view().projectPage, read: { _ in nil }, onPick: { _ in }, onClose: {})
             }, "project-switcher")
     }
 

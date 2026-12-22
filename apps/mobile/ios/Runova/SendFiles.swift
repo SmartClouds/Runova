@@ -96,11 +96,20 @@ final class PickedURLs: PickedFiles, @unchecked Sendable {
 struct PickedMedia: Transferable {
     let url: URL
 
+    static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Send", isDirectory: true)
+
+    /// Deletes copies more than a day old. A newer one may still be going out, or be sent again.
+    static func tidy(_ folder: URL = folder, now: Date = Date()) {
+        let files = FileManager.default
+        for one in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            let made = (try? files.attributesOfItem(atPath: one.path))?[.modificationDate] as? Date ?? .distantPast
+            if now.timeIntervalSince(made) > 24 * 60 * 60 { try? files.removeItem(at: one) }
+        }
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .item) { received in
-            let folder = FileManager.default.temporaryDirectory
-                .appendingPathComponent("Send", isDirectory: true)
-                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let folder = Self.folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let copy = folder.appendingPathComponent(received.file.lastPathComponent)
             try FileManager.default.copyItem(at: received.file, to: copy)

@@ -59,6 +59,8 @@ targets:
       properties:
         NSFaceIDUsageDescription: Unlocks Runova and confirms it's you before showing a Vault secret.
         NSCameraUsageDescription: Reads the QR code that signs you in, and the codes you add to the Vault.
+        # Save Image in the share sheet runs in the app, and iOS ends an app that has no words for it.
+        NSPhotoLibraryAddUsageDescription: Saves a picture or video you share to your photos.
         # Files computers send to the phone (E114) show in the Files app, under Runova.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -169,6 +171,7 @@ targets:
       properties:
         NSFaceIDUsageDescription: Unlocks Runova Mail when app lock is on.
         NSCameraUsageDescription: Takes a photo to put in a message you write.
+        NSPhotoLibraryAddUsageDescription: Saves a picture or video from a message to your photos.
         RunovaKeychainGroup: $(AppIdentifierPrefix)com.runovahq.mail.shared
         RunovaAppGroup: group.com.runovahq.mail
         CFBundleURLTypes:

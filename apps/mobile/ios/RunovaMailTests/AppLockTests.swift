@@ -68,4 +68,16 @@ final class AppLockTests: XCTestCase {
 
         XCTAssertFalse(start().isLocked)
     }
+
+    /// An open attachment is above the lock screen, so locking has to close it.
+    func testLockingClosesWhatIsOpen() {
+        var closed = 0
+        let lock = AppLock(settings: settings, now: { self.now }, whenLocked: { closed += 1 })
+        lock.turn(on: true)
+
+        away(lock, lockAfter - 1)
+        XCTAssertEqual(closed, 0)
+        away(lock, lockAfter)
+        XCTAssertEqual(closed, 1)
+    }
 }

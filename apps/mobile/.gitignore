@@ -11,4 +11,7 @@ ios/build/
 ios/Generated/
 ios/GeneratedMail/
 ios/Frameworks/
+# XcodeGen writes these from project.yml.
+ios/*/Info.plist
+ios/*/*.entitlements
 .DS_Store

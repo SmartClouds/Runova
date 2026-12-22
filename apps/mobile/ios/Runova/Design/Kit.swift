@@ -422,6 +422,8 @@ struct RunovaTextField: View {
     var content: UITextContentType?
     /// Puts the cursor in the field, for a page that is about nothing else.
     var startsFocused = false
+    /// For text a computer reads, such as a command: iOS leaves its quotes and dashes alone.
+    var asIs = false
     /// Runs on the keyboard's return key, which then says Go.
     var onDone: (() -> Void)?
 
@@ -443,6 +445,7 @@ struct RunovaTextField: View {
                         TextField("", text: $value)
                     }
                 }
+                .typedAsIs(asIs)
                 .focused($focused)
                 .font(RunovaType.body.font)
                 .tint(palette.primary)

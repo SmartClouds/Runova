@@ -149,23 +149,7 @@ final class MailPhone: NSObject, Phone {
 
     // Showing things
 
-    private var front: UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        var front = scene?.keyWindow?.rootViewController
-        while let next = front?.presentedViewController, !next.isBeingDismissed { front = next }
-        return front
-    }
-
-    private func show(_ controller: UIViewController) {
-        guard let front else { return }
-        // On an iPad some of these are bubbles, which have to point at something.
-        controller.popoverPresentationController?.sourceView = front.view
-        controller.popoverPresentationController?.sourceRect = CGRect(
-            x: front.view.bounds.midX, y: front.view.bounds.midY, width: 0, height: 0)
-        controller.popoverPresentationController?.permittedArrowDirections = []
-        front.present(controller, animated: true)
-    }
+    private func show(_ controller: UIViewController) { Front.show(controller) }
 
     private func say(_ text: String) {
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
@@ -176,7 +160,7 @@ final class MailPhone: NSObject, Phone {
 
 extension MailPhone: ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        front?.view.window ?? ASPresentationAnchor()
+        Front.window ?? ASPresentationAnchor()
     }
 }
 

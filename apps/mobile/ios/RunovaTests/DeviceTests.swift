@@ -12,11 +12,12 @@ final class DeviceTests: XCTestCase {
 
     private func view(
         terminals: [TerminalItem] = [], terminal: TerminalView? = nil, processes: [TerminalProcessView] = [],
-        git: GitScreen? = nil, selected: String? = "p1", confirm: ConfirmView? = nil
+        git: GitScreen? = nil, gitMore: GitMoreScreen = GitMoreScreen(pr: nil, version: nil),
+        selected: String? = "p1", confirm: ConfirmView? = nil
     ) -> AppView {
         fixtureView(
             connection: connected, selected: selected, terminals: terminals, terminal: terminal,
-            processes: processes, git: git ?? emptyGit, confirm: confirm)
+            processes: processes, git: git ?? emptyGit, confirm: confirm, gitMore: gitMore)
     }
 
     private func run(_ text: String, fg: UInt32? = nil, cursor: Bool = false) -> RunView {
@@ -406,7 +407,7 @@ final class DeviceTests: XCTestCase {
 
     func testGitBranchSheet() throws {
         let root = RunovaTheme(dark: true) {
-            AppRoot(view: view(git: branchesScreen()), tab: .constant("git"), intents: AppIntents())
+            AppRoot(view: self.view(git: self.branchesScreen()), tab: .constant("git"), intents: AppIntents())
         }
         .environment(\.gitSheetPreset, GitSheetPreset(sheet: .branch("feat/search")))
         try renderSnapshot(root, "git-branch-sheet")
@@ -414,7 +415,7 @@ final class DeviceTests: XCTestCase {
 
     func testGitNewBranch() throws {
         let root = RunovaTheme(dark: true) {
-            AppRoot(view: view(git: branchesScreen()), tab: .constant("git"), intents: AppIntents())
+            AppRoot(view: self.view(git: self.branchesScreen()), tab: .constant("git"), intents: AppIntents())
         }
         .environment(\.gitSheetPreset, GitSheetPreset(sheet: .newBranch))
         try renderSnapshot(root, "git-new-branch")
@@ -538,7 +539,7 @@ final class DeviceTests: XCTestCase {
     func testDeviceMenu() throws {
         let shell = RunovaTheme(dark: true) {
             DeviceShell(
-                view: fixtureView(connection: connected), connection: connected, tab: .constant("vault"),
+                view: fixtureView(connection: self.connected), connection: self.connected, tab: .constant("vault"),
                 intents: AppIntents(), showsMenu: true)
         }
         try renderSnapshot(shell, "device-menu")
@@ -608,6 +609,15 @@ final class DeviceTests: XCTestCase {
     func testMonitorDetail() throws {
         let (api, _) = monitors
         let fact = { (label: String, value: String) in MonitorFactView(label: label, value: value) }
+        // On their own with a type, since Swift gives up on them inside the big value below.
+        let points: [Double?] = (0..<24).map { (hour: Int) -> Double? in
+            if hour == 6 { return nil }
+            return 40 + Double(hour % 7) * 5
+        }
+        let peaks: [Double?] = (0..<24).map { (hour: Int) -> Double? in
+            if hour == 6 { return nil }
+            return 90 + Double(hour % 4) * 40
+        }
         let detail = MonitorDetailView(
             monitor: api,
             stats: [
@@ -615,8 +625,7 @@ final class DeviceTests: XCTestCase {
                 fact("Slowest", "900 ms"),
             ],
             chart: MonitorChartView(
-                points: (0..<24).map { $0 == 6 ? nil : 40 + Double($0 % 7) * 5 },
-                peaks: (0..<24).map { $0 == 6 ? nil : 90 + Double($0 % 4) * 40 },
+                points: points, peaks: peaks,
                 max: 500, yLabels: ["500 ms", "250 ms", "0"], lineLabel: "Median", peakLabel: "Slowest 5%",
                 startLabel: "24h ago", endLabel: "Now"),
             services: [

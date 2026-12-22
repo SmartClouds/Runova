@@ -62,4 +62,27 @@ final class InboxTests: XCTestCase {
         XCTAssertNil(inboxLink(agent, connected: false))
         XCTAssertEqual(inboxLink(monitor, connected: false), "Open monitors")
     }
+
+    @MainActor
+    func testATapThatStartsTheAppWaitsForIt() throws {
+        let tap = try XCTUnwrap(
+            PushTap(["category": "deploy", "notificationId": "42", "itemId": "prod", "account": "work"]))
+        let taps = PushTaps()
+        taps.tapped(tap)
+
+        var opened: [PushTap] = []
+        taps.open = { opened.append($0) }
+        XCTAssertEqual(opened, [tap])
+        XCTAssertEqual(tap.notificationId, 42)
+
+        // Only once, and the next one goes straight in.
+        taps.open = { opened.append($0) }
+        XCTAssertEqual(opened.count, 1)
+        taps.tapped(tap)
+        XCTAssertEqual(opened.count, 2)
+    }
+
+    func testAPushWithoutACategoryOpensNothing() {
+        XCTAssertNil(PushTap(["notificationId": "42"]))
+    }
 }

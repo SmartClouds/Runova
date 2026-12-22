@@ -166,7 +166,8 @@ final class SettingsTests: StageCase {
         stage.tap("Open the app")
         stage.assertAsked("copy secret JBSW Y3DP EHPK 3PXP", "link otpauth://totp/Runova")
         stage.core.answers["confirmTwoFactor"] = ["AAAA-BBBB", "CCCC-DDDD"]
-        stage.type("123456", into: "Code")
+        // As a Persian keyboard types it. The core reads only 0 to 9.
+        stage.type("۱۲۳۴۵۶", into: "Code")
         stage.tap("Turn on")
         try stage.snapshot("settings-recovery-codes")
         stage.tap("I have saved them")

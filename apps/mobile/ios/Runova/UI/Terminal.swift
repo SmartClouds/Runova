@@ -192,7 +192,7 @@ private struct TerminalInput: View {
             HStack(spacing: 8) {
                 RunovaTextField(
                     value: $text, placeholder: "Type a command", icon: RunovaIcons.terminal, label: "Command",
-                    onDone: send)
+                    asIs: true, onDone: send)
                 Button(action: send) {
                     RunovaIcon(glyph: RunovaIcons.send, size: 15, color: palette.primaryForeground)
                         .frame(width: 44, height: 44)

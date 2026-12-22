@@ -665,7 +665,7 @@ private struct BoardListEditor: View {
         RunovaTextField(value: $limit, placeholder: "No limit", label: "How many cards at most")
             .keyboardType(.numberPad)
             .onChange(of: limit) { typed in
-                let kept = String(typed.filter(\.isNumber).prefix(3))
+                let kept = asciiDigits(typed, max: 3)
                 if kept != typed { limit = kept }
             }
         RunovaButton(text: "Save", enabled: !boardTrimmed(name).isEmpty) {

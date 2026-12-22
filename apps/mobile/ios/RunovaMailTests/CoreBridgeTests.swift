@@ -62,4 +62,12 @@ final class CoreBridgeTests: XCTestCase {
         store.remove(key: "test")
         XCTAssertNil(store.get(key: "test"))
     }
+
+    /// iOS ends an app that asks for one of these without saying why.
+    func testEverythingTheAppAsksForSaysWhy() {
+        for key in ["NSCameraUsageDescription", "NSFaceIDUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
+            let why = Bundle.main.object(forInfoDictionaryKey: key) as? String
+            XCTAssertFalse(why?.isEmpty ?? true, key)
+        }
+    }
 }

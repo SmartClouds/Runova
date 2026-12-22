@@ -28,13 +28,15 @@ struct RunovaMailApp: App {
                     default: break
                     }
                 }
-                .overlay {
-                    // What the app switcher shows of a locked app.
-                    if phase != .active && delegate.lock.isOn { Cover() }
-                }
+                // What the app switcher shows of a locked app.
+                .privacyCover(phase != .active && delegate.lock.isOn, color: cover)
         }
     }
 }
+
+/// The color of the app's own cards, for the phone's light or dark side.
+private let cover = Color(
+    uiColor: UIColor { UIColor(($0.userInterfaceStyle == .dark ? RunovaTokens.dark : RunovaTokens.light).card) })
 
 private struct Root: View {
     @ObservedObject var model: MailModel
@@ -117,13 +119,5 @@ private struct Starting: View {
                 MailLogo(size: 112)
             }
         }
-    }
-}
-
-private struct Cover: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        (scheme == .dark ? RunovaTokens.dark : RunovaTokens.light).card.ignoresSafeArea()
     }
 }

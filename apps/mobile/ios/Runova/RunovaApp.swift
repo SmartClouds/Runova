@@ -13,30 +13,34 @@ struct RunovaApp: App {
                 .onAppear {
                     push.model = model
                     model.start()
+                    push.taps.open = { [weak model] in
+                        model?.openPush(
+                            category: $0.category, notificationId: $0.notificationId, itemId: $0.itemId, account: $0.account)
+                    }
                     model.askForNotifications()
+                    Task.detached(priority: .background) { PickedMedia.tidy() }
                 }
                 .onChange(of: phase) { model.scene($0) }
-                .overlay {
-                    // iOS has no way to refuse a screenshot, but the app switcher can show this instead.
-                    // A Cloudflare secret on show hides the same way, and so does the whole app with a passcode set.
-                    // So do the codes (E185), a code's key once shown, and a new recovery phrase.
-                    if phase != .active
-                        && (model.view?.vault.onShow == true || model.view?.cloudflare.revealedSecret != nil
-                            || model.view?.recoveryPhrases.revealed != nil
-                            || model.view?.codes.onShow == true || model.view?.codes.revealed != nil
-                            || model.view?.codes.setUp?.phrase.isEmpty == false
-                            || model.view?.lock.enabled == true)
-                    {
-                        RunovaTokens.dark.background.ignoresSafeArea()
-                    }
-                }
+                .onChange(of: model.view?.lock.locked == true) { if $0 { Front.closeAll() } }
+                .privacyCover(phase != .active && hidesInSwitcher, color: RunovaTokens.dark.background)
         }
+    }
+
+    /// iOS has no way to refuse a screenshot, but the app switcher can show a cover instead.
+    /// A Cloudflare secret on show hides the same way, and so does the whole app with a passcode set.
+    /// So do the codes (E185), a code's key once shown, and a new recovery phrase.
+    private var hidesInSwitcher: Bool {
+        guard let view = model.view else { return false }
+        return view.vault.onShow || view.cloudflare.revealedSecret != nil || view.recoveryPhrases.revealed != nil
+            || view.codes.onShow || view.codes.revealed != nil || view.codes.setUp?.phrase.isEmpty == false
+            || view.lock.enabled
     }
 }
 
 /// Where iOS delivers the push token and any push the user taps.
 final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     weak var model: AppModel?
+    @MainActor let taps = PushTaps()
 
     func application(
         _ application: UIApplication,
@@ -55,15 +59,8 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let info = response.notification.request.content.userInfo
-        if let category = info["category"] as? String {
-            let id = (info["notificationId"] as? String).flatMap(Int64.init) ?? (info["notificationId"] as? Int64)
-            let item = info["itemId"] as? String
-            // The tag of the account the push came for, when the phone holds more than one (E118).
-            let account = info["account"] as? String
-            Task { @MainActor in
-                self.model?.openPush(category: category, notificationId: id, itemId: item, account: account)
-            }
+        if let tap = PushTap(response.notification.request.content.userInfo) {
+            Task { @MainActor in self.taps.tapped(tap) }
         }
         completionHandler()
     }

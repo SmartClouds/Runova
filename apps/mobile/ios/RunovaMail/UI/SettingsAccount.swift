@@ -279,11 +279,11 @@ private struct KeyForm: View {
     @Environment(\.phone) private var phone
     @Environment(\.palette) private var palette
 
-    private var isReady: Bool { code.filter(\.isNumber).count >= 6 }
+    private var isReady: Bool { asciiDigits(code).count >= 6 }
 
     private func save() {
         guard isReady else { return }
-        asking.ask { onDone(try await core.confirmTwoFactor(account: account, code: code)) }
+        asking.ask { onDone(try await core.confirmTwoFactor(account: account, code: asciiDigits(code))) }
     }
 
     var body: some View {

@@ -1,18 +1,6 @@
 import SwiftUI
 import UIKit
 
-private struct RunovaMotionKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
-extension EnvironmentValues {
-    /// Off in tests, so a screenshot is always the finished picture.
-    var runovaMotion: Bool {
-        get { self[RunovaMotionKey.self] }
-        set { self[RunovaMotionKey.self] = newValue }
-    }
-}
-
 /// One of the files in the shared brand folder.
 func brandImage(_ name: String, _ ext: String) -> UIImage? {
     Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "brand")

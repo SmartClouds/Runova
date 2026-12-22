@@ -140,7 +140,7 @@ final class CodesTests: XCTestCase {
     func testAComputersVaultPageHasTheCodesBesideItsPasswords() throws {
         let root = RunovaTheme(dark: true) {
             DeviceShell(
-                view: fixtureView(connection: connected, codes: listed), connection: connected,
+                view: fixtureView(connection: self.connected, codes: listed), connection: self.connected,
                 tab: .constant("vault"), intents: AppIntents(), vaultPart: 1)
         }
         try renderSnapshot(root.environment(\.codeClock, now), "codes-on-a-computer")
