@@ -77,7 +77,7 @@ Every session updates `docs/tasks/handoffs/T001.md` (for task T001) with these s
 - **continue**: the session ran out of budget. A fresh session starts on the same task and carries on from the Next step.
 - **blocked**: the relay pauses and tells you why.
 
-With Claude Code, Runova watches the session's real context use. When it passes 80% of the budget, the session is told to finish its current step, write the handoff and stop, so no session runs past its budget and long tasks still finish. If a session tries to stop without writing its handoff, it is asked to write it first.
+With Claude Code, Runova watches the session's real context use. When it passes 80% of the budget, the session is told to finish its current step, write the handoff and stop, so no session runs past its budget and long tasks still finish. With a large budget it is told earlier, at 80% of the size where Claude Code compacts the conversation: 320K on a model with 1M of context, 160K on a 200K one. If a session tries to stop without writing its handoff, it is asked to write it first.
 
 ## Tasks bigger than the budget
 

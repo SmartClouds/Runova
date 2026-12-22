@@ -123,8 +123,31 @@ export async function readCodexContext(
   return lines ? codexContextFromLines(lines) : null;
 }
 
-/** The context window a Claude model id implies: 1M for the `[1m]` variants, else 200K. */
-export function contextWindowFor(model: string | undefined): number | null {
+const STANDARD_WINDOW = 200_000;
+export const LARGE_WINDOW = 1_000_000;
+/** Where Claude Code compacts a native 1M model by default, well before the window is full. */
+const LARGE_COMPACTION_WINDOW = 400_000;
+
+/**
+ * Whether Claude Code gives this model 1M of context without the `[1m]` suffix: Fable, Mythos,
+ * Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5. The minor version is one or two digits,
+ * so the date in `claude-sonnet-4-20250514` is not read as one.
+ */
+function hasLargeWindowByDefault(model: string): boolean {
+  const match = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/i.exec(model);
+  if (!match) return false;
+  const [, family, major, minor = '0'] = match;
+  if (/^(fable|mythos)$/i.test(family) || Number(major) >= 5) return true;
+  return family.toLowerCase() === 'opus' && Number(major) === 4 && Number(minor) >= 7;
+}
+
+/**
+ * How far a Claude Code session on this model gets before it is compacted. Where the model has 1M
+ * of context by default, Claude Code compacts at 400K unless told otherwise. Elsewhere it is the
+ * whole window: 1M for the `[1m]` variants, 200K for the rest.
+ */
+export function compactionWindowFor(model: string | undefined): number | null {
   if (!model) return null;
-  return /\[1m\]|1m-context|-1m\b/i.test(model) ? 1_000_000 : 200_000;
+  if (hasLargeWindowByDefault(model)) return LARGE_COMPACTION_WINDOW;
+  return /\[1m\]|1m-context|-1m\b/i.test(model) ? LARGE_WINDOW : STANDARD_WINDOW;
 }

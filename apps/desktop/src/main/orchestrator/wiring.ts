@@ -22,7 +22,7 @@ import { broadcastToWindows } from '../ipc/send';
 import { runningSessionIds, subscribeTerminalExit } from '../ipc/terminal';
 import { forwardNotification } from '../notifications/forward';
 import { showOsNotification } from '../notifications/osNotification';
-import { contextWindowFor, readContextTokens } from '../relay/contextMeter';
+import { compactionWindowFor, readContextTokens } from '../relay/contextMeter';
 import { planCommitter, schedulePlanCommit } from '../relay/planCommit';
 import { getRelayRuntime } from '../relay/runtime';
 import { relaySettings } from '../relay/store';
@@ -246,7 +246,7 @@ export async function startOrchestratorService(): Promise<void> {
       return guardThreshold({
         budget: options.defaultBudget,
         share: options.guardShare,
-        window: contextWindowFor(agentStatus.model(tabId)),
+        window: compactionWindowFor(agentStatus.model(tabId)),
       });
     },
     armGuard: setContextGuard,

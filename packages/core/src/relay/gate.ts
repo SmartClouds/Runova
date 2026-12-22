@@ -139,12 +139,13 @@ export function isHandoffFresh(
   return mtimeAtStart === null || handoff.mtimeMs > mtimeAtStart;
 }
 
-/** Tokens left free below the model's window, so Claude Code's own compaction never comes first. */
+/** Tokens left free below where Claude Code compacts, so its own compaction never comes first. */
 const WINDOW_HEADROOM = 0.8;
 
 /**
- * Where the context guard fires: a share of the leg's budget, and never so close to the model's
- * window that the CLI compacts the conversation before the agent is told to hand off.
+ * Where the context guard fires: a share of the leg's budget, and never so close to `window`, the
+ * size at which the CLI compacts the conversation, that it does so before the agent is told to hand
+ * off.
  */
 export function guardThreshold(input: {
   budget: number;

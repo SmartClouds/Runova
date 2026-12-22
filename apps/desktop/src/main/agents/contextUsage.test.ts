@@ -31,11 +31,15 @@ function reply(input: number, read: number, create: number): string {
 
 describe('contextUsageFor', () => {
   it('measures against the window the model implies', () => {
-    expect(contextUsageFor(84_100, 'claude-opus-5-5')).toEqual({
+    expect(contextUsageFor(84_100, 'claude-sonnet-4-6')).toEqual({
       tokens: 84_100,
       window: 200_000,
     });
-    expect(contextUsageFor(84_100, 'claude-opus-5-5[1m]')).toEqual({
+    expect(contextUsageFor(84_100, 'claude-opus-5-6')).toEqual({
+      tokens: 84_100,
+      window: 400_000,
+    });
+    expect(contextUsageFor(84_100, 'claude-sonnet-4-6[1m]')).toEqual({
       tokens: 84_100,
       window: 1_000_000,
     });
@@ -45,10 +49,15 @@ describe('contextUsageFor', () => {
     expect(contextUsageFor(5_000, undefined)).toEqual({ tokens: 5_000, window: 200_000 });
   });
 
-  it('takes the 1M window when the context is already past the standard one', () => {
+  it('takes the 1M window when the context is already past the compaction point', () => {
     // Transcripts record the model id without its `[1m]` suffix.
-    expect(contextUsageFor(250_000, 'claude-opus-5-5')).toEqual({
+    expect(contextUsageFor(250_000, 'claude-opus-4-6')).toEqual({
       tokens: 250_000,
+      window: 1_000_000,
+    });
+    // A session told to compact later than 400K.
+    expect(contextUsageFor(450_000, 'claude-opus-5-6')).toEqual({
+      tokens: 450_000,
       window: 1_000_000,
     });
   });
@@ -79,7 +88,7 @@ describe('readSessionContextUsage', () => {
     const path = join(dir, 'abc.jsonl');
     writeFileSync(path, `${reply(10, 1_000, 0)}\n${reply(100, 80_000, 4_000)}\n`);
     tracker.transcriptPath.mockImplementation((id) => (id === 'tab-1' ? path : null));
-    tracker.model.mockImplementation((id) => (id === 'tab-1' ? 'claude-opus-5-5[1m]' : undefined));
+    tracker.model.mockImplementation((id) => (id === 'tab-1' ? 'claude-opus-4-6[1m]' : undefined));
     expect(await readSessionContextUsage('tab-1')).toEqual({ tokens: 84_100, window: 1_000_000 });
     expect(await readSessionContextUsage('tab-2')).toBeNull();
   });

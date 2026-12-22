@@ -31,7 +31,7 @@ import { getOrchestratorRuntime } from '../orchestrator/runtime';
 import { store } from '../store';
 import { findProjectScope } from '../worktrees/resolve';
 import { projectFor } from './board';
-import { contextWindowFor, readContextTokens } from './contextMeter';
+import { compactionWindowFor, readContextTokens } from './contextMeter';
 import { launchRelayLeg } from './launch';
 import { handleRelayMcp } from './mcp/tools';
 import { schedulePlanCommit } from './planCommit';
@@ -172,7 +172,7 @@ export async function startRelayService(): Promise<void> {
     transcriptPath: (tabId) => agentStatus.transcriptPath(tabId),
     sessionModel: (tabId) => agentStatus.model(tabId),
     readContext: readContextTokens,
-    contextWindow: contextWindowFor,
+    contextWindow: compactionWindowFor,
     watchExit: (tabId, listener) => subscribeTerminalExit(tabId, listener),
     liveSessions: runningSessionIds,
     adoptSession: async (leg, relay) => {

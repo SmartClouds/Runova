@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   codexContextFromLines,
+  compactionWindowFor,
   contextTokensFromLines,
-  contextWindowFor,
   readContextTokens,
 } from './contextMeter';
 
@@ -75,11 +75,42 @@ describe('readContextTokens', () => {
   });
 });
 
-describe('contextWindowFor', () => {
-  it('knows the 1M variants', () => {
-    expect(contextWindowFor('claude-opus-5-5[1m]')).toBe(1_000_000);
-    expect(contextWindowFor('claude-sonnet-5-5')).toBe(200_000);
-    expect(contextWindowFor(undefined)).toBeNull();
+describe('compactionWindowFor', () => {
+  it('stops at 400K on the models that have 1M by default, where Claude Code compacts them', () => {
+    for (const model of [
+      'claude-fable-5-2',
+      'claude-fable-5',
+      'claude-mythos-5-2',
+      'claude-opus-5-6',
+      'claude-opus-5-5-20260922',
+      'claude-opus-5',
+      'claude-opus-4-8',
+      'claude-opus-4-7',
+      'claude-sonnet-5-6',
+      'claude-sonnet-5-6[1m]',
+      'claude-sonnet-5',
+      'claude-haiku-5-5',
+      'us.anthropic.claude-opus-5-6',
+    ]) {
+      expect(compactionWindowFor(model), model).toBe(400_000);
+    }
+  });
+
+  it('is 200K on older models unless they ask for 1M', () => {
+    for (const model of [
+      'claude-opus-4-6',
+      'claude-sonnet-4-6',
+      // A date after the version is not a minor version.
+      'claude-sonnet-4-20250514',
+      'claude-opus-4-20250514',
+      'claude-haiku-4-5-20251001',
+      'claude-3-5-sonnet-20241022',
+      'gpt-6.2-sol',
+    ]) {
+      expect(compactionWindowFor(model), model).toBe(200_000);
+    }
+    expect(compactionWindowFor('claude-opus-4-6[1m]')).toBe(1_000_000);
+    expect(compactionWindowFor(undefined)).toBeNull();
   });
 });
 
