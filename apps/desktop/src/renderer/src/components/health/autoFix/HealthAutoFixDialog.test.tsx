@@ -127,7 +127,7 @@ describe('HealthAutoFixDialog', () => {
     const view = await dialog();
 
     await pick(user, view, 'Project', 'Admin');
-    await pick(user, view, 'Model', 'Opus 5.5');
+    await pick(user, view, 'Model', 'Opus 5.6');
     await user.click(within(view).getByRole('radio', { name: 'High' }));
     await pick(user, view, 'Permissions', 'Accept edits');
     await user.clear(within(view).getByLabelText('Fix prompt'));
@@ -138,7 +138,7 @@ describe('HealthAutoFixDialog', () => {
       cliId: 'claude-code',
       prompt: 'Fix it now.',
       runArgs: ['--model', 'opus', '--effort', 'high', '--permission-mode', 'acceptEdits'],
-      runLabel: 'Opus 5.5 · High · Accept edits',
+      runLabel: 'Opus 5.6 · High · Accept edits',
       submit: true,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -191,7 +191,7 @@ describe('HealthAutoFixDialog', () => {
 
     await user.click(within(view).getByRole('radio', { name: 'Deploy AI' }));
     await pick(user, view, 'AI', /Claude Code/);
-    await pick(user, view, 'Model', 'Opus 5.5');
+    await pick(user, view, 'Model', 'Opus 5.6');
     await user.click(within(view).getByRole('radio', { name: 'Low' }));
     await user.click(within(view).getByRole('radio', { name: 'Auto-run diagnostics' }));
     await user.click(within(view).getByRole('radio', { name: 'Read and edit' }));

@@ -9,22 +9,22 @@ import { PIPER_VOICE_MODELS, PIPER_VOICES_REVISION } from './piperVoices.generat
  * labels on usage windows.
  *
  * Each entry keeps the three names a model goes by apart:
- * - `label` is what people read ("Opus 5.5").
+ * - `label` is what people read ("Opus 5.6").
  * - `cliArg` is what goes after the CLI's model flag ("opus").
- * - `apiId` is the id the provider's API and logs use ("claude-opus-5-5"). Cost estimates match it
+ * - `apiId` is the id the provider's API and logs use ("claude-opus-5-6"). Cost estimates match it
  *   against MODEL_PRICES by prefix.
  *
  * This file imports nothing, so any module can read it without an import cycle.
  */
 
 export interface CatalogModel {
-  /** What people read, e.g. "Opus 5.5". */
+  /** What people read, e.g. "Opus 5.6". */
   label: string;
   /** Model family without the version, e.g. "Opus". */
   family?: string;
   /** Value for the CLI's model flag, e.g. "opus". */
   cliArg?: string;
-  /** Id the provider's API and logs use, e.g. "claude-opus-5-5". */
+  /** Id the provider's API and logs use, e.g. "claude-opus-5-6". */
   apiId?: string;
 }
 
@@ -38,12 +38,12 @@ export interface CatalogModelOption {
 
 export const CLAUDE_MODELS = {
   haiku: { label: 'Haiku 5.5', family: 'Haiku', cliArg: 'haiku', apiId: 'claude-haiku-5-5' },
-  sonnet: { label: 'Sonnet 5.5', family: 'Sonnet', cliArg: 'sonnet', apiId: 'claude-sonnet-5-5' },
-  opus: { label: 'Opus 5.5', family: 'Opus', cliArg: 'opus', apiId: 'claude-opus-5-5' },
+  sonnet: { label: 'Sonnet 5.6', family: 'Sonnet', cliArg: 'sonnet', apiId: 'claude-sonnet-5-6' },
+  opus: { label: 'Opus 5.6', family: 'Opus', cliArg: 'opus', apiId: 'claude-opus-5-6' },
   fable: { label: 'Fable 5.2', family: 'Fable', cliArg: 'fable', apiId: 'claude-fable-5-2' },
 } as const satisfies Record<string, CatalogModel>;
 
-/** Claude family names, e.g. for reading "Set model to Opus 5.5" out of a transcript. */
+/** Claude family names, e.g. for reading "Set model to Opus 5.6" out of a transcript. */
 export const CLAUDE_FAMILIES: readonly string[] = Object.values(CLAUDE_MODELS).map((m) => m.family);
 
 /**
@@ -658,24 +658,27 @@ export interface ModelPrice {
 /**
  * Hand-maintained subset of model pricing (USD per 1,000,000 tokens), in the spirit of LiteLLM's
  * price map. Keys are matched by longest prefix against the model id, so dated variants
- * ("claude-sonnet-5-5-20260101") fall through to their base entry. Older ids stay listed because
+ * ("claude-sonnet-5-6-20260101") fall through to their base entry. Older ids stay listed because
  * past logs still name them.
  */
 export const MODEL_PRICES: Record<string, ModelPrice> = {
   // Anthropic (Claude). Cache read is a tenth of the input rate; cache write carries a 1.25×
   // premium (the 5-minute TTL, which is what the CLIs use). Opus dropped from $15/$75 to $5/$25
   // at 4.5, so the newer Opus ids need their own entries; longest-prefix keeps 4.0/4.1 on the
-  // old rate. Opus 5.5 is cheaper again, and its cache reads are 5% of input rather than 10%.
+  // old rate. Opus 5.5 and 5.6 are cheaper again, and their cache reads are 5% of input rather
+  // than 10%.
   // Fable 5.1 (and Mythos 5.1) keep Fable 5's rates but cut cache reads to $0.25. Fable 5.2 (and
   // Mythos 5.2) cost less: $8/$40, with cache reads at $0.20. Sonnet dropped to $2/$10 at 5, with
-  // cache reads at $0.20, and Sonnet 5.5 halved them to $0.10. Haiku 5.5 is $0.10/$0.50 for
-  // prompts up to 100k tokens (longer ones cost $0.50/$2.50, which this flat table doesn't model).
+  // cache reads at $0.20, and Sonnet 5.5 halved them to $0.10, as 5.6 keeps them. Haiku 5.5 is
+  // $0.10/$0.50 for prompts up to 100k tokens (longer ones cost $0.50/$2.50, which this flat
+  // table doesn't model).
   'claude-fable-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
   'claude-fable-5-1': { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
   'claude-fable-5': { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
   'claude-mythos-5-2': { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
   'claude-mythos-5-1': { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
   'claude-mythos-5': { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
+  'claude-opus-5-6': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
@@ -684,6 +687,7 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   'claude-opus-4-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   'claude-opus-4': { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 },
   'claude-sonnet-4': { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },

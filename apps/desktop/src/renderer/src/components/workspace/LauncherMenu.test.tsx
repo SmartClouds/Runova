@@ -109,7 +109,7 @@ describe('LauncherMenu agent rows', () => {
   it('does not let a digit typed in a flyout start another agent', async () => {
     const { user } = await openMenu();
     await openFlyout(user, /Claude Code CLI/);
-    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.5') });
+    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.6') });
     opus.focus();
     await user.keyboard('2');
     expect(terminalTabs()).toHaveLength(0);
@@ -120,25 +120,25 @@ describe('LauncherMenu model and effort picker', () => {
   it('starts Claude Code on the picked model', async () => {
     const { user } = await openMenu();
     await openFlyout(user, /Claude Code CLI/);
-    await user.click(await screen.findByRole('menuitem', { name: row('Opus 5.5') }));
-    expect(lastLaunch()).toEqual({ input: 'claude --model opus\r', label: 'Opus 5.5' });
+    await user.click(await screen.findByRole('menuitem', { name: row('Opus 5.6') }));
+    expect(lastLaunch()).toEqual({ input: 'claude --model opus\r', label: 'Opus 5.6' });
   });
 
   it('starts it on a model and effort picked in the second flyout', async () => {
     const { user } = await openMenu();
-    await openClaudeModel(user, 'Opus 5.5');
-    expect(await screen.findByText('Effort for Opus 5.5')).toBeInTheDocument();
+    await openClaudeModel(user, 'Opus 5.6');
+    expect(await screen.findByText('Effort for Opus 5.6')).toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'High' }));
     expect(lastLaunch()).toEqual({
       input: 'claude --model opus --effort high\r',
-      label: 'Opus 5.5 · High',
+      label: 'Opus 5.6 · High',
     });
   });
 
   it('starts the model alone from the second flyout, leaving the effort to the defaults', async () => {
     useCliStore.setState({ cliLaunchDefaults: { 'claude-code': { effort: 'low' } } });
     const { user } = await openMenu();
-    await openClaudeModel(user, 'Opus 5.5');
+    await openClaudeModel(user, 'Opus 5.6');
     const bare = await screen.findByRole('menuitem', { name: /Default effort/ });
     expect(within(bare).getByText('Your setting: Low')).toBeInTheDocument();
     await user.click(bare);
@@ -193,7 +193,7 @@ describe('LauncherMenu model and effort picker', () => {
     useCliStore.setState({ cliLaunchDefaults: { 'claude-code': { mode: 'plan' } } });
     const { user } = await openMenu();
     await openFlyout(user, /Claude Code CLI/);
-    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.5') });
+    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.6') });
     await user.keyboard('{Alt>}');
     await user.click(opus);
     await user.keyboard('{/Alt}');
@@ -237,7 +237,7 @@ describe('LauncherMenu flyout details', () => {
   it('shows each Claude model with its tier and none for Cursor', async () => {
     const { user } = await openMenu();
     await openFlyout(user, /Claude Code CLI/);
-    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.5') });
+    const opus = await screen.findByRole('menuitem', { name: row('Opus 5.6') });
     expect(within(opus).getByText('Deep')).toBeInTheDocument();
     const haiku = screen.getByRole('menuitem', { name: row('Haiku 5.5') });
     expect(within(haiku).getByText('Fast')).toBeInTheDocument();
@@ -274,10 +274,10 @@ describe('LauncherMenu flyout details', () => {
     const { user } = await openMenu();
     await openFlyout(user, /Claude Code CLI/);
     const bare = await screen.findByRole('menuitem', { name: /Launch with defaults/ });
-    expect(within(bare).getByText('Opus 5.5 · High')).toBeInTheDocument();
-    const opus = screen.getByRole('menuitem', { name: row('Opus 5.5') });
+    expect(within(bare).getByText('Opus 5.6 · High')).toBeInTheDocument();
+    const opus = screen.getByRole('menuitem', { name: row('Opus 5.6') });
     expect(within(opus).getByText('Launch default')).toBeInTheDocument();
-    const sonnet = screen.getByRole('menuitem', { name: row('Sonnet 5.5') });
+    const sonnet = screen.getByRole('menuitem', { name: row('Sonnet 5.6') });
     expect(within(sonnet).queryByText('Launch default')).toBeNull();
   });
 

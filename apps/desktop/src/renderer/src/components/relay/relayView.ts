@@ -103,7 +103,7 @@ export function cliName(cliId: string): string {
   return getCliDefinition(cliId)?.name ?? cliId;
 }
 
-/** "Opus 5.5 · High", the CLI's name when no model is set, or "Auto" when it is sized per task. */
+/** "Opus 5.6 · High", the CLI's name when no model is set, or "Auto" when it is sized per task. */
 export function choiceLabel(choice: RelayRunChoice): string {
   if (choice.autoSize) return 'Auto';
   if (!choice.model) return cliName(choice.cliId);

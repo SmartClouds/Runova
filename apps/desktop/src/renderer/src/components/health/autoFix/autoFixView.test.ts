@@ -53,7 +53,7 @@ describe('workspaceRunLabel', () => {
   it('reads the pick in words for the tab', () => {
     expect(
       workspaceRunLabel({ cliId: 'claude-code', model: 'opus', effort: 'high', mode: 'plan' }),
-    ).toBe('Opus 5.5 · High · Plan');
+    ).toBe('Opus 5.6 · High · Plan');
     expect(workspaceRunLabel({ cliId: 'claude-code', mode: 'bypassPermissions' })).toBe(
       'Bypass permissions',
     );

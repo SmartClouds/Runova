@@ -259,7 +259,7 @@
           {
             "id": "head",
             "name": "Opus",
-            "pick": "Claude Code, Opus 5.5, High",
+            "pick": "Claude Code, Opus 5.6, High",
             "status": {
               "label": "Listening",
               "tone": "neutral",
@@ -322,7 +322,7 @@
           {
             "id": "tester#1",
             "name": "Tester 1",
-            "pick": "Claude Code, Sonnet 5.5, High",
+            "pick": "Claude Code, Sonnet 5.6, High",
             "status": {
               "label": "Free",
               "tone": "neutral",
@@ -367,7 +367,7 @@
           {
             "id": "tester#2",
             "name": "Tester 2",
-            "pick": "Claude Code, Sonnet 5.5, High",
+            "pick": "Claude Code, Sonnet 5.6, High",
             "status": {
               "label": "Free",
               "tone": "neutral",
@@ -412,7 +412,7 @@
           {
             "id": "builder#1",
             "name": "Sonnet 1",
-            "pick": "Claude Code, Sonnet 5.5, Medium",
+            "pick": "Claude Code, Sonnet 5.6, Medium",
             "status": {
               "label": "Waits for an answer",
               "tone": "neutral",
@@ -479,7 +479,7 @@
           {
             "id": "builder#2",
             "name": "Sonnet 2",
-            "pick": "Claude Code, Sonnet 5.5, Medium",
+            "pick": "Claude Code, Sonnet 5.6, Medium",
             "status": {
               "label": "Building T015",
               "tone": "primary",
@@ -546,7 +546,7 @@
           {
             "id": "reviewer#1",
             "name": "Reviewer",
-            "pick": "Claude Code, Opus 5.5, Medium",
+            "pick": "Claude Code, Opus 5.6, Medium",
             "status": {
               "label": "Free",
               "tone": "neutral",
@@ -722,7 +722,7 @@
             {
               "id": "head",
               "name": "Opus",
-              "pick": "Claude Code, Opus 5.5, High",
+              "pick": "Claude Code, Opus 5.6, High",
               "status": {
                 "label": "Head",
                 "tone": "neutral",
@@ -735,7 +735,7 @@
             {
               "id": "tester#1",
               "name": "Tester 1",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -748,7 +748,7 @@
             {
               "id": "tester#2",
               "name": "Tester 2",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -761,7 +761,7 @@
             {
               "id": "builder#1",
               "name": "Sonnet 1",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -774,7 +774,7 @@
             {
               "id": "builder#2",
               "name": "Sonnet 2",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -787,7 +787,7 @@
             {
               "id": "reviewer#1",
               "name": "Reviewer",
-              "pick": "Claude Code, Opus 5.5, Medium",
+              "pick": "Claude Code, Opus 5.6, Medium",
               "status": {
                 "label": "Code reviewer",
                 "tone": "neutral",
@@ -879,7 +879,7 @@
             {
               "id": "head",
               "name": "Opus",
-              "pick": "Claude Code, Opus 5.5, High",
+              "pick": "Claude Code, Opus 5.6, High",
               "status": {
                 "label": "Head",
                 "tone": "neutral",
@@ -892,7 +892,7 @@
             {
               "id": "tester#1",
               "name": "Tester 1",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -905,7 +905,7 @@
             {
               "id": "tester#2",
               "name": "Tester 2",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -918,7 +918,7 @@
             {
               "id": "builder#1",
               "name": "Sonnet 1",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -931,7 +931,7 @@
             {
               "id": "builder#2",
               "name": "Sonnet 2",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -944,7 +944,7 @@
             {
               "id": "reviewer#1",
               "name": "Reviewer",
-              "pick": "Claude Code, Opus 5.5, Medium",
+              "pick": "Claude Code, Opus 5.6, Medium",
               "status": {
                 "label": "Code reviewer",
                 "tone": "neutral",
@@ -1047,7 +1047,7 @@
             {
               "id": "head",
               "name": "Opus",
-              "pick": "Claude Code, Opus 5.5, High",
+              "pick": "Claude Code, Opus 5.6, High",
               "status": {
                 "label": "Head",
                 "tone": "neutral",
@@ -1060,7 +1060,7 @@
             {
               "id": "tester#1",
               "name": "Tester 1",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -1073,7 +1073,7 @@
             {
               "id": "tester#2",
               "name": "Tester 2",
-              "pick": "Claude Code, Sonnet 5.5, High",
+              "pick": "Claude Code, Sonnet 5.6, High",
               "status": {
                 "label": "Test engineer",
                 "tone": "neutral",
@@ -1086,7 +1086,7 @@
             {
               "id": "builder#1",
               "name": "Sonnet 1",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -1099,7 +1099,7 @@
             {
               "id": "builder#2",
               "name": "Sonnet 2",
-              "pick": "Claude Code, Sonnet 5.5, Medium",
+              "pick": "Claude Code, Sonnet 5.6, Medium",
               "status": {
                 "label": "Software engineer",
                 "tone": "neutral",
@@ -1112,7 +1112,7 @@
             {
               "id": "reviewer#1",
               "name": "Reviewer",
-              "pick": "Claude Code, Opus 5.5, Medium",
+              "pick": "Claude Code, Opus 5.6, Medium",
               "status": {
                 "label": "Code reviewer",
                 "tone": "neutral",
@@ -1155,31 +1155,31 @@
       "noTests": false,
       "plannedBy": {
         "name": "Opus",
-        "pick": "Claude Code, Opus 5.5, High"
+        "pick": "Claude Code, Opus 5.6, High"
       },
       "testsBy": [
         {
           "name": "Tester 2",
-          "pick": "Claude Code, Sonnet 5.5, High"
+          "pick": "Claude Code, Sonnet 5.6, High"
         }
       ],
       "builtBy": [
         {
           "name": "Sonnet 2",
-          "pick": "Claude Code, Sonnet 5.5, Medium"
+          "pick": "Claude Code, Sonnet 5.6, Medium"
         }
       ],
       "reviews": [
         {
           "by": "Reviewer",
-          "pick": "Claude Code, Opus 5.5, Medium",
+          "pick": "Claude Code, Opus 5.6, Medium",
           "accepted": false,
           "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
           "at": 1779997660000
         },
         {
           "by": "Reviewer",
-          "pick": "Claude Code, Opus 5.5, Medium",
+          "pick": "Claude Code, Opus 5.6, Medium",
           "accepted": true,
           "summary": "The new test fails without the fix, and the code is easy to follow.",
           "at": 1779998260000
@@ -1217,31 +1217,31 @@
         "noTests": false,
         "plannedBy": {
           "name": "Opus",
-          "pick": "Claude Code, Opus 5.5, High"
+          "pick": "Claude Code, Opus 5.6, High"
         },
         "testsBy": [
           {
             "name": "Tester 2",
-            "pick": "Claude Code, Sonnet 5.5, High"
+            "pick": "Claude Code, Sonnet 5.6, High"
           }
         ],
         "builtBy": [
           {
             "name": "Sonnet 2",
-            "pick": "Claude Code, Sonnet 5.5, Medium"
+            "pick": "Claude Code, Sonnet 5.6, Medium"
           }
         ],
         "reviews": [
           {
             "by": "Reviewer",
-            "pick": "Claude Code, Opus 5.5, Medium",
+            "pick": "Claude Code, Opus 5.6, Medium",
             "accepted": false,
             "summary": "Signing in on two tabs at once merges the cart twice. Add a test for it.",
             "at": 1779997660000
           },
           {
             "by": "Reviewer",
-            "pick": "Claude Code, Opus 5.5, Medium",
+            "pick": "Claude Code, Opus 5.6, Medium",
             "accepted": true,
             "summary": "The new test fails without the fix, and the code is easy to follow.",
             "at": 1779998260000
@@ -1277,24 +1277,24 @@
         "noTests": false,
         "plannedBy": {
           "name": "Opus",
-          "pick": "Claude Code, Opus 5.5, High"
+          "pick": "Claude Code, Opus 5.6, High"
         },
         "testsBy": [
           {
             "name": "Tester 1",
-            "pick": "Claude Code, Sonnet 5.5, High"
+            "pick": "Claude Code, Sonnet 5.6, High"
           }
         ],
         "builtBy": [
           {
             "name": "Sonnet 1",
-            "pick": "Claude Code, Sonnet 5.5, Medium"
+            "pick": "Claude Code, Sonnet 5.6, Medium"
           }
         ],
         "reviews": [
           {
             "by": "Reviewer",
-            "pick": "Claude Code, Opus 5.5, Medium",
+            "pick": "Claude Code, Opus 5.6, Medium",
             "accepted": true,
             "summary": "Good error handling. One name could be clearer, noted for later.",
             "at": 1779998620000
@@ -1337,18 +1337,18 @@
         "noTests": false,
         "plannedBy": {
           "name": "Opus",
-          "pick": "Claude Code, Opus 5.5, High"
+          "pick": "Claude Code, Opus 5.6, High"
         },
         "testsBy": [
           {
             "name": "Tester 1",
-            "pick": "Claude Code, Sonnet 5.5, High"
+            "pick": "Claude Code, Sonnet 5.6, High"
           }
         ],
         "builtBy": [
           {
             "name": "Sonnet 1",
-            "pick": "Claude Code, Sonnet 5.5, Medium"
+            "pick": "Claude Code, Sonnet 5.6, Medium"
           }
         ],
         "reviews": [],
@@ -1383,18 +1383,18 @@
         "noTests": false,
         "plannedBy": {
           "name": "Opus",
-          "pick": "Claude Code, Opus 5.5, High"
+          "pick": "Claude Code, Opus 5.6, High"
         },
         "testsBy": [
           {
             "name": "Tester 2",
-            "pick": "Claude Code, Sonnet 5.5, High"
+            "pick": "Claude Code, Sonnet 5.6, High"
           }
         ],
         "builtBy": [
           {
             "name": "Sonnet 2",
-            "pick": "Claude Code, Sonnet 5.5, Medium"
+            "pick": "Claude Code, Sonnet 5.6, Medium"
           }
         ],
         "reviews": [],

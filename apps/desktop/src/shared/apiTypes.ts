@@ -360,7 +360,7 @@ export type LastRunInfoByCli = Record<string, LastRunInfo>;
 
 /** What one model in a conversation used. */
 export interface AgentSessionModelUsage {
-  /** Raw model id, e.g. `claude-opus-5-5`. */
+  /** Raw model id, e.g. `claude-opus-5-6`. */
   model: string;
   tokens: UsageTokens;
   /** Null when the model has no known price. */
@@ -408,7 +408,7 @@ export interface ProjectUsageAgent {
 
 /** What one model used in a project, across agents. */
 export interface ProjectUsageModel {
-  /** Raw model id, e.g. `claude-opus-5-5`. */
+  /** Raw model id, e.g. `claude-opus-5-6`. */
   model: string;
   tokens: UsageTokens;
   /** Null when the model has no known price. */

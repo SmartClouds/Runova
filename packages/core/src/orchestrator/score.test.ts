@@ -73,7 +73,7 @@ describe('runScore', () => {
   it('gives everyone on the team a row, the head first, also before anything happened', () => {
     const score = runScore([], team, { start: 5 * MIN, now: 6 * MIN, over: false });
     expect(score.rows.map((item) => item.name)).toEqual(['Opus', 'Sonnet 1', 'Sonnet 2']);
-    expect(score.rows[1]?.pick).toBe('Claude Code, Sonnet 5.5, Medium');
+    expect(score.rows[1]?.pick).toBe('Claude Code, Sonnet 5.6, Medium');
     expect([score.start, score.end]).toEqual([5 * MIN, 6 * MIN]);
   });
 

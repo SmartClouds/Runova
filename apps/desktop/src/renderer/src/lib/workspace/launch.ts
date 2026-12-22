@@ -124,7 +124,7 @@ export interface PromptLaunch {
   prompt: string;
   /** Model and effort flags for this CLI, e.g. from the prompt's run recommendation. */
   runArgs?: string[];
-  /** Shown on the tab, e.g. "Opus 5.5 · High". */
+  /** Shown on the tab, e.g. "Opus 5.6 · High". */
   runLabel?: string;
   /**
    * Press Enter for the user once the prompt is in. Only for runs nobody is there to start, like
@@ -190,7 +190,7 @@ export interface AgentLaunchOptions {
   skipLaunchDefaults?: boolean;
   /** Model and effort flags picked for this one launch. They win over the launch defaults. */
   runArgs?: string[];
-  /** Shown on the tab, e.g. "Opus 5.5 · High". */
+  /** Shown on the tab, e.g. "Opus 5.6 · High". */
   runLabel?: string;
 }
 

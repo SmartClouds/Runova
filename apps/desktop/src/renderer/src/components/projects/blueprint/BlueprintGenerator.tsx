@@ -50,7 +50,7 @@ export interface BlueprintGenerator {
   models: readonly RunModelOption[];
   model: RunModelOption | undefined;
   effortHint: string | null;
-  /** One line naming what will write the prompt, e.g. "Claude Code · Opus 5.5 · High". */
+  /** One line naming what will write the prompt, e.g. "Claude Code · Opus 5.6 · High". */
   label: string;
   /** Short name for progress text, e.g. "Claude Code" or "OpenAI". */
   engineName: string;

@@ -56,7 +56,7 @@ export function workspaceRunArgs(pick: WorkspacePick): string[] {
   return args;
 }
 
-/** The pick in words for the tab, like "Opus 5.5 · High · Accept edits". */
+/** The pick in words for the tab, like "Opus 5.6 · High · Accept edits". */
 export function workspaceRunLabel(pick: WorkspacePick): string | undefined {
   const mode = cliLaunchOptions(pick.cliId)?.modes.find((one) => one.id === pick.mode);
   const parts = [

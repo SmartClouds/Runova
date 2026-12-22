@@ -126,7 +126,7 @@ describe('BlueprintReviewStep generator', () => {
       .getState()
       .setChoice('p1', { cliId: 'claude-code', modelId: 'opus', effort: 'high' });
     renderStep();
-    expect(await screen.findByText('Claude Code · Opus 5.5 · High')).toBeInTheDocument();
+    expect(await screen.findByText('Claude Code · Opus 5.6 · High')).toBeInTheDocument();
   });
 
   it('falls back to the Settings provider when no CLI can answer a one-shot prompt', async () => {
@@ -139,7 +139,7 @@ describe('BlueprintReviewStep generator', () => {
       .getState()
       .setChoice('p1', { cliId: 'claude-code', modelId: 'sonnet', effort: 'low' });
     const { user, onGenerate } = renderStep();
-    await screen.findByText('Claude Code · Sonnet 5.5 · Low');
+    await screen.findByText('Claude Code · Sonnet 5.6 · Low');
 
     await user.click(screen.getByRole('button', { name: /^Generate prompt$/ }));
 
@@ -172,7 +172,7 @@ describe('BlueprintReviewStep generator', () => {
       .getState()
       .setChoice('p1', { cliId: 'claude-code', modelId: 'opus', effort: 'high' });
     const { user } = renderStep();
-    await screen.findByText('Claude Code · Opus 5.5 · High');
+    await screen.findByText('Claude Code · Opus 5.6 · High');
 
     await user.click(
       screen.getByRole('button', { name: 'Choose the model and effort for generating' }),
@@ -184,7 +184,7 @@ describe('BlueprintReviewStep generator', () => {
       modelId: 'opus',
       effort: 'max',
     });
-    expect(screen.getByText('Claude Code · Opus 5.5 · Max')).toBeInTheDocument();
+    expect(screen.getByText('Claude Code · Opus 5.6 · Max')).toBeInTheDocument();
   });
 });
 

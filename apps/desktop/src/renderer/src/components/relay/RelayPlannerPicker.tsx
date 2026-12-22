@@ -51,7 +51,7 @@ export interface RelayPlanner {
   model: RunModelOption | undefined;
   efforts: readonly EffortLevel[];
   effort: EffortLevel | null;
-  /** "Claude Code · Opus 5.5 · High". */
+  /** "Claude Code · Opus 5.6 · High". */
   label: string;
   /** Short name for progress text. */
   cliName: string;

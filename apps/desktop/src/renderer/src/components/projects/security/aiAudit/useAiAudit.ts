@@ -62,7 +62,7 @@ export interface StartAuditInput {
   scopePaths: string[];
   /** Model and effort flags for the agent. Left out, it runs on its own defaults. */
   runArgs?: string[];
-  /** Shown on the agent's tab, e.g. "Opus 5.5 · High". */
+  /** Shown on the agent's tab, e.g. "Opus 5.6 · High". */
   runLabel?: string;
 }
 

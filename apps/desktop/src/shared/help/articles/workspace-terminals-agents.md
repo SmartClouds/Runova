@@ -59,7 +59,7 @@ When at least one launch default is set, launchers show **Alt+click: skip launch
 
 ### Starting from a prompt
 
-**Build a prompt…** (`Ctrl+G` in the Workspace) opens the prompt builder for the project on screen. When you choose **Open in agent**, Runova opens a tab in the focused pane, starts the suggested CLI on the suggested model and effort, and types the prompt into the CLI's input box once the CLI is ready. It does not press `Enter`, so you can read it first. The tab's tooltip shows the model line, for example **Opus 5.5 · High**.
+**Build a prompt…** (`Ctrl+G` in the Workspace) opens the prompt builder for the project on screen. When you choose **Open in agent**, Runova opens a tab in the focused pane, starts the suggested CLI on the suggested model and effort, and types the prompt into the CLI's input box once the CLI is ready. It does not press `Enter`, so you can read it first. The tab's tooltip shows the model line, for example **Opus 5.6 · High**.
 
 If the CLI never comes up, nothing is typed into the shell. The prompt goes to your clipboard instead and a message says **{CLI} did not come up**.
 

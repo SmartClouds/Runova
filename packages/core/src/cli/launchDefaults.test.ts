@@ -282,9 +282,9 @@ describe('launchPickArgs', () => {
 describe('launchPickLabel', () => {
   it('names the model and the effort that applies', () => {
     expect(launchPickLabel('claude-code', { model: 'opus', effort: 'high' })).toBe(
-      'Opus 5.5 · High',
+      'Opus 5.6 · High',
     );
-    expect(launchPickLabel('claude-code', { model: 'opus' })).toBe('Opus 5.5');
+    expect(launchPickLabel('claude-code', { model: 'opus' })).toBe('Opus 5.6');
     expect(launchPickLabel('cursor-cli', { model: 'auto', effort: 'high' })).toBe('Auto');
     expect(launchPickLabel('gemini-cli', { model: 'gemini-3.1-pro-preview' })).toBe(
       'Gemini 3.1 Pro',

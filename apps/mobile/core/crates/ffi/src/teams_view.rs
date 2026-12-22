@@ -289,7 +289,7 @@ pub struct TeamPersonLine {
     /// `Planned by`, `Tests by`, `Built by`.
     pub label: String,
     pub name: String,
-    /// `Claude Code, Sonnet 5.5, Medium`.
+    /// `Claude Code, Sonnet 5.6, Medium`.
     pub pick: Option<String>,
 }
 

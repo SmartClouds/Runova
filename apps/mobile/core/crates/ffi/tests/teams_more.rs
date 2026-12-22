@@ -96,9 +96,9 @@ fn done() -> Value {
 async fn a_task_tells_who_did_what() {
     let mut story = example("task");
     story["reviews"] = json!([
-        {"by": "Opus", "pick": "Claude Code, Opus 5.5, High", "accepted": false,
+        {"by": "Opus", "pick": "Claude Code, Opus 5.6, High", "accepted": false,
          "summary": "Two tabs lose an item.", "at": 1_780_001_500_000_i64},
-        {"by": "Opus", "pick": "Claude Code, Opus 5.5, High", "accepted": true,
+        {"by": "Opus", "pick": "Claude Code, Opus 5.6, High", "accepted": true,
          "summary": "Good.", "at": 1_780_001_900_000_i64}
     ]);
     story["mergedAt"] = json!(1_780_002_000_000_i64);
@@ -123,9 +123,9 @@ async fn a_task_tells_who_did_what() {
     assert_eq!(
         people,
         vec![
-            "Planned by: Opus (Claude Code, Opus 5.5, High)",
-            "Tests by: Sonnet 1 (Claude Code, Sonnet 5.5, Medium)",
-            "Built by: Sonnet 1 (Claude Code, Sonnet 5.5, Medium)",
+            "Planned by: Opus (Claude Code, Opus 5.6, High)",
+            "Tests by: Sonnet 1 (Claude Code, Sonnet 5.6, Medium)",
+            "Built by: Sonnet 1 (Claude Code, Sonnet 5.6, Medium)",
         ]
     );
     assert_eq!(task.reviews[0].verdict, "Sent back");

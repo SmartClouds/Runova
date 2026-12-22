@@ -28,7 +28,7 @@ function isEffort(value: string | undefined): value is EffortLevel {
   return !!value && Object.hasOwn(EFFORT_LABELS, value);
 }
 
-/** The model a CLI reports (an API id like `claude-opus-5-5`) as one of its `--model` choices. */
+/** The model a CLI reports (an API id like `claude-opus-5-6`) as one of its `--model` choices. */
 function currentModel(
   models: readonly CliLaunchModelOption[],
   model: string | undefined,

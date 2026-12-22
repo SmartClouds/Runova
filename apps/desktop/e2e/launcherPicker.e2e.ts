@@ -107,7 +107,7 @@ async function startFromMenu(
 test('a model picked in the flyout is what Claude Code starts on', async () => {
   launched = await launchApp({ settings: { defaultCliId: 'claude-code', cliLaunchDefaults: {} } });
   const args = await startFromMenu(launched, async (page) => {
-    await page.getByRole('menuitem', { name: /^Opus 5\.5/ }).click();
+    await page.getByRole('menuitem', { name: /^Opus 5\.6/ }).click();
   });
   expect(args).toContain('--model opus');
   expect(args).not.toContain('--effort');
@@ -116,7 +116,7 @@ test('a model picked in the flyout is what Claude Code starts on', async () => {
 test('a model and effort picked in the two flyouts both reach the CLI', async () => {
   launched = await launchApp({ settings: { defaultCliId: 'claude-code', cliLaunchDefaults: {} } });
   const args = await startFromMenu(launched, async (page) => {
-    await page.getByRole('menuitem', { name: /^Sonnet 5\.5/ }).hover();
+    await page.getByRole('menuitem', { name: /^Sonnet 5\.6/ }).hover();
     await page.getByRole('menuitem', { name: 'High', exact: true }).click();
   });
   expect(args).toContain('--model sonnet --effort high');
@@ -130,7 +130,7 @@ test('a pick keeps the rest of the launch defaults', async () => {
     },
   });
   const args = await startFromMenu(launched, async (page) => {
-    await page.getByRole('menuitem', { name: /^Opus 5\.5/ }).click();
+    await page.getByRole('menuitem', { name: /^Opus 5\.6/ }).click();
   });
   expect(args).toContain('--permission-mode plan');
   expect(args).toContain('--model opus');
@@ -147,7 +147,7 @@ test('the first row of the flyout starts Claude Code with the launch defaults', 
   const args = await startFromMenu(launched, async (page) => {
     const bare = page.getByRole('menuitem', { name: /Launch with defaults/ });
     // It says what it will start, and the saved model carries the check.
-    await expect(bare).toContainText('Opus 5.5 · High');
+    await expect(bare).toContainText('Opus 5.6 · High');
     await expect(page.locator('[data-saved="true"]')).toHaveCount(1);
     await bare.click();
   });
@@ -176,7 +176,7 @@ test('Alt+click on a model keeps the model and drops the launch defaults', async
     },
   });
   const args = await startFromMenu(launched, async (page) => {
-    await page.getByRole('menuitem', { name: /^Opus 5\.5/ }).click({ modifiers: ['Alt'] });
+    await page.getByRole('menuitem', { name: /^Opus 5\.6/ }).click({ modifiers: ['Alt'] });
   });
   expect(args).toContain('--model opus');
   expect(args).not.toContain('--permission-mode');

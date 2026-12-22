@@ -124,7 +124,7 @@ describe('normalizeTeam', () => {
 describe('describePick', () => {
   it('names the CLI, the model and the effort', () => {
     expect(describePick({ cliId: 'claude-code', model: 'opus', effort: 'high' })).toBe(
-      'Claude Code, Opus 5.5, High',
+      'Claude Code, Opus 5.6, High',
     );
     expect(describePick({ cliId: 'claude-code', model: null, effort: null })).toBe('Claude Code');
     expect(describePick({ cliId: 'made-up', model: 'x1', effort: null })).toBe('made-up, x1');

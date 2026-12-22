@@ -149,6 +149,38 @@ describe('model catalog', () => {
     expect(getModelPrice('claude-mythos-5-2')?.input).toBe(8);
   });
 
+  // Claude Code's `opus` and `sonnet` aliases mean these, so the run profiles must name them.
+  it('names the models Claude Code starts for its aliases', () => {
+    expect(Object.values(CLAUDE_MODELS).map((m) => m.apiId)).toEqual([
+      'claude-haiku-5-5',
+      'claude-sonnet-5-6',
+      'claude-opus-5-6',
+      'claude-fable-5-2',
+    ]);
+  });
+
+  // 'claude-opus-5' is a prefix of 'claude-opus-5-6', so without its own entry it costs $5/$25.
+  it('prices Opus 5.6 and Sonnet 5.6 at their own rates, not the 5.0 rates they start with', () => {
+    expect(getModelPrice('claude-opus-5-6')).toEqual({
+      input: 4,
+      output: 20,
+      cacheRead: 0.2,
+      cacheWrite: 5,
+    });
+    expect(getModelPrice('claude-sonnet-5-6')).toEqual({
+      input: 2,
+      output: 10,
+      cacheRead: 0.1,
+      cacheWrite: 2.5,
+    });
+    expect(getModelPrice('claude-opus-5-6-20261201')?.input).toBe(4);
+    // The models these replace still price the logs that name them.
+    expect(getModelPrice('claude-opus-5-5')?.input).toBe(4);
+    expect(getModelPrice('claude-sonnet-5-5')?.cacheRead).toBe(0.1);
+    expect(getModelPrice('claude-opus-5')?.input).toBe(5);
+    expect(getModelPrice('claude-sonnet-5')?.cacheRead).toBe(0.2);
+  });
+
   it('offers Diffray the same Cursor models as the launch menu', () => {
     expect(DIFFRAY_EXECUTOR_MODELS['cursor-agent-cli']).toEqual(
       Object.values(CURSOR_MODELS).map((m) => ({ value: m.cliArg, label: m.label })),

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { create } from 'zustand';
 import { getCliDefinition, launchPickLabel, type RunSettings } from '../kit';
 
-/** "Claude Code · Opus 5.5 · High", or the CLI name alone, or "Default CLI". */
+/** "Claude Code · Opus 5.6 · High", or the CLI name alone, or "Default CLI". */
 export function runLabel(run: {
   cliId?: string | null;
   cliName?: string | null;

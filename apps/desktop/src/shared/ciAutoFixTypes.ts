@@ -87,7 +87,7 @@ export interface AutoFixSession {
   cliId: string;
   /** Model and effort flags for the CLI, picked when auto-fix was switched on. */
   runArgs: string[];
-  /** Shown with the CLI, e.g. "Opus 5.5 · High". */
+  /** Shown with the CLI, e.g. "Opus 5.6 · High". */
   runLabel: string | null;
   maxAttempts: number;
   /** The run being followed, or null while waiting for one to start. */

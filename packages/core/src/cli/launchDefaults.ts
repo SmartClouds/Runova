@@ -524,7 +524,7 @@ export function launchPickArgs(cliId: string, pick: LaunchPick): string[] {
 }
 
 /**
- * A pick in words, like "Opus 5.5 · High", for a tab or a menu row. An effort the model can't
+ * A pick in words, like "Opus 5.6 · High", for a tab or a menu row. An effort the model can't
  * take is left out, as it is from the flags. With no model, a bare effort reads "High effort".
  */
 export function launchPickLabel(cliId: string, pick: LaunchPick): string | undefined {

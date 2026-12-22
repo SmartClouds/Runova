@@ -108,7 +108,7 @@ export const RUNOVA_ACTOR: ActivityActor = { ...USER_ACTOR, kind: 'runova', name
 
 export interface StoryPerson {
   name: string;
-  /** What it ran on, such as "Claude Code, Sonnet 5.5, High". Null for the user and Runova. */
+  /** What it ran on, such as "Claude Code, Sonnet 5.6, High". Null for the user and Runova. */
   pick: string | null;
   kind: ActivityActor['kind'];
 }

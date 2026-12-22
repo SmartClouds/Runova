@@ -74,7 +74,7 @@ describe('taskStory', () => {
     expect(story.plannedBy).toEqual({
       name: 'Opus',
       kind: 'head',
-      pick: 'Claude Code, Opus 5.5, High',
+      pick: 'Claude Code, Opus 5.6, High',
     });
     expect(story.testsBy.map((by) => by.name)).toEqual(['Sonnet 1']);
     expect(story.builtBy).toHaveLength(1);
@@ -115,11 +115,11 @@ describe('renderActivityMarkdown', () => {
     });
     expect(text).toContain('# Add the parser');
     expect(text).toContain('## T001 Parse it');
-    expect(text).toContain('- Planned by: Opus (Claude Code, Opus 5.5, High)');
-    expect(text).toContain('- Q1, asked by Sonnet 1 (Claude Code, Sonnet 5.5): Which port?');
+    expect(text).toContain('- Planned by: Opus (Claude Code, Opus 5.6, High)');
+    expect(text).toContain('- Q1, asked by Sonnet 1 (Claude Code, Sonnet 5.6): Which port?');
     expect(text).toContain('  - Corrected by You: No, 9090');
     expect(text).toContain(
-      '- Reviewed by: Opus (Claude Code, Opus 5.5, High), sent back: Missing a check',
+      '- Reviewed by: Opus (Claude Code, Opus 5.6, High), sent back: Missing a check',
     );
     expect(text).toContain('## Timeline');
     expect(text).toContain('> Lookups are hot');

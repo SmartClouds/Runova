@@ -116,7 +116,7 @@ describe('cardChoice', () => {
   it('shows what a finished task ran with, and nothing about a next session', () => {
     const shown = cardChoice(settings, card('T001', { status: 'done', lastRun: opus }), null);
     expect(shown).toEqual({ choice: { ...opus, autoSize: false }, source: 'last', next: null });
-    expect(cardChoiceText(shown)).toBe('Its last session ran with Opus 5.5 · High.');
+    expect(cardChoiceText(shown)).toBe('Its last session ran with Opus 5.6 · High.');
   });
 
   it('says an unfinished task runs its next session with the changed settings', () => {

@@ -93,13 +93,13 @@
           "models": [
             {
               "value": "opus",
-              "label": "Opus 5.5",
+              "label": "Opus 5.6",
               "tier": "Deep",
               "efforts": ["low", "medium", "high"]
             },
             {
               "value": "sonnet",
-              "label": "Sonnet 5.5",
+              "label": "Sonnet 5.6",
               "tier": "Balanced",
               "efforts": ["low", "medium", "high"]
             },

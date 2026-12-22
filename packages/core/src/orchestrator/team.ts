@@ -107,7 +107,7 @@ export function normalizeTeam(team: AgentTeam): AgentTeam {
   };
 }
 
-/** "Claude Code, Opus 5.5, High", for a card, a log entry or a prompt. */
+/** "Claude Code, Opus 5.6, High", for a card, a log entry or a prompt. */
 export function describePick(pick: AgentPick): string {
   const cli = (getCliDefinition(pick.cliId)?.name ?? pick.cliId).replace(/ CLI$/, '');
   const model = pick.model

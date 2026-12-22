@@ -126,7 +126,7 @@ async fn the_timeline_is_ready_to_draw_and_to_be_read_out_loud() {
     // In the order it happened, with the time where the phone is.
     assert_eq!(
         sonnet.spoken,
-        "Sonnet 1, Claude Code, Sonnet 5.5, Medium. Building T001. Tests T001, 4 min. \
+        "Sonnet 1, Claude Code, Sonnet 5.6, Medium. Building T001. Tests T001, 4 min. \
          20:33, Step 7. 20:34, Which port? Build T001, 20 min so far."
     );
     assert_eq!(timeline.times[0].label, "20:26");

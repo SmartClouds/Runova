@@ -305,21 +305,21 @@ describe('AgentChatView model and effort', () => {
   it('shows the model and effort and switches them through the CLI', async () => {
     useAgentStatusStore.setState({
       statuses: { 'tab-1': 'idle' },
-      runInfos: { 'tab-1': { model: 'claude-opus-5-5', effort: 'high' } },
+      runInfos: { 'tab-1': { model: 'claude-opus-5-6', effort: 'high' } },
     });
     const { user, bridge } = renderChat();
-    const pill = await screen.findByRole('button', { name: /Model and effort: Opus 5\.5 · High/ });
-    expect(screen.getByText('Opus 5.5 · high effort')).toBeInTheDocument();
+    const pill = await screen.findByRole('button', { name: /Model and effort: Opus 5\.6 · High/ });
+    expect(screen.getByText('Opus 5.6 · high effort')).toBeInTheDocument();
 
     await user.click(pill);
-    expect(screen.getByRole('radio', { name: 'Opus 5.5' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('radio', { name: 'Sonnet 5.5' }));
+    expect(screen.getByRole('radio', { name: 'Opus 5.6' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Sonnet 5.6' }));
     expect(runtime.insertText).toHaveBeenLastCalledWith('tab-1', '/model sonnet');
     await vi.waitFor(() =>
       expect(bridge.$fn('terminal.write')).toHaveBeenCalledWith('tab-1', '\r'),
     );
     // Shows the switch right away, before the CLI reports it.
-    expect(useAgentStatusStore.getState().runInfos['tab-1']?.model).toBe('claude-sonnet-5-5');
+    expect(useAgentStatusStore.getState().runInfos['tab-1']?.model).toBe('claude-sonnet-5-6');
 
     await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Extra high' })).toBeEnabled());
     await user.click(screen.getByRole('radio', { name: 'Extra high' }));
@@ -330,18 +330,18 @@ describe('AgentChatView model and effort', () => {
   it('shows the effort the tab was launched with before the CLI reports one', async () => {
     useAgentStatusStore.setState({
       statuses: { 'tab-1': 'idle' },
-      runInfos: { 'tab-1': { model: 'claude-opus-5-5' } },
+      runInfos: { 'tab-1': { model: 'claude-opus-5-6' } },
     });
     renderChat({}, { tab: { ...tab, launchInput: 'claude --effort max\r' } });
     expect(
-      await screen.findByRole('button', { name: /Model and effort: Opus 5\.5 · Max/ }),
+      await screen.findByRole('button', { name: /Model and effort: Opus 5\.6 · Max/ }),
     ).toBeInTheDocument();
   });
 
   it("won't switch while the agent works", async () => {
     useAgentStatusStore.setState({
       statuses: { 'tab-1': 'working' },
-      runInfos: { 'tab-1': { model: 'claude-opus-5-5', effort: 'high' } },
+      runInfos: { 'tab-1': { model: 'claude-opus-5-6', effort: 'high' } },
     });
     renderChat();
     expect(await screen.findByRole('button', { name: /Model and effort/ })).toBeDisabled();
@@ -350,7 +350,7 @@ describe('AgentChatView model and effort', () => {
   it('says when the CLI is not ready for the command', async () => {
     useAgentStatusStore.setState({
       statuses: { 'tab-1': 'idle' },
-      runInfos: { 'tab-1': { model: 'claude-opus-5-5', effort: 'high' } },
+      runInfos: { 'tab-1': { model: 'claude-opus-5-6', effort: 'high' } },
     });
     runtime.insertText.mockReturnValue(false);
     const { user } = renderChat();

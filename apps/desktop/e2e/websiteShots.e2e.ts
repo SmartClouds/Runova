@@ -2118,7 +2118,7 @@ function claudeLogs(projectsRoot: string, now: number): Record<string, string> {
             type: 'assistant',
             message: {
               id: `msg_${id}_${turn}`,
-              model: turn % 4 === 3 ? 'claude-sonnet-5-5' : 'claude-opus-5-5',
+              model: turn % 4 === 3 ? 'claude-sonnet-5-6' : 'claude-opus-5-6',
               usage: {
                 input_tokens: 1200 + turn * 150,
                 output_tokens: 2400 + ((turn * 37) % 9) * 600,

@@ -130,7 +130,7 @@ describe('RelayTrack', () => {
     expect(tab).toMatchObject({
       kind: 'terminal',
       cliId: 'claude-code',
-      runLabel: 'T003 · Opus 5.5 · High',
+      runLabel: 'T003 · Opus 5.6 · High',
     });
   });
 
