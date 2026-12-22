@@ -1,4 +1,5 @@
 import type { AccountStatus } from '@shared/accountTypes';
+import { connectionMessage } from '@shared/connectionFailure';
 import type { SyncOverview } from '@shared/syncTypes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -63,8 +64,12 @@ export function relativeTime(at: string | number, now = Date.now()): string {
   return 'just now';
 }
 
-/** The message of a refusal from main, without Electron's "Error invoking remote method" prefix. */
+/**
+ * The message of a refusal from main, without Electron's "Error invoking remote method" prefix. A
+ * failed connection arrives as a code, so it is said in words instead.
+ */
 export function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  const text = message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  return connectionMessage(text) ?? text;
 }

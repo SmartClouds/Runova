@@ -11,6 +11,11 @@ import {
   sealingFor,
   splitFields,
 } from '@runova/core';
+import {
+  connectionFailure,
+  connectionMessage,
+  OFFLINE_MESSAGE,
+} from '../../shared/connectionFailure';
 import type { StoredConflict, SyncDb, WireRecord } from './syncDb';
 import type {
   LocalItem,
@@ -61,6 +66,8 @@ export interface SyncEngineDeps {
   /** After writes from another computer, so the renderer refreshes. */
   onApplied?: (area: string) => void;
   onStatus?: (status: SyncStatus) => void;
+  /** The error itself, for the log. The status only carries a sentence for the person. */
+  onFailure?: (error: unknown) => void;
   now?: () => number;
   /** For tests: the most payload one push carries. */
   maxPushBytes?: number;
@@ -100,7 +107,7 @@ function sealsWhole(collection: SyncCollection, policy: EncryptionPolicy): boole
   return sealingFor(collection, policy, true).mode === 'seal-all';
 }
 
-/** Errors of a connection that failed (Node's fetch), as opposed to the server's or our own. */
+/** Errors of a connection that failed in Node's fetch, as opposed to the server's or our own. */
 const NETWORK_CODES =
   /^(UND_ERR_|ECONN|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT|EPIPE|ERR_TLS|ERR_SSL)/;
 
@@ -115,9 +122,31 @@ export function isNetworkFailure(error: unknown): boolean {
     cause?: { code?: unknown };
   };
   if (name === 'TimeoutError') return true;
+  // With a proxy on, requests go through Chromium, whose errors are plain ones with a code for a
+  // message. An untrusted certificate is not being offline: waiting does not fix it.
+  if (typeof message === 'string' && message.startsWith('net::ERR_')) {
+    return connectionFailure(message) === 'offline';
+  }
   if (!(error instanceof TypeError)) return false;
   if (message === 'fetch failed') return true;
   return typeof cause?.code === 'string' && NETWORK_CODES.test(cause.code);
+}
+
+const UNEXPECTED_MESSAGE =
+  'Something went wrong while syncing. Your data is safe on this computer, and Runova will try again soon.';
+
+/**
+ * Why a sync failed, in words for the person. The server's refusals and our own plain errors are
+ * written as sentences already; a runtime, file or database error is not, so it gets one here.
+ */
+export function syncErrorMessage(error: unknown): string {
+  if (isNetworkFailure(error)) return OFFLINE_MESSAGE;
+  if (!(error instanceof Error)) return UNEXPECTED_MESSAGE;
+  const connection = connectionMessage(error.message);
+  if (connection) return connection;
+  const written =
+    error.name === 'AccountApiError' || (error.name === 'Error' && !('code' in error));
+  return written && error.message ? error.message : UNEXPECTED_MESSAGE;
 }
 
 function inScope(item: LocalItem, scope: SyncScopeInfo): boolean {
@@ -578,8 +607,9 @@ export function createSyncEngine(deps: SyncEngineDeps) {
     } catch (error) {
       setStatus({
         phase: isNetworkFailure(error) ? 'offline' : 'error',
-        error: error instanceof Error ? error.message : String(error),
+        error: syncErrorMessage(error),
       });
+      deps.onFailure?.(error);
       throw error;
     }
   }

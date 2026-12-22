@@ -2,11 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type AppSettings, type EncryptionPolicy, syncCollection } from '@runova/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OFFLINE_MESSAGE, UNTRUSTED_MESSAGE } from '../../shared/connectionFailure';
 import { DEFAULT_SETTINGS } from '../../shared/defaultSettings';
 import { closeSqliteHandlesAfterEach } from '../../test/main/sqliteHandles';
 import { settingsAdapter } from './adapters/settings';
-import { createSyncEngine } from './engine';
+import { createSyncEngine, isNetworkFailure, syncErrorMessage } from './engine';
 import { openSyncDb, type WireRecord } from './syncDb';
 import { withTeamMap } from './teamMap';
 import { createMemorySyncServer, type MemorySyncServer } from './testing/memoryServer';
@@ -416,6 +417,8 @@ describe('sync engine', () => {
         cause: { code: 'UND_ERR_CONNECT_TIMEOUT' },
       }),
       new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+      new Error('net::ERR_NETWORK_CHANGED'),
+      new Error('net::ERR_INTERNET_DISCONNECTED'),
     ];
     for (const failure of failures) {
       const engine = createSyncEngine({
@@ -427,13 +430,15 @@ describe('sync engine', () => {
 
       await expect(engine.sync()).rejects.toBe(failure);
 
-      expect(engine.status().phase).toBe('offline');
+      expect(engine.status()).toMatchObject({ phase: 'offline', error: OFFLINE_MESSAGE });
     }
   });
 
-  it('reports a bug as an error with its message, never as offline', async () => {
+  it('reports a bug as an error in plain words, never as offline, and logs the real one', async () => {
     // A bug in our own code throws a TypeError too, and "Offline" would hide it for good.
+    const onFailure = vi.fn();
     const engine = createSyncEngine({
+      onFailure,
       api: {
         ...createMemorySyncServer().client(),
         scopes: async () =>
@@ -448,8 +453,24 @@ describe('sync engine', () => {
 
     expect(engine.status()).toMatchObject({
       phase: 'error',
-      error: "Cannot read properties of undefined (reading 'policy')",
+      error: expect.stringMatching(/^Something went wrong while syncing/),
     });
+    expect(onFailure).toHaveBeenCalledWith(expect.any(TypeError));
+  });
+
+  it('keeps sentences written for the person and hides codes', () => {
+    const refusal = Object.assign(new Error('Too many requests'), { name: 'AccountApiError' });
+    const disk = Object.assign(new Error("EACCES: permission denied, open 'x'"), {
+      code: 'EACCES',
+    });
+
+    expect(syncErrorMessage(refusal)).toBe('Too many requests');
+    expect(syncErrorMessage(new Error('A record from a newer Runova. Update to read it.'))).toBe(
+      'A record from a newer Runova. Update to read it.',
+    );
+    expect(syncErrorMessage(disk)).toMatch(/^Something went wrong while syncing/);
+    expect(syncErrorMessage(new Error('net::ERR_CERT_DATE_INVALID'))).toBe(UNTRUSTED_MESSAGE);
+    expect(isNetworkFailure(new Error('net::ERR_CERT_DATE_INVALID'))).toBe(false);
   });
 
   it('pushes in pieces small enough to go out over a slow link', async () => {

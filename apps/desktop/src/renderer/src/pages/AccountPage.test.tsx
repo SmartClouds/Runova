@@ -243,6 +243,34 @@ describe('AccountSyncSegment', () => {
     expect(await screen.findByText('2 to review')).toBeInTheDocument();
   });
 
+  it('says being offline in words and offers to try again', async () => {
+    const syncNow = vi.fn(() => Promise.reject(new Error('net::ERR_NETWORK_CHANGED')));
+    const view = renderWithProviders(<AccountSyncSegment />, {
+      bridge: {
+        ...signedInBridge(overview({ phase: 'offline', error: 'net::ERR_NETWORK_CHANGED' })),
+        'sync.syncNow': syncNow,
+      },
+    });
+
+    await view.user.click(await screen.findByRole('button', { name: 'Sync: Offline' }));
+    expect(screen.getByText('You seem to be offline')).toBeInTheDocument();
+    await view.user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(syncNow).toHaveBeenCalled();
+    expect(screen.queryByText(/ERR_/)).not.toBeInTheDocument();
+  });
+
+  it('says why sync stopped under a plain title', async () => {
+    const view = renderWithProviders(<AccountSyncSegment />, {
+      bridge: signedInBridge(overview({ phase: 'error', error: 'Too many requests' })),
+    });
+
+    await view.user.click(await screen.findByRole('button', { name: 'Sync: Sync stopped' }));
+
+    expect(screen.getByText('Sync could not finish')).toBeInTheDocument();
+    expect(screen.getByText('Too many requests')).toBeInTheDocument();
+  });
+
   it('says Synced when nothing is in the way', async () => {
     renderWithProviders(<AccountSyncSegment />, { bridge: signedInBridge() });
 

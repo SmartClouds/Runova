@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Cloud,
@@ -8,6 +9,7 @@ import {
   TriangleAlert,
   Wifi,
 } from '@/components/icons';
+import { Notice } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
 import { relativeTime, useAccountStatus, useSyncOverview } from '@/hooks/useAccount';
 import { cn } from '@/lib/utils';
@@ -22,6 +24,8 @@ export function AccountSyncSegment(): React.JSX.Element | null {
   const status = useAccountStatus();
   const overview = useSyncOverview(status.data?.state === 'signed-in');
   const navigate = useNavigate();
+  // A failure needs no toast: the panel this is pressed in shows it.
+  const syncNow = useMutation({ mutationFn: () => window.runova.sync.syncNow() });
   const account = status.data;
   const o = overview.data;
   if (account?.state !== 'signed-in' || !o) return null;
@@ -41,6 +45,8 @@ export function AccountSyncSegment(): React.JSX.Element | null {
               ? { icon: Lock, label: 'Key needed', tone: 'text-primary' }
               : { icon: Cloud, label: 'Synced', tone: 'text-primary' };
   const Icon = view.icon;
+  const syncing = o.phase === 'syncing' || syncNow.isPending;
+  const failed = o.phase === 'offline' || o.phase === 'error';
 
   return (
     <PopSegment
@@ -67,19 +73,35 @@ export function AccountSyncSegment(): React.JSX.Element | null {
             <p>Type the key of {locked.map((s) => s.name).join(', ')} to read what is sealed.</p>
           )}
           {o.phase === 'offline' && (
-            <p className="text-muted-foreground">
-              Changes wait here and go out when the connection is back.
-            </p>
+            <Notice tone="neutral" size="sm" icon={Wifi} role="status">
+              <p className="font-medium">You seem to be offline</p>
+              <p className="mt-0.5 text-muted-foreground">
+                Your changes are safe on this computer and sync when the connection is back.
+              </p>
+            </Notice>
           )}
-          {o.phase === 'error' && o.error && <p className="text-warning">{o.error}</p>}
+          {o.phase === 'error' && !account.needsSignIn && (
+            <Notice tone="warning" size="sm" role="status">
+              <p className="font-medium">Sync could not finish</p>
+              <p className="mt-0.5 text-muted-foreground">
+                {o.error ?? 'The server refused it. Try again in a moment.'}
+              </p>
+            </Notice>
+          )}
           <div className="mt-1 flex gap-2">
             <Button
               size="xs"
               shape="pill"
               variant="soft"
-              onClick={() => void window.runova.sync.syncNow()}
+              disabled={syncing}
+              onClick={() => syncNow.mutate()}
             >
-              <CloudUpload /> Sync now
+              {syncing ? (
+                <RefreshCw className="animate-spin motion-reduce:animate-none" />
+              ) : (
+                <CloudUpload />
+              )}
+              {syncing ? 'Syncing' : failed ? 'Try again' : 'Sync now'}
             </Button>
             <Button
               size="xs"

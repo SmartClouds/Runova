@@ -22,7 +22,7 @@ import type {
 } from '../../shared/syncTypes';
 import { broadcastToWindows } from '../ipc/send';
 import { receiveLoopbackCode } from '../oauth/loopback';
-import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { createSyncEngine, type SyncEngine, syncErrorMessage } from '../sync/engine';
 import { createRemoteSyncApi, type RemoteSyncApi } from '../sync/remote';
 import { openSyncDb, type SyncDb } from '../sync/syncDb';
 import { withTeamMap } from '../sync/teamMap';
@@ -168,6 +168,8 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
       onStatus: () => {
         void announceSync();
       },
+      // biome-ignore lint/suspicious/noConsole: the only record of what stopped a sync
+      onFailure: (error) => console.warn('[sync] failed', error),
     });
     return engine;
   }
@@ -410,7 +412,11 @@ export function createAccountRuntime(options: AccountRuntimeOptions) {
 
     async syncNow(): Promise<SyncOverview> {
       await options.beforeSync?.();
-      await getEngine().sync();
+      try {
+        await getEngine().sync();
+      } catch (error) {
+        throw new Error(syncErrorMessage(error), { cause: error });
+      }
       return overview();
     },
 
