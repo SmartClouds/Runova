@@ -59,7 +59,7 @@
   </ItemGroup>
   <ItemGroup Label="DevHost">
     <!-- Reads compose files for the DevHost's simulated docker compose. Never in the release. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
