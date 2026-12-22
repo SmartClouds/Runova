@@ -1,4 +1,5 @@
 import { HttpTransportType, type IHttpConnectionOptions } from '@microsoft/signalr';
+import { WebsiteSocket } from './websiteSocket';
 
 /**
  * How the app reaches a hub on the website (notifications, remote): over a WebSocket, or by
@@ -13,10 +14,14 @@ import { HttpTransportType, type IHttpConnectionOptions } from '@microsoft/signa
  */
 export const WEBSITE_HUB_TRANSPORTS = HttpTransportType.WebSockets | HttpTransportType.LongPolling;
 
-export function websiteHubOptions(accessToken: () => Promise<string>): IHttpConnectionOptions {
+// SignalR reads `WebSocket` from these options but leaves it out of the public type.
+export function websiteHubOptions(
+  accessToken: () => Promise<string>,
+): IHttpConnectionOptions & { WebSocket: unknown } {
   return {
     accessTokenFactory: accessToken,
     transport: WEBSITE_HUB_TRANSPORTS,
+    WebSocket: WebsiteSocket,
     // Notifications and remote signaling (which carries addresses) never go to a log.
     logMessageContent: false,
   };

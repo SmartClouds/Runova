@@ -1165,6 +1165,26 @@ describe('Runova Anywhere service: finding teammates', () => {
     await until(() => (server.directoryReads.get(2) ?? 0) > before, 'a fresh directory');
   });
 
+  it('is offline, and tries again, when the hub came back but did not hear this computer is on', async () => {
+    const { server, sam } = await world();
+    const id = sam.state().device?.id ?? -1;
+    server.online.delete(id);
+    vi.spyOn(sam.hub, 'goOnline').mockRejectedValueOnce(new Error('the connection dropped'));
+    vi.useFakeTimers();
+    try {
+      sam.hub.handlers?.reconnected();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(sam.state().status).toBe('offline');
+      expect(server.online.has(id)).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(server.online.has(id)).toBe(true);
+      expect(sam.state().status).toBe('online');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads the directory once for many asks that come together, then once more for the latest', async () => {
     const { server, kim } = await world();
     const before = server.directoryReads.get(2) ?? 0;

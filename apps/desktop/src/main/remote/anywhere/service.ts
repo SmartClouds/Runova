@@ -331,9 +331,7 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
       announce();
     },
     reconnected: () => {
-      if (device) void deps.hub.goOnline(device.id, features()).catch(() => undefined);
-      status = 'online';
-      announce();
+      void comeBack();
       // Presence that changed while the hub was away never came.
       rereadSoon();
     },
@@ -344,6 +342,30 @@ export function createAnywhereService(deps: AnywhereServiceDeps) {
       deps.checkAccount?.();
     },
   };
+
+  /**
+   * The hub is back: tell it again which computer this is. Until it knows, everyone else sees
+   * this computer as offline, so a call that fails is tried again and never shown as online.
+   */
+  async function comeBack(): Promise<void> {
+    if (!device) return;
+    const run = generation;
+    try {
+      await deps.hub.goOnline(device.id, features());
+      if (run !== generation) return;
+      if (retry) clearTimeout(retry);
+      retry = null;
+      status = 'online';
+      error = null;
+    } catch (e) {
+      if (run !== generation) return;
+      status = 'offline';
+      log(`going online again failed: ${String(e)}`);
+      if (retry) clearTimeout(retry);
+      retry = setTimeout(() => void start(), RETRY_REGISTER_MS);
+    }
+    announce();
+  }
 
   /** Reads the directory again shortly, once for however many changes come together. */
   function rereadSoon(): void {

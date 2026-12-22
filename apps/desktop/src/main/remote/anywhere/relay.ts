@@ -1,4 +1,5 @@
 import { WebSocket } from 'ws';
+import { WebsiteSocket } from '../../network/websiteSocket';
 import type { LinkTransport } from './link';
 import type { OpenedLink } from './links';
 import { createFrameCipher } from './relayCipher';
@@ -21,9 +22,13 @@ export function createRelayOpener(input: {
 }): RelayOpener {
   return async ({ sessionId }) => {
     const { path, ticket } = await input.ticket(sessionId);
-    const socket = new WebSocket(createRelayOpener.urlFor(input.siteUrl, path, ticket), {
-      maxPayload: MAX_FRAME,
-    });
+    const socket = new WebsiteSocket(
+      createRelayOpener.urlFor(input.siteUrl, path, ticket),
+      undefined,
+      {
+        maxPayload: MAX_FRAME,
+      },
+    );
     socket.binaryType = 'nodebuffer';
 
     await new Promise<void>((resolve, reject) => {
