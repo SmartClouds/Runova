@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
+  ManageGitBranch,
   ManageGitCommitDetail,
   ManageGitDiff,
   ManageGitHistory,
   ManageGitImageDiff,
-  ManageGitBranch,
   ManageGitStash,
   ManageGitWorktree,
   ManageGitWorktreeRemoval,

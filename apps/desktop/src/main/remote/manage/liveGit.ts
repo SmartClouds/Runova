@@ -8,11 +8,11 @@ import {
   readBranchHistory,
   readBranchTracking,
   readStatus,
-  renameBranch,
-  setDefaultBranch,
   readTagInfo,
+  renameBranch,
   git as runGit,
   runGitOp,
+  setDefaultBranch,
 } from '../../git/plumbing';
 import {
   abortOperation,

@@ -2,10 +2,10 @@ import type { WorktreeInfo } from '@runova/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { GitOpResult, WorkspaceGitState } from '../../../shared/apiTypes';
 import {
+  conflictLines,
   gitMethods,
   type ManageGitDeps,
   nextVersions,
-  conflictLines,
   parseUnifiedDiff,
   tagChannels,
   untrackedLines,

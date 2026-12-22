@@ -94,37 +94,115 @@
       },
       "limits": [
         {
-          "providerId": "claude-code", "name": "Claude Code", "accentColor": "#D97757", "plan": "Max 5x",
-          "state": "ok", "problem": null, "todayTokens": 1160000, "weekTokens": 7300000,
+          "providerId": "claude-code",
+          "name": "Claude Code",
+          "accentColor": "#D97757",
+          "plan": "Max 5x",
+          "state": "ok",
+          "problem": null,
+          "todayTokens": 1160000,
+          "weekTokens": 7300000,
           "windows": [
-            { "label": "Session (5h)", "percent": 62, "resetInMs": 11520000, "used": null, "limit": null, "unit": null },
-            { "label": "Weekly", "percent": 34, "resetInMs": 279000000, "used": null, "limit": null, "unit": null },
-            { "label": "Weekly (Opus)", "percent": 81, "resetInMs": 279000000, "used": null, "limit": null, "unit": null }
+            {
+              "label": "Session (5h)",
+              "percent": 62,
+              "resetInMs": 11520000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            },
+            {
+              "label": "Weekly",
+              "percent": 34,
+              "resetInMs": 279000000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            },
+            {
+              "label": "Weekly (Opus)",
+              "percent": 81,
+              "resetInMs": 279000000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            }
           ]
         },
         {
-          "providerId": "codex", "name": "Codex", "accentColor": "#10A37F", "plan": "Plus",
-          "state": "ok", "problem": null, "todayTokens": 470000, "weekTokens": 2900000,
+          "providerId": "codex",
+          "name": "Codex",
+          "accentColor": "#10A37F",
+          "plan": "Plus",
+          "state": "ok",
+          "problem": null,
+          "todayTokens": 470000,
+          "weekTokens": 2900000,
           "windows": [
-            { "label": "Session (5h)", "percent": 18, "resetInMs": 7980000, "used": null, "limit": null, "unit": null },
-            { "label": "Weekly", "percent": 47, "resetInMs": 412000000, "used": null, "limit": null, "unit": null }
+            {
+              "label": "Session (5h)",
+              "percent": 18,
+              "resetInMs": 7980000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            },
+            {
+              "label": "Weekly",
+              "percent": 47,
+              "resetInMs": 412000000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            }
           ]
         },
         {
-          "providerId": "cursor", "name": "Cursor", "accentColor": "#000000", "plan": "Pro",
-          "state": "ok", "problem": null, "todayTokens": 120000, "weekTokens": 940000,
+          "providerId": "cursor",
+          "name": "Cursor",
+          "accentColor": "#000000",
+          "plan": "Pro",
+          "state": "ok",
+          "problem": null,
+          "todayTokens": 120000,
+          "weekTokens": 940000,
           "windows": [
-            { "label": "Auto + Composer", "percent": 93, "resetInMs": 864000000, "used": null, "limit": null, "unit": null },
-            { "label": "API", "percent": 22, "resetInMs": 864000000, "used": null, "limit": null, "unit": null }
+            {
+              "label": "Auto + Composer",
+              "percent": 93,
+              "resetInMs": 864000000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            },
+            {
+              "label": "API",
+              "percent": 22,
+              "resetInMs": 864000000,
+              "used": null,
+              "limit": null,
+              "unit": null
+            }
           ]
         },
         {
-          "providerId": "gemini-cli", "name": "Gemini CLI", "accentColor": "#1C69FF", "plan": "Google sign-in",
+          "providerId": "gemini-cli",
+          "name": "Gemini CLI",
+          "accentColor": "#1C69FF",
+          "plan": "Google sign-in",
           "state": "estimate",
           "problem": "Estimated against the 1,000 requests a day of a free Google sign-in. AI Pro allows 1,500 and AI Ultra 2,000.",
-          "todayTokens": 96000, "weekTokens": 960000,
+          "todayTokens": 96000,
+          "weekTokens": 960000,
           "windows": [
-            { "label": "Today", "percent": 31.2, "resetInMs": 59400000, "used": 312, "limit": 1000, "unit": "requests" }
+            {
+              "label": "Today",
+              "percent": 31.2,
+              "resetInMs": 59400000,
+              "used": 312,
+              "limit": 1000,
+              "unit": "requests"
+            }
           ]
         }
       ],

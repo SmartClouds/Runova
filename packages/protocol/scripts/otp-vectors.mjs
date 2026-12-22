@@ -47,7 +47,18 @@ const seeds = {
 };
 
 // RFC 4226, appendix D.
-const rfc4226 = ['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'];
+const rfc4226 = [
+  '755224',
+  '287082',
+  '359152',
+  '969429',
+  '338314',
+  '254676',
+  '287922',
+  '162583',
+  '399871',
+  '520489',
+];
 rfc4226.forEach((want, counter) => {
   const got = code(seeds.SHA1, counter, 'SHA1', 6);
   if (got !== want) throw new Error(`RFC 4226 counter ${counter}: ${got} != ${want}`);
@@ -123,42 +134,143 @@ for (const counter of ['9007199254740993', '18446744073709551615']) {
 }
 
 const S = 'JBSWY3DPEHPK3PXP'; // "Hello!\xde\xad\xbe\xef", 10 bytes
-const base = { type: 'totp', issuer: '', account: '', secret: S, algorithm: 'SHA1', digits: 6, period: 30, counter: '0' };
+const base = {
+  type: 'totp',
+  issuer: '',
+  account: '',
+  secret: S,
+  algorithm: 'SHA1',
+  digits: 6,
+  period: 30,
+  counter: '0',
+};
 const ok = (input, fields, note) => ({ input, note, otp: { ...base, ...fields } });
 const bad = (input, error, note) => ({ input, note, error });
 
 const long = (n, ch = 'a') => ch.repeat(n);
 const parse = [
-  ok(`otpauth://totp/Example:alice@example.com?secret=${S}&issuer=Example`, { issuer: 'Example', account: 'alice@example.com' }, 'the usual link'),
-  ok(`otpauth://totp/alice@example.com?secret=${S}`, { account: 'alice@example.com' }, 'no issuer anywhere'),
-  ok(`otpauth://totp/ACME%20Co:john.doe@email.com?secret=${S}&issuer=ACME%20Co&algorithm=SHA1&digits=6&period=30`, { issuer: 'ACME Co', account: 'john.doe@email.com' }, 'Google key URI example'),
-  ok(`otpauth://totp/ACME%20Co%3Ajohn?secret=${S}`, { issuer: 'ACME Co', account: 'john' }, 'encoded colon in the label'),
-  ok(`otpauth://totp/Example:%20alice?secret=${S}`, { issuer: 'Example', account: 'alice' }, 'space after the colon is trimmed'),
-  ok(`otpauth://totp/Old:alice?secret=${S}&issuer=New`, { issuer: 'New', account: 'alice' }, 'the issuer parameter wins over the label'),
-  ok(`otpauth://totp/a%3Ab:carol?secret=${S}&issuer=a%3Ab`, { issuer: 'a:b', account: 'carol' }, 'an issuer with a colon in it'),
-  ok(`otpauth://totp/Big+Bank:dave?secret=${S}&issuer=Big+Bank`, { issuer: 'Big Bank', account: 'dave' }, 'plus is a space in the query, kept in the path'),
-  ok(`OTPAUTH://TOTP/x?SECRET=${S.toLowerCase()}`, { account: 'x' }, 'scheme, type, names and key in any case'),
-  ok(`otpauth://totp/x?secret=JBSW%20Y3DP-EHPK3PXP====`, { account: 'x' }, 'spaces, dashes and padding in the key'),
+  ok(
+    `otpauth://totp/Example:alice@example.com?secret=${S}&issuer=Example`,
+    { issuer: 'Example', account: 'alice@example.com' },
+    'the usual link',
+  ),
+  ok(
+    `otpauth://totp/alice@example.com?secret=${S}`,
+    { account: 'alice@example.com' },
+    'no issuer anywhere',
+  ),
+  ok(
+    `otpauth://totp/ACME%20Co:john.doe@email.com?secret=${S}&issuer=ACME%20Co&algorithm=SHA1&digits=6&period=30`,
+    { issuer: 'ACME Co', account: 'john.doe@email.com' },
+    'Google key URI example',
+  ),
+  ok(
+    `otpauth://totp/ACME%20Co%3Ajohn?secret=${S}`,
+    { issuer: 'ACME Co', account: 'john' },
+    'encoded colon in the label',
+  ),
+  ok(
+    `otpauth://totp/Example:%20alice?secret=${S}`,
+    { issuer: 'Example', account: 'alice' },
+    'space after the colon is trimmed',
+  ),
+  ok(
+    `otpauth://totp/Old:alice?secret=${S}&issuer=New`,
+    { issuer: 'New', account: 'alice' },
+    'the issuer parameter wins over the label',
+  ),
+  ok(
+    `otpauth://totp/a%3Ab:carol?secret=${S}&issuer=a%3Ab`,
+    { issuer: 'a:b', account: 'carol' },
+    'an issuer with a colon in it',
+  ),
+  ok(
+    `otpauth://totp/Big+Bank:dave?secret=${S}&issuer=Big+Bank`,
+    { issuer: 'Big Bank', account: 'dave' },
+    'plus is a space in the query, kept in the path',
+  ),
+  ok(
+    `OTPAUTH://TOTP/x?SECRET=${S.toLowerCase()}`,
+    { account: 'x' },
+    'scheme, type, names and key in any case',
+  ),
+  ok(
+    `otpauth://totp/x?secret=JBSW%20Y3DP-EHPK3PXP====`,
+    { account: 'x' },
+    'spaces, dashes and padding in the key',
+  ),
   ok(`  otpauth://totp/x?secret=${S}#fragment  `, { account: 'x' }, 'outer spaces and a fragment'),
-  ok(`otpauth://totp/x?secret=${S}&secret=AAAAAAAAAAAAAAAA`, { account: 'x' }, 'the first of a repeated parameter wins'),
-  ok(`otpauth://totp/x?secret=${S}&image=https%3A%2F%2Fexample.com%2Fa.png&color=red`, { account: 'x' }, 'unknown parameters are ignored'),
-  ok(`otpauth://totp/x?secret=${S}&algorithm=sha256&digits=8&period=60`, { account: 'x', algorithm: 'SHA256', digits: 8, period: 60 }, 'other settings'),
-  ok(`otpauth://totp/x?secret=${S}&algorithm=SHA512&digits=7&period=1`, { account: 'x', algorithm: 'SHA512', digits: 7, period: 1 }, 'the smallest period'),
-  ok(`otpauth://totp/x?secret=${S}&period=300`, { account: 'x', period: 300 }, 'the largest period'),
-  ok(`otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&counter=42`, { type: 'hotp', issuer: 'Bank', account: 'erin', counter: '42' }, 'an HOTP link'),
-  ok(`otpauth://hotp/x?secret=${S}`, { type: 'hotp', account: 'x' }, 'an HOTP link with no counter starts at 0'),
-  ok(`otpauth://hotp/x?secret=${S}&counter=18446744073709551615`, { type: 'hotp', account: 'x', counter: '18446744073709551615' }, 'the largest counter'),
+  ok(
+    `otpauth://totp/x?secret=${S}&secret=AAAAAAAAAAAAAAAA`,
+    { account: 'x' },
+    'the first of a repeated parameter wins',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${S}&image=https%3A%2F%2Fexample.com%2Fa.png&color=red`,
+    { account: 'x' },
+    'unknown parameters are ignored',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${S}&algorithm=sha256&digits=8&period=60`,
+    { account: 'x', algorithm: 'SHA256', digits: 8, period: 60 },
+    'other settings',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${S}&algorithm=SHA512&digits=7&period=1`,
+    { account: 'x', algorithm: 'SHA512', digits: 7, period: 1 },
+    'the smallest period',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${S}&period=300`,
+    { account: 'x', period: 300 },
+    'the largest period',
+  ),
+  ok(
+    `otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&counter=42`,
+    { type: 'hotp', issuer: 'Bank', account: 'erin', counter: '42' },
+    'an HOTP link',
+  ),
+  ok(
+    `otpauth://hotp/x?secret=${S}`,
+    { type: 'hotp', account: 'x' },
+    'an HOTP link with no counter starts at 0',
+  ),
+  ok(
+    `otpauth://hotp/x?secret=${S}&counter=18446744073709551615`,
+    { type: 'hotp', account: 'x', counter: '18446744073709551615' },
+    'the largest counter',
+  ),
   ok(`otpauth://totp?secret=${S}&issuer=Solo`, { issuer: 'Solo' }, 'no label at all'),
-  ok(`otpauth://totp/Ex%E2%80%AEample%00:al%07ice?secret=${S}`, { issuer: 'Example', account: 'alice' }, 'control and direction characters are taken out'),
+  ok(
+    `otpauth://totp/Ex%E2%80%AEample%00:al%07ice?secret=${S}`,
+    { issuer: 'Example', account: 'alice' },
+    'control and direction characters are taken out',
+  ),
   ok(
     `otpauth://totp/${['%C2%AD', '%CD%8F', '%D8%9C', '%E1%85%9F', '%E1%A0%8E', '%E2%80%A8', '%E2%81%A0', '%E2%81%A4', '%E3%85%A4', '%EF%BE%A0', '%EF%BF%B9', '%F3%A0%80%81', '%F3%A0%81%BF'].join('E')}x:bob?secret=${S}`,
     { issuer: 'EEEEEEEEEEEEx', account: 'bob' },
     'soft hyphens, joiners, fillers, separators, invisible operators and tag characters are taken out',
   ),
-  ok(`otpauth://totp/Caf%C3%A9:z%C3%BC?secret=${S}`, { issuer: 'Café', account: 'zü' }, 'UTF-8 in the label'),
-  ok(`otpauth://totp/${long(200)}?secret=${S}`, { account: long(200) }, 'a label of 200 characters'),
-  ok(`otpauth://totp/x?secret=${b32(Buffer.alloc(128, 7))}`, { account: 'x', secret: b32(Buffer.alloc(128, 7)) }, 'the largest key'),
-  ok(`otpauth://totp/x?secret=${b32(Buffer.alloc(10, 1))}`, { account: 'x', secret: b32(Buffer.alloc(10, 1)) }, 'the smallest key'),
+  ok(
+    `otpauth://totp/Caf%C3%A9:z%C3%BC?secret=${S}`,
+    { issuer: 'Café', account: 'zü' },
+    'UTF-8 in the label',
+  ),
+  ok(
+    `otpauth://totp/${long(200)}?secret=${S}`,
+    { account: long(200) },
+    'a label of 200 characters',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${b32(Buffer.alloc(128, 7))}`,
+    { account: 'x', secret: b32(Buffer.alloc(128, 7)) },
+    'the largest key',
+  ),
+  ok(
+    `otpauth://totp/x?secret=${b32(Buffer.alloc(10, 1))}`,
+    { account: 'x', secret: b32(Buffer.alloc(10, 1)) },
+    'the smallest key',
+  ),
   ok(S, {}, 'a bare key'),
   ok('jbsw y3dp ehpk 3pxp', {}, 'a bare key typed in groups'),
 
@@ -181,31 +293,71 @@ const parse = [
   bad(`otpauth://totp/x?secret=${S}&algorithm=`, 'bad-algorithm', 'an empty algorithm'),
   bad(`otpauth://totp/x?secret=${S}&digits=5`, 'bad-digits', 'too few digits'),
   bad(`otpauth://totp/x?secret=${S}&digits=9`, 'bad-digits', 'too many digits'),
-  bad(`otpauth://totp/x?secret=${S}&digits=99999999999999999999999`, 'bad-digits', 'a huge number of digits'),
+  bad(
+    `otpauth://totp/x?secret=${S}&digits=99999999999999999999999`,
+    'bad-digits',
+    'a huge number of digits',
+  ),
   bad(`otpauth://totp/x?secret=${S}&digits=6.0`, 'bad-digits', 'not a whole number'),
   bad(`otpauth://totp/x?secret=${S}&digits=-6`, 'bad-digits', 'a negative number'),
   bad(`otpauth://totp/x?secret=${S}&period=0`, 'bad-period', 'a period of 0'),
   bad(`otpauth://totp/x?secret=${S}&period=301`, 'bad-period', 'a period over 300'),
   bad(`otpauth://totp/x?secret=${S}&period=1e3`, 'bad-period', 'not a plain number'),
-  bad(`otpauth://hotp/x?secret=${S}&counter=18446744073709551616`, 'bad-counter', 'a counter over 64 bits'),
+  bad(
+    `otpauth://hotp/x?secret=${S}&counter=18446744073709551616`,
+    'bad-counter',
+    'a counter over 64 bits',
+  ),
   bad(`otpauth://hotp/x?secret=${S}&counter=-1`, 'bad-counter', 'a negative counter'),
   bad(`otpauth://hotp/x?secret=${S}&counter=0x10`, 'bad-counter', 'a hex counter'),
   bad(`otpauth://totp/x?secret=${S}&issuer=%ZZ`, 'bad-link', 'broken percent escape'),
   bad(`otpauth://totp/%C3%28?secret=${S}`, 'bad-link', 'broken UTF-8'),
   bad(`otpauth://totp/${long(201)}?secret=${S}`, 'label-too-long', 'a label over 200 characters'),
-  bad(`otpauth://totp/x?secret=${S}&issuer=${long(201)}`, 'label-too-long', 'an issuer over 200 characters'),
+  bad(
+    `otpauth://totp/x?secret=${S}&issuer=${long(201)}`,
+    'label-too-long',
+    'an issuer over 200 characters',
+  ),
   bad(`otpauth://totp/x?secret=${S}&pad=${long(4100)}`, 'too-long', 'a link over 4096 characters'),
 ];
 
 // Canonical links, written by build and read back the same by parse.
 const build = [
-  { otp: { ...base, issuer: 'Example', account: 'alice@example.com' }, uri: `otpauth://totp/Example:alice%40example.com?secret=${S}&issuer=Example&algorithm=SHA1&digits=6&period=30` },
-  { otp: { ...base, account: 'bob' }, uri: `otpauth://totp/bob?secret=${S}&algorithm=SHA1&digits=6&period=30` },
-  { otp: { ...base, issuer: 'Solo' }, uri: `otpauth://totp/Solo:?secret=${S}&issuer=Solo&algorithm=SHA1&digits=6&period=30` },
-  { otp: { ...base, issuer: 'ACME Co', account: 'a b+c/d', algorithm: 'SHA512', digits: 8, period: 60 }, uri: `otpauth://totp/ACME%20Co:a%20b%2Bc%2Fd?secret=${S}&issuer=ACME%20Co&algorithm=SHA512&digits=8&period=60` },
-  { otp: { ...base, account: 'a:b' }, uri: `otpauth://totp/:a%3Ab?secret=${S}&algorithm=SHA1&digits=6&period=30` },
-  { otp: { ...base, issuer: 'a:b', account: 'carol' }, uri: `otpauth://totp/a%3Ab:carol?secret=${S}&issuer=a%3Ab&algorithm=SHA1&digits=6&period=30` },
-  { otp: { ...base, type: 'hotp', issuer: 'Café', account: 'zü', counter: '42' }, uri: `otpauth://hotp/Caf%C3%A9:z%C3%BC?secret=${S}&issuer=Caf%C3%A9&algorithm=SHA1&digits=6&counter=42` },
+  {
+    otp: { ...base, issuer: 'Example', account: 'alice@example.com' },
+    uri: `otpauth://totp/Example:alice%40example.com?secret=${S}&issuer=Example&algorithm=SHA1&digits=6&period=30`,
+  },
+  {
+    otp: { ...base, account: 'bob' },
+    uri: `otpauth://totp/bob?secret=${S}&algorithm=SHA1&digits=6&period=30`,
+  },
+  {
+    otp: { ...base, issuer: 'Solo' },
+    uri: `otpauth://totp/Solo:?secret=${S}&issuer=Solo&algorithm=SHA1&digits=6&period=30`,
+  },
+  {
+    otp: {
+      ...base,
+      issuer: 'ACME Co',
+      account: 'a b+c/d',
+      algorithm: 'SHA512',
+      digits: 8,
+      period: 60,
+    },
+    uri: `otpauth://totp/ACME%20Co:a%20b%2Bc%2Fd?secret=${S}&issuer=ACME%20Co&algorithm=SHA512&digits=8&period=60`,
+  },
+  {
+    otp: { ...base, account: 'a:b' },
+    uri: `otpauth://totp/:a%3Ab?secret=${S}&algorithm=SHA1&digits=6&period=30`,
+  },
+  {
+    otp: { ...base, issuer: 'a:b', account: 'carol' },
+    uri: `otpauth://totp/a%3Ab:carol?secret=${S}&issuer=a%3Ab&algorithm=SHA1&digits=6&period=30`,
+  },
+  {
+    otp: { ...base, type: 'hotp', issuer: 'Café', account: 'zü', counter: '42' },
+    uri: `otpauth://hotp/Caf%C3%A9:z%C3%BC?secret=${S}&issuer=Caf%C3%A9&algorithm=SHA1&digits=6&counter=42`,
+  },
 ];
 
 const group = [
@@ -238,7 +390,14 @@ function otpParams({ secret, name, issuer, algorithm = 1, digits = 1, type = 2, 
   return Buffer.concat(parts);
 }
 const payload = (entries, extra = Buffer.alloc(0)) =>
-  Buffer.concat([...entries.map((e) => lenField(1, otpParams(e))), intField(2, 1), intField(3, 1), intField(4, 0), intField(5, 12345), extra]);
+  Buffer.concat([
+    ...entries.map((e) => lenField(1, otpParams(e))),
+    intField(2, 1),
+    intField(3, 1),
+    intField(4, 0),
+    intField(5, 12345),
+    extra,
+  ]);
 const link = (bytes, encode = true) => {
   const b64 = bytes.toString('base64');
   return `otpauth-migration://offline?data=${encode ? encodeURIComponent(b64) : b64}`;
@@ -250,22 +409,33 @@ if (b32(key10) !== S) throw new Error('key10 is not S');
 const migration = [
   {
     note: 'two codes, one with the issuer in its name',
-    input: link(payload([
-      { secret: key10, name: 'Example:alice@example.com', issuer: 'Example' },
-      { secret: key20, name: 'bob', issuer: 'Bank', algorithm: 2, digits: 2 },
-    ])),
+    input: link(
+      payload([
+        { secret: key10, name: 'Example:alice@example.com', issuer: 'Example' },
+        { secret: key20, name: 'bob', issuer: 'Bank', algorithm: 2, digits: 2 },
+      ]),
+    ),
     entries: [
       { ...base, issuer: 'Example', account: 'alice@example.com' },
-      { ...base, issuer: 'Bank', account: 'bob', secret: b32(key20), algorithm: 'SHA256', digits: 8 },
+      {
+        ...base,
+        issuer: 'Bank',
+        account: 'bob',
+        secret: b32(key20),
+        algorithm: 'SHA256',
+        digits: 8,
+      },
     ],
     skipped: 0,
   },
   {
     note: 'HOTP with a counter, unspecified settings use the defaults, issuer only in the name',
-    input: link(payload([
-      { secret: key20, name: 'Shop:carl', algorithm: 0, digits: 0, type: 1, counter: 7 },
-      { secret: key10, name: 'dana', algorithm: 3, type: 0 },
-    ])),
+    input: link(
+      payload([
+        { secret: key20, name: 'Shop:carl', algorithm: 0, digits: 0, type: 1, counter: 7 },
+        { secret: key10, name: 'dana', algorithm: 3, type: 0 },
+      ]),
+    ),
     entries: [
       { ...base, type: 'hotp', issuer: 'Shop', account: 'carl', secret: b32(key20), counter: '7' },
       { ...base, account: 'dana', algorithm: 'SHA512' },
@@ -274,19 +444,28 @@ const migration = [
   },
   {
     note: 'entries Runova can not use are skipped and counted: MD5, a short key, an unknown type',
-    input: link(payload([
-      { secret: key10, name: 'md5', algorithm: 4 },
-      { secret: Buffer.alloc(9, 1), name: 'short' },
-      { secret: key10, name: 'strange', type: 9 },
-      { secret: key10, name: 'fine' },
-    ])),
+    input: link(
+      payload([
+        { secret: key10, name: 'md5', algorithm: 4 },
+        { secret: Buffer.alloc(9, 1), name: 'short' },
+        { secret: key10, name: 'strange', type: 9 },
+        { secret: key10, name: 'fine' },
+      ]),
+    ),
     entries: [{ ...base, account: 'fine' }],
     skipped: 3,
   },
   {
     note: 'data that was not percent-encoded, unknown fields of every wire type are skipped',
     input: link(
-      payload([{ secret: key10, name: 'plain' }], Buffer.concat([field(9, 1, Buffer.alloc(8)), field(10, 5, Buffer.alloc(4)), lenField(11, Buffer.from('x'))])),
+      payload(
+        [{ secret: key10, name: 'plain' }],
+        Buffer.concat([
+          field(9, 1, Buffer.alloc(8)),
+          field(10, 5, Buffer.alloc(4)),
+          lenField(11, Buffer.from('x')),
+        ]),
+      ),
       false,
     ),
     entries: [{ ...base, account: 'plain' }],
@@ -300,28 +479,89 @@ const migration = [
   },
   { note: 'not base64', input: 'otpauth-migration://offline?data=%%%%', error: 'bad-migration' },
   { note: 'no data', input: 'otpauth-migration://offline', error: 'bad-migration' },
-  { note: 'cut short', input: link(payload([{ secret: key10, name: 'x' }]).subarray(0, 9)), error: 'bad-migration' },
-  { note: 'a length far past the end', input: link(Buffer.concat([varint((1 << 3) | 2), varint(2n ** 62n)])), error: 'bad-migration' },
-  { note: 'a varint of eleven bytes', input: link(Buffer.concat([varint((2 << 3) | 0), Buffer.from([0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01])])), error: 'bad-migration' },
+  {
+    note: 'cut short',
+    input: link(payload([{ secret: key10, name: 'x' }]).subarray(0, 9)),
+    error: 'bad-migration',
+  },
+  {
+    note: 'a length far past the end',
+    input: link(Buffer.concat([varint((1 << 3) | 2), varint(2n ** 62n)])),
+    error: 'bad-migration',
+  },
+  {
+    note: 'a varint of eleven bytes',
+    input: link(
+      Buffer.concat([
+        varint((2 << 3) | 0),
+        Buffer.from([0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]),
+      ]),
+    ),
+    error: 'bad-migration',
+  },
   { note: 'a group wire type', input: link(Buffer.from([(1 << 3) | 3])), error: 'bad-migration' },
-  { note: 'more than 500 codes', input: link(payload(Array.from({ length: 501 }, () => ({ secret: key10, name: 'n' })))), error: 'bad-migration' },
-  { note: 'data over 64 KB', input: link(lenField(15, Buffer.alloc(70 * 1024))), error: 'too-long' },
+  {
+    note: 'more than 500 codes',
+    input: link(payload(Array.from({ length: 501 }, () => ({ secret: key10, name: 'n' })))),
+    error: 'bad-migration',
+  },
+  {
+    note: 'data over 64 KB',
+    input: link(lenField(15, Buffer.alloc(70 * 1024))),
+    error: 'too-long',
+  },
   { note: 'another host', input: 'otpauth-migration://online?data=AA', error: 'bad-migration' },
 ];
 
 // Two copies of one entry meet in a sync: an HOTP counter never goes back, so the higher counter
 // is kept when both hold the same key and settings. Anything else takes what arrived, as it is.
-const hotp = (counter, secret = S, extra = '') => `otpauth://hotp/Bank:erin?secret=${secret}&issuer=Bank${extra}&counter=${counter}`;
+const hotp = (counter, secret = S, extra = '') =>
+  `otpauth://hotp/Bank:erin?secret=${secret}&issuer=Bank${extra}&counter=${counter}`;
 const merge = [
-  { note: 'an older counter arrives', local: hotp(5), incoming: hotp(3), result: `otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&algorithm=SHA1&digits=6&counter=5` },
+  {
+    note: 'an older counter arrives',
+    local: hotp(5),
+    incoming: hotp(3),
+    result: `otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&algorithm=SHA1&digits=6&counter=5`,
+  },
   { note: 'a newer counter arrives', local: hotp(3), incoming: hotp(5), result: hotp(5) },
   { note: 'the same counter arrives', local: hotp(5), incoming: hotp(5), result: hotp(5) },
-  { note: 'the same key written another way', local: `otpauth://hotp/Bank:erin?secret=${S.toLowerCase()}====&counter=9`, incoming: hotp(2, `${S.slice(0, 4)}-${S.slice(4)}`), result: `otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&algorithm=SHA1&digits=6&counter=9` },
-  { note: 'a new key arrives', local: hotp(5), incoming: hotp(1, 'GEZDGNBVGY3TQOJQ'), result: hotp(1, 'GEZDGNBVGY3TQOJQ') },
-  { note: 'other digits', local: hotp(5), incoming: hotp(1, S, '&digits=8'), result: hotp(1, S, '&digits=8') },
-  { note: 'another algorithm', local: hotp(5), incoming: hotp(1, S, '&algorithm=SHA256'), result: hotp(1, S, '&algorithm=SHA256') },
-  { note: 'a time-based code here', local: `otpauth://totp/Bank:erin?secret=${S}`, incoming: hotp(1), result: hotp(1) },
-  { note: 'a time-based code arrives', local: hotp(5), incoming: `otpauth://totp/Bank:erin?secret=${S}`, result: `otpauth://totp/Bank:erin?secret=${S}` },
+  {
+    note: 'the same key written another way',
+    local: `otpauth://hotp/Bank:erin?secret=${S.toLowerCase()}====&counter=9`,
+    incoming: hotp(2, `${S.slice(0, 4)}-${S.slice(4)}`),
+    result: `otpauth://hotp/Bank:erin?secret=${S}&issuer=Bank&algorithm=SHA1&digits=6&counter=9`,
+  },
+  {
+    note: 'a new key arrives',
+    local: hotp(5),
+    incoming: hotp(1, 'GEZDGNBVGY3TQOJQ'),
+    result: hotp(1, 'GEZDGNBVGY3TQOJQ'),
+  },
+  {
+    note: 'other digits',
+    local: hotp(5),
+    incoming: hotp(1, S, '&digits=8'),
+    result: hotp(1, S, '&digits=8'),
+  },
+  {
+    note: 'another algorithm',
+    local: hotp(5),
+    incoming: hotp(1, S, '&algorithm=SHA256'),
+    result: hotp(1, S, '&algorithm=SHA256'),
+  },
+  {
+    note: 'a time-based code here',
+    local: `otpauth://totp/Bank:erin?secret=${S}`,
+    incoming: hotp(1),
+    result: hotp(1),
+  },
+  {
+    note: 'a time-based code arrives',
+    local: hotp(5),
+    incoming: `otpauth://totp/Bank:erin?secret=${S}`,
+    result: `otpauth://totp/Bank:erin?secret=${S}`,
+  },
   { note: 'nothing readable here', local: 'not a key', incoming: hotp(1), result: hotp(1) },
   { note: 'nothing readable arrives', local: hotp(5), incoming: 'not a key', result: 'not a key' },
   { note: 'the key was taken out', local: hotp(5), incoming: '', result: '' },
@@ -330,7 +570,16 @@ const merge = [
 const vectors = {
   description:
     'One-time codes (E181). RFC 4226 and RFC 6238 codes, otpauth:// links read and written, and Google Authenticator exports. Replayed by packages/core (vault/otp.ts) and the phone core (crates/otp). Written by a script from node:crypto, checked against the RFC tables.',
-  limits: { linkChars: 4096, migrationChars: 131072, migrationBytes: 65536, migrationEntries: 500, labelChars: 200, keyBytesMin: 10, keyBytesMax: 128, periodMax: 300 },
+  limits: {
+    linkChars: 4096,
+    migrationChars: 131072,
+    migrationBytes: 65536,
+    migrationEntries: 500,
+    labelChars: 200,
+    keyBytesMin: 10,
+    keyBytesMax: 128,
+    periodMax: 300,
+  },
   totp,
   hotp: hotpCases,
   parse,
@@ -340,4 +589,6 @@ const vectors = {
   migration,
 };
 writeFileSync(out, `${JSON.stringify(vectors, null, 2)}\n`);
-console.log(`totp ${totp.length}, hotp ${hotpCases.length}, parse ${parse.length}, build ${build.length}, merge ${merge.length}, migration ${migration.length}`);
+console.log(
+  `totp ${totp.length}, hotp ${hotpCases.length}, parse ${parse.length}, build ${build.length}, merge ${merge.length}, migration ${migration.length}`,
+);

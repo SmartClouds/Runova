@@ -282,7 +282,7 @@ describe('monitoring methods', () => {
     expect(item?.address).toBeNull();
   });
 
-  it('gives one monitor\'s services, incidents and day of response times, nothing secret', async () => {
+  it("gives one monitor's services, incidents and day of response times, nothing secret", async () => {
     const detail = vi.fn(async () => targetDetail as never);
 
     const answer = await call('monitoring.detail', { id: 'h1' }, monitoring({ detail }));
