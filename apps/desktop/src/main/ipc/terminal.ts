@@ -37,6 +37,7 @@ import { sampleListeningPorts } from '../system/listeningPorts';
 import { createProcessSuspender, type ProcessSuspender } from '../system/processSuspend';
 import { sampleProcessTrees } from '../system/processTree';
 import { RunPauseRegistry } from '../system/runPauseRegistry';
+import { macTerminalLang } from '../terminalLocale';
 import { toolPathCandidates } from '../toolPaths';
 import { pathKey } from '../windowsPath';
 import { broadcastToWindows, sendToContents } from './send';
@@ -333,6 +334,10 @@ function terminalEnv(sessionId: string, projectId?: string): Record<string, stri
     // Proves to AI access that an agent started here runs in a Runova tab (aiAccess/sessionKey).
     RUNOVA_AI_ACCESS_KEY: aiAccessSessionKey(sessionId),
   };
+  if (process.platform === 'darwin') {
+    const lang = macTerminalLang(env, app.getSystemLocale());
+    if (lang) env.LANG = lang;
+  }
   const key = pathKey(env);
   const current = (env[key] ?? '').split(delimiter).filter(Boolean);
   const normalize = (dir: string): string => {

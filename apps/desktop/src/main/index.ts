@@ -107,7 +107,13 @@ import { registerWorkspaceSearchHandlers } from './ipc/workspaceSearch';
 import { registerWorktreeHandlers } from './ipc/worktrees';
 import { keepRunningUnderLoad, reloadPageWhenLost, watchForBrokenGpu } from './keepRunning';
 import { flushLastRoute, prepareStartupRoute, takeStartupRoute, trackLastRoute } from './lastRoute';
-import { focusMainWindow, getMainWindow, setMainWindow, setMainWindowFactory } from './mainWindow';
+import {
+  focusMainWindow,
+  getMainWindow,
+  reopenMainWindow,
+  setMainWindow,
+  setMainWindowFactory,
+} from './mainWindow';
 import {
   loadMainWindowState,
   MAIN_WINDOW_MIN_SIZE,
@@ -641,9 +647,7 @@ app.whenReady().then(async () => {
   startScheduledTaskRunner();
   startHourlyUpdateChecks();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
-  });
+  app.on('activate', reopenMainWindow);
 });
 
 // Another launch while this one runs. During startup the splash is what's on screen, so that's

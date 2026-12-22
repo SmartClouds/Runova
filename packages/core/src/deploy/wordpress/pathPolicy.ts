@@ -111,6 +111,8 @@ export const WP_DEFAULT_IGNORE: readonly string[] = [
   '.cache/',
   '.sass-cache/',
   '.phpunit.cache/',
+  // What macOS writes beside every file on an exFAT or network disk.
+  '._*',
   '*.log',
   '*.swp',
   '*~',

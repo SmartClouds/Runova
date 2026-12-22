@@ -92,6 +92,8 @@ describe('ignore rules', () => {
     const { rules } = built;
     expect(rules.excludedUnlessTracked('assets/debug.log')).toBe(true);
     expect(rules.excludedUnlessTracked('skills/x.md')).toBe(true);
+    expect(rules.excludedUnlessTracked('inc/._index.php')).toBe(true);
+    expect(rules.excludedUnlessTracked('inc/_index.php')).toBe(false);
     expect(rules.excludedUnlessTracked('inc/skills/x.md')).toBe(false);
     expect(rules.excluded('assets/debug.log')).toBe(false);
     expect(rules.canSkipFolder('node_modules')).toBe(true);

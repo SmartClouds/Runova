@@ -159,6 +159,21 @@ describe('matchesShortcut', () => {
       matchesShortcut(press({ code: 'Numpad3', key: '3', ctrlKey: true }), goToTab, true),
     ).toBe(false);
   });
+
+  it('lets Option and a digit type a bracket on a Mac keyboard that has it there', () => {
+    const goToTab: Shortcut = { code: 'Digit1', alt: true };
+    const german = press({ code: 'Digit5', key: '[', altKey: true });
+    const us = press({ code: 'Digit5', key: '∞', altKey: true });
+    const plain = press({ code: 'Digit5', key: '5', altKey: true });
+    installRunovaBridge({ platform: 'darwin' });
+    expect(matchesShortcut(german, goToTab, true)).toBe(false);
+    expect(matchesShortcut(us, goToTab, true)).toBe(true);
+    expect(matchesShortcut(plain, goToTab, true)).toBe(true);
+    // A French keyboard on Windows says a sign for the plain key, and Alt types nothing there.
+    installRunovaBridge({ platform: 'win32' });
+    const french = press({ code: 'Digit5', key: '(', altKey: true });
+    expect(matchesShortcut(french, goToTab, true)).toBe(true);
+  });
 });
 
 describe('shortcutId and sameShortcut', () => {

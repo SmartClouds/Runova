@@ -84,6 +84,9 @@ function zshLaunch(env: Record<string, string> | undefined): ShellLaunch {
   writeIntegrationFile(
     '.zshrc',
     [
+      // macOS points HISTFILE into ZDOTDIR from /etc/zshrc, before this file runs. Left there, the
+      // user's history is missing and the new one goes away with our folder.
+      '[[ "$HISTFILE" == "$ZDOTDIR/.zsh_history" ]] && HISTFILE=$RUNOVA_USER_ZDOTDIR/.zsh_history',
       'ZDOTDIR=$RUNOVA_USER_ZDOTDIR',
       'unset RUNOVA_USER_ZDOTDIR',
       '[[ -f $ZDOTDIR/.zshrc ]] && . $ZDOTDIR/.zshrc',

@@ -15,6 +15,11 @@ function currentIndex(): number {
   return typeof idx === 'number' ? idx : 0;
 }
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName);
+}
+
 export function HistoryNav(): React.JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,12 +54,16 @@ export function HistoryNav(): React.JSX.Element {
     const isMac = window.runova.platform === 'darwin';
 
     function onKeyDown(e: KeyboardEvent): void {
-      // Alt+Arrow everywhere, plus Cmd+[ / Cmd+] to match macOS conventions.
+      if (e.defaultPrevented) return;
+      // Alt+Arrow everywhere, plus Cmd+[ / Cmd+] to match macOS conventions. In a text field on a
+      // Mac, Option+Arrow moves the cursor by a word, and with more keys held it is another shortcut.
+      const altOnly = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      const altArrow = altOnly && !(isMac && isTypingTarget(e.target));
       const back =
-        (e.altKey && e.key === 'ArrowLeft') ||
+        (altArrow && e.key === 'ArrowLeft') ||
         (isMac && e.metaKey && (e.code === 'BracketLeft' || e.key === '['));
       const forward =
-        (e.altKey && e.key === 'ArrowRight') ||
+        (altArrow && e.key === 'ArrowRight') ||
         (isMac && e.metaKey && (e.code === 'BracketRight' || e.key === ']'));
       if (!back && !forward) return;
       e.preventDefault();

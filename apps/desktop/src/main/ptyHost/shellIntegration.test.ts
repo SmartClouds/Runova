@@ -1,5 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { tempDir } from '../../test/main/fixtures';
 import { buildShellLaunch } from './shellIntegration';
 
 /**
@@ -83,6 +86,42 @@ describe('buildShellLaunch', () => {
       // Appended to precmd_functions, so a framework like Starship keeps its own hook.
       expect(zshrc).toContain('precmd_functions+=(runova_precmd)');
       expect(zshrc).toContain(MARKER_ID);
+    });
+  });
+
+  // Only macOS sets HISTFILE for every zsh, in /etc/zshrc.
+  describe.runIf(process.platform === 'darwin')('a real zsh on a Mac', () => {
+    function histfile(home: string, extra: Record<string, string> = {}): string {
+      const launch = buildShellLaunch('/bin/zsh', 'darwin', extra);
+      const env = { HOME: home, PATH: '/usr/bin:/bin', TERM: 'dumb', ...extra, ...launch.env };
+      const out = execFileSync(
+        '/bin/zsh',
+        [...launch.args, '-i', '-c', 'print -r -- "at:$HISTFILE"'],
+        {
+          env,
+          encoding: 'utf-8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        },
+      );
+      return /at:(.*)/.exec(out)?.[1] ?? '';
+    }
+
+    beforeEach(() => void vi.stubEnv('ZDOTDIR', undefined));
+
+    it("keeps the user's own history file", () => {
+      const home = tempDir('runova-zsh-');
+      expect(histfile(home)).toBe(join(home, '.zsh_history'));
+    });
+
+    it('follows a ZDOTDIR of the user', () => {
+      const own = tempDir('runova-zdot-');
+      expect(histfile(tempDir('runova-zsh-'), { ZDOTDIR: own })).toBe(join(own, '.zsh_history'));
+    });
+
+    it('leaves a HISTFILE from .zshrc alone', () => {
+      const home = tempDir('runova-zsh-');
+      writeFileSync(join(home, '.zshrc'), 'HISTFILE=$HOME/mine\n');
+      expect(histfile(home)).toBe(join(home, 'mine'));
     });
   });
 

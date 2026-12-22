@@ -190,6 +190,8 @@ describe('FILE_DEFAULT_IGNORE', () => {
     const { rules } = built;
     expect(rules.excludedUnlessTracked('node_modules/x/index.js')).toBe(true);
     expect(rules.excludedUnlessTracked('logs/debug.log')).toBe(true);
+    expect(rules.excludedUnlessTracked('inc/._index.php')).toBe(true);
+    expect(rules.excludedUnlessTracked('inc/_index.php')).toBe(false);
     expect(rules.excludedUnlessTracked('.gitignore')).toBe(true);
     expect(rules.excludedUnlessTracked('skills/x.md')).toBe(true);
     expect(rules.excludedUnlessTracked('.distignore')).toBe(false);

@@ -83,15 +83,23 @@ async function addOnWindows(dir: string, deps: UserPathDeps): Promise<UserPathRe
 
 const END_MARKER = '# <<< Runova Dev Setup <<<';
 
-function startupFile(deps: UserPathDeps): string {
+async function startupFile(deps: UserPathDeps): Promise<string> {
   const shell = (deps.shell ?? '').split('/').pop() ?? '';
   if (shell === 'zsh') return `${deps.home}/.zshrc`;
-  if (shell === 'bash') return `${deps.home}/.bashrc`;
+  if (shell === 'bash' && deps.os !== 'darwin') return `${deps.home}/.bashrc`;
+  if (shell === 'bash') {
+    // A terminal on a Mac opens a login shell, which reads .bash_profile and not .bashrc. Making
+    // one would hide a .profile that is already there, so that one is used instead.
+    const own = `${deps.home}/.bash_profile`;
+    const shared = `${deps.home}/.profile`;
+    const useShared = (await deps.readFile(own)) === null && (await deps.readFile(shared)) !== null;
+    return useShared ? shared : own;
+  }
   return `${deps.home}/.profile`;
 }
 
 async function addOnPosix(dir: string, deps: UserPathDeps): Promise<UserPathResult> {
-  const file = startupFile(deps);
+  const file = await startupFile(deps);
   const marker = `# >>> Runova Dev Setup: ${dir} >>>`;
   const existing = (await deps.readFile(file)) ?? '';
 

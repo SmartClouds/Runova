@@ -66,6 +66,30 @@ function points(x: number, y: number, g: ScreenGeometry): [number, number] {
   return [g.x + clamp(x * g.width, g.width), g.y + clamp(y * g.height, g.height)];
 }
 
+/** Keys that type a character by their place on a US keyboard, for shortcuts such as Ctrl+C. */
+function characterKeys(keyFor: (character: string) => number): Record<string, number> {
+  const keys: Record<string, number> = {};
+  for (const letter of 'abcdefghijklmnopqrstuvwxyz')
+    keys[`Key${letter.toUpperCase()}`] = keyFor(letter);
+  for (const digit of '0123456789') keys[`Digit${digit}`] = keyFor(digit);
+  const signs: Record<string, string> = {
+    Space: ' ',
+    Minus: '-',
+    Equal: '=',
+    BracketLeft: '[',
+    BracketRight: ']',
+    Backslash: '\\',
+    Semicolon: ';',
+    Quote: "'",
+    Backquote: '`',
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+  };
+  for (const [code, sign] of Object.entries(signs)) keys[code] = keyFor(sign);
+  return keys;
+}
+
 // --- Windows -------------------------------------------------------------------
 
 const MOUSEEVENTF = {
@@ -78,8 +102,24 @@ const MOUSEEVENTF = {
   wheel: 0x0800,
 } as const;
 
+const VK_OEM: Record<string, number> = {
+  ';': 0xba,
+  '=': 0xbb,
+  ',': 0xbc,
+  '-': 0xbd,
+  '.': 0xbe,
+  '/': 0xbf,
+  '`': 0xc0,
+  '[': 0xdb,
+  '\\': 0xdc,
+  ']': 0xdd,
+  "'": 0xde,
+};
+
 /** DOM `KeyboardEvent.code` to Win32 virtual-key code, for keys a Unicode character can not stand for. */
 const VK_BY_CODE: Record<string, number> = {
+  // Letters and digits are their own code; the signs are the VK_OEM_* keys.
+  ...characterKeys((character) => VK_OEM[character] ?? character.toUpperCase().charCodeAt(0)),
   Enter: 0x0d,
   NumpadEnter: 0x0d,
   Tab: 0x09,
@@ -216,8 +256,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
 // --- macOS ---------------------------------------------------------------------
 
+/** Carbon's kVK_ANSI_* codes are the place of the key, so the index in this string is the code. */
+const MAC_ANSI = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.\0 `";
+
 /** DOM `KeyboardEvent.code` to macOS virtual key code (Carbon's kVK_* values). */
 const MAC_KEY_BY_CODE: Record<string, number> = {
+  ...characterKeys((character) => MAC_ANSI.indexOf(character)),
   Enter: 36,
   NumpadEnter: 76,
   Tab: 48,
@@ -291,13 +335,26 @@ ObjC.import('Foundation');
 ObjC.import('CoreGraphics');
 var DOWN = [1, 3, 25], UP = [2, 4, 26], DRAG = [6, 7, 27];
 var held = -1;
+// macOS leaves it to the sender to say that a press is the second or third of a double or triple click.
+var clicks = 0, last = { button: -1, x: 0, y: 0, at: 0 };
+function count(button, x, y) {
+  var at = Date.now();
+  var again = button === last.button && at - last.at < 500 && Math.abs(x - last.x) <= 4 && Math.abs(y - last.y) <= 4;
+  clicks = again ? clicks + 1 : 1;
+  last = { button: button, x: x, y: y, at: at };
+}
 function post(e) { $.CGEventPost(0, e); }
-function mouse(type, x, y, button) { post($.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), button)); }
+function mouse(type, x, y, button) {
+  var e = $.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), button);
+  // 1 is kCGMouseEventClickState, which a plain move (5) has none of.
+  if (type !== 5) $.CGEventSetIntegerValueField(e, 1, clicks);
+  post(e);
+}
 function handle(line) {
   var p = line.split(' ');
   switch (p[0]) {
     case 'M': mouse(held >= 0 ? DRAG[held] : 5, +p[1], +p[2], held >= 0 ? held : 0); break;
-    case 'D': held = +p[1]; mouse(DOWN[held], +p[2], +p[3], held); break;
+    case 'D': held = +p[1]; count(held, +p[2], +p[3]); mouse(DOWN[held], +p[2], +p[3], held); break;
     case 'U': mouse(UP[+p[1]], +p[2], +p[3], +p[1]); held = -1; break;
     case 'W': post($.CGEventCreateScrollWheelEvent($(), 1, 2, +p[1], +p[2])); break;
     case 'K': post($.CGEventCreateKeyboardEvent($(), +p[1], p[2] === '1')); break;
@@ -335,6 +392,8 @@ function run() {
 
 /** DOM `KeyboardEvent.code` to X11 keysym. */
 const X11_KEYSYM_BY_CODE: Record<string, number> = {
+  // The keysym of an ASCII character is the character.
+  ...characterKeys((character) => character.charCodeAt(0)),
   Enter: 0xff0d,
   NumpadEnter: 0xff8d,
   Tab: 0xff09,

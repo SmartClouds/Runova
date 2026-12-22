@@ -28,6 +28,14 @@ export function getMainWindow(): BrowserWindow | null {
 }
 
 /**
+ * Makes the main window again when it is closed: a click on the Dock icon. Other windows do not
+ * count, since the floating widgets and the pet stay open without it on a Mac.
+ */
+export function reopenMainWindow(): void {
+  if (!getMainWindow()) factory?.();
+}
+
+/**
  * Brings the app to the front, restoring or recreating the window as needed.
  * Pass a route (`/pipelines?run=...`) to land the renderer on a specific page.
  */

@@ -587,6 +587,15 @@ export function shortcutFromEvent(event: KeyEventLike): Shortcut | null {
   return shortcut;
 }
 
+/**
+ * True when Option and a digit type a sign people need, as brackets and pipes are on a German or
+ * French Mac. A US Mac types signs nobody misses there (¡™£), so the digit stays a shortcut.
+ */
+function typesASign(event: KeyEventLike): boolean {
+  const optionOnly = event.altKey && !event.ctrlKey && !event.metaKey;
+  return optionOnly && isMacPlatform() && /^[!-/:-~]$/.test(event.key);
+}
+
 export function matchesShortcut(
   event: KeyEventLike,
   shortcut: Shortcut,
@@ -595,7 +604,7 @@ export function matchesShortcut(
   if ((event.ctrlKey || event.metaKey) !== Boolean(shortcut.mod)) return false;
   if (event.shiftKey !== Boolean(shortcut.shift)) return false;
   if (event.altKey !== Boolean(shortcut.alt)) return false;
-  if (digitRow) return digitOf(event.code) !== null;
+  if (digitRow) return digitOf(event.code) !== null && !typesASign(event);
   if (event.code === shortcut.code) return true;
   const letter = letterOf(shortcut.code);
   return letter !== null && event.key.toLowerCase() === letter;

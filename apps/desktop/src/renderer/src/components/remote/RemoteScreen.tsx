@@ -2,6 +2,7 @@ import type { RemoteScreenSize } from '@shared/apiTypes';
 import type { RemoteMouseButton } from '@shared/remoteProtocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { drawTile } from '@/lib/frameCompositor';
+import { createNotchCounter, keyDownEvents, keyUpEvents } from '@/lib/remoteInput';
 import {
   type ControllerRtcState,
   isInputChannelOpen,
@@ -44,6 +45,7 @@ export function RemoteScreen({ screen, live }: RemoteScreenProps): React.JSX.Ele
   const wrapperRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const lastMove = useRef(0);
+  const notches = useRef(createNotchCounter());
   const [focused, setFocused] = useState(false);
   const [rtc, setRtc] = useState<ControllerRtcState>({
     mode: 'idle',
@@ -171,10 +173,10 @@ export function RemoteScreen({ screen, live }: RemoteScreenProps): React.JSX.Ele
   const onWheel = useCallback(
     (e: React.WheelEvent) => {
       if (!live) return;
+      const { dx, dy } = notches.current(e);
+      if (dx === 0 && dy === 0) return;
       const { x, y } = normalized(e);
-      // Normalize to "notches": pixel deltas (deltaMode 0) are divided down.
-      const factor = e.deltaMode === 0 ? 100 : 1;
-      sendControllerInput({ k: 'wheel', x, y, dx: e.deltaX / factor, dy: e.deltaY / factor });
+      sendControllerInput({ k: 'wheel', x, y, dx, dy });
     },
     [live, normalized],
   );
@@ -183,9 +185,7 @@ export function RemoteScreen({ screen, live }: RemoteScreenProps): React.JSX.Ele
     (e: React.KeyboardEvent) => {
       if (!live) return;
       e.preventDefault();
-      const plainChar = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (plainChar) sendControllerInput({ k: 'text', text: e.key });
-      else sendControllerInput({ k: 'key', code: e.code, down: true });
+      for (const event of keyDownEvents(e)) sendControllerInput(event);
     },
     [live],
   );
@@ -193,10 +193,8 @@ export function RemoteScreen({ screen, live }: RemoteScreenProps): React.JSX.Ele
   const onKeyUp = useCallback(
     (e: React.KeyboardEvent) => {
       if (!live) return;
-      const plainChar = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (plainChar) return; // already handled as a one-shot text event
       e.preventDefault();
-      sendControllerInput({ k: 'key', code: e.code, down: false });
+      for (const event of keyUpEvents(e)) sendControllerInput(event);
     },
     [live],
   );

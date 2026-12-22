@@ -242,6 +242,16 @@ describe('addToUserPath on macOS and Linux', () => {
     );
   });
 
+  it('uses the file that a login bash reads on a Mac', async () => {
+    const where = async (files: Record<string, string>) =>
+      (await addToUserPath('/Users/me/bin', posix('darwin', files, '/bin/bash').deps)).where;
+    expect(await where({})).toBe('/Users/me/.bash_profile');
+    expect(await where({ '/Users/me/.profile': 'x\n' })).toBe('/Users/me/.profile');
+    expect(await where({ '/Users/me/.profile': 'x\n', '/Users/me/.bash_profile': '' })).toBe(
+      '/Users/me/.bash_profile',
+    );
+  });
+
   it('writes a folder outside the home folder as it is', async () => {
     const p = posix('linux', {}, '/bin/bash');
 
