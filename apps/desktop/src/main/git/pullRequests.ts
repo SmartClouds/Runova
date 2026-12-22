@@ -207,7 +207,7 @@ export async function cleanupAfterMerge(
 
   try {
     // --prune drops the remote-tracking ref GitHub may have deleted on merge.
-    await git(cwd, ['pull', '--ff-only', '--prune'], PR_WRITE_TIMEOUT_MS);
+    await git(cwd, ['pull', '--ff-only', '--prune']);
     steps.push({ step: 'pull', ok: true, message: `${base} is up to date.` });
   } catch (error) {
     steps.push(failure('pull', error));
@@ -248,7 +248,7 @@ async function cleanupBesideWorktree(
   if (!deleted.ok) return steps;
 
   try {
-    await git(holder, ['pull', '--ff-only', '--prune'], PR_WRITE_TIMEOUT_MS);
+    await git(holder, ['pull', '--ff-only', '--prune']);
     steps.push({ step: 'pull', ok: true, message: `${base} is up to date in ${holder}.` });
   } catch (error) {
     steps.push({

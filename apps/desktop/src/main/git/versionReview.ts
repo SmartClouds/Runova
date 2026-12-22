@@ -12,9 +12,11 @@ import {
   splitLinesKeepEnds,
 } from '@runova/core';
 import type { VersionFileChange, WriteVersionHunksInput } from '../../shared/apiTypes';
+import { gitTimedOutMessage, gitTimeoutFor, withoutAppleDoubleNoise } from './gitLimits';
 import { gitEnv } from './plumbing';
 
-const GIT_TIMEOUT_MS = 60000;
+/** Reads here can cover a whole diff, so they get longer than a plain read does. */
+const MIN_TIMEOUT_MS = 60_000;
 /** A version bump is a line or two per file. Past this it is a lockfile nobody reads line by line. */
 const MAX_DIFF_LINES = 400;
 /** Past this many changed lines a file is reviewed whole; nobody picks through that many. */
@@ -35,7 +37,12 @@ export function runGit(cwd: string, args: string[], input?: string | Buffer): Pr
     });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
-    const timer = setTimeout(() => child.kill(), GIT_TIMEOUT_MS);
+    const timeoutMs = Math.max(MIN_TIMEOUT_MS, gitTimeoutFor(args));
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, timeoutMs);
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
     child.stdin.on('error', () => {
@@ -51,7 +58,11 @@ export function runGit(cwd: string, args: string[], input?: string | Buffer): Pr
         resolvePromise(Buffer.concat(out));
         return;
       }
-      const message = Buffer.concat(err).toString('utf8').trim();
+      if (timedOut) {
+        reject(new Error(gitTimedOutMessage(args, timeoutMs)));
+        return;
+      }
+      const message = withoutAppleDoubleNoise(Buffer.concat(err).toString('utf8')).trim();
       reject(new Error(message || `git ${args[0]} exited with code ${code}.`));
     });
     child.stdin.end(input ?? '');

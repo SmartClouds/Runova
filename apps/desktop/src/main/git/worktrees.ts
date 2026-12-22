@@ -23,9 +23,6 @@ import {
  * other's files. Errors are rewritten into sentences the UI can show as they are.
  */
 
-/** A checkout can take a while on a big repository, far longer than a status read. */
-const ADD_TIMEOUT_MS = 180000;
-
 /**
  * Windows will not delete a folder while any process has its working directory in it, and a
  * shell that was just killed takes a moment to let go. Waiting this long between tries covers
@@ -122,7 +119,7 @@ export async function addWorktree(
       ? ['worktree', 'add', '-b', branch, '--', path, base]
       : ['worktree', 'add', '--', path, branch];
   try {
-    await git(cwd, args, ADD_TIMEOUT_MS);
+    await git(cwd, args);
   } catch (error) {
     const message = stderrOf(error);
     if (/already checked out|is already used by worktree/i.test(message)) {

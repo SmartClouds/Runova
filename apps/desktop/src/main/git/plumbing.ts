@@ -15,13 +15,18 @@ import type {
 import { killProcessTree } from '../process/spawnStreaming';
 import { isRunningUnderRosetta, isXcrunArchMismatch, ROSETTA_GIT_MESSAGE } from '../system/rosetta';
 import { ghApi, isGhCliAvailable, parseGithubRemote } from './githubCli';
+import {
+  GIT_NETWORK_TIMEOUT_MS,
+  gitTimedOutMessage,
+  gitTimeoutFor,
+  withoutAppleDoubleNoise,
+} from './gitLimits';
 import { withCredentials } from './networkCredentials';
 import { splitTagPrefix, tagHasPrefix } from './versioning';
 
 const execFileAsync = promisify(execFile);
-const GIT_TIMEOUT_MS = 30000;
 /** Pushing a whole project for the first time can take a while on a slow line. */
-export const PUSH_TIMEOUT_MS = 180000;
+export const PUSH_TIMEOUT_MS = GIT_NETWORK_TIMEOUT_MS;
 const MAX_DIFF_CHARS = 8000;
 /** Same ceiling as execFile's maxBuffer for git(). */
 const MAX_STREAM_STDOUT = 10 * 1024 * 1024;
@@ -98,7 +103,7 @@ export function isGitLockBusy(error: unknown): boolean {
 export async function git(
   cwd: string,
   args: string[],
-  timeoutMs = GIT_TIMEOUT_MS,
+  timeoutMs = gitTimeoutFor(args),
   extraEnv: NodeJS.ProcessEnv = {},
 ): Promise<string> {
   const signed = await withCredentials(cwd, args);
@@ -112,7 +117,22 @@ export async function git(
       });
       return stdout;
     } catch (error) {
-      const stderr = (error as { stderr?: string } | null)?.stderr ?? '';
+      const failed = error as {
+        stderr?: string;
+        message: string;
+        killed?: boolean;
+        code?: unknown;
+      };
+      // execFile also kills git when it prints too much; that one has a code of its own.
+      if (failed.killed && failed.code === null) {
+        const message = gitTimedOutMessage(args, timeoutMs);
+        throw Object.assign(new Error(message), { stderr: message, killed: true });
+      }
+      const stderr = withoutAppleDoubleNoise(failed.stderr ?? '');
+      if (stderr !== (failed.stderr ?? '')) {
+        failed.stderr = stderr;
+        failed.message = withoutAppleDoubleNoise(failed.message);
+      }
       if (isXcrunArchMismatch(stderr) && isRunningUnderRosetta()) {
         throw new Error(ROSETTA_GIT_MESSAGE);
       }
@@ -154,7 +174,7 @@ export async function gitStream(
   args: string[],
   options: GitStreamOptions = {},
 ): Promise<string> {
-  const { timeoutMs = GIT_TIMEOUT_MS, signal, onStderr } = options;
+  const { timeoutMs = gitTimeoutFor(args), signal, onStderr } = options;
   const signed = signal?.aborted ? { args, env: {} } : await withCredentials(cwd, args);
   if (signal?.aborted) {
     throw streamError('git was stopped before it started.', {
