@@ -44,6 +44,22 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
             return;
         }
 
+        // Nothing here goes on after a save that failed, the whole change is rolled back. So the two
+        // trips to the database that a savepoint adds to every save buy nothing.
+        var savepoints = db.Database.AutoSavepointsEnabled;
+        db.Database.AutoSavepointsEnabled = false;
+        try
+        {
+            await HearAsync(write, rules);
+        }
+        finally
+        {
+            db.Database.AutoSavepointsEnabled = savepoints;
+        }
+    }
+
+    private async Task HearAsync(BoardWrite write, List<BoardRule> rules)
+    {
         RuleTargets? targets = null;
         var ran = new HashSet<(long Rule, long Card)>();
 
@@ -76,12 +92,14 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Runs one rule, for a card or, with none, for every open card that meets its conditions.</summary>
+    /// <summary>
+    /// Runs one rule, for a card or, with none, for every open card that meets its conditions. It
+    /// reads cards from the database, so what was done to them before this has to be saved. What
+    /// the rule does itself is saved when this returns.
+    /// </summary>
     /// <returns>The run, or null when the card does not meet the conditions and nothing happened.</returns>
     public async Task<BoardRuleRun?> StartAsync(BoardWrite write, BoardRule rule, Card? card, RuleTargets? targets = null)
     {
-        // What was done before this is in the queries below only once it is saved.
-        await db.SaveChangesAsync();
         var definition = RuleParts.Clean(rule.Definition, targets ?? await TargetsAsync(write.Board), out var errors);
         if (errors.Count > 0)
         {
@@ -89,8 +107,7 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
         }
 
         var asked = card is not null ? [card] : definition.Actions.All(a => RuleActions.IsOnce(a.Type)) ? [] : await OpenCardsAsync(write.Board.Id);
-        var facts = await FactsAsync(asked);
-        var cards = asked.Where(c => RuleConditions.Match(definition.Conditions, facts[c.Id], write.Now)).Take(MaxCards).ToList();
+        var cards = (await FittingAsync(asked, definition.Conditions, write.Now)).Take(MaxCards).ToList();
         if (card is not null && cards.Count == 0)
         {
             return null;
@@ -115,8 +132,14 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
                 write.Stamp(changed);
             }
 
+            // Saved with what the rule did: one change can set off hundreds of runs, and each trip to the database counts.
+            var run = AddRun(write, rule, card, cards.Count, problem);
             await db.SaveChangesAsync();
-            return AddRun(write, rule, card, cards.Count, problem);
+
+            // Every save looks through every tracked row, and these are done with.
+            db.Entry(run).State = EntityState.Detached;
+            write.ForgetLogged();
+            return run;
         }
         finally
         {
@@ -145,6 +168,18 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
     private Task<List<Card>> OpenCardsAsync(long boardId) =>
         db.Cards.Where(c => c.BoardId == boardId && c.ArchivedAt == null && !c.IsTemplate && db.BoardLists.Any(l => l.Id == c.ListId && l.ArchivedAt == null))
             .OrderBy(c => c.Position).ThenBy(c => c.Id).ToListAsync();
+
+    /// <summary>The cards that meet the conditions. With no conditions that is all of them, and nothing has to be read.</summary>
+    private async Task<IEnumerable<Card>> FittingAsync(IReadOnlyList<Card> cards, IReadOnlyCollection<RulePart> conditions, DateTimeOffset now)
+    {
+        if (conditions.Count == 0)
+        {
+            return cards;
+        }
+
+        var facts = await FactsAsync(cards);
+        return cards.Where(c => RuleConditions.Match(conditions, facts[c.Id], now));
+    }
 
     private async Task<Dictionary<long, CardFacts>> FactsAsync(IReadOnlyList<Card> cards)
     {
@@ -244,10 +279,14 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
 
     private async Task<string?> ActOnceAsync(BoardWrite write, BoardRule rule, Card? card, RulePart action)
     {
-        var list = await db.BoardLists.SingleAsync(l => l.Id == action.ListId);
+        // Find, because a rule that runs again and again in one change has its list at hand already.
+        var list = await db.BoardLists.FindAsync(action.ListId) ?? throw new InvalidOperationException("The rule names a list that is gone.");
         if (action.Type == RuleActions.SortList)
         {
             await transfer.SortAsync(write, list, action.Value!);
+
+            // The next action may ask the database which card is last.
+            await db.SaveChangesAsync();
             return null;
         }
 
@@ -265,7 +304,8 @@ internal sealed class BoardAutomation(AppDbContext db, BoardGrants grants, CardA
         else
         {
             made = CardTransfer.NewCard(write, list.Id, title!);
-            write.Stamp(Positions.Place(made, await transfer.OpenCardsAsync(list.Id), PlaceOf(action)));
+            var place = PlaceOf(action);
+            write.Stamp(Positions.Place(made, place == Place.Bottom ? await transfer.LastCardAsync(list.Id) : await transfer.OpenCardsAsync(list.Id), place));
             db.Cards.Add(made);
             await db.SaveChangesAsync();
         }

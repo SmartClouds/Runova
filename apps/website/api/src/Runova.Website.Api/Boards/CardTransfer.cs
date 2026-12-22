@@ -16,14 +16,19 @@ internal sealed class CardTransfer(AppDbContext db, BoardGrants grants)
     public Task<List<Card>> OpenCardsAsync(long listId) =>
         db.Cards.Where(c => c.ListId == listId && c.ArchivedAt == null).OrderBy(c => c.Position).ThenBy(c => c.Id).ToListAsync();
 
+    /// <summary>The last open card of a list, tracked, or nothing. All that a card which goes to the bottom needs to find its place.</summary>
+    public Task<List<Card>> LastCardAsync(long listId) =>
+        db.Cards.Where(c => c.ListId == listId && c.ArchivedAt == null).OrderByDescending(c => c.Position).ThenByDescending(c => c.Id).Take(1).ToListAsync();
+
     /// <summary>Why a board can not take this many more cards, or null when it can.</summary>
     public async Task<string?> NoRoomAsync(long boardId, int more)
     {
-        var open = await db.Cards.CountAsync(c => c.BoardId == boardId && c.ArchivedAt == null);
-        var all = await db.Cards.CountAsync(c => c.BoardId == boardId);
-        return open + more > BoardLimits.CardsPerBoard
+        var held = await db.Cards.Where(c => c.BoardId == boardId)
+            .GroupBy(c => c.BoardId).Select(g => new { All = g.Count(), Open = g.Count(c => c.ArchivedAt == null) })
+            .SingleOrDefaultAsync();
+        return (held?.Open ?? 0) + more > BoardLimits.CardsPerBoard
             ? $"A board holds up to {BoardLimits.CardsPerBoard} open cards. Archive some first."
-            : all + more > BoardLimits.AllCardsPerBoard
+            : (held?.All ?? 0) + more > BoardLimits.AllCardsPerBoard
                 ? $"A board holds up to {BoardLimits.AllCardsPerBoard} cards with the archived ones. Delete some of those first."
                 : null;
     }

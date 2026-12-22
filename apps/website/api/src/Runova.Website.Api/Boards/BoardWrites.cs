@@ -60,6 +60,7 @@ internal sealed class BoardWrite(BoardWriteServices services, IDbContextTransact
 
     private readonly HashSet<long> _alsoTell = [];
     private readonly List<BoardNotice> _notices = [];
+    private readonly List<BoardActivity> _logged = [];
     private readonly List<(Card Card, CardEvent Event)> _events = [];
     private readonly AppDbContext _db = services.Db;
 
@@ -111,8 +112,9 @@ internal sealed class BoardWrite(BoardWriteServices services, IDbContextTransact
     public Task UnburyAsync(string kind, long id) =>
         _db.BoardTombstones.Where(t => t.BoardId == Board.Id && t.Kind == kind && t.ItemId == id).ExecuteDeleteAsync();
 
-    public void Log(string action, long? cardId = null, object? details = null) =>
-        _db.BoardActivities.Add(new BoardActivity
+    public void Log(string action, long? cardId = null, object? details = null)
+    {
+        var activity = new BoardActivity
         {
             BoardId = Board.Id,
             CardId = cardId,
@@ -121,7 +123,21 @@ internal sealed class BoardWrite(BoardWriteServices services, IDbContextTransact
             Action = action,
             Details = details is null ? null : JsonSerializer.Serialize(details, _json),
             At = now,
-        });
+        };
+        _db.BoardActivities.Add(activity);
+        _logged.Add(activity);
+    }
+
+    /// <summary>Stops tracking the activity so far, which has to be saved. For a change with so much of it that tracking it is slow.</summary>
+    public void ForgetLogged()
+    {
+        foreach (var activity in _logged)
+        {
+            _db.Entry(activity).State = EntityState.Detached;
+        }
+
+        _logged.Clear();
+    }
 
     /// <summary>Lets the board's rules know, which run when this is committed.</summary>
     public void Happened(Card card, string type, long? id = null, long? fromId = null, string? text = null) =>

@@ -16,10 +16,11 @@ public sealed class BoardRulesTests(PostgresFixture postgres) : IAsyncLifetime
 
     // A Tuesday, 08:00 in Berlin.
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 15, 7, 0, 0, TimeSpan.Zero));
+    private readonly DatabaseWrites _database = new();
     private WebsiteApiFactory _factory = null!;
 
     // A database of its own: the job runs every rule there is, by this test's clock.
-    public async ValueTask InitializeAsync() => _factory = new(await postgres.CreateDatabaseAsync(), time: _time);
+    public async ValueTask InitializeAsync() => _factory = new(await postgres.CreateDatabaseAsync(), time: _time, services: _database.Register);
 
     public ValueTask DisposeAsync()
     {
@@ -228,12 +229,36 @@ public sealed class BoardRulesTests(PostgresFixture postgres) : IAsyncLifetime
 
         // Each card it makes sets it off again, and each of those is a card it has not run for.
         var rule = await RuleAsync(at, new { type = "card-created" }, [new { type = "create-card", listId = at.Doing, text = "Another" }]);
+        var before = _database.All;
 
         await TestBoards.CardAsync(at.Team.Member, at.Todo);
+
+        // The board is locked all this time. Eleven trips a run took minutes on a busy server.
+        Assert.InRange(_database.All - before, BoardAutomation.MaxRuns, BoardAutomation.MaxRuns * 5);
 
         var board = await at.Team.Member.ReadAsync($"/boards/{at.Board}");
         Assert.Equal(BoardAutomation.MaxRuns + 1, board.GetProperty("cards").GetArrayLength());
         Assert.Contains("too many", (await RunsAsync(at, rule))[0].GetProperty("problem").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_card_made_right_after_a_sort_goes_below_the_sorted_cards()
+    {
+        var at = await BoardAsync();
+        var me = at.Team.Member;
+        foreach (var title in new[] { "Gamma", "Beta", "Alpha" })
+        {
+            await TestBoards.CardAsync(me, at.Todo, title);
+        }
+
+        var rule = await RuleAsync(
+            at,
+            new { type = "board-button" },
+            [new { type = "sort-list", listId = at.Todo, value = "title" }, new { type = "create-card", listId = at.Todo, text = "New" }]);
+
+        await me.PostAsync($"/board-rules/{rule}/runs", new { });
+
+        Assert.Equal(["Alpha", "Beta", "Gamma", "New"], TestBoards.Titles(await me.ReadAsync($"/boards/{at.Board}"), at.Todo));
     }
 
     [Fact]
