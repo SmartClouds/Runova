@@ -259,6 +259,29 @@ pub struct TerminalView {
     pub scrolled: bool,
     pub ended: bool,
     pub end_reason: Option<String>,
+    /// Files and pictures that go with the next message.
+    #[uniffi(default = [])]
+    pub attachments: Vec<MessageFileView>,
+    /// Why the message can not go yet, while a file is on its way or failed.
+    #[uniffi(default = None)]
+    pub hold: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum MessageFileState {
+    Sending { percent: u8 },
+    Ready,
+    Failed { message: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MessageFileView {
+    pub id: String,
+    pub name: String,
+    pub size_label: String,
+    /// Native code's own name for the file, to draw a small picture of it.
+    pub handle: String,
+    pub state: MessageFileState,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

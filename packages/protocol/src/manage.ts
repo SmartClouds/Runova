@@ -27,7 +27,10 @@ export type ManageRisk = 'read' | 'write' | 'danger';
 export interface ManageMethod {
   scope: ManageScope;
   risk: ManageRisk;
-  /** A read worth a line in the audit log anyway, because of what it shows. */
+  /**
+   * A read worth a line in the audit log anyway, because of what it shows, or with `false` a write
+   * that is one part of something already in it.
+   */
   audited?: boolean;
 }
 
@@ -91,6 +94,9 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'terminals.list': { scope: 'terminal', risk: 'read' },
   'terminals.follow': { scope: 'terminal', risk: 'read', audited: true },
   'terminals.write': { scope: 'terminal', risk: 'write' },
+  // A file or picture next to what is typed: kept on the computer, and typed as its path.
+  'terminals.attachOpen': { scope: 'terminal', risk: 'write' },
+  'terminals.attachWrite': { scope: 'terminal', risk: 'write', audited: false },
   'terminals.processes': { scope: 'terminal', risk: 'read' },
   'git.state': { scope: 'git', risk: 'read' },
   'git.diff': { scope: 'git', risk: 'read' },
@@ -437,6 +443,17 @@ export interface ManageTerminal {
   /** What its agent is doing, when an agent runs in it. */
   status: 'idle' | 'working' | 'needs-input' | 'done' | 'exited' | null;
   createdAt: number;
+}
+
+export interface ManageAttachOpened {
+  attachId: string;
+}
+
+export interface ManageAttachWritten {
+  /** Bytes that have arrived so far. */
+  received: number;
+  /** What to type for the file, its path quoted for the terminal's shell, once all of it is here. */
+  text: string | null;
 }
 
 export interface ManageTerminalProcess {

@@ -349,6 +349,7 @@ pub(crate) struct Runner {
     pub(crate) remote: Option<RemoteSession>,
     let_go_at: Option<Instant>,
     pub(crate) open_terminal: Option<OpenTerminal>,
+    pub(crate) attachments: crate::attachments::Attachments,
     pub(crate) section: Option<Section>,
     ticker: Option<JoinHandle<()>>,
     pending_confirm: Option<Task>,
@@ -436,6 +437,7 @@ impl Runner {
             remote: None,
             let_go_at: None,
             open_terminal: None,
+            attachments: Default::default(),
             section: None,
             ticker: None,
             pending_confirm: None,
@@ -715,6 +717,7 @@ impl Runner {
             ticker.abort();
         }
         self.open_terminal = None;
+        self.park_attachments();
         self.view.selected_project = None;
         self.view.git = GitScreen::default();
         self.view.git_tools = Default::default();
@@ -915,6 +918,7 @@ impl Runner {
         self.let_go_of_hub();
         self.device_id = None;
         self.return_to = None;
+        self.clear_attachments();
         self.systems.clear();
         self.view.systems.clear();
         self.view.systems_loading = false;
@@ -1164,6 +1168,7 @@ impl Runner {
             Command::Connect(system) => self.connect(system),
             Command::Disconnect => {
                 self.return_to = None;
+                self.clear_attachments();
                 self.end_connection();
             }
             Command::Lifecycle(AppLifecycle::Backgrounded { grace_ms }) => {

@@ -73,6 +73,7 @@ import com.runovahq.app.ui.StudioIntents
 import com.runovahq.app.ui.TaskIntents
 import com.runovahq.app.ui.TeamIntents
 import com.runovahq.app.ui.boards.BoardIntents
+import com.runovahq.app.ui.ComposerIntents
 import com.runovahq.app.ui.VaultIntents
 import com.runovahq.app.ui.CodesIntents
 import com.runovahq.app.ui.readQrPicture
@@ -88,6 +89,11 @@ import uniffi.runova_ffi.ViewListener
 
 private const val SITE = "https://runovahq.com"
 private const val BACKGROUND_GRACE_MS = 30_000uL
+
+private const val ATTACH_TO = "attach-to"
+
+/** As many as the core sends with one message. */
+private const val TERMINAL_FILES = 10
 
 /** The most a file on a card can hold, as the core checks it too. */
 private const val BOARD_FILE_BYTES = 25 * 1024 * 1024
@@ -141,6 +147,7 @@ class MainActivity : FragmentActivity(), ViewListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        attachTo = savedInstanceState?.getString(ATTACH_TO)
         enableEdgeToEdge()
         // The app draws its own colour under both bars, so the system adds no scrim over the
         // three-button navigation bar.
@@ -177,6 +184,7 @@ class MainActivity : FragmentActivity(), ViewListener {
             openTerminal = { core.openTerminal(it) },
             closeTerminal = { core.closeTerminal() },
             terminalInput = { core.terminalInput(it) },
+            composer = composerIntents(),
             terminalScroll = { core.terminalScroll(it) },
             loadProcesses = { core.loadTerminalProcesses(it) },
             clis = ClisIntents(
@@ -693,6 +701,50 @@ class MainActivity : FragmentActivity(), ViewListener {
         dismiss = { engine.dismissSend(it) },
         clearFinished = { engine.clearFinishedSends() },
         dismissError = { engine.dismissSendError() },
+    )
+
+    // Files that go with a message to a terminal. The core sends them as soon as they are picked.
+    private var attachTo: String? = null
+
+    /** The phone may end the app while its picker is open, and the picks still come here after. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ATTACH_TO, attachTo)
+    }
+
+    private fun attach(uris: List<Uri>) {
+        val terminal = attachTo ?: return
+        if (uris.isEmpty()) return
+        background.execute {
+            val files = picked.stageDocuments(uris).map { PickedFile(it.handle, it.path, it.size.toULong()) }
+            main.post {
+                if (files.isEmpty()) {
+                    Toast.makeText(this, "The phone can't read that file.", Toast.LENGTH_SHORT).show()
+                } else {
+                    engine.terminalAttach(terminal, files, picked)
+                }
+            }
+        }
+    }
+
+    private val pickPhotosForTerminal =
+        registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(TERMINAL_FILES)) { attach(it) }
+    private val pickFilesForTerminal =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { attach(it) }
+
+    private fun composerIntents() = ComposerIntents(
+        send = { engine.terminalSend(it) },
+        pickPhotos = {
+            attachTo = it
+            pickPhotosForTerminal.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        pickFiles = {
+            attachTo = it
+            pickFilesForTerminal.launch(arrayOf("*/*"))
+        },
+        detach = { engine.terminalDetach(it) },
+        retry = { engine.terminalRetryAttachment(it) },
+        picture = { picked.picture(it) },
     )
 
     private fun receiveIntents() = ReceiveIntents(

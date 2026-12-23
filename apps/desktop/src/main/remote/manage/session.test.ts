@@ -58,6 +58,7 @@ const TABLE = {
   'things.write': { scope: 'git', risk: 'write' },
   'things.secret': { scope: 'vault', risk: 'danger' },
   'things.watch': { scope: 'core', risk: 'read' },
+  'things.part': { scope: 'core', risk: 'write', audited: false },
   'things.noHandler': { scope: 'core', risk: 'read' },
 } as const;
 
@@ -160,6 +161,16 @@ describe('a management session', () => {
       risk: 'write',
       outcome: 'ok',
     });
+  });
+
+  it('leaves out a write that is one part of something already recorded', async () => {
+    const { link, audit } = setup({ calls: { 'things.part': () => 1 } });
+
+    link.fromPhone({ t: 'rpc-call', id: 1, m: 'things.part' });
+    await flush();
+
+    expect(link.last()).toMatchObject({ ok: true });
+    expect(audit).not.toHaveBeenCalled();
   });
 
   it('keeps what went wrong inside to itself', async () => {

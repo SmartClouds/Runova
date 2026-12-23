@@ -79,6 +79,7 @@ data class AppIntents(
     val openTerminal: (String) -> Unit = {},
     val closeTerminal: () -> Unit = {},
     val terminalInput: (String) -> Unit = {},
+    val composer: ComposerIntents = ComposerIntents(),
     val terminalScroll: (Int) -> Unit = {},
     val loadProcesses: (String) -> Unit = {},
     val clis: ClisIntents = ClisIntents(),

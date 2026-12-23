@@ -119,7 +119,7 @@ export function createManageSession(options: {
   }
 
   function record(name: string, method: ManageMethod, outcome: 'ok' | 'failed'): void {
-    if (method.risk !== 'read' || method.audited)
+    if (method.audited ?? method.risk !== 'read')
       audit({ phone: phone.name, method: name, risk: method.risk, outcome });
   }
 

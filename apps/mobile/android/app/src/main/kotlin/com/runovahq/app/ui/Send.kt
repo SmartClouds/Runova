@@ -122,10 +122,10 @@ data class SendIntents(
 private val ACTIVE = setOf(SendPhase.CONNECTING, SendPhase.WAITING, SendPhase.SENDING, SendPhase.RECONNECTING)
 private val WAITING = setOf(SendPhase.CONNECTING, SendPhase.WAITING, SendPhase.RECONNECTING)
 
-private data class Kind(val icon: String, val tone: BadgeTone)
+internal data class Kind(val icon: String, val tone: BadgeTone)
 
 /** The tile a file leads with, by what its name says it is. */
-private fun kindOf(name: String): Kind = when (name.substringAfterLast('.', "").lowercase()) {
+internal fun kindOf(name: String): Kind = when (name.substringAfterLast('.', "").lowercase()) {
     "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "svg", "raw", "dng" -> Kind(RunovaIcons.Image, BadgeTone.Primary)
     "mp4", "mov", "mkv", "avi", "webm", "m4v", "3gp" -> Kind(RunovaIcons.Video, BadgeTone.Warning)
     "mp3", "wav", "m4a", "aac", "flac", "ogg", "opus" -> Kind(RunovaIcons.Mic, BadgeTone.Success)

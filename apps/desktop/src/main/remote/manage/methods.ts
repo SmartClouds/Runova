@@ -1,6 +1,7 @@
 import { agentTypeLabel, type Project } from '@runova/core';
 import type { ManageProject, ManageTerminal, ManageTerminalProcess } from '@runova/protocol';
 import { agentMethods, type ManageAgentDeps } from './agentMethods';
+import { attachMethods, type ManageAttachDeps } from './attachMethods';
 import { cloudflareMethods, type ManageCloudflareDeps } from './cloudflareMethods';
 import {
   cloudflareOriginMethods,
@@ -47,6 +48,8 @@ export interface ManageMethodDeps {
   onTerminalExit(sessionId: string, listener: () => void): () => void;
   writeTerminal(sessionId: string, data: string): void;
   terminalProcesses(sessionId: string): Promise<ManageTerminalProcess[]>;
+  /** Where files sent to a terminal are kept. */
+  attach: ManageAttachDeps;
   git: ManageGitDeps;
   status: ManageStatusDeps;
   /** The dashboard a phone opens on (E179). */
@@ -162,6 +165,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
         }
         deps.writeTerminal(sessionId, data);
       },
+      ...attachMethods(deps.attach),
       ...gitMethods(deps.git),
       ...statusMethods(deps.status),
       ...dashboardMethods(deps.dashboard),

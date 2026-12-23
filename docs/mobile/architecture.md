@@ -63,6 +63,22 @@ intents back, so behavior is the same on both OS and almost all of it is tested 
   Access machinery in `apps/desktop/src/main/aiAccess/`, because the `senderFrame` guards do not
   apply on this path.
 
+## Writing to a terminal
+
+- The box under a terminal grows with its text, and one tap opens it to the whole screen. Both hold
+  the same text. Enter sends from the small box and starts a new line on the whole screen.
+- `terminal_send` in `attachments.rs` turns a message into what is typed. A short line is typed as
+  keys, because a CLI's yes or no question does not take a paste. Anything longer goes in as a
+  bracketed paste when the program asked for those, with Enter a moment later.
+- Photos and files go to the computer as soon as they are picked (`terminals.attachOpen`, then
+  `terminals.attachWrite` a part at a time), up to 25 MB each and 10 with a message. The computer
+  keeps them in `phone-files` in its data folder for a week and answers with the path, quoted for
+  the terminal's shell. That path is typed after the text, which is how a CLI takes a file.
+- The name of a file is cut down to letters, digits, dots and dashes on the computer, since it ends
+  up on a command line.
+- Picking can outlast the link to the computer. What was attached waits in the core and goes on
+  once the same terminal is open again.
+
 ## Same UI on both OS
 
 - Kotlin and Swift tokens are generated from `apps/desktop/src/renderer/src/index.css`, with a

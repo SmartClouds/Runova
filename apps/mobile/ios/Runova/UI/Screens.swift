@@ -15,6 +15,7 @@ struct AppIntents {
     var openTerminal: (String) -> Void = { _ in }
     var closeTerminal: () -> Void = {}
     var terminalInput: (String) -> Void = { _ in }
+    var composer = ComposerIntents()
     var terminalScroll: (Int32) -> Void = { _ in }
     var loadProcesses: (String) -> Void = { _ in }
     var clis = ClisIntents()

@@ -161,6 +161,34 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(view(terminal: terminal(scrolled: true)), "terminal-history", tab: "clis")
     }
 
+    private func attached(_ files: [MessageFileView], hold: String? = nil) -> TerminalView {
+        TerminalView(
+            sessionId: "t1", title: "Claude", detail: "Website \u{b7} Claude Code", frame: frame, scrolled: false,
+            ended: false, endReason: nil, attachments: files, hold: hold)
+    }
+
+    private let sentPicture = MessageFileView(
+        id: "1", name: "checkout.png", sizeLabel: "586 KB", handle: "h1", state: .ready)
+    private let goingLog = MessageFileView(
+        id: "2", name: "server.log", sizeLabel: "3 MB", handle: "h2", state: .sending(percent: 42))
+    private let failedNotes = MessageFileView(
+        id: "3", name: "notes.pdf", sizeLabel: "9 MB", handle: "h3",
+        state: .failed(message: "This computer could not keep the file."))
+
+    func testTerminalComposer() throws {
+        try renderSnapshot(
+            view(terminal: attached([sentPicture, goingLog], hold: "Sending server.log\u{2026}")), "terminal-composer",
+            tab: "clis")
+    }
+
+    func testTerminalEditor() throws {
+        let editor = TerminalEditor(
+            terminal: attached([sentPicture, failedNotes], hold: "notes.pdf was not sent. Try again or remove it."),
+            text: .constant("The total on the checkout page is wrong when a discount code is used."),
+            wide: .constant(true), error: nil, intents: ComposerIntents(), dismissError: {})
+        try renderSnapshot(RunovaTheme(dark: true) { editor }, "terminal-editor")
+    }
+
     func testTerminalEnded() throws {
         try renderSnapshot(
             view(terminal: terminal(ended: true, reason: "That terminal has closed.")), "terminal-ended", tab: "clis")

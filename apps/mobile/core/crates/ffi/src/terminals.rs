@@ -12,6 +12,8 @@ use runova_rpc::{ManageClient, RpcError, StreamEvent};
 use runova_term::{Frame, Grid, Paint};
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -21,6 +23,8 @@ use tokio::time::{Instant, sleep_until};
 const FRAME_INTERVAL: Duration = Duration::from_millis(50);
 const INPUT_QUEUE: usize = 64;
 const SCROLL_QUEUE: usize = 32;
+/// Gives a CLI a moment to take a message in before Enter sends it, as the desktop does.
+const ENTER_AFTER: Duration = Duration::from_millis(150);
 const FOLLOW: &str = "terminals.follow";
 /// Only until the computer's snapshot says the real size.
 const STARTING_COLS: u16 = 80;
@@ -178,10 +182,13 @@ struct Follower {
     attempt: u64,
     done: mpsc::UnboundedSender<Done>,
     grid: Grid,
+    takes_paste: Arc<AtomicBool>,
 }
 
 impl Follower {
     fn show(&self, ended: Option<Option<String>>) {
+        self.takes_paste
+            .store(self.grid.takes_paste(), Ordering::Relaxed);
         let session_id = self.session_id.clone();
         let frame = frame_view(self.grid.frame());
         let scrolled = self.grid.scrollback_offset() > 0;
@@ -256,19 +263,45 @@ impl Follower {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Typed {
+    Keys(String),
+    /// A message in the parts it is typed in, with Enter after the last.
+    Message(Vec<String>),
+}
+
+async fn write(client: &ManageClient, session_id: &str, data: String) -> Result<(), RpcError> {
+    let params = json!({ "sessionId": session_id, "data": data });
+    client.call("terminals.write", Some(params)).await?;
+    Ok(())
+}
+
+async fn write_message(
+    client: &ManageClient,
+    session_id: &str,
+    parts: Vec<String>,
+) -> Result<(), RpcError> {
+    for part in parts {
+        write(client, session_id, part).await?;
+    }
+    tokio::time::sleep(ENTER_AFTER).await;
+    write(client, session_id, "\r".to_owned()).await
+}
+
 /// One at a time and in order, so what was typed arrives as it was typed.
 async fn write_in_order(
     client: ManageClient,
     session_id: String,
     attempt: u64,
     done: mpsc::UnboundedSender<Done>,
-    mut input: mpsc::Receiver<String>,
+    mut input: mpsc::Receiver<Typed>,
 ) {
-    while let Some(data) = input.recv().await {
-        let params = json!({ "sessionId": session_id, "data": data });
-        if let Err(RpcError::Refused { message, .. }) =
-            client.call("terminals.write", Some(params)).await
-        {
+    while let Some(typed) = input.recv().await {
+        let outcome = match typed {
+            Typed::Keys(keys) => write(&client, &session_id, keys).await,
+            Typed::Message(parts) => write_message(&client, &session_id, parts).await,
+        };
+        if let Err(RpcError::Refused { message, .. }) = outcome {
             let apply: Apply = Box::new(move |view| view.error = Some(message));
             let _ = done.send(Done::Apply { attempt, apply });
         }
@@ -277,8 +310,15 @@ async fn write_in_order(
 
 pub(crate) struct OpenTerminal {
     scrolls: mpsc::Sender<i32>,
-    input: mpsc::Sender<String>,
+    input: mpsc::Sender<Typed>,
+    takes_paste: Arc<AtomicBool>,
     follow: JoinHandle<()>,
+}
+
+impl OpenTerminal {
+    pub(crate) fn takes_paste(&self) -> bool {
+        self.takes_paste.load(Ordering::Relaxed)
+    }
 }
 
 impl Drop for OpenTerminal {
@@ -338,6 +378,8 @@ impl Runner {
             scrolled: false,
             ended: false,
             end_reason: None,
+            attachments: Vec::new(),
+            hold: None,
         });
         let (input, typed) = mpsc::channel(INPUT_QUEUE);
         let (scrolls, scrolled) = mpsc::channel(SCROLL_QUEUE);
@@ -349,33 +391,45 @@ impl Runner {
             self.done_tx.clone(),
             typed,
         ));
+        let takes_paste = Arc::new(AtomicBool::new(false));
         let follower = Follower {
             client,
             session_id,
             attempt,
             done: self.done_tx.clone(),
             grid: Grid::new(STARTING_COLS, STARTING_ROWS),
+            takes_paste: takes_paste.clone(),
         };
         self.open_terminal = Some(OpenTerminal {
             scrolls,
             input,
+            takes_paste,
             follow: tokio::spawn(follower.run(scrolled)),
         });
+        self.send_attachments();
     }
 
     pub(crate) fn close_terminal(&mut self) {
+        self.clear_attachments();
         self.open_terminal = None;
         self.view.terminal = None;
         self.view.terminal_processes.clear();
     }
 
     pub(crate) fn terminal_input(&mut self, data: String) {
+        self.type_in(Typed::Keys(data));
+    }
+
+    /// Whether it is on its way.
+    pub(crate) fn type_in(&mut self, typed: Typed) -> bool {
         let Some(open) = &self.open_terminal else {
-            return;
+            return false;
         };
-        if open.input.try_send(data).is_err() {
+        let taken = open.input.try_send(typed).is_ok();
+        if !taken {
             self.view.error = Some("This computer isn't keeping up. Try again.".to_owned());
         }
+        taken
     }
 
     pub(crate) fn terminal_scroll(&mut self, lines: i32) {

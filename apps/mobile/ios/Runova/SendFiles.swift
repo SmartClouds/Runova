@@ -1,5 +1,6 @@
 import CoreTransferable
 import Foundation
+import ImageIO
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -54,6 +55,23 @@ final class PickedURLs: PickedFiles, @unchecked Sendable {
             staged.append(remember(url, scope: folder, path: folder.lastPathComponent + "/" + relative, size: Int64(size)))
         }
         return staged
+    }
+
+    /// A small copy of a picked picture the right way up, or nil when it is not one.
+    func picture(handle: String) -> UIImage? {
+        lock.lock()
+        let pick = picked[handle]
+        lock.unlock()
+        guard let pick else { return nil }
+        let scoped = pick.scope.startAccessingSecurityScopedResource()
+        defer { if scoped { pick.scope.stopAccessingSecurityScopedResource() } }
+        guard let source = CGImageSourceCreateWithURL(pick.url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 240,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
     func read(handle: String, offset: UInt64, length: UInt32) -> Data? {

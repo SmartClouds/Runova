@@ -9,6 +9,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -106,6 +109,23 @@ class PickedUris(private val resolver: ContentResolver) : PickedFiles {
     private fun statSize(uri: Uri): Long =
         runCatching { resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L }.getOrDefault(-1L)
 
+    /** A small copy of a picked picture the right way up, or null when it is not one. */
+    fun picture(handle: String): Bitmap? = runCatching {
+        val uri = uris[handle] ?: return null
+        if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                decoder.setTargetSampleSize(sampleFor(info.size.width, info.size.height))
+            }
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }
+    }.getOrNull()
+
+    private fun sampleFor(width: Int, height: Int): Int = maxOf(1, minOf(width, height) / PICTURE_PIXELS)
+
     override fun read(handle: String, offset: ULong, length: UInt): ByteArray? = runCatching {
         val channel = channelFor(handle) ?: return null
         val buffer = ByteBuffer.allocate(length.toInt())
@@ -137,6 +157,8 @@ class PickedUris(private val resolver: ContentResolver) : PickedFiles {
     }
 }
 
+/** The short side of a small copy, enough for a tile on the sharpest screens. */
+private const val PICTURE_PIXELS = 160
 private const val CHANNEL = "sending"
 private const val NOTIFICATION = 4113
 private const val LABEL = "label"

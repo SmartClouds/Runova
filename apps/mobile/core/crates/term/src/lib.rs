@@ -96,6 +96,11 @@ impl Grid {
         self.parser.screen().scrollback() as u32
     }
 
+    /// Whether the program asked for pastes to be marked as such.
+    pub fn takes_paste(&self) -> bool {
+        self.parser.screen().bracketed_paste()
+    }
+
     pub fn frame(&self) -> Frame {
         let screen = self.parser.screen();
         let (rows, cols) = screen.size();

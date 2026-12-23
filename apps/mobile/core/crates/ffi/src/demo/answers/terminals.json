@@ -48,6 +48,10 @@
     "end": false
   },
   "terminals.write": { "result": null },
+  "terminals.attachOpen": { "result": { "attachId": "demo-file" } },
+  "terminals.attachWrite": {
+    "result": { "received": 0, "text": "~/.runova/phone-files/from-your-phone" }
+  },
   "terminals.processes": {
     "result": [
       { "name": "node", "cpuPercent": 12.5, "memBytes": 214958080 },

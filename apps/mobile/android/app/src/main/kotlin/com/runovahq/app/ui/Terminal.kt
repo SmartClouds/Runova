@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,7 +72,6 @@ import com.runovahq.app.design.RunovaIcons
 import com.runovahq.app.design.RunovaListRow
 import com.runovahq.app.design.RunovaScreen
 import com.runovahq.app.design.RunovaText
-import com.runovahq.app.design.RunovaTextField
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaTokens
 import com.runovahq.app.design.RunovaType
@@ -126,6 +126,29 @@ fun TerminalScreen(
 ) {
     var showProcesses by remember(terminal.sessionId) { mutableStateOf(false) }
     var textSize by rememberSaveable(terminal.sessionId) { mutableIntStateOf(0) }
+    val draft = rememberComposerDraft(terminal.sessionId)
+    // The keyboard takes its room from the page, so what is being written stays above it.
+    Box(Modifier.fillMaxSize().imePadding()) {
+        if (draft.wide && !terminal.ended) {
+            TerminalEditor(terminal, draft, error, intents.composer, intents.dismissError)
+        } else {
+            TerminalPage(terminal, processes, error, intents, draft, showProcesses, { showProcesses = it }, textSize) { textSize = it }
+        }
+    }
+}
+
+@Composable
+private fun TerminalPage(
+    terminal: TerminalView,
+    processes: List<TerminalProcessView>,
+    error: String?,
+    intents: AppIntents,
+    draft: ComposerDraft,
+    showProcesses: Boolean,
+    onProcesses: (Boolean) -> Unit,
+    textSize: Int,
+    onTextSize: (Int) -> Unit,
+) {
     RunovaScreen(
         terminal.title,
         subtitle = terminal.detail,
@@ -136,7 +159,7 @@ fun TerminalScreen(
                     BarButton(
                         "Text size",
                         on = textSize > 0,
-                        onClick = { textSize = (textSize + 1) % TEXT_SIZES.size },
+                        onClick = { onTextSize((textSize + 1) % TEXT_SIZES.size) },
                     ) {
                         RunovaText(
                             "Aa",
@@ -150,7 +173,7 @@ fun TerminalScreen(
                     on = showProcesses,
                     onClick = {
                         if (!showProcesses) intents.loadProcesses(terminal.sessionId)
-                        showProcesses = !showProcesses
+                        onProcesses(!showProcesses)
                     },
                 ) {
                     RunovaIcon(
@@ -163,7 +186,7 @@ fun TerminalScreen(
         },
     ) {
         // After the bar, so the key leaves the process list before it leaves the terminal.
-        BackHandler(enabled = showProcesses) { showProcesses = false }
+        BackHandler(enabled = showProcesses) { onProcesses(false) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (showProcesses) {
                 ProcessList(processes)
@@ -184,7 +207,7 @@ fun TerminalScreen(
         if (terminal.ended) {
             EndedBar(terminal.endReason ?: "This terminal has ended.", intents.closeTerminal)
         } else {
-            TerminalInput(intents.terminalInput)
+            TerminalComposer(terminal, draft, intents.composer) { KeyBar(intents.terminalInput) }
         }
     }
 }
@@ -233,50 +256,6 @@ private fun ProcessList(processes: List<TerminalProcessView>) {
     LazyColumn(contentPadding = PaddingValues(16.dp)) {
         items(processes) {
             RunovaListRow(title = it.name, detail = "${it.cpuLabel} CPU, ${it.memoryLabel}", icon = RunovaIcons.Cpu)
-        }
-    }
-}
-
-@Composable
-private fun TerminalInput(onInput: (String) -> Unit) {
-    val colors = RunovaTheme.colors
-    var text by remember { mutableStateOf("") }
-    // An empty line still sends Enter, which answers most of what a CLI asks.
-    val send = {
-        onInput(text + "\r")
-        text = ""
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.foreground.copy(alpha = 0.03f))
-            .padding(top = 8.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KeyBar(onInput)
-        Row(
-            Modifier.padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RunovaTextField(
-                text,
-                { text = it },
-                "Type a command",
-                Modifier.weight(1f),
-                icon = RunovaIcons.Terminal,
-                label = "Command",
-                onDone = send,
-            )
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary)
-                    .clickable(role = Role.Button, onClick = send)
-                    .semantics { contentDescription = "Send" },
-                contentAlignment = Alignment.Center,
-            ) { RunovaIcon(RunovaIcons.Send, size = 15.dp, color = colors.primaryForeground) }
         }
     }
 }

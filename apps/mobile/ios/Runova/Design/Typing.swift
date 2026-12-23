@@ -46,22 +46,26 @@ private struct TypedAsIs: UIViewRepresentable {
         private func apply() {
             var around = superview
             while let view = around {
-                if let field = Self.field(in: view) {
-                    field.smartQuotesType = .no
-                    field.smartDashesType = .no
-                    field.smartInsertDeleteType = .no
-                    return
-                }
+                if Self.applied(in: view) { return }
                 around = view.superview
             }
         }
 
-        private static func field(in view: UIView) -> UITextField? {
-            if let field = view as? UITextField { return field }
-            for child in view.subviews {
-                if let field = field(in: child) { return field }
+        /// To the first field in here. One that grows, or an editor, is a text view underneath.
+        private static func applied(in view: UIView) -> Bool {
+            if let field = view as? UITextField {
+                field.smartQuotesType = .no
+                field.smartDashesType = .no
+                field.smartInsertDeleteType = .no
+                return true
             }
-            return nil
+            if let editor = view as? UITextView {
+                editor.smartQuotesType = .no
+                editor.smartDashesType = .no
+                editor.smartInsertDeleteType = .no
+                return true
+            }
+            return view.subviews.contains { applied(in: $0) }
         }
     }
 }

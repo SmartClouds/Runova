@@ -29,6 +29,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     onTerminalExit: () => () => undefined,
     writeTerminal: () => undefined,
     terminalProcesses: async () => [],
+    attach: {} as never,
     git: {} as ManageGitDeps,
     status: {} as ManageStatusDeps,
     dashboard: {} as never,

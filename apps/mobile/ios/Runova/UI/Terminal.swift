@@ -57,9 +57,22 @@ struct TerminalScreen: View {
 
     @State private var showProcesses = false
     @State private var textSize = 0
+    /// What is being written, the same in the small box and on the whole screen.
+    @State private var text = ""
+    @State private var wide = false
     @Environment(\.palette) private var palette
 
     var body: some View {
+        if wide && !terminal.ended {
+            TerminalEditor(
+                terminal: terminal, text: $text, wide: $wide, error: error, intents: intents.composer,
+                dismissError: intents.dismissError)
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         RunovaScreen(
             title: terminal.title, subtitle: terminal.detail, onBack: intents.closeTerminal,
             trailing: {
@@ -103,7 +116,9 @@ struct TerminalScreen: View {
             if terminal.ended {
                 EndedBar(reason: terminal.endReason ?? "This terminal has ended.", onLeave: intents.closeTerminal)
             } else {
-                TerminalInput(onInput: intents.terminalInput)
+                TerminalComposer(
+                    terminal: terminal, text: $text, wide: $wide, intents: intents.composer,
+                    keys: { KeyBar(onInput: intents.terminalInput) })
             }
         }
     }
@@ -171,42 +186,6 @@ private struct ProcessList: View {
                 .padding(16)
             }
         }
-    }
-}
-
-private struct TerminalInput: View {
-    let onInput: (String) -> Void
-
-    @State private var text = ""
-    @Environment(\.palette) private var palette
-
-    /// An empty line still sends Enter, which answers most of what a CLI asks.
-    private func send() {
-        onInput(text + "\r")
-        text = ""
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            KeyBar(onInput: onInput)
-            HStack(spacing: 8) {
-                RunovaTextField(
-                    value: $text, placeholder: "Type a command", icon: RunovaIcons.terminal, label: "Command",
-                    asIs: true, onDone: send)
-                Button(action: send) {
-                    RunovaIcon(glyph: RunovaIcons.send, size: 15, color: palette.primaryForeground)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(palette.primary))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Send")
-            }
-            .padding(.horizontal, 10)
-        }
-        .padding(.top, 8)
-        .padding(.bottom, 10)
-        .background(palette.foreground.opacity(0.03))
     }
 }
 

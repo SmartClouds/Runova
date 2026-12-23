@@ -28,6 +28,7 @@ import {
   terminalUsage,
   writeToSession,
 } from '../../ipc/terminal';
+import { appendPhoneFile, createPhoneFile, removePhoneFile } from '../../phoneFiles';
 import {
   cancelWorkflowRun,
   dispatchWorkflow,
@@ -118,6 +119,14 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
       cpuPercent: process.cpuPercent,
       memBytes: process.memBytes,
     }));
+  },
+  attach: {
+    shell: terminalSessionShell,
+    platform: process.platform,
+    now: Date.now,
+    create: createPhoneFile,
+    append: appendPhoneFile,
+    remove: removePhoneFile,
   },
   git: liveGit,
   status: {

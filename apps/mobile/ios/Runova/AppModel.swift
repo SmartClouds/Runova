@@ -75,6 +75,7 @@ final class AppModel: NSObject, ObservableObject {
             openTerminal: { [weak self] in self?.core?.openTerminal(sessionId: $0) },
             closeTerminal: { [weak self] in self?.core?.closeTerminal() },
             terminalInput: { [weak self] in self?.core?.terminalInput(data: $0) },
+            composer: composerIntents,
             terminalScroll: { [weak self] in self?.core?.terminalScroll(lines: $0) },
             loadProcesses: { [weak self] in self?.core?.loadTerminalProcesses(sessionId: $0) },
             clis: ClisIntents(
@@ -332,6 +333,35 @@ final class AppModel: NSObject, ObservableObject {
             dismiss: { [weak self] in self?.engine?.dismissSend(batchId: $0) },
             clearFinished: { [weak self] in self?.engine?.clearFinishedSends() },
             dismissError: { [weak self] in self?.engine?.dismissSendError() })
+    }
+
+    /// Files that go with a message to a terminal. The core sends them as soon as they are picked.
+    private var composerIntents: ComposerIntents {
+        ComposerIntents(
+            send: { [weak self] in self?.engine?.terminalSend(text: $0) },
+            attachFiles: { [weak self] terminal, urls in self?.attach(urls, to: terminal) },
+            attachPhotos: { [weak self] terminal, items in
+                Task { @MainActor in
+                    let urls = await loadPickedMedia(items)
+                    self?.attach(urls, to: terminal)
+                }
+            },
+            detach: { [weak self] in self?.engine?.terminalDetach(id: $0) },
+            retry: { [weak self] in self?.engine?.terminalRetryAttachment(id: $0) },
+            picture: { [picked] in picked.picture(handle: $0) })
+    }
+
+    private func attach(_ urls: [URL], to terminal: String) {
+        let picked = self.picked
+        DispatchQueue.global(qos: .userInitiated).async {
+            let files = picked.stageFiles(urls).map {
+                PickedFile(handle: $0.handle, path: $0.path, size: UInt64(max(0, $0.size)))
+            }
+            guard !files.isEmpty else { return }
+            DispatchQueue.main.async { [weak self] in
+                self?.engine?.terminalAttach(sessionId: terminal, files: files, picked: picked)
+            }
+        }
     }
 
     /// Reads what was picked off the main thread, then shows it on the Send files screen.

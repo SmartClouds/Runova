@@ -350,24 +350,24 @@ class DeviceTest {
     }
 
     @Test
-    fun aTypedCommandIsSentWithEnter() {
+    fun aTypedCommandIsSent() {
         var sent = ""
-        show(view(terminal = terminal()), intents = AppIntents(terminalInput = { sent = it }))
+        show(view(terminal = terminal()), intents = AppIntents(composer = ComposerIntents(send = { sent = it })))
 
         compose.onNode(hasSetTextAction()).performTextInput("ls")
         compose.onNodeWithContentDescription("Send").performClick()
 
-        assertEquals("ls\r", sent)
+        assertEquals("ls", sent)
     }
 
     @Test
     fun sendingAnEmptyLinePressesEnter() {
-        var sent = ""
-        show(view(terminal = terminal()), intents = AppIntents(terminalInput = { sent = it }))
+        var sent: String? = null
+        show(view(terminal = terminal()), intents = AppIntents(composer = ComposerIntents(send = { sent = it })))
 
         compose.onNodeWithContentDescription("Send").performClick()
 
-        assertEquals("\r", sent)
+        assertEquals("", sent)
     }
 
     @Test
