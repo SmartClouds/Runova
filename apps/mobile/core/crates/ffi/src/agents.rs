@@ -41,9 +41,9 @@ struct SessionDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct StartedDto {
-    session_id: String,
-    title: String,
+pub(crate) struct StartedDto {
+    pub(crate) session_id: String,
+    pub(crate) title: String,
 }
 
 #[derive(Deserialize)]

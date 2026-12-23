@@ -63,6 +63,26 @@ final class ProjectPageTests: XCTestCase {
 
     func testPage() throws { try renderSnapshot(view(), "project-page", tab: "project") }
 
+    func testANewCliNeedsAnOpenProject() {
+        XCTAssertTrue(view().cliList.canStart)
+        XCTAssertFalse(view(selected: nil).cliList.canStart)
+    }
+
+    func testNoClisOffersANewOne() throws {
+        try renderSnapshot(view(selected: "notes"), "project-page-no-clis", tab: "project")
+    }
+
+    func testNewCli() throws {
+        var shown = view()
+        shown.cliList.newCli = NewCliView(
+            projectId: "shop", projectName: "northwind-shop", loading: false,
+            choices: [
+                CliChoiceView(id: "claude-code", name: "Claude Code CLI", isDefault: true),
+                CliChoiceView(id: "codex-cli", name: "Codex CLI", isDefault: false),
+            ], starting: nil, message: nil)
+        try renderSnapshot(shown, "new-cli", tab: "project")
+    }
+
     func testGitOnThePage() throws { try renderSnapshot(view(), "project-page-git", tab: "project/git") }
 
     func testSwitcher() throws {

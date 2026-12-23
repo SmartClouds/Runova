@@ -48,10 +48,13 @@ export function agentPickArgs(
   };
 }
 
-/** A CLI in the project, in its normal mode, with the prompt sent, and a tab on the desktop. */
+/**
+ * A CLI in the project, in its normal mode, with the prompt sent when there is one, and a tab on the
+ * desktop.
+ */
 export async function launchPromptAgent(input: {
   projectId: string;
-  prompt: string;
+  prompt: string | null;
   cliId: string | null;
   pick?: AgentPick;
   origin: string;
@@ -96,10 +99,12 @@ export async function launchPromptAgent(input: {
     agentStatus.unpin(sessionId);
     throw new Error('The terminal could not start.');
   }
-  void deliverWhenReady(input.prompt, {
-    subscribe: (listener) => subscribeTerminalOutput(sessionId, listener),
-    write: (data) => writeToShell(sessionId, data),
-  });
+  if (input.prompt !== null) {
+    void deliverWhenReady(input.prompt, {
+      subscribe: (listener) => subscribeTerminalOutput(sessionId, listener),
+      write: (data) => writeToShell(sessionId, data),
+    });
+  }
   broadcastToWindows(IPC.ciAutoFix.onTab, {
     projectId: project.id,
     tabId: sessionId,

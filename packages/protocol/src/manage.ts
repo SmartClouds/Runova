@@ -98,6 +98,9 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'terminals.attachOpen': { scope: 'terminal', risk: 'write' },
   'terminals.attachWrite': { scope: 'terminal', risk: 'write', audited: false },
   'terminals.processes': { scope: 'terminal', risk: 'read' },
+  // Opening a new CLI in a project: what is installed, then the one picked.
+  'clis.choices': { scope: 'terminal', risk: 'read' },
+  'clis.start': { scope: 'terminal', risk: 'danger' },
   'git.state': { scope: 'git', risk: 'read' },
   'git.diff': { scope: 'git', risk: 'read' },
   'git.branches': { scope: 'git', risk: 'read' },

@@ -213,6 +213,31 @@ pub struct CliListView {
     pub no_match: Option<String>,
     /// "2 CLIs need your input", while any does.
     pub attention_label: Option<String>,
+    /// A project is open, so a new CLI has somewhere to start.
+    pub can_start: bool,
+    /// The choice of a CLI to start, while it is open.
+    pub new_cli: Option<NewCliView>,
+}
+
+/// Starting a CLI in the open project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct NewCliView {
+    pub project_id: String,
+    pub project_name: String,
+    pub loading: bool,
+    /// What is installed on the computer, the project's usual one first.
+    pub choices: Vec<CliChoiceView>,
+    /// The id of the one on its way.
+    pub starting: Option<String>,
+    /// Why there is nothing to choose, or why the last one did not start.
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CliChoiceView {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
 }
 
 /// Neighbouring cells with one style. Colors are `0xRRGGBB`; `None` is the theme's own.

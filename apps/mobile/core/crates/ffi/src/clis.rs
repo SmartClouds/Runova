@@ -2,12 +2,16 @@
 //! order chosen. `draw` works `AppView::cli_list` out again before every publish, so a change to
 //! the terminals, the projects or the chosen project shows up without anyone asking for it.
 
-use crate::engine::{Engine, Runner};
+use crate::agents::StartedDto;
+use crate::engine::{Done, Engine, Runner, Task};
 use crate::labels::ago_label;
 use crate::view::{
-    AgentState, AppView, CliFilter, CliFilterView, CliGroupView, CliListView, CliRowView, CliSort,
-    CliSortView, ProjectView, TerminalItem,
+    AgentState, AppView, CliChoiceView, CliFilter, CliFilterView, CliGroupView, CliListView,
+    CliRowView, CliSort, CliSortView, NewCliView, ProjectView, TerminalItem,
 };
+use runova_rpc::RpcError;
+use serde::Deserialize;
+use serde_json::json;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The tabs in the order they show, All first.
@@ -50,6 +54,18 @@ const KNOWN_CLIS: &[(&str, &str)] = &[
 ];
 const SHELL: &str = "Shell";
 const NO_PROJECT: &str = "No project";
+const TOO_OLD: &str = "Update Runova on this computer to start CLIs from here.";
+const UNREADABLE: &str = "This computer sent something this version of the app can't read.";
+const NONE_INSTALLED: &str =
+    "No AI CLI is installed on this computer. Install one from Runova there first.";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChoiceDto {
+    id: String,
+    name: String,
+    is_default: bool,
+}
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -293,6 +309,12 @@ fn draw_at(view: &mut AppView, now: i64) {
     let chosen_project = view.selected_project.as_deref();
     let list = &mut view.cli_list;
     list.project_name = project_name(&view.projects, chosen_project).map(str::to_owned);
+    list.can_start = list.project_name.is_some();
+    // The choices belong to one project, so they go when it does.
+    list.new_cli = list
+        .new_cli
+        .take()
+        .filter(|n| list.can_start && chosen_project == Some(n.project_id.as_str()));
     let pile: Vec<&TerminalItem> = view
         .terminals
         .iter()
@@ -389,8 +411,142 @@ pub fn cli_list_sample(
     view.cli_list
 }
 
+/// The reason in words, or `None` when the link ended, which has its own message.
+fn reason(error: RpcError) -> Option<String> {
+    match error {
+        RpcError::Closed => None,
+        RpcError::Refused { code, .. } if code == "unknown-method" => Some(TOO_OLD.to_owned()),
+        error => Some(error.to_string()),
+    }
+}
+
+/// The open choices, when they are still this project's.
+fn choices_of<'a>(view: &'a mut AppView, project: &str) -> Option<&'a mut NewCliView> {
+    view.cli_list
+        .new_cli
+        .as_mut()
+        .filter(|n| n.project_id == project)
+}
+
+impl Runner {
+    fn choose_new_cli(&mut self) {
+        let Some(project) = self.view.selected_project.clone() else {
+            return;
+        };
+        let Some(name) = project_name(&self.view.projects, Some(&project)).map(str::to_owned)
+        else {
+            return;
+        };
+        self.view.cli_list.new_cli = Some(NewCliView {
+            project_id: project.clone(),
+            project_name: name,
+            loading: true,
+            ..NewCliView::default()
+        });
+        let params = json!({ "projectId": project });
+        let failed_project = project.clone();
+        self.call_quiet(
+            "clis.choices",
+            Some(params),
+            move |view, found: Vec<ChoiceDto>| {
+                if let Some(new_cli) = choices_of(view, &project) {
+                    new_cli.loading = false;
+                    new_cli.message = found.is_empty().then(|| NONE_INSTALLED.to_owned());
+                    new_cli.choices = found
+                        .into_iter()
+                        .map(|one| CliChoiceView {
+                            id: one.id,
+                            name: one.name,
+                            is_default: one.is_default,
+                        })
+                        .collect();
+                }
+            },
+            move |view, error| {
+                if let Some(new_cli) = choices_of(view, &failed_project) {
+                    new_cli.loading = false;
+                    new_cli.message = error.and_then(reason);
+                }
+            },
+        );
+    }
+
+    fn start_new_cli(&mut self, cli_id: String) {
+        let Some(client) = self.client() else {
+            return;
+        };
+        let Some(new_cli) = self.view.cli_list.new_cli.as_mut() else {
+            return;
+        };
+        // One at a time, so a second tap does not start a second CLI.
+        if new_cli.starting.is_some() {
+            return;
+        }
+        new_cli.starting = Some(cli_id.clone());
+        new_cli.message = None;
+        let project = new_cli.project_id.clone();
+        let attempt = self.attempt;
+        let done = self.done_tx.clone();
+        tokio::spawn(async move {
+            let params = json!({ "projectId": project, "cliId": cli_id });
+            let outcome = client.call("clis.start", Some(params)).await;
+            let task: Task =
+                Box::new(
+                    move |runner| match outcome.map(serde_json::from_value::<StartedDto>) {
+                        Ok(Ok(started)) => runner.new_cli_started(&project, &cli_id, started),
+                        Ok(Err(_)) => runner.new_cli_failed(&project, Some(UNREADABLE.to_owned())),
+                        Err(error) => runner.new_cli_failed(&project, reason(error)),
+                    },
+                );
+            let _ = done.send(Done::Run { attempt, task });
+        });
+    }
+
+    fn new_cli_started(&mut self, project: &str, cli_id: &str, started: StartedDto) {
+        // Someone who has closed the choices since is doing something else: it joins the list.
+        if choices_of(&mut self.view, project).is_some_and(|n| n.starting.is_some()) {
+            self.view.cli_list.new_cli = None;
+            let detail = detail_of(
+                project_name(&self.view.projects, Some(project)),
+                &kind_label(Some(cli_id)),
+            );
+            self.open_terminal(started.session_id);
+            if let Some(terminal) = self.view.terminal.as_mut() {
+                terminal.title = started.title;
+                terminal.detail = Some(detail);
+            }
+        }
+        self.load_terminals();
+    }
+
+    fn new_cli_failed(&mut self, project: &str, message: Option<String>) {
+        match choices_of(&mut self.view, project) {
+            Some(new_cli) => {
+                new_cli.starting = None;
+                new_cli.message = message;
+            }
+            None if message.is_some() => self.view.error = message,
+            None => {}
+        }
+    }
+}
+
 #[uniffi::export]
 impl Engine {
+    /// Offers the CLIs that can start in the open project.
+    pub fn clis_new(&self) {
+        self.run(Runner::choose_new_cli);
+    }
+
+    /// Starts one of the CLIs offered, and opens it.
+    pub fn clis_start(&self, cli_id: String) {
+        self.run(move |runner| runner.start_new_cli(cli_id));
+    }
+
+    pub fn clis_new_close(&self) {
+        self.run(|runner: &mut Runner| runner.view.cli_list.new_cli = None);
+    }
+
     /// What the CLIs search field holds, as typed.
     pub fn clis_search(&self, query: String) {
         self.run(move |runner| runner.view.cli_list.query = query);

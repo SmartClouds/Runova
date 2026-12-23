@@ -8,6 +8,10 @@ struct ClisIntents {
     var clearFilters: () -> Void = {}
     /// The CLIs waiting for an answer, with any search that would hide them dropped.
     var showWaiting: () -> Void = {}
+    /// Offers the CLIs that can start in the open project.
+    var new: () -> Void = {}
+    var start: (String) -> Void = { _ in }
+    var closeNew: () -> Void = {}
 }
 
 func agentTone(_ status: AgentState?) -> BadgeTone {
@@ -50,8 +54,13 @@ struct ClisScreen: View {
                     icon: RunovaIcons.terminal, title: "No CLIs running",
                     detail: list.projectName.map { "Nothing is running in \($0) right now." }
                         ?? "Start one in Runova on this computer and it shows up here.")
+                if inProject, list.canStart {
+                    RunovaButton(text: "New CLI", icon: RunovaIcons.add, action: intents.clis.new)
+                        .frame(maxWidth: .infinity)
+                }
             } else {
-                ClisHeader(list: list, sorting: $sorting, intents: intents.clis)
+                ClisHeader(
+                    list: list, sorting: $sorting, canStart: inProject && list.canStart, intents: intents.clis)
                 ClisList(list: list, intents: intents, inProject: inProject)
             }
             if let error = view.error { ErrorLine(message: error, onDismiss: intents.dismissError) }
@@ -72,6 +81,7 @@ private struct ProjectChip: View {
 private struct ClisHeader: View {
     let list: CliListView
     @Binding var sorting: Bool
+    let canStart: Bool
     let intents: ClisIntents
 
     // The field keeps its own text, so typing never waits for the core.
@@ -100,6 +110,7 @@ private struct ClisHeader: View {
                 SortButton(changed: list.sort != .status, open: sorting) {
                     withAnimation(.easeOut(duration: 0.2)) { sorting.toggle() }
                 }
+                if canStart { NewButton(action: intents.new) }
             }
             if sorting {
                 SortStrip(list: list, intents: intents)
@@ -144,6 +155,95 @@ private struct SortButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Sort")
         .accessibilityAddTraits(open ? .isSelected : [])
+    }
+}
+
+private struct NewButton: View {
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            RunovaIcon(glyph: RunovaIcons.add, size: 16, color: palette.primaryForeground)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(palette.primary))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New CLI")
+    }
+}
+
+/// The CLIs installed on the computer, to start one in the open project.
+struct NewCliSheet: View {
+    let new: NewCliView
+    let intents: ClisIntents
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        RunovaSheet(title: "New CLI", onClose: intents.closeNew) {
+            RunovaText(
+                "Starts in \(new.projectName) on this computer and opens here.", style: RunovaType.small,
+                color: palette.mutedForeground)
+            if let message = new.message {
+                RunovaText(message, style: RunovaType.small, color: palette.warning)
+            }
+            if new.loading {
+                LoadingRows()
+            } else if new.choices.count > 7 {
+                ScrollView { rows }.frame(maxHeight: 460)
+            } else {
+                rows
+            }
+        }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 6) {
+            ForEach(new.choices, id: \.id) { choice in
+                CliChoiceRow(choice: choice, starting: new.starting) { intents.start(choice.id) }
+            }
+        }
+    }
+}
+
+private struct CliChoiceRow: View {
+    let choice: CliChoiceView
+    let starting: String?
+    let onStart: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let mine = starting == choice.id
+        let shape = RoundedRectangle(cornerRadius: 14)
+        Button(action: onStart) {
+            HStack(spacing: 12) {
+                RunovaIconTile(icon: RunovaIcons.agent, tone: choice.isDefault ? .primary : .neutral, size: 36)
+                RunovaText(choice.name, style: RunovaType.labelStrong, maxLines: 1)
+                Spacer(minLength: 0)
+                if mine {
+                    RunovaBadge(text: "Starting", tone: .primary, dot: true)
+                } else if choice.isDefault {
+                    RunovaBadge(text: "Default", tone: .neutral)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(shape.fill(mine ? palette.primary.opacity(0.1) : palette.foreground.opacity(0.04)))
+            .overlay(
+                shape.strokeBorder(
+                    mine ? palette.primary.opacity(0.28) : palette.foreground.opacity(0.06), lineWidth: 1)
+            )
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(starting != nil)
+        .opacity(starting == nil || mine ? 1 : 0.45)
+        .accessibilityHint("Starts it")
     }
 }
 

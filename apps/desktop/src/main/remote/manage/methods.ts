@@ -2,6 +2,7 @@ import { agentTypeLabel, type Project } from '@runova/core';
 import type { ManageProject, ManageTerminal, ManageTerminalProcess } from '@runova/protocol';
 import { agentMethods, type ManageAgentDeps } from './agentMethods';
 import { attachMethods, type ManageAttachDeps } from './attachMethods';
+import { cliMethods, type ManageCliDeps } from './cliMethods';
 import { cloudflareMethods, type ManageCloudflareDeps } from './cloudflareMethods';
 import {
   cloudflareOriginMethods,
@@ -73,6 +74,8 @@ export interface ManageMethodDeps {
   errorTracking: ManageErrorTrackingDeps;
   studio: ManageStudioDeps;
   agents: ManageAgentDeps;
+  /** Opening a new CLI in a project. */
+  clis: ManageCliDeps;
   /** The plan and its tasks (E124). */
   tasks: ManageTaskDeps;
   /** Teams of agents (E169). */
@@ -180,6 +183,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       ...studioMethods(deps.studio),
       ...downloads.calls,
       ...agentMethods(deps.agents),
+      ...cliMethods(deps.clis),
       ...taskMethods(deps.tasks),
       ...teamMethods(deps.teams),
     },

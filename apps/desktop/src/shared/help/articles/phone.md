@@ -22,7 +22,7 @@ The **Systems** tab lists your computers with whether they are online. The first
 
 What a phone may do is set per computer:
 
-- **Terminals and CLIs**: see them and send them commands.
+- **Terminals and CLIs**: see them, send them commands and start new CLIs in your projects.
 - **Git**: see changes, commit and push.
 - **The Vault**: open saved secrets after unlocking it. Off for a new phone.
 - **Deploy and servers**, **Cloudflare**, **Monitoring and pipelines** and **Studio**.
@@ -35,7 +35,7 @@ Change these later, or click **Forget** to remove the phone, in **Remote**, **An
 ## What you can do from the phone
 
 - **Dashboard**: the first tab once a computer is picked. It shows the computer's name, system and uptime, CPU, memory and graphics card as rings that turn amber at 75% and red at 90%, the last two minutes of activity as a chart, and the load on each core. The network part shows download and upload, the computer's public address with its country, its local addresses (tap one to copy it) and how quickly it reaches a few hosts. The AI tokens part shows today's, this week's and this month's tokens with their cost, a bar a day for the last two weeks, and each provider's share. Under it, **AI limits** has a card for Claude Code, Codex, Cursor and Gemini CLI: the tokens each spent today and this week, how much of every limit is used and left, and exactly when it resets, as a time on your phone's clock with the time left. Gemini CLI never reports its limit, so its card is an estimate: the requests since midnight Pacific time against the daily quota of the sign-in it uses (1,000 for a free Google sign-in, 250 for a free API key), and it says which quota it assumed. Tap **See limits** for the Status page. A computer on an older Runova shows only its CPU and memory and asks you to update it.
-- **Agents and terminals**: see the CLIs running on the computer, read them live, answer them and see their processes. Pick the CLI, model and effort for a new agent, and send a prompt from the Prompt Builder.
+- **Agents and terminals**: see the CLIs running on the computer, read them live, answer them and see their processes. To start one, open a project and press **+** (**New CLI**), then pick from the CLIs installed on the computer. It starts in the project folder, opens on the phone and gets a tab in Runova on the computer. Pick the CLI, model and effort for a new agent, and send a prompt from the Prompt Builder.
 - **Writing to a CLI**: the box under a terminal grows as you type, and the arrow in it opens a full-screen editor for longer messages. The paperclip adds photos and files, up to 10 with a message and 25 MB each. They are sent to the computer, kept there for a week, and given to the CLI as file paths. **Send** waits until all of them have arrived.
 - **Git**: changes and diffs, stage, commit, branches, sync, tags, pull requests and the AI help from the computer. A project on [GitLab](workspace-git.md#github-or-gitlab) gets GitLab's words, such as **Merge request**, `!12` and **Open on GitLab**. When the computer cannot reach that GitLab server (not connected yet, locked, or its token needs renewing), the phone says so and tells you what to do on the computer.
 - **Status**, in the menu at the top right: the limits for Claude, Codex and Cursor, CPU and RAM, project runs and Relay plans. Open a provider for its daily cost as a chart with a scale and the daily average, and touch a day to read its cost.

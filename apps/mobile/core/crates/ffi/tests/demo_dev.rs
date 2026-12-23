@@ -688,3 +688,40 @@ async fn every_video_in_the_studio_list_opens() {
         demo.world.engine.studio_close_video();
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_cli_starts_in_the_project() {
+    let demo = on(Section::Clis).await;
+    let view = demo
+        .world
+        .until(|v| !v.projects.is_empty(), "the projects")
+        .await;
+    demo.world
+        .engine
+        .open_project(Some(view.projects[0].id.clone()));
+    demo.world
+        .until(|v| v.cli_list.can_start, "the project")
+        .await;
+
+    demo.world.engine.clis_new();
+    let view = demo
+        .world
+        .until(
+            |v| {
+                v.cli_list
+                    .new_cli
+                    .as_ref()
+                    .is_some_and(|n| n.choices.len() > 1)
+            },
+            "the choices",
+        )
+        .await;
+    let first = view.cli_list.new_cli.unwrap().choices[0].id.clone();
+    demo.world.engine.clis_start(first);
+    let view = demo
+        .world
+        .until(|v| v.terminal.is_some(), "its terminal")
+        .await;
+
+    no_error(&view);
+}

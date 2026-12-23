@@ -50,6 +50,7 @@ import { readGeminiAuth } from '../../usage/geminiQuota';
 import { getVaultService } from '../../vault';
 import { listNetworkInterfaces } from '../networkInterfaces';
 import { liveAgents } from './liveAgents';
+import { liveClis } from './liveClis';
 import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
 import { liveDeploy, liveProcessWatch, liveSshGuard, liveTraffic } from './liveDeploy';
 import { liveGit } from './liveGit';
@@ -243,6 +244,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
     },
   },
   agents: liveAgents,
+  clis: liveClis,
   errorTracking: {
     issues: (query) => getErrorTrackingService().listIssues(query),
     linked: async () => (await readErrorTracking()).links.length > 0,

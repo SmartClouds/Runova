@@ -34,6 +34,10 @@ only mean something inside a project.
   phone is where a waiting agent or a failed run is noticed first.
 - The tab ids carry the page's tab ("project", "project/git" and so on). "git" and "tasks" still
   open the page on those tabs, for anything that remembers the older names.
+- "New CLI" on the CLIs tab starts one in the project. The computer answers `clis.choices` with the
+  AI CLIs installed on it, the project's usual one first, and `clis.start` opens the one picked in
+  the project's folder, with a tab on the desktop. The phone then shows its terminal. Both need the
+  terminal permission. A computer with an older Runova is asked for its update.
 
 ## Acceptance
 
@@ -43,6 +47,7 @@ only mean something inside a project.
 - [x] AC4 Each project in the list and the switcher says what is running in it
 - [x] AC5 Git and Tasks are no longer tabs of their own, and the CLIs tab shows every project
 - [ ] AC6 Tried on a real phone
+- [x] AC7 A new CLI can be started in the project from its page, and opens on the phone
 
 ## Status
 

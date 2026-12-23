@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -53,6 +54,7 @@ import com.runovahq.app.design.RunovaIcon
 import com.runovahq.app.design.RunovaIconTile
 import com.runovahq.app.design.RunovaIcons
 import com.runovahq.app.design.RunovaSectionTitle
+import com.runovahq.app.design.RunovaSheet
 import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTextField
 import com.runovahq.app.design.RunovaTheme
@@ -60,12 +62,14 @@ import com.runovahq.app.design.RunovaType
 import com.runovahq.app.design.runovaGlass
 import uniffi.runova_ffi.AgentState
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.CliChoiceView
 import uniffi.runova_ffi.CliFilter
 import uniffi.runova_ffi.CliFilterView
 import uniffi.runova_ffi.CliGroupView
 import uniffi.runova_ffi.CliListView
 import uniffi.runova_ffi.CliRowView
 import uniffi.runova_ffi.CliSort
+import uniffi.runova_ffi.NewCliView
 
 /** What the CLIs screen can ask for. The core searches, filters and orders. */
 data class ClisIntents(
@@ -75,6 +79,10 @@ data class ClisIntents(
     val clearFilters: () -> Unit = {},
     /** The CLIs waiting for an answer, with any search that would hide them dropped. */
     val showWaiting: () -> Unit = {},
+    /** Offers the CLIs that can start in the open project. */
+    val new: () -> Unit = {},
+    val start: (String) -> Unit = {},
+    val closeNew: () -> Unit = {},
 )
 
 internal fun agentTone(status: AgentState?) = when (status) {
@@ -122,9 +130,12 @@ internal fun ClisScreen(view: AppView, intents: AppIntents, inProject: Boolean =
                         "Nothing is running in ${list.projectName} right now."
                     },
                 )
+                if (inProject && list.canStart) {
+                    RunovaButton("New CLI", intents.clis.new, Modifier.align(Alignment.CenterHorizontally), icon = RunovaIcons.Add)
+                }
             }
             else -> {
-                ClisHeader(list, sorting, { sorting = !sorting }, intents.clis)
+                ClisHeader(list, sorting, { sorting = !sorting }, intents.clis, canStart = inProject && list.canStart)
                 ClisList(list, Modifier.weight(1f), intents, inProject)
             }
         }
@@ -146,7 +157,7 @@ private fun ProjectChip(name: String, intents: AppIntents) {
 }
 
 @Composable
-private fun ClisHeader(list: CliListView, sorting: Boolean, onSorting: () -> Unit, intents: ClisIntents) {
+private fun ClisHeader(list: CliListView, sorting: Boolean, onSorting: () -> Unit, intents: ClisIntents, canStart: Boolean) {
     val colors = RunovaTheme.colors
     // The field keeps its own text, so typing never waits for the core.
     var text by remember { mutableStateOf(list.query) }
@@ -184,6 +195,7 @@ private fun ClisHeader(list: CliListView, sorting: Boolean, onSorting: () -> Uni
                 }
             }
             SortButton(list.sort != CliSort.STATUS, sorting, onSorting)
+            if (canStart) NewButton(intents.new)
         }
         AnimatedVisibility(sorting, Modifier.padding(horizontal = 16.dp), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             SortStrip(list, intents)
@@ -210,6 +222,71 @@ private fun SortButton(changed: Boolean, open: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         RunovaIcon(RunovaIcons.Sort, size = 15.dp, color = if (lit) colors.primary else colors.foreground.copy(alpha = 0.8f))
+    }
+}
+
+@Composable
+private fun NewButton(onClick: () -> Unit) {
+    val colors = RunovaTheme.colors
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(colors.primary)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "New CLI" },
+        contentAlignment = Alignment.Center,
+    ) { RunovaIcon(RunovaIcons.Add, size = 16.dp, color = colors.primaryForeground) }
+}
+
+/** The CLIs installed on the computer, to start one in the open project. */
+@Composable
+internal fun NewCliSheet(new: NewCliView, intents: ClisIntents) {
+    val colors = RunovaTheme.colors
+    RunovaSheet("New CLI", intents.closeNew) {
+        RunovaText(
+            "Starts in ${new.projectName} on this computer and opens here.",
+            Modifier.padding(horizontal = 4.dp),
+            style = RunovaType.small,
+            color = colors.mutedForeground,
+        )
+        new.message?.let { RunovaText(it, Modifier.padding(horizontal = 4.dp), style = RunovaType.small, color = colors.warning) }
+        if (new.loading) {
+            LoadingRows()
+        } else {
+            LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(new.choices, key = { it.id }) { choice ->
+                    CliChoiceRow(choice, new.starting) { intents.start(choice.id) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CliChoiceRow(choice: CliChoiceView, starting: String?, onStart: () -> Unit) {
+    val colors = RunovaTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val mine = starting == choice.id
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (starting == null || mine) 1f else 0.45f)
+            .clip(shape)
+            .background(if (mine) colors.primary.copy(alpha = 0.1f) else colors.foreground.copy(alpha = 0.04f))
+            .border(1.dp, if (mine) colors.primary.copy(alpha = 0.28f) else colors.foreground.copy(alpha = 0.06f), shape)
+            .clickable(enabled = starting == null, onClickLabel = "Start", role = Role.Button, onClick = onStart)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RunovaIconTile(RunovaIcons.Agent, if (choice.isDefault) BadgeTone.Primary else BadgeTone.Neutral, size = 36.dp)
+        RunovaText(choice.name, Modifier.weight(1f), style = RunovaType.label.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        when {
+            mine -> RunovaBadge("Starting", BadgeTone.Primary, dot = true)
+            choice.isDefault -> RunovaBadge("Default", BadgeTone.Neutral)
+        }
     }
 }
 

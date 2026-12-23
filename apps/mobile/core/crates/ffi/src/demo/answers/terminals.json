@@ -1,4 +1,14 @@
 {
+  "clis.choices": {
+    "result": [
+      { "id": "claude-code", "name": "Claude Code CLI", "isDefault": true },
+      { "id": "codex-cli", "name": "Codex CLI", "isDefault": false },
+      { "id": "gemini-cli", "name": "Gemini CLI", "isDefault": false }
+    ]
+  },
+  "clis.start": {
+    "result": { "sessionId": "term-shop-claude", "title": "Claude Code, from your phone" }
+  },
   "terminals.list": {
     "result": [
       {

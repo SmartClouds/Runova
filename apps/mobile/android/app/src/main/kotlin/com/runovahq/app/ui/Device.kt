@@ -152,6 +152,7 @@ fun DeviceShell(
                     onClose = { switching = false },
                 )
             }
+            if (projectSection == ProjectSection.CLIS) view.cliList.newCli?.let { NewCliSheet(it, intents.clis) }
         }
         return
     }

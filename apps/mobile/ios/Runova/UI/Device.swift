@@ -144,6 +144,9 @@ struct DeviceShell: View {
                             },
                             onClose: { switching = false })
                     }
+                    if projectPart == .clis, let new = view.cliList.newCli {
+                        NewCliSheet(new: new, intents: intents.clis)
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {

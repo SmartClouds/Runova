@@ -1,5 +1,6 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,8 +20,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import uniffi.runova_ffi.AgentState
 import uniffi.runova_ffi.AppView
+import uniffi.runova_ffi.CliChoiceView
 import uniffi.runova_ffi.ConnectionPhase
 import uniffi.runova_ffi.ConnectionView
+import uniffi.runova_ffi.NewCliView
 import uniffi.runova_ffi.PipelineRunState
 import uniffi.runova_ffi.ProjectCiView
 import uniffi.runova_ffi.ProjectSection
@@ -59,6 +62,19 @@ private fun view(selected: String? = "shop") = appView(
     terminals = running,
 )
 
+private fun choosing(
+    loading: Boolean = false,
+    choices: List<CliChoiceView> = listOf(
+        CliChoiceView("claude-code", "Claude Code CLI", true),
+        CliChoiceView("codex-cli", "Codex CLI", false),
+        CliChoiceView("gemini-cli", "Gemini CLI", false),
+    ),
+    starting: String? = null,
+    message: String? = null,
+): AppView = view().let {
+    it.copy(cliList = it.cliList.copy(newCli = NewCliView("shop", "northwind-shop", loading, choices, starting, message)))
+}
+
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
@@ -88,6 +104,77 @@ class ProjectPageTest {
         compose.onNodeWithText("Gemini").assertDoesNotExist()
         compose.onNodeWithContentDescription("Show every project's CLIs, not only northwind-shop").assertDoesNotExist()
         snapshot("project-page")
+    }
+
+    @Test
+    fun aNewCliIsOneTapAwayOnAProjectsPage() {
+        var asked = 0
+        show(view(), intents = AppIntents(clis = ClisIntents(new = { asked++ })))
+
+        compose.onNodeWithContentDescription("New CLI").performClick()
+
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun aProjectWithNothingRunningOffersToStartOne() {
+        var asked = 0
+        show(view("notes"), intents = AppIntents(clis = ClisIntents(new = { asked++ })))
+
+        compose.onNodeWithText("No CLIs running").assertExists()
+        compose.onNodeWithText("New CLI").performClick()
+
+        assertEquals(1, asked)
+        snapshot("project-page-no-clis")
+    }
+
+    @Test
+    fun theListOfEveryProjectsClisHasNoProjectToStartOneIn() {
+        show(view(null), "clis")
+
+        compose.onNodeWithText("Gemini").assertExists()
+        compose.onNodeWithContentDescription("New CLI").assertDoesNotExist()
+    }
+
+    @Test
+    fun theInstalledClisAreOfferedAndTheOnePickedStarts() {
+        val started = mutableListOf<String>()
+        show(choosing(), intents = AppIntents(clis = ClisIntents(start = { started += it })))
+
+        compose.onNodeWithText("Starts in northwind-shop on this computer and opens here.").assertExists()
+        compose.onNodeWithText("Default").assertExists()
+        snapshot("new-cli")
+        compose.onNodeWithText("Codex CLI").performClick()
+
+        assertEquals(listOf("codex-cli"), started)
+    }
+
+    @Test
+    fun whileOneStartsNoOtherCanBePicked() {
+        show(choosing(starting = "codex-cli"))
+
+        compose.onNodeWithText("Starting").assertExists()
+        compose.onNodeWithText("Codex CLI").assertIsNotEnabled()
+        compose.onNodeWithText("Gemini CLI").assertIsNotEnabled()
+    }
+
+    @Test
+    fun whyOneDidNotStartIsSaidAboveTheChoices() {
+        show(choosing(message = "The terminal could not start."))
+
+        compose.onNodeWithText("The terminal could not start.").assertExists()
+        compose.onNodeWithText("Codex CLI").assertExists()
+        snapshot("new-cli-failed")
+    }
+
+    @Test
+    fun theChoicesClose() {
+        var closed = 0
+        show(choosing(), intents = AppIntents(clis = ClisIntents(closeNew = { closed++ })))
+
+        compose.onNodeWithContentDescription("Close").performClick()
+
+        assertEquals(1, closed)
     }
 
     @Test
