@@ -1056,7 +1056,8 @@ impl Runner {
             } => {
                 view.safety_code = Some(safety_code);
                 view.direct = Some(direct);
-                ConnectionPhase::Connected
+                // `on_connected` says so, once there is a session to ask things of.
+                return;
             }
         };
     }
@@ -1065,6 +1066,9 @@ impl Runner {
         let attempt = self.attempt;
         let client = session.client.clone();
         self.session = Some(session);
+        if let Some(view) = self.view.connection.as_mut() {
+            view.phase = ConnectionPhase::Connected;
+        }
         self.load_projects(false);
         self.place_connected();
         self.start_ticking();

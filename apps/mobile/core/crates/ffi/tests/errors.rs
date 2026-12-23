@@ -1,7 +1,7 @@
 mod common;
 
 use common::{World, connected, signed_in};
-use runova_ffi::view::{ErrorLevel, ErrorStatus, Section};
+use runova_ffi::view::{AppView, ConnectionPhase, ErrorLevel, ErrorStatus, Section};
 use serde_json::{Value, json};
 
 fn issue(status: &str) -> Value {
@@ -347,4 +347,22 @@ async fn leaving_the_computer_forgets_its_errors() {
         .await;
     assert!(view.errors.issues.is_empty());
     assert!(!view.errors.open);
+}
+
+/// Whatever is opened the moment it says connected must reach the computer.
+#[tokio::test(flavor = "multi_thread")]
+async fn it_says_connected_only_once_the_link_can_be_used() {
+    let is_connected = |v: &AppView| {
+        v.connection
+            .as_ref()
+            .is_some_and(|c| c.phase == ConnectionPhase::Connected)
+    };
+    let world = signed_in().await;
+    world.computer.keep_silent_on("projects.list");
+    world.engine.connect(5);
+    world.until(is_connected, "connected").await;
+
+    let views = world.views.0.lock().unwrap();
+    let first = views.iter().find(|v| is_connected(v)).unwrap();
+    assert!(first.projects_loading, "nothing can be asked for yet");
 }
