@@ -1,5 +1,7 @@
 package com.runovahq.app.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.runovahq.app.design.RunovaTheme
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,6 +125,36 @@ class PasscodeSettingsTest {
 
         compose.onNodeWithText("Enter your new passcode again").assertExists()
         compose.onNodeWithText("6-digit code").assertDoesNotExist()
+    }
+
+    @Test
+    fun theKeypadSitsInTheMiddleOfThePanel() {
+        show(passcodeScreen(step = PasscodeStep.CONFIRM, entry = entry(title = "Enter your new passcode again")))
+        snapshot("passcode-confirm")
+
+        val header = compose.onNode(hasContentDescription("Back")).getBoundsInRoot()
+        val title = compose.onNodeWithText("Enter your new passcode again").getBoundsInRoot()
+        val lastRow = compose.onNode(hasContentDescription("Delete")).getBoundsInRoot()
+        val tabs = compose.onNodeWithText("Systems").getBoundsInRoot()
+        val above = title.top - header.bottom
+        val below = tabs.top - lastRow.bottom
+
+        assertTrue("above $above, below $below", abs((above - below).value) < 48f)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp-xhdpi")
+    fun aShortPhoneScrollsToTheLastKeys() {
+        var deleted = false
+        show(
+            passcodeScreen(step = PasscodeStep.CHOOSE, entry = entry(title = "Choose a passcode")),
+            PasscodeIntents(backspace = { deleted = true }),
+        )
+
+        compose.onNodeWithText("Choose a passcode").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Delete")).performScrollTo().performClick()
+
+        assertTrue(deleted)
     }
 
     @Test

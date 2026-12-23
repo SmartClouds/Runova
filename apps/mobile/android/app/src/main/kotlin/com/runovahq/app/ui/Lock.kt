@@ -374,9 +374,11 @@ fun PasscodeSettings(screen: PasscodeSettingsScreen, intents: PasscodeIntents) {
         when (screen.step) {
             PasscodeStep.OFF -> PasscodeOff(intents)
             PasscodeStep.ON -> PasscodeOn(screen, intents)
+            // In the middle of the panel, and scrolling when the panel is shorter than the keypad.
             else -> Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 val choosing = screen.step == PasscodeStep.CHOOSE
                 PasscodeEntry(

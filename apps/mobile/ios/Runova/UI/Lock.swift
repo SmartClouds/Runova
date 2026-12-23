@@ -352,13 +352,16 @@ struct PasscodeSettings: View {
             case .off: PasscodeOff(intents: intents)
             case .on: PasscodeOn(screen: screen, intents: intents)
             default:
-                ScrollView {
-                    PasscodeEntry(
-                        entry: screen.entry, onKey: intents.key, onBackspace: intents.backspace,
-                        onSubmit: intents.submit, submitLabel: screen.step == .verify ? "Continue" : "Next",
-                        biometric: nil, onKind: screen.step == .choose ? intents.start : nil)
-                        .frame(maxWidth: .infinity)
-                        .padding(24)
+                // In the middle of the panel, and scrolling when the panel is shorter than the keypad.
+                GeometryReader { panel in
+                    ScrollView {
+                        PasscodeEntry(
+                            entry: screen.entry, onKey: intents.key, onBackspace: intents.backspace,
+                            onSubmit: intents.submit, submitLabel: screen.step == .verify ? "Continue" : "Next",
+                            biometric: nil, onKind: screen.step == .choose ? intents.start : nil)
+                            .padding(24)
+                            .frame(maxWidth: .infinity, minHeight: panel.size.height)
+                    }
                 }
             }
         }
