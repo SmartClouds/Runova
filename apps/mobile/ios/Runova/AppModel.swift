@@ -33,7 +33,10 @@ func safeFileName(_ name: String) -> String {
 @MainActor
 final class AppModel: NSObject, ObservableObject {
     @Published var view: AppView?
-    @Published var tab = "systems"
+    /// The core remembers it, for the next time the app opens.
+    @Published var tab = "systems" {
+        didSet { if tab != oldValue { engine?.showTab(tab: tab) } }
+    }
 
     private var core: RunovaCore?
     private var browser: ASWebAuthenticationSession?
@@ -46,6 +49,8 @@ final class AppModel: NSObject, ObservableObject {
             config: CoreConfig(site: site, platform: "ios", appVersion: version),
             secure: secure,
             listener: Listener(model: self))
+        // Back to where the person was, also after iOS ended the app.
+        if let last = core?.engine().savedPlace().tab { tab = last }
         core?.engine().setReceiveFolder(path: Self.receivedFolder())
         core?.engine().setTimeZone(name: TimeZone.current.identifier)
         // The core makes the seed the first time, so this has to come after it.
@@ -614,7 +619,9 @@ final class AppModel: NSObject, ObservableObject {
         // An attack's push names its server and site, and opens that site's attacks (E111).
         // The account it came for is switched to first when it is not the one in use (E118).
         engine?.notificationTapped(id: notificationId, category: category, itemId: itemId, account: account)
-        tab = tabFor(notificationDestination(category: category, itemId: itemId), connected: view?.connection != nil)
+        // Before the first view, the computer that was open is on its way back all the same.
+        let connected = view.map { $0.connection != nil } ?? engine?.savedPlace().onComputer ?? false
+        tab = tabFor(notificationDestination(category: category, itemId: itemId), connected: connected)
     }
 
     private var pushLabels: [String: String]?

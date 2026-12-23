@@ -138,6 +138,18 @@ final class AppLockBridgeTests: XCTestCase {
             secure: store, listener: views)
     }
 
+    /// `AppModel` asks for this before the first view, to open on the tab that was on show.
+    func testTheNextStartKnowsTheTabAndTheComputerThatWasOpen() throws {
+        let store = MemoryStore()
+        XCTAssertNil(try start(store, Views()).engine().savedPlace().tab)
+
+        store.set(key: "place", value: #"{"tab":"deploy","desk":{"system":5,"name":"Sam's desk"}}"#)
+        let place = try start(store, Views()).engine().savedPlace()
+
+        XCTAssertEqual(place.tab, "deploy")
+        XCTAssertTrue(place.onComputer)
+    }
+
     func testAPasscodeSetThroughTheBindingsLocksTheNextStart() throws {
         let store = MemoryStore()
         let views = Views()

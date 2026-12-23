@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -270,12 +271,12 @@ fun PromptsTab(view: AppView, intents: PromptIntents) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var library by remember { mutableStateOf<String?>(null) }
-    var request by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(options.types.firstOrNull { it == "Bug Fix" } ?: options.types.first()) }
-    var target by remember { mutableStateOf(options.defaultTarget ?: options.targets.firstOrNull()?.name.orEmpty()) }
+    var request by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(options.types.firstOrNull { it == "Bug Fix" } ?: options.types.first()) }
+    var target by rememberSaveable { mutableStateOf(options.defaultTarget ?: options.targets.firstOrNull()?.name.orEmpty()) }
     var model by remember { mutableStateOf<String?>(null) }
     var effort by remember { mutableStateOf<String?>(null) }
-    var prompt by remember { mutableStateOf("") }
+    var prompt by rememberSaveable { mutableStateOf("") }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var scheduling by remember { mutableStateOf(false) }

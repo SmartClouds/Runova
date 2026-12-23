@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -210,7 +211,7 @@ fun GitChangesScreen(view: AppView, intents: GitIntents) = GitSection(view, inte
 @Composable
 private fun LoadedGit(view: AppView, state: GitStateView, intents: GitIntents) {
     val git = view.git
-    var sheet by remember { mutableStateOf<GitSheet?>(null) }
+    var sheet by rememberSaveable { mutableStateOf<GitSheet?>(null) }
     val tabs = tabsOf(state)
     // The message the AI is writing belongs in the commit sheet, so it opens to show it, even
     // when it was closed while the AI was still at work.
@@ -261,7 +262,7 @@ private fun LoadedGit(view: AppView, state: GitStateView, intents: GitIntents) {
 }
 
 /** The sheet open over the Git tab, if any. */
-internal sealed interface GitSheet {
+internal sealed interface GitSheet : java.io.Serializable {
     data object Commit : GitSheet
     data object Stash : GitSheet
     data object NewBranch : GitSheet
@@ -542,7 +543,7 @@ private fun SelectionBar(selection: GitSelectionView, intents: GitIntents) {
 
 @Composable
 private fun CommitSheet(state: GitStateView, intents: GitIntents, onClose: () -> Unit) {
-    var message by remember { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
     val asking = LocalGitTools.current.ai?.let { it.kind == GitAiKind.COMMIT && it.loading } == true
     TakeAiAnswer(GitAiKind.COMMIT, { message = it }, intents.aiTaken)
     val send = { push: Boolean ->

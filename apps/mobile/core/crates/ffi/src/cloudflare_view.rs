@@ -12,7 +12,9 @@ pub enum CloudflareTone {
 }
 
 /// The tabs of a domain, in the desktop's order.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum CloudflareTab {
     #[default]
     Dns,

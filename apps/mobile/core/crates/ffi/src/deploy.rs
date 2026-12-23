@@ -243,6 +243,16 @@ impl Runner {
         self.load_overview();
     }
 
+    pub(crate) fn open_logs(&mut self, container_id: String) {
+        self.view.deploy.logs = Some(ContainerLogsView {
+            name: self.container_name(&container_id),
+            container_id,
+            loading: true,
+            lines: Vec::new(),
+        });
+        self.load_logs();
+    }
+
     /// What a Deploy notification is about (E111): `<server>`, or `<server>:<site>` for an attack,
     /// which opens that site's attacks. Anything that is not a saved server opens only the list.
     pub(crate) fn open_deploy_target(&mut self, target: String) {
@@ -398,15 +408,7 @@ impl Engine {
     }
 
     pub fn deploy_open_logs(&self, container_id: String) {
-        self.run(move |r| {
-            r.view.deploy.logs = Some(ContainerLogsView {
-                name: r.container_name(&container_id),
-                container_id,
-                loading: true,
-                lines: Vec::new(),
-            });
-            r.load_logs();
-        });
+        self.run(move |r| r.open_logs(container_id));
     }
 
     pub fn deploy_close_logs(&self) {

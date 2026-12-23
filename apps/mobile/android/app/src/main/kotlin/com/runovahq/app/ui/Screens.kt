@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,6 +141,18 @@ val AppTabs = listOf(
 
 @Composable
 fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: AppIntents) {
+    val kept = rememberSaveableStateHolder()
+    if (view.lock.locked) {
+        // Only the lock is composed, so nothing behind it reaches the screen or a screen reader.
+        // What was typed and how far it was scrolled waits in `kept` for the unlock.
+        AppLockScreen(view.lock, appIntents.lock)
+    } else {
+        kept.SaveableStateProvider("app") { UnlockedApp(view, tab, onTab, appIntents) }
+    }
+}
+
+@Composable
+private fun UnlockedApp(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: AppIntents) {
     val colors = RunovaTheme.colors
     var aboutOpen by remember { mutableStateOf(false) }
     var switcherOpen by remember { mutableStateOf(false) }
@@ -147,11 +160,8 @@ fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: App
     val intents = remember(appIntents) {
         appIntents.copy(openAbout = { aboutOpen = true }, openAccounts = { switcherOpen = true })
     }
-    if (view.lock.locked) {
-        // Only the lock is composed, so nothing behind it reaches the screen or a screen reader.
-        AppLockScreen(view.lock, intents.lock)
-        return
-    }
+    // The computer's pages leave the screen while it is reached again, and come back as they were.
+    val computer = rememberSaveableStateHolder()
     // The chrome: what the desktop's title bar and menu are drawn on.
     CompositionLocalProvider(LocalGitTools provides view.gitTools) {
     Box(Modifier.fillMaxSize().background(colors.card)) {
@@ -177,8 +187,13 @@ fun AppRoot(view: AppView, tab: String, onTab: (String) -> Unit, appIntents: App
                     intents.send.picks.open ->
                         SendFilesScreen(view.send, intents.send, view.receive, intents.receive) { intents.send.picks.open = false }
                     remote != null -> RemoteViewerScreen(remote, intents.remote)
-                    connection == null -> Shell(view, tab, onTab, intents)
-                    connection.phase == ConnectionPhase.CONNECTED -> DeviceShell(view, connection, tab, onTab, intents)
+                    connection == null -> {
+                        // Left on purpose, so the next one starts afresh.
+                        LaunchedEffect(Unit) { computer.removeState("computer") }
+                        Shell(view, tab, onTab, intents)
+                    }
+                    connection.phase == ConnectionPhase.CONNECTED ->
+                        computer.SaveableStateProvider("computer") { DeviceShell(view, connection, tab, onTab, intents) }
                     else -> ConnectionScreen(connection, intents, view.phoneFingerprint)
                 } }
             }

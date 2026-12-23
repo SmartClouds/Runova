@@ -108,6 +108,22 @@ fn commits_label(count: u32, latest: bool) -> String {
 }
 
 impl Runner {
+    pub(crate) fn open_tags(&mut self) {
+        self.view.error = None;
+        self.view.git_tools.tags = Some(GitTagsView {
+            loading: true,
+            latest: None,
+            commits_label: String::new(),
+            has_remote: false,
+            recent: Vec::new(),
+            channels: Vec::new(),
+            suggesting: false,
+            suggestion: None,
+            error: None,
+        });
+        self.load_tags();
+    }
+
     fn git_project(&self) -> Option<String> {
         self.view.selected_project.clone()
     }
@@ -291,21 +307,7 @@ impl Runner {
 #[uniffi::export]
 impl Engine {
     pub fn git_open_tags(&self) {
-        self.run(|r| {
-            r.view.error = None;
-            r.view.git_tools.tags = Some(GitTagsView {
-                loading: true,
-                latest: None,
-                commits_label: String::new(),
-                has_remote: false,
-                recent: Vec::new(),
-                channels: Vec::new(),
-                suggesting: false,
-                suggestion: None,
-                error: None,
-            });
-            r.load_tags();
-        });
+        self.run(Runner::open_tags);
     }
 
     pub fn git_close_tags(&self) {

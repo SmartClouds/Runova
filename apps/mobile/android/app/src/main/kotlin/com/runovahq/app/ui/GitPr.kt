@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +63,10 @@ private val CARD = RoundedCornerShape(14.dp)
 fun PrTab(pr: GitPrView, intents: GitIntents) {
     val colors = RunovaTheme.colors
     val links = LocalUriHandler.current
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var draft by remember { mutableStateOf(false) }
-    var comment by remember { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf(false) }
+    var comment by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(pr.suggestion) {
         pr.suggestion?.let {
             title = it.title
@@ -264,7 +265,7 @@ private fun Threads(info: GitPrInfoView, intents: GitIntents) {
 @Composable
 private fun ThreadCard(thread: GitPrThreadView, intents: GitIntents) {
     val colors = RunovaTheme.colors
-    var reply by remember(thread.id) { mutableStateOf("") }
+    var reply by rememberSaveable(thread.id) { mutableStateOf("") }
     Column(
         Modifier.fillMaxWidth().runovaGlass(CARD).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

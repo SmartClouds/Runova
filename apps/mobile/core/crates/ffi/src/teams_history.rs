@@ -23,7 +23,7 @@ const FILTERS: [(&str, &str); 7] = [
 #[derive(Default)]
 pub(crate) struct LogState {
     /// Only this run, or every run.
-    run: Option<String>,
+    pub(crate) run: Option<String>,
     /// Bumped by every question, so the answer to an older one is dropped.
     asked: u64,
     waiting: bool,
@@ -390,7 +390,15 @@ impl Runner {
         );
     }
 
-    fn open_team_log(&mut self, run: Option<String>) {
+    pub(crate) fn open_team_task(&mut self, run_id: String, task_id: String) {
+        self.view.error = None;
+        self.view.teams.task = None;
+        self.view.teams.open_task = Some(task_id);
+        self.teams.task_run = Some(run_id);
+        self.load_team_task();
+    }
+
+    pub(crate) fn open_team_log(&mut self, run: Option<String>) {
         let teams = &self.view.teams;
         let title = run.as_ref().map(|id| {
             teams
@@ -447,13 +455,7 @@ impl Runner {
 impl Engine {
     /// Opens the story of a task, over the run or the log it was tapped in.
     pub fn teams_open_task(&self, run_id: String, task_id: String) {
-        self.run(move |r| {
-            r.view.error = None;
-            r.view.teams.task = None;
-            r.view.teams.open_task = Some(task_id);
-            r.teams.task_run = Some(run_id);
-            r.load_team_task();
-        });
+        self.run(move |r| r.open_team_task(run_id, task_id));
     }
 
     /// Opens the log of one run, or of every run.

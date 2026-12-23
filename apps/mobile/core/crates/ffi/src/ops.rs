@@ -379,6 +379,15 @@ impl Runner {
         );
     }
 
+    pub(crate) fn open_run(&mut self, run_id: i64) {
+        self.view.pipelines.run = Some(PipelineRunDetailView {
+            run_id,
+            loading: true,
+            jobs: Vec::new(),
+        });
+        self.load_run();
+    }
+
     fn load_run(&mut self) {
         let (Some(project), Some(run_id)) = (
             self.view.selected_project.clone(),
@@ -417,7 +426,7 @@ impl Runner {
         );
     }
 
-    fn open_job(&mut self, job_id: i64) {
+    pub(crate) fn open_job(&mut self, job_id: i64) {
         let (Some(project), Some(run)) = (
             self.view.selected_project.clone(),
             self.view.pipelines.run.as_ref(),
@@ -536,14 +545,7 @@ impl Engine {
     }
 
     pub fn pipelines_open_run(&self, run_id: i64) {
-        self.run(move |r| {
-            r.view.pipelines.run = Some(PipelineRunDetailView {
-                run_id,
-                loading: true,
-                jobs: Vec::new(),
-            });
-            r.load_run();
-        });
+        self.run(move |r| r.open_run(run_id));
     }
 
     pub fn pipelines_close_run(&self) {

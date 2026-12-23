@@ -177,6 +177,7 @@ impl Engine {
     /// overview's, and every section follows the project chosen.
     pub fn open_project(&self, project_id: Option<String>) {
         self.run(move |r| {
+            r.place_left();
             r.view.pipelines.show_all = false;
             r.select_project(project_id);
         });

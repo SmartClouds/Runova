@@ -1057,7 +1057,13 @@ impl Runner {
         );
     }
 
-    fn open_monitor(&mut self, id: String) {
+    /// The monitor has been read, from the computer or from Runova Cloud, so it can be opened.
+    pub(crate) fn knows_monitor(&self, id: &str) -> bool {
+        self.monitors.local.iter().any(|m| m.id == id)
+            || self.monitors.cloud.iter().any(|m| m.id == id)
+    }
+
+    pub(crate) fn open_monitor(&mut self, id: String) {
         self.view.monitoring.open = Some(id.clone());
         self.monitors.local_detail = None;
         self.monitors.cloud_hours = None;

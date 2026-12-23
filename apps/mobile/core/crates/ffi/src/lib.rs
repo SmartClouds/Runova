@@ -39,6 +39,7 @@ pub mod notifications;
 pub mod ops;
 pub mod palette;
 pub mod passkey;
+pub mod place;
 pub mod process_evidence;
 pub mod project_page;
 pub mod projects;

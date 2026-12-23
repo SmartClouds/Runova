@@ -966,7 +966,12 @@ impl Runner {
         );
     }
 
-    fn open_zone(&mut self, id: String) {
+    /// The domain has been read from its account, so it can be opened.
+    pub(crate) fn knows_zone(&self, id: &str) -> bool {
+        self.cloudflare.zones.iter().any(|z| z.id == id)
+    }
+
+    pub(crate) fn open_zone(&mut self, id: String) {
         let Some(zone) = self.cloudflare.zones.iter().find(|z| z.id == id).cloned() else {
             return;
         };

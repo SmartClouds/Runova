@@ -268,6 +268,7 @@ impl Runner {
     }
 
     pub(crate) fn route_tap(&mut self, id: Option<i64>, category: String, item_id: Option<String>) {
+        self.place_tapped();
         let known = id.filter(|id| self.view.notifications.items.iter().any(|i| i.id == *id));
         match known {
             Some(id) => self.open_notification(id),
@@ -295,6 +296,8 @@ impl Runner {
     /// A project's page lives on the computer, so with none open the message is only read.
     fn open_project_target(&mut self, project: String) {
         if self.session.is_none() {
+            // With one on its way back, the project opens once it is reached.
+            self.place_project(project);
             return;
         }
         self.view.pipelines.show_all = false;

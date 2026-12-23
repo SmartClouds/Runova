@@ -1129,7 +1129,6 @@ async fn start_with(
     website: Option<Arc<website::Website>>,
     codes: Option<Arc<sync_server::SyncServer>>,
 ) -> World {
-    let views = Arc::new(Views::default());
     let computer = Arc::new(Computer::default());
     let backend = Arc::new(FakeBackend::default());
     *backend.website.lock().unwrap() = website;
@@ -1140,8 +1139,30 @@ async fn start_with(
         );
         *backend.sync.lock().unwrap() = Some(codes);
     }
-    let feed = Arc::new(FakeFeed::default());
     backend.unattended.store(unattended, Ordering::SeqCst);
+    let world = launch(store, computer, backend);
+    world
+        .until(
+            |v| v.auth == AuthState::SignedIn && !v.systems.is_empty(),
+            "the computers",
+        )
+        .await;
+    world
+}
+
+/// The app opened again after the phone ended it: the same phone, computer and website, and
+/// nothing left of what was in memory.
+pub fn opened_again(world: &World) -> World {
+    launch(
+        world.store.clone(),
+        world.computer.clone(),
+        world.backend.clone(),
+    )
+}
+
+fn launch(store: Arc<MemoryStore>, computer: Arc<Computer>, backend: Arc<FakeBackend>) -> World {
+    let views = Arc::new(Views::default());
+    let feed = Arc::new(FakeFeed::default());
     let tokens = AccountTokens::new(store.clone());
     let session = Arc::new(Session::new(
         "https://runovahq.test",
@@ -1171,21 +1192,14 @@ async fn start_with(
         transports: switch,
         refresh_every: Duration::from_millis(20),
     });
-    let world = World {
+    World {
         store: kept,
         views,
         computer,
         backend,
         feed,
         engine,
-    };
-    world
-        .until(
-            |v| v.auth == AuthState::SignedIn && !v.systems.is_empty(),
-            "the computers",
-        )
-        .await;
-    world
+    }
 }
 
 /// An app already signed in and connected to the scripted computer.

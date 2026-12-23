@@ -167,6 +167,7 @@ pub struct Engine {
     pub(crate) pictures: SharedPictures,
     /// The pictures of the connected computer's projects.
     pub(crate) project_icons: crate::projects::SharedProjectIcons,
+    pub(crate) saved_place: crate::place::SavedPlace,
 }
 
 impl Engine {
@@ -176,8 +177,10 @@ impl Engine {
         let thumbnails = SharedThumbnails::default();
         let pictures = SharedPictures::default();
         let project_icons = crate::projects::SharedProjectIcons::default();
+        let place = crate::place::PlaceState::load(deps.secure.as_ref());
         let engine = Self {
             commands,
+            saved_place: place.saved(),
             thumbnails: thumbnails.clone(),
             pictures: pictures.clone(),
             project_icons: project_icons.clone(),
@@ -190,6 +193,7 @@ impl Engine {
         let mut runner = Runner::new(deps, thumbnails, engine.commands.clone());
         runner.pictures = pictures;
         runner.project_icons = project_icons;
+        runner.place = place;
         tokio::spawn(runner.run(queue));
         engine
     }
@@ -262,7 +266,10 @@ impl Engine {
     }
 
     pub fn select_project(&self, project_id: Option<String>) {
-        self.run(move |runner| runner.select_project(project_id));
+        self.run(move |runner| {
+            runner.place_left();
+            runner.select_project(project_id);
+        });
     }
 
     pub fn load_terminals(&self) {
@@ -270,7 +277,10 @@ impl Engine {
     }
 
     pub fn open_terminal(&self, session_id: String) {
-        self.run(move |runner| runner.open_terminal(session_id));
+        self.run(move |runner| {
+            runner.place_left();
+            runner.open_terminal(session_id);
+        });
     }
 
     pub fn close_terminal(&self) {
@@ -384,6 +394,8 @@ pub(crate) struct Runner {
     pub(crate) accounts: AccountsState,
     /// The phone's own one-time codes (E183).
     pub(crate) codes: crate::authenticator::CodesState,
+    /// Where the person is, to come back to.
+    pub(crate) place: crate::place::PlaceState,
     commands: mpsc::UnboundedSender<Command>,
 }
 
@@ -467,6 +479,7 @@ impl Runner {
             receive: Default::default(),
             accounts: Default::default(),
             codes: Default::default(),
+            place: Default::default(),
             commands,
         }
     }
@@ -713,6 +726,7 @@ impl Runner {
     }
 
     fn clear_device(&mut self) {
+        self.place_disconnected();
         if let Some(ticker) = self.ticker.take() {
             ticker.abort();
         }
@@ -751,6 +765,8 @@ impl Runner {
     }
 
     fn publish(&mut self) {
+        self.reopen_pages();
+        self.keep_place();
         self.draw_codes();
         crate::failures::plain_errors(&mut self.view);
         crate::clis::draw(&mut self.view);
@@ -919,6 +935,7 @@ impl Runner {
         self.device_id = None;
         self.return_to = None;
         self.clear_attachments();
+        self.clear_place();
         self.systems.clear();
         self.view.systems.clear();
         self.view.systems_loading = false;
@@ -928,6 +945,10 @@ impl Runner {
     pub(crate) fn connect(&mut self, system_id: i64) {
         self.end_connection();
         let Some(entry) = self.systems.iter().find(|s| s.id == system_id).cloned() else {
+            // It has been removed from the account, so there is nothing to come back to.
+            if self.hub.is_some() && self.return_to == Some(system_id) {
+                self.return_to = None;
+            }
             return;
         };
         let mut view = ConnectionView {
@@ -982,6 +1003,44 @@ impl Runner {
         self.connecting = Some((events, task));
     }
 
+    /// Back to the computer that was open, or to its screen, now that there is a hub.
+    fn come_back(&mut self) {
+        if self.session.is_some() || self.connecting.is_some() {
+            return;
+        }
+        if let Some(held) = self.place.remote.take() {
+            self.reopen_remote(held);
+        } else if let Some(system) = self.return_to {
+            self.connect(system);
+        }
+    }
+
+    /// The computer on its way back can not be reached without the website, and says so.
+    fn failed_to_come_back(&mut self, message: &str) {
+        if self.session.is_none()
+            && self.connecting.is_none()
+            && let Some(view) = self.view.connection.as_mut()
+        {
+            view.phase = ConnectionPhase::Failed;
+            view.error = Some(message.to_owned());
+        }
+    }
+
+    /// Trying again after the start itself failed has to start again first.
+    fn connect_or_start(&mut self, system_id: i64) {
+        let starts = self.hub.is_none()
+            && self.return_to == Some(system_id)
+            && self.view.auth == AuthState::SignedIn;
+        if !starts {
+            self.connect(system_id);
+            return;
+        }
+        self.end_connection();
+        self.view.error = None;
+        self.show_returning();
+        self.boot();
+    }
+
     fn on_phase(&mut self, phase: Phase) {
         let Some(view) = self.view.connection.as_mut() else {
             return;
@@ -1007,6 +1066,7 @@ impl Runner {
         let client = session.client.clone();
         self.session = Some(session);
         self.load_projects(false);
+        self.place_connected();
         self.start_ticking();
         self.share_seal_key();
 
@@ -1046,15 +1106,12 @@ impl Runner {
                 self.view.hub_connected = true;
                 self.set_systems(booted.systems);
                 self.receive_hub_changed();
-                if self.view.connection.is_none()
-                    && let Some(system) = self.return_to
-                {
-                    self.connect(system);
-                }
+                self.come_back();
                 self.push_to_others();
                 self.account_started();
                 // The hub was away, so anything on show may have changed.
                 self.boards_catch_up();
+                self.place_started();
             }
             Done::Boot {
                 result: Err(BootError::SignedOut),
@@ -1066,6 +1123,7 @@ impl Runner {
             } => {
                 self.view.systems_loading = false;
                 self.view.accounts.switching = None;
+                self.failed_to_come_back(&message);
                 self.view.error = Some(message);
             }
             Done::Systems {
@@ -1165,14 +1223,19 @@ impl Runner {
                 }
             }
             Command::Refresh => self.refresh(),
-            Command::Connect(system) => self.connect(system),
+            Command::Connect(system) => {
+                self.place.remote = None;
+                self.connect_or_start(system);
+            }
             Command::Disconnect => {
+                self.place.remote = None;
                 self.return_to = None;
                 self.clear_attachments();
                 self.end_connection();
             }
             Command::Lifecycle(AppLifecycle::Backgrounded { grace_ms }) => {
                 self.forget_secret();
+                self.place_backgrounded();
                 self.view.vault.in_background = true;
                 self.let_go_at = Some(Instant::now() + Duration::from_millis(grace_ms));
                 self.app_lock_backgrounded();
@@ -1182,11 +1245,14 @@ impl Runner {
             Command::Lifecycle(AppLifecycle::Foregrounded) => {
                 self.view.vault.in_background = false;
                 self.let_go_at = None;
-                self.send.hold_hub = false;
+                let held = std::mem::take(&mut self.send.hold_hub);
                 self.app_lock_foregrounded();
                 self.codes_foregrounded();
                 if self.view.auth == AuthState::SignedIn && self.hub.is_none() {
                     self.boot();
+                } else if held {
+                    // Files kept the hub, but the computer was let go all the same.
+                    self.come_back();
                 }
             }
             Command::SignOut => self.sign_out_account_now(None).await,
@@ -1205,6 +1271,7 @@ impl Runner {
         self.load_receive_settings();
         if self.deps.session.is_signed_in().await {
             self.view.auth = AuthState::SignedIn;
+            self.place_loaded();
             self.boot();
         } else {
             self.view.auth = AuthState::SignedOut;
@@ -1224,7 +1291,10 @@ impl Runner {
                 event = next_feed_event(&mut self.feed_events) => self.on_feed_event(event),
                 () = wait_until(let_go_at) => {
                     self.let_go_at = None;
+                    self.place.remote = self.hold_remote();
                     self.end_connection();
+                    // On show from the first moment the phone is unlocked.
+                    self.show_returning();
                     // A send or receive going in the background still needs the hub.
                     if self.transfers_busy() {
                         self.send.hold_hub = true;

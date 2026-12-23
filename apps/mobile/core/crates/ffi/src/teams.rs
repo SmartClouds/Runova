@@ -840,6 +840,11 @@ impl Runner {
         self.teams.key = None;
     }
 
+    pub(crate) fn open_team_run(&mut self, run_id: String) {
+        self.show_team_run(run_id.clone());
+        self.load_team_run(run_id);
+    }
+
     /// Opens a run with nothing over it.
     fn show_team_run(&mut self, run: String) {
         self.close_team_task();
@@ -871,10 +876,7 @@ pub(crate) fn is_team_target(item: Option<&str>) -> bool {
 #[uniffi::export]
 impl Engine {
     pub fn teams_open_run(&self, run_id: String) {
-        self.run(move |r| {
-            r.show_team_run(run_id.clone());
-            r.load_team_run(run_id);
-        });
+        self.run(move |r| r.open_team_run(run_id));
     }
 
     /// Leaves what is on top: a task, the log, the form for a new team, or the run.

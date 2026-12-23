@@ -139,6 +139,25 @@ down.
 - The link closes 30 s after going to the background and push takes over. `onTrimMemory` and memory
   warnings call `core.trim()`.
 
+## Coming back to the app
+
+The person returns to the screen they left, whether the phone was locked for a minute or the system
+ended the app.
+
+- `place.rs` in the core notes the tab, the computer, the project and the pages open over it
+  (a terminal, a diff, a task, a server's logs, a board and so on) with every view, and writes them
+  to the secure store when they change. It keeps ids and paths only: no text, no secrets, and never
+  an open Vault entry.
+- The link is still let go after 30 s. The computer stays on show as being reached, and once it is
+  up the pages open one at a time, each after the list it is opened from has been read. A page that
+  is gone is skipped, and anything the person opens themselves stops the rest.
+- Native code asks `savedPlace()` for the tab before the first view and reports each change with
+  `showTab()`. Leaving the computer, switching accounts and signing out clear the place.
+- Three starts in a row that never reach the background give the place up, so a page that ends the
+  app can not lock the person out of it.
+- On Android, half-typed text and scroll positions come back too, from saveable state kept above the
+  lock and the connection screen. On iOS they do not.
+
 ## Phone security
 
 The identity seed is wrapped by Android Keystore or iOS Keychain. TLS only, no cleartext. Vault

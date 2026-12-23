@@ -9,7 +9,9 @@ use super::markdown::TextBlock;
 use super::rules::RuleRole;
 use super::time::DueState;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum BoardsPlace {
     #[default]
     Home,

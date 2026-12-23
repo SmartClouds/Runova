@@ -200,6 +200,17 @@ fn problem_of(error: RpcError) -> Option<String> {
 
 impl Runner {
     /// Reads the first page of a branch's history, the current branch when none is named.
+    pub(crate) fn show_history(&mut self, branch: Option<String>) {
+        self.view.git.tab = GitTab::History;
+        self.view.git.selection = None;
+        self.load_history(branch);
+    }
+
+    pub(crate) fn open_one_commit(&mut self, hash: String) {
+        let title = format!("Commit {}", short(&hash));
+        self.open_commit(hash, title, None, None);
+    }
+
     pub(crate) fn load_history(&mut self, branch: Option<String>) {
         let Some(project) = self.view.selected_project.clone() else {
             return;
@@ -426,11 +437,7 @@ impl Runner {
 impl Engine {
     /// Shows the history of a branch, the current one when none is named.
     pub fn git_show_history(&self, branch: Option<String>) {
-        self.run(move |r| {
-            r.view.git.tab = GitTab::History;
-            r.view.git.selection = None;
-            r.load_history(branch);
-        });
+        self.run(move |r| r.show_history(branch));
     }
 
     /// Reads the next page of the history on show.
@@ -440,10 +447,7 @@ impl Engine {
 
     /// Opens a commit in full.
     pub fn git_open_commit(&self, hash: String) {
-        self.run(move |r| {
-            let title = format!("Commit {}", short(&hash));
-            r.open_commit(hash, title, None, None);
-        });
+        self.run(move |r| r.open_one_commit(hash));
     }
 
     /// Opens a stash like a commit: its message and the files it holds.

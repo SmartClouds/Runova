@@ -1366,7 +1366,7 @@ pub struct ConfirmView {
     pub danger: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum, serde::Serialize, serde::Deserialize)]
 pub enum GitGroup {
     Conflict,
     Staged,
@@ -1437,7 +1437,9 @@ pub struct GitGroupView {
 }
 
 /// Which part of the Git section is on show.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum GitTab {
     #[default]
     Changes,

@@ -133,7 +133,30 @@ pub(crate) struct RemoteSession {
     scroll_y: f64,
 }
 
+/// A computer's screen that was on show when the app went to the background.
+pub(crate) struct HeldRemote {
+    system_id: i64,
+    back_to: Option<i64>,
+    sink: Arc<dyn RemoteFrameSink>,
+}
+
 impl Runner {
+    /// The screen on show, to open again when the app comes back. One that never got as far is
+    /// not asked for a second time.
+    pub(crate) fn hold_remote(&self) -> Option<HeldRemote> {
+        let session = self.remote.as_ref()?;
+        let live = self.view.remote.as_ref()?.phase == RemotePhase::Live;
+        live.then(|| HeldRemote {
+            system_id: session.system_id,
+            back_to: session.back_to,
+            sink: session.sink.clone(),
+        })
+    }
+
+    pub(crate) fn reopen_remote(&mut self, held: HeldRemote) {
+        self.start_remote(held.system_id, held.sink, held.back_to, None);
+    }
+
     fn remote_open(&mut self, system_id: i64, sink: Arc<dyn RemoteFrameSink>) {
         // Coming from a managed computer, closing the viewer goes back to it.
         let back_to = self.session.is_some().then_some(self.return_to).flatten();

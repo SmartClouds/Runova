@@ -585,7 +585,7 @@ impl Runner {
         }
     }
 
-    fn open_tab(&mut self, tab: CloudflareTab) {
+    pub(crate) fn open_tab(&mut self, tab: CloudflareTab) {
         let Some(zone) = self.view.cloudflare.zone.as_mut() else {
             return;
         };

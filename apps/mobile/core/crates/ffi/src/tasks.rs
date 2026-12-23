@@ -466,6 +466,22 @@ impl Runner {
         }
     }
 
+    pub(crate) fn open_task(&mut self, task_id: String) {
+        let Some(project) = self.view.selected_project.clone() else {
+            return;
+        };
+        self.view.tasks.open_task = Some(task_id.clone());
+        self.load_task(project, task_id);
+    }
+
+    pub(crate) fn show_records(&mut self, kind: Option<String>) {
+        self.view.tasks.records.clear();
+        self.view.tasks.records_kind = kind.clone();
+        if let (Some(project), Some(kind)) = (self.view.selected_project.clone(), kind) {
+            self.load_task_records(project, kind);
+        }
+    }
+
     fn load_task(&mut self, project: String, task: String) {
         self.call(
             "tasks.detail",
@@ -609,13 +625,7 @@ impl Runner {
 impl Engine {
     /// Opens one task with its spec, criteria, handoff and journal.
     pub fn tasks_open_task(&self, task_id: String) {
-        self.run(move |r| {
-            let Some(project) = r.view.selected_project.clone() else {
-                return;
-            };
-            r.view.tasks.open_task = Some(task_id.clone());
-            r.load_task(project, task_id);
-        });
+        self.run(move |r| r.open_task(task_id));
     }
 
     pub fn tasks_close_task(&self) {
@@ -674,13 +684,7 @@ impl Engine {
 
     /// Shows the records of one kind, or none.
     pub fn tasks_show_records(&self, kind: Option<String>) {
-        self.run(move |r| {
-            r.view.tasks.records.clear();
-            r.view.tasks.records_kind = kind.clone();
-            if let (Some(project), Some(kind)) = (r.view.selected_project.clone(), kind) {
-                r.load_task_records(project, kind);
-            }
-        });
+        self.run(move |r| r.show_records(kind));
     }
 
     pub fn tasks_set_record_status(&self, kind: String, id: String, status: String) {

@@ -587,6 +587,19 @@ impl Runner {
         self.op(method, Some(params), Runner::refresh_studio);
     }
 
+    pub(crate) fn open_listed_video(&mut self, id: String) {
+        let title = self
+            .view
+            .studio
+            .videos
+            .iter()
+            .find(|video| video.id == id)
+            .map(|video| video.title.clone())
+            .unwrap_or_default();
+        self.view.error = None;
+        self.open_studio_video(id, title);
+    }
+
     fn open_studio_video(&mut self, id: String, title: String) {
         self.view.studio.composer = None;
         self.view.studio.video = Some(StudioVideoView {
@@ -737,18 +750,7 @@ impl Engine {
     }
 
     pub fn studio_open_video(&self, id: String) {
-        self.run(move |r| {
-            let title = r
-                .view
-                .studio
-                .videos
-                .iter()
-                .find(|video| video.id == id)
-                .map(|video| video.title.clone())
-                .unwrap_or_default();
-            r.view.error = None;
-            r.open_studio_video(id, title);
-        });
+        self.run(move |r| r.open_listed_video(id));
     }
 
     pub fn studio_close_video(&self) {

@@ -617,3 +617,39 @@ async fn asking_for_the_password_early_stops_the_wait_at_the_computer() {
         )
         .await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn coming_back_from_the_background_shows_the_screen_again() {
+    let world = connected().await;
+    let screen = Arc::new(Screen::default());
+    live(&world, &screen).await;
+    world
+        .engine
+        .lifecycle(AppLifecycle::Backgrounded { grace_ms: 0 });
+    world.until(|v| v.remote.is_none(), "the viewer gone").await;
+
+    world.engine.lifecycle(AppLifecycle::Foregrounded);
+    world
+        .until(
+            |v| {
+                v.remote
+                    .as_ref()
+                    .is_some_and(|r| r.phase == RemotePhase::Live)
+            },
+            "the screen again",
+        )
+        .await;
+
+    // Closing it still goes back to the computer it was opened from.
+    world.engine.remote_close();
+    world
+        .until(
+            |v| {
+                v.connection
+                    .as_ref()
+                    .is_some_and(|c| c.phase == ConnectionPhase::Connected)
+            },
+            "the computer",
+        )
+        .await;
+}

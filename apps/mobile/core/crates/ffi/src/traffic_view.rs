@@ -1,7 +1,9 @@
 //! What the traffic screens show (E111). Re-exported from `view`, with the other screens.
 
 /// The ranges the phone offers, as the desktop's presets without the custom one.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum TrafficRange {
     Today,
     #[default]
@@ -11,7 +13,9 @@ pub enum TrafficRange {
     Year,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum, serde::Serialize, serde::Deserialize,
+)]
 pub enum TrafficTab {
     #[default]
     Overview,

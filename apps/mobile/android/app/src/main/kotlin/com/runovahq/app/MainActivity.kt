@@ -159,6 +159,8 @@ class MainActivity : FragmentActivity(), ViewListener {
         )
         engine = core.engine()
         phoneLock.start()
+        // Back to where the person was, also after the phone ended the app.
+        engine.savedPlace().tab?.let { tab = it }
         // Files computers send to the phone go to a folder of the app's own (E114).
         engine.setReceiveFolder(receivedFolder().absolutePath)
         // Boards say dates in the phone's own time zone (E144).
@@ -652,7 +654,7 @@ class MainActivity : FragmentActivity(), ViewListener {
                     if (current == null) {
                         StartingScreen()
                     } else {
-                        AppRoot(current, tab, { tab = it }, intents)
+                        AppRoot(current, tab, ::showTab, intents)
                     }
                 }
             }
@@ -1017,7 +1019,15 @@ class MainActivity : FragmentActivity(), ViewListener {
         // An attack's push names its server and site, and opens that site's attacks (E111).
         // The account it came for is switched to first when it is not the one in use (E118).
         engine.notificationTapped(id, category, intent.getStringExtra("itemId"), intent.getStringExtra("account"))
-        tab = tabFor(notificationDestination(category, intent.getStringExtra("itemId")), view?.connection != null)
+        // Before the first view, the computer that was open is on its way back all the same.
+        val connected = view.let { if (it == null) engine.savedPlace().onComputer else it.connection != null }
+        showTab(tabFor(notificationDestination(category, intent.getStringExtra("itemId")), connected))
+    }
+
+    /** The core remembers the tab, for the next time the app opens. */
+    private fun showTab(next: String) {
+        tab = next
+        engine.showTab(next)
     }
 
     override fun onStart() {

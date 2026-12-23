@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,7 +116,7 @@ fun TasksTab(view: AppView, intents: TaskIntents) {
         RunovaEmptyState(RunovaIcons.Folder, "Choose a project", "Pick a project on the Projects tab to see its plan and tasks.")
         return
     }
-    var tab by remember { mutableStateOf(VIEWS.first()) }
+    var tab by rememberSaveable { mutableStateOf(VIEWS.first()) }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -225,7 +226,7 @@ private fun TaskRow(task: TaskRowView, intents: TaskIntents) {
 
 @Composable
 private fun TaskList(tasks: List<TaskRowView>, intents: TaskIntents) {
-    var title by remember { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item(key = "new") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -335,7 +336,7 @@ private fun Records(kind: String?, records: List<TaskRecordView>, intents: TaskI
 @Composable
 private fun Split(split: TaskSplitView, intents: TaskIntents) {
     val colors = RunovaTheme.colors
-    var request by remember { mutableStateOf("") }
+    var request by rememberSaveable { mutableStateOf("") }
     var planOnly by remember { mutableStateOf(false) }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "form") {

@@ -1516,7 +1516,12 @@ impl Runner {
     }
 
     /// Opens an attack from the list or from another one's details, at once from what is known.
-    fn tr_open_attack(&mut self, id: i64) {
+    /// The attack is among those read so far, so it can be opened.
+    pub(crate) fn knows_attack(&self, id: i64) -> bool {
+        self.traffic.attacks.iter().any(|e| e.id == id)
+    }
+
+    pub(crate) fn tr_open_attack(&mut self, id: i64) {
         let Some(event) = self.traffic.attacks.iter().find(|e| e.id == id).cloned() else {
             return;
         };
@@ -1664,7 +1669,7 @@ impl Runner {
         );
     }
 
-    fn tr_set_range(&mut self, range: TrafficRange) {
+    pub(crate) fn tr_set_range(&mut self, range: TrafficRange) {
         let Some(view) = self.view.deploy.traffic.as_mut() else {
             return;
         };
@@ -1838,7 +1843,7 @@ impl Runner {
         );
     }
 
-    fn tr_open_dimension(&mut self, dimension: String) {
+    pub(crate) fn tr_open_dimension(&mut self, dimension: String) {
         let Some(view) = self.view.deploy.traffic.as_mut() else {
             return;
         };

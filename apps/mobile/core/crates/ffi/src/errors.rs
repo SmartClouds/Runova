@@ -252,6 +252,36 @@ impl Runner {
         }
     }
 
+    pub(crate) fn open_errors(&mut self) {
+        self.view.errors.open = true;
+        self.load_errors();
+    }
+
+    pub(crate) fn open_issue(&mut self, connection_id: String, issue_id: String) {
+        let issue = self
+            .view
+            .errors
+            .issues
+            .iter()
+            .find(|i| i.connection_id == connection_id && i.id == issue_id)
+            .cloned();
+        self.view.errors.detail = Some(ErrorDetailView {
+            connection_id,
+            issue_id,
+            loading: true,
+            issue,
+            meta_label: None,
+            message: None,
+            exceptions: Vec::new(),
+            request: None,
+            tags: Vec::new(),
+            can_resolve: false,
+            can_reopen: false,
+            write_note: None,
+        });
+        self.load_issue();
+    }
+
     fn load_errors(&mut self) {
         if self.client().is_none() {
             self.view.errors.loading = false;
@@ -327,10 +357,7 @@ impl Runner {
 #[uniffi::export]
 impl Engine {
     pub fn errors_open(&self) {
-        self.run(|r| {
-            r.view.errors.open = true;
-            r.load_errors();
-        });
+        self.run(Runner::open_errors);
     }
 
     pub fn errors_close(&self) {
@@ -338,30 +365,7 @@ impl Engine {
     }
 
     pub fn errors_open_issue(&self, connection_id: String, issue_id: String) {
-        self.run(move |r| {
-            let issue = r
-                .view
-                .errors
-                .issues
-                .iter()
-                .find(|i| i.connection_id == connection_id && i.id == issue_id)
-                .cloned();
-            r.view.errors.detail = Some(ErrorDetailView {
-                connection_id,
-                issue_id,
-                loading: true,
-                issue,
-                meta_label: None,
-                message: None,
-                exceptions: Vec::new(),
-                request: None,
-                tags: Vec::new(),
-                can_resolve: false,
-                can_reopen: false,
-                write_note: None,
-            });
-            r.load_issue();
-        });
+        self.run(move |r| r.open_issue(connection_id, issue_id));
     }
 
     pub fn errors_close_issue(&self) {
