@@ -1,6 +1,6 @@
 {
   "name": "@runova/mail-ui",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "private": true,
   "description": "Runova Mail's screens and the client of its API, for the web app and the desktop app.",
   "type": "module",
