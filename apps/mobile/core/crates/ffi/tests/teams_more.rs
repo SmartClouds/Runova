@@ -241,7 +241,14 @@ async fn on_history(run: Option<&str>) -> (World, AppView) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_log_says_who_did_what_and_when() {
-    let (world, view) = on_history(None).await;
+    let (world, _) = on_history(None).await;
+    // Who is in it comes in an answer of its own.
+    let view = world
+        .until(
+            |v| v.teams.log.as_ref().is_some_and(|l| !l.people.is_empty()),
+            "the people",
+        )
+        .await;
     let log = view.teams.log.unwrap();
 
     assert_eq!(log.title, "History");
