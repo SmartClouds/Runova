@@ -100,6 +100,7 @@ data class PasscodeIntents(
     val submit: (String) -> Unit = {},
     val off: () -> Unit = {},
     val setAutoLock: (AutoLock) -> Unit = {},
+    val setLockWithPhone: (Boolean) -> Unit = {},
     val setBiometric: (Boolean) -> Unit = {},
     val lockNow: () -> Unit = {},
 )
@@ -479,6 +480,22 @@ private fun PasscodeOn(screen: PasscodeSettingsScreen, intents: PasscodeIntents)
             }
         }
         item(key = "auto-lock") { AutoLockCard(screen, intents.setAutoLock) }
+        item(key = "lock-with-phone") {
+            RunovaCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RunovaIconTile(RunovaIcons.Mobile)
+                    Column(Modifier.weight(1f)) {
+                        RunovaText("Lock with the phone", style = RunovaType.label.copy(fontWeight = FontWeight.SemiBold))
+                        RunovaText(
+                            "When the phone locks or its screen turns off, Runova locks too.",
+                            style = RunovaType.small,
+                            color = colors.mutedForeground,
+                        )
+                    }
+                    RunovaToggle(screen.lockWithPhone, intents.setLockWithPhone, "Lock with the phone")
+                }
+            }
+        }
         item(key = "change") {
             RunovaListRow("Change ${noun(kind)}", icon = RunovaIcons.Key, onClick = { intents.start(kind) })
         }

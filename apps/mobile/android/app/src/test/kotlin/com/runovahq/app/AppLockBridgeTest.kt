@@ -70,4 +70,24 @@ class AppLockBridgeTest {
         "2468".forEach { restarted.lockKey((it - '0').toUByte()) }
         again.until("unlocked") { !it.lock.locked }
     }
+
+    @Test
+    fun thePhoneLockingLocksTheAppOnceAskedTo() {
+        val views = Views()
+        val engine = start(MemoryStore(), views).engine()
+        engine.passcodeOpen()
+        engine.passcodeStart(PasscodeKind.PIN4)
+        "2468".forEach { engine.passcodeKey((it - '0').toUByte()) }
+        views.until("the second entry") { it.passcode.step == PasscodeStep.CONFIRM }
+        "2468".forEach { engine.passcodeKey((it - '0').toUByte()) }
+        views.until("the lock on") { it.passcode.step == PasscodeStep.ON }
+
+        engine.phoneLocked()
+        engine.setLockWithPhone(true)
+        val on = views.until("the choice") { it.passcode.lockWithPhone }
+        assertFalse("it was off when the phone locked", on.lock.locked)
+
+        engine.phoneLocked()
+        views.until("locked with the phone") { it.lock.locked }
+    }
 }

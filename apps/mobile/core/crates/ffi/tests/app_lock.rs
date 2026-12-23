@@ -535,3 +535,105 @@ async fn changing_the_passcode_keeps_the_other_settings() {
     assert_eq!(settings["kind"], "password");
     assert_eq!(settings["auto_lock"], "one_hour");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_app_locks_with_the_phone_when_asked_to() {
+    let world = unlocked_with(json!({"auto_lock": "five_hours", "lock_with_phone": true})).await;
+    world
+        .engine
+        .lifecycle(AppLifecycle::Backgrounded { grace_ms: 30_000 });
+    world.engine.phone_locked();
+    world.until(|v| v.lock.locked, "locked").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_phone_locking_changes_nothing_when_the_choice_is_off() {
+    let world = unlocked_with(json!({"auto_lock": "five_hours"})).await;
+    world.engine.phone_locked();
+    world.engine.passcode_open();
+    let view = world.until(|v| v.passcode.open, "a later view").await;
+    assert!(!view.lock.locked);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_without_a_passcode_lock_is_never_locked_out() {
+    let world = signed_in().await;
+    world.engine.phone_locked();
+    world.engine.passcode_open();
+    let view = world.until(|v| v.passcode.open, "a later view").await;
+    assert!(!view.lock.locked);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn biometrics_wait_for_the_phone_to_be_opened_again() {
+    let world = unlocked_with(json!({
+        "auto_lock": "five_hours", "lock_with_phone": true,
+        "biometric": true, "biometric_enrollment": null,
+    }))
+    .await;
+    world
+        .engine
+        .set_biometric_capability(BiometricKind::Face, "Face ID".into(), None);
+
+    // Android says the screen went off before the app hears that it left.
+    world.engine.phone_locked();
+    let view = world.until(|v| v.lock.locked, "locked").await;
+    assert_eq!(view.lock.biometric, None, "not while the screen is off");
+    world
+        .engine
+        .lifecycle(AppLifecycle::Backgrounded { grace_ms: 30_000 });
+    world.engine.lifecycle(AppLifecycle::Foregrounded);
+    let id = world
+        .until(|v| v.lock.biometric.is_some(), "the prompt")
+        .await
+        .lock
+        .biometric
+        .unwrap()
+        .id;
+
+    // Word that comes late, with the lock already up, leaves the prompt and the typed digits.
+    type_lock(&world, "12");
+    world.engine.phone_locked();
+    world.engine.lock_key(3);
+    let view = world
+        .until(|v| v.lock.entry.filled == 3, "three dots")
+        .await;
+    assert_eq!(view.lock.biometric.map(|r| r.id), Some(id));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn locking_with_the_phone_is_chosen_behind_the_code_and_kept() {
+    let world = unlocked_with(json!({})).await;
+    world.engine.passcode_open();
+    world.engine.set_lock_with_phone(true);
+    let view = world
+        .until(|v| v.passcode.step == PasscodeStep::Verify, "the question")
+        .await;
+    assert!(!view.passcode.lock_with_phone, "not before the code is in");
+
+    type_settings(&world, "1234");
+    let view = world
+        .until(|v| v.passcode.step == PasscodeStep::On, "the settings")
+        .await;
+    assert!(!view.passcode.lock_with_phone);
+
+    world.engine.set_lock_with_phone(true);
+    world.until(|v| v.passcode.lock_with_phone, "on").await;
+    assert_eq!(saved(&world, SETTINGS).unwrap()["lock_with_phone"], true);
+
+    // A new code keeps the choice.
+    world.engine.passcode_start(PasscodeKind::Pin4);
+    type_settings(&world, "5678");
+    world
+        .until(|v| v.passcode.step == PasscodeStep::Confirm, "again")
+        .await;
+    type_settings(&world, "5678");
+    let view = world
+        .until(|v| v.passcode.step == PasscodeStep::On, "changed")
+        .await;
+    assert!(view.passcode.lock_with_phone);
+
+    world.engine.set_lock_with_phone(false);
+    world.until(|v| !v.passcode.lock_with_phone, "off").await;
+    assert_eq!(saved(&world, SETTINGS).unwrap()["lock_with_phone"], false);
+}

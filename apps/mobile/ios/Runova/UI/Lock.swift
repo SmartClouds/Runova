@@ -21,6 +21,7 @@ struct PasscodeIntents {
     var submit: (String) -> Void = { _ in }
     var off: () -> Void = {}
     var setAutoLock: (AutoLock) -> Void = { _ in }
+    var setLockWithPhone: (Bool) -> Void = { _ in }
     var setBiometric: (Bool) -> Void = { _ in }
     var lockNow: () -> Void = {}
 }
@@ -437,6 +438,22 @@ private struct PasscodeOn: View {
                     }
                 }
                 AutoLockCard(screen: screen, choose: intents.setAutoLock)
+                RunovaCard {
+                    HStack(spacing: 12) {
+                        RunovaIconTile(icon: RunovaIcons.mobile)
+                        VStack(alignment: .leading, spacing: 0) {
+                            RunovaText("Lock with the phone", style: RunovaType.labelStrong)
+                            RunovaText(
+                                "When the phone locks, Runova locks too. It also locks after about 30 seconds in the "
+                                    + "background, because iOS then stops telling it about the phone.",
+                                style: RunovaType.small, color: palette.mutedForeground)
+                        }
+                        Spacer(minLength: 0)
+                        RunovaToggle(isOn: screen.lockWithPhone, label: "Lock with the phone") {
+                            intents.setLockWithPhone($0)
+                        }
+                    }
+                }
                 RunovaListRow(title: "Change \(noun(kind))", icon: RunovaIcons.key, onTap: { intents.start(kind) })
                 RunovaListRow(title: "Lock now", icon: RunovaIcons.lock, onTap: intents.lockNow)
                 RunovaButton(text: "Turn passcode off", kind: .danger, icon: RunovaIcons.unlock, action: intents.off)

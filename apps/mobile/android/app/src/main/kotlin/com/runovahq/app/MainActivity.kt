@@ -130,6 +130,9 @@ class MainActivity : FragmentActivity(), ViewListener {
     }
     private var lastBiometric = 0uL
     private var lastUnlockPrompt = 0uL
+
+    /** Listens for as long as the app is open, also from behind other apps. */
+    private val phoneLock by lazy { PhoneLockWatcher(applicationContext) { engine.phoneLocked() } }
     private var pendingConnect: Long? = null
     private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         pendingConnect?.let { core.connect(it) }
@@ -148,6 +151,7 @@ class MainActivity : FragmentActivity(), ViewListener {
             this,
         )
         engine = core.engine()
+        phoneLock.start()
         // Files computers send to the phone go to a folder of the app's own (E114).
         engine.setReceiveFolder(receivedFolder().absolutePath)
         // Boards say dates in the phone's own time zone (E144).
@@ -505,6 +509,7 @@ class MainActivity : FragmentActivity(), ViewListener {
                 submit = { engine.passcodeSubmit(it) },
                 off = { engine.passcodeOff() },
                 setAutoLock = { engine.setAutoLock(it) },
+                setLockWithPhone = { engine.setLockWithPhone(it) },
                 setBiometric = { engine.setBiometricUnlock(it) },
                 lockNow = { engine.lockNow() },
             ),
@@ -976,6 +981,11 @@ class MainActivity : FragmentActivity(), ViewListener {
     override fun onStop() {
         super.onStop()
         core.lifecycle(AppLifecycle.Backgrounded(BACKGROUND_GRACE_MS))
+    }
+
+    override fun onDestroy() {
+        phoneLock.stop()
+        super.onDestroy()
     }
 
     /** Called on the core's own threads. */

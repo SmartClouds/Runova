@@ -25,6 +25,12 @@ after a chosen time in the background.
 - A cold start with a passcode set is locked from the first view the core publishes. Auto-lock
   choices are Right away, 1 minute (the default), 5 minutes, 1 hour and 5 hours. Right away locks
   as the app leaves the screen. The others lock when it comes back after that long.
+- "Lock with the phone" (off unless turned on) locks the app when the phone locks, however long
+  auto-lock would wait. Native code calls `phone_locked` and the core decides. Android counts the
+  screen going off, since only system apps hear the lock screen come up. iOS says it with
+  `protectedDataWillBecomeUnavailable`, but only to an app that is still running, so the app asks
+  for background time (about 30 seconds) and locks when that runs out, as it would miss the lock
+  after that. The setting's text says so.
 - Native code reports what the phone can check before each `Foregrounded`: the kind, its name and
   an enrollment token. Android's token comes from a Keystore key made with
   `setInvalidatedByBiometricEnrollment`. iOS uses `evaluatedPolicyDomainState`. A different token
@@ -62,6 +68,7 @@ after a chosen time in the background.
   face or finger is added.
 - AC5 The app locks after the chosen time away, or right away, and on Lock now.
 - AC6 "Forgot passcode?" signs the phone out after asking, and the lock goes with it.
+- AC7 With "Lock with the phone" on, the app is locked after the phone was, on any auto-lock choice.
 
 ## Status
 

@@ -1,13 +1,18 @@
 package com.runovahq.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -198,13 +203,39 @@ class PasscodeSettingsTest {
         compose.onNodeWithText("After 5 minutes").performClick()
         compose.onNodeWithText("Change passcode").performScrollTo().performClick()
         compose.onNodeWithText("Lock now").performScrollTo().performClick()
-        compose.onNodeWithText("Turn passcode off").performScrollTo().performClick()
+        // The list only builds the rows near the screen, and this one starts below it.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Turn passcode off"))
+        compose.onNodeWithText("Turn passcode off").performClick()
 
         assertEquals(true, biometric)
         assertEquals(AutoLock.FIVE_MINUTES, autoLock)
         assertEquals(PasscodeKind.PIN6, started)
         assertTrue(lockedNow)
         assertTrue(off)
+    }
+
+    @Test
+    fun lockingWithThePhoneIsASwitch() {
+        val asked = mutableListOf<Boolean>()
+        show(passcodeScreen(step = PasscodeStep.ON), PasscodeIntents(setLockWithPhone = { asked += it }), lock = on)
+
+        compose.onNode(hasContentDescription("Lock with the phone")).performScrollTo().assertIsOff().performClick()
+
+        assertEquals(listOf(true), asked)
+    }
+
+    @Test
+    fun theSwitchShowsThatItIsOn() {
+        val asked = mutableListOf<Boolean>()
+        show(
+            passcodeScreen(step = PasscodeStep.ON, lockWithPhone = true),
+            PasscodeIntents(setLockWithPhone = { asked += it }),
+            lock = on,
+        )
+
+        compose.onNode(hasContentDescription("Lock with the phone")).performScrollTo().assertIsOn().performClick()
+
+        assertEquals(listOf(false), asked)
     }
 
     @Test

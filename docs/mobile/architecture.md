@@ -133,7 +133,8 @@ An optional app lock (E106) covers the whole app with a passcode or password, ke
 hash in the secure store. Biometrics can open it instead, with biometrics only (never the phone's
 PIN), and stop being trusted when a face or finger is added. Wrong codes earn growing waits that
 survive a restart. While a passcode is set the app hides in the app switcher, and while locked
-nothing behind the lock is drawn.
+nothing behind the lock is drawn. It can also lock whenever the phone does: native code reports
+`phone_locked`, and the core acts on it when the user asked for that.
 
 ## Several accounts
 

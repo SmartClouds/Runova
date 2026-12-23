@@ -132,6 +132,24 @@ impl Runner {
         self.show_lock();
     }
 
+    /// The phone itself locked. Word of it can come before, during or after the time away.
+    fn app_lock_phone_locked(&mut self) {
+        let wanted = self
+            .app_lock
+            .settings
+            .as_ref()
+            .is_some_and(|s| s.lock_with_phone);
+        if !wanted || self.app_lock.locked {
+            return;
+        }
+        self.lock();
+        if self.app_lock.away_since.is_none() {
+            // The screen is going off, so the check waits until the app comes back.
+            self.app_lock.offered = true;
+        }
+        self.show_lock();
+    }
+
     fn lock(&mut self) {
         let Some(kind) = self.app_lock.settings.as_ref().map(|s| s.kind) else {
             return;
@@ -436,6 +454,7 @@ impl Runner {
                 kind,
                 hash,
                 auto_lock: AutoLock::default(),
+                lock_with_phone: false,
                 biometric: false,
                 biometric_enrollment: None,
             },
@@ -531,6 +550,7 @@ impl Runner {
                     label: value.label().to_owned(),
                 })
                 .collect(),
+            lock_with_phone: settings.is_some_and(|s| s.lock_with_phone),
             biometric_label: name,
             biometric_kind: lock.capability.kind,
             biometric_on: usable,
@@ -691,6 +711,25 @@ impl Engine {
             r.save_settings();
             r.show_lock();
         });
+    }
+
+    /// Whether the app locks as soon as the phone does.
+    pub fn set_lock_with_phone(&self, on: bool) {
+        self.run(move |r| {
+            if !r.settings_ready() {
+                return;
+            }
+            if let Some(settings) = r.app_lock.settings.as_mut() {
+                settings.lock_with_phone = on;
+            }
+            r.save_settings();
+            r.show_lock();
+        });
+    }
+
+    /// Native code saw the phone lock. Does nothing unless the user asked for it.
+    pub fn phone_locked(&self) {
+        self.run(Runner::app_lock_phone_locked);
     }
 
     pub fn set_biometric_unlock(&self, on: bool) {

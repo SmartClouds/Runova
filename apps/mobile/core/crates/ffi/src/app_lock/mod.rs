@@ -240,6 +240,9 @@ pub(crate) struct LockSettings {
     pub(crate) hash: String,
     #[serde(default)]
     pub(crate) auto_lock: AutoLock,
+    /// Locks as soon as the phone does, however long auto-lock would wait.
+    #[serde(default)]
+    pub(crate) lock_with_phone: bool,
     #[serde(default)]
     pub(crate) biometric: bool,
     /// What the phone said about its enrolled faces or fingers when biometrics were turned on.

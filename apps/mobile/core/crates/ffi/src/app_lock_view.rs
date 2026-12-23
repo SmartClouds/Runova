@@ -94,6 +94,8 @@ pub struct PasscodeSettingsScreen {
     pub auto_lock: AutoLock,
     pub auto_lock_label: String,
     pub auto_lock_choices: Vec<AutoLockChoice>,
+    /// The app locks when the phone does. Native code reports that with `phone_locked`.
+    pub lock_with_phone: bool,
     /// What the phone calls its check, or None on a phone without one.
     pub biometric_label: Option<String>,
     pub biometric_kind: BiometricKind,

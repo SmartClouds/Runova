@@ -182,6 +182,7 @@ fn settings(biometric: bool, enrollment: Option<&str>) -> LockSettings {
         kind: PasscodeKind::Pin4,
         hash: "scrypt$...".to_owned(),
         auto_lock: AutoLock::OneMinute,
+        lock_with_phone: false,
         biometric,
         biometric_enrollment: enrollment.map(str::to_owned),
     }
@@ -238,4 +239,12 @@ fn settings_round_trip_through_the_store() {
     assert!(json.contains("\"pin4\""), "{json}");
     assert_eq!(LockSettings::parse(&json), Some(saved));
     assert_eq!(LockSettings::parse("not json"), None);
+}
+
+#[test]
+fn a_lock_saved_before_the_phone_choice_existed_keeps_it_off() {
+    let old = r#"{"kind":"pin4","hash":"scrypt$...","auto_lock":"one_hour"}"#;
+    let saved = LockSettings::parse(old).expect("still reads");
+    assert!(!saved.lock_with_phone);
+    assert_eq!(saved.auto_lock, AutoLock::OneHour);
 }

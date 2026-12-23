@@ -34,13 +34,14 @@ private let autoLockLabels: [(AutoLock, String)] = [
 
 func passcodeScreen(
     open: Bool = true, step: PasscodeStep = .off, entry: PasscodeEntryView = lockEntry(title: ""),
-    autoLock: AutoLock = .oneMinute, biometricLabel: String? = nil, biometricKind: BiometricKind = .none,
+    autoLock: AutoLock = .oneMinute, lockWithPhone: Bool = false, biometricLabel: String? = nil, biometricKind: BiometricKind = .none,
     biometricOn: Bool = false
 ) -> PasscodeSettingsScreen {
     PasscodeSettingsScreen(
         open: open, step: step, entry: entry, autoLock: autoLock,
         autoLockLabel: autoLockLabels.first { $0.0 == autoLock }!.1,
         autoLockChoices: autoLockLabels.map { AutoLockChoice(value: $0.0, label: $0.1) },
+        lockWithPhone: lockWithPhone,
         biometricLabel: biometricLabel, biometricKind: biometricKind, biometricOn: biometricOn)
 }
 
@@ -165,6 +166,27 @@ final class AppLockBridgeTests: XCTestCase {
 
         for digit: UInt8 in [2, 4, 6, 8] { restarted.engine().lockKey(digit: digit) }
         _ = try again.until("unlocked") { !$0.lock.locked }
+        _ = core
+    }
+
+    func testThePhoneLockingLocksTheAppOnceAskedTo() throws {
+        let views = Views()
+        let core = try start(MemoryStore(), views)
+        let engine = core.engine()
+        engine.passcodeOpen()
+        engine.passcodeStart(kind: .pin4)
+        for digit: UInt8 in [2, 4, 6, 8] { engine.passcodeKey(digit: digit) }
+        _ = try views.until("the second entry") { $0.passcode.step == .confirm }
+        for digit: UInt8 in [2, 4, 6, 8] { engine.passcodeKey(digit: digit) }
+        _ = try views.until("the lock on") { $0.passcode.step == .on }
+
+        engine.phoneLocked()
+        engine.setLockWithPhone(on: true)
+        let on = try views.until("the choice") { $0.passcode.lockWithPhone }
+        XCTAssertFalse(on.lock.locked, "it was off when the phone locked")
+
+        engine.phoneLocked()
+        _ = try views.until("locked with the phone") { $0.lock.locked }
         _ = core
     }
 }

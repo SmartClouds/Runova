@@ -276,6 +276,7 @@ final class AppModel: NSObject, ObservableObject {
                 submit: { [weak self] in self?.engine?.passcodeSubmit(text: $0) },
                 off: { [weak self] in self?.engine?.passcodeOff() },
                 setAutoLock: { [weak self] in self?.engine?.setAutoLock(choice: $0) },
+                setLockWithPhone: { [weak self] in self?.engine?.setLockWithPhone(on: $0) },
                 setBiometric: { [weak self] in self?.engine?.setBiometricUnlock(on: $0) },
                 lockNow: { [weak self] in self?.engine?.lockNow() }),
             phrases: PhraseIntents(
@@ -603,6 +604,9 @@ final class AppModel: NSObject, ObservableObject {
 
     private var lastBiometric: UInt64 = 0
     private var lastUnlockPrompt: UInt64 = 0
+    private lazy var phoneLock = PhoneLockWatcher(time: SystemBackgroundTime()) { [weak self] in
+        self?.engine?.phoneLocked()
+    }
 
     /// Tells the core what the phone can check. A face or finger added while away changes the
     /// domain state, so the app lock stops trusting biometrics until the passcode is entered.
@@ -867,11 +871,14 @@ final class AppModel: NSObject, ObservableObject {
     func scene(_ phase: ScenePhase) {
         switch phase {
         case .active:
+            phoneLock.returned()
             reportBiometrics()
             // The phone may have travelled, and a board says when things are due.
             core?.engine().setTimeZone(name: TimeZone.current.identifier)
             core?.lifecycle(change: .foregrounded)
-        case .background: core?.lifecycle(change: .backgrounded(graceMs: backgroundGraceMs))
+        case .background:
+            core?.lifecycle(change: .backgrounded(graceMs: backgroundGraceMs))
+            phoneLock.left(watching: view?.passcode.lockWithPhone == true && view?.lock.locked == false)
         default: break
         }
     }
