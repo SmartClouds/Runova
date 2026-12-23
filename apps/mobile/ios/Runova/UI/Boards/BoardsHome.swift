@@ -134,22 +134,7 @@ private struct BoardsHome: View {
         } else if screen.sections.isEmpty {
             empty
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(screen.sections, id: \.title) { section in
-                        RunovaText(section.title, style: RunovaType.labelStrong)
-                            .padding(.top, 6)
-                            .accessibilityAddTraits(.isHeader)
-                        LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10
-                        ) {
-                            ForEach(section.boards, id: \.id) { BoardTile(board: $0, intents: intents) }
-                        }
-                    }
-                }
-                .padding(16)
-            }
-            .refreshable { intents.act(.reload) }
+            BoardSections(screen: screen, intents: intents)
         }
     }
 
@@ -175,9 +160,11 @@ private struct BoardsHome: View {
     }
 }
 
-private struct BoardTile: View {
+struct BoardTile: View {
     let board: BoardTileView
     let intents: BoardIntents
+    /// What VoiceOver offers besides opening it.
+    var moves: [BoardCardMove] = []
 
     var body: some View {
         let light = Color.white.opacity(0.82)
@@ -203,6 +190,7 @@ private struct BoardTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
+            .modifier(BoardCardMoves(moves: moves, intents: intents))
             if !board.onlyName {
                 BoardIconButton(
                     icon: RunovaIcons.star, label: board.starred ? "Take the star off \(board.name)" : "Star \(board.name)",

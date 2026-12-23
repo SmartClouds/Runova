@@ -19,6 +19,8 @@ Open **Boards** and click **New board**. Give it a name, start blank or from a r
 
 ![A team board with five lists from Ideas to Done, and cards with labels, people and dates.](images/boards-board.webp)
 
+Put your most important boards first: drag a board to another place and the others make room. With the keyboard, move to the handle in a board's corner and press the arrow keys. The order is only yours, so nobody else's list changes, and it is the same in the app, on the website and on your phone. A new board comes last.
+
 Coming from Trello? Open the board there and export it as JSON. Then click **Import** here and pick that file. Lists, cards, labels, checklists and comments come along.
 
 ## Who can see a board
@@ -92,7 +94,7 @@ You get a message when someone puts you on a card, mentions you, or comments on 
 
 Open the **Boards** tab. It needs only your account, so your computer can be off. While you are connected to a computer, find it under **More**.
 
-Swipe from list to list. Hold a card to drag it, or open the card and choose **Move**. Views, search, rules, people and sharing are all there too. Tap a message about a card to open it.
+Hold a board to drag it to another place. Swipe from list to list. Hold a card to drag it, or open the card and choose **Move**. Views, search, rules, people and sharing are all there too. Tap a message about a card to open it.
 
 ## Take it with you
 

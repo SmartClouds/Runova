@@ -79,6 +79,9 @@ public class BoardUserState
     public DateTimeOffset? LastOpenedAt { get; set; }
 
     public bool Watching { get; set; }
+
+    /// <summary>Where the board is among the person's boards, or null while they never put it anywhere.</summary>
+    public int? Place { get; set; }
 }
 
 public class BoardList : IPlaced, IRevised

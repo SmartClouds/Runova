@@ -9,6 +9,7 @@ import {
   cn,
   connectHub,
   EmptyState,
+  GripVertical,
   goTo,
   LoadFailure,
   Lock,
@@ -34,77 +35,138 @@ import {
 } from '@boards-kit';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type BoardSummary, problemText } from '../model';
+import { arranged, moved } from '../order';
 import { BoardsNav } from './BoardsNav';
 import { ImportDialog } from './ImportDialog';
 import { NewBoardDialog } from './NewBoardDialog';
 import { IconButton, surface } from './parts';
+import { ReorderableGroup, type ReorderMotion } from './ReorderableGroup';
 
 const RECENT = 4;
+
+/** Which way an arrow key moves a board among the others. */
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
 function BoardTile({
   board,
   showTeam,
+  movable,
+  motion,
   onStar,
   onClaim,
 }: {
   board: BoardSummary;
   showTeam: boolean;
+  /** Whether it can be put in another place among the boards of its group. */
+  movable: boolean;
+  motion: ReorderMotion;
   onStar: (board: BoardSummary) => void;
   onClaim: (board: BoardSummary) => void;
 }) {
   const locked = board.access === 'name';
   const open =
     'line-clamp-2 min-w-0 break-words text-left font-semibold leading-snug outline-none after:absolute after:inset-0 after:rounded-box focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:outline-offset-2';
+  const quiet =
+    'opacity-0 focus-visible:opacity-100 group-focus-within/board:opacity-100 group-hover/board:opacity-100 [@media(hover:none)]:opacity-70';
   const cards = board.openCards ?? 0;
+  const { dragging, lifted } = motion;
   return (
-    <li className="group/board relative isolate flex h-28 flex-col overflow-hidden rounded-box shadow-[0_8px_24px_-12px_hsl(0_0%_0%/0.7)] ring-1 ring-foreground/10 ring-inset transition-[box-shadow,translate] duration-[120ms] focus-within:ring-foreground/40 hover:-translate-y-0.5 hover:ring-foreground/30 motion-reduce:hover:translate-y-0">
-      <div aria-hidden className="absolute inset-0 -z-10" style={surface(board)} />
-      <div className="flex min-w-0 flex-1 items-start gap-2 p-3.5 pr-11 text-white">
-        {locked ? (
-          <button type="button" className={open} onClick={() => onClaim(board)}>
-            {board.name}
-          </button>
-        ) : (
-          <a href={cardHref(board.id)} className={open}>
-            {board.name}
-          </a>
-        )}
-      </div>
-      <div className="flex items-center gap-2 px-3.5 pb-3 text-white/75 text-xs">
-        {board.visibility === 'private' && (
-          <span className="flex items-center gap-1">
-            <Lock className="size-3" aria-hidden />
-            <span className={cn(showTeam && 'sr-only')}>Private</span>
-          </span>
-        )}
-        {board.isTemplate && (
-          <span className="rounded-full bg-white/18 px-1.5 py-0.5 font-medium text-[0.65rem] text-white">
-            Template
-          </span>
-        )}
-        {showTeam && <span className="truncate">{board.teamName}</span>}
-        <span className="ml-auto shrink-0">
-          {board.openCards === null
-            ? 'Not shared with you'
-            : `${cards} card${cards === 1 ? '' : 's'}`}
-        </span>
-      </div>
-      {!locked && (
-        <div className="absolute top-2 right-2">
-          <IconButton
-            label={board.starred ? `Unstar ${board.name}` : `Star ${board.name}`}
-            aria-pressed={board.starred}
-            onClick={() => onStar(board)}
-            className={cn(
-              'text-white hover:bg-white/20',
-              !board.starred &&
-                'opacity-0 focus-visible:opacity-100 group-focus-within/board:opacity-100 group-hover/board:opacity-100 [@media(hover:none)]:opacity-70',
-            )}
-          >
-            <Star className={cn(board.starred && 'fill-current text-[#f2c94c]')} />
-          </IconButton>
-        </div>
+    // The group moves this element, and what is in it lifts by itself: two transforms on one would
+    // cut each other's animation short.
+    <li
+      {...motion.itemProps}
+      data-lifted={lifted}
+      // A mouse takes the board anywhere. A finger there scrolls the page, and has the grip.
+      onPointerDown={(event) => {
+        if (movable && event.pointerType !== 'touch') motion.onGripPointerDown(event);
+      }}
+      className={cn(
+        'group/board relative h-28',
+        dragging
+          ? 'z-10 transition-none'
+          : 'transition-transform duration-200 ease-out motion-reduce:transition-none',
+        lifted && 'cursor-grabbing',
       )}
+    >
+      <div
+        className={cn(
+          'relative isolate flex h-full flex-col overflow-hidden rounded-box ring-1 ring-inset transition-[box-shadow,translate,scale] duration-200 ease-out motion-reduce:transition-none',
+          lifted
+            ? 'scale-[1.04] shadow-[0_28px_48px_-16px_hsl(0_0%_0%/0.9)] ring-foreground/40 motion-reduce:scale-100'
+            : 'shadow-[0_8px_24px_-12px_hsl(0_0%_0%/0.7)] ring-foreground/10 focus-within:ring-foreground/40 hover:-translate-y-0.5 hover:ring-foreground/30 motion-reduce:hover:translate-y-0',
+        )}
+      >
+        <div aria-hidden className="absolute inset-0 -z-10" style={surface(board)} />
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 items-start gap-2 p-3.5 text-white',
+            movable && !locked ? 'pr-19' : 'pr-11',
+          )}
+        >
+          {locked ? (
+            <button type="button" className={open} onClick={() => onClaim(board)}>
+              {board.name}
+            </button>
+          ) : (
+            // Its own drag would carry the address away instead of the board.
+            <a href={cardHref(board.id)} draggable={false} className={open}>
+              {board.name}
+            </a>
+          )}
+        </div>
+        <div className="flex items-center gap-2 px-3.5 pb-3 text-white/75 text-xs">
+          {board.visibility === 'private' && (
+            <span className="flex items-center gap-1">
+              <Lock className="size-3" aria-hidden />
+              <span className={cn(showTeam && 'sr-only')}>Private</span>
+            </span>
+          )}
+          {board.isTemplate && (
+            <span className="rounded-full bg-white/18 px-1.5 py-0.5 font-medium text-[0.65rem] text-white">
+              Template
+            </span>
+          )}
+          {showTeam && <span className="truncate">{board.teamName}</span>}
+          <span className="ml-auto shrink-0">
+            {board.openCards === null
+              ? 'Not shared with you'
+              : `${cards} card${cards === 1 ? '' : 's'}`}
+          </span>
+        </div>
+        <div
+          className="absolute top-2 right-2 flex"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {movable && (
+            <IconButton
+              label={`Move ${board.name}`}
+              onPointerDown={motion.onGripPointerDown}
+              onKeyDown={(event) => {
+                const step = STEPS[event.key];
+                if (step === undefined) return;
+                event.preventDefault();
+                motion.moveBy(step);
+              }}
+              className={cn(
+                'cursor-grab touch-none text-white hover:bg-white/20 active:cursor-grabbing',
+                !lifted && quiet,
+              )}
+            >
+              <GripVertical />
+            </IconButton>
+          )}
+          {!locked && (
+            <IconButton
+              label={board.starred ? `Unstar ${board.name}` : `Star ${board.name}`}
+              aria-pressed={board.starred}
+              onClick={() => onStar(board)}
+              className={cn('text-white hover:bg-white/20', !board.starred && quiet)}
+            >
+              <Star className={cn(board.starred && 'fill-current text-[#f2c94c]')} />
+            </IconButton>
+          )}
+        </div>
+      </div>
     </li>
   );
 }
@@ -112,14 +174,20 @@ function BoardTile({
 function Group({
   icon,
   name,
-  children,
-  action,
+  boards,
+  tile,
+  onMove,
+  trailing,
 }: {
   icon: ReactNode;
   name: string;
-  children: ReactNode;
-  action?: ReactNode;
+  boards: BoardSummary[];
+  tile: (board: BoardSummary, motion: ReorderMotion, movable: boolean) => ReactNode;
+  /** Left out where the order is not the person's to choose, or not all of it is on show. */
+  onMove?: (name: string, boards: BoardSummary[], from: number, to: number) => void;
+  trailing?: ReactNode;
 }) {
+  const movable = onMove !== undefined && boards.length > 1;
   return (
     <section aria-label={name} className="mt-8 first:mt-0">
       <div className="mb-3 flex min-h-8 items-center gap-2 [&>svg]:size-4 [&>svg]:text-muted-foreground">
@@ -127,11 +195,17 @@ function Group({
         <h2 className="min-w-0 truncate font-text font-semibold text-[0.95rem] tracking-normal">
           {name}
         </h2>
-        {action && <div className="ml-auto">{action}</div>}
       </div>
-      <ul className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {children}
-      </ul>
+      <ReorderableGroup
+        as="ul"
+        items={boards}
+        getId={(board) => String(board.id)}
+        enabled={movable}
+        onMove={(from, to) => onMove?.(name, boards, from, to)}
+        className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        renderItem={(board, motion) => tile(board, motion, movable)}
+        trailing={trailing}
+      />
     </section>
   );
 }
@@ -161,6 +235,10 @@ export default function BoardsHome({ navigate = goTo }: { navigate?: (href: stri
   const [text, setText] = useState('');
   const { reload, setValue } = boards;
   const { ask, dialog } = useConfirm();
+  /** Orders the server has not confirmed. They are drawn over whatever list comes in meanwhile. */
+  const [orders, setOrders] = useState<number[][]>([]);
+  const saving = useRef(Promise.resolve());
+  const [said, setSaid] = useState('');
 
   // A message knows its card, and only the server knows the board that card is on today.
   const go = useRef(navigate);
@@ -224,11 +302,30 @@ export default function BoardsHome({ navigate = goTo }: { navigate?: (href: stri
     [setValue],
   );
 
+  const move = useCallback(
+    (group: string, shown: BoardSummary[], from: number, to: number) => {
+      const ids = moved(shown, from, to).map((board) => board.id);
+      setOrders((all) => [...all, ids]);
+      setSaid(`${shown[from]?.name} is now ${to + 1} of ${shown.length} in ${group}.`);
+      // One after another, so the last one a person made is the last one the server hears.
+      saving.current = saving.current.then(async () => {
+        const answer = await transport.request('/accounts/me/board-order', {
+          method: 'PUT',
+          body: { boardIds: ids },
+        });
+        if (answer.ok) setValue((value) => value && { items: arranged(value.items, ids) });
+        else toast(problemText(answer.problem), { tone: 'problem' });
+        setOrders((all) => all.filter((each) => each !== ids));
+      });
+    },
+    [setValue],
+  );
+
   const writable = useMemo(
     () => (teams.value?.items ?? []).filter((team) => team.role !== 'viewer'),
     [teams.value],
   );
-  const all = boards.value?.items ?? [];
+  const all = orders.reduce(arranged<BoardSummary>, boards.value?.items ?? []);
   const wanted = text.trim().toLowerCase();
   const shown = all.filter((board) => board.name.toLowerCase().includes(wanted));
   const starred = shown.filter((board) => board.starred);
@@ -237,9 +334,18 @@ export default function BoardsHome({ navigate = goTo }: { navigate?: (href: stri
     .sort((a, b) => Date.parse(b.lastOpenedAt ?? '') - Date.parse(a.lastOpenedAt ?? ''))
     .slice(0, RECENT);
   const many = (teams.value?.items.length ?? 0) > 1;
-  const tile = (board: BoardSummary, showTeam = many) => (
-    <BoardTile key={board.id} board={board} showTeam={showTeam} onStar={star} onClaim={claim} />
-  );
+  const tile =
+    (showTeam: boolean) => (board: BoardSummary, motion: ReorderMotion, movable: boolean) => (
+      <BoardTile
+        board={board}
+        motion={motion}
+        movable={movable}
+        showTeam={showTeam}
+        onStar={star}
+        onClaim={claim}
+      />
+    );
+  const onMove = wanted ? undefined : move;
   const loading = (boards.loading && !boards.value) || (teams.loading && !teams.value);
   const problem = boards.value ? null : boards.problem;
 
@@ -312,40 +418,51 @@ export default function BoardsHome({ navigate = goTo }: { navigate?: (href: stri
             </div>
           )}
           {starred.length > 0 && (
-            <Group icon={<Star />} name="Starred">
-              {starred.map((board) => tile(board))}
-            </Group>
+            <Group
+              icon={<Star />}
+              name="Starred"
+              boards={starred}
+              tile={tile(many)}
+              onMove={onMove}
+            />
           )}
           {!wanted && recent.length > 0 && all.length > RECENT && (
-            <Group icon={<Clock />} name="Recent">
-              {recent.map((board) => tile(board))}
-            </Group>
+            <Group icon={<Clock />} name="Recent" boards={recent} tile={tile(many)} />
           )}
           {(teams.value?.items ?? []).map((team) => {
             const own = shown.filter((board) => board.teamId === team.id);
             if (wanted && own.length === 0) return null;
             const canMake = team.role !== 'viewer';
             return (
-              <Group key={team.id} icon={<Users />} name={team.name}>
-                {own.map((board) => tile(board, false))}
-                {canMake && !wanted && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setMaking({ teamId: team.id })}
-                      className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-box bg-foreground/[0.03] font-medium text-muted-foreground text-sm ring-1 ring-foreground/10 ring-inset transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground"
-                    >
-                      <Plus className="size-5" aria-hidden />
-                      {own.length === 0 ? 'Make the first board' : 'New board'}
-                    </button>
-                  </li>
-                )}
-                {own.length === 0 && !canMake && (
-                  <li className="col-span-full text-muted-foreground text-sm">
-                    No boards here yet. A Viewer reads boards, and Members make them.
-                  </li>
-                )}
-              </Group>
+              <Group
+                key={team.id}
+                icon={<Users />}
+                name={team.name}
+                boards={own}
+                tile={tile(false)}
+                onMove={onMove}
+                trailing={
+                  <>
+                    {canMake && !wanted && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => setMaking({ teamId: team.id })}
+                          className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-box bg-foreground/[0.03] font-medium text-muted-foreground text-sm ring-1 ring-foreground/10 ring-inset transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground"
+                        >
+                          <Plus className="size-5" aria-hidden />
+                          {own.length === 0 ? 'Make the first board' : 'New board'}
+                        </button>
+                      </li>
+                    )}
+                    {own.length === 0 && !canMake && (
+                      <li className="col-span-full text-muted-foreground text-sm">
+                        No boards here yet. A Viewer reads boards, and Members make them.
+                      </li>
+                    )}
+                  </>
+                }
+              />
             );
           })}
           {wanted && shown.length === 0 && (
@@ -377,6 +494,9 @@ export default function BoardsHome({ navigate = goTo }: { navigate?: (href: stri
         }}
       />
       {dialog}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       <Toaster />
     </TooltipProvider>
   );

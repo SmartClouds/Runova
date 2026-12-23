@@ -7,6 +7,9 @@ namespace Runova.Website.Core.Boards;
 public static class BoardLimits
 {
     public const int BoardsPerTeam = 500;
+
+    /// <summary>Boards named in one request to put them in another order.</summary>
+    public const int BoardsPerOrder = 1000;
     public const int ListsPerBoard = 100;
 
     /// <summary>Cards on a board that are not archived.</summary>

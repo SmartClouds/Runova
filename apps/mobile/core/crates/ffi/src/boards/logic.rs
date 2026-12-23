@@ -90,6 +90,19 @@ pub fn position_at<'a, T: Placed + 'a>(
     }
 }
 
+/// The ids named take the places they already have among all of them, in the order they are named,
+/// and the others stay where they are. As on the server, which keeps one order for each person
+/// whatever group a board is shown in.
+pub fn arranged(all: &[i64], wanted: &[i64]) -> Vec<i64> {
+    let mut next = wanted.iter().filter(|id| all.contains(id));
+    all.iter()
+        .map(|id| match wanted.contains(id) {
+            true => *next.next().unwrap_or(id),
+            false => *id,
+        })
+        .collect()
+}
+
 /// How to ask for a row to be at an index among its neighbours, itself left out of them.
 pub fn place_at<'a, T: Placed + 'a>(
     others: impl IntoIterator<Item = &'a T>,

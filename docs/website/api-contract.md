@@ -821,7 +821,8 @@ A new or moved row goes to `"place"`: `"top"` or `"bottom"` (the default), or ri
 
 | Method | Path | Auth | Request | Responses |
 |---|---|---|---|---|
-| GET | `/api/v1/boards` | Account | query `state`: `open` (the default) or `closed` | 200 `{ "items": BoardSummaryDto[] }`, by name; 400; 401 |
+| GET | `/api/v1/boards` | Account | query `state`: `open` (the default) or `closed` | 200 `{ "items": BoardSummaryDto[] }`, in the order the caller put them in, then the others by name; 400; 401 |
+| PUT | `/api/v1/accounts/me/board-order` | Account | `{ "boardIds": number[] }` (1 to 1000, each once) | 204; 400; 401; 429. The boards named take the places they already had, in the order they are named, and the others stay where they are. Boards the caller can not see are passed over. The order is the caller's own, and their other devices hear `BoardChanged` with `home` |
 | POST | `/api/v1/boards` | Account (not a Viewer of the team) | `{ "teamId": number, "name": string (1 to 120), "description"?: string (up to 5000), "background"?: string, "visibility"?: "team" or "private", "lists"?: string[] or "template"?: string (a key of `board-templates`, whose name the board has unless given) }` | 201 `BoardSummaryDto` (the caller is its admin); 400; 401; 403; 404 not in that team; 409 the team has 500 boards; 422; 429 |
 | GET | `/api/v1/boards/{id}` | Account (`read`) | none | 200 `BoardDto`; 401; 404 |
 | PATCH | `/api/v1/boards/{id}` | Account (`manage`) | merge patch of `name`, `description`, `background`, `visibility`, `closed`, `isTemplate` | 200 `BoardSummaryDto`; 400; 401; 403; 404; 409; 429 |

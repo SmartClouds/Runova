@@ -139,6 +139,11 @@ fn rows_get_the_places_the_server_gives_them() {
         let index = each["index"].as_u64().unwrap() as usize;
         same(logic::place_at(&rows, index), &each["place"], index);
     }
+    for each in v.each("/order/arranged") {
+        let all: Vec<i64> = read(&each["all"]);
+        let wanted: Vec<i64> = read(&each["wanted"]);
+        same(logic::arranged(&all, &wanted), &each["order"], each);
+    }
 }
 
 #[test]

@@ -117,6 +117,8 @@ pub(crate) struct BoardsState {
     pub problem: Option<String>,
     pub busy: u32,
     pub boards: Option<Vec<Summary>>,
+    /// Orders the website has not confirmed, drawn over whatever list comes in meanwhile.
+    pub orders: VecDeque<Vec<i64>>,
     pub closed: Option<Vec<Summary>>,
     pub teams: Option<Vec<Team>>,
     pub templates: Vec<Template>,
@@ -824,7 +826,11 @@ fn draw_screen(state: &BoardsState, clock: &Clock, me: i64, screen: &mut BoardsS
     screen.loading = state.loading && state.boards.is_none();
     screen.problem = state.problem.clone().filter(|_| state.boards.is_none());
     screen.busy = state.busy > 0;
-    screen.sections = state.boards.as_deref().map(draw::home).unwrap_or_default();
+    let mut boards = state.boards.clone().unwrap_or_default();
+    for order in &state.orders {
+        draw::arrange(&mut boards, order);
+    }
+    screen.sections = draw::home(&boards);
     screen.closed = state
         .closed
         .as_ref()

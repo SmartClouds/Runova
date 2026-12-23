@@ -176,6 +176,138 @@ async fn a_star_shows_at_once_and_goes_when_it_is_refused() {
     assert_eq!(screen.sections[0].title, "Starred");
 }
 
+/// The names of the boards of a team, in the order they are drawn.
+fn names<'a>(screen: &'a BoardsScreen, section: &str) -> Vec<&'a str> {
+    let section = screen.sections.iter().find(|each| each.title == section);
+    let boards = section.map_or(&[][..], |section| &section.boards);
+    boards.iter().map(|board| board.name.as_str()).collect()
+}
+
+const ORDER: &str = "/accounts/me/board-order";
+
+/// The website with `Launch`, `Mail` and `News`.
+async fn three_boards() -> (Boards, [i64; 3]) {
+    let boards = boards().await;
+    let (mail, news) = boards.server(|server| {
+        let mail = server.add_board(7, "Studio", "Mail", &["To do"]);
+        (mail, server.add_board(7, "Studio", "News", &["To do"]))
+    });
+    boards.act(BoardIntent::Reload);
+    boards
+        .until(
+            |b| names(b, "Studio") == ["Launch", "Mail", "News"],
+            "all three",
+        )
+        .await;
+    let ids = [boards.id, mail, news];
+    (boards, ids)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn boards_are_put_in_another_order_at_once_and_stay_so() {
+    let (boards, [launch, mail, news]) = three_boards().await;
+
+    boards.act(BoardIntent::ArrangeBoards {
+        ids: vec![news, launch, mail],
+    });
+
+    let order = ["News", "Launch", "Mail"];
+    boards
+        .until(|b| names(b, "Studio") == order, "the new order")
+        .await;
+    let sent = boards.sent("PUT", ORDER).await;
+    assert_eq!(sent, [Some(json!({"boardIds": [news, launch, mail]}))]);
+    // It is the website's now, so it is there again after a reload.
+    boards.hub();
+    boards.act(BoardIntent::Reload);
+    boards.act(BoardIntent::StarBoard { id: mail, on: true });
+    let screen = boards
+        .until(|b| names(b, "Starred") == ["Mail"], "the star")
+        .await;
+    assert_eq!(names(&screen, "Studio"), order);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_moves_in_a_row_reach_the_website_in_that_order() {
+    let (boards, [launch, mail, news]) = three_boards().await;
+
+    boards.act(BoardIntent::ArrangeBoards {
+        ids: vec![news, launch, mail],
+    });
+    boards.act(BoardIntent::ArrangeBoards {
+        ids: vec![mail, news, launch],
+    });
+
+    boards
+        .until(
+            |b| names(b, "Studio") == ["Mail", "News", "Launch"],
+            "the last order",
+        )
+        .await;
+    for _ in 0..200 {
+        if boards.asked("PUT", ORDER).len() == 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        boards.asked("PUT", ORDER),
+        [
+            Some(json!({"boardIds": [news, launch, mail]})),
+            Some(json!({"boardIds": [mail, news, launch]})),
+        ]
+    );
+    assert_eq!(
+        names(&boards.screen(), "Studio"),
+        ["Mail", "News", "Launch"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_order_the_website_refuses_goes_back() {
+    let (boards, [launch, mail, news]) = three_boards().await;
+    boards.server(|server| server.refuse("PUT", ORDER, 429, "Slow down."));
+
+    boards.act(BoardIntent::ArrangeBoards {
+        ids: vec![news, launch, mail],
+    });
+
+    boards.error("Slow down.").await;
+    assert_eq!(
+        names(&boards.screen(), "Studio"),
+        ["Launch", "Mail", "News"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn boards_move_where_the_order_is_the_persons_own() {
+    let (boards, _) = three_boards().await;
+    boards.server(|server| {
+        for at in 0..5 {
+            server.add_board(7, "Studio", &format!("Other {at}"), &["To do"]);
+        }
+        let first = server.add_board(8, "Guests", "Alone", &["To do"]);
+        server.board(first, |content| {
+            content.board.last_opened_at = Some("2026-12-01T09:00:00Z".to_owned());
+        });
+    });
+    boards.act(BoardIntent::Reload);
+    let screen = boards
+        .until(|b| b.sections.len() == 3, "the last opened")
+        .await;
+
+    let movable: Vec<(&str, bool)> = screen
+        .sections
+        .iter()
+        .map(|section| (section.title.as_str(), section.movable))
+        .collect();
+    // The last opened are in the order they were opened, and one board has nowhere to go.
+    assert_eq!(
+        movable,
+        [("Opened last", false), ("Guests", false), ("Studio", true)]
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn making_a_board_opens_it() {
     let boards = boards().await;

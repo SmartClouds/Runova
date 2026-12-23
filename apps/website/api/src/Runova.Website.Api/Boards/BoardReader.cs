@@ -19,6 +19,7 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
     public async Task<BoardSummaryDto> SummaryAsync(long userId, BoardGrant grant, CancellationToken cancellationToken = default) =>
         (await SummariesAsync(userId, [grant], cancellationToken))[0];
 
+    /// <summary>The boards in the order the person put them in, and those they never placed after them.</summary>
     public async Task<IReadOnlyList<BoardSummaryDto>> SummariesAsync(long userId, IReadOnlyList<BoardGrant> mine, CancellationToken cancellationToken = default)
     {
         var ids = mine.Select(g => g.Board.Id).ToList();
@@ -29,7 +30,7 @@ internal sealed class BoardReader(AppDbContext db, BoardGrants grants)
             .GroupBy(c => c.BoardId).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
         var shared = (await db.BoardShares.Where(s => ids.Contains(s.BoardId)).Select(s => s.BoardId).ToListAsync(cancellationToken)).ToHashSet();
-        return [.. mine.Select(g => ToSummary(g, states.GetValueOrDefault(g.Board.Id), open.GetValueOrDefault(g.Board.Id), shared.Contains(g.Board.Id)))];
+        return [.. BoardOrder.InPlace(mine, g => states.GetValueOrDefault(g.Board.Id)?.Place).Select(g => ToSummary(g, states.GetValueOrDefault(g.Board.Id), open.GetValueOrDefault(g.Board.Id), shared.Contains(g.Board.Id)))];
     }
 
     private async Task<IReadOnlyList<BoardButtonDto>> ButtonsAsync(long boardId, CancellationToken cancellationToken) =>

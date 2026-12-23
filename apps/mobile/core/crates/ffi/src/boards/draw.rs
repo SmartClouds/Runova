@@ -170,6 +170,7 @@ pub(crate) fn board_tile(board: &Summary) -> BoardTileView {
 pub(crate) fn home(boards: &[Summary]) -> Vec<BoardSectionView> {
     let section = |title: &str, boards: Vec<&Summary>| BoardSectionView {
         title: title.to_owned(),
+        movable: boards.len() > 1,
         boards: boards.into_iter().map(board_tile).collect(),
     };
     let plain = || boards.iter().filter(|board| !board.is_template);
@@ -178,7 +179,10 @@ pub(crate) fn home(boards: &[Summary]) -> Vec<BoardSectionView> {
         let mut recent: Vec<&Summary> = plain().filter(|b| b.last_opened_at.is_some()).collect();
         recent.sort_by(|a, b| b.last_opened_at.cmp(&a.last_opened_at));
         recent.truncate(4);
-        sections.push(section("Opened last", recent));
+        sections.push(BoardSectionView {
+            movable: false,
+            ..section("Opened last", recent)
+        });
     }
     let mut teams: Vec<(i64, &str)> = Vec::new();
     for board in plain() {
@@ -194,6 +198,13 @@ pub(crate) fn home(boards: &[Summary]) -> Vec<BoardSectionView> {
     sections.push(section("Templates", templates));
     sections.retain(|section| !section.boards.is_empty());
     sections
+}
+
+/// Puts boards in another order. Those that are not named keep their places.
+pub(crate) fn arrange(boards: &mut [Summary], wanted: &[i64]) {
+    let all: Vec<i64> = boards.iter().map(|board| board.id).collect();
+    let order = super::logic::arranged(&all, wanted);
+    boards.sort_by_key(|board| order.iter().position(|id| *id == board.id));
 }
 
 pub(crate) fn template(template: &Template) -> BoardTemplateView {

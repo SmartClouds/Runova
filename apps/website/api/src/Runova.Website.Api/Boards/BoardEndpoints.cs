@@ -38,6 +38,7 @@ internal static class BoardEndpoints
         api.MapPut("/boards/{id:long}/watches/current", (long id, HttpContext http, BoardMarks marks) => marks.SetAsync(http, id, (s, _) => s.Watching = true));
         api.MapDelete("/boards/{id:long}/watches/current", (long id, HttpContext http, BoardMarks marks) => marks.SetAsync(http, id, (s, _) => s.Watching = false));
         api.MapPost("/boards/{id:long}/visits", (long id, HttpContext http, BoardMarks marks) => marks.SetAsync(http, id, (s, now) => s.LastOpenedAt = now));
+        api.MapPut("/accounts/me/board-order", (BoardOrderRequest request, HttpContext http, BoardMarks marks) => marks.ArrangeAsync(http, request));
         return api;
     }
 
@@ -283,8 +284,8 @@ internal static class BoardEndpoints
     }
 }
 
-/// <summary>What one person keeps about a board for themselves: a star, watching it, when they last opened it.</summary>
-internal sealed class BoardMarks(AppDbContext db, BoardGrants grants, TimeProvider time)
+/// <summary>What one person keeps about a board for themselves: a star, watching it, when they last opened it, its place.</summary>
+internal sealed class BoardMarks(AppDbContext db, BoardGrants grants, BoardFeed feed, TimeProvider time)
 {
     public async Task<Results<NoContent, ProblemHttpResult>> SetAsync(HttpContext http, long boardId, Action<BoardUserState, DateTimeOffset> change)
     {
@@ -312,5 +313,52 @@ internal sealed class BoardMarks(AppDbContext db, BoardGrants grants, TimeProvid
 
             db.Entry(state).State = EntityState.Detached;
         }
+    }
+
+    /// <summary>Puts the person's boards in another order. Boards they can not see are passed over, so none is given away.</summary>
+    public async Task<Results<NoContent, ValidationProblem>> ArrangeAsync(HttpContext http, BoardOrderRequest request)
+    {
+        var wanted = request.BoardIds ?? [];
+        if (wanted.Count is 0 or > BoardLimits.BoardsPerOrder || wanted.Distinct().Count() != wanted.Count)
+        {
+            return ApiProblems.Invalid("boardIds", $"boardIds is 1 to {BoardLimits.BoardsPerOrder} boards, each of them once.");
+        }
+
+        var me = http.Me();
+        var mine = await grants.ListAsync(me, closed: false);
+        var ids = mine.Select(g => g.Board.Id).ToList();
+
+        // Two windows can both add the first rows; the second then finds them there.
+        for (var attempt = 0; ; attempt++)
+        {
+            var states = await db.BoardUserStates.AsTracking().Where(s => s.UserId == me && ids.Contains(s.BoardId)).ToDictionaryAsync(s => s.BoardId);
+            var now = BoardOrder.InPlace(ids, id => states.GetValueOrDefault(id)?.Place).ToList();
+            var place = 0;
+            foreach (var id in BoardOrder.Arrange(now, wanted))
+            {
+                if (!states.TryGetValue(id, out var state))
+                {
+                    state = new BoardUserState { BoardId = id, UserId = me };
+                    db.BoardUserStates.Add(state);
+                }
+
+                state.Place = ++place;
+            }
+
+            if (await Writes.TrySaveAsync(db) || attempt > 0)
+            {
+                break;
+            }
+
+            db.ChangeTracker.Clear();
+        }
+
+        // Only their own devices: nobody else's list looks any different.
+        if (mine.FirstOrDefault(g => wanted.Contains(g.Board.Id)) is { } moved)
+        {
+            await feed.SendAsync(moved.Board, home: true, [me]);
+        }
+
+        return TypedResults.NoContent();
     }
 }

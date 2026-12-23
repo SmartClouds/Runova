@@ -109,6 +109,41 @@ final class BoardsTests: XCTestCase {
         XCTAssertEqual(boardDrop(99, in: empty, before: nil), .moveCard(id: 99, listId: ideas.id, to: .top))
     }
 
+    private func section(_ names: [String], movable: Bool = true) throws -> BoardSectionView {
+        var section = try XCTUnwrap(sampleBoards().sections.last)
+        let tile = try XCTUnwrap(section.boards.first)
+        section.movable = movable
+        section.boards = names.enumerated().map { at, name in
+            var board = tile
+            board.id = Int64(at + 1)
+            board.name = name
+            return board
+        }
+        return section
+    }
+
+    func testAHeldBoardTakesThePlaceItIsOver() throws {
+        let boards = try section(["Hiring", "Launch", "Roadmap", "Website"]).boards
+
+        XCTAssertEqual(boardsMoved(boards, held: 1, over: 3).map(\.id), [2, 3, 1, 4])
+        XCTAssertEqual(boardsMoved(boards, held: 4, over: 1).map(\.id), [4, 1, 2, 3])
+        XCTAssertEqual(boardsMoved(boards, held: 2, over: 2).map(\.id), [1, 2, 3, 4])
+        // One that is gone, or from another section.
+        XCTAssertEqual(boardsMoved(boards, held: 9, over: 2).map(\.id), [1, 2, 3, 4])
+    }
+
+    func testVoiceOverMovesABoardWithoutDragging() throws {
+        let boards = try section(["Hiring", "Launch", "Roadmap"])
+
+        let first = boardTileMoves(boards.boards[0], in: boards)
+        XCTAssertEqual(first, [BoardCardMove(name: "Move later", intent: .arrangeBoards(ids: [2, 1, 3]))])
+        XCTAssertEqual(boardTileMoves(boards.boards[1], in: boards).map(\.name), ["Move earlier", "Move later"])
+        XCTAssertEqual(boardTileMoves(boards.boards[1], in: boards)[0].intent, .arrangeBoards(ids: [2, 1, 3]))
+
+        let recent = try section(["Hiring", "Launch"], movable: false)
+        XCTAssertEqual(boardTileMoves(recent.boards[0], in: recent), [])
+    }
+
     func testDaysAreWrittenAsTheCoreWantsThem() throws {
         let day = try XCTUnwrap(BoardDay.parse("2026-12-24"))
         XCTAssertEqual(BoardDay.text(day), "2026-12-24")

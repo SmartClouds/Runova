@@ -13,7 +13,7 @@ import {
   suggestPeople,
 } from './mentions';
 import { type BoardActivity, type BoardFieldType, problemText } from './model';
-import { placeAt, placeBeside, positionAt, STEP } from './order';
+import { arranged, moved, placeAt, placeBeside, positionAt, STEP } from './order';
 import { avatar, BACKGROUNDS, background, LABEL_COLORS, labelColor } from './palette';
 import { aCard, aProblem } from './testing';
 
@@ -52,6 +52,20 @@ describe('order', () => {
     expect(placeBeside(rows, 2, 2, 'after')).toBeNull();
     // From another list: it is not among the rows, so every place is a new one.
     expect(placeBeside(rows, 9, 3, 'before')).toEqual({ afterId: 2 });
+  });
+
+  it('puts one group of boards in order among themselves, and leaves the others', () => {
+    const boards = [1, 10, 2, 20, 3].map((id) => ({ id }));
+    const after = (ids: number[]) => arranged(boards, ids).map((board) => board.id);
+    expect(after([3, 2, 1])).toEqual([3, 10, 2, 20, 1]);
+    expect(after([20, 99, 10])).toEqual([1, 20, 2, 10, 3]);
+    expect(after([])).toEqual([1, 10, 2, 20, 3]);
+  });
+
+  it('takes one out and puts it in elsewhere', () => {
+    expect(moved(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moved(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+    expect(moved(['a', 'b'], 1, 1)).toEqual(['a', 'b']);
   });
 });
 

@@ -176,29 +176,15 @@ private fun Home(screen: BoardsScreen, intents: BoardIntents, onCreate: () -> Un
                 )
             }
         }
-        else -> LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            screen.sections.forEach { section ->
-                item(key = "title-${section.title}") {
-                    RunovaText(section.title, Modifier.padding(top = 6.dp).semantics { heading() }, RunovaType.labelStrong)
-                }
-                items(section.boards.chunked(2), key = { row -> "${section.title}-${row.first().id}" }) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { BoardTile(it, screen.pictures, intents, Modifier.weight(1f)) }
-                        if (row.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        else -> BoardSections(screen, intents)
     }
 }
 
+/** [isTap] is false for the touch that ends a hold, which is not a tap on the board. */
 @Composable
-private fun BoardTile(board: BoardTileView, pictures: List<String>, intents: BoardIntents, modifier: Modifier) {
+internal fun BoardTile(board: BoardTileView, pictures: List<String>, intents: BoardIntents, modifier: Modifier, isTap: () -> Boolean = { true }) {
     val open = {
-        intents.act(if (board.onlyName) BoardIntent.ClaimBoard(board.id) else BoardIntent.OpenBoard(board.id))
+        if (isTap()) intents.act(if (board.onlyName) BoardIntent.ClaimBoard(board.id) else BoardIntent.OpenBoard(board.id))
     }
     BoardBackdrop(
         board.background,

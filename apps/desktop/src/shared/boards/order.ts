@@ -30,6 +30,29 @@ export function positionAt(others: readonly Placed[], place: Place, movingId?: n
   return next === undefined ? before + STEP : before + (next - before) / 2;
 }
 
+/** The rows with the one at an index taken out and put in at another. */
+export function moved<T>(rows: readonly T[], from: number, to: number): T[] {
+  const next = [...rows];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/**
+ * The rows named take the places they already have among all of them, in the order they are named,
+ * and the others stay where they are. As on the server (`BoardOrder.Arrange`), which keeps one
+ * order for each person whatever group a board is shown in.
+ */
+export function arranged<T extends { id: number }>(
+  rows: readonly T[],
+  ids: readonly number[],
+): T[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const moving = ids.flatMap((id) => byId.get(id) ?? []);
+  const taken = new Set(moving);
+  let next = 0;
+  return rows.map((row) => (taken.has(row) ? (moving[next++] ?? row) : row));
+}
+
 /** How to ask for a row to be at an index among its neighbours, itself left out of them. */
 export function placeAt(others: readonly Placed[], index: number): Place {
   const before = inOrder(others)[index - 1];

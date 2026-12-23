@@ -33,6 +33,7 @@ export {
   EyeOff,
   FileJson,
   FileText,
+  GripVertical,
   History,
   Image,
   ImageUp,

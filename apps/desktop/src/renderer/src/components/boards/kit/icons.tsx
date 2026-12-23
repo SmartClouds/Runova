@@ -36,6 +36,7 @@ export {
   FileText,
   Filter as ListFilter,
   GridLarge as LayoutTemplate,
+  GripVertical,
   History,
   ImageIcon as Image,
   ImageIcon as ImageUp,

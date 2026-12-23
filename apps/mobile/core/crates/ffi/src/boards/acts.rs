@@ -317,6 +317,12 @@ impl Runner {
                     }
                 });
             }
+            BoardIntent::ArrangeBoards { ids } => {
+                self.boards.orders.push_back(ids);
+                if self.boards.orders.len() == 1 {
+                    self.send_order();
+                }
+            }
             BoardIntent::ClaimBoard { id } => self.ask_first(
                 "Take over this board?",
                 "You become its admin and can read it. The people on it can see that you did.",
@@ -418,6 +424,26 @@ impl Runner {
             }
             Err(refusal) => self.refused(refusal),
         }
+    }
+
+    /// One after another, so the last one a person made is the last one the website hears.
+    fn send_order(&mut self) {
+        let Some(ids) = self.boards.orders.front().cloned() else {
+            return;
+        };
+        let call = Call::put("/accounts/me/board-order", json!({ "boardIds": ids }));
+        self.boards_ask(call, move |runner, outcome| {
+            runner.boards.orders.pop_front();
+            match outcome {
+                Ok(_) => {
+                    if let Some(boards) = runner.boards.boards.as_mut() {
+                        super::draw::arrange(boards, &ids);
+                    }
+                }
+                Err(refusal) => runner.refused(refusal),
+            }
+            runner.send_order();
+        });
     }
 
     fn mark_board(&mut self, id: i64, mark: impl Fn(&mut Summary)) {

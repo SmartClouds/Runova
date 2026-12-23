@@ -40,6 +40,7 @@ const STILL: ReorderMotion = {
   dragging: false,
   lifted: false,
   onGripPointerDown: () => undefined,
+  moveBy: () => undefined,
 };
 
 export interface VideoCardProps {

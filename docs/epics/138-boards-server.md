@@ -39,6 +39,9 @@ The feature is called Boards. "Tasks" is taken: it is a project's AI plan (E122,
   board. It carries ids and a revision, never content.
 - **Order.** A client says "after this card" or "at the top". The server keeps a position per row
   and spreads a list out again when two positions get too close.
+- **Order of the boards.** Each person puts the boards themselves in an order of their own (`BoardUserState.Place`), so
+  it needs no right on a board and changes nobody else's list. A client names the boards of one group in their new
+  order and they trade the places they already had (`BoardOrder.Arrange`). Boards without a place come last, by name.
 - **Edits.** Changes are merge patches. A card's ETag covers its title and description, the two
   fields people write at length, so two editors get a 412 and not a lost paragraph. Everything else
   is one small value and the last change wins.

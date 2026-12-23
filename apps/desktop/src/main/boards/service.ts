@@ -25,7 +25,7 @@ const METHODS: readonly string[] = [
 /** The routes whose name belongs to boards alone. */
 const BOARD_ROUTE =
   /^\/(boards|board-(lists|labels|fields|rules|templates|imports)|cards|card-(attachments|comments)|checklists|checklist-items)(\/|$)/;
-const MINE = /^\/accounts\/me\/(assignments|board-preferences)$/;
+const MINE = /^\/accounts\/me\/(assignments|board-order|board-preferences)$/;
 /** A team's name and people are read here, and changed on the account's own pages. */
 const READ_ONLY = /^\/teams(\/\d+\/members)?$/;
 

@@ -2867,6 +2867,9 @@ namespace Runova.Website.Data.Migrations
                 b.Property<DateTimeOffset?>("LastOpenedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int?>("Place")
+                    .HasColumnType("integer");
+
                 b.Property<DateTimeOffset?>("StarredAt")
                     .HasColumnType("timestamp with time zone");
 

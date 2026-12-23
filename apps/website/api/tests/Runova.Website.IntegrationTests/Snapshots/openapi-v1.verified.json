@@ -7311,6 +7311,38 @@
         }
       }
     },
+    "/api/v1/accounts/me/board-order": {
+      "put": {
+        "tags": [
+          "Runova.Website.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/boards/{id}/members/{userId}": {
       "put": {
         "tags": [
@@ -12975,6 +13007,29 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "BoardOrderRequest": {
+        "required": [
+          "boardIds"
+        ],
+        "type": "object",
+        "properties": {
+          "boardIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
           }
         },
         "additionalProperties": false

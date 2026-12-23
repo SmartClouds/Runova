@@ -23,6 +23,9 @@ public sealed record BoardSummaryDto(
 
 public sealed record BoardSummaryListDto(IReadOnlyList<BoardSummaryDto> Items);
 
+/// <summary>Boards in the order the caller wants them, all of them or those of one group.</summary>
+public sealed record BoardOrderRequest(IReadOnlyList<long>? BoardIds);
+
 /// <summary>Someone who can open the board. Cards can be given to them.</summary>
 public sealed record BoardPersonDto(long UserId, string DisplayName, string TeamRole, string? BoardRole, string Access);
 

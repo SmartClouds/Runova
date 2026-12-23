@@ -5,7 +5,7 @@
 //! this is the demo, as the website's demo does for everything it does not answer.
 
 use crate::backend::{FileDownload, FileUpload, Refusal};
-use crate::boards::logic::{Placed, in_order, position_at};
+use crate::boards::logic::{Placed, arranged, in_order, position_at};
 use crate::boards::model::{
     Access, Activity, Attachment, Card, Checklist, Comment, Content, Definition, Detail, Field,
     FieldOption, FieldValue, Item, Label, List, Person, Place, Reaction, Relation, Repeat, Rule,
@@ -36,6 +36,8 @@ struct Held {
 
 pub struct BoardServer {
     boards: BTreeMap<i64, Held>,
+    /// The order the person put them in. Those that are not in it come after, by name.
+    order: Vec<i64>,
     files: HashMap<i64, (String, Vec<u8>)>,
     next: i64,
     /// What the hub would say, until it is taken.
@@ -177,6 +179,7 @@ impl BoardServer {
     pub fn new() -> Self {
         Self {
             boards: BTreeMap::new(),
+            order: Vec::new(),
             files: HashMap::new(),
             next: 100,
             events: Vec::new(),
@@ -195,7 +198,9 @@ impl BoardServer {
             || first.starts_with("checklist")
             || matches!(
                 path,
-                "accounts/me/assignments" | "accounts/me/board-preferences"
+                "accounts/me/assignments"
+                    | "accounts/me/board-order"
+                    | "accounts/me/board-preferences"
             )
     }
 
@@ -450,6 +455,33 @@ impl BoardServer {
             ("GET", ["accounts", "me", "assignments"]) => Ok(self.assignments()),
             ("GET", ["accounts", "me", "board-preferences"]) => Ok(json!({ "emails": "hourly" })),
             ("PUT", ["accounts", "me", "board-preferences"]) => Ok(body),
+            ("PUT", ["accounts", "me", "board-order"]) => {
+                let read = |value: &Value, of: &str| -> Vec<i64> {
+                    let all = value.as_array().into_iter().flatten();
+                    let id = |each: &Value| {
+                        if of.is_empty() {
+                            each.as_i64()
+                        } else {
+                            each[of].as_i64()
+                        }
+                    };
+                    all.filter_map(id).collect()
+                };
+                let wanted = read(&body["boardIds"], "");
+                let now = read(&self.home(None)["items"], "id");
+                self.order = arranged(&now, &wanted);
+                // Only word that the list is another one: the boards themselves did not change.
+                if let Some(held) = wanted.iter().find_map(|id| self.boards.get(id)) {
+                    let board = &held.content.board;
+                    self.events.push(json!({
+                        "teamId": board.team_id,
+                        "boardId": board.id,
+                        "revision": board.revision,
+                        "home": true,
+                    }));
+                }
+                Ok(Value::Null)
+            }
             ("GET", ["cards"]) => Ok(self.search(query.get("q").map_or("", String::as_str))),
             (_, [kind, id, rest @ ..]) => {
                 let id = id.parse().map_err(|_| missing())?;
@@ -477,7 +509,10 @@ impl BoardServer {
         let mut boards: Vec<Summary> = boards
             .filter(|board| board.closed_at.is_some() == closed)
             .collect();
-        boards.sort_by_key(|board| board.name.to_lowercase());
+        boards.sort_by_key(|board| {
+            let place = self.order.iter().position(|id| *id == board.id);
+            (place.unwrap_or(usize::MAX), board.name.to_lowercase())
+        });
         json!({ "items": boards })
     }
 

@@ -102,6 +102,8 @@ pub struct BoardTileView {
 pub struct BoardSectionView {
     pub title: String,
     pub boards: Vec<BoardTileView>,
+    /// Whether they can be put in another order here (`BoardIntent::ArrangeBoards`).
+    pub movable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -748,6 +750,10 @@ pub enum BoardIntent {
     StarBoard {
         id: i64,
         on: bool,
+    },
+    /// The boards of one section in the order they should be. The others keep their places.
+    ArrangeBoards {
+        ids: Vec<i64>,
     },
     ClaimBoard {
         id: i64,

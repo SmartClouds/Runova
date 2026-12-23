@@ -28,7 +28,7 @@ import type {
   Place,
   RuleDefinition,
 } from './model';
-import { inOrder, placeAt, placeBeside, positionAt } from './order';
+import { arranged, inOrder, placeAt, placeBeside, positionAt } from './order';
 import { avatar } from './palette';
 import { addOperator, removeOperator, searchWords, workGroups } from './query';
 import {
@@ -242,6 +242,17 @@ function order() {
       edge,
       place: placeBeside(rows, movingId as number, targetId as number, edge as 'before' | 'after'),
     })),
+    arranged: [[3, 2, 1], [20, 99, 10], [2], []].map((wanted) => {
+      const all = [1, 10, 2, 20, 3];
+      return {
+        all,
+        wanted,
+        order: arranged(
+          all.map((id) => ({ id })),
+          wanted,
+        ).map((row) => row.id),
+      };
+    }),
   };
 }
 

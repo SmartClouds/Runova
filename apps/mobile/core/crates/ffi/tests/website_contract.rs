@@ -431,6 +431,7 @@ async fn boards(world: &World, website: &Website) {
         },
         BoardIntent::StarBoard { id: 1, on: true },
         BoardIntent::StarBoard { id: 1, on: false },
+        BoardIntent::ArrangeBoards { ids: vec![1] },
     ] {
         say(intent);
     }
@@ -440,6 +441,7 @@ async fn boards(world: &World, website: &Website) {
         ("GET", "/board-templates"),
         ("GET", "/accounts/me/board-preferences"),
         ("PUT", "/accounts/me/board-preferences"),
+        ("PUT", "/accounts/me/board-order"),
         ("PUT", "/boards/{id}/stars/current"),
         ("DELETE", "/boards/{id}/stars/current"),
     ])

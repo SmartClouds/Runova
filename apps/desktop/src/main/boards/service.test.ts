@@ -32,6 +32,7 @@ describe('the gate', () => {
     '/board-lists/3/cards',
     '/card-comments/3/reactions/heart',
     '/accounts/me/assignments',
+    '/accounts/me/board-order',
     '/teams',
     '/teams/4/members',
   ])('lets %s through', (path) => {

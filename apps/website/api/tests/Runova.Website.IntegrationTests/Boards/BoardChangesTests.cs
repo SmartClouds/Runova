@@ -175,6 +175,23 @@ public sealed class BoardChangesTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
+    public async Task Only_the_persons_own_devices_hear_that_they_put_their_boards_in_another_order()
+    {
+        var team = await TestBoards.TeamAsync(_factory);
+        var first = await TestBoards.BoardAsync(team.Owner, team.Id, name: "Alpha");
+        var second = await TestBoards.BoardAsync(team.Owner, team.Id, name: "Beta");
+        var (memberHub, member) = await ListenAsync(team.Member);
+        var (ownerHub, owner) = await ListenAsync(team.Owner);
+        await using var _1 = memberHub;
+        await using var _2 = ownerHub;
+
+        await team.Member.DoAsync(HttpMethod.Put, "/accounts/me/board-order", new { boardIds = new[] { second, first } });
+
+        await HeardAsync(member, c => c.Home);
+        Assert.Empty(owner);
+    }
+
+    [Fact]
     public async Task Leaving_the_team_takes_someone_off_its_boards_and_cards_at_once()
     {
         var team = await TestBoards.TeamAsync(_factory);

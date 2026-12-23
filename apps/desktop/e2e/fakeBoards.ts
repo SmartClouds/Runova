@@ -6,10 +6,12 @@ import type {
   BoardCard,
   BoardContent,
   BoardMethod,
+  BoardSummary,
   CardAttachment,
   CardComment,
   CardDetail,
 } from '../src/shared/boards/model';
+import { arranged } from '../src/shared/boards/order';
 import { aBoard, aCard, aContent, aList } from '../src/shared/boards/testing';
 import type { ServerNotification } from '../src/shared/dependencyAlerts';
 
@@ -49,6 +51,7 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
   const boards = new Map<number, Board>();
   const uploads: { name: string; text: string }[] = [];
   let ids = 100;
+  let order: number[] = [];
   const sockets = new Set<WebSocket>();
 
   const tell = (target: string, argument: unknown): void => {
@@ -119,6 +122,13 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
     ...extra,
   });
 
+  /** The boards in the order the person put them in, and new ones after them. */
+  const home = (): BoardSummary[] => {
+    const place = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+    const all = [...boards.values()].map((board) => board.content.board);
+    return all.sort((a, b) => place(a.id) - place(b.id));
+  };
+
   function answer(call: Call): { status: number; value?: unknown } {
     const { method, path } = call;
     const is = (wanted: string): RegExpExecArray | null => new RegExp(`^${wanted}$`).exec(path);
@@ -126,8 +136,11 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
 
     if (path === '/teams') return { status: 200, value: { items: [TEAM] } };
     if (path === '/board-templates') return { status: 200, value: { items: [] } };
-    if (path === '/boards' && method === 'GET')
-      return { status: 200, value: { items: [...boards.values()].map((b) => b.content.board) } };
+    if (path === '/boards' && method === 'GET') return { status: 200, value: { items: home() } };
+    if (path === '/accounts/me/board-order' && method === 'PUT') {
+      order = arranged(home(), input().boardIds).map((board) => board.id);
+      return { status: 204 };
+    }
     if (path === '/boards' && method === 'POST') {
       const { name, lists = [] } = input();
       const made = add(name, lists);
@@ -225,7 +238,8 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
       const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
       const route = path.replace(/^\/api\/v1/, '');
       const negotiate = path === '/hubs/notifications/negotiate';
-      if (!negotiate && !/^\/(teams$|boards?\b|cards\/)/.test(route)) return false;
+      if (!negotiate && !/^\/(teams$|boards?\b|cards\/|accounts\/me\/board-order$)/.test(route))
+        return false;
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(chunk as Buffer);
       const result = !signedIn
@@ -293,6 +307,8 @@ export function createFakeBoards(server: Server, account: { id: number; displayN
       [...boards.values()]
         .flatMap((board) => [...board.cards.values()])
         .find((each) => each.card.title === title)?.description,
+    /** The names of the boards as the server lists them. */
+    order: () => home().map((board) => board.name),
     uploads: () => uploads,
     /** How many apps listen right now. */
     listening: () => sockets.size,

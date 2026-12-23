@@ -83,6 +83,48 @@ test('makes a board, moves a card by mouse and keyboard, and gives it a text and
   await expect(dialog.getByRole('button', { name: /notes\.txt/ }).first()).toBeVisible();
 });
 
+test('puts the boards in another order by mouse and keyboard, and keeps it', async () => {
+  server = await startFakeAccountServer();
+  for (const name of ['Ideas', 'Main board', 'Hiring', 'Roadmap'])
+    server.boards.add(name, ['To do']);
+  const page = await open();
+  const tiles = page.getByRole('region', { name: 'Studio' }).locator('[data-reorder-id]');
+  const order = () => tiles.locator('a').allTextContents();
+  await expect.poll(order).toEqual(['Ideas', 'Main board', 'Hiring', 'Roadmap']);
+
+  const box = async (at: number) => {
+    const found = await tiles.nth(at).boundingBox();
+    if (!found) throw new Error('No such tile.');
+    return { ...found, x: found.x + found.width / 2, y: found.y + found.height / 2 };
+  };
+  const [from, to] = [await box(0), await box(2)];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 });
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(tiles.nth(0)).toHaveAttribute('data-lifted', 'true');
+  await page.mouse.up();
+  // The drop is not a click: the page is still the list, in its new order.
+  await expect.poll(order).toEqual(['Main board', 'Hiring', 'Ideas', 'Roadmap']);
+  await expect
+    .poll(() => server.boards.order())
+    .toEqual(['Main board', 'Hiring', 'Ideas', 'Roadmap']);
+
+  await page.getByRole('button', { name: 'Move Roadmap' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: 'Move Roadmap' })).toBeFocused();
+  await expect
+    .poll(() => server.boards.order())
+    .toEqual(['Main board', 'Roadmap', 'Hiring', 'Ideas']);
+
+  await page.reload();
+  await expect.poll(order).toEqual(['Main board', 'Roadmap', 'Hiring', 'Ideas']);
+  // A plain click still opens a board.
+  await card(page, 'Roadmap').click();
+  await expect(list(page, 'To do')).toBeVisible();
+});
+
 test('shows what someone else does, and a message leads to its card', async () => {
   server = await startFakeAccountServer();
   const made = server.boards.add('Website', ['To do', 'Done']);

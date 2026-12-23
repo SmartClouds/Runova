@@ -289,6 +289,7 @@ internal static class DemoAnswers
         ("POST", "/api/v1/users/me/passkeys/"),
         ("POST", "/api/v1/users/me/two-factor"),
         ("POST", "/api/v1/users/me/two-factor/recovery-codes"),
+        ("PUT", "/api/v1/accounts/me/board-order"),
         ("PUT", "/api/v1/accounts/me/board-preferences"),
         ("PUT", "/api/v1/accounts/me/muted-projects/{inventoryId:long}"),
         ("PUT", "/api/v1/boards/{id:long}/backgrounds/current"),

@@ -156,7 +156,50 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** An item that can also be moved with a key. */
+const KeyRow = (item: Item, motion: ReorderMotion) => (
+  <div {...motion.itemProps}>
+    <button type="button" onClick={() => motion.moveBy(1)} onDoubleClick={() => motion.moveBy(-1)}>
+      {item.name}
+    </button>
+  </div>
+);
+
 describe('ReorderableGroup', () => {
+  it('moves an item without a drag, and keeps the focus on it', () => {
+    const { container, onMove } = setup({ row: KeyRow });
+    const alpha = screen.getByRole('button', { name: 'Alpha' });
+    alpha.focus();
+    fireEvent.click(alpha);
+    expect(onMove).toHaveBeenCalledWith(0, 1);
+    expect(orderOf(container)).toEqual(['b', 'a', 'c']);
+    expect(screen.getByRole('button', { name: 'Alpha' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
+    expect(orderOf(container)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('does not move an item past either end, or while the order is not all on show', () => {
+    const { onMove } = setup({ row: KeyRow });
+    fireEvent.click(screen.getByRole('button', { name: 'Charlie' }));
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Alpha' }));
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it('keeps what comes after the items last, and out of the order', () => {
+    const { container } = render(
+      <ReorderableGroup
+        items={ITEMS}
+        getId={(item) => item.id}
+        enabled
+        onMove={vi.fn()}
+        trailing={<div data-testid="new" />}
+        renderItem={(item, motion) => <Row item={item} motion={motion} />}
+      />,
+    );
+    expect(orderOf(container)).toEqual(['a', 'b', 'c']);
+    expect(container.firstElementChild?.lastElementChild).toBe(screen.getByTestId('new'));
+  });
+
   it('renders the items in the order it was given', () => {
     const { container } = setup();
     expect(orderOf(container)).toEqual(['a', 'b', 'c']);

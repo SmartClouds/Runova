@@ -376,8 +376,8 @@ private struct BoardColumnCard: View {
     }
 }
 
-/// Moving a card without dragging it, for VoiceOver.
-private struct BoardCardMoves: ViewModifier {
+/// Moving a card or a board without dragging it, for VoiceOver.
+struct BoardCardMoves: ViewModifier {
     let moves: [BoardCardMove]
     let intents: BoardIntents
 

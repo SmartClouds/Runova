@@ -136,6 +136,88 @@ class BoardsTest {
         assertEquals(BoardIntent.OpenCard(ideas.cards[0].id), asked.last())
     }
 
+    /** The demo's boards with a team of five, so that there is something to put in order. */
+    private fun fiveBoards(): BoardsScreen {
+        val home = boards()
+        val team = home.sections.last()
+        val more = listOf("Events" to "plum", "Roadmap" to "ocean", "Support" to "dusk", "Website" to "forest")
+        val tiles = team.boards.take(1) + more.mapIndexed { at, (name, background) ->
+            team.boards[0].copy(id = 900L + at, name = name, background = background, picture = null, starred = false)
+        }
+        return home.copy(sections = listOf(team.copy(boards = tiles, movable = true)))
+    }
+
+    private fun boundsOf(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun aHeldBoardTakesAnotherPlaceAndTheOthersMakeRoom() {
+        show(fiveBoards())
+        val ids = screen.sections[0].boards.map { it.id }
+        val first = screen.sections[0].boards[0].name
+        val from = boundsOf(first)
+        val to = boundsOf("Support")
+
+        compose.onRoot().performTouchInput {
+            down(from.center)
+            advanceEventTime(700)
+            moveBy(Offset(0f, 20f))
+            moveBy(to.topLeft - from.topLeft - Offset(0f, 20f))
+        }
+        compose.waitForIdle()
+        snapshot("boards-dragging")
+        assertTrue("a hold does not open the board", asked.isEmpty())
+        // Events went to where the first one was.
+        assertEquals(from.left, boundsOf("Events").left, 2f)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+
+        val order = listOf(ids[1], ids[2], ids[3], ids[0], ids[4])
+        assertEquals(listOf<BoardIntent>(BoardIntent.ArrangeBoards(order)), asked)
+        // It stays there before the core has drawn it.
+        assertEquals(to.top, boundsOf(first).top, 2f)
+    }
+
+    @Test
+    fun aBoardLetGoWhereItWasAsksForNothing() {
+        show(fiveBoards())
+        val first = boundsOf("Events")
+        compose.onRoot().performTouchInput {
+            down(first.center)
+            advanceEventTime(700)
+            moveBy(Offset(12f, 12f))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<BoardIntent>(), asked)
+    }
+
+    @Test
+    fun theBoardsGoBackWhenTheCoreSaysSo() {
+        show(fiveBoards())
+        val before = screen
+        val events = boundsOf("Events")
+        val sections = before.sections
+        screen = before.copy(sections = listOf(sections[0].copy(boards = sections[0].boards.reversed())))
+        compose.waitForIdle()
+        assertTrue(boundsOf("Events").top > events.top)
+        screen = before
+        compose.waitForIdle()
+        assertEquals(events.top, boundsOf("Events").top, 2f)
+    }
+
+    @Test
+    fun aScreenReaderMovesABoardWithoutDragging() {
+        show(fiveBoards())
+        val ids = screen.sections[0].boards.map { it.id }
+        fun actions(name: String) =
+            compose.onNodeWithText(name).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+
+        assertEquals(listOf("Move later"), actions(screen.sections[0].boards[0].name).map { it.label })
+        assertEquals(listOf("Move earlier"), actions("Website").map { it.label })
+        compose.runOnUiThread { actions("Events")[1].action() }
+        assertEquals(BoardIntent.ArrangeBoards(listOf(ids[0], ids[2], ids[1], ids[3], ids[4])), asked.last())
+    }
+
     @Test
     fun aBoardInTheLightTheme() {
         show(boards(board = BoardViewKind.BOARD), dark = false)
