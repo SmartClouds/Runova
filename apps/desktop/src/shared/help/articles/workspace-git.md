@@ -119,6 +119,8 @@ The sparkle button writes from the staged changes, or from every change when not
 - **Extra instructions (optional)**, or **Your instructions** for the custom style. For example, "Mention the ticket id from the branch name."
 - **Allow a body**: lets the message have a short explanation under the summary. It is hidden for the bullet-points style.
 
+Long lines in the body are wrapped for you, so a commitlint hook that allows at most 100 characters per line accepts the message.
+
 See [Settings](settings.md#commit-messages).
 
 ## Diffs

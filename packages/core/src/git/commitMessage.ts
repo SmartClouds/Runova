@@ -52,6 +52,11 @@ export const COMMIT_MESSAGE_STYLES: {
   },
 ];
 
+/** The longest body line commitlint's conventional preset lets through. */
+const MAX_BODY_LINE_LENGTH = 100;
+/** Where a body line that is too long gets wrapped, git's own convention. */
+const BODY_WRAP_WIDTH = 72;
+
 const STYLE_RULES: Record<Exclude<CommitMessageStyle, 'custom'>, string> = {
   conventional:
     'Use the Conventional Commits format: type(optional scope): summary. Pick the type from ' +
@@ -94,6 +99,9 @@ export function buildCommitMessagePrompt(
     if (own) rules.push(`Also follow these instructions from the user:\n${own}`);
   }
   rules.push(`Keep the summary line under ${settings.maxSubjectLength} characters.`);
+  if (settings.style === 'detailed' || settings.includeBody) {
+    rules.push(`Wrap every line of the body at ${BODY_WRAP_WIDTH} characters.`);
+  }
   if (settings.style !== 'detailed') {
     rules.push(
       settings.includeBody
@@ -109,4 +117,41 @@ export function buildCommitMessagePrompt(
     '',
     changeSummary,
   ].join('\n');
+}
+
+/**
+ * Wraps the body lines a CLI wrote too long, because a commitlint hook refuses the commit over
+ * them. The summary line, trailers such as Co-Authored-By and lines that already fit stay as they
+ * are, and a word is never split, so a long URL keeps its own line.
+ */
+export function wrapCommitMessageBody(message: string): string {
+  const lines = message.split(/\r?\n/);
+  const summary = lines.findIndex((line) => line.trim() && !line.startsWith('```'));
+  return lines
+    .flatMap((line, index) => {
+      const fits = line.length <= MAX_BODY_LINE_LENGTH;
+      const trailer = /^[A-Za-z]+(-[A-Za-z]+)+: /.test(line);
+      return index <= summary || fits || trailer ? [line] : wrapLine(line);
+    })
+    .join('\n');
+}
+
+function wrapLine(line: string): string[] {
+  // The rest of a bullet lines up with its text, not with its marker.
+  const lead = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?/.exec(line)?.[0] ?? '';
+  const indent = ' '.repeat(lead.length);
+  const wrapped: string[] = [];
+  let current = lead;
+  let empty = true;
+  for (const word of line.slice(lead.length).split(/\s+/).filter(Boolean)) {
+    if (!empty && current.length + 1 + word.length > BODY_WRAP_WIDTH) {
+      wrapped.push(current);
+      current = indent;
+      empty = true;
+    }
+    current += empty ? word : ` ${word}`;
+    empty = false;
+  }
+  wrapped.push(current);
+  return wrapped;
 }

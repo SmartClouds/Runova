@@ -4,6 +4,7 @@ import {
   buildCommitMessagePrompt,
   forgeLinks,
   stripRemoteCredentials,
+  wrapCommitMessageBody,
 } from '@runova/core';
 import { BrowserWindow, ipcMain, net } from 'electron';
 import type {
@@ -326,13 +327,15 @@ export async function suggestCommitMessage(
 ): Promise<SuggestGitTextResult> {
   // The style, extra rules and writing CLI come from Settings > Commit messages.
   const { commitMessage } = await store.getSettings();
-  return suggestGitText(
+  const result = await suggestGitText(
     projectId,
     (summary) => buildCommitMessagePrompt(commitMessage, summary),
     requestId,
     scope === 'staged',
     commitMessage.cliId,
   );
+  // Asking for short lines is not enough, and a commitlint hook refuses the commit over one.
+  return result.text ? { ...result, text: wrapCommitMessageBody(result.text) } : result;
 }
 
 export async function deleteProjectTag(
