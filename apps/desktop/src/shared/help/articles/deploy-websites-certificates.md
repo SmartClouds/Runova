@@ -245,6 +245,8 @@ Open **Deploy**, pick the server, click **Security**, then the **Connection** ta
 4. Get a certificate. Straight to the server, click **Get a certificate** and issue one from Let's Encrypt. Through Cloudflare, an Admin can click **Cloudflare Origin CA** instead: Cloudflare signs a certificate for a key the server makes, and it never needs renewing. Until the domain has a certificate it only answers Let's Encrypt over port 80, never the core.
 5. Once the card says "On, answering at" the domain, click **Check from this computer**. When the check passes, this computer connects through the domain first, then Direct TLS, then SSH. A failed check names the usual mistakes: Cloudflare in front of a domain set to Straight to the server, a domain set to Through Cloudflare that is not proxied, Cloudflare unable to reach the server or trust its certificate, or this computer's clock.
 
+   Once the domain has worked, a check that gets no answer does not turn it off: the app tries the domain again a minute later and uses SSH in between. If a check did stop it and SSH cannot get in, the app tries the domain once more by itself and goes back to it when it answers. **Turn off** always stays off.
+
 The domain's site is managed here, not in the Websites list. **Change domain, mode or sources** edits it (a new domain needs a new certificate), and **Turn off** takes the site out of nginx and sends every computer back to Direct TLS or SSH.
 
 Through Cloudflare, Cloudflare refuses a request body over 100 MB. A larger upload (a file or a build context) goes through Direct TLS or SSH instead, and if neither is available the app says so.

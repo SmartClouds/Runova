@@ -9,6 +9,7 @@ import type {
 } from '../../shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { FAKE_CORE_TLS_PIN, FakeCore } from '../../shared/deploy/testing/fakeCore';
 import type { DeployCoreRecord } from '../../shared/deployTypes';
+import { HostKeyChangedError } from '../ssh/connectConfig';
 import { VaultLockedError } from '../ssh/vaultErrors';
 import { createDeviceKey } from './auth/deviceKey';
 import { CoreRequestTooLargeError } from './connection/coreHttp';
@@ -70,6 +71,8 @@ interface Setup {
   direct?: boolean;
   /** Whether this computer connects through the core domain first. */
   domain?: boolean;
+  /** The domain is saved but not in use: a check stopped it, or the person turned it off. */
+  stopped?: 'by-check' | 'by-person';
   /** How the domain is reached; straight to the server unless said. */
   domainMode?: 'direct' | 'cloudflare';
   /** Fails the next lasting opens, in order. */
@@ -107,9 +110,10 @@ async function setup(options: Setup = {}) {
   });
   if (options.domain !== false) {
     await state.setCoreDomain('srv-1', {
-      enabled: true,
+      enabled: options.stopped === undefined,
       domain: 'core.example.com',
       ...(options.domainMode ? { mode: options.domainMode } : {}),
+      ...(options.stopped === 'by-person' ? { turnedOff: true } : {}),
     });
   }
   if (options.direct !== false) {
@@ -497,6 +501,87 @@ describe('DeployService with the core domain', () => {
     await service.onLinkConnection('srv-1', (_ssh, call) => call((hub) => hub.ping()));
 
     expect(shortOver).toEqual([]);
+  });
+
+  describe('with the domain stopped by a check and SSH not getting in', () => {
+    const closed = () =>
+      new Error('The connection to prod.example:22 was closed by the other end while connecting.');
+    const stopped = async (options: Setup = {}) => {
+      const made = await setup({
+        domainMode: 'cloudflare',
+        direct: false,
+        stopped: 'by-check',
+        ...options,
+      });
+      made.pool.acquire.mockRejectedValue(closed());
+      return made;
+    };
+
+    it('opens the link through the domain, and uses the domain first from then on', async () => {
+      const { service, state, opened } = await stopped();
+
+      await service.links.call('srv-1', (hub) => hub.ping());
+
+      expect(opened).toEqual(['core-domain']);
+      expect(service.connection('srv-1')).toMatchObject({
+        state: 'online',
+        transport: 'core-domain',
+      });
+      expect(await state.coreDomain('srv-1')).toEqual({
+        enabled: true,
+        domain: 'core.example.com',
+        mode: 'cloudflare',
+      });
+    });
+
+    it('checks health and sends short calls through the domain', async () => {
+      const health = await stopped();
+      expect((await health.service.health('srv-1')).transport).toBe('core-domain');
+      health.service.links.closeAll();
+
+      const call = await stopped();
+      expect(await call.service.withCoreHttp('srv-1', async (http) => http.transport.kind)).toBe(
+        'core-domain',
+      );
+    });
+
+    it('says why SSH failed when the domain does not answer either, and leaves it off', async () => {
+      const { service, state } = await stopped({ health: { 'core-domain': domainDown() } });
+
+      await expect(service.health('srv-1')).rejects.toThrow(/closed by the other end/);
+
+      expect((await state.coreDomain('srv-1'))?.enabled).toBe(false);
+    });
+
+    it('leaves a domain the person turned off alone', async () => {
+      const { service, state, opened } = await stopped({ stopped: 'by-person' });
+
+      await expect(service.health('srv-1')).rejects.toThrow(/closed by the other end/);
+
+      expect(opened).toEqual([]);
+      expect((await state.coreDomain('srv-1'))?.enabled).toBe(false);
+    });
+
+    it('never hides a changed host key or a locked vault behind the domain', async () => {
+      const { service, pool, state } = await stopped();
+
+      for (const error of [
+        new HostKeyChangedError('prod.example', 22, { stored: 'a', presented: 'b' }),
+        new VaultLockedError(),
+      ]) {
+        pool.acquire.mockRejectedValue(error);
+        await expect(service.health('srv-1')).rejects.toBe(error);
+      }
+      expect((await state.coreDomain('srv-1'))?.enabled).toBe(false);
+    });
+
+    it('stays on SSH while SSH gets in', async () => {
+      const { service, pool, state } = await stopped();
+      pool.acquire.mockResolvedValue({ connection: {} as never, release: () => undefined });
+
+      expect((await service.health('srv-1')).transport).toBe('streamlocal');
+      expect((await state.coreDomain('srv-1'))?.enabled).toBe(false);
+    });
   });
 
   it('starts the link over again after a change to the domain', async () => {

@@ -12,11 +12,16 @@ import type {
 
 /** What this computer does with a server's core domain. */
 export interface DeployCoreDomainRoute {
-  /** Whether this computer connects through the domain first. Only while the core says it is ready. */
+  /** Whether this computer connects through the domain first. A check from here turns it on. */
   enabled: boolean;
   domain: string;
   /** How this computer reaches it; a route saved before modes existed is Direct. */
   mode?: CoreDomainMode;
+  /**
+   * The person turned it off, or the core no longer has it, as opposed to a check that failed. One
+   * that only failed a check is tried again when SSH does not get in.
+   */
+  turnedOff?: boolean;
 }
 
 /**

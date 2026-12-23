@@ -4,7 +4,7 @@ import { Client, type ConnectConfig } from 'ssh2';
 import type { SshAuthMethod } from '../../shared/apiTypes';
 import { encodeSshError } from '../../shared/sshErrors';
 import { type AccessRoute, openAccessStream } from './cloudflareAccess';
-import { openThroughProxy } from './proxySocket';
+import { openSshThroughProxy } from './proxySocket';
 
 /**
  * How every SSH connection in the app is opened: terminal sessions, and the Deploy section's
@@ -91,7 +91,7 @@ async function openSshSocket(
   endpoint: Pick<SshEndpoint, 'host' | 'port' | 'via'>,
 ): Promise<Duplex | undefined> {
   if (endpoint.via?.kind === 'cloudflare') return openAccessStream(endpoint.via);
-  return (await openThroughProxy(endpoint.host, endpoint.port)) ?? undefined;
+  return (await openSshThroughProxy(endpoint.host, endpoint.port)) ?? undefined;
 }
 
 export async function buildConnectConfig(

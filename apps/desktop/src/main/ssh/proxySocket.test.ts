@@ -13,6 +13,7 @@ import { createWebSocketStream, WebSocketServer } from 'ws';
 import { applyProxySettings } from '../network/proxy';
 import { probeHostKey } from './connectConfig';
 import { SshConnection } from './connection';
+import { openSshThroughProxy } from './proxySocket';
 import { type FakeSshServer, startFakeSshServer } from './testing/fakeSshServer';
 
 /**
@@ -77,6 +78,25 @@ async function startHttpProxy(): Promise<FakeProxy> {
   return { port, requests };
 }
 
+/**
+ * A proxy that answers 200 to everything and then passes nothing on, as a VPN's local proxy does
+ * when its far end will not carry port 22: it hangs up, or stays silent.
+ */
+async function startDeafProxy(then: 'hang up' | 'silence'): Promise<FakeProxy> {
+  const requests: string[] = [];
+  const port = await listen(
+    createServer((client) => {
+      client.on('error', () => undefined);
+      client.once('data', (chunk) => {
+        requests.push(chunk.toString('latin1').match(/^CONNECT (\S+) HTTP/)?.[1] ?? '');
+        client.write('HTTP/1.1 200 Connection established\r\n\r\n');
+        if (then === 'hang up') setTimeout(() => client.destroy(), 20);
+      });
+    }),
+  );
+  return { port, requests };
+}
+
 /** A port nothing listens on, for a proxy that is not running. */
 async function closedPort(): Promise<number> {
   const probe = createServer();
@@ -87,10 +107,13 @@ async function closedPort(): Promise<number> {
   return port;
 }
 
-/** Runova set to follow the system proxy, and the system sending everything to `port`. */
-async function proxyOn(port: number): Promise<void> {
+/**
+ * Runova set to follow the system proxy, and the system sending everything to `port`; or the same
+ * proxy typed into the Network settings.
+ */
+async function proxyOn(port: number, mode: 'system' | 'manual' = 'system'): Promise<void> {
   vi.spyOn(session.defaultSession, 'resolveProxy').mockResolvedValue(`PROXY 127.0.0.1:${port}`);
-  await applyProxySettings({ ...defaultProxySettings(), mode: 'system' });
+  await applyProxySettings({ ...defaultProxySettings(), mode, host: '127.0.0.1', port });
 }
 
 beforeEach(async () => {
@@ -161,6 +184,60 @@ describe('SSH and the proxy in the Network settings', () => {
     await expect(probeHostKey(BLOCKED, 22)).rejects.toThrow(
       `Could not reach the proxy at 127.0.0.1:${port}`,
     );
+  });
+
+  it('goes straight to the server when the system proxy says yes and then hangs up', async () => {
+    const proxy = await startDeafProxy('hang up');
+    await proxyOn(proxy.port);
+    const server = ssh as FakeSshServer;
+
+    const connection = await SshConnection.open({
+      host: '127.0.0.1',
+      port: server.port,
+      username: 'deploy',
+      authMethod: 'password',
+      password: 'pw',
+      storedFingerprint: server.fingerprint(),
+    });
+    const result = await connection.exec('echo hello');
+    connection.close();
+
+    expect(result.stdout).toBe('hello\n');
+    expect(proxy.requests).toEqual([`127.0.0.1:${server.port}`]);
+  });
+
+  it('goes straight to the server when the system proxy stays silent', async () => {
+    const proxy = await startDeafProxy('silence');
+    await proxyOn(proxy.port);
+    const server = ssh as FakeSshServer;
+
+    const socket = await openSshThroughProxy('127.0.0.1', server.port, {
+      headStartMs: 50,
+      answerMs: 5_000,
+    });
+    const [banner] = (await once((socket as Socket).resume(), 'data')) as [Buffer];
+    socket?.destroy();
+
+    expect(banner.toString('latin1')).toMatch(/^SSH-2\.0-/);
+  });
+
+  it('names the proxy when neither it nor a direct connection gets an answer', async () => {
+    const proxy = await startDeafProxy('hang up');
+    await proxyOn(proxy.port);
+    const nobody = await closedPort();
+
+    await expect(probeHostKey('127.0.0.1', nobody)).rejects.toThrow(
+      `The proxy at 127.0.0.1:${proxy.port} opened a connection to 127.0.0.1:${nobody}, but nothing answered, and a direct connection did not get an answer either.`,
+    );
+  });
+
+  it('never leaves without a proxy the person typed in themselves', async () => {
+    const proxy = await startDeafProxy('hang up');
+    await proxyOn(proxy.port, 'manual');
+    const server = ssh as FakeSshServer;
+
+    await expect(probeHostKey('127.0.0.1', server.port)).rejects.toThrow(/closed by the other end/);
+    expect(proxy.requests).toEqual([`127.0.0.1:${server.port}`]);
   });
 
   it('takes the Cloudflare route through the proxy too', async () => {

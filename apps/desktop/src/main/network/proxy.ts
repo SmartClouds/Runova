@@ -194,6 +194,11 @@ export async function applyProxySettings(settings: ProxySettings): Promise<void>
   restoreEnvBaseline();
 }
 
+/** Whether the proxy is the one this machine is set to, not one typed into the Network settings. */
+export function followsSystemProxy(): boolean {
+  return current.mode === 'system';
+}
+
 /**
  * The proxy a raw TCP connection to `host:port` should go through, for the features that open
  * their own sockets (Remote Desktop). Asking the default session means the bypass list, the

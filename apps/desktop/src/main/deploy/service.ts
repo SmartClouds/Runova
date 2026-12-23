@@ -38,6 +38,7 @@ import type {
   DeployTransport,
   DeployUninstallInput,
 } from '../../shared/deployTypes';
+import { sshErrorCode } from '../../shared/sshErrors';
 import { TunnelRefusedError } from '../ssh/connection';
 import { openRootShell } from '../ssh/sudo';
 import { VaultLockedError } from '../ssh/vaultErrors';
@@ -713,6 +714,12 @@ export class DeployService {
           transport = 'bridge';
           return bridged;
         }
+      }).catch(async (error: unknown) => {
+        if (!(await this.reviveCoreDomain(serverId, error))) throw error;
+        const revived = await this.directHealth(serverId);
+        if (!revived) throw error;
+        transport = revived.kind;
+        return revived.answer;
       });
     }
     return {
@@ -884,13 +891,24 @@ export class DeployService {
     }
     const record = known ?? (await this.deps.state.get(serverId));
     if (!record) throw new Error('The server core is not installed on this server yet.');
-    return this.withLease(serverId, (lease) =>
-      work(
+    let lease: DeployLease;
+    try {
+      lease = await this.deps.pool.acquire(serverId);
+    } catch (error) {
+      if (known || options.sshOnly || !(await this.reviveCoreDomain(serverId, error))) throw error;
+      const revived = await this.directRoute(serverId, { probe: true });
+      if (!revived) throw error;
+      return work(revived);
+    }
+    try {
+      return await work(
         record.transport === 'bridge'
           ? bridgeTransport(lease.connection)
           : streamLocalTransport(lease.connection),
-      ),
-    );
+      );
+    } finally {
+      lease.release();
+    }
   }
 
   /**
@@ -1212,7 +1230,15 @@ export class DeployService {
     }
     const direct = await this.startDirectLive(serverId);
     if (direct) return direct;
-    const lease = await this.deps.pool.acquire(serverId);
+    let lease: DeployLease;
+    try {
+      lease = await this.deps.pool.acquire(serverId);
+    } catch (error) {
+      if (!(await this.reviveCoreDomain(serverId, error))) throw error;
+      const revived = await this.startDirectLive(serverId);
+      if (!revived) throw error;
+      return revived;
+    }
     try {
       const session = await this.startLiveOver(serverId, record, lease);
       void session.closed.then(() => lease.release());
@@ -1304,6 +1330,37 @@ export class DeployService {
       }
     }
     return null;
+  }
+
+  /**
+   * Starts using the core domain again after SSH failed with `error`, when a check stopped it here
+   * and it answers now. With SSH closed at the server nothing else gets in, not even the call that
+   * would check the domain again. False when there is no such domain, when it does not answer, and
+   * for what the person has to see: a locked vault, or a host key that is not the trusted one.
+   */
+  private async reviveCoreDomain(serverId: string, error: unknown): Promise<boolean> {
+    const code = sshErrorCode(error);
+    if (code === 'host-key-changed' || code === 'host-key-unknown') return false;
+    if (!this.worthSsh(error) || this.isDevHost(serverId)) return false;
+    const stopped = async () => {
+      const route = await this.deps.state.coreDomain(serverId);
+      return route && !route.enabled && !route.turnedOff ? route : null;
+    };
+    const route = await stopped();
+    const device = await this.deps.state.device(serverId);
+    if (!route || !device) return false;
+    if ((this.directDown.get(routeKey(serverId, 'core-domain')) ?? 0) > this.now()) return false;
+    try {
+      await this.healthOf(this.domainTransport(device, route.domain, route.mode ?? 'direct'));
+    } catch {
+      this.markRoute(serverId, 'core-domain', 'down');
+      return false;
+    }
+    // The person may have turned it off, or changed it, while it was asked.
+    if ((await stopped())?.domain !== route.domain) return false;
+    await this.deps.state.setCoreDomain(serverId, { ...route, enabled: true });
+    this.markRoute(serverId, 'core-domain', 'up');
+    return true;
   }
 
   /**

@@ -7,6 +7,7 @@ import type {
   DeployCoreDomainCheck,
   DeployCoreDomainEnableInput,
   DeployCoreDomainInfo,
+  DeployCoreDomainProblem,
   DeployCoreDomainRoute,
 } from '../../../shared/deployCoreDomainTypes';
 import type { CoreTransport } from '../connection/transport';
@@ -21,12 +22,21 @@ import { checkCoreDomain } from './probe';
  * from here got through to the core with the device proof (the certificate straight to the
  * server, a signed header through Cloudflare). A domain set up one way and reached the other fails
  * that check with its own explanation instead of failing the link over and over.
+ *
+ * Once a domain worked from here, one check without an answer does not stop it: with SSH closed it
+ * is the only way in, and turning it on again takes a call that would then have to go over SSH.
  */
 
 /** A core from before modes sends none: that core only knows Direct. */
 function modeOf(status: CoreDomainStatus): CoreDomainMode {
   return status.mode ?? 'direct';
 }
+
+/** Problems that pass by themselves: the network or the server was away, nothing is set up wrong. */
+const PASSING: ReadonlySet<DeployCoreDomainProblem> = new Set<DeployCoreDomainProblem>([
+  'unreachable',
+  'cloudflare-origin',
+]);
 
 export interface DeployCoreDomainDeps {
   service: {
@@ -96,7 +106,11 @@ export class DeployCoreDomain {
   async disable(serverId: string): Promise<DeployCoreDomainInfo> {
     const route = await this.deps.state.coreDomain(serverId);
     if (route?.enabled) {
-      await this.deps.state.setCoreDomain(serverId, { ...route, enabled: false });
+      await this.deps.state.setCoreDomain(serverId, {
+        ...route,
+        enabled: false,
+        turnedOff: true,
+      });
       this.deps.service.coreDomainChanged(serverId);
     }
     const status = await this.call(serverId, false, (hub) => hub.disableCoreDomain());
@@ -133,25 +147,29 @@ export class DeployCoreDomain {
     const saved = await this.deps.state.coreDomain(serverId);
     let route: DeployCoreDomainRoute | null = saved;
     if (domain) {
-      // A core that is not ready, or a failed check, stops this computer trying the domain; a
-      // passing check starts it. With no check in this run of the app the saved choice stands,
-      // as long as it was for the same domain and mode.
+      // A passing check starts this computer using the domain. One that worked keeps being used
+      // while the core is not ready or a check got no answer: the link leaves a domain that does
+      // not answer alone for a minute and goes on to SSH by itself. Only a check that says why the
+      // domain cannot work from here stops it, or another domain or mode.
       const savedMode = saved?.mode ?? 'direct';
+      const worked = saved?.domain === domain && savedMode === mode && saved.enabled;
       let enabled: boolean;
-      if (!status.ready) enabled = false;
-      else if (last) enabled = last.ok;
-      else enabled = saved?.domain === domain && savedMode === mode && saved.enabled;
-      route = { enabled, domain, mode };
+      if (!status.enabled) enabled = false;
+      else if (!status.ready || !last) enabled = worked;
+      else enabled = last.ok || (worked && PASSING.has(last.problem));
+      // The core still names a domain that was turned off, here or from another computer.
+      route = { enabled, domain, mode, ...(status.enabled ? {} : { turnedOff: true }) };
       if (
         saved?.enabled !== route.enabled ||
         saved?.domain !== route.domain ||
+        saved?.turnedOff !== route.turnedOff ||
         savedMode !== mode
       ) {
         await this.deps.state.setCoreDomain(serverId, route);
         this.deps.service.coreDomainChanged(serverId);
       }
     } else if (saved?.enabled) {
-      route = { ...saved, enabled: false };
+      route = { ...saved, enabled: false, turnedOff: true };
       await this.deps.state.setCoreDomain(serverId, route);
       this.deps.service.coreDomainChanged(serverId);
     }

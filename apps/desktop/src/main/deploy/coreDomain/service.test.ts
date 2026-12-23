@@ -25,6 +25,13 @@ const PROXIED: DeployCoreDomainCheck = {
   message: 'Cloudflare answers for core.example.com.',
 };
 
+const NO_ANSWER: DeployCoreDomainCheck = {
+  ok: false,
+  checkedAt: 5_000,
+  problem: 'unreachable',
+  message: 'core.example.com did not answer in time.',
+};
+
 function setup(options: { roles?: string[]; check?: DeployCoreDomainCheck } = {}) {
   const core = new FakeCore(() => 1_000);
   core.roles = options.roles ?? ['owner'];
@@ -213,6 +220,86 @@ describe('DeployCoreDomain', () => {
     expect(info.status.enabled).toBe(false);
     expect(info.route?.enabled).toBe(false);
     expect(info.check).toBeUndefined();
+  });
+
+  /** A domain through Cloudflare that this computer checked once and connects through. */
+  async function working() {
+    const options: { check?: DeployCoreDomainCheck } = {};
+    const made = setup(options);
+    made.core.coreDomain = { ...made.core.coreDomain, originLocked: true };
+    await made.coreDomain.enable({
+      serverId: 'srv',
+      domain: 'core.example.com',
+      sources: [],
+      mode: 'cloudflare',
+      password: FAKE_CORE_PASSWORD,
+    });
+    issueCertificate(made.core);
+    await made.coreDomain.status('srv');
+    expect((await made.state.coreDomain('srv'))?.enabled).toBe(true);
+    made.changed.mockClear();
+    return { ...made, options };
+  }
+
+  it('keeps a domain that worked when one check gets no answer, since SSH may be closed', async () => {
+    const { coreDomain, state, changed, options } = await working();
+
+    for (const problem of ['unreachable', 'cloudflare-origin'] as const) {
+      options.check = { ...NO_ANSWER, problem } as DeployCoreDomainCheck;
+      const info = await coreDomain.check('srv');
+
+      expect(info.check).toEqual(options.check);
+      expect(info.route?.enabled).toBe(true);
+    }
+    expect((await state.coreDomain('srv'))?.enabled).toBe(true);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('keeps a domain that worked while the core says it is not ready for a moment', async () => {
+    const { coreDomain, core, state } = await working();
+    core.coreDomain = { ...core.coreDomain, ready: false };
+
+    const info = await coreDomain.status('srv');
+
+    expect(info.route?.enabled).toBe(true);
+    expect((await state.coreDomain('srv'))?.enabled).toBe(true);
+  });
+
+  it('stops using a domain that worked when it turns this computer down', async () => {
+    const { coreDomain, state, options } = await working();
+    options.check = { ...NO_ANSWER, problem: 'device-proof' } as DeployCoreDomainCheck;
+
+    await coreDomain.check('srv');
+
+    const route = await state.coreDomain('srv');
+    expect(route?.enabled).toBe(false);
+    // The person did not turn it off, so it may be tried again when SSH does not get in.
+    expect(route?.turnedOff).toBeUndefined();
+  });
+
+  it('stops using a domain that was turned off from another computer', async () => {
+    const { coreDomain, core, state } = await working();
+    core.coreDomain = { ...core.coreDomain, enabled: false, ready: false };
+
+    await coreDomain.status('srv');
+
+    expect(await state.coreDomain('srv')).toMatchObject({ enabled: false, turnedOff: true });
+  });
+
+  it('remembers that the person turned it off, until it is on again', async () => {
+    const { coreDomain, state } = await working();
+
+    await coreDomain.disable('srv');
+    expect(await state.coreDomain('srv')).toMatchObject({ enabled: false, turnedOff: true });
+
+    await coreDomain.enable({
+      serverId: 'srv',
+      domain: 'core.example.com',
+      sources: [],
+      mode: 'cloudflare',
+      password: FAKE_CORE_PASSWORD,
+    });
+    expect((await state.coreDomain('srv'))?.turnedOff).toBeUndefined();
   });
 
   it('says a step-up is needed, and that only an Owner can turn it on', async () => {
