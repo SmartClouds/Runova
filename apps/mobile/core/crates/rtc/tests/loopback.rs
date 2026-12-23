@@ -105,6 +105,20 @@ async fn closing_one_side_ends_the_other() {
     );
 }
 
+/// Setting up takes a moment, and a cancel in that moment counts as much as a later one.
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_before_it_has_set_up_is_not_lost() {
+    let (signals, _kept) = mpsc::channel::<String>(8);
+    let controller = RtcDirect::new(Role::Controller, options(), signals);
+
+    controller.cancel().await;
+
+    let result = timeout(Duration::from_secs(20), controller.connect())
+        .await
+        .expect("it does not wait for an answer");
+    assert!(result.is_err());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_before_an_answer_stops_waiting() {
     let (signals, _kept) = mpsc::channel::<String>(8);

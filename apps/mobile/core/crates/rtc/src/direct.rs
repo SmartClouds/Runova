@@ -247,7 +247,8 @@ impl Direct for RtcDirect {
     }
 
     async fn cancel(&self) {
-        let _ = self.cancel.send(true);
+        // `send` drops the value while nothing listens yet, which is so until `connect` has set up.
+        self.cancel.send_replace(true);
     }
 }
 
