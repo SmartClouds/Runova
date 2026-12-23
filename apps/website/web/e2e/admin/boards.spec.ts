@@ -144,6 +144,79 @@ test('two people work on one board and see each other move', async ({ browser, o
   await shot(page, 'board');
 });
 
+test('everyone puts the boards in an order of their own', async ({ browser, owner }, info) => {
+  const mia = await person(owner, info.workerIndex);
+  const kai = await person(owner, info.workerIndex);
+  const teamId = await makeTeam(mia, [{ who: kai, role: 'member' }]);
+  for (const name of ['Archive', 'Hiring', 'Launch', 'Roadmap'])
+    await makeBoard(mia.api, teamId, name);
+  // The boards on a page, as far as they are drawn.
+  const tiles = (page: Page) => page.locator('[data-reorder-id]');
+  const shows = (page: Page, names: string[]) =>
+    expect(tiles(page).getByRole('link')).toHaveText(names);
+  const middle = async (page: Page, at: number) => {
+    const box = await tiles(page).nth(at).boundingBox();
+    if (!box) throw new Error(`There is no board ${at}.`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  const page = await pageOf(browser, mia);
+  const second = await pageOf(browser, mia);
+  const teammate = await pageOf(browser, kai);
+  for (const each of [page, second, teammate]) {
+    await each.goto('/account/boards');
+    await shows(each, ['Archive', 'Hiring', 'Launch', 'Roadmap']);
+  }
+
+  // Dragged by its picture. The others make room, and letting go does not open it.
+  const [from, to] = [await middle(page, 0), await middle(page, 2)];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await expect(tiles(page).first()).toHaveAttribute('data-lifted', 'true');
+  await shot(page, 'home, dragging');
+  await page.mouse.up();
+  await shows(page, ['Hiring', 'Launch', 'Archive', 'Roadmap']);
+  await expect(page).toHaveURL(/\/account\/boards\/?$/);
+  // The same person's other page follows, and a teammate keeps their own order.
+  await shows(second, ['Hiring', 'Launch', 'Archive', 'Roadmap']);
+  await teammate.reload();
+  await shows(teammate, ['Archive', 'Hiring', 'Launch', 'Roadmap']);
+
+  // The keyboard does the same, and it is all there after a reload.
+  await page.getByRole('button', { name: 'Move Roadmap' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: 'Move Roadmap' })).toBeFocused();
+  await shows(second, ['Hiring', 'Launch', 'Roadmap', 'Archive']);
+  await page.reload();
+  await shows(page, ['Hiring', 'Launch', 'Roadmap', 'Archive']);
+
+  // On a phone a finger drags it by its handle, and the page does not scroll away under it.
+  const phone = await pageOf(browser, mia, { width: 360, height: 780 });
+  await phone.goto('/account/boards');
+  await shows(phone, ['Hiring', 'Launch', 'Roadmap', 'Archive']);
+  const grip = await phone.getByRole('button', { name: 'Move Hiring' }).boundingBox();
+  if (!grip) throw new Error('There is no handle.');
+  const [first, next] = [await middle(phone, 0), await middle(phone, 1)];
+  const finger = await phone.context().newCDPSession(phone);
+  const start = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', way = 0) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [{ x: start.x + (next.x - first.x) * way, y: start.y + (next.y - first.y) * way }],
+    });
+  await touch('touchStart');
+  for (let step = 1; step <= 10; step += 1) await touch('touchMove', step / 10);
+  await expect(tiles(phone).first()).toHaveAttribute('data-lifted', 'true');
+  await shot(phone, 'phone home, dragging');
+  await touch('touchEnd');
+  await shows(phone, ['Launch', 'Hiring', 'Roadmap', 'Archive']);
+  await shows(second, ['Launch', 'Hiring', 'Roadmap', 'Archive']);
+});
+
 test('a card holds text, people, a checklist, a file and what others say', async ({
   browser,
   owner,

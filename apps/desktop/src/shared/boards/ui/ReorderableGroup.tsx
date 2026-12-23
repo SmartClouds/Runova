@@ -337,7 +337,11 @@ export function ReorderableGroup<T>({
       onPointerMove={move}
       onPointerUp={(event) => end(event, true)}
       onPointerCancel={(event) => end(event, false)}
-      onLostPointerCapture={(event) => end(event, false)}
+      onLostPointerCapture={(event) => {
+        // A finger's pointer first belongs to whatever it touched, such as the icon in the grip. That
+        // loses it when the grip takes it over, which is the start of the drag and not its end.
+        if (event.target === dragRef.current?.grip) end(event, false);
+      }}
     >
       {leading}
       {order.map((item, index) => {

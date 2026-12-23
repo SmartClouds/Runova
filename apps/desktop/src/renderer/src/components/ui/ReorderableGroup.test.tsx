@@ -343,6 +343,31 @@ describe('ReorderableGroup', () => {
     // Chromium sends the click that ends a press to the element holding the pointer, and to the
     // element under it otherwise. A grip that held the pointer on press therefore swallowed the
     // click of any button inside it, so no rail tile could be opened.
+    it("goes on when what a finger touched gives the pointer to the grip, and ends at the grip's own loss", () => {
+      // A touch belongs to the very element under the finger, such as the icon in the grip, until
+      // the grip takes it over. The browser tells that element, and the word of it bubbles up.
+      trackCapture();
+      const { container, onMove } = setup({
+        row: (item, motion) => (
+          <div {...motion.itemProps} data-lifted={String(motion.lifted)}>
+            <span data-testid={`grip-${item.id}`} onPointerDown={motion.onGripPointerDown}>
+              <i data-testid={`icon-${item.id}`} />
+            </span>
+          </div>
+        ),
+      });
+      const icon = screen.getByTestId('icon-a');
+      fireEvent.pointerDown(icon, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+      fireEvent.pointerMove(icon, { clientX: 0, clientY: 30, pointerId: 1 });
+      fireEvent.lostPointerCapture(icon, { pointerId: 1 });
+      expect(itemFor(container, 'a').dataset.lifted).toBe('true');
+
+      moveTo('a', 0, 70);
+      fireEvent.lostPointerCapture(grip('a'), { pointerId: 1 });
+      expect(itemFor(container, 'a').dataset.lifted).toBe('false');
+      expect(onMove).not.toHaveBeenCalled();
+    });
+
     it('lets a click reach a button inside the grip after a press that did not move', () => {
       const held = trackCapture();
       const onOpen = vi.fn();
