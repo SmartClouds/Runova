@@ -210,7 +210,7 @@ fn state_of(render: &RenderDto) -> StudioRenderState {
 
 fn percent_of(render: &RenderDto) -> Option<f64> {
     (render.status == "running" && render.total > 0)
-        .then(|| render.done as f64 * 100.0 / render.total as f64)
+        .then_some(render.done as f64 * 100.0 / render.total as f64)
 }
 
 fn render_label(render: &RenderDto) -> String {
