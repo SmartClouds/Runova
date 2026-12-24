@@ -158,9 +158,9 @@ class MainActivity : FragmentActivity(), ViewListener {
             this,
         )
         engine = core.engine()
-        phoneLock.start()
         // Back to where the person was, also after the phone ended the app.
         engine.savedPlace().tab?.let { tab = it }
+        phoneLock.start()
         // Files computers send to the phone go to a folder of the app's own (E114).
         engine.setReceiveFolder(receivedFolder().absolutePath)
         // Boards say dates in the phone's own time zone (E144).
