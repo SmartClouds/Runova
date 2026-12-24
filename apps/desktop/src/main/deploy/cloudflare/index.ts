@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import { app, ipcMain } from 'electron';
 import type { SshRoute } from '../../../shared/apiTypes';
 import type { ICoreHub } from '../../../shared/deploy/protocol/generated/TypedSignalR.Client/Runova.ServerCore.Contracts';
+import { IPC } from '../../../shared/ipcChannels';
 import { registerCloudflareHandlers } from '../../ipc/cloudflare';
 import { registerCloudflareEmailGateHandlers } from '../../ipc/cloudflareEmailGate';
 import { registerCloudflareServerHandlers } from '../../ipc/cloudflareServer';
 import { registerCloudflareTunnelHandlers } from '../../ipc/cloudflareTunnel';
+import { registerSecureAccessHandlers } from '../../ipc/secureAccess';
+import { sendToWindow } from '../../ipc/send';
 import { getMainWindow } from '../../mainWindow';
 import { readTunnelSsh, updateTunnelSsh } from '../../ssh/savedServers';
 import {
@@ -19,8 +22,11 @@ import {
 import { store } from '../../store';
 import { isE2E } from '../../testMode';
 import type { OnLinkConnection } from '../coreCalls';
+import type { DeployCoreDomain } from '../coreDomain/service';
 import type { AccessPassLookup } from '../coreDomain/transport';
+import type { DeployFirewall } from '../firewall';
 import { setLiveDeployServices } from '../liveServices';
+import { SecureAccess } from '../secureAccess/service';
 import { CloudflareEmailGateOps, type EmailGateServer } from './emailGate';
 import { CloudflareGeolocation } from './geolocation';
 import { addressesFromCore, addressesOfHost, type ServerAddresses } from './pointDomain';
@@ -49,10 +55,17 @@ export interface CloudflareCoreAccess {
   /** Drops the server's SSH connections and its link, so new ones take its new route. */
   resetSsh: (serverId: string) => void;
   withCoreDomainHub: <T>(serverId: string, work: (hub: ICoreHub) => Promise<T>) => Promise<T>;
+  /** What secure access (E186) puts together with the tunnel. */
+  coreDomain: DeployCoreDomain;
+  firewall: DeployFirewall;
+  isDevHost: (serverId: string) => boolean;
 }
 
 /** How long point-domain waits for a core's addresses before using the saved host. */
 const CORE_ADDRESS_TIMEOUT_MS = 8_000;
+
+/** Nothing answers at the domains of the recorded fake, so an e2e run gives up on them soon. */
+const E2E_PROOF_MS = 10_000;
 
 /**
  * The recorded Cloudflare fake for e2e runs, served on loopback by the test. Honoured only in an
@@ -178,6 +191,22 @@ export function registerCloudflareIpc(core?: CloudflareCoreAccess): void {
     });
     setLiveDeployServices({ cloudflareTunnel: tunnelOps });
     registerCloudflareTunnelHandlers({ ipc: ipcMain, ops: tunnelOps, guard });
+    const secureAccess = new SecureAccess({
+      tunnel: tunnelOps,
+      coreDomain: core.coreDomain,
+      firewall: core.firewall,
+      cloudflare: service,
+      links: { call: core.call },
+      roles: core.roles,
+      onLinkConnection: core.onLinkConnection,
+      withCoreDomainHub: core.withCoreDomainHub,
+      serverName: core.serverName,
+      isDevHost: core.isDevHost,
+      proofMs: cloudflareApiBase() ? E2E_PROOF_MS : undefined,
+      changed: (run) => sendToWindow(getMainWindow(), IPC.secureAccess.onChanged, run),
+    });
+    setLiveDeployServices({ secureAccess });
+    registerSecureAccessHandlers({ ipc: ipcMain, access: secureAccess, guard });
     const emailGate = new CloudflareEmailGateOps({
       cloudflare: service,
       passes: state,

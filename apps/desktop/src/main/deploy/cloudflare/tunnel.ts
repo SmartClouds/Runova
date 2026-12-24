@@ -106,6 +106,21 @@ export function planTunnelRecords(
   return { deletes, patches, posts };
 }
 
+/** A name to point at the tunnel before the core hears of it. */
+export interface TunnelNameClaim {
+  domain: string;
+  /** The name is the server's own already, so its address records may go. */
+  replace: boolean;
+}
+
+/** What becomes of names Runova made itself when the tunnel goes. */
+export interface TunnelCleanUpNames {
+  /** Taken out of DNS. */
+  remove?: string[];
+  /** Pointed at the server without Cloudflare's proxy, as they were before. */
+  dnsOnly?: string[];
+}
+
 /** The step-up a change the guard refused needs, on the hub the change then goes over. */
 async function stepUp(
   hub: ICoreHub,
@@ -129,7 +144,8 @@ function clientOf(sshConnection: string): string | null {
   return client ? client : null;
 }
 
-function slug(name: string): string {
+/** A server's name as one DNS label. */
+export function slug(name: string): string {
   return (
     name
       .toLowerCase()
@@ -208,8 +224,10 @@ export class CloudflareTunnelOps {
   /**
    * Makes the tunnel at Cloudflare (or takes the server's own again) and hands the core its
    * token; the core's job installs cloudflared and connects. Nothing in the firewall changes.
+   * A claimed name gets its record first, so nobody looks it up before it is there and has the
+   * "no such name" remembered. Whatever this made goes again when the core does not start.
    */
-  async setUp(input: CloudflareTunnelSetupInput): Promise<JobInfo> {
+  async setUp(input: CloudflareTunnelSetupInput, claim?: TunnelNameClaim): Promise<JobInfo> {
     this.requireAdmin(input.serverId);
     // Nothing is made at Cloudflare for a server that cannot run the tunnel yet.
     if (!(await this.nginxReady(input.serverId))) throw new Error(NGINX_NOT_READY);
@@ -228,6 +246,7 @@ export class CloudflareTunnelOps {
         .then((tunnel) => (tunnel.deleted_at ? undefined : tunnel.id))
         .catch(() => undefined);
     }
+    let made = false;
     if (!tunnelId) {
       const created = await this.deps.cloudflare.useApi(accountId, 'tunnel', (api) =>
         api.zeroTrust.tunnels.cloudflared.create({
@@ -238,8 +257,34 @@ export class CloudflareTunnelOps {
       );
       if (!created.id) throw new Error('Cloudflare made the tunnel but did not say its id.');
       tunnelId = created.id;
+      made = true;
     }
     const id = tunnelId;
+    let release: (() => Promise<void>) | null = null;
+    try {
+      if (claim) release = await this.claimName(accountId, input.cloudflareAccountId, id, claim);
+      return await this.startTunnel(input, accountId, id, name);
+    } catch (error) {
+      await release?.().catch(() => undefined);
+      if (made) {
+        await this.deps.cloudflare
+          .useApi(accountId, 'tunnel', (api) =>
+            api.zeroTrust.tunnels.cloudflared.delete(id, {
+              account_id: input.cloudflareAccountId,
+            }),
+          )
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  private async startTunnel(
+    input: CloudflareTunnelSetupInput,
+    accountId: string,
+    id: string,
+    name: string,
+  ): Promise<JobInfo> {
     const token = await this.deps.cloudflare.useApi(accountId, 'tunnel', (api) =>
       api.zeroTrust.tunnels.cloudflared.token.get(id, { account_id: input.cloudflareAccountId }),
     );
@@ -259,9 +304,10 @@ export class CloudflareTunnelOps {
   /**
    * Once the tunnel is connected: one catch-all route to nginx (and SSH's name to sshd), every
    * name of the server in the tunnel's account pointed at the tunnel, and Cloudflare Access in
-   * front of SSH's name with a service token only this app holds.
+   * front of SSH's name with a service token only this app holds. With `only`, the other names
+   * stay where they point.
    */
-  async route(serverId: string): Promise<CloudflareTunnelRouteResult> {
+  async route(serverId: string, only?: readonly string[]): Promise<CloudflareTunnelRouteResult> {
     this.requireAdmin(serverId);
     const status = await this.status(serverId);
     const { tunnelId, accountTag, tunnelPort } = status;
@@ -294,6 +340,7 @@ export class CloudflareTunnelOps {
     const skipped: string[] = [];
     const byZone = new Map<string, string[]>();
     for (const domain of domains) {
+      if (only && !only.includes(domain.domain)) continue;
       if (!domain.zoneId || domain.cloudflareAccountId !== accountTag) {
         skipped.push(domain.domain);
         continue;
@@ -302,33 +349,140 @@ export class CloudflareTunnelOps {
     }
     const target = tunnelTarget(tunnelId);
     for (const [zoneId, names] of byZone) {
-      const plan = planTunnelRecords(names, target, await this.deps.cloudflare.listRecords(zoneId));
-      if (plan.deletes.length + plan.patches.length + plan.posts.length > 0) {
-        await this.deps.cloudflare.useApi(accountId, 'dns', (api) =>
-          api.dns.records.batch({
-            zone_id: zoneId,
-            deletes: plan.deletes.map((record) => ({ id: record.id })),
-            patches: plan.patches.map((record) => ({
-              id: record.id,
-              type: 'CNAME',
-              name: record.name,
-              content: target,
-              proxied: true,
-              ttl: 1,
-            })),
-            posts: plan.posts.map((name) => ({
-              type: 'CNAME',
-              name,
-              content: target,
-              proxied: true,
-              ttl: 1,
-            })),
-          } as RecordBatchParams),
-        );
-      }
+      const records = await this.deps.cloudflare.listRecords(zoneId);
+      await this.pointAtTunnel(accountId, zoneId, names, target, records);
       routed.push(...names);
     }
     return { routed, skipped };
+  }
+
+  private async pointAtTunnel(
+    accountId: string,
+    zoneId: string,
+    names: string[],
+    target: string,
+    existing: CloudflareDnsRecord[],
+  ): Promise<void> {
+    const plan = planTunnelRecords(names, target, existing);
+    if (plan.deletes.length + plan.patches.length + plan.posts.length === 0) return;
+    await this.deps.cloudflare.useApi(accountId, 'dns', (api) =>
+      api.dns.records.batch({
+        zone_id: zoneId,
+        deletes: plan.deletes.map((record) => ({ id: record.id })),
+        patches: plan.patches.map((record) => ({
+          id: record.id,
+          type: 'CNAME',
+          name: record.name,
+          content: target,
+          proxied: true,
+          ttl: 1,
+        })),
+        posts: plan.posts.map((name) => ({
+          type: 'CNAME',
+          name,
+          content: target,
+          proxied: true,
+          ttl: 1,
+        })),
+      } as RecordBatchParams),
+    );
+  }
+
+  /** The names this server answers, and where each is held. */
+  async names(serverId: string): Promise<CloudflareTunnelDomain[]> {
+    return this.domains(
+      serverId,
+      await this.status(serverId),
+      await this.deps.cloudflare.allZones(),
+    );
+  }
+
+  /** Points one name at the tunnel that is on already. */
+  async claim(serverId: string, claim: TunnelNameClaim): Promise<void> {
+    this.requireAdmin(serverId);
+    const { tunnelId, accountTag } = await this.status(serverId);
+    if (!tunnelId || !accountTag) throw new Error('Set the tunnel up first.');
+    await this.claimName(await this.accountFor(accountTag), accountTag, tunnelId, claim);
+  }
+
+  /** Takes one name off the tunnel and out of DNS. */
+  async release(serverId: string, domain: string): Promise<void> {
+    this.requireAdmin(serverId);
+    const { tunnelId, accountTag } = await this.status(serverId);
+    const zone = zoneOf(domain, await this.deps.cloudflare.allZones());
+    if (!tunnelId || !zone || zone.cloudflareAccountId !== accountTag) return;
+    const ours = (await this.deps.cloudflare.listRecords(zone.id)).filter(
+      (record) =>
+        record.name === domain &&
+        record.type === 'CNAME' &&
+        record.content === tunnelTarget(tunnelId),
+    );
+    if (ours.length === 0) return;
+    await this.deps.cloudflare.useApi(zone.accountId, 'dns', (api) =>
+      api.dns.records.batch({
+        zone_id: zone.id,
+        deletes: ours.map((record) => ({ id: record.id })),
+      }),
+    );
+  }
+
+  /** How this app reaches the server's SSH from now on; null is its own address. */
+  async useSshRoute(serverId: string, route: SshRoute | null): Promise<void> {
+    await this.deps.tunnelSsh.update(serverId, (current) => current, route);
+    this.deps.resetSsh(serverId);
+  }
+
+  /**
+   * Points one name at the tunnel, and answers with what puts its records back. A name that
+   * leads somewhere else already is refused rather than taken over.
+   */
+  private async claimName(
+    accountId: string,
+    accountTag: string,
+    tunnelId: string,
+    claim: TunnelNameClaim,
+  ): Promise<() => Promise<void>> {
+    const name = claim.domain.trim().toLowerCase();
+    const zone = zoneOf(name, await this.deps.cloudflare.allZones());
+    if (!zone || zone.cloudflareAccountId !== accountTag) {
+      throw new Error(`${name} is not in the Cloudflare account that holds the tunnel.`);
+    }
+    const target = tunnelTarget(tunnelId);
+    const records = await this.deps.cloudflare.listRecords(zone.id);
+    const others = records.filter(
+      (record) => record.name === name && !(record.type === 'CNAME' && record.content === target),
+    );
+    if (others.some((record) => !claim.replace || !ADDRESS_TYPES.has(record.type))) {
+      throw new Error(
+        `${name} already has a DNS record for something else. Pick another name, so nothing that uses it stops working.`,
+      );
+    }
+    await this.pointAtTunnel(accountId, zone.id, [name], target, records);
+    const had = new Set(records.map((record) => record.id));
+    return async () => {
+      const now = await this.deps.cloudflare.listRecords(zone.id);
+      const ours = now.filter(
+        (record) =>
+          record.name === name &&
+          record.type === 'CNAME' &&
+          record.content === target &&
+          (!had.has(record.id) || others.some((other) => other.id === record.id)),
+      );
+      if (ours.length === 0) return;
+      await this.deps.cloudflare.useApi(accountId, 'dns', (api) =>
+        api.dns.records.batch({
+          zone_id: zone.id,
+          deletes: ours.map((record) => ({ id: record.id })),
+          posts: others.map((record) => ({
+            type: record.type,
+            name,
+            content: record.content,
+            proxied: record.proxied,
+            ttl: 1,
+          })),
+        } as RecordBatchParams),
+      );
+    };
   }
 
   async closePorts(
@@ -450,9 +604,13 @@ export class CloudflareTunnelOps {
   /**
    * After the tunnel is off: the names point straight at the server again (proxied, so the
    * origin lock can take over), and the tunnel, SSH's Access and the Mesh node go at Cloudflare.
-   * SSH goes straight to the server again.
+   * SSH goes straight to the server again. Names Runova made for itself can be taken out instead.
    */
-  async cleanUp(serverId: string, pointBack: boolean): Promise<CloudflareTunnelRouteResult> {
+  async cleanUp(
+    serverId: string,
+    pointBack: boolean,
+    own: TunnelCleanUpNames = {},
+  ): Promise<CloudflareTunnelRouteResult> {
     this.requireAdmin(serverId);
     const status = await this.status(serverId);
     if (status.enabled) throw new Error('Turn the tunnel off first.');
@@ -462,34 +620,41 @@ export class CloudflareTunnelOps {
     if (tunnelId && accountTag) {
       const accountId = await this.accountFor(accountTag);
       const target = tunnelTarget(tunnelId);
-      if (pointBack) {
-        const addresses = await this.deps.addresses(serverId);
+      const remove = new Set(own.remove?.map((name) => name.toLowerCase()));
+      const dnsOnly = new Set(own.dnsOnly?.map((name) => name.toLowerCase()));
+      if (pointBack || remove.size > 0) {
+        const addresses = pointBack ? await this.deps.addresses(serverId) : { ipv4: [], ipv6: [] };
         for (const zone of (await this.deps.cloudflare.allZones()).filter(
           (candidate) => candidate.cloudflareAccountId === accountTag,
         )) {
           const records = await this.deps.cloudflare.listRecords(zone.id);
-          const names = [
-            ...new Set(
-              records
-                .filter((record) => record.type === 'CNAME' && record.content === target)
-                .map((record) => record.name),
-            ),
-          ];
-          if (names.length === 0) continue;
+          const onTunnel = records.filter(
+            (record) => record.type === 'CNAME' && record.content === target,
+          );
+          const gone = onTunnel.filter((record) => remove.has(record.name));
+          const names = pointBack
+            ? [...new Set(onTunnel.map((record) => record.name))].filter(
+                (name) => !remove.has(name),
+              )
+            : [];
+          if (names.length + gone.length === 0) continue;
           const changes = planChanges({ names, addresses, proxied: true, existing: records });
           await this.deps.cloudflare.useApi(accountId, 'dns', (api) =>
             api.dns.records.batch({
               zone_id: zone.id,
-              deletes: changes
-                .filter((change) => change.action === 'delete')
-                .map((change) => ({ id: change.recordId })),
+              deletes: [
+                ...gone.map((record) => ({ id: record.id })),
+                ...changes
+                  .filter((change) => change.action === 'delete')
+                  .map((change) => ({ id: change.recordId })),
+              ],
               posts: changes
                 .filter((change) => change.action === 'create')
                 .map((change) => ({
                   type: change.type,
                   name: change.name,
                   content: change.content,
-                  proxied: true,
+                  proxied: !dnsOnly.has(change.name),
                   ttl: 1,
                 })),
             } as RecordBatchParams),

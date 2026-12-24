@@ -364,7 +364,9 @@ The backup is checked with its passphrase before anything changes. Then the core
 
 ### Connection
 
-The **Connection** tab holds the core domain and direct TLS settings that decide how this app reaches the core when SSH is not available. See [Core domain](deploy-websites-certificates.md#core-domain) and [Direct TLS](deploy-websites-certificates.md#direct-tls).
+The **Connection** tab starts with **Secure access**: pick a name and press one button, and Runova sets up the DNS record, the tunnel and the firewall, and closes the ports once this computer got in through the name. See [Secure access](cloudflare.md#secure-access).
+
+Under **Advanced** are the core domain and direct TLS settings that decide how this app reaches the core when SSH is not available, for setting them up by hand. See [Core domain](deploy-websites-certificates.md#core-domain) and [Direct TLS](deploy-websites-certificates.md#direct-tls).
 
 ## Tips
 

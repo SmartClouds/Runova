@@ -72,7 +72,12 @@ describe('savedServerEndpoint through the tunnel (E95)', () => {
       server({ id: 'srv-2', cloudflareTunnel: { meshAddress: '100.96.0.13' } }),
     ]);
 
-    expect((await saved.savedServerEndpoint('srv-1')).host).toBe('100.96.0.12');
+    expect(await saved.savedServerEndpoint('srv-1')).toMatchObject({
+      host: '100.96.0.12',
+      directHost: 'prod.example',
+    });
+    expect(await saved.savedServerEndpoint('srv-2')).not.toHaveProperty('directHost');
+    expect(await saved.savedServerAddress('srv-1')).toEqual({ host: '100.96.0.12', port: 22 });
     expect(await saved.savedServerEndpoint('srv-2')).not.toHaveProperty('via');
     expect((await saved.savedServerEndpoint('srv-2')).host).toBe('prod.example');
   });

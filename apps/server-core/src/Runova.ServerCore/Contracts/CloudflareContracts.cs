@@ -186,7 +186,8 @@ public sealed record CloudflareTunnelStatus(
     FirewallChangeState? ChangeState = null,
     string? LastError = null,
     long? LastConnectedAtUnixMs = null,
-    long? DownSinceUnixMs = null);
+    long? DownSinceUnixMs = null,
+    bool WatchesCoreDomain = false);
 
 /// <summary>
 /// Starts the tunnel the app made at Cloudflare. Token is write-only: the core seals it and only

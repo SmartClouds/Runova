@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Runova.ServerCore.Cloudflare;
 using Runova.ServerCore.Contracts;
+using Runova.ServerCore.CoreDomain;
 using Runova.ServerCore.Data;
 using Runova.ServerCore.Firewall;
 using Runova.ServerCore.Jobs;
@@ -391,5 +392,137 @@ public sealed class HubCloudflareTunnelTests
         Assert.False(Reaches(harness, App, 22));
         Assert.False(status.BreakGlassOpen);
         Assert.Equal(CloudflareTunnelState.Connected, status.State);
+    }
+
+    /// <summary>The tunnel up, the web ports closed, SSH limited and the core domain on: the state the watchdog guards.</summary>
+    private static async Task LimitSshAsync(AuthHarness harness, HubConnection hub, TunnelSshMode mode, bool breakGlass = true)
+    {
+        await SetUpAsync(harness, hub);
+        await CloseWebAsync(harness, hub);
+        harness.Services.GetRequiredService<FakeCallerConnections>().Client = IPAddress.Loopback;
+        await using (var tunneled = await WebHubTests.ConnectAsync(harness))
+        {
+            var applied = await tunneled.InvokeAsync<CloudflareTunnelResult>(nameof(ICoreHub.ApplyTunnelSsh), new TunnelSshRequest(TunnelSshMode.Cloudflare), Cancel);
+            await ConfirmAsync(harness, applied.ChangeSet!.Id);
+        }
+
+        await StatusAsync(hub);
+        await using (var scope = harness.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+            (await db.CloudflareTunnel.SingleAsync(Cancel)).SshMode = mode;
+            await db.SaveChangesAsync(Cancel);
+        }
+
+        harness.Services.GetRequiredService<CoreDomainStore>().Write(
+            new CoreDomainSettings(true, "core.example.com", 18081, CoreDomainSettings.NewKey(), [], Mode: CoreDomainMode.Cloudflare));
+        await hub.InvokeAsync<CloudflareTunnelStatus>(nameof(ICoreHub.SetTunnelBreakGlass), new TunnelBreakGlassRequest(breakGlass, 10), Cancel);
+    }
+
+    private static async Task PassAsync(AuthHarness harness, int minutes)
+    {
+        var service = harness.Services.GetRequiredService<CloudflareTunnelService>();
+        await service.TickAsync(Cancel);
+        harness.Clock!.Advance(TimeSpan.FromMinutes(minutes));
+        await service.TickAsync(Cancel);
+    }
+
+    [Theory]
+    [InlineData(TunnelSshMode.Closed)]
+    [InlineData(TunnelSshMode.Cloudflare)]
+    public async Task A_domain_that_stops_answering_opens_ssh_even_with_the_tunnel_up_and_its_return_closes_it(TunnelSshMode mode)
+    {
+        var (harness, hub) = await StartAsync();
+        await using var _ = harness;
+        await using var __ = hub;
+        await LimitSshAsync(harness, hub, mode);
+        var reach = harness.Services.GetRequiredService<FakeCoreDomainReach>();
+
+        reach.Problem = "The name does not resolve.";
+        await PassAsync(harness, 9);
+        var stillClosed = Reaches(harness, App, 22);
+        await PassAsync(harness, 2);
+        var opened = Reaches(harness, App, 22);
+        var down = await StatusAsync(hub);
+
+        reach.Problem = null;
+        await PassAsync(harness, 4);
+        var notYet = Reaches(harness, App, 22);
+        await PassAsync(harness, 2);
+        var status = await StatusAsync(hub);
+
+        Assert.Equal("core.example.com", reach.Asked);
+        Assert.False(stillClosed);
+        Assert.True(opened);
+        Assert.True(down.BreakGlassOpen);
+        Assert.Contains(down.Warnings, warning => warning.Contains("The name does not resolve.", StringComparison.Ordinal));
+        Assert.True(notYet);
+        Assert.False(Reaches(harness, App, 22));
+        Assert.False(status.BreakGlassOpen);
+        Assert.DoesNotContain(status.Warnings, warning => warning.Contains("does not answer", StringComparison.Ordinal));
+        Assert.True(status.WatchesCoreDomain);
+    }
+
+    [Fact]
+    public async Task A_domain_that_stops_answering_opens_nothing_with_break_glass_off()
+    {
+        var (harness, hub) = await StartAsync();
+        await using var _ = harness;
+        await using var __ = hub;
+        await LimitSshAsync(harness, hub, TunnelSshMode.Closed, breakGlass: false);
+        harness.Services.GetRequiredService<FakeCoreDomainReach>().Problem = "The name does not resolve.";
+
+        await PassAsync(harness, 60);
+
+        Assert.False(Reaches(harness, App, 22));
+    }
+
+    [Fact]
+    public async Task A_short_break_of_the_domain_starts_the_wait_over()
+    {
+        var (harness, hub) = await StartAsync();
+        await using var _ = harness;
+        await using var __ = hub;
+        await LimitSshAsync(harness, hub, TunnelSshMode.Closed);
+        var reach = harness.Services.GetRequiredService<FakeCoreDomainReach>();
+
+        reach.Problem = "Cloudflare answered 530.";
+        await PassAsync(harness, 6);
+        reach.Problem = null;
+        await PassAsync(harness, 1);
+        reach.Problem = "Cloudflare answered 530.";
+        await PassAsync(harness, 6);
+
+        Assert.False(Reaches(harness, App, 22));
+    }
+
+    [Fact]
+    public async Task A_tunnel_that_goes_down_after_the_domain_does_not_start_the_wait_over()
+    {
+        var (harness, hub) = await StartAsync();
+        await using var _ = harness;
+        await using var __ = hub;
+        await LimitSshAsync(harness, hub, TunnelSshMode.Closed);
+
+        harness.Services.GetRequiredService<FakeCoreDomainReach>().Problem = "Cloudflare answered 530.";
+        await PassAsync(harness, 6);
+        harness.Services.GetRequiredService<FakeCloudflared>().Connected = false;
+        await PassAsync(harness, 5);
+
+        Assert.True(Reaches(harness, App, 22));
+    }
+
+    [Fact]
+    public async Task With_ssh_open_the_domain_is_not_watched()
+    {
+        var (harness, hub) = await StartAsync();
+        await using var _ = harness;
+        await using var __ = hub;
+        await SetUpAsync(harness, hub);
+        await CloseWebAsync(harness, hub);
+
+        await PassAsync(harness, 1);
+
+        Assert.Null(harness.Services.GetRequiredService<FakeCoreDomainReach>().Asked);
     }
 }

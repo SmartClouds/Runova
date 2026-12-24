@@ -15,7 +15,9 @@ import {
  * (which never shows it back), and the DevHost is locked to Cloudflare's ranges with the
  * firewall's own countdown, kept over a new connection. Then the DevHost goes behind a Cloudflare
  * Tunnel (E95): made at the fake, connected by the DevHost's pretend cloudflared, its names
- * routed, its web ports closed with the countdown, and turned off again.
+ * routed, its web ports closed with the countdown, and turned off again. Last, secure access (E186)
+ * runs up to its proof: nobody can reach the DevHost through a domain, so it has to stop there with
+ * every port still open, and undo what it made.
  */
 
 test.skip(!dotnetAvailable(), 'needs the .NET SDK to build the server core DevHost');
@@ -189,4 +191,56 @@ test('puts the DevHost behind a Cloudflare Tunnel and turns it off again', async
   await keepChange(page);
   await expect(page.getByText('Off: no tunnel on this server')).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => tunnel?.deleted, { timeout: 30_000 }).toBe(true);
+});
+
+test('stops secure access before any port closes when the domain cannot be reached', async () => {
+  test.setTimeout(240_000);
+  if (!devHost || !cloudflare) throw new Error('DevHost or the Cloudflare fake did not start');
+  launched = await launchApp({
+    settings: {},
+    env: {
+      RUNOVA_DEPLOY_DEV_CORE: String(devHost.port),
+      RUNOVA_E2E_CLOUDFLARE_API: cloudflare.base,
+    },
+  });
+  const { page } = launched;
+  await signIn(page);
+  await saveToken(page);
+  await page
+    .getByRole('navigation', { name: 'Servers' })
+    .getByRole('button', { name: /DevHost/ })
+    .click();
+  const sections = page.getByRole('navigation', { name: 'Server sections' });
+  await sections.getByRole('button', { name: 'Security' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
+
+  await expect(page.getByLabel('Name for this server')).toHaveValue('runova-devhost', {
+    timeout: 30_000,
+  });
+  await expect(page.getByText('runova-devhost.example.com is free')).toBeVisible();
+  await page.getByRole('button', { name: 'Turn on secure access' }).click();
+  const proof = page.getByRole('dialog', { name: 'Confirm it is you' });
+  const steps = page.getByRole('list', { name: 'Steps' });
+  await expect(proof.or(steps)).toBeVisible({ timeout: 30_000 });
+  if (await proof.isVisible()) {
+    await proof.getByLabel('Password', { exact: true }).fill(DEV_PASSWORD);
+    await proof.getByRole('button', { name: 'Confirm' }).click();
+  }
+
+  await expect(steps.getByText(/No port was closed/)).toBeVisible({ timeout: 90_000 });
+  const names = () =>
+    [...(cloudflare?.fake.zones.values() ?? [])].flatMap((zone) =>
+      zone.records.map((record) => record.name),
+    );
+  expect(names()).toContain('runova-devhost.example.com');
+  await sections.getByRole('button', { name: 'Firewall' }).click();
+  await expect(page.getByText(/ports 80 and 443 are still open to everyone/)).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await sections.getByRole('button', { name: 'Security' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByLabel('Name for this server')).toBeVisible({ timeout: 60_000 });
+  expect(names()).not.toContain('runova-devhost.example.com');
 });

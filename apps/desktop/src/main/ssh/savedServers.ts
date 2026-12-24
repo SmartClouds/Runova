@@ -80,19 +80,23 @@ export async function savedServerAddress(
   serverId: string,
 ): Promise<Pick<SshEndpoint, 'host' | 'port' | 'via'>> {
   const server = await findSavedServer(serverId);
-  return { port: server.port, ...(await routeOf(server, server.sshRoute)) };
+  const { directHost: _direct, ...way } = await routeOf(server, server.sshRoute);
+  return { port: server.port, ...way };
 }
 
 /** Through the tunnel (E95): the same login and pinned host key, another way to the server. */
 async function routeOf(
   server: StoredSshServer,
   route: SshRoute | undefined,
-): Promise<Pick<SshEndpoint, 'host' | 'via'>> {
+): Promise<Pick<SshEndpoint, 'host' | 'via' | 'directHost'>> {
   const tunnel = server.cloudflareTunnel;
-  if (route === 'mesh' && tunnel?.meshAddress) return { host: tunnel.meshAddress };
+  if (route === 'mesh' && tunnel?.meshAddress) {
+    return { host: tunnel.meshAddress, directHost: server.host };
+  }
   if (route === 'cloudflare' && tunnel?.hostname && tunnel.clientId && tunnel.clientSecret) {
     return {
       host: server.host,
+      directHost: server.host,
       via: {
         kind: 'cloudflare',
         hostname: tunnel.hostname,

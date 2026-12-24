@@ -361,4 +361,46 @@ public sealed class HubCoreDomainTests
         Assert.Null(harness.Services.GetRequiredService<SimulatedNginxMachine>().Text(SiteFile));
         Assert.Equal(["coreDomain.enable:success", "coreDomain.disable:success"], await AuditAsync(harness));
     }
+
+    private static async Task CloseSshAsync(AuthHarness harness, bool pending = false)
+    {
+        await using var scope = harness.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+        var row = await db.CloudflareTunnel.SingleAsync(Cancel);
+        if (pending)
+        {
+            (row.ChangeKind, row.PendingSshMode) = ("ssh", TunnelSshMode.Closed);
+        }
+        else
+        {
+            row.SshMode = TunnelSshMode.Closed;
+        }
+
+        await db.SaveChangesAsync(Cancel);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task With_ssh_closed_the_only_way_in_cannot_be_turned_off_or_moved(bool pending)
+    {
+        await using var harness = await AuthHarness.CreateAsync(CoreRoles.Owner, fakeClock: false);
+        await using var hub = await ConnectAsync(harness, stepUp: true);
+        await WebHubTests.SetUpNginxAsync(harness, hub);
+        await TunnelAsync(harness);
+        await EnableAsync(hub, mode: CoreDomainMode.Cloudflare);
+        await CloseSshAsync(harness, pending);
+
+        var off = await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<CoreDomainStatus>(nameof(ICoreHub.DisableCoreDomain), Cancel));
+        var moved = await Assert.ThrowsAsync<HubException>(() => EnableAsync(hub, "other.example.com", mode: CoreDomainMode.Cloudflare));
+        var limited = await Assert.ThrowsAsync<HubException>(() => EnableAsync(hub, sources: ["203.0.113.0/24"], mode: CoreDomainMode.Cloudflare));
+        var same = await EnableAsync(hub, mode: CoreDomainMode.Cloudflare);
+
+        Assert.All([off, moved, limited], refused => Assert.Contains("SSH is closed", refused.Message, StringComparison.Ordinal));
+        Assert.True(same.Ready, same.Error);
+        Assert.Equal(Domain, same.Domain);
+        Assert.Equal(
+            ["coreDomain.enable:success", "coreDomain.disable:denied", "coreDomain.enable:denied", "coreDomain.enable:denied", "coreDomain.enable:success"],
+            await AuditAsync(harness));
+    }
 }

@@ -5,6 +5,7 @@ import type { CloudflareService } from './cloudflare/service';
 import type { CloudflareTunnelOps } from './cloudflare/tunnel';
 import type { DeployDocker } from './docker';
 import type { DeployFirewall } from './firewall';
+import type { SecureAccess } from './secureAccess/service';
 import type { ServerBackups } from './serverBackups/service';
 import type { DeployService } from './service';
 import type { DeploySites } from './sites/deploySites';
@@ -31,6 +32,8 @@ export interface LiveDeployServices {
   /** DNS tokens and the origin lock on a server, for a phone (E101, E102). */
   cloudflareServer: CloudflareServerOps;
   cloudflareTunnel: CloudflareTunnelOps;
+  /** The domain, the tunnel and the firewall in one (E186), for a phone as well (E187). */
+  secureAccess: SecureAccess;
   /** Cloudflare's visitor location for a server's sites, for the traffic report (E109). */
   cloudflareGeolocation: CloudflareGeolocation;
   /** Website traffic and attacks (E109, E110), for the phone as well (E111). */

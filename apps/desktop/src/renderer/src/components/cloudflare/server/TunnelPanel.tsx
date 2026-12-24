@@ -7,6 +7,7 @@ import type {
 } from '@shared/deploy/protocol/generated/Runova.ServerCore.Contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   CircleCheck,
@@ -16,6 +17,7 @@ import {
   LockOpen,
   Power,
   Route,
+  Shield,
   Spinner,
   TriangleAlert,
 } from '@/components/icons';
@@ -133,6 +135,7 @@ export function TunnelPanel({
 }): React.JSX.Element {
   const id = useId();
   const queryClient = useQueryClient();
+  const [, setParams] = useSearchParams();
   const tunnel = useQuery({
     queryKey: queryKeys.cloudflareTunnel(serverId),
     queryFn: () => window.runova.cloudflareTunnel.status(serverId),
@@ -229,6 +232,23 @@ export function TunnelPanel({
             ' Setting it up replaces the IP lock: its rules go when the tunnel closes the ports.'}
         </p>
       )}
+      {!status.enabled && canOwn && (
+        <Notice
+          tone="primary"
+          icon={Shield}
+          action={
+            <Button
+              size="sm"
+              onClick={() => setParams({ server: serverId, view: 'security', tab: 'connection' })}
+            >
+              Open secure access
+            </Button>
+          }
+        >
+          The easy way is one button: secure access picks a name, sets up the tunnel and closes the
+          ports for you, in an order that cannot lock you out.
+        </Notice>
+      )}
       {on && (
         <dl className="settings-rows rounded-xl bg-foreground/[0.03] ring-1 ring-inset ring-foreground/[0.08]">
           {status.tunnelName && <Fact label="Tunnel">{status.tunnelName}</Fact>}
@@ -273,7 +293,7 @@ export function TunnelPanel({
             </label>
             <p className="text-xs text-muted-foreground">
               {status.breakGlassEnabled
-                ? `After ${status.breakGlassDelayMinutes} minutes down, the server opens SSH to everyone and closes it again once the tunnel is back.`
+                ? `After ${status.breakGlassDelayMinutes} minutes ${status.watchesCoreDomain ? 'down, or without an answer at the core domain' : 'down'}, the server opens SSH to everyone and closes it again once the tunnel is back.`
                 : "Off: if the tunnel fails with SSH closed, only your provider's console gets you in."}
             </p>
           </div>
@@ -303,7 +323,7 @@ export function TunnelPanel({
       {canAdmin && (
         <div className="flex flex-wrap gap-1.5">
           {(status.state === 'off' || status.state === 'failed') && (
-            <Button size="sm" disabled={!settled} onClick={() => setDialog('setup')}>
+            <Button size="sm" variant="soft" disabled={!settled} onClick={() => setDialog('setup')}>
               <Route className="h-3.5 w-3.5" />
               {status.state === 'failed' ? 'Try again' : 'Set up tunnel'}
             </Button>

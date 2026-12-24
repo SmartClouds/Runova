@@ -634,6 +634,7 @@ import { createPhrase } from './phrase';
 import { createProjectCleanup } from './projectCleanup';
 import { createRelay } from './relay';
 import { createRunnerCleanup } from './runnerCleanup';
+import { secureAccess } from './secureAccess';
 import { createSftp } from './sftp';
 import {
   createStudio,
@@ -3512,6 +3513,7 @@ const runovaApi = {
   cloudflare,
   cloudflareServer,
   cloudflareTunnel,
+  secureAccess,
   cloudflareEmailGate,
   pullRequests,
   github,

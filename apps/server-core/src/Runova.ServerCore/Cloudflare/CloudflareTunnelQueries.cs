@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Runova.ServerCore.Contracts;
 using Runova.ServerCore.Data;
 
 namespace Runova.ServerCore.Cloudflare;
@@ -18,5 +19,18 @@ internal static class CloudflareTunnelQueries
     {
         ArgumentNullException.ThrowIfNull(db);
         return db.CloudflareTunnel.AsNoTracking().AnyAsync(setting => setting.Id == CloudflareTunnelSetting.SingletonId && setting.Enabled, cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether SSH is closed to everyone behind the tunnel, or a change that closes it waits to be
+    /// kept: the core domain is then the only way in.
+    /// </summary>
+    public static Task<bool> SshClosedAsync(this CoreDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.CloudflareTunnel.AsNoTracking().AnyAsync(
+            setting => setting.Id == CloudflareTunnelSetting.SingletonId && setting.Enabled
+                && (setting.SshMode == TunnelSshMode.Closed || (setting.ChangeKind != null && setting.PendingSshMode == TunnelSshMode.Closed)),
+            cancellationToken);
     }
 }

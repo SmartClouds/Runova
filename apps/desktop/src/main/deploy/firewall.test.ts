@@ -255,6 +255,18 @@ describe('DeployFirewall', () => {
     );
   });
 
+  it('keeps a change over the one way in it is told to use, and no other', async () => {
+    const ssh = setup({ fresh: 'fails', coreDomain: true });
+    const change = await ssh.firewall.apply({ serverId: 'srv-1', changes: [open8080] });
+    const over = { serverId: 'srv-1', changeSetId: change.id };
+
+    await expect(ssh.firewall.confirm(over, 'ssh')).rejects.toThrow(/new SSH connection/);
+    expect(ssh.core.firewall.pending?.id).toBe(change.id);
+    expect((await ssh.firewall.confirm(over, 'coreDomain')).state).toBe('confirmed');
+    // Only the core domain's connection was opened.
+    expect(ssh.fresh).toHaveLength(1);
+  });
+
   it('refuses a second change while one waits, and a late confirmation', async () => {
     const { firewall, tick } = setup();
     const change = await firewall.apply({ serverId: 'srv-1', changes: [open8080] });

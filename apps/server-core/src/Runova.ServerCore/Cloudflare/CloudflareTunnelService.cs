@@ -49,6 +49,7 @@ internal sealed partial class CloudflareTunnelService(
     ICloudflared cloudflared,
     ICloudflaredHealth health,
     ICloudflareMesh mesh,
+    ICoreDomainReach reach,
     FirewallManager firewall,
     IFirewallBackendSource backends,
     ISshdSettings sshd,
@@ -81,6 +82,9 @@ internal sealed partial class CloudflareTunnelService(
     private readonly IDataProtector _protector = protection.CreateProtector(FrozenIdentifiers.CloudflareTunnelTokenPurpose);
 
     private long? _healthySince;
+
+    /// <summary>Since when the core domain does not answer while SSH is limited, and why. In memory: a restart only starts the wait over.</summary>
+    private (long Since, string Problem)? _domainDown;
 
     private long Now => time.GetUtcNow().ToUnixTimeMilliseconds();
 
@@ -468,6 +472,7 @@ internal sealed partial class CloudflareTunnelService(
         if (row is not { Enabled: true, LastConnectedAt: not null } || row.MetricsPort == 0)
         {
             _healthySince = null;
+            _domainDown = null;
             return;
         }
 
@@ -475,8 +480,15 @@ internal sealed partial class CloudflareTunnelService(
         var state = await health.ReadAsync(row.MetricsPort, cancellationToken);
         if (state.Ready)
         {
-            _healthySince ??= now;
             await SaveAsync(saved => (saved.LastConnectedAt, saved.DownSince) = (now, null), cancellationToken);
+            if (await DomainProblemAsync(row, cancellationToken) is { } problem)
+            {
+                await WatchDomainLockedAsync(row, problem, now, cancellationToken);
+                return;
+            }
+
+            _domainDown = null;
+            _healthySince ??= now;
             await alerts.ResolveAsync(AlertKind.CloudflareTunnelDown, AlertResource, cancellationToken);
             if (row.BreakGlassOpen && now - _healthySince.Value >= (long)options.HealthyBeforeClose.TotalMilliseconds)
             {
@@ -504,6 +516,50 @@ internal sealed partial class CloudflareTunnelService(
                 cancellationToken);
         }
 
+        // A domain that already did not answer while the tunnel was still up has waited since then.
+        var unreachable = TimeSpan.FromMilliseconds(now - Math.Min(downSince, _domainDown?.Since ?? downSince));
+        await OpenWhenDueAsync(row, unreachable, cancellationToken);
+    }
+
+    /// <summary>
+    /// What keeps the app from reaching the core domain, asked from outside; null when it answers.
+    /// Only looked at while SSH depends on Cloudflare, since then nobody could put it right.
+    /// </summary>
+    private async Task<string?> DomainProblemAsync(CloudflareTunnelSetting row, CancellationToken cancellationToken)
+    {
+        if (row.SshMode is not (TunnelSshMode.Closed or TunnelSshMode.Cloudflare))
+        {
+            return null;
+        }
+
+        return coreDomain.Read() is { Enabled: true, ThroughCloudflare: true, Domain: { } domain }
+            ? await reach.ProblemAsync(domain, cancellationToken)
+            : row.SshMode == TunnelSshMode.Closed ? "The core domain is off." : null;
+    }
+
+    /// <summary>cloudflared is connected, yet the domain does not answer: the same alert and the same wait.</summary>
+    private async Task WatchDomainLockedAsync(CloudflareTunnelSetting row, string problem, long now, CancellationToken cancellationToken)
+    {
+        _healthySince = null;
+        // A tunnel that was down until now already kept the domain from answering.
+        var since = _domainDown?.Since ?? row.DownSince ?? now;
+        _domainDown = (since, problem);
+        var down = TimeSpan.FromMilliseconds(now - since);
+        if (down >= options.DownAlertAfter)
+        {
+            await alerts.RaiseAsync(
+                AlertKind.CloudflareTunnelDown,
+                AlertResource,
+                AlertSeverity.Critical,
+                $"The tunnel is connected, but the core domain has not answered for {Minutes(down)}. {problem} Check its DNS record and the tunnel's route at Cloudflare.",
+                cancellationToken);
+        }
+
+        await OpenWhenDueAsync(row, down, cancellationToken);
+    }
+
+    private async Task OpenWhenDueAsync(CloudflareTunnelSetting row, TimeSpan down, CancellationToken cancellationToken)
+    {
         if (row is { BreakGlassEnabled: true, BreakGlassOpen: false } && row.SshMode != TunnelSshMode.Open
             && down >= TimeSpan.FromMinutes(row.BreakGlassDelayMinutes))
         {
@@ -524,7 +580,7 @@ internal sealed partial class CloudflareTunnelService(
                     AlertKind.TunnelBreakGlassOpened,
                     AlertResource,
                     AlertSeverity.Critical,
-                    "The Cloudflare Tunnel stayed down, so the core opened SSH to everyone as you asked. It closes SSH again once the tunnel has been back for a few minutes.",
+                    "The server could not be reached through Cloudflare, so the core opened SSH to everyone as you asked. It closes SSH again once Cloudflare has worked for a few minutes.",
                     CancellationToken.None);
             }
             else
@@ -565,6 +621,7 @@ internal sealed partial class CloudflareTunnelService(
                 saved.LastConnectedAt = null;
             },
             cancellationToken);
+        _domainDown = null;
         await alerts.ResolveAsync(AlertKind.CloudflareTunnelDown, AlertResource, cancellationToken);
         return await sites.ApplyAsync(null, cancellationToken);
     }
@@ -601,7 +658,12 @@ internal sealed partial class CloudflareTunnelService(
 
         if (row.BreakGlassOpen)
         {
-            warnings.Add("Break-glass opened SSH to everyone while the tunnel was down. It closes again once the tunnel has been back for a few minutes.");
+            warnings.Add("SSH is open to everyone, since the server could not be reached through Cloudflare. It closes again once that has worked for a few minutes.");
+        }
+
+        if (row.Enabled && _domainDown is { } domainDown)
+        {
+            warnings.Add($"The core domain does not answer from outside. {domainDown.Problem}");
         }
 
         var state = !row.Enabled ? (job?.State == JobState.Running ? CloudflareTunnelState.Installing : CloudflareTunnelState.Off)
@@ -618,7 +680,7 @@ internal sealed partial class CloudflareTunnelService(
         }
 
         return CloudflareTunnelMapper.ToStatus(
-            row, state, [.. webPorts], [.. sshPorts], [.. open], [.. warnings], tunnel.Connections, installed.Installed, installed.Version, changeState);
+            row, state, [.. webPorts], [.. sshPorts], [.. open], [.. warnings], tunnel.Connections, installed.Installed, installed.Version, changeState, watchesCoreDomain: true);
     }
 
     private async Task<CloudflareTunnelPreview> PreviewAsync(
@@ -792,7 +854,7 @@ internal sealed partial class CloudflareTunnelService(
     [LoggerMessage(Level = LogLevel.Information, Message = "The origin lock is on; its rules go once the tunnel closes the web ports.")]
     private static partial void LogLockStillOn(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Cloudflare Tunnel stayed down; break-glass opened SSH to everyone.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The server could not be reached through Cloudflare; break-glass opened SSH to everyone.")]
     private static partial void LogBreakGlassOpened(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Break-glass could not change the firewall: {Reason}")]

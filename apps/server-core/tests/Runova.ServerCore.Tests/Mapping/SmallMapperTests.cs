@@ -51,17 +51,17 @@ public sealed class SmallMapperTests
         };
 
         var status = CloudflareTunnelMapper.ToStatus(
-            row, CloudflareTunnelState.Connected, [80, 443], [22], ["Allow 22/tcp from anywhere"], ["careful"], 4, true, "2025.10.1", FirewallChangeState.Confirmed);
+            row, CloudflareTunnelState.Connected, [80, 443], [22], ["Allow 22/tcp from anywhere"], ["careful"], 4, true, "2025.10.1", FirewallChangeState.Confirmed, true);
 
         Assert.Equal(
             new CloudflareTunnelStatus(
                 true, CloudflareTunnelState.Connected, TunnelSshMode.Cloudflare, [80, 443], [22], ["Allow 22/tcp from anywhere"], ["careful"], 4, true, true, 45, false,
                 "c1744f8b-faa1-48a4-9e5c-02ac921467fa", "runova-devhost", "acc", "ssh.example.com", "2025.10.1", 18080, "100.96.0.9", job, change,
-                FirewallChangeState.Confirmed, "late", 10, 20),
+                FirewallChangeState.Confirmed, "late", 10, 20, true),
             status,
             new TunnelStatusComparer());
         Assert.DoesNotContain("sealed-token", System.Text.Json.JsonSerializer.Serialize(status), StringComparison.Ordinal);
-        Assert.Null(CloudflareTunnelMapper.ToStatus(new CloudflareTunnelSetting(), CloudflareTunnelState.Off, [], [], [], [], 0, false, null, null).TunnelPort);
+        Assert.Null(CloudflareTunnelMapper.ToStatus(new CloudflareTunnelSetting(), CloudflareTunnelState.Off, [], [], [], [], 0, false, null, null, true).TunnelPort);
     }
 
     /// <summary>Records hold arrays, which compare by reference; this compares them by content.</summary>

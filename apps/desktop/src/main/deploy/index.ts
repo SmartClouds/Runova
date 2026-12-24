@@ -267,9 +267,10 @@ export function registerDeployIpc(): void {
   });
 
   // The core domain (E44): the core behind a domain in nginx, tried before direct TLS and SSH.
+  const coreDomain = new DeployCoreDomain({ service, state, roles: (id) => service.roles(id) });
   registerDeployCoreDomainHandlers({
     ipc: ipcMain,
-    coreDomain: new DeployCoreDomain({ service, state, roles: (id) => service.roles(id) }),
+    coreDomain,
     guard,
   });
 
@@ -493,6 +494,9 @@ export function registerDeployIpc(): void {
       service.links.reset(serverId);
     },
     withCoreDomainHub: (serverId, work) => service.withCoreDomainHub(serverId, work),
+    coreDomain,
+    firewall,
+    isDevHost: (serverId) => service.isDevHost(serverId),
   });
   registerDeployAssistantIpc(service, state, stacks, guard);
   registerDeployWordPressIpc({ guard });

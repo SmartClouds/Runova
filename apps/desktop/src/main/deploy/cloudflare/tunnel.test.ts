@@ -325,6 +325,91 @@ describe('CloudflareTunnelOps', () => {
     expect(fake.accessApps.size).toBe(1);
   });
 
+  const claimed = (domain: string) => ({ domain, replace: false });
+  const SETUP = { serverId: 'srv-1', cloudflareAccountId: CF_ACCOUNT_ID, sshHostname: null };
+
+  it('writes a new name into DNS before the core hears of the tunnel', async () => {
+    const { ops, core, fake } = await setup();
+    let atStart: unknown[] = [];
+    const start = core.tunnel.start.bind(core.tunnel);
+    vi.spyOn(core.tunnel, 'start').mockImplementation((request) => {
+      atStart = records(fake, 'core.example.com').map((record) => [
+        record.type,
+        record.content,
+        record.proxied,
+      ]);
+      return start(request);
+    });
+
+    await ops.setUp(SETUP, claimed('core.example.com'));
+
+    const tunnel = [...fake.tunnels.values()][0];
+    expect(atStart).toEqual([['CNAME', tunnelTarget(tunnel?.id ?? ''), true]]);
+  });
+
+  it('never takes a name that has a record for something else, and leaves no tunnel behind', async () => {
+    const { ops, core, fake } = await setup();
+
+    await expect(ops.setUp(SETUP, claimed('blog.example.com'))).rejects.toThrow(
+      /blog\.example\.com already has a DNS record/,
+    );
+
+    expect(records(fake, 'blog.example.com').map((record) => record.type)).toEqual(['A', 'AAAA']);
+    expect([...fake.tunnels.values()].every((tunnel) => tunnel.deleted)).toBe(true);
+    expect(core.tunnel.enabled).toBe(false);
+  });
+
+  it('takes the record and the tunnel back when the core refuses to start', async () => {
+    const { ops, core, fake } = await setup();
+    vi.spyOn(core.tunnel, 'start').mockImplementation(() => {
+      throw new Error('nginx is not running here.');
+    });
+
+    await expect(ops.setUp(SETUP, claimed('core.example.com'))).rejects.toThrow(/not running/);
+
+    expect(records(fake, 'core.example.com')).toEqual([]);
+    expect([...fake.tunnels.values()].every((tunnel) => tunnel.deleted)).toBe(true);
+  });
+
+  it('routes only the names it is asked to, and leaves the sites as they are', async () => {
+    const { ops, fake } = await setup();
+    await ops.setUp({ ...SETUP, sshHostname: 'ssh-prod.example.com' });
+
+    const result = await ops.route('srv-1', ['ssh-prod.example.com']);
+
+    expect(result).toEqual({ routed: ['ssh-prod.example.com'], skipped: [] });
+    expect(records(fake, 'www.example.com').map((record) => record.type)).toEqual(['A']);
+  });
+
+  it('takes its own names out of DNS while the sites point back at the server', async () => {
+    const { ops, core, fake } = await setup();
+    await ops.setUp({ ...SETUP, sshHostname: 'ssh-prod.example.com' }, claimed('core.example.com'));
+    await ops.route('srv-1');
+    await confirm(core, (await ops.closePorts('srv-1')).changeSet?.id ?? '');
+    const off = await ops.turnOff({ serverId: 'srv-1', reopenWeb: true });
+    await confirm(core, off.changeSet?.id ?? '');
+
+    await ops.cleanUp('srv-1', true, { remove: ['core.example.com', 'ssh-prod.example.com'] });
+
+    expect(records(fake, 'core.example.com')).toEqual([]);
+    expect(records(fake, 'ssh-prod.example.com')).toEqual([]);
+    expect(records(fake, 'blog.example.com').map((record) => record.content)).toEqual([
+      '203.0.113.10',
+    ]);
+  });
+
+  it('points a name back without the proxy when it was reached straight before', async () => {
+    const { ops, fake } = await setup();
+    await ops.setUp(SETUP, claimed('core.example.com'));
+    await ops.turnOff({ serverId: 'srv-1', reopenWeb: true });
+
+    await ops.cleanUp('srv-1', true, { dnsOnly: ['core.example.com'] });
+
+    expect(
+      records(fake, 'core.example.com').map((record) => [record.content, record.proxied]),
+    ).toEqual([['203.0.113.10', false]]);
+  });
+
   it('names the Cloudflare Tunnel permission when the token lacks it', async () => {
     const { ops } = await setup({ grants: { ...ALL_GRANTS } });
 

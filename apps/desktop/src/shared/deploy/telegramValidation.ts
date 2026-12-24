@@ -72,7 +72,7 @@ export const TELEGRAM_ALERT_KINDS: ReadonlyArray<{
   {
     value: 'tunnelBreakGlassOpened',
     label: 'SSH opened by break-glass',
-    hint: 'The tunnel stayed down, so the server opened SSH to everyone as you asked.',
+    hint: 'The tunnel or the core domain stopped answering, so the server opened SSH to everyone.',
   },
   {
     value: 'webScan',

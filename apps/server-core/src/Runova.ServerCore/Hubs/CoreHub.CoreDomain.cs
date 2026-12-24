@@ -46,8 +46,16 @@ internal sealed partial class CoreHub
     [Authorize(Policy = CorePolicies.Owner)]
     public async Task<CoreDomainStatus> DisableCoreDomain()
     {
-        var status = await coreDomain.DisableAsync(Caller, Context.ConnectionAborted);
-        await AuditAsync("coreDomain.disable", AuditResult.Success, null, new() { ["domain"] = status.Domain });
-        return status;
+        try
+        {
+            var status = await coreDomain.DisableAsync(Caller, Context.ConnectionAborted);
+            await AuditAsync("coreDomain.disable", AuditResult.Success, null, new() { ["domain"] = status.Domain });
+            return status;
+        }
+        catch (CoreDomainRefusedException refused)
+        {
+            await AuditAsync("coreDomain.disable", AuditResult.Denied, null, new() { ["reason"] = refused.Message });
+            throw new HubException(refused.Message);
+        }
     }
 }

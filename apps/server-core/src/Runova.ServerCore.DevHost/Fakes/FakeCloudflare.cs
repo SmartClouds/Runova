@@ -85,3 +85,9 @@ internal sealed class FakeCloudflaredMachine : ICloudflared, ICloudflaredHealth,
         return Task.FromResult("100.96.0.12");
     }
 }
+
+/// <summary>The DevHost's domain always answers: no name of it exists, and nothing may leave the machine.</summary>
+internal sealed class FakeCoreDomainReach : ICoreDomainReach
+{
+    public Task<string?> ProblemAsync(string domain, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+}

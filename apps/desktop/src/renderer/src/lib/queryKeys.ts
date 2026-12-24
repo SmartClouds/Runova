@@ -530,6 +530,14 @@ export const queryKeys = {
     ['deploy', 'cloudflare', serverId, 'origin-lock'] as const,
   /** The Cloudflare Tunnel on a server (E95). */
   cloudflareTunnel: (serverId: string) => ['deploy', 'cloudflare', serverId, 'tunnel'] as const,
+  /** How secure access stands on a server, and what turning it on would do (E186). */
+  secureAccess: (serverId: string) => ['deploy', 'cloudflare', serverId, 'secure-access'] as const,
+  /** The run that turns secure access on or off, going on or the last one. */
+  secureAccessRun: (serverId: string) =>
+    ['deploy', 'cloudflare', serverId, 'secure-access-run'] as const,
+  /** Whether a name in a zone is free for the server. */
+  secureAccessName: (serverId: string, zoneId: string, label: string) =>
+    ['deploy', 'cloudflare', serverId, 'secure-access-name', zoneId, label] as const,
   /** The email code gate on each name of a zone (E96). */
   cloudflareEmailGate: (zoneId: string) => ['cloudflare', 'emailGate', zoneId] as const,
   /** The zones a server holds a DNS token for (never the tokens). */

@@ -1,7 +1,7 @@
 import type { DeployServer } from '@shared/deployTypes';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ArchiveRestore } from '@/components/icons';
+import { ArchiveRestore, ChevronRight } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,6 +23,7 @@ import { hasRole } from './format';
 import { ProcessEvidenceCard } from './processes/ProcessEvidenceCard';
 import { SECURITY_CARD } from './SecurityCard';
 import { SessionsCard } from './SessionsCard';
+import { SecureAccessCard } from './secureAccess/SecureAccessCard';
 import { SshAttemptsCard } from './ssh/SshAttemptsCard';
 import { SshSignInsCard } from './ssh/SshSignInsCard';
 import { UsersCard } from './UsersCard';
@@ -73,7 +74,8 @@ function tabsFor(owner: boolean, admin: boolean): SecurityTab[] {
  * turns one on), who can sign in (Owners),
  * the computers enrolled and the sessions signed in (everyone's own; Admins see every computer),
  * the audit trail (Admins and Owners), backups (Owners), error reporting to Sentry (Admins read
- * it, Owners change it) and how the app reaches the core (direct TLS, which Owners change). It
+ * it, Owners change it) and how the app reaches the core (secure access, with the core domain and
+ * direct TLS by hand under Advanced, which Owners change). It
  * shows only what the signed-in role may use, and the core checks
  * every call again. A backup can be restored without signing in, since that goes over SSH as
  * root: the way back for a core nobody can sign in to.
@@ -87,6 +89,7 @@ export function SecurityPanel({
   onUpdateCore?: () => void;
 }): React.JSX.Element {
   const [restoring, setRestoring] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const access = useQuery({
     queryKey: queryKeys.deployAccess(server.id),
     queryFn: () => window.runova.deploy.access(server.id),
@@ -233,8 +236,25 @@ export function SecurityPanel({
         </TabsContent>
       )}
       <TabsContent value="connection" className="mt-0 space-y-2">
-        <CoreDomainCard server={server} owner={owner} admin={admin} />
-        <DirectTlsCard server={server} owner={owner} />
+        <SecureAccessCard server={server} owner={owner} />
+        <button
+          type="button"
+          aria-expanded={advanced}
+          aria-controls="connection-advanced"
+          onClick={() => setAdvanced((shown) => !shown)}
+          className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronRight
+            className={cn('h-3 w-3 transition-transform duration-150', advanced && 'rotate-90')}
+          />
+          Advanced: core domain and direct TLS
+        </button>
+        {advanced && (
+          <div id="connection-advanced" className="space-y-2">
+            <CoreDomainCard server={server} owner={owner} admin={admin} />
+            <DirectTlsCard server={server} owner={owner} />
+          </div>
+        )}
       </TabsContent>
     </Tabs>
   );

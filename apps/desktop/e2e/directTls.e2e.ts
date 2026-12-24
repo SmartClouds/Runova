@@ -93,6 +93,7 @@ test('turns direct TLS on, connects over it with the device key, and turns it of
     .getByRole('button', { name: 'Security' })
     .click();
   await page.getByRole('tab', { name: 'Connection' }).click();
+  await page.getByRole('button', { name: 'Advanced: core domain and direct TLS' }).click();
 
   // Off by default, with the pin of the certificate the core made on its first start.
   const details = page.getByLabel('Direct TLS details');

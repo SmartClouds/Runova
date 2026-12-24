@@ -20,6 +20,7 @@ import { readSecret } from '../phrase';
 import { keepAwake } from '../power/keepAwake';
 import { closeSftpSessionsForServer } from '../sftp';
 import { probeEndpointHostKey } from '../ssh/connectConfig';
+import { openWithFallback } from '../ssh/directFallback';
 import {
   findSavedServer,
   reorderSshServers,
@@ -321,18 +322,20 @@ export function registerSshHandlers(): void {
         // The same endpoint Deploy and Files use, so a terminal takes the tunnel too when SSH is
         // closed at the server's address (E95).
         const endpoint = await savedServerEndpoint(server.id);
-        await manager.create(
-          sessionId,
-          {
-            ...endpoint,
-            cols: options.cols,
-            rows: options.rows,
-            initialInput: options.initialInput,
-          },
-          {
-            onData: forwardData,
-            onExit: forwardExit,
-          },
+        await openWithFallback(endpoint, (way) =>
+          manager.create(
+            sessionId,
+            {
+              ...way,
+              cols: options.cols,
+              rows: options.rows,
+              initialInput: options.initialInput,
+            },
+            {
+              onData: forwardData,
+              onExit: forwardExit,
+            },
+          ),
         );
       } catch (error) {
         owners.delete(sessionId);

@@ -1,5 +1,6 @@
 import type { SshEndpoint } from './connectConfig';
 import { SshConnection, type SshConnectionHooks } from './connection';
+import { openWithFallback } from './directFallback';
 
 /**
  * One SSH connection per saved server, shared by everything that needs it (installs, tunnels,
@@ -88,7 +89,7 @@ export class SshConnectionPool {
    */
   async openSeparate(serverId: string): Promise<SshLease> {
     const endpoint = await this.source.endpoint(serverId);
-    const connection = await this.open(endpoint, {});
+    const connection = await openWithFallback(endpoint, (way) => this.open(way, {}));
     this.source.connected?.(serverId);
     let released = false;
     return {
@@ -118,7 +119,7 @@ export class SshConnectionPool {
   private async connect(serverId: string): Promise<SshConnection> {
     const endpoint = await this.source.endpoint(serverId);
     let connection: SshConnection | null = null;
-    connection = await this.open(endpoint, {
+    const hooks: SshConnectionHooks = {
       onClose: () => {
         const entry = this.entries.get(serverId);
         if (entry) {
@@ -127,7 +128,8 @@ export class SshConnectionPool {
           });
         }
       },
-    });
+    };
+    connection = await openWithFallback(endpoint, (way) => this.open(way, hooks));
     this.source.connected?.(serverId);
     return connection;
   }

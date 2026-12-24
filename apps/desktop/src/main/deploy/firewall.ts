@@ -144,14 +144,19 @@ export class DeployFirewall {
 
   /**
    * Keeps a change, over a new SSH connection and a new tunnel through it. When that fails the
-   * change is left alone: the core's timer rolls it back at its deadline.
+   * change is left alone: the core's timer rolls it back at its deadline. `over` holds it to one
+   * way in, for a change that has to show that very one still works.
    */
-  async confirm(input: DeployFirewallDecisionInput): Promise<FirewallChangeSetInfo> {
+  async confirm(
+    input: DeployFirewallDecisionInput,
+    over: 'any' | 'ssh' | 'coreDomain' = 'any',
+  ): Promise<FirewallChangeSetInfo> {
     const report = this.reporter(input.serverId, 'confirm');
     const changeSetId = input.changeSetId;
     // Moved on inside the callbacks, which TypeScript does not follow.
     let step = 'openingConnection' as DeployFirewallStep;
     report(step, 'running', { changeSetId });
+    if (over === 'coreDomain') return this.confirmOverCoreDomain(input, report);
     try {
       const change = await this.deps.service.withFreshHub(
         input.serverId,
@@ -173,7 +178,7 @@ export class DeployFirewall {
       // No SSH connection gets in: a change made over the core domain (SSH closed behind the
       // Cloudflare Tunnel) is kept over a new connection through it. The core still refuses
       // that for a change made over SSH, so this never keeps one it should not.
-      if (step !== 'confirming' && this.deps.service.withCoreDomainHub) {
+      if (over === 'any' && step !== 'confirming' && this.deps.service.withCoreDomainHub) {
         try {
           const change = await this.deps.service.withCoreDomainHub(input.serverId, (hub) =>
             hub.confirmFirewallChanges(changeSetId),
@@ -191,6 +196,24 @@ export class DeployFirewall {
           : `A new SSH connection could not get in (${explained.message}). The change rolls back by itself at its deadline.`;
       report(step, 'failed', { changeSetId, message });
       throw coreErrorCode(explained) ? explained : new Error(message);
+    }
+  }
+
+  private async confirmOverCoreDomain(
+    { serverId, changeSetId }: DeployFirewallDecisionInput,
+    report: Report,
+  ): Promise<FirewallChangeSetInfo> {
+    try {
+      if (!this.deps.service.withCoreDomainHub) throw new Error('There is no core domain.');
+      const change = await this.deps.service.withCoreDomainHub(serverId, (hub) =>
+        hub.confirmFirewallChanges(changeSetId),
+      );
+      report('confirming', 'done', { changeSetId });
+      return change;
+    } catch (error) {
+      const explained = this.explain(serverId, error);
+      report('confirming', 'failed', { changeSetId, message: explained.message });
+      throw explained;
     }
   }
 

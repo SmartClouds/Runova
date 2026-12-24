@@ -1269,6 +1269,8 @@ export type CloudflareTunnelStatus = {
     lastConnectedAtUnixMs?: number;
     /** Transpiled from long */
     downSinceUnixMs?: number;
+    /** Transpiled from bool */
+    watchesCoreDomain: boolean;
 }
 
 /** Transpiled from Runova.ServerCore.Contracts.CloudflareTunnelSetup */

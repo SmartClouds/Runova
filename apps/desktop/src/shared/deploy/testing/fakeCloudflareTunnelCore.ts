@@ -90,6 +90,8 @@ export class FakeCloudflareTunnelCore {
   meshAddress: string | undefined;
   breakGlassEnabled = false;
   breakGlassDelayMinutes = 30;
+  /** False for a core from before E186, which does not watch the core domain. */
+  watchesCoreDomain = true;
   setupJobId: string | undefined;
   changeSetId: string | undefined;
   /** Kept only to prove it never comes back. */
@@ -127,6 +129,7 @@ export class FakeCloudflareTunnelCore {
       breakGlassEnabled: this.breakGlassEnabled,
       breakGlassDelayMinutes: this.breakGlassDelayMinutes,
       breakGlassOpen: false,
+      watchesCoreDomain: this.watchesCoreDomain,
       ...(this.tunnelId ? { tunnelId: this.tunnelId, cloudflaredVersion: '2025.10.1' } : {}),
       ...(this.tunnelName ? { tunnelName: this.tunnelName } : {}),
       ...(this.accountTag ? { accountTag: this.accountTag } : {}),

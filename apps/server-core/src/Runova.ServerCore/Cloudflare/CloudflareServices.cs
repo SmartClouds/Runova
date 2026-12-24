@@ -51,6 +51,7 @@ internal static class CloudflareServiceCollection
             provider.GetRequiredService<OsInfo>(),
             provider.GetRequiredService<IRepositoryKeys>(),
             provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ICoreDomainReach>(_ => new HttpCoreDomainReach());
         services.AddSingleton(CloudflareTunnelOptions.Default);
         services.AddSingleton<CloudflareTunnelService>();
         services.AddSingleton<CloudflareServices>();

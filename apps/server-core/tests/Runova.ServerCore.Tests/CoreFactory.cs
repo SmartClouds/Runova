@@ -133,6 +133,8 @@ public sealed class CoreFactory : WebApplicationFactory<Program>
             services.AddSingleton<ICloudflared>(provider => provider.GetRequiredService<FakeCloudflared>());
             services.AddSingleton<ICloudflaredHealth>(provider => provider.GetRequiredService<FakeCloudflared>());
             services.AddSingleton<ICloudflareMesh>(provider => provider.GetRequiredService<FakeCloudflared>());
+            services.AddSingleton<FakeCoreDomainReach>();
+            services.AddSingleton<ICoreDomainReach>(provider => provider.GetRequiredService<FakeCoreDomainReach>());
             services.AddSingleton(CloudflareTunnelOptions.Default with { RunInBackground = false });
             services.AddSingleton(new CloudflareDns01Options(TimeSpan.Zero));
             // StreamExec and the journal (E09): recorded and answered, nothing runs.

@@ -124,6 +124,18 @@ describe('SecurityPanel', () => {
     expect(within(devices).getByRole('listitem', { name: 'Maria-PC' })).toBeTruthy();
   });
 
+  it('puts secure access first, with the core domain and direct TLS under Advanced', async () => {
+    const { user } = renderPanel(async () => signedIn(['owner']));
+    await user.click(await screen.findByRole('tab', { name: 'Connection' }));
+
+    expect(await screen.findByRole('heading', { name: 'Secure access' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Core domain' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Advanced/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Core domain' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Direct TLS' })).toBeTruthy();
+  });
+
   it('opens error reporting from its tab, with the form for an Owner and none for an Admin', async () => {
     const owner = renderPanel(async () => signedIn(['owner']));
     await owner.user.click(await screen.findByRole('tab', { name: 'Error reporting' }));

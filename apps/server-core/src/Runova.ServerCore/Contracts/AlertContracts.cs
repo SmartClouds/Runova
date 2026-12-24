@@ -29,7 +29,7 @@ public enum AlertKind
     /// <summary>The Cloudflare Tunnel lost its connection to Cloudflare (E95): the sites and the core domain do not answer.</summary>
     CloudflareTunnelDown,
 
-    /// <summary>The tunnel stayed down, so the core opened SSH to everyone as the person asked (E95).</summary>
+    /// <summary>The server could not be reached through Cloudflare, so the core opened SSH to everyone as the person asked (E95).</summary>
     TunnelBreakGlassOpened,
 
     /// <summary>Addresses probing a site for files and admin pages (E110). The resource is <c>site:&lt;id&gt;</c>.</summary>

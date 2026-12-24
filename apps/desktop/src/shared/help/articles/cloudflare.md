@@ -3,7 +3,7 @@ title: Cloudflare
 category: Deploy
 order: 90
 summary: Connect your Cloudflare account with an API token, add domains, manage DNS records, zone settings and security rules, get Turnstile captcha keys for your forms, ask for an email code before a name opens, point a domain at a server, and use Cloudflare with your servers for DNS-01 certificates, Origin CA certificates, the Cloudflare-only origin lock and the Cloudflare Tunnel.
-keywords: cloudflare, dns, domain, zone, add domain, new domain, api token, records, proxy, orange cloud, waf, firewall rules, cache purge, ssl mode, dns-01, wildcard certificate, origin ca, origin lock, point domain, nameservers, turnstile, captcha, bot protection, site key, secret key, cloudflare tunnel, cloudflared, closed ports, ssh through cloudflare, cloudflare access, cloudflare mesh, warp, break-glass, email code, one-time pin, otp, zero trust, access application, protect a url, login page, service token, limit by ip, ip allowlist, ip whitelist, restrict ip, office ip, allowed ips
+keywords: cloudflare, secure access, close ports, locked out, dns, domain, zone, add domain, new domain, api token, records, proxy, orange cloud, waf, firewall rules, cache purge, ssl mode, dns-01, wildcard certificate, origin ca, origin lock, point domain, nameservers, turnstile, captcha, bot protection, site key, secret key, cloudflare tunnel, cloudflared, closed ports, ssh through cloudflare, cloudflare access, cloudflare mesh, warp, break-glass, email code, one-time pin, otp, zero trust, access application, protect a url, login page, service token, limit by ip, ip allowlist, ip whitelist, restrict ip, office ip, allowed ips
 route: /deploy?cloudflare=1
 ---
 
@@ -308,6 +308,28 @@ Besides this page, Cloudflare shows up in a server's own sections:
 - **Websites, Domains tab**: arriving from **Point domain to a server** starts a new site with the pointed names.
 - **Firewall section, Cloudflare-only origin card**: see below.
 
+### Secure access
+
+The easy way to close a server to everyone but you is **Secure access**. In **Deploy**, pick the server, click **Security**, then the **Connection** tab. As an Owner:
+
+1. Keep the name that is filled in, or type your own, and pick one of your domains. Runova looks the name up as you type. A name that already has a DNS record for something else is refused, never overwritten.
+2. Leave **Close SSH as well** on, or turn it off if other SSH programs have to get in.
+3. Click **Turn on secure access**.
+
+Runova gets nginx ready, connects the server to Cloudflare with a tunnel, adds the DNS record, puts the server core on the name, and then gets in through that name from this computer. Only when that worked does it close ports 80 and 443, and SSH last. If a step fails, the card says why, and the ports stay as they are. **Try again** goes on from there, **Undo** takes back what was made. You can leave the page while it works, but keep Runova open.
+
+Things to know before you press the button:
+
+- **Permissions.** The token needs **Account > Cloudflare Tunnel > Edit**. With **Account > Access: Apps and Policies > Edit** and **Account > Access: Service Tokens > Edit** as well, SSH moves behind Cloudflare and terminals and files in Runova keep working. Without those two, they stop until you open SSH again. The card says which it will be.
+- **Your websites.** The sites Runova manages go through Cloudflare too. If one of them cannot (its domain is not in your Cloudflare account, or it receives mail), the card names it and leaves the ports and SSH open, unless you tick **Close the ports anyway**. Websites you set up on the server outside Runova stop answering when the ports close.
+- **If the name stops answering**, because a DNS record was deleted for example, the server opens SSH again by itself after 15 minutes and closes it once the name is back. The app then tries the server's own address when Cloudflare does not let it in. This needs an up to date server core. On an older one SSH stays open.
+
+Once it is on, **Check now** tests the name again. **Turn off** opens the ports, makes sure you get in over SSH, and only then removes the name, the tunnel and the records it made. Your websites point straight at the server again.
+
+The first time, use a server whose provider gives you a console, so there is a way in that does not depend on the network.
+
+The two sections below describe the same parts one by one, for when you want to set them up yourself.
+
 ### Cloudflare-only origin
 
 In **Deploy**, pick the server, click **Firewall**, and find the **Cloudflare-only origin** card. It stops visitors from going around Cloudflare to the server's own address, in one of two ways you pick at the top under **How Cloudflare reaches this server**:
@@ -348,7 +370,7 @@ Each SSH change is applied over the way in that will remain, so the server's loc
 
 With SSH closed, every later change (opening SSH again, closing ports that opened again, turning the tunnel off) also goes through the core domain. The server cannot see an SSH connection then, so its lockout check asks for the phrase **apply without the ssh check** and your password before it applies anything. The change is kept over a new connection through the core domain, as before.
 
-**Reopen SSH if the tunnel stays down** (break-glass, Owners only) is off by default. When on, and SSH is not open, the server opens SSH to everyone by itself after the tunnel has been down for the minutes you pick (30 by default), raises an alert, and closes SSH again once the tunnel has been back for a few minutes. With it off, a tunnel that fails while SSH is closed can only be fixed from your provider's console.
+**Reopen SSH if the tunnel stays down** (break-glass, Owners only) is off by default. When on, and SSH is not open, the server opens SSH to everyone by itself after the tunnel has been down, or the core domain has not answered, for the minutes you pick (30 by default), raises an alert, and closes SSH again once both have been back for a few minutes. [Secure access](#secure-access) turns it on for you. With it off, a tunnel that fails while SSH is closed can only be fixed from your provider's console.
 
 **Turn off** opens SSH to everyone again and either opens ports 80 and 443 to everyone or keeps them closed for the IP lock. cloudflared stops once you keep the change; then the names point straight at the server again (proxied, if you leave that ticked) and the tunnel, SSH's Access application and the Mesh node are removed at Cloudflare. To move to the IP lock without the sites going dark, turn the IP lock on first while the tunnel still runs, then turn the tunnel off and keep the ports closed for the lock.
 

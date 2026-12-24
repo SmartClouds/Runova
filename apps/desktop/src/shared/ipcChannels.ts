@@ -2281,6 +2281,23 @@ export const IPC = {
     joinMesh: 'cloudflareTunnel:joinMesh',
     breakGlass: 'cloudflareTunnel:breakGlass',
   },
+  /** Secure access (E186): the domain, the tunnel and the firewall with one button. */
+  secureAccess: {
+    /** (serverId) -> SecureAccessPlan: how it stands and what turning it on would do. */
+    plan: 'secureAccess:plan',
+    /** (serverId) -> SecureAccessPlan, after a new check of the domain from this computer. */
+    check: 'secureAccess:check',
+    /** (SecureAccessNameInput) -> SecureAccessNameCheck: whether the name is free. */
+    checkName: 'secureAccess:checkName',
+    /** (SecureAccessStartInput) -> SecureAccessRun; Owner, may need a step-up. */
+    start: 'secureAccess:start',
+    /** (SecureAccessOffInput) -> SecureAccessRun: off, or a stopped run undone. */
+    turnOff: 'secureAccess:turnOff',
+    /** (serverId) -> the run going on or the last one, or null. */
+    status: 'secureAccess:status',
+    /** main -> renderer: SecureAccessRun, at every step. */
+    onChanged: 'secureAccess:changed',
+  },
   /** The email code gate (E96): Cloudflare Access with a one-time PIN in front of a hostname. */
   cloudflareEmailGate: {
     plan: 'cloudflareEmailGate:plan',

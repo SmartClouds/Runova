@@ -29,7 +29,12 @@ export interface SshEndpoint {
    * behind Cloudflare Access instead of a TCP connection to host and port.
    */
   via?: { kind: 'cloudflare' } & AccessRoute;
+  /** The server's own address, when the connection takes a route (see directFallback.ts). */
+  directHost?: string;
 }
+
+export const AUTHENTICATION_FAILED =
+  'Authentication failed. Check the username, password, or private key.';
 
 /** What the handshake learned about the host key. */
 export interface HostKeyVerdict {
@@ -141,7 +146,7 @@ export function friendlyConnectError(
   if (verdict.mismatch) return new HostKeyChangedError(host, port, verdict.mismatch);
   if (verdict.unknown) return new HostKeyUnknownError(host, port, verdict.unknown);
   if (error.level === 'client-authentication') {
-    return new Error('Authentication failed. Check the username, password, or private key.');
+    return new Error(AUTHENTICATION_FAILED);
   }
   if (UNREACHABLE.has(error.code ?? '')) {
     return new Error(`Could not reach ${host}:${port}.`);

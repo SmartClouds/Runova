@@ -111,6 +111,7 @@ internal static class FakePlatform
         services.AddSingleton<ICloudflared>(provider => provider.GetRequiredService<FakeCloudflaredMachine>());
         services.AddSingleton<ICloudflaredHealth>(provider => provider.GetRequiredService<FakeCloudflaredMachine>());
         services.AddSingleton<ICloudflareMesh>(provider => provider.GetRequiredService<FakeCloudflaredMachine>());
+        services.AddSingleton<ICoreDomainReach, FakeCoreDomainReach>();
         // The Deploy AI's exec stream and the journal (E09): recorded and answered, never run.
         services.AddSingleton<FakeExecRunner>();
         services.AddSingleton<IExecRunner>(provider => provider.GetRequiredService<FakeExecRunner>());

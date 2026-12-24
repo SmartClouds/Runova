@@ -24,7 +24,8 @@ internal static partial class CloudflareTunnelMapper
         int connections,
         bool cloudflaredInstalled,
         string? cloudflaredVersion,
-        FirewallChangeState? changeState);
+        FirewallChangeState? changeState,
+        bool watchesCoreDomain);
 
     private static int? PortOrNull(int port) => port > 0 ? port : null;
 }

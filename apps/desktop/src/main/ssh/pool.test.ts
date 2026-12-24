@@ -63,6 +63,37 @@ describe('SshConnectionPool', () => {
     for (const lease of [a, b, c]) lease.release();
   });
 
+  it('gets in at the server itself when the saved route does not open', async () => {
+    const { server: fake, pool: plain, open } = await setup();
+    plain.closeAll();
+    pool = new SshConnectionPool(
+      {
+        endpoint: async () => ({
+          ...(await sourceFor(fake).source.endpoint('srv-1')),
+          // A port of loopback nothing listens on stands in for the dead route.
+          host: '127.0.0.2',
+          port: fake.port,
+          directHost: fake.host,
+        }),
+      },
+      { open },
+    );
+
+    const pooled = await pool.acquire('srv-1');
+    const separate = await pool.openSeparate('srv-1');
+
+    expect(pooled.connection.isOpen).toBe(true);
+    expect(separate.connection.isOpen).toBe(true);
+    expect(open.mock.calls.map(([endpoint]) => endpoint.host)).toEqual([
+      '127.0.0.2',
+      fake.host,
+      '127.0.0.2',
+      fake.host,
+    ]);
+    pooled.release();
+    separate.release();
+  });
+
   it('records the connect', async () => {
     const { pool, connected } = await setup();
 

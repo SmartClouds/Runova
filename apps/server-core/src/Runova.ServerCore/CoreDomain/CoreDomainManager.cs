@@ -56,6 +56,9 @@ internal sealed partial class CoreDomainManager(
     private const string SourcesNeedLock =
         "Through Cloudflare, nginx only learns the visitor's address while the Cloudflare origin lock or the Cloudflare Tunnel is on. Turn one on under Firewall, or clear the allowed sources.";
 
+    private const string OnlyWayIn =
+        "SSH is closed, so the core domain is the only way in to this server.";
+
     private static readonly TimeSpan _bindWait = TimeSpan.FromSeconds(5);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -162,6 +165,7 @@ internal sealed partial class CoreDomainManager(
             }
 
             var current = store.Read();
+            await KeepWayInAsync(current, domain, request.Mode, sources, cancellationToken);
             var port = current.Enabled && current.Port > 0 ? current.Port : FreeLoopbackPort();
             var problems = await sites.SaveCoreSiteAsync(domain, port, sources, cancellationToken);
             if (problems.Length > 0)
@@ -205,6 +209,11 @@ internal sealed partial class CoreDomainManager(
         try
         {
             var current = store.Read();
+            if (current.Enabled && await SshClosedAsync(cancellationToken))
+            {
+                throw new CoreDomainRefusedException($"{OnlyWayIn} Open SSH first, or turn off secure access, then turn the domain off.");
+            }
+
             _error = null;
             if (await sites.DeleteCoreSiteAsync(cancellationToken))
             {
@@ -284,12 +293,30 @@ internal sealed partial class CoreDomainManager(
             tunneled);
     }
 
+    /// <summary>
+    /// With SSH closed, a change of the domain, its mode or who may use it is refused: a mistake in
+    /// it would leave no way in to put it right. Saving the same settings again is fine.
+    /// </summary>
+    private async Task KeepWayInAsync(CoreDomainSettings current, string domain, CoreDomainMode mode, string[] sources, CancellationToken cancellationToken)
+    {
+        var same = current.Domain == domain && current.Mode == mode && (sources.Length == 0 || sources.SequenceEqual(current.Sources));
+        if (current.Enabled && !same && await SshClosedAsync(cancellationToken))
+        {
+            throw new CoreDomainRefusedException($"{OnlyWayIn} Open SSH first, change the domain, then close SSH again.");
+        }
+    }
+
+    private async Task<bool> SshClosedAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        return await db.SshClosedAsync(cancellationToken);
+    }
+
     private async Task<bool> TunneledAsync(CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         return await db.TunnelOnAsync(cancellationToken);
     }
-
 
     private async Task<bool> OriginLockedAsync(CancellationToken cancellationToken)
     {

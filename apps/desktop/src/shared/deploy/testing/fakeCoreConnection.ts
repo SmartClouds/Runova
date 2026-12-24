@@ -36,6 +36,7 @@ import type {
   ContainerStatsRequest,
   ContainerSummary,
   CoreDomainRequest,
+  CoreDomainStatus,
   CoreUpdateRequest,
   DirectTlsRequest,
   DnsCredentialRequest,
@@ -369,10 +370,30 @@ export class FakeCoreConnection implements ICoreHub {
 
   // The core domain (E44): every role reads it, Owners change it, turning it on needs a step-up.
 
+  /** As the core tells it: behind the tunnel the domain needs no certificate of its own. */
+  private coreDomainNow(): CoreDomainStatus {
+    const stored = this.core.coreDomain;
+    const tunneled = stored.tunneled || this.core.tunnel.enabled;
+    return {
+      ...stored,
+      tunneled,
+      ready: stored.ready || (stored.enabled && stored.mode === 'cloudflare' && tunneled),
+    };
+  }
+
+  /** With SSH closed the domain is the only way in, so the core will not give it up. */
+  private keepWayIn(method: string): void {
+    if (!this.core.coreDomain.enabled || this.core.tunnel.status().sshMode !== 'closed') return;
+    throw invocationError(
+      method,
+      'SSH is closed, so the core domain is the only way in to this server. Open SSH first, or turn off secure access, then turn the domain off.',
+    );
+  }
+
   getCoreDomain = async () => {
     this.assertOpen();
     this.assertRole('GetCoreDomain', VIEWERS);
-    return this.answer({ ...this.core.coreDomain });
+    return this.answer(this.coreDomainNow());
   };
   enableCoreDomain = async (request: CoreDomainRequest) => {
     this.assertOpen();
@@ -400,6 +421,7 @@ export class FakeCoreConnection implements ICoreHub {
       );
     }
     const sameDomain = status.domain === domain;
+    if (!sameDomain || status.mode !== mode) this.keepWayIn('EnableCoreDomain');
     this.core.coreDomain = {
       ...status,
       enabled: true,
@@ -413,11 +435,12 @@ export class FakeCoreConnection implements ICoreHub {
       changedAtUnixMs: this.core.now(),
       changedBy: this.core.userName,
     };
-    return this.answer({ ...this.core.coreDomain });
+    return this.answer(this.coreDomainNow());
   };
   disableCoreDomain = async () => {
     this.assertOpen();
     this.assertRole('DisableCoreDomain', OWNERS);
+    this.keepWayIn('DisableCoreDomain');
     this.core.coreDomain = {
       ...this.core.coreDomain,
       enabled: false,
@@ -760,7 +783,15 @@ export class FakeCoreConnection implements ICoreHub {
   getCloudflareTunnel = async () =>
     this.firewall('GetCloudflareTunnel', false, () => this.core.tunnel.status());
   startCloudflareTunnel = async (request: CloudflareTunnelSetup) =>
-    this.firewall('StartCloudflareTunnel', true, () => this.core.tunnel.start(request));
+    this.firewall('StartCloudflareTunnel', true, () => {
+      const { enabled, mode, domain } = this.core.coreDomain;
+      if (enabled && mode === 'direct') {
+        throw new Error(
+          `The core domain ${domain} points straight at the server, and the tunnel closes the ports it needs. Under Security, Connection, switch it to Through Cloudflare or turn it off first.`,
+        );
+      }
+      return this.core.tunnel.start(request);
+    });
   previewCloudflareTunnelPorts = async (_request: CloudflareTunnelFirewallRequest) =>
     this.firewall('PreviewCloudflareTunnelPorts', true, () => this.core.tunnel.previewPorts());
   closeCloudflareTunnelPorts = async (request: CloudflareTunnelFirewallRequest) =>

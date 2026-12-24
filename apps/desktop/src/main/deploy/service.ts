@@ -1436,7 +1436,8 @@ export class DeployService {
     }
   }
 
-  private isDevHost(serverId: string): boolean {
+  /** The developer's own core, reached without SSH. */
+  isDevHost(serverId: string): boolean {
     return serverId === DEV_SERVER_ID && this.deps.devCorePort !== null;
   }
 

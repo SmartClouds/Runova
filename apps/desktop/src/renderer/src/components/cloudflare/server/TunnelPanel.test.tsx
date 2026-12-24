@@ -34,6 +34,7 @@ const OFF: CloudflareTunnelStatus = {
   breakGlassEnabled: false,
   breakGlassDelayMinutes: 30,
   breakGlassOpen: false,
+  watchesCoreDomain: true,
 };
 
 const CONNECTED: CloudflareTunnelStatus = {
@@ -129,6 +130,13 @@ describe('TunnelPanel', () => {
     expect(await screen.findByText('Off: no tunnel on this server')).toBeTruthy();
     expect(screen.getByText(/ports 80 and 443 close to everyone/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set up tunnel' })).toBeNull();
+  });
+
+  it('points an Owner at secure access first, and keeps the setup by hand', async () => {
+    render({ 'cloudflareTunnel.status': async () => OFF }, { canOwn: true });
+
+    expect(await screen.findByRole('button', { name: 'Open secure access' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set up tunnel' })).toBeTruthy();
   });
 
   it('shows a connected tunnel with its facts and the next steps', async () => {

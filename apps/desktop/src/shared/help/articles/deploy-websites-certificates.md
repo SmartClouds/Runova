@@ -226,7 +226,9 @@ It can be reached in one of two ways, chosen under **How the app reaches it**:
 
 Through Cloudflare works like any other site behind Cloudflare: the server can keep answering only Cloudflare on ports 80 and 443 (see [Cloudflare-only origin](cloudflare.md#cloudflare-only-origin)). Cloudflare ends HTTPS at its edge, so it sees the traffic between the app and the core in the clear, as it does for every proxied site, the sign-in password included. It still cannot act as your computer: it never has the device key, and each signed request is good for that one request, once, within five minutes.
 
-Open **Deploy**, pick the server, click **Security**, then the **Connection** tab. Everyone signed in can see how it stands. Only an Owner can change it, and an Admin can get its certificate.
+Open **Deploy**, pick the server, click **Security**, then the **Connection** tab, and open **Advanced**. Everyone signed in can see how it stands. Only an Owner can change it, and an Admin can get its certificate.
+
+With your domain on Cloudflare, [Secure access](cloudflare.md#secure-access) does all of this with one button, DNS record included. While SSH is closed, the core refuses to turn its domain off or change it, because it is the only way in: open SSH first.
 
 ### Before you start
 
@@ -255,7 +257,7 @@ Through Cloudflare, Cloudflare refuses a request body over 100 MB. A larger uplo
 
 Normally your computer talks to the server core through SSH. **Direct TLS** adds another way in: the core's own HTTPS port, for when SSH is not available. Each computer proves itself with a client certificate made from its device key, and checks the core's key against a pin that was read over SSH. When the port does not answer, the app falls back to SSH as before.
 
-Open **Deploy**, pick the server, click **Security**, then the **Connection** tab. Everyone signed in can see how it stands. Only an Owner can change it.
+Open **Deploy**, pick the server, click **Security**, then the **Connection** tab, and open **Advanced**. Everyone signed in can see how it stands. Only an Owner can change it.
 
 ### What the card shows
 
