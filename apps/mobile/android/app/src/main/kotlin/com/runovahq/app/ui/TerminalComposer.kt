@@ -108,7 +108,13 @@ private fun ComposerDraft.send(terminal: TerminalView, intents: ComposerIntents)
 
 /** The box under the terminal: the keys, what is attached, and a field that grows with its text. */
 @Composable
-fun TerminalComposer(terminal: TerminalView, draft: ComposerDraft, intents: ComposerIntents, keys: @Composable () -> Unit) {
+fun TerminalComposer(
+    terminal: TerminalView,
+    draft: ComposerDraft,
+    intents: ComposerIntents,
+    placeholder: String = "Type a message",
+    keys: @Composable () -> Unit,
+) {
     val colors = RunovaTheme.colors
     var attaching by remember { mutableStateOf(false) }
     BackHandler(enabled = attaching) { attaching = false }
@@ -143,7 +149,7 @@ fun TerminalComposer(terminal: TerminalView, draft: ComposerDraft, intents: Comp
                 { draft.text = it },
                 { draft.wide = true },
                 Modifier.weight(1f),
-                placeholder = "Type a message",
+                placeholder = placeholder,
                 label = "Command",
                 keyboard = KeyboardOptions(imeAction = ImeAction.Send),
                 actions = KeyboardActions(onSend = { send() }),

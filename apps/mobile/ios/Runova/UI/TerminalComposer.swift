@@ -24,6 +24,7 @@ struct TerminalComposer<Keys: View>: View {
     @Binding var text: String
     @Binding var wide: Bool
     let intents: ComposerIntents
+    var placeholder = "Type a message"
     @ViewBuilder var keys: () -> Keys
 
     @State private var attaching = false
@@ -59,7 +60,7 @@ struct TerminalComposer<Keys: View>: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(attaching ? "Close attach" : "Attach")
                 GrowingField(
-                    text: $text, wide: $wide, placeholder: "Type a message", label: "Command", command: true,
+                    text: $text, wide: $wide, placeholder: placeholder, label: "Command", command: true,
                     onReturn: send)
                 Button {
                     send(text)

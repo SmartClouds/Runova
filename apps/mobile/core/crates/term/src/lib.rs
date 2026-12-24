@@ -50,6 +50,14 @@ pub struct Frame {
     pub lines: Vec<Line>,
 }
 
+/// The terminal as plain text, to copy from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyText {
+    pub text: String,
+    /// Where in the text the screen on show starts, in UTF-16 units, as phones count text.
+    pub shown_from: u32,
+}
+
 pub struct Grid {
     parser: vt100::Parser,
 }
@@ -99,6 +107,47 @@ impl Grid {
     /// Whether the program asked for pastes to be marked as such.
     pub fn takes_paste(&self) -> bool {
         self.parser.screen().bracketed_paste()
+    }
+
+    /// The whole history and the screen. A line that wrapped is one line again, so a long command
+    /// or link is copied in one piece.
+    pub fn copy_text(&mut self) -> CopyText {
+        let screen = self.parser.screen_mut();
+        let (rows, cols) = screen.size();
+        let shown = screen.scrollback();
+        screen.set_scrollback(usize::MAX);
+        let history = screen.scrollback();
+        let (mut text, mut units, mut shown_from) = (String::new(), 0, 0);
+        let mut row = 0;
+        while row < history + usize::from(rows) {
+            let offset = history.saturating_sub(row);
+            screen.set_scrollback(offset);
+            let skipped = row - (history - offset);
+            for (at, content) in screen.rows(0, cols).enumerate().skip(skipped) {
+                if row == history - shown {
+                    shown_from = units;
+                }
+                let wrapped = u16::try_from(at).is_ok_and(|at| screen.row_wrapped(at));
+                let part = if wrapped {
+                    content.as_str()
+                } else {
+                    content.trim_end()
+                };
+                text.push_str(part);
+                units += part.encode_utf16().count();
+                if !wrapped {
+                    text.push('\n');
+                    units += 1;
+                }
+                row += 1;
+            }
+        }
+        screen.set_scrollback(shown);
+        text.truncate(text.trim_end().len());
+        CopyText {
+            shown_from: u32::try_from(shown_from.min(text.encode_utf16().count())).unwrap_or(0),
+            text,
+        }
     }
 
     pub fn frame(&self) -> Frame {

@@ -30,6 +30,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
     writeTerminal: () => undefined,
     terminalProcesses: async () => [],
     attach: {} as never,
+    chat: {} as never,
     git: {} as ManageGitDeps,
     status: {} as ManageStatusDeps,
     dashboard: {} as never,
@@ -405,6 +406,7 @@ describe('terminals.list and processes', () => {
       cliId: 'claude',
       status: 'needs-input',
       createdAt: 5,
+      chat: true,
     } as const;
     const methods = createManageMethods(deps({ listTerminals: async () => [terminal] }));
 

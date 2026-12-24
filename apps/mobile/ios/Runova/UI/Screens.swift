@@ -17,6 +17,11 @@ struct AppIntents {
     var terminalInput: (String) -> Void = { _ in }
     var composer = ComposerIntents()
     var terminalScroll: (Int32) -> Void = { _ in }
+    /// Shows the open CLI as a chat, or as its terminal.
+    var showChat: (Bool) -> Void = { _ in }
+    /// Asks for all the text of the terminal, to select from, and puts it away again.
+    var copyTerminal: () -> Void = {}
+    var copyTerminalDone: () -> Void = {}
     var loadProcesses: (String) -> Void = { _ in }
     var clis = ClisIntents()
     var confirm: () -> Void = {}

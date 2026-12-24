@@ -17,6 +17,7 @@ use runova_protocol::send::{SendMessage, parse_send_message};
 use runova_session::connect::DirectLink;
 use runova_session::hub::Intent;
 use runova_transfer::discard::discard_batch;
+use serde_json::json;
 use std::sync::Arc;
 use std::sync::Mutex;
 use tokio::sync::watch;
@@ -40,6 +41,9 @@ const SCREEN_HEIGHT: u16 = 720;
 const NOT_IN_DEMO: &str = "That isn't part of the demo.";
 const FOLLOW: &str = "terminals.follow";
 const WRITE: &str = "terminals.write";
+const CHAT: &str = "terminals.chat";
+const CHAT_REPLY: &str = "This is the demo, so no CLI is running here. On your own computer I would \
+    get to work on that now.";
 /// Both ends of a direct demo link agree on these, as WebRTC's would.
 const PHONE_FINGERPRINT: &str = "sha-256 DE:M0:01";
 const HOST_FINGERPRINT: &str = "sha-256 DE:M0:02";
@@ -169,6 +173,8 @@ async fn serve_manage(mut link: SecureLink, name: &str) {
     }
     // The open terminal stream, which typing is echoed to.
     let mut follow: Option<u64> = None;
+    // The open chat and the number of its next event, which answers what is typed.
+    let mut chat: Option<(u64, u64)> = None;
     loop {
         let text = match link.next().await {
             Ok(LinkEvent::Text(text)) => text,
@@ -183,6 +189,7 @@ async fn serve_manage(mut link: SecureLink, name: &str) {
                     && let Some(stream) = follow
                 {
                     echo(&mut link, stream, p.as_ref()).await
+                        && reply(&mut link, chat.as_mut(), p.as_ref()).await
                 } else {
                     answered
                 }
@@ -191,11 +198,17 @@ async fn serve_manage(mut link: SecureLink, name: &str) {
                 if m == FOLLOW {
                     follow = Some(id);
                 }
+                if m == CHAT {
+                    chat = Some((id, answers().get(CHAT).map_or(0, |a| a.events.len() as u64)));
+                }
                 stream(&mut link, id, &m).await
             }
             Some(ManageMessage::RpcUnsub { id }) => {
                 if follow == Some(id) {
                     follow = None;
+                }
+                if chat.is_some_and(|(open, _)| open == id) {
+                    chat = None;
                 }
                 true
             }
@@ -287,6 +300,34 @@ async fn echo(link: &mut SecureLink, stream: u64, params: Option<&serde_json::Va
     link.send_binary(&encode_stream(stream as u32, shown.as_bytes()))
         .await
         .is_ok()
+}
+
+/// Takes a message in the open chat and answers it.
+async fn reply(
+    link: &mut SecureLink,
+    chat: Option<&mut (u64, u64)>,
+    params: Option<&serde_json::Value>,
+) -> bool {
+    let (Some((id, seq)), Some(typed)) = (chat, params.and_then(|p| p["data"].as_str())) else {
+        return true;
+    };
+    let words = typed
+        .replace("\u{1b}[200~", "")
+        .replace("\u{1b}[201~", "")
+        .replace('\r', "\n");
+    // Enter alone, or a key such as Esc.
+    if words.trim().is_empty() || words.starts_with('\u{1b}') {
+        return true;
+    }
+    let event = json!({
+        "seq": *seq, "reset": false, "waiting": false, "status": "idle", "earlier": false,
+        "items": [
+            { "key": format!("you-{seq}"), "kind": "user", "text": words.trim() },
+            { "key": format!("cli-{seq}"), "kind": "assistant", "text": CHAT_REPLY },
+        ],
+    });
+    *seq += 1;
+    say(link, &ManageMessage::RpcEvent { id: *id, v: event }).await
 }
 
 fn tile(frame_id: u32) -> Vec<u8> {

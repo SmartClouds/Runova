@@ -79,6 +79,26 @@ intents back, so behavior is the same on both OS and almost all of it is tested 
 - Picking can outlast the link to the computer. What was attached waits in the core and goes on
   once the same terminal is open again.
 
+## A CLI as a chat
+
+- The computer reads the conversation from what the CLI writes down, with the same readers as the
+  desktop's chat, and sends it with `terminals.chat`. `terminals.list` says which CLIs have one, so
+  a phone with an older computer shows no switch.
+- Each event has a number and the items that changed. The first one holds the newest 120 items. A
+  slow link drops events, so the phone follows again when a number is missing.
+- `chat.rs` in the core keeps the conversation. `keep_chat` runs before every publish and opens or
+  closes the chat to match the open terminal, the list and the way last chosen, which is kept in the
+  secure store.
+- A message is still typed into the terminal behind the chat. It shows as on its way until the CLI
+  has written it down.
+- The terminal goes on reading behind the chat but sends no screens to the page until it is back.
+
+## Copying from a terminal
+
+- A terminal's page draws one screen that keeps changing, so nothing on it can be selected.
+  `terminal_copy` puts all its text, history included, in `TerminalView::copying` with wrapped lines
+  joined again, and the page shows that in the system's own text view while the terminal rests.
+
 ## Same UI on both OS
 
 - Kotlin and Swift tokens are generated from `apps/desktop/src/renderer/src/index.css`, with a

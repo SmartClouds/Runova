@@ -13,6 +13,8 @@ pub mod attachments;
 pub mod authenticator;
 pub mod backend;
 pub mod boards;
+pub mod chat;
+pub mod chat_view;
 pub mod clis;
 pub mod cloudflare;
 pub(crate) mod cloudflare_view;

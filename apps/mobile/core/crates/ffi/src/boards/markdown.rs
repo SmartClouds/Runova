@@ -59,6 +59,38 @@ struct Writer {
     marker: Option<String>,
     heading: Option<u32>,
     code_block: bool,
+    /// The rows of the table being read.
+    table: Vec<Vec<String>>,
+}
+
+/// Between two columns of a table.
+const GAP: &str = "  ";
+
+/// A table as text with its columns lined up, for a font where every letter is as wide.
+fn lined_up(rows: &[Vec<String>]) -> String {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..columns)
+        .map(|at| {
+            let cells = rows.iter().filter_map(|row| row.get(at));
+            cells.map(|cell| cell.chars().count()).max().unwrap_or(0)
+        })
+        .collect();
+    let mut lines: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            let cells = row.iter().zip(&widths);
+            let padded: Vec<String> = cells
+                .map(|(cell, width)| format!("{cell:<width$}"))
+                .collect();
+            padded.join(GAP).trim_end().to_owned()
+        })
+        .collect();
+    let rule: Vec<String> = widths
+        .iter()
+        .map(|width| "\u{2500}".repeat(*width))
+        .collect();
+    lines.insert(1.min(lines.len()), rule.join(GAP));
+    lines.join("\n")
 }
 
 impl Writer {
@@ -153,6 +185,8 @@ impl Writer {
             }
             Tag::Heading { level, .. } => self.heading = Some(level as u32),
             Tag::BlockQuote(_) => self.quote += 1,
+            Tag::Table(_) => self.end_block(),
+            Tag::TableHead | Tag::TableRow => self.table.push(Vec::new()),
             Tag::CodeBlock(_) => {
                 self.end_block();
                 self.code_block = true;
@@ -198,17 +232,39 @@ impl Writer {
                 self.end_block();
                 self.lists.pop();
             }
-            TagEnd::Paragraph | TagEnd::Item | TagEnd::HtmlBlock | TagEnd::TableRow => {
+            TagEnd::Paragraph | TagEnd::Item | TagEnd::HtmlBlock => {
                 self.end_block();
             }
-            TagEnd::TableCell => self.push("  ", false),
+            TagEnd::TableCell => {
+                let spans = std::mem::take(&mut self.spans);
+                if let Some(row) = self.table.last_mut() {
+                    row.push(spans.into_iter().map(|span| span.text).collect());
+                }
+            }
+            TagEnd::Table => {
+                let rows = std::mem::take(&mut self.table);
+                self.push(&lined_up(&rows), false);
+                self.code_block = true;
+                self.end_block();
+                self.code_block = false;
+            }
             _ => {}
         }
     }
 }
 
 pub fn blocks(text: &str) -> Vec<TextBlock> {
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    read(text, Options::empty())
+}
+
+/// For what an AI wrote, which is fond of tables. One comes out as a block of code with its
+/// columns lined up.
+pub fn blocks_with_tables(text: &str) -> Vec<TextBlock> {
+    read(text, Options::ENABLE_TABLES)
+}
+
+fn read(text: &str, more: Options) -> Vec<TextBlock> {
+    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | more;
     let mut writer = Writer::default();
     for event in Parser::new_ext(text, options) {
         writer.event(event);

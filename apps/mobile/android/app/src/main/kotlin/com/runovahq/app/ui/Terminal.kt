@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,11 +43,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -71,6 +76,7 @@ import com.runovahq.app.design.RunovaIconTile
 import com.runovahq.app.design.RunovaIcons
 import com.runovahq.app.design.RunovaListRow
 import com.runovahq.app.design.RunovaScreen
+import com.runovahq.app.design.RunovaSegmented
 import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaTokens
@@ -129,7 +135,10 @@ fun TerminalScreen(
     val draft = rememberComposerDraft(terminal.sessionId)
     // The keyboard takes its room from the page, so what is being written stays above it.
     Box(Modifier.fillMaxSize().imePadding()) {
-        if (draft.wide && !terminal.ended) {
+        val copying = terminal.copying
+        if (copying != null) {
+            TerminalCopyPage(copying, intents.copyTerminalDone)
+        } else if (draft.wide && !terminal.ended) {
             TerminalEditor(terminal, draft, error, intents.composer, intents.dismissError)
         } else {
             TerminalPage(terminal, processes, error, intents, draft, showProcesses, { showProcesses = it }, textSize) { textSize = it }
@@ -149,13 +158,17 @@ private fun TerminalPage(
     textSize: Int,
     onTextSize: (Int) -> Unit,
 ) {
+    val chat = terminal.chat
     RunovaScreen(
         terminal.title,
         subtitle = terminal.detail,
         onBack = intents.closeTerminal,
         trailing = {
             Row(Modifier.padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!showProcesses) {
+                if (!showProcesses && chat == null) {
+                    BarButton("Copy text", on = false, onClick = intents.copyTerminal) {
+                        RunovaIcon(RunovaIcons.Copy, size = 14.dp, color = RunovaTheme.colors.foreground)
+                    }
                     BarButton(
                         "Text size",
                         on = textSize > 0,
@@ -187,11 +200,21 @@ private fun TerminalPage(
     ) {
         // After the bar, so the key leaves the process list before it leaves the terminal.
         BackHandler(enabled = showProcesses) { onProcesses(false) }
+        if (terminal.canChat && !showProcesses) {
+            RunovaSegmented(
+                listOf("Chat", "CLI"),
+                if (chat != null) 0 else 1,
+                { intents.showChat(it == 0) },
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (showProcesses) {
                 ProcessList(processes)
+            } else if (chat != null) {
+                TerminalChat(chat)
             } else {
-                TerminalBody(terminal.frame, TEXT_SIZES[textSize], intents.terminalScroll)
+                TerminalBody(terminal.frame, TEXT_SIZES[textSize], intents.terminalScroll, intents.copyTerminal)
                 if (terminal.scrolled) {
                     RunovaChip(
                         "Back to live",
@@ -207,7 +230,10 @@ private fun TerminalPage(
         if (terminal.ended) {
             EndedBar(terminal.endReason ?: "This terminal has ended.", intents.closeTerminal)
         } else {
-            TerminalComposer(terminal, draft, intents.composer) { KeyBar(intents.terminalInput) }
+            val placeholder = if (chat == null) "Type a message" else "Message ${chat.cliName}"
+            TerminalComposer(terminal, draft, intents.composer, placeholder) {
+                if (chat == null) KeyBar(intents.terminalInput) else ChatStatus(chat, intents)
+            }
         }
     }
 }
@@ -364,7 +390,7 @@ private fun Modifier.keepBottomInView() = layout { measurable, constraints ->
 
 /** Fits the computer's screen to the phone. The computer's own size is never changed. */
 @Composable
-private fun TerminalBody(frame: FrameView, zoom: Pair<Float, Float>, onScroll: (Int) -> Unit) {
+private fun TerminalBody(frame: FrameView, zoom: Pair<Float, Float>, onScroll: (Int) -> Unit, onCopy: () -> Unit) {
     val theme = RunovaTokens.Terminal
     BoxWithConstraints(
         Modifier
@@ -395,9 +421,21 @@ private fun TerminalBody(frame: FrameView, zoom: Pair<Float, Float>, onScroll: (
         }
         val linePx = with(density) { (cell * LINE_HEIGHT_EM).dp.toPx() }
         var dragged by remember { mutableFloatStateOf(0f) }
+        val haptics = LocalHapticFeedback.current
+        val copy by rememberUpdatedState(onCopy)
         Box(
             Modifier
                 .fillMaxSize()
+                .semantics {
+                    contentDescription = "Terminal screen"
+                    onLongClick("Copy text") { copy(); true }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        copy()
+                    })
+                }
                 .pointerInput(linePx) {
                     detectVerticalDragGestures { _, amount ->
                         dragged += amount

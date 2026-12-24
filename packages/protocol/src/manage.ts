@@ -93,6 +93,8 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'phone.setSealKey': { scope: 'core', risk: 'read' },
   'terminals.list': { scope: 'terminal', risk: 'read' },
   'terminals.follow': { scope: 'terminal', risk: 'read', audited: true },
+  // The same conversation as a chat, read from the transcript the CLI writes.
+  'terminals.chat': { scope: 'terminal', risk: 'read', audited: true },
   'terminals.write': { scope: 'terminal', risk: 'write' },
   // A file or picture next to what is typed: kept on the computer, and typed as its path.
   'terminals.attachOpen': { scope: 'terminal', risk: 'write' },
@@ -444,8 +446,49 @@ export interface ManageTerminal {
   projectId: string | null;
   cliId: string | null;
   /** What its agent is doing, when an agent runs in it. */
-  status: 'idle' | 'working' | 'needs-input' | 'done' | 'exited' | null;
+  status: ManageAgentStatus | null;
   createdAt: number;
+  /** Its conversation can be shown as a chat (`terminals.chat`). */
+  chat: boolean;
+}
+
+export type ManageAgentStatus = 'idle' | 'working' | 'needs-input' | 'done' | 'exited';
+
+/** One part of a conversation with a CLI. `key` stays the same when a later event changes it. */
+export interface ManageChatItem {
+  key: string;
+  kind: 'user' | 'assistant' | 'thinking' | 'tool' | 'notice';
+  /** Markdown for a reply. Empty for a tool. */
+  text: string;
+  /** Pictures sent with a message. */
+  images?: number;
+  /** For a notice. */
+  tone?: 'info' | 'warning' | 'error';
+  tool?: {
+    kind: 'shell' | 'read' | 'edit' | 'search' | 'web' | 'task' | 'plan' | 'other';
+    title: string;
+    detail: string | null;
+    status: 'running' | 'ok' | 'error';
+    output: string | null;
+    edit: { before: string; after: string } | null;
+  };
+}
+
+/**
+ * What `terminals.chat` sends: the conversation first, then what is new or has changed. A slow link
+ * keeps only the latest event of a stream, so `seq` counts up by one and a phone that misses one
+ * follows again.
+ */
+export interface ManageChatEvent {
+  seq: number;
+  /** Forget what came before and start from these items. */
+  reset: boolean;
+  /** The CLI has not written anything down yet. */
+  waiting: boolean;
+  status: ManageAgentStatus | null;
+  /** The conversation is longer than what was sent. */
+  earlier: boolean;
+  items: ManageChatItem[];
 }
 
 export interface ManageAttachOpened {

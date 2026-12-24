@@ -396,8 +396,11 @@ impl Runner {
             .filter_map(|i| i.text.clone())
             .collect();
         let message = compose(text, &files, open.takes_paste());
-        if self.type_in(message) && mine {
-            self.clear_attachments();
+        if self.type_in(message) {
+            self.chat_sent(text, files.len());
+            if mine {
+                self.clear_attachments();
+            }
         }
     }
 }

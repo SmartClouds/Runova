@@ -360,6 +360,9 @@ pub(crate) struct Runner {
     let_go_at: Option<Instant>,
     pub(crate) open_terminal: Option<OpenTerminal>,
     pub(crate) attachments: crate::attachments::Attachments,
+    pub(crate) chat: crate::chat::ChatState,
+    /// CLIs that can be a chat are shown as one.
+    pub(crate) wants_chat: bool,
     pub(crate) section: Option<Section>,
     ticker: Option<JoinHandle<()>>,
     pending_confirm: Option<Task>,
@@ -450,6 +453,8 @@ impl Runner {
             let_go_at: None,
             open_terminal: None,
             attachments: Default::default(),
+            chat: Default::default(),
+            wants_chat: false,
             section: None,
             ticker: None,
             pending_confirm: None,
@@ -766,6 +771,7 @@ impl Runner {
 
     fn publish(&mut self) {
         self.reopen_pages();
+        self.keep_chat();
         self.keep_place();
         self.draw_codes();
         crate::failures::plain_errors(&mut self.view);
@@ -1273,6 +1279,7 @@ impl Runner {
         self.load_app_lock();
         self.load_recovery_phrases();
         self.load_receive_settings();
+        self.load_chat_choice();
         if self.deps.session.is_signed_in().await {
             self.view.auth = AuthState::SignedIn;
             self.place_loaded();

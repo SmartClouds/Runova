@@ -609,6 +609,7 @@ mod tests {
             cli_id: Some("claude-code".into()),
             status: Some(AgentState::Working),
             created_at: 0,
+            chat: false,
         }];
 
         draw_at(&mut view, 3 * 3_600_000);
@@ -627,6 +628,7 @@ mod tests {
             cli_id: None,
             status,
             created_at: 0,
+            chat: false,
         };
 
         let list = cli_list_sample(

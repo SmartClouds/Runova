@@ -1,9 +1,8 @@
 import { ipcMain, type WebContents } from 'electron';
 import type { ChatSessionSpec, ChatSubscribeResult } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
-import { type ChatFollower, createChatFollower, locateTranscript } from '../agents/chatTranscript';
-import { liveTranscriptCandidates, localHistoryFs } from '../agents/sessionHistory';
-import { agentStatus } from '../agents/statusTracker';
+import { type ChatFollower, createChatFollower } from '../agents/chatTranscript';
+import { locateLiveTranscript } from '../agents/liveTranscript';
 
 /** Same shape as a terminal session id, which is what a chat view's session id is. */
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -30,15 +29,7 @@ const owners = new Map<string, WebContents>();
 export function registerAgentChatHandlers(options: { pollMs?: number } = {}): void {
   follower = createChatFollower({
     pollMs: options.pollMs,
-    locate: (spec, claimed) =>
-      locateTranscript(
-        {
-          claudeTranscriptPath: (id) => agentStatus.transcriptPath(id),
-          candidates: (cliId, cwd) => liveTranscriptCandidates(localHistoryFs, cliId, cwd),
-        },
-        spec,
-        claimed,
-      ),
+    locate: locateLiveTranscript,
     send: (payload) => {
       const owner = owners.get(payload.sessionId);
       if (!owner || owner.isDestroyed()) {

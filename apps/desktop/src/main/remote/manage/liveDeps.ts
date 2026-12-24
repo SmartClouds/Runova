@@ -1,5 +1,6 @@
 import { open, stat } from 'node:fs/promises';
 import os from 'node:os';
+import { chatReaderFor } from '@runova/core';
 import type { ManageTerminal } from '@runova/protocol';
 import { agentStatus } from '../../agents/statusTracker';
 import { androidSnapshot } from '../../android/runtime';
@@ -50,6 +51,7 @@ import { readGeminiAuth } from '../../usage/geminiQuota';
 import { getVaultService } from '../../vault';
 import { listNetworkInterfaces } from '../networkInterfaces';
 import { liveAgents } from './liveAgents';
+import { liveChat } from './liveChat';
 import { liveClis } from './liveClis';
 import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
 import { liveDeploy, liveProcessWatch, liveSshGuard, liveTraffic } from './liveDeploy';
@@ -68,13 +70,15 @@ async function listTerminals(): Promise<ManageTerminal[]> {
   const tabs = new Map(agentStatus.tabs().map((tab) => [tab.sessionId, tab]));
   return sessions.map((session) => {
     const tab = tabs.get(session.sessionId);
+    const cliId = tab?.cliId ?? session.cliId ?? null;
     return {
       sessionId: session.sessionId,
       title: tab?.title ?? session.cliId ?? 'Terminal',
       projectId: tab?.projectId ?? session.projectId ?? null,
-      cliId: tab?.cliId ?? session.cliId ?? null,
+      cliId,
       status: agentStatus.status(session.sessionId),
       createdAt: session.createdAt,
+      chat: chatReaderFor(cliId) !== null,
     };
   });
 }
@@ -129,6 +133,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
     append: appendPhoneFile,
     remove: removePhoneFile,
   },
+  chat: liveChat,
   git: liveGit,
   status: {
     system: sampleSystemStats,

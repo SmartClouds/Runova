@@ -82,6 +82,9 @@ final class AppModel: NSObject, ObservableObject {
             terminalInput: { [weak self] in self?.core?.terminalInput(data: $0) },
             composer: composerIntents,
             terminalScroll: { [weak self] in self?.core?.terminalScroll(lines: $0) },
+            showChat: { [weak self] in self?.engine?.terminalShowChat(on: $0) },
+            copyTerminal: { [weak self] in self?.engine?.terminalCopy() },
+            copyTerminalDone: { [weak self] in self?.engine?.terminalCopyDone() },
             loadProcesses: { [weak self] in self?.core?.loadTerminalProcesses(sessionId: $0) },
             clis: ClisIntents(
                 search: { [weak self] in self?.engine?.clisSearch(query: $0) },

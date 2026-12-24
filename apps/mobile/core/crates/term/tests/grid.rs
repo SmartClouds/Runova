@@ -203,3 +203,73 @@ fn broken_escape_sequences_do_no_harm() {
 
     assert!(text(&grid)[0].contains("ok"));
 }
+
+#[test]
+fn all_of_the_text_is_there_to_copy_with_the_history_first() {
+    let mut grid = Grid::new(20, 3);
+    for n in 0..10 {
+        grid.feed(format!("line {n}\r\n").as_bytes());
+    }
+    grid.feed(b"$ ");
+
+    let copy = grid.copy_text();
+
+    let lines: Vec<&str> = copy.text.lines().collect();
+    assert_eq!(lines.len(), 11);
+    assert_eq!((lines[0], lines[9], lines[10]), ("line 0", "line 9", "$"));
+}
+
+#[test]
+fn a_line_that_wrapped_is_one_line_again() {
+    let mut grid = Grid::new(10, 4);
+
+    grid.feed(b"https://runovahq.com/docs\r\nnext");
+
+    assert_eq!(grid.copy_text().text, "https://runovahq.com/docs\nnext");
+}
+
+#[test]
+fn a_line_that_wrapped_at_a_space_keeps_it() {
+    let mut grid = Grid::new(6, 4);
+
+    grid.feed(b"hello world");
+
+    assert_eq!(grid.copy_text().text, "hello world");
+}
+
+#[test]
+fn a_line_wrapped_across_the_top_of_the_screen_is_whole() {
+    let mut grid = Grid::new(4, 2);
+
+    grid.feed(b"abcdefghij\r\nz");
+
+    assert_eq!(grid.copy_text().text, "abcdefghij\nz");
+}
+
+#[test]
+fn copying_starts_where_the_screen_was() {
+    let mut grid = Grid::new(20, 3);
+    for n in 0..10 {
+        grid.feed(format!("\u{1f600} {n}\r\n").as_bytes());
+    }
+    grid.scroll_by(4);
+    let before = grid.frame();
+
+    let copy = grid.copy_text();
+
+    // The offset is in UTF-16 units, which is what both phones count text in.
+    let units: Vec<u16> = copy.text.encode_utf16().collect();
+    let from_there = String::from_utf16(&units[copy.shown_from as usize..]).unwrap();
+    assert!(from_there.starts_with(&text(&grid)[0]), "{from_there}");
+    assert_eq!(grid.frame(), before, "looking at the text moves nothing");
+}
+
+#[test]
+fn blank_lines_inside_stay_and_blank_lines_at_the_end_go() {
+    let mut grid = Grid::new(20, 6);
+
+    grid.feed(b"one\r\n\r\ntwo");
+
+    assert_eq!(grid.copy_text().text, "one\n\ntwo");
+    assert_eq!(Grid::new(20, 6).copy_text().text, "");
+}

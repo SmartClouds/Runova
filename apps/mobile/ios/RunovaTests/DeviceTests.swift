@@ -189,6 +189,82 @@ final class DeviceTests: XCTestCase {
         try renderSnapshot(RunovaTheme(dark: true) { editor }, "terminal-editor")
     }
 
+    private func said(_ key: String, _ text: String, starts: Bool = false, ends: Bool = false) -> ChatEntryView {
+        let words = TextSpan(text: text, bold: false, italic: false, code: false, strike: false, link: nil)
+        let block = TextBlock(kind: .paragraph, depth: 0, marker: nil, spans: [words])
+        return ChatEntryView(
+            key: key, body: .reply(blocks: [block]), startsReply: starts, copy: text, endsReply: ends)
+    }
+
+    private func chat(
+        _ entries: [ChatEntryView], status: AgentState = .idle, phase: ChatPhase = .ready,
+        sent: [ChatWaitingView] = []
+    ) -> TerminalView {
+        TerminalView(
+            sessionId: "t1", title: "Claude", detail: "Website \u{b7} Claude Code", frame: frame, scrolled: false,
+            ended: false, endReason: nil, canChat: true,
+            chat: ChatView(
+                phase: phase, cliName: "Claude Code", status: status, earlier: false, entries: entries, sent: sent,
+                problem: nil))
+    }
+
+    private var conversation: [ChatEntryView] {
+        let code = "return sum * (1 - discount);"
+        let tests = ChatToolView(
+            kind: .shell, verb: "Ran", title: "pnpm test", detail: nil, state: .done, output: "Tests  35 passed (35)",
+            diff: [])
+        let edit = ChatToolView(
+            kind: .edit, verb: "Edited", title: "total.ts", detail: nil, state: .done, output: nil,
+            diff: [ChatDiffLine(added: true, text: code)])
+        return [
+            ChatEntryView(
+                key: "1", body: .you(text: "The total is wrong when a discount code is used.", images: 1),
+                startsReply: false, copy: "The total is wrong when a discount code is used."),
+            said("2", "I'll look at how it is worked out.", starts: true),
+            ChatEntryView(key: "3", body: .tool(tool: edit), startsReply: false, copy: code),
+            ChatEntryView(key: "4", body: .tool(tool: tests), startsReply: false, copy: "pnpm test"),
+            said("5", "Fixed, and all 35 tests pass.", ends: true),
+        ]
+    }
+
+    func testChat() throws { try renderSnapshot(view(terminal: chat(conversation)), "ios-chat", tab: "clis") }
+
+    func testChatWorking() throws {
+        let sent = [ChatWaitingView(key: "s1", text: "then commit", files: 1)]
+        try renderSnapshot(
+            view(terminal: chat(conversation, status: .working, sent: sent)), "ios-chat-working", tab: "clis")
+    }
+
+    func testChatQuestion() throws {
+        try renderSnapshot(
+            view(terminal: chat(conversation, status: .needsInput)), "ios-chat-question", tab: "clis")
+    }
+
+    func testChatEmpty() throws {
+        try renderSnapshot(view(terminal: chat([], phase: .waiting)), "ios-chat-empty", tab: "clis")
+    }
+
+    func testTerminalCopy() throws {
+        var copying = terminal()
+        copying.copying = TerminalCopyView(text: "~/website\nbuild passed in 4s\n$", shownFrom: 0)
+        try renderSnapshot(view(terminal: copying), "ios-terminal-copy", tab: "clis")
+    }
+
+    func testTheCopyPageOpensWhereTheTerminalWas() throws {
+        let lines = (1...200).map { "line \($0)" }
+        let text = lines.joined(separator: "\n")
+        let view = OpeningTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
+        view.isEditable = false
+        view.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        view.text = text
+        view.opensAt = (text as NSString).range(of: "line 150").location
+        view.layoutIfNeeded()
+
+        XCTAssertGreaterThan(view.contentOffset.y, 1000)
+        XCTAssertNil(view.opensAt)
+        XCTAssertTrue(view.isSelectable)
+    }
+
     func testTerminalEnded() throws {
         try renderSnapshot(
             view(terminal: terminal(ended: true, reason: "That terminal has closed.")), "terminal-ended", tab: "clis")

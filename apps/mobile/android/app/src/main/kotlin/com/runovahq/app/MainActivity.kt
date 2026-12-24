@@ -191,6 +191,9 @@ class MainActivity : FragmentActivity(), ViewListener {
             terminalInput = { core.terminalInput(it) },
             composer = composerIntents(),
             terminalScroll = { core.terminalScroll(it) },
+            showChat = { engine.terminalShowChat(it) },
+            copyTerminal = { engine.terminalCopy() },
+            copyTerminalDone = { engine.terminalCopyDone() },
             loadProcesses = { core.loadTerminalProcesses(it) },
             clis = ClisIntents(
                 search = { engine.clisSearch(it) },

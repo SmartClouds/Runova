@@ -216,6 +216,7 @@ mod tests {
             cli_id: None,
             status,
             created_at: 0,
+            chat: false,
         }
     }
 

@@ -63,7 +63,9 @@ struct TerminalScreen: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if wide && !terminal.ended {
+        if let copying = terminal.copying {
+            TerminalCopyPage(copy: copying, onDone: intents.copyTerminalDone)
+        } else if wide && !terminal.ended {
             TerminalEditor(
                 terminal: terminal, text: $text, wide: $wide, error: error, intents: intents.composer,
                 dismissError: intents.dismissError)
@@ -77,7 +79,10 @@ struct TerminalScreen: View {
             title: terminal.title, subtitle: terminal.detail, onBack: intents.closeTerminal,
             trailing: {
                 HStack(spacing: 6) {
-                    if !showProcesses {
+                    if !showProcesses && terminal.chat == nil {
+                        BarButton(name: "Copy text", on: false, action: intents.copyTerminal) {
+                            RunovaIcon(glyph: RunovaIcons.copy, size: 14, color: palette.foreground)
+                        }
                         BarButton(name: "Text size", on: textSize > 0) {
                             textSize = (textSize + 1) % textSizes.count
                         } label: {
@@ -98,11 +103,22 @@ struct TerminalScreen: View {
                 .padding(.trailing, 4)
             }
         ) {
+            if terminal.canChat && !showProcesses {
+                RunovaSegmented(items: ["Chat", "CLI"], selected: terminal.chat == nil ? 1 : 0) {
+                    intents.showChat($0 == 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
             ZStack(alignment: .bottomTrailing) {
                 if showProcesses {
                     ProcessList(processes: processes)
+                } else if let chat = terminal.chat {
+                    TerminalChat(chat: chat)
                 } else {
-                    TerminalBody(frame: terminal.frame, zoom: textSizes[textSize], onScroll: intents.terminalScroll)
+                    TerminalBody(
+                        frame: terminal.frame, zoom: textSizes[textSize], onScroll: intents.terminalScroll,
+                        onCopy: intents.copyTerminal)
                     if terminal.scrolled {
                         RunovaChip(text: "Back to live", icon: RunovaIcons.pull, tone: .primary) {
                             intents.terminalScroll(backToLive)
@@ -118,7 +134,14 @@ struct TerminalScreen: View {
             } else {
                 TerminalComposer(
                     terminal: terminal, text: $text, wide: $wide, intents: intents.composer,
-                    keys: { KeyBar(onInput: intents.terminalInput) })
+                    placeholder: terminal.chat.map { "Message \($0.cliName)" } ?? "Type a message",
+                    keys: {
+                        if let chat = terminal.chat {
+                            ChatStatus(chat: chat, intents: intents)
+                        } else {
+                            KeyBar(onInput: intents.terminalInput)
+                        }
+                    })
             }
         }
     }
@@ -280,6 +303,7 @@ private struct TerminalBody: View {
     let frame: FrameView
     let zoom: (scale: CGFloat, smallest: CGFloat)
     let onScroll: (Int32) -> Void
+    let onCopy: () -> Void
 
     @State private var dragged: CGFloat = 0
 
@@ -316,6 +340,11 @@ private struct TerminalBody: View {
                     }
                     .onEnded { _ in dragged = 0 }
                 )
+                .onLongPressGesture {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    onCopy()
+                }
+                .accessibilityAction(named: "Copy text", onCopy)
             } else {
                 RunovaText(
                     "Connecting to the terminal\u{2026}", style: RunovaType.small,

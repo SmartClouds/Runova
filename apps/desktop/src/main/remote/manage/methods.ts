@@ -2,6 +2,7 @@ import { agentTypeLabel, type Project } from '@runova/core';
 import type { ManageProject, ManageTerminal, ManageTerminalProcess } from '@runova/protocol';
 import { agentMethods, type ManageAgentDeps } from './agentMethods';
 import { attachMethods, type ManageAttachDeps } from './attachMethods';
+import { chatStreams, type ManageChatDeps } from './chatMethods';
 import { cliMethods, type ManageCliDeps } from './cliMethods';
 import { cloudflareMethods, type ManageCloudflareDeps } from './cloudflareMethods';
 import {
@@ -24,6 +25,7 @@ import { type ManageStatusDeps, statusMethods } from './statusMethods';
 import { type ManageStudioDeps, studioDownloads, studioMethods } from './studioMethods';
 import { type ManageTaskDeps, taskMethods } from './taskMethods';
 import { type ManageTeamDeps, teamMethods } from './teamMethods';
+import { sessionIdOf } from './terminalParams';
 import { type ManageTrafficDeps, trafficMethods } from './trafficMethods';
 import { type ManageVaultDeps, vaultMethods } from './vaultMethods';
 
@@ -51,6 +53,8 @@ export interface ManageMethodDeps {
   terminalProcesses(sessionId: string): Promise<ManageTerminalProcess[]>;
   /** Where files sent to a terminal are kept. */
   attach: ManageAttachDeps;
+  /** A CLI's conversation, for the chat view. */
+  chat: ManageChatDeps;
   git: ManageGitDeps;
   status: ManageStatusDeps;
   /** The dashboard a phone opens on (E179). */
@@ -112,14 +116,6 @@ function archiveParamsOf(params: unknown): { projectId: string; archived: boolea
     throw new ManageError('bad-params', 'Say which project, and whether to archive it.');
   }
   return { projectId, archived };
-}
-
-function sessionIdOf(params: unknown): string {
-  const sessionId = (params as { sessionId?: unknown } | null | undefined)?.sessionId;
-  if (typeof sessionId !== 'string' || sessionId.length === 0) {
-    throw new ManageError('bad-params', 'Say which terminal.');
-  }
-  return sessionId;
 }
 
 const SEAL_KEY_BYTES = 32;
@@ -204,6 +200,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
           stopExit();
         };
       },
+      ...chatStreams(deps.chat),
       ...downloads.streams,
     },
   };

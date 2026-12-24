@@ -1,6 +1,7 @@
 //! What native code draws. Screens render this and send intents back; they decide nothing.
 
 use crate::boards::view::BoardsScreen;
+use crate::chat_view::{ChatView, TerminalCopyView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum AuthState {
@@ -124,6 +125,9 @@ pub struct TerminalItem {
     pub cli_id: Option<String>,
     pub status: Option<AgentState>,
     pub created_at: i64,
+    /// Its conversation can be shown as a chat.
+    #[uniffi(default = false)]
+    pub chat: bool,
 }
 
 /// What the CLIs screen can be narrowed to, as the tabs over the list.
@@ -290,6 +294,15 @@ pub struct TerminalView {
     /// Why the message can not go yet, while a file is on its way or failed.
     #[uniffi(default = None)]
     pub hold: Option<String>,
+    /// It can be shown as a chat, so there is something to switch to.
+    #[uniffi(default = false)]
+    pub can_chat: bool,
+    /// The conversation, while it is shown as a chat. `frame` rests until it is gone again.
+    #[uniffi(default = None)]
+    pub chat: Option<ChatView>,
+    /// All of its text, while some of it is being picked to copy.
+    #[uniffi(default = None)]
+    pub copying: Option<TerminalCopyView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]

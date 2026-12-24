@@ -1,6 +1,7 @@
 //! The CLIs on a computer. One task owns the open terminal's grid, so nothing else holds its
 //! history, and the grid goes away with the task when the terminal is closed.
 
+use crate::chat_view::TerminalCopyView;
 use crate::engine::{Apply, Done, Runner};
 use crate::labels::{bytes_label, percent_label};
 use crate::palette;
@@ -15,14 +16,14 @@ use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
 
 /// About twenty screens a second, however fast a CLI prints.
 const FRAME_INTERVAL: Duration = Duration::from_millis(50);
 const INPUT_QUEUE: usize = 64;
-const SCROLL_QUEUE: usize = 32;
+const ASK_QUEUE: usize = 32;
 /// Gives a CLI a moment to take a message in before Enter sends it, as the desktop does.
 const ENTER_AFTER: Duration = Duration::from_millis(150);
 const FOLLOW: &str = "terminals.follow";
@@ -39,6 +40,9 @@ struct TerminalDto {
     cli_id: Option<String>,
     status: Option<String>,
     created_at: i64,
+    /// Not sent by a computer from before the chat.
+    #[serde(default)]
+    chat: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,7 +65,7 @@ struct Snapshot {
     rows: u16,
 }
 
-fn agent_state(status: Option<&str>) -> Option<AgentState> {
+pub(crate) fn agent_state(status: Option<&str>) -> Option<AgentState> {
     match status? {
         "idle" => Some(AgentState::Idle),
         "working" => Some(AgentState::Working),
@@ -80,6 +84,7 @@ fn item_of(dto: TerminalDto) -> TerminalItem {
         project_id: dto.project_id,
         cli_id: dto.cli_id,
         created_at: dto.created_at,
+        chat: dto.chat,
     }
 }
 
@@ -160,13 +165,13 @@ fn frame_view(frame: Frame) -> FrameView {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum AfterEnd {
+pub(crate) enum AfterEnd {
     /// The phone fell behind, which says nothing about the terminal. A new snapshot catches up.
     FollowAgain,
     Over(Option<String>),
 }
 
-fn after_end(error: Option<RpcError>) -> AfterEnd {
+pub(crate) fn after_end(error: Option<RpcError>) -> AfterEnd {
     match error {
         Some(RpcError::FellBehind) => AfterEnd::FollowAgain,
         // The computer cut the stream because the link backed up, not because the terminal ended.
@@ -176,6 +181,13 @@ fn after_end(error: Option<RpcError>) -> AfterEnd {
     }
 }
 
+/// What the page asks of the grid.
+enum Ask {
+    Scroll(i32),
+    /// All of its text.
+    Copy,
+}
+
 struct Follower {
     client: ManageClient,
     session_id: String,
@@ -183,12 +195,13 @@ struct Follower {
     done: mpsc::UnboundedSender<Done>,
     grid: Grid,
     takes_paste: Arc<AtomicBool>,
+    asks: mpsc::Receiver<Ask>,
+    /// Something covers the terminal, so its screens stay here until that is gone.
+    resting: watch::Receiver<bool>,
 }
 
 impl Follower {
     fn show(&self, ended: Option<Option<String>>) {
-        self.takes_paste
-            .store(self.grid.takes_paste(), Ordering::Relaxed);
         let session_id = self.session_id.clone();
         let frame = frame_view(self.grid.frame());
         let scrolled = self.grid.scrollback_offset() > 0;
@@ -212,18 +225,47 @@ impl Follower {
         });
     }
 
-    async fn run(mut self, mut scrolls: mpsc::Receiver<i32>) {
+    fn answer(&mut self, ask: Ask) {
+        match ask {
+            Ask::Scroll(lines) => self.grid.scroll_by(lines),
+            Ask::Copy => {
+                let copy = self.grid.copy_text();
+                let session_id = self.session_id.clone();
+                let apply: Apply = Box::new(move |view| {
+                    if let Some(terminal) = view.terminal.as_mut()
+                        && terminal.session_id == session_id
+                    {
+                        terminal.copying = Some(TerminalCopyView {
+                            text: copy.text,
+                            shown_from: copy.shown_from,
+                        });
+                    }
+                });
+                let _ = self.done.send(Done::Apply {
+                    attempt: self.attempt,
+                    apply,
+                });
+            }
+        }
+    }
+
+    async fn run(mut self) {
         let reason = loop {
-            match self.follow_once(&mut scrolls).await {
+            match self.follow_once().await {
                 AfterEnd::FollowAgain => {}
                 AfterEnd::Over(reason) => break reason,
             }
         };
         self.show(Some(reason));
+        // What it printed can still be read back and copied, until the page is left.
+        while let Some(ask) = self.asks.recv().await {
+            self.answer(ask);
+            self.show(None);
+        }
     }
 
     /// Pushes a frame at most every interval, and always the last one once output stops.
-    async fn follow_once(&mut self, scrolls: &mut mpsc::Receiver<i32>) -> AfterEnd {
+    async fn follow_once(&mut self) -> AfterEnd {
         let params = json!({ "sessionId": self.session_id });
         let mut stream = match self.client.subscribe(FOLLOW, Some(params)).await {
             Ok(stream) => stream,
@@ -238,22 +280,31 @@ impl Follower {
                         if let Ok(event) = serde_json::from_value::<FollowEvent>(value) {
                             let Snapshot { data, cols, rows } = event.snapshot;
                             self.grid.apply_snapshot(&data, cols, rows);
+                            self.takes_paste
+                                .store(self.grid.takes_paste(), Ordering::Relaxed);
                             changed = true;
                         }
                     }
                     Some(StreamEvent::Bytes(bytes)) => {
                         self.grid.feed(&bytes);
+                        // Known even while the terminal rests, since a chat types into it.
+                        self.takes_paste
+                            .store(self.grid.takes_paste(), Ordering::Relaxed);
                         changed = true;
                     }
                     Some(StreamEvent::Ended(error)) => return after_end(error),
                     None => return AfterEnd::Over(None),
                 },
-                Some(lines) = scrolls.recv() => {
-                    self.grid.scroll_by(lines);
+                Some(ask) = self.asks.recv() => {
+                    self.answer(ask);
                     changed = true;
                     next_frame = Instant::now();
                 }
-                () = sleep_until(next_frame), if changed => {
+                Ok(()) = self.resting.changed() => {
+                    changed = true;
+                    next_frame = Instant::now();
+                }
+                () = sleep_until(next_frame), if changed && !*self.resting.borrow() => {
                     self.show(None);
                     changed = false;
                     next_frame = Instant::now() + FRAME_INTERVAL;
@@ -309,7 +360,8 @@ async fn write_in_order(
 }
 
 pub(crate) struct OpenTerminal {
-    scrolls: mpsc::Sender<i32>,
+    asks: mpsc::Sender<Ask>,
+    resting: watch::Sender<bool>,
     input: mpsc::Sender<Typed>,
     takes_paste: Arc<AtomicBool>,
     follow: JoinHandle<()>,
@@ -318,6 +370,15 @@ pub(crate) struct OpenTerminal {
 impl OpenTerminal {
     pub(crate) fn takes_paste(&self) -> bool {
         self.takes_paste.load(Ordering::Relaxed)
+    }
+
+    /// Whether the terminal is covered. It is brought up to date as soon as it is not.
+    pub(crate) fn rest(&self, covered: bool) {
+        self.resting.send_if_modified(|now| {
+            let changed = *now != covered;
+            *now = covered;
+            changed
+        });
     }
 }
 
@@ -380,9 +441,13 @@ impl Runner {
             end_reason: None,
             attachments: Vec::new(),
             hold: None,
+            can_chat: false,
+            chat: None,
+            copying: None,
         });
         let (input, typed) = mpsc::channel(INPUT_QUEUE);
-        let (scrolls, scrolled) = mpsc::channel(SCROLL_QUEUE);
+        let (asks, asked) = mpsc::channel(ASK_QUEUE);
+        let (resting, covered) = watch::channel(false);
         let attempt = self.attempt;
         tokio::spawn(write_in_order(
             client.clone(),
@@ -399,12 +464,15 @@ impl Runner {
             done: self.done_tx.clone(),
             grid: Grid::new(STARTING_COLS, STARTING_ROWS),
             takes_paste: takes_paste.clone(),
+            asks: asked,
+            resting: covered,
         };
         self.open_terminal = Some(OpenTerminal {
-            scrolls,
+            asks,
+            resting,
             input,
             takes_paste,
-            follow: tokio::spawn(follower.run(scrolled)),
+            follow: tokio::spawn(follower.run()),
         });
         self.send_attachments();
     }
@@ -435,7 +503,13 @@ impl Runner {
     pub(crate) fn terminal_scroll(&mut self, lines: i32) {
         if let Some(open) = &self.open_terminal {
             // A full queue means a flick is already being applied.
-            let _ = open.scrolls.try_send(lines);
+            let _ = open.asks.try_send(Ask::Scroll(lines));
+        }
+    }
+
+    pub(crate) fn copy_terminal(&mut self) {
+        if let Some(open) = &self.open_terminal {
+            let _ = open.asks.try_send(Ask::Copy);
         }
     }
 

@@ -82,6 +82,11 @@ data class AppIntents(
     val terminalInput: (String) -> Unit = {},
     val composer: ComposerIntents = ComposerIntents(),
     val terminalScroll: (Int) -> Unit = {},
+    /** Shows the open CLI as a chat, or as its terminal. */
+    val showChat: (Boolean) -> Unit = {},
+    /** Asks for all the text of the terminal, to select from, and puts it away again. */
+    val copyTerminal: () -> Unit = {},
+    val copyTerminalDone: () -> Unit = {},
     val loadProcesses: (String) -> Unit = {},
     val clis: ClisIntents = ClisIntents(),
     val confirm: () -> Unit = {},
