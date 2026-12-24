@@ -132,6 +132,20 @@ test('a removed project is gone after a reload, and cancelling keeps it', async 
   await page.getByRole('button', { name: 'More project actions' }).click();
   await page.getByRole('menuitem', { name: 'Remove project' }).click();
   const confirm = page.getByRole('dialog', { name: `Remove "${NAME}"?` });
+  // The buttons sit on the dialog's own bottom padding, with no empty row left under them. The
+  // offsets are layout sizes, so the opening zoom does not move them.
+  const cancel = confirm.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeVisible();
+  const space = await cancel.evaluate((button) => {
+    const dialog = button.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog) throw new Error('The button is not in a dialog.');
+    const footer = button.parentElement as HTMLElement;
+    return {
+      below: dialog.clientHeight - footer.offsetTop - footer.offsetHeight,
+      padding: Number.parseFloat(getComputedStyle(dialog).paddingBottom),
+    };
+  });
+  expect(Math.abs(space.below - space.padding)).toBeLessThanOrEqual(1);
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();

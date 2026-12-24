@@ -34,7 +34,10 @@ const DialogContent = React.forwardRef<
       className={cn(
         // The explicit column keeps an unbreakable string (a long path, a CLI
         // transcript) from stretching the dialog past its max width.
-        'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg max-h-[85vh] -translate-x-1/2 -translate-y-1/2 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 rounded-xl border border-border bg-popover/80 p-6 text-popover-foreground shadow-2xl shadow-black/25 backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+        // Only the rows that are always there are named: an empty named row still gets its gap,
+        // which left the buttons of a short dialog floating above its bottom edge. A footer after
+        // the body gets an automatic row, and a lone child (a form around everything) one row.
+        'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg max-h-[85vh] -translate-x-1/2 -translate-y-1/2 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] has-[>:nth-child(2):last-child]:grid-rows-[auto] gap-4 rounded-xl border border-border bg-popover/80 p-6 text-popover-foreground shadow-2xl shadow-black/25 backdrop-blur-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
         className,
       )}
       {...props}
