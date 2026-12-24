@@ -47,6 +47,7 @@ function deps(change: Partial<ManageMethodDeps> = {}): ManageMethodDeps {
       serverOps: {} as never,
     },
     cloudflareOrigin: {} as never,
+    secureAccess: {} as never,
     forgetPhone: async () => undefined,
     setPhoneSealKey: async () => undefined,
     monitoring: {} as ManageMonitoringDeps,

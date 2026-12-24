@@ -51,6 +51,7 @@ import uniffi.runova_ffi.CloudflareOriginMode
 import uniffi.runova_ffi.CloudflareOriginView
 import uniffi.runova_ffi.CloudflarePendingChangeView
 import uniffi.runova_ffi.CloudflareStepState
+import uniffi.runova_ffi.CloudflareStepView
 import uniffi.runova_ffi.CloudflareTone
 import uniffi.runova_ffi.CloudflareTunnelView
 
@@ -83,7 +84,7 @@ internal fun ServersCard(servers: List<CloudflareChoiceView>, intents: Cloudflar
                 servers.forEach { server ->
                     com.runovahq.app.design.RunovaListRow(
                         title = server.name,
-                        detail = "Cloudflare-only origin",
+                        detail = "Secure access, tunnel or IP lock",
                         icon = RunovaIcons.Server,
                         onClick = { intents.openOrigin(server.id) },
                         flat = true,
@@ -97,11 +98,17 @@ internal fun ServersCard(servers: List<CloudflareChoiceView>, intents: Cloudflar
 @Composable
 internal fun OriginScreen(origin: CloudflareOriginView, error: String?, intents: CloudflareIntents) {
     val colors = RunovaTheme.colors
-    RunovaScreen("Cloudflare-only origin", subtitle = origin.serverName, onBack = intents.closeOrigin) {
+    val secure = origin.secure
+    var advanced by remember(origin.serverId) { mutableStateOf(false) }
+    RunovaScreen(if (secure == null) "Cloudflare-only origin" else "Secure access", subtitle = origin.serverName, onBack = intents.closeOrigin) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "intro") {
                 RunovaText(
-                    "Stops visitors from going around Cloudflare to the server's own address.",
+                    if (secure == null) {
+                        "Stops visitors from going around Cloudflare to the server's own address."
+                    } else {
+                        "One name to get in through, and the server's ports closed to everyone else."
+                    },
                     style = RunovaType.small,
                     color = colors.mutedForeground,
                 )
@@ -111,6 +118,18 @@ internal fun OriginScreen(origin: CloudflareOriginView, error: String?, intents:
                 origin.problem != null -> item(key = "problem") { ErrorText(origin.problem!!) }
                 else -> {
                     origin.pending?.let { pending -> item(key = "pending") { PendingCard(pending, intents) } }
+                    secure?.let {
+                        item(key = "secure") { SecureAccessCard(it, origin.serverId, intents) }
+                        item(key = "advanced") {
+                            RunovaButton(
+                                if (advanced) "Hide advanced" else "Advanced: tunnel and IP lock",
+                                { advanced = !advanced },
+                                kind = ButtonKind.Ghost,
+                                icon = if (advanced) RunovaIcons.Up else RunovaIcons.Down,
+                            )
+                        }
+                    }
+                    if (secure != null && !advanced) return@LazyColumn
                     item(key = "mode") { ModeCard(origin, intents) }
                     if (origin.mode == CloudflareOriginMode.TUNNEL) {
                         item(key = "tunnel") {
@@ -185,7 +204,7 @@ private fun ModeCard(origin: CloudflareOriginView, intents: CloudflareIntents) {
 }
 
 @Composable
-private fun StateLine(label: String, tone: CloudflareTone, working: Boolean = false) {
+internal fun StateLine(label: String, tone: CloudflareTone, working: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(toneColor(tone)))
         RunovaText(label, Modifier.weight(1f), RunovaType.labelStrong)
@@ -388,23 +407,7 @@ internal fun OriginDialogScreen(d: CloudflareOriginDialogView, intents: Cloudfla
         Commands(d.commands)
         d.notes.forEach { RunovaText(it, style = RunovaType.small, color = colors.mutedForeground) }
         if (d.steps.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                d.steps.forEachIndexed { index, step ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        val (icon, tone) = when (step.state) {
-                            CloudflareStepState.DONE -> RunovaIcons.Success to colors.primary
-                            CloudflareStepState.FAILED -> RunovaIcons.Error to colors.destructive
-                            CloudflareStepState.RUNNING -> RunovaIcons.Clock to colors.warning
-                            CloudflareStepState.WAITING -> RunovaIcons.Minus to colors.mutedForeground
-                        }
-                        RunovaIcon(icon, size = 14.dp, color = tone)
-                        Column(Modifier.weight(1f)) {
-                            RunovaText("${index + 1}. ${step.label}", style = RunovaType.small)
-                            step.detail?.let { RunovaText(it, style = RunovaType.caption, color = colors.mutedForeground) }
-                        }
-                    }
-                }
-            }
+            StepList(d.steps)
         }
         d.phrase?.let { expected ->
             RunovaText("No SSH connection will reach this server. Type the phrase to go ahead.", style = RunovaType.small, color = colors.destructive)
@@ -424,6 +427,30 @@ internal fun OriginDialogScreen(d: CloudflareOriginDialogView, intents: Cloudfla
             enabled = d.canApply && !d.saving && (d.phrase == null || (phrase.isNotBlank() && password.isNotEmpty())),
             icon = RunovaIcons.Check,
         )
+    }
+}
+
+/** The steps of something under way, one line each, with what each one left to say. */
+@Composable
+internal fun StepList(steps: List<CloudflareStepView>, numbered: Boolean = true) {
+    val colors = RunovaTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        steps.forEachIndexed { index, step ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                val (icon, tone) = when (step.state) {
+                    CloudflareStepState.DONE -> RunovaIcons.Success to colors.primary
+                    CloudflareStepState.FAILED -> RunovaIcons.Error to colors.destructive
+                    CloudflareStepState.RUNNING -> RunovaIcons.Clock to colors.warning
+                    CloudflareStepState.SKIPPED -> RunovaIcons.Forward to colors.mutedForeground
+                    CloudflareStepState.WAITING -> RunovaIcons.Minus to colors.mutedForeground
+                }
+                RunovaIcon(icon, size = 14.dp, color = tone)
+                Column(Modifier.weight(1f)) {
+                    RunovaText(if (numbered) "${index + 1}. ${step.label}" else step.label, style = RunovaType.small)
+                    step.detail?.let { RunovaText(it, style = RunovaType.caption, color = colors.mutedForeground) }
+                }
+            }
+        }
     }
 }
 

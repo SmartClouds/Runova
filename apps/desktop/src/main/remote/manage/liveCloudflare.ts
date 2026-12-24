@@ -2,6 +2,7 @@ import { liveDeployService } from '../../deploy/liveServices';
 import { publicIpAddress } from '../../ipc/ipGeo';
 import type { ManageCloudflareDeps, ManageCloudflareService } from './cloudflareMethods';
 import type { ManageCloudflareOriginDeps } from './cloudflareOriginMethods';
+import type { ManageSecureAccessDeps } from './secureAccessMethods';
 
 /**
  * The desktop's own Cloudflare service, looked up on each call, so a phone reaches the instance the
@@ -43,7 +44,9 @@ export const liveCloudflare: ManageCloudflareDeps = {
 };
 
 /** A method of a live op looked up on each call, as the service is above. */
-function lateBound<T extends object>(key: 'cloudflareServer' | 'cloudflareTunnel'): T {
+function lateBound<T extends object>(
+  key: 'cloudflareServer' | 'cloudflareTunnel' | 'secureAccess',
+): T {
   return new Proxy({} as T, {
     get:
       (_, method: string) =>
@@ -62,4 +65,10 @@ export const liveCloudflareOrigin: ManageCloudflareOriginDeps = {
   revert: (input) => liveDeployService('firewall').revert(input),
   lock: lateBound('cloudflareServer'),
   tunnel: lateBound('cloudflareTunnel'),
+};
+
+/** Secure access (E187): the one run the desktop's own card starts and shows. */
+export const liveSecureAccess: ManageSecureAccessDeps = {
+  access: (id) => liveDeployService('deploy').access(id),
+  secureAccess: lateBound('secureAccess'),
 };

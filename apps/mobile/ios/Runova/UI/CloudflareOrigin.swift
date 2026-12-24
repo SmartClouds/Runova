@@ -30,7 +30,7 @@ struct ServersCard: View {
                 style: RunovaType.small, color: palette.mutedForeground)
             VStack(spacing: 0) {
                 ForEach(servers, id: \.id) { server in
-                    RunovaListRow(title: server.name, detail: "Cloudflare-only origin", icon: RunovaIcons.server, flat: true) {
+                    RunovaListRow(title: server.name, detail: "Secure access, tunnel or IP lock", icon: RunovaIcons.server, flat: true) {
                         intents.openOrigin(server.id)
                     }
                 }
@@ -48,14 +48,21 @@ struct OriginScreen: View {
     let error: String?
     let intents: CloudflareIntents
 
+    @State private var advanced = false
+
     @Environment(\.palette) private var palette
 
     var body: some View {
-        RunovaScreen(title: "Cloudflare-only origin", subtitle: origin.serverName, onBack: intents.closeOrigin) {
+        RunovaScreen(
+            title: origin.secure == nil ? "Cloudflare-only origin" : "Secure access", subtitle: origin.serverName,
+            onBack: intents.closeOrigin
+        ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     RunovaText(
-                        "Stops visitors from going around Cloudflare to the server's own address.",
+                        origin.secure == nil
+                            ? "Stops visitors from going around Cloudflare to the server's own address."
+                            : "One name to get in through, and the server's ports closed to everyone else.",
                         style: RunovaType.small, color: palette.mutedForeground)
                     if origin.loading {
                         LoadingRows()
@@ -63,25 +70,35 @@ struct OriginScreen: View {
                         ErrorText(message: problem)
                     } else {
                         if let pending = origin.pending { OriginPendingCard(pending: pending, intents: intents) }
-                        ModeCard(origin: origin, intents: intents)
-                        if origin.mode == .tunnel {
-                            if let tunnel = origin.tunnel {
-                                TunnelCard(tunnel: tunnel, origin: origin, intents: intents)
-                            } else if let problem = origin.tunnelProblem {
-                                ErrorText(message: problem)
-                            }
-                        } else {
-                            if let lock = origin.lock {
-                                LockCard(lock: lock, origin: origin, intents: intents)
-                            } else if let problem = origin.lockProblem {
-                                ErrorText(message: problem)
-                            }
+                        if let secure = origin.secure {
+                            SecureAccessCard(secure: secure, intents: intents)
+                            RunovaButton(
+                                text: advanced ? "Hide advanced" : "Advanced: tunnel and IP lock", kind: .ghost,
+                                icon: advanced ? RunovaIcons.up : RunovaIcons.down
+                            ) { advanced.toggle() }
                         }
+                        if origin.secure == nil || advanced { byHand }
                     }
                 }
                 .padding(16)
             }
             if let error { ErrorText(message: error).padding(16) }
+        }
+    }
+
+    /// The tunnel and the IP lock, one by one.
+    @ViewBuilder private var byHand: some View {
+        ModeCard(origin: origin, intents: intents)
+        if origin.mode == .tunnel {
+            if let tunnel = origin.tunnel {
+                TunnelCard(tunnel: tunnel, origin: origin, intents: intents)
+            } else if let problem = origin.tunnelProblem {
+                ErrorText(message: problem)
+            }
+        } else if let lock = origin.lock {
+            LockCard(lock: lock, origin: origin, intents: intents)
+        } else if let problem = origin.lockProblem {
+            ErrorText(message: problem)
         }
     }
 }
@@ -140,7 +157,7 @@ private struct ModeCard: View {
     }
 }
 
-private struct StateLine: View {
+struct OriginStateLine: View {
     let label: String
     let tone: CloudflareTone
     var working = false
@@ -176,7 +193,7 @@ private struct LockCard: View {
     var body: some View {
         RunovaCard {
             VStack(alignment: .leading, spacing: 8) {
-                StateLine(label: lock.stateLabel, tone: lock.tone)
+                OriginStateLine(label: lock.stateLabel, tone: lock.tone)
                 Lines(lines: lock.details, color: palette.mutedForeground)
                 Lines(lines: lock.drift, color: palette.destructive)
                 Lines(lines: lock.warnings, color: palette.warning)
@@ -206,7 +223,7 @@ private struct TunnelCard: View {
     var body: some View {
         RunovaCard {
             VStack(alignment: .leading, spacing: 10) {
-                StateLine(label: tunnel.stateLabel, tone: tunnel.tone, working: tunnel.working)
+                OriginStateLine(label: tunnel.stateLabel, tone: tunnel.tone, working: tunnel.working)
                 if let intro = tunnel.intro {
                     RunovaText(intro, style: RunovaType.small, color: palette.mutedForeground)
                 }
@@ -310,7 +327,7 @@ struct OriginDialogScreen: View {
             if let title = d.firewallTitle { RunovaText(title, style: RunovaType.label) }
             Commands(commands: d.commands)
             ForEach(d.notes, id: \.self) { RunovaText($0, style: RunovaType.small, color: palette.mutedForeground) }
-            if !d.steps.isEmpty { steps }
+            if !d.steps.isEmpty { OriginStepList(steps: d.steps) }
             if let expected = d.phrase { phraseFields(expected) }
             if let problem = d.problem { ErrorText(message: problem) }
             RunovaButton(
@@ -425,13 +442,35 @@ struct OriginDialogScreen: View {
         }
     }
 
-    private var steps: some View {
+    @ViewBuilder private func phraseFields(_ expected: String) -> some View {
+        RunovaText(
+            "No SSH connection will reach this server. Type the phrase to go ahead.", style: RunovaType.small,
+            color: palette.destructive)
+        Field(label: "Type \(expected)") {
+            RunovaTextField(value: $phrase, placeholder: expected, label: "Confirmation phrase")
+        }
+        Field(label: "Your password on the server core") {
+            RunovaTextField(
+                value: $password, placeholder: "Password", secure: true, icon: RunovaIcons.key,
+                label: "Password on the server core")
+        }
+    }
+}
+
+/// The steps of something under way, one line each, with what each one left to say.
+struct OriginStepList: View {
+    let steps: [CloudflareStepView]
+    var numbered = true
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(dialog.steps.enumerated()), id: \.offset) { index, step in
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 10) {
                     RunovaIcon(glyph: stepIcon(step.state), size: 14, color: stepColor(step.state))
                     VStack(alignment: .leading, spacing: 0) {
-                        RunovaText("\(index + 1). \(step.label)", style: RunovaType.small)
+                        RunovaText(numbered ? "\(index + 1). \(step.label)" : step.label, style: RunovaType.small)
                         if let detail = step.detail {
                             RunovaText(detail, style: RunovaType.caption, color: palette.mutedForeground)
                         }
@@ -446,6 +485,7 @@ struct OriginDialogScreen: View {
         case .done: return RunovaIcons.success
         case .failed: return RunovaIcons.error
         case .running: return RunovaIcons.clock
+        case .skipped: return RunovaIcons.forward
         case .waiting: return RunovaIcons.minus
         }
     }
@@ -455,21 +495,7 @@ struct OriginDialogScreen: View {
         case .done: return palette.primary
         case .failed: return palette.destructive
         case .running: return palette.warning
-        case .waiting: return palette.mutedForeground
-        }
-    }
-
-    @ViewBuilder private func phraseFields(_ expected: String) -> some View {
-        RunovaText(
-            "No SSH connection will reach this server. Type the phrase to go ahead.", style: RunovaType.small,
-            color: palette.destructive)
-        Field(label: "Type \(expected)") {
-            RunovaTextField(value: $phrase, placeholder: expected, label: "Confirmation phrase")
-        }
-        Field(label: "Your password on the server core") {
-            RunovaTextField(
-                value: $password, placeholder: "Password", secure: true, icon: RunovaIcons.key,
-                label: "Password on the server core")
+        case .skipped, .waiting: return palette.mutedForeground
         }
     }
 }

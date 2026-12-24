@@ -845,6 +845,16 @@ final class AppModel: NSObject, ObservableObject {
             tunnelOffReopen: { [weak self] in self?.engine?.cloudflareTunnelOffReopen(reopenWeb: $0) },
             tunnelOffPointBack: { [weak self] in self?.engine?.cloudflareTunnelOffPointBack(pointBack: $0) },
             tunnelBreakGlass: { [weak self] in self?.engine?.cloudflareTunnelBreakGlass(enabled: $0, delayMinutes: $1) },
+            secureName: { [weak self] in self?.engine?.cloudflareSecureName(label: $0) },
+            secureZone: { [weak self] in self?.engine?.cloudflareSecureZone(zone: $0) },
+            secureCloseSsh: { [weak self] in self?.engine?.cloudflareSecureCloseSsh(close: $0) },
+            secureAccept: { [weak self] in self?.engine?.cloudflareSecureAccept(accepted: $0) },
+            secureGo: { [weak self] in self?.engine?.cloudflareSecureGo() },
+            secureUndo: { [weak self] in self?.engine?.cloudflareSecureUndo() },
+            secureCheck: { [weak self] in self?.engine?.cloudflareSecureCheck() },
+            secureTurnOff: { [weak self] in self?.engine?.cloudflareSecureTurnOff() },
+            secureProve: { [weak self] in self?.engine?.cloudflareSecureProve(password: $0, code: $1) },
+            secureCancelProof: { [weak self] in self?.engine?.cloudflareSecureCancelProof() },
             firewallKeep: { [weak self] in self?.engine?.cloudflareFirewallKeep() },
             firewallRevert: { [weak self] in self?.engine?.cloudflareFirewallRevert() })
     }

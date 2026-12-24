@@ -19,6 +19,7 @@ import {
   opsMethods,
 } from './opsMethods';
 import { type ManageProcessEvidenceDeps, processEvidenceMethods } from './processEvidenceMethods';
+import { type ManageSecureAccessDeps, secureAccessMethods } from './secureAccessMethods';
 import { ManageError, type ManageMethods } from './session';
 import { type ManageSshGuardDeps, sshGuardMethods } from './sshGuardMethods';
 import { type ManageStatusDeps, statusMethods } from './statusMethods';
@@ -69,6 +70,7 @@ export interface ManageMethodDeps {
   processWatch: ManageProcessEvidenceDeps;
   cloudflare: ManageCloudflareDeps;
   cloudflareOrigin: ManageCloudflareOriginDeps;
+  secureAccess: ManageSecureAccessDeps;
   /** Takes a phone off this computer's trusted list. */
   forgetPhone(key: string): Promise<void>;
   /** Remembers the key this phone opens sealed notifications with. */
@@ -175,6 +177,7 @@ export function createManageMethods(deps: ManageMethodDeps): ManageMethods {
       ...processEvidenceMethods(deps.processWatch),
       ...cloudflareMethods(deps.cloudflare),
       ...cloudflareOriginMethods(deps.cloudflareOrigin),
+      ...secureAccessMethods(deps.secureAccess),
       ...opsMethods(deps.monitoring, deps.pipelines, deps.errorTracking),
       ...studioMethods(deps.studio),
       ...downloads.calls,

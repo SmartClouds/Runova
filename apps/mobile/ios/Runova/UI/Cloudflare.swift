@@ -106,6 +106,16 @@ struct CloudflareIntents {
     var tunnelOffReopen: (Bool) -> Void = { _ in }
     var tunnelOffPointBack: (Bool) -> Void = { _ in }
     var tunnelBreakGlass: (Bool, UInt32) -> Void = { _, _ in }
+    var secureName: (String) -> Void = { _ in }
+    var secureZone: (String) -> Void = { _ in }
+    var secureCloseSsh: (Bool) -> Void = { _ in }
+    var secureAccept: (Bool) -> Void = { _ in }
+    var secureGo: () -> Void = {}
+    var secureUndo: () -> Void = {}
+    var secureCheck: () -> Void = {}
+    var secureTurnOff: () -> Void = {}
+    var secureProve: (String, String) -> Void = { _, _ in }
+    var secureCancelProof: () -> Void = {}
     var firewallKeep: () -> Void = {}
     var firewallRevert: () -> Void = {}
 }

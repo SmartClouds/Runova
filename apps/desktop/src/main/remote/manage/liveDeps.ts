@@ -53,7 +53,7 @@ import { listNetworkInterfaces } from '../networkInterfaces';
 import { liveAgents } from './liveAgents';
 import { liveChat } from './liveChat';
 import { liveClis } from './liveClis';
-import { liveCloudflare, liveCloudflareOrigin } from './liveCloudflare';
+import { liveCloudflare, liveCloudflareOrigin, liveSecureAccess } from './liveCloudflare';
 import { liveDeploy, liveProcessWatch, liveSshGuard, liveTraffic } from './liveDeploy';
 import { liveGit } from './liveGit';
 import { liveTasks } from './liveTasks';
@@ -202,6 +202,7 @@ export const liveManageDeps: Omit<ManageMethodDeps, 'forgetPhone' | 'setPhoneSea
   teams: liveTeams,
   cloudflare: liveCloudflare,
   cloudflareOrigin: liveCloudflareOrigin,
+  secureAccess: liveSecureAccess,
   monitoring: {
     list: () => listHealthSummaries(),
     detail: healthTargetDetail,

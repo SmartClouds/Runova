@@ -20,6 +20,7 @@ use zeroize::Zeroizing;
 
 mod access;
 mod origin;
+mod secure;
 mod settings;
 mod turnstile;
 
@@ -51,6 +52,7 @@ pub(crate) struct CloudflareState {
     access: access::AccessState,
     widgets: Vec<turnstile::WidgetDto>,
     origin: origin::OriginState,
+    secure: secure::SecureState,
 }
 
 struct PendingToken {
@@ -673,6 +675,17 @@ impl Runner {
         T: DeserializeOwned + Send + 'static,
         F: FnOnce(&mut Runner, Result<T, String>) + Send + 'static,
     {
+        self.cf_or(method, params, |runner, result: Result<T, RpcError>| {
+            done(runner, result.map_err(|error| error.to_string()));
+        });
+    }
+
+    /// The same, for a caller that tells one refusal from another.
+    fn cf_or<T, F>(&mut self, method: &'static str, params: Option<Value>, done: F)
+    where
+        T: DeserializeOwned + Send + 'static,
+        F: FnOnce(&mut Runner, Result<T, RpcError>) + Send + 'static,
+    {
         let Some(client) = self.client() else {
             return;
         };
@@ -681,12 +694,15 @@ impl Runner {
         tokio::spawn(async move {
             let outcome = client.call(method, params).await;
             let task: Task = Box::new(move |runner| match outcome {
-                Ok(value) => match serde_json::from_value::<T>(value) {
-                    Ok(parsed) => done(runner, Ok(parsed)),
-                    Err(_) => done(runner, Err(UNREADABLE.to_owned())),
-                },
+                Ok(value) => done(
+                    runner,
+                    serde_json::from_value::<T>(value).map_err(|_| RpcError::Refused {
+                        code: "unreadable".to_owned(),
+                        message: UNREADABLE.to_owned(),
+                    }),
+                ),
                 Err(RpcError::Closed) => {}
-                Err(error) => done(runner, Err(error.to_string())),
+                Err(error) => done(runner, Err(error)),
             });
             let _ = tx.send(Done::Run { attempt, task });
         });

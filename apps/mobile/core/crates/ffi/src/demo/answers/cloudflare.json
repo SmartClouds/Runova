@@ -842,6 +842,68 @@
       "pending": null
     }
   },
+  "cloudflare.secureAccess": {
+    "result": {
+      "role": "owner",
+      "signedIn": true,
+      "plan": {
+        "state": "on",
+        "cloudflare": "ready",
+        "zones": ["northwind.shop"],
+        "suggestedLabel": "runova-shop-prod-1",
+        "sshWay": "cloudflare",
+        "risks": [],
+        "canCloseSsh": true,
+        "problem": null,
+        "now": {
+          "domain": "core.northwind.shop",
+          "connected": true,
+          "portsClosed": true,
+          "ssh": "cloudflare",
+          "reopensSsh": true,
+          "sshReopened": false,
+          "warnings": [],
+          "check": { "ok": true, "message": null, "checkedAt": 1795320000000 }
+        }
+      },
+      "problem": null,
+      "run": null
+    }
+  },
+  "cloudflare.secureAccessStart": {
+    "error": { "code": "failed", "message": "That isn't part of the demo." }
+  },
+  "cloudflare.secureAccessRetry": {
+    "error": { "code": "failed", "message": "That isn't part of the demo." }
+  },
+  "cloudflare.secureAccessOff": {
+    "error": { "code": "failed", "message": "That isn't part of the demo." }
+  },
+  "cloudflare.secureAccessCheck": {
+    "result": {
+      "plan": {
+        "state": "on",
+        "cloudflare": "ready",
+        "zones": ["northwind.shop"],
+        "suggestedLabel": "runova-shop-prod-1",
+        "sshWay": "cloudflare",
+        "risks": [],
+        "canCloseSsh": true,
+        "problem": null,
+        "now": {
+          "domain": "core.northwind.shop",
+          "connected": true,
+          "portsClosed": true,
+          "ssh": "cloudflare",
+          "reopensSsh": true,
+          "sshReopened": false,
+          "warnings": [],
+          "check": { "ok": true, "message": null, "checkedAt": 1795320000000 }
+        }
+      }
+    }
+  },
+  "cloudflare.secureAccessName": { "result": { "state": "free", "message": null } },
   "cloudflare.originLockPreview": {
     "result": {
       "domains": [

@@ -67,7 +67,7 @@ private val pending = CloudflarePendingChangeView(
 )
 
 private fun origin(mode: CloudflareOriginMode, pending: CloudflarePendingChangeView? = null) = CloudflareOriginView(
-    "srv-1", "prod", false, null, true, true, mode, false, null, lock, null, tunnel, null, pending,
+    "srv-1", "prod", false, null, true, true, mode, false, null, lock, null, tunnel, null, pending, null,
 )
 
 private fun dialog(kind: CloudflareOriginDialogKind) = CloudflareOriginDialogView(

@@ -37,7 +37,7 @@ final class CloudflareOriginTests: XCTestCase {
         CloudflareOriginView(
             serverId: "srv-1", serverName: "prod", loading: false, problem: nil, canAdmin: true, canOwn: true,
             mode: mode, modeLocked: false, modeNote: nil, lock: lock, lockProblem: nil, tunnel: tunnel,
-            tunnelProblem: nil, pending: pending)
+            tunnelProblem: nil, pending: pending, secure: nil)
     }
 
     private func dialog(_ kind: CloudflareOriginDialogKind) -> CloudflareOriginDialogView {

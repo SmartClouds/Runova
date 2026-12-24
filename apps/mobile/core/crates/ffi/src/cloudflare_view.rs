@@ -563,6 +563,8 @@ pub struct CloudflareOriginView {
     pub tunnel: Option<CloudflareTunnelView>,
     pub tunnel_problem: Option<String>,
     pub pending: Option<CloudflarePendingChangeView>,
+    /// Secure access; None on a computer that does not have it yet.
+    pub secure: Option<CloudflareSecureAccessView>,
 }
 
 /// Which change an origin dialog makes.
@@ -581,6 +583,7 @@ pub enum CloudflareStepState {
     Waiting,
     Running,
     Done,
+    Skipped,
     Failed,
 }
 
@@ -653,4 +656,71 @@ pub struct CloudflareOriginDialogView {
     pub phrase: Option<String>,
     pub reopen_web: bool,
     pub point_back: bool,
+}
+
+/// Where secure access stands: something to choose, something under way, or something to look at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum CloudflareSecureStage {
+    /// The name and the switch, ready to start.
+    Form,
+    /// It cannot be turned on from here now; the text says why.
+    Blocked,
+    Running,
+    Failed,
+    /// The name works. The doors say what is still open.
+    On,
+}
+
+/// One port of the server's own address.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CloudflareDoorView {
+    /// "80 closed", "SSH open".
+    pub label: String,
+    pub open: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CloudflareSecureFormView {
+    pub label: String,
+    pub zones: Vec<String>,
+    pub zone: String,
+    /// "core.example.com is free. Runova adds its DNS record for you."
+    pub name_text: String,
+    pub name_bad: bool,
+    pub close_ssh: bool,
+    pub can_close_ssh: bool,
+    pub ssh_text: String,
+}
+
+/// A server behind one name through Cloudflare, with its ports closed.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CloudflareSecureAccessView {
+    pub stage: CloudflareSecureStage,
+    pub headline: String,
+    pub tone: CloudflareTone,
+    pub text: Option<String>,
+    /// The full name, as picked or as it is.
+    pub domain: String,
+    /// The name answers, or will once this is on.
+    pub works: bool,
+    /// The ports as they are, or as they will be.
+    pub doors: Vec<CloudflareDoorView>,
+    pub form: Option<CloudflareSecureFormView>,
+    /// Sites that need the open ports.
+    pub risks: Vec<CloudflareCheckedRowView>,
+    pub risks_text: Option<String>,
+    /// Close the ports even so.
+    pub accepted: bool,
+    pub steps: Vec<CloudflareStepView>,
+    pub notes: Vec<String>,
+    pub problem: Option<String>,
+    /// "Turn on secure access", "Try again", "Close the ports".
+    pub primary_label: Option<String>,
+    pub can_primary: bool,
+    pub can_undo: bool,
+    pub can_check: bool,
+    pub can_turn_off: bool,
+    pub busy: bool,
+    /// The server wants a password first, in its words.
+    pub proof: Option<String>,
 }

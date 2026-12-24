@@ -272,6 +272,13 @@ export const MANAGE_METHODS: Record<string, ManageMethod> = {
   'cloudflare.tunnelCleanUp': { scope: 'cloudflare', risk: 'write' },
   'cloudflare.tunnelJoinMesh': { scope: 'cloudflare', risk: 'write' },
   'cloudflare.tunnelBreakGlass': { scope: 'cloudflare', risk: 'danger' },
+  // Secure access (E187): the computer's own run, started and followed from a phone.
+  'cloudflare.secureAccess': { scope: 'cloudflare', risk: 'read' },
+  'cloudflare.secureAccessName': { scope: 'cloudflare', risk: 'read' },
+  'cloudflare.secureAccessCheck': { scope: 'cloudflare', risk: 'read' },
+  'cloudflare.secureAccessStart': { scope: 'cloudflare', risk: 'danger' },
+  'cloudflare.secureAccessRetry': { scope: 'cloudflare', risk: 'danger' },
+  'cloudflare.secureAccessOff': { scope: 'cloudflare', risk: 'danger' },
   'cloudflare.firewallKeep': { scope: 'cloudflare', risk: 'write' },
   'cloudflare.firewallRevert': { scope: 'cloudflare', risk: 'danger' },
   'monitoring.list': { scope: 'ops', risk: 'read' },

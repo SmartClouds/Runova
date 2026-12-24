@@ -553,7 +553,7 @@ impl Runner {
         );
     }
 
-    fn origin_id(&self) -> Option<String> {
+    pub(super) fn origin_id(&self) -> Option<String> {
         self.view
             .cloudflare
             .origin
@@ -561,7 +561,7 @@ impl Runner {
             .map(|o| o.server_id.clone())
     }
 
-    fn origin_name(&self) -> String {
+    pub(super) fn origin_name(&self) -> String {
         self.view
             .cloudflare
             .origin
@@ -570,6 +570,14 @@ impl Runner {
     }
 
     pub(super) fn refresh_origin(&mut self) {
+        if self.cloudflare.secure.running() {
+            // Only its steps: reading the whole server while it changes slows both down.
+            self.load_secure();
+            return;
+        }
+        if self.ticks.is_multiple_of(QUIET_EVERY_TICKS) {
+            self.load_secure();
+        }
         let busy = self.cloudflare.origin.setup_started.is_some()
             || self
                 .cloudflare
@@ -621,11 +629,13 @@ impl Runner {
             tunnel: None,
             tunnel_problem: None,
             pending: None,
+            secure: None,
         });
         self.load_origin();
+        self.open_secure();
     }
 
-    fn load_origin(&mut self) {
+    pub(super) fn load_origin(&mut self) {
         let Some(id) = self.origin_id() else {
             return;
         };
@@ -695,7 +705,11 @@ impl Runner {
             .as_ref()
             .map(|t| tunnel_view(t, lock_on, settled));
         view.tunnel_problem = origin.tunnel_problem.clone();
-        view.pending = origin.pending.as_ref().map(pending_view);
+        view.pending = origin
+            .pending
+            .as_ref()
+            .filter(|_| !self.cloudflare.secure.running())
+            .map(pending_view);
     }
 
     /// What a fresh read of the server moves on: a setup waiting for its connection, a mesh
