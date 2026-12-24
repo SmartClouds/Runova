@@ -830,6 +830,10 @@ export const IPC = {
     cloudDisable: 'health:cloudDisable',
     // (targetId, HealthCloudSettingsPatch) -> HealthTargetSummary
     cloudSettings: 'health:cloudSettings',
+    // ({ projectId? }) -> HealthCloudMissing[]: checked by Runova Cloud, but with no entry here
+    cloudMissing: 'health:cloudMissing',
+    // (monitorIds) -> number: how many of them have their entry back
+    cloudRestore: 'health:cloudRestore',
     // main -> renderer: HealthChangedEvent
     onChanged: 'health:changed',
   },

@@ -331,6 +331,7 @@ export async function startFakeAccountServer() {
               muted: false,
               canWrite: true,
               status: emptyStatus,
+              createdAt: new Date().toISOString(),
               version: '1',
             };
             cloudMonitors.set(made.id, made);
@@ -490,6 +491,12 @@ export async function startFakeAccountServer() {
     },
     /** The online monitors as the server holds them, with the key each was given. */
     cloudMonitors: () => [...cloudMonitors.values()],
+    /** Makes a monitor as old as this, so the app no longer waits for its entry to sync. */
+    ageCloudMonitor: (id: number, ageMs: number) => {
+      const monitor = cloudMonitors.get(id);
+      if (!monitor) throw new Error(`No online monitor ${id}`);
+      monitor.createdAt = new Date(Date.now() - ageMs).toISOString();
+    },
     /** Every call to the online monitor routes, in order. */
     cloudCalls: () => cloudCalls,
     /** What the nodes found: the status the next read answers, and the sample it adds. */

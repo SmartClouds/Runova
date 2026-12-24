@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { HealthAutoFixDialog } from './autoFix/HealthAutoFixDialog';
 import { HealthAvailabilityChart } from './HealthAvailabilityChart';
 import { HealthBuildDialog } from './HealthBuildDialog';
+import { HealthCloudMissing } from './HealthCloudMissing';
 import { HealthPulseHeader } from './HealthPulseHeader';
 import { HealthSetupDialog } from './HealthSetupDialog';
 import { HealthTargetCard, HealthTargetCardSkeleton } from './HealthTargetCard';
@@ -311,6 +312,8 @@ export function HealthBoard({ projectId }: { projectId?: string }): React.JSX.El
   return (
     <div className="flex flex-col gap-2">
       <HealthPulseHeader summary={summary} loading={loading} active={status} onSelect={setStatus} />
+
+      <HealthCloudMissing projectId={projectId} />
 
       {!firstRun && !list.error && (
         <HealthAvailabilityChart

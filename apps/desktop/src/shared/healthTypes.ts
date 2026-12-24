@@ -182,6 +182,19 @@ export interface HealthCloudSettingsPatch {
   muted?: boolean;
 }
 
+/**
+ * A monitor Runova Cloud still checks that this computer has no entry for, because the entry was
+ * lost here. It can be brought back once its project is on this computer.
+ */
+export interface HealthCloudMissing {
+  monitorId: number;
+  name: string;
+  projectName: string;
+  /** The project here with that name, or null when there is none. */
+  projectId: string | null;
+  url: string;
+}
+
 /** Main to renderer: these targets changed (a probe finished, a target was edited). */
 export interface HealthChangedEvent {
   targetIds: string[];

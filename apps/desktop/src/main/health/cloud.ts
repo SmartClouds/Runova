@@ -14,6 +14,7 @@ import {
 import type {
   HealthCloudEnableInput,
   HealthCloudInfo,
+  HealthCloudMissing,
   HealthCloudPlan,
   HealthCloudSettingsPatch,
   HealthRunMode,
@@ -31,6 +32,10 @@ import {
  * back, and shows what the server found. It keeps the server's monitors and, per monitor, a short
  * history, and keeps both current from the notifications hub: each `CloudMonitorUpdated` moves a
  * card within a second, and `CloudMonitorsChanged` reads the list again.
+ *
+ * A monitor whose entry was lost here (a sync that deleted it, a data folder that was cleared)
+ * would go on checking and alerting with nothing on the page, so `missing` finds those and
+ * `restore` makes their entries again from the server's copy.
  */
 
 export interface CloudIncidentDto {
@@ -76,8 +81,13 @@ export interface CloudMonitorDto {
   scopeId: number;
   itemId: string;
   name: string;
+  projectName: string;
+  environmentName: string | null;
   url: string;
   intervalSec: number;
+  timeoutSec: number;
+  authMode: 'none' | 'bearer' | 'basic';
+  allowInsecure: boolean;
   paused: boolean;
   suspendedReason: string | null;
   notifyInApp: boolean;
@@ -85,6 +95,7 @@ export interface CloudMonitorDto {
   muted: boolean;
   canWrite: boolean;
   status: CloudStatusDto;
+  createdAt: string;
   version: string;
 }
 
@@ -150,6 +161,15 @@ export interface CloudMonitorsDeps {
   /** The plaintext key (or the Basic password), or null when there is none or the vault is locked. */
   openSecret: (target: StoredHealthTarget) => Promise<string | null>;
   targets: () => Promise<StoredHealthTarget[]>;
+  /** The team of a scope (null for the person's own), or null until that scope has synced here. */
+  syncedScope: (scopeId: number) => Promise<{ teamId: number | null } | null>;
+  /** The project here by its name, and its environment by name when it has one. */
+  findProject: (
+    projectName: string,
+    environmentName: string | null,
+  ) => Promise<{ projectId: string; environmentId: string | null } | null>;
+  /** Adds entries to the store, leaving out any whose id is there already. */
+  addTargets: (targets: StoredHealthTarget[]) => Promise<void>;
   /** Writes the run mode into the stored (and synced) monitor. */
   setRunMode: (
     targetId: string,
@@ -178,6 +198,8 @@ const PROBE_STATES: readonly HealthProbeState[] = [
 ];
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
+/** A monitor made on another computer gets this long for its entry to arrive through sync. */
+const ARRIVING_MS = 5 * 60 * 1000;
 
 const CHECK_STATUSES: readonly HealthCheckStatus[] = ['pass', 'warn', 'fail'];
 
@@ -399,6 +421,55 @@ export function createCloudMonitors(deps: CloudMonitorsDeps) {
     };
   }
 
+  /** The entry of a monitor as the server knows it. The key is not in it: it never comes back. */
+  async function lostTargets(): Promise<
+    { monitor: CloudMonitorDto; entry: StoredHealthTarget | null }[]
+  > {
+    if (!(await deps.signedIn())) return [];
+    await refresh();
+    const here = await deps.targets();
+    const ids = new Set(here.map((target) => target.id));
+    const cloudIds = new Set(here.map((target) => target.cloudMonitorId));
+    const lost: { monitor: CloudMonitorDto; entry: StoredHealthTarget | null }[] = [];
+    for (const monitor of byId.values()) {
+      if (ids.has(monitor.itemId) || cloudIds.has(monitor.id) || !monitor.canWrite) continue;
+      const createdAt = ms(monitor.createdAt) ?? 0;
+      if (now() - createdAt < ARRIVING_MS) continue;
+      const scope = await deps.syncedScope(monitor.scopeId);
+      if (!scope) continue;
+      const place = await deps.findProject(monitor.projectName, monitor.environmentName);
+      lost.push({
+        monitor,
+        entry: place && {
+          id: monitor.itemId,
+          projectId: place.projectId,
+          environmentId: place.environmentId,
+          name: monitor.name,
+          serverLabel: null,
+          serverLink: null,
+          appLink: null,
+          url: monitor.url,
+          intervalSec: monitor.intervalSec,
+          timeoutSec: monitor.timeoutSec,
+          authMode: monitor.authMode === 'basic' ? 'basic' : 'bearer',
+          basicUser: null,
+          allowInsecure: monitor.allowInsecure,
+          autoDiagnose: false,
+          showVersion: true,
+          createdAt,
+          updatedAt: now(),
+          paused: monitor.paused,
+          secretEnvelope: null,
+          secretRotatedAt: null,
+          runMode: 'cloud',
+          cloudMonitorId: monitor.id,
+          ...(scope.teamId === null ? {} : { syncTeamId: scope.teamId }),
+        },
+      });
+    }
+    return lost;
+  }
+
   async function findTarget(targetId: string): Promise<StoredHealthTarget> {
     const target = (await deps.targets()).find((one) => one.id === targetId);
     if (!target) throw new Error('That healthcheck no longer exists.');
@@ -431,6 +502,34 @@ export function createCloudMonitors(deps: CloudMonitorsDeps) {
 
   return {
     refresh,
+
+    /** The monitors the server checks that have no entry here. None while it can not be asked. */
+    async missing(): Promise<HealthCloudMissing[]> {
+      try {
+        return (await lostTargets()).map(({ monitor, entry }) => ({
+          monitorId: monitor.id,
+          name: monitor.name,
+          projectName: monitor.projectName,
+          projectId: entry?.projectId ?? null,
+          url: monitor.url,
+        }));
+      } catch (error) {
+        log(`[cloud-monitors] looking for missing monitors failed: ${messageOf(error)}`);
+        return [];
+      }
+    },
+
+    /** Makes the entries of these missing monitors again, and says how many it made. */
+    async restore(monitorIds: number[]): Promise<number> {
+      const wanted = new Set(monitorIds);
+      const entries = (await lostTargets()).flatMap(({ monitor, entry }) =>
+        entry && wanted.has(monitor.id) ? [entry] : [],
+      );
+      if (entries.length === 0) return 0;
+      await deps.addTargets(entries);
+      deps.changed(entries.map((entry) => entry.id));
+      return entries.length;
+    },
 
     /** A result from the hub: the card moves at once, and the history grows by it. */
     async live(update: CloudMonitorLive): Promise<void> {
@@ -689,6 +788,10 @@ export function createCloudMonitors(deps: CloudMonitorsDeps) {
       await ensureLoaded();
       const monitor = monitorOf(target);
       if (!monitor) return;
+      // A monitor brought back from the server has no username: that is part of its secret.
+      if (target.authMode === 'basic' && !target.basicUser) {
+        throw new Error('Add the HTTP Basic username to this monitor first, then rotate it.');
+      }
       await deps.api('PUT', `/cloud-monitors/${monitor.id}/secrets/current`, {
         secret: cloudSecretFor(target.authMode, target.basicUser, secret),
       });

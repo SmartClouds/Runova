@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { buildHealthSpecMarkdown, HEALTH_ENV } from '@runova/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  HealthCloudMissing,
   HealthCreateResult,
   HealthSecretReveal,
   HealthSetupPrompt,
@@ -97,6 +98,7 @@ const account = vi.hoisted(() => {
         muted: false,
         canWrite: true,
         status,
+        createdAt: '2026-01-01T00:00:00Z',
         version: '1',
       };
       state.monitors.set(made.id, made);
@@ -130,6 +132,11 @@ vi.mock('../account/live', () => ({
         ? { state: 'signed-in', deviceId: 'test-device' }
         : { state: 'signed-out', deviceId: 'test-device' },
     api: account.api,
+    overview: async () => ({
+      lastSyncedAt: 1,
+      needsKey: [],
+      scopes: [{ id: 5, teamId: null }],
+    }),
     projectPlacements: async () =>
       new Map([
         ['p1', { scopeId: 5, canWrite: true }],
@@ -716,5 +723,40 @@ describe('Runova Cloud (E56), signed in', () => {
 
     expect(local).toMatchObject({ runMode: 'local', cloud: null });
     expect(account.state.monitors.size).toBe(0);
+  });
+
+  it('brings back monitors the server still checks after their entries here are gone', async () => {
+    const { target } = await online();
+    userData.writeData('health-targets.json', []);
+    userData.writeData('health-results.json', {});
+    expect(await invoke(IPC.health.list)).toEqual([]);
+
+    const missing = await invoke<HealthCloudMissing[]>(IPC.health.cloudMissing);
+    expect(missing).toEqual([
+      { monitorId: 41, name: 'API', projectName: 'Shop', projectId: 'p1', url: publicUrl },
+    ]);
+    expect(await invoke(IPC.health.cloudMissing, { projectId: 'p2' })).toEqual([]);
+
+    expect(await invoke(IPC.health.cloudRestore, [41])).toBe(1);
+
+    const [listed] = await invoke<HealthTargetSummary[]>(IPC.health.list);
+    expect(listed).toMatchObject({
+      id: target.id,
+      projectId: 'p1',
+      environmentId: 'e1',
+      runMode: 'cloud',
+      hasSecret: false,
+      cloud: { monitorId: 41 },
+    });
+    expect(await invoke(IPC.health.cloudMissing)).toEqual([]);
+    // The file holds a target this app reads back, not only one it wrote.
+    const paused = await invoke<HealthTargetSummary>(IPC.health.setPaused, target.id, true);
+    expect(paused.paused).toBe(true);
+  });
+
+  it('refuses ids that are not monitor ids', async () => {
+    await expect(invoke(IPC.health.cloudRestore, ["1'; DROP TABLE x; --"])).rejects.toThrow(
+      /not valid/,
+    );
   });
 });

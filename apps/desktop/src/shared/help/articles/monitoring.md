@@ -71,6 +71,12 @@ The states are:
 
 A single failed check does not count as an outage. Runova checks again within about 15 seconds and opens an incident only when the problem repeats, and it closes the incident the same way. You get a desktop notification and an inbox entry when an incident opens and when it resolves.
 
+### Monitors missing from this computer
+
+A target that runs on **Runova Cloud** is checked by Runova's servers, so the checks and alerts go on even if its entry disappears from this computer. When that happens, Monitoring says which ones Runova Cloud still checks, and **Bring them back** puts them on the page again with their history. Each one goes under the project with the same name, so that project has to be on this computer.
+
+The key stays on Runova Cloud and is not copied back. The checks do not need it here, but before you switch such a target to **This computer**, click **Rotate key** and put the new hash on your server.
+
 ## Fix it with AI
 
 When an incident opens, Runova runs a read-only analysis with your project's AI CLI in the background: it reads the error and the project's code and writes down the likely cause, where it is, and what it would change. It never edits anything. The analysis appears in the target's details. You can run it again with **Run diagnosis**, or turn **Diagnose with AI** off in a target's settings.

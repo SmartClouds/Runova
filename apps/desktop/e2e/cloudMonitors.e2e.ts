@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { type LaunchedApp, launchApp } from './app';
@@ -178,4 +178,77 @@ test('a monitor turned online goes to Runova Cloud with its key, shows what it f
       { timeout: 20_000 },
     )
     .toBe(true);
+});
+
+test('a monitor whose entry is lost here is named on the page and comes back', async () => {
+  test.setTimeout(240_000);
+  server = await startFakeAccountServer();
+  launched = await launchApp({ settings: {}, env: { RUNOVA_ACCOUNT_API_URL: server.base } });
+  const { page } = launched;
+  await page.evaluate(
+    async ({ folderPath, name }) => {
+      await window.runova.projects.create({
+        name,
+        folderPath,
+        description: '',
+        tags: [],
+        agentType: 'claude-code',
+        notes: '',
+        runCommands: [],
+      } as never);
+    },
+    { folderPath: launched.projectDir, name: PROJECT },
+  );
+  await signIn(launched);
+  // Its project has to have synced before a monitor can go online.
+  await expect
+    .poll(() => page.evaluate(async () => (await window.runova.sync.overview()).lastSyncedAt), {
+      timeout: 60_000,
+    })
+    .not.toBeNull();
+  await page.evaluate(async () => {
+    const [project] = await window.runova.projects.list();
+    const { target } = await window.runova.health.create({
+      projectId: project.id,
+      environmentId: null,
+      name: 'shop-site',
+      serverLabel: null,
+      serverLink: null,
+      url: 'https://shop.runova-e2e.invalid/health',
+      intervalSec: 300,
+      timeoutSec: 10,
+      authMode: 'bearer',
+      basicUser: null,
+      allowInsecure: false,
+      autoDiagnose: false,
+    });
+    await window.runova.health.cloudEnable(target.id, {
+      consent: true,
+      intervalSec: 300,
+      notifyInApp: true,
+      notifyTelegram: false,
+    });
+  });
+  const [online] = server.cloudMonitors();
+  server.ageCloudMonitor(online.id, 60 * 60 * 1000);
+  server.setCloudResult(online.id, { state: 'pass', latencyMs: 64, region: 'eu-central' });
+
+  // What a sync that deletes the entry leaves behind, while the server goes on checking it.
+  const file = join(launched.userDataDir, 'data', 'health-targets.json');
+  writeFileSync(file, '[]');
+  await page.evaluate(() => {
+    location.hash = '#/monitoring';
+  });
+
+  const notice = page.getByRole('status', { name: 'Monitors missing here' });
+  await expect(notice).toContainText('missing from this computer: shop-site.', { timeout: 90_000 });
+  await notice.getByRole('button', { name: 'Bring it back' }).click();
+
+  const card = page.getByRole('article', { name: 'shop-site' });
+  await expect(card.getByText('Cloud', { exact: true })).toBeVisible();
+  await expect(notice).toBeHidden();
+  expect(JSON.parse(readFileSync(file, 'utf-8'))).toMatchObject([
+    { id: online.itemId, runMode: 'cloud', cloudMonitorId: online.id, secretEnvelope: null },
+  ]);
+  expect(server.cloudMonitors()).toHaveLength(1);
 });

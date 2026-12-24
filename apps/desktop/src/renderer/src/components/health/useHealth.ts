@@ -1,5 +1,6 @@
 import type {
   HealthCloudEnableInput,
+  HealthCloudMissing,
   HealthCloudPlan,
   HealthCloudSettingsPatch,
   HealthCreateResult,
@@ -99,6 +100,22 @@ export function useHealthCloudPlan(
     retry: false,
     meta: QUIET,
   });
+}
+
+/**
+ * Monitors Runova Cloud checks that have no entry here. Each read asks the server, and the first
+ * sync after a start may still bring the entries, so it is asked again every minute.
+ */
+export function useHealthCloudMissing(projectId?: string): HealthCloudMissing[] {
+  const query = useQuery({
+    queryKey: queryKeys.healthCloudMissing(projectId),
+    queryFn: async (): Promise<HealthCloudMissing[]> =>
+      (await window.runova.health.cloudMissing(projectId ? { projectId } : undefined)) ?? [],
+    refetchInterval: 60_000,
+    retry: false,
+    meta: QUIET,
+  });
+  return query.data ?? [];
 }
 
 /** A clock for "checked 2 min ago" labels, so they move without a refetch. */
@@ -235,8 +252,23 @@ export function useHealthActions() {
     onError: failed('Could not change the online settings'),
   });
 
+  const cloudRestore = useMutation({
+    mutationFn: (monitorIds: number[]) => window.runova.health.cloudRestore(monitorIds),
+    meta: QUIET,
+    onSuccess: (count) => {
+      if (count > 0) {
+        toast.success(count === 1 ? '1 monitor is back' : `${count} monitors are back`, {
+          description: 'Runova Cloud never stopped checking, so nothing changes on your servers.',
+        });
+      }
+      return refreshAll();
+    },
+    onError: failed('Could not bring the monitors back'),
+  });
+
   return {
     create,
+    cloudRestore,
     cloudEnable,
     cloudDisable,
     cloudSettings,

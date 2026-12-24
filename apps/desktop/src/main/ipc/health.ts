@@ -11,6 +11,7 @@ import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { z } from 'zod';
 import type {
   HealthCloudEnableInput,
+  HealthCloudMissing,
   HealthCloudPlan,
   HealthCloudSettingsPatch,
   HealthCreateResult,
@@ -83,6 +84,7 @@ const cloudPlanSchema = z.union([
     runMode: z.enum(['local', 'cloud']).optional(),
   }),
 ]);
+const monitorIdsSchema = z.array(z.number().int().positive()).max(1000);
 const filterSchema = z.object({ projectId: id.optional() }).optional();
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
@@ -429,6 +431,18 @@ export function registerHealthHandlers(options: HealthHandlerOptions = {}): void
     if (!found) throw new Error('That healthcheck no longer exists.');
     return found.target;
   });
+
+  handle(IPC.health.cloudMissing, async (filter): Promise<HealthCloudMissing[]> => {
+    const projectId = parse(filterSchema, filter, 'filter')?.projectId;
+    const missing = await (await cloudMonitors()).missing();
+    return missing.filter((one) => projectId === undefined || one.projectId === projectId);
+  });
+
+  handle(
+    IPC.health.cloudRestore,
+    async (value): Promise<number> =>
+      (await cloudMonitors()).restore(parse(monitorIdsSchema, value, 'list of monitors')),
+  );
 
   handle(IPC.health.fixPrompt, async (value): Promise<string | null> => {
     const { targets, results } = await readHealthState();

@@ -71,6 +71,8 @@ function harness(
     active?: number;
     placed?: boolean;
     secret?: string | null;
+    /** The team of scope 5, or null while the first sync has not finished. */
+    synced?: { teamId: number | null } | null;
   } = {},
 ) {
   let targets = [target()];
@@ -112,8 +114,13 @@ function harness(
         const sent = body as {
           itemId: string;
           name: string;
+          projectName: string;
+          environmentName: string | null;
           url: string;
           intervalSec: number;
+          timeoutSec: number;
+          authMode: 'bearer' | 'basic';
+          allowInsecure: boolean;
           notifyInApp: boolean;
           notifyTelegram: boolean;
         };
@@ -125,8 +132,13 @@ function harness(
           scopeId: 5,
           itemId: sent.itemId,
           name: sent.name,
+          projectName: sent.projectName,
+          environmentName: sent.environmentName,
           url: sent.url,
           intervalSec: sent.intervalSec,
+          timeoutSec: sent.timeoutSec,
+          authMode: sent.authMode,
+          allowInsecure: sent.allowInsecure,
           paused: false,
           suspendedReason: null,
           notifyInApp: sent.notifyInApp,
@@ -134,6 +146,7 @@ function harness(
           muted: false,
           canWrite: true,
           status: status(),
+          createdAt: '2026-11-01T00:00:00Z',
           version: '1',
         };
         monitors.set(made.id, made);
@@ -214,6 +227,14 @@ function harness(
     names: async () => ({ projectName: 'Storefront', environmentName: 'Production' }),
     openSecret: async () => (options.secret === undefined ? 'k3y' : options.secret),
     targets: async () => targets,
+    syncedScope: async () => (options.synced === undefined ? { teamId: null } : options.synced),
+    findProject: async (projectName, environmentName) =>
+      projectName === 'Storefront'
+        ? { projectId: 'p1', environmentId: environmentName === 'Production' ? 'e1' : null }
+        : null,
+    addTargets: async (added) => {
+      targets = [...targets, ...added];
+    },
     setRunMode,
     changed,
     now: () => NOW,
@@ -580,5 +601,130 @@ describe('changes after it is online', () => {
     await h.cloud.remove(h.targets()[0]);
 
     expect(h.monitors.size).toBe(0);
+  });
+});
+
+describe('monitors Runova Cloud checks that are missing here', () => {
+  /** Online, then gone from this computer while the server goes on checking it. */
+  async function lost(options: Parameters<typeof harness>[0] = {}) {
+    const h = harness(options);
+    await h.cloud.enable('t-api', ENABLE);
+    h.setTargets([]);
+    return h;
+  }
+
+  it('lists none while every online monitor has its entry here', async () => {
+    const h = harness();
+    await h.cloud.enable('t-api', ENABLE);
+
+    expect(await h.cloud.missing()).toEqual([]);
+  });
+
+  it('finds one whose entry is gone, with its project on this computer', async () => {
+    const h = await lost();
+
+    expect(await h.cloud.missing()).toEqual([
+      {
+        monitorId: 41,
+        name: 'API',
+        projectName: 'Storefront',
+        projectId: 'p1',
+        url: 'https://api.example.com/health',
+      },
+    ]);
+  });
+
+  it('brings it back under its old id, still checked by Runova Cloud and with no key here', async () => {
+    const h = await lost();
+
+    expect(await h.cloud.restore([41])).toBe(1);
+
+    expect(h.targets()).toEqual([
+      expect.objectContaining({
+        id: 't-api',
+        projectId: 'p1',
+        environmentId: 'e1',
+        name: 'API',
+        url: 'https://api.example.com/health',
+        intervalSec: 300,
+        timeoutSec: 10,
+        authMode: 'bearer',
+        runMode: 'cloud',
+        cloudMonitorId: 41,
+        secretEnvelope: null,
+      }),
+    ]);
+    expect(h.targets()[0]).not.toHaveProperty('syncTeamId');
+    expect(h.changed).toHaveBeenLastCalledWith(['t-api']);
+    expect(await h.cloud.missing()).toEqual([]);
+    expect(h.monitors.size).toBe(1);
+    expect(h.cloud.info(h.targets()[0])).toMatchObject({ monitorId: 41 });
+  });
+
+  it("puts a team's monitor back in the team", async () => {
+    const h = await lost({ synced: { teamId: 7 } });
+
+    await h.cloud.restore([41]);
+
+    expect(h.targets()[0]).toMatchObject({ syncTeamId: 7 });
+  });
+
+  it('does not add one twice, or one nobody asked for', async () => {
+    const h = await lost();
+
+    expect(await h.cloud.restore([99])).toBe(0);
+    await h.cloud.restore([41]);
+    expect(await h.cloud.restore([41])).toBe(0);
+
+    expect(h.targets()).toHaveLength(1);
+  });
+
+  it('says when its project is not on this computer, and leaves it alone', async () => {
+    const h = await lost();
+    const monitor = h.monitors.get(41) as CloudMonitorDto;
+    h.monitors.set(41, { ...monitor, projectName: 'Elsewhere' });
+
+    expect(await h.cloud.missing()).toMatchObject([{ projectName: 'Elsewhere', projectId: null }]);
+    expect(await h.cloud.restore([41])).toBe(0);
+    expect(h.targets()).toEqual([]);
+  });
+
+  it('waits for the first sync, which may bring the entry itself', async () => {
+    const h = await lost({ synced: null });
+
+    expect(await h.cloud.missing()).toEqual([]);
+    expect(await h.cloud.restore([41])).toBe(0);
+  });
+
+  it('leaves out one made a moment ago on another computer, and one this account only reads', async () => {
+    const h = await lost();
+    const monitor = h.monitors.get(41) as CloudMonitorDto;
+
+    h.monitors.set(41, { ...monitor, createdAt: new Date(NOW - 60_000).toISOString() });
+    expect(await h.cloud.missing()).toEqual([]);
+
+    h.monitors.set(41, { ...monitor, canWrite: false });
+    expect(await h.cloud.missing()).toEqual([]);
+  });
+
+  it('asks the server nothing when signed out, and lists none when it can not be reached', async () => {
+    const out = harness({ signedIn: false });
+    expect(await out.cloud.missing()).toEqual([]);
+    expect(out.api).not.toHaveBeenCalled();
+
+    const offline = await lost();
+    offline.api.mockRejectedValue(new TypeError('fetch failed'));
+    expect(await offline.cloud.missing()).toEqual([]);
+  });
+
+  it('keeps the Basic password it has until the username is filled in', async () => {
+    const h = await lost();
+    const monitor = h.monitors.get(41) as CloudMonitorDto;
+    h.monitors.set(41, { ...monitor, authMode: 'basic' });
+    await h.cloud.restore([41]);
+    h.calls.length = 0;
+
+    await expect(h.cloud.rotate(h.targets()[0], 'new-password')).rejects.toThrow(/username/);
+    expect(h.calls).toEqual([]);
   });
 });

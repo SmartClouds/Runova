@@ -14,6 +14,10 @@ let cloud: CloudMonitors | null = null;
 // biome-ignore lint/suspicious/noConsole: the only record of a call to the server that failed
 const log = (message: string): void => console.warn(message);
 
+function sameName(a: string, b: string | null): boolean {
+  return b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export function getCloudMonitors(): CloudMonitors {
   if (cloud) return cloud;
   const runtime = getAccountRuntime();
@@ -38,6 +42,31 @@ export function getCloudMonitors(): CloudMonitors {
       return decryptSecret(target.secretEnvelope);
     },
     targets: readHealthTargets,
+    syncedScope: async (scopeId) => {
+      const sync = await runtime.overview();
+      // Entries still on their way (no sync yet, or waiting for the scope's key) are not lost.
+      if (sync.lastSyncedAt === null || sync.needsKey.includes(scopeId)) return null;
+      const scope = sync.scopes.find((one) => one.id === scopeId);
+      return scope ? { teamId: scope.teamId } : null;
+    },
+    findProject: async (projectName, environmentName) => {
+      const [projects, environments] = await Promise.all([
+        store.getProjects(),
+        store.getProjectEnvironments(),
+      ]);
+      const named = projects.filter((one) => sameName(one.name, projectName));
+      const project = named.find((one) => !one.archived) ?? named[0];
+      if (!project) return null;
+      const environment = environments.find(
+        (one) => one.projectId === project.id && sameName(one.name, environmentName),
+      );
+      return { projectId: project.id, environmentId: environment?.id ?? null };
+    },
+    addTargets: (added) =>
+      mutateHealth((state) => {
+        const ids = new Set(state.targets.map((one) => one.id));
+        state.targets.push(...added.filter((one) => !ids.has(one.id)));
+      }),
     setRunMode: (targetId, mode, cloudMonitorId) =>
       mutateHealth((state) => {
         const target = state.targets.find((one) => one.id === targetId);

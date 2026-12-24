@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron';
 import type {
   HealthChangedEvent,
   HealthCloudEnableInput,
+  HealthCloudMissing,
   HealthCloudPlan,
   HealthCloudSettingsPatch,
   HealthCreateResult,
@@ -57,6 +58,10 @@ export function createHealth() {
       patch: HealthCloudSettingsPatch,
     ): Promise<HealthTargetSummary> =>
       ipcRenderer.invoke(IPC.health.cloudSettings, targetId, patch),
+    cloudMissing: (filter?: { projectId?: string }): Promise<HealthCloudMissing[]> =>
+      ipcRenderer.invoke(IPC.health.cloudMissing, filter),
+    cloudRestore: (monitorIds: number[]): Promise<number> =>
+      ipcRenderer.invoke(IPC.health.cloudRestore, monitorIds),
     onChanged: (callback: (event: HealthChangedEvent) => void): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, payload: HealthChangedEvent): void =>
         callback(payload);
