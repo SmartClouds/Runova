@@ -7,6 +7,7 @@ use super::model::{
     Activity, Assigned, Card, Changes, Comment, Content, Detail, Hit, Items, List, Page, Rule,
     RuleRun, Share, Summary, Template,
 };
+use super::new_card::NewCards;
 use super::store::{OpenDetail, Overlay, merge};
 use super::time::Clock;
 use super::view::*;
@@ -127,6 +128,7 @@ pub(crate) struct BoardsState {
     pub emails: Option<String>,
     pub board: Option<OpenBoard>,
     pub card: Option<OpenCard>,
+    pub new_cards: NewCards,
     pub target: Option<(i64, Vec<List>)>,
     pub found: Vec<Hit>,
     pub found_serial: u64,
@@ -884,6 +886,9 @@ fn draw_screen(state: &BoardsState, clock: &Clock, me: i64, screen: &mut BoardsS
         .as_ref()
         .filter(|board| !board.behind)
         .and_then(|board| board_view(board, clock));
+    if let Some(board) = screen.board.as_mut() {
+        state.new_cards.draw(board);
+    }
     let open = state.board.as_ref().filter(|board| !board.behind);
     screen.board_loading = open.is_some_and(|board| board.loading && screen.board.is_none());
     screen.board_problem = open.and_then(|board| board.problem.clone());
@@ -897,7 +902,9 @@ fn draw_screen(state: &BoardsState, clock: &Clock, me: i64, screen: &mut BoardsS
             let of_card = card.detail.shown()?.detail.card.board_id;
             board.content.shown().filter(|all| all.board.id == of_card)
         });
-        card_view(card, content, me, clock)
+        let mut view = card_view(card, content, me, clock);
+        view.uploading = view.uploading.or_else(|| state.new_cards.going_to(card.id));
+        view
     });
 }
 
@@ -941,6 +948,8 @@ fn board_view(open: &OpenBoard, clock: &Clock) -> Option<BoardView> {
         } else {
             &[]
         }),
+        new_card_files: Vec::new(),
+        returned_card: None,
         labels: ink.label_views(),
         people: content.people.iter().map(draw::board_person).collect(),
         fields: ink.fields(),

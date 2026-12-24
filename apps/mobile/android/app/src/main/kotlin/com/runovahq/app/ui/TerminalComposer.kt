@@ -71,12 +71,13 @@ import uniffi.runova_ffi.MessageFileState
 import uniffi.runova_ffi.MessageFileView
 import uniffi.runova_ffi.TerminalView
 
-/** What the box under a terminal can ask for. The pickers are the activity's. */
+/** What a box that takes text and files can ask for. The pickers are the activity's. */
 data class ComposerIntents(
     /** Sends the message with what is attached and presses Enter. */
     val send: (String) -> Unit = {},
-    val pickPhotos: (sessionId: String) -> Unit = {},
-    val pickFiles: (sessionId: String) -> Unit = {},
+    /** `to` is what the files go with: the terminal, or the board of a new card. */
+    val pickPhotos: (to: String) -> Unit = {},
+    val pickFiles: (to: String) -> Unit = {},
     val detach: (String) -> Unit = {},
     val retry: (String) -> Unit = {},
     /** A small picture of a picked file, or null when it is not a picture. Reads storage. */
@@ -124,7 +125,7 @@ fun TerminalComposer(terminal: TerminalView, draft: ComposerDraft, intents: Comp
         } else {
             keys()
         }
-        Attached(terminal, intents)
+        Attached(terminal.attachments, terminal.hold, intents)
         Row(
             Modifier.padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -137,14 +138,33 @@ fun TerminalComposer(terminal: TerminalView, draft: ComposerDraft, intents: Comp
                 Modifier.size(44.dp).background(colors.foreground.copy(alpha = 0.05f), CircleShape),
                 tint = if (attaching) colors.primary else colors.foreground.copy(alpha = 0.85f),
             )
-            GrowingField(draft, send, Modifier.weight(1f))
+            GrowingField(
+                draft.text,
+                { draft.text = it },
+                { draft.wide = true },
+                Modifier.weight(1f),
+                placeholder = "Type a message",
+                label = "Command",
+                keyboard = KeyboardOptions(imeAction = ImeAction.Send),
+                actions = KeyboardActions(onSend = { send() }),
+            )
             SendButton(terminal.hold == null, send)
         }
     }
 }
 
+/** A field that grows with its text up to six lines, with the way to the whole screen in it. */
 @Composable
-private fun GrowingField(draft: ComposerDraft, onSend: () -> Unit, modifier: Modifier) {
+internal fun GrowingField(
+    text: TextFieldValue,
+    onText: (TextFieldValue) -> Unit,
+    onWide: () -> Unit,
+    modifier: Modifier,
+    placeholder: String,
+    label: String,
+    keyboard: KeyboardOptions,
+    actions: KeyboardActions,
+) {
     val colors = RunovaTheme.colors
     val shape = RoundedCornerShape(22.dp)
     var focused by remember { mutableStateOf(false) }
@@ -159,29 +179,29 @@ private fun GrowingField(draft: ComposerDraft, onSend: () -> Unit, modifier: Mod
         verticalAlignment = Alignment.Bottom,
     ) {
         BasicTextField(
-            draft.text,
-            { draft.text = it },
+            text,
+            onText,
             Modifier
                 .weight(1f)
                 .align(Alignment.CenterVertically)
                 .padding(vertical = 11.dp)
                 .onFocusChanged { focused = it.isFocused }
-                .semantics { contentDescription = "Command" },
+                .semantics { contentDescription = label },
             textStyle = RunovaType.body.copy(color = colors.foreground),
             cursorBrush = SolidColor(colors.primary),
             maxLines = 6,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { onSend() }),
+            keyboardOptions = keyboard,
+            keyboardActions = actions,
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (draft.text.text.isEmpty()) {
-                        RunovaText("Type a message", color = colors.mutedForeground.copy(alpha = 0.75f), maxLines = 1)
+                    if (text.text.isEmpty()) {
+                        RunovaText(placeholder, color = colors.mutedForeground.copy(alpha = 0.75f), maxLines = 1)
                     }
                     inner()
                 }
             },
         )
-        ExpandButton { draft.wide = true }
+        ExpandButton(onWide)
     }
 }
 
@@ -218,27 +238,27 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PickChips(sessionId: String, intents: ComposerIntents, modifier: Modifier = Modifier, onPicked: () -> Unit = {}) {
+internal fun PickChips(to: String, intents: ComposerIntents, modifier: Modifier = Modifier, onPicked: () -> Unit = {}) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RunovaChip("Photos", { onPicked(); intents.pickPhotos(sessionId) }, icon = RunovaIcons.Image, tone = ChipTone.Primary)
-        RunovaChip("Files", { onPicked(); intents.pickFiles(sessionId) }, icon = RunovaIcons.File, tone = ChipTone.Primary)
+        RunovaChip("Photos", { onPicked(); intents.pickPhotos(to) }, icon = RunovaIcons.Image, tone = ChipTone.Primary)
+        RunovaChip("Files", { onPicked(); intents.pickFiles(to) }, icon = RunovaIcons.File, tone = ChipTone.Primary)
     }
 }
 
-/** What goes with the message, and under it why the message can not go yet. */
+/** What goes with the text, and under it why it can not go yet. */
 @Composable
-private fun Attached(terminal: TerminalView, intents: ComposerIntents) {
-    if (terminal.attachments.isEmpty()) return
+internal fun Attached(files: List<MessageFileView>, hold: String?, intents: ComposerIntents) {
+    if (files.isEmpty()) return
     val colors = RunovaTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            terminal.attachments.forEach { AttachmentCard(it, intents) }
+            files.forEach { AttachmentCard(it, intents) }
         }
-        val failure = terminal.attachments.firstNotNullOfOrNull { (it.state as? MessageFileState.Failed)?.message }
-        (failure ?: terminal.hold)?.let {
+        val failure = files.firstNotNullOfOrNull { (it.state as? MessageFileState.Failed)?.message }
+        (failure ?: hold)?.let {
             RunovaText(
                 it,
                 Modifier.padding(horizontal = 14.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -341,7 +361,7 @@ fun TerminalEditor(terminal: TerminalView, draft: ComposerDraft, error: String?,
             Modifier.fillMaxWidth().background(colors.foreground.copy(alpha = 0.03f)).padding(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Attached(terminal, intents)
+            Attached(terminal.attachments, terminal.hold, intents)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PickChips(terminal.sessionId, intents)
                 Spacer(Modifier.weight(1f))

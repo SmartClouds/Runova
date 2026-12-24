@@ -13,6 +13,8 @@ struct BoardIntents {
     var importBoard: (Int64, Bool, URL) -> Void = { _, _, _ in }
     var mentions: (String, [PersonChip]) -> [PersonChip] = { _, _ in [] }
     var shareLink: (String) -> Void = { _ in }
+    /// The files of a new card, picked for the board with this id.
+    var newCard = ComposerIntents()
 }
 
 private struct BoardPictureKey: EnvironmentKey {

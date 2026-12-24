@@ -8,8 +8,11 @@ use runova_ffi::boards::logic::BoardFilter;
 use runova_ffi::boards::rules::RuleRole;
 use runova_ffi::boards::view::*;
 use runova_ffi::demo::boards::BoardServer;
+use runova_ffi::send::{PickedFile, PickedFiles};
 use runova_ffi::view::{NotificationDestination, Section};
 use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 const TEAMS: &str = "/api/v1/teams";
 
@@ -340,6 +343,7 @@ async fn a_new_card_is_there_before_the_website_has_it() {
     boards.act(BoardIntent::AddCard {
         list_id: boards.lists[0],
         title: "  Order stickers ".to_owned(),
+        description: String::new(),
         top: false,
     });
 
@@ -382,6 +386,7 @@ async fn a_card_the_website_refuses_goes_away_again_and_says_why() {
     boards.act(BoardIntent::AddCard {
         list_id: list,
         title: "One too many".to_owned(),
+        description: String::new(),
         top: true,
     });
 
@@ -390,6 +395,231 @@ async fn a_card_the_website_refuses_goes_away_again_and_says_why() {
         titles(&boards.screen(), 0),
         ["Write the post", "Book the venue"]
     );
+}
+
+/// Files picked on the phone. One it can not read any more has no bytes.
+#[derive(Default)]
+struct Picked {
+    files: HashMap<String, Vec<u8>>,
+    closed: Mutex<Vec<String>>,
+}
+
+impl PickedFiles for Picked {
+    fn read(&self, handle: String, offset: u64, length: u32) -> Option<Vec<u8>> {
+        let bytes = self.files.get(&handle)?;
+        let from = (offset as usize).min(bytes.len());
+        let to = (from + length as usize).min(bytes.len());
+        Some(bytes[from..to].to_vec())
+    }
+
+    fn close(&self, handle: String) {
+        self.closed.lock().unwrap().push(handle);
+    }
+}
+
+impl Boards {
+    /// Puts files with the card being written, by name and size.
+    fn pick(&self, files: &[(&str, usize)]) -> Arc<Picked> {
+        let picked = Arc::new(Picked {
+            files: files
+                .iter()
+                .map(|(name, size)| ((*name).to_owned(), vec![7; *size]))
+                .collect(),
+            ..Picked::default()
+        });
+        self.pick_from(self.id, files, picked.clone());
+        picked
+    }
+
+    fn pick_from(&self, board: i64, files: &[(&str, usize)], picked: Arc<Picked>) {
+        let files = files.iter().map(|(name, size)| PickedFile {
+            handle: (*name).to_owned(),
+            path: (*name).to_owned(),
+            size: *size as u64,
+        });
+        let engine = &self.world.engine;
+        engine.board_attach_to_new_card(board, files.collect(), picked);
+    }
+
+    fn add(&self, title: &str, description: &str) {
+        self.act(BoardIntent::AddCard {
+            list_id: self.lists[0],
+            title: title.to_owned(),
+            description: description.to_owned(),
+            top: false,
+        });
+    }
+}
+
+fn waiting(screen: &BoardsScreen) -> Vec<String> {
+    let files = &screen.board.as_ref().unwrap().new_card_files;
+    files.iter().map(|file| file.name.clone()).collect()
+}
+
+fn last_card(screen: &BoardsScreen) -> &CardTileView {
+    let list = &screen.board.as_ref().unwrap().lists[0];
+    list.cards.last().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_card_takes_a_description_and_its_files_along() {
+    let boards = on_board().await;
+    // More than one read of the phone's storage.
+    let picked = boards.pick(&[("shop.png", 2_500_000), ("notes.txt", 0)]);
+    let screen = boards
+        .until(|b| waiting(b) == ["shop.png", "notes.txt"], "the files")
+        .await;
+    let file = &screen.board.as_ref().unwrap().new_card_files[0];
+    assert_eq!(
+        (file.size_label.as_str(), file.handle.as_str()),
+        ("2.4 MB", "shop.png")
+    );
+    assert!(boards.asked("POST", "/files").is_empty());
+
+    boards.add("Paint the shop", "Green.\n\nTwo coats.");
+
+    // The next card starts without them.
+    boards
+        .until(|b| waiting(b).is_empty(), "an empty box")
+        .await;
+    let screen = boards
+        .until(|b| last_card(b).files == 2, "both files on the card")
+        .await;
+    let card = last_card(&screen);
+    assert_eq!(card.title, "Paint the shop");
+    assert!(card.described && card.sending.is_none());
+    assert_eq!(
+        boards.asked("POST", "/cards"),
+        [Some(
+            json!({"title": "Paint the shop", "description": "Green.\n\nTwo coats."})
+        )]
+    );
+    assert_eq!(*picked.closed.lock().unwrap(), ["shop.png", "notes.txt"]);
+
+    boards.act(BoardIntent::OpenCard { id: card.id });
+    let screen = boards.until(|b| card_of(b).is_some(), "the card").await;
+    let card = card_of(&screen).unwrap();
+    assert_eq!(card.description, "Green.\n\nTwo coats.");
+    let mut names: Vec<&str> = card.attachments.iter().map(|f| f.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["notes.txt", "shop.png"]);
+    let picture = card.attachments.iter().find(|f| f.name == "shop.png");
+    assert!(picture.unwrap().picture.is_some());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_the_website_refuses_comes_back_with_its_words_and_files() {
+    let boards = on_board().await;
+    let list = boards.lists[0];
+    let path = format!("/board-lists/{list}/cards");
+    boards.server(|server| server.refuse("POST", &path, 429, "Slow down."));
+    boards.pick(&[("shop.png", 10)]);
+    boards.until(|b| !waiting(b).is_empty(), "the file").await;
+
+    boards.add("Paint the shop", "Green.");
+
+    boards.error("Slow down.").await;
+    let screen = boards.screen();
+    assert_eq!(titles(&screen, 0), ["Write the post", "Book the venue"]);
+    // It waits until the phone has the words on screen, so as not to mix with another card.
+    assert!(waiting(&screen).is_empty());
+    let back = screen.board.unwrap().returned_card.unwrap();
+    assert_eq!(
+        back,
+        ReturnedCardView {
+            list_id: list,
+            title: "Paint the shop".to_owned(),
+            description: "Green.".to_owned(),
+        }
+    );
+
+    boards.act(BoardIntent::TakeReturnedCard);
+    let screen = boards
+        .until(|b| waiting(b) == ["shop.png"], "the file again")
+        .await;
+    assert_eq!(screen.board.unwrap().returned_card, None);
+    boards.add(&back.title, &back.description);
+    boards
+        .until(|b| last_card(b).files == 1, "the card with its file")
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_does_not_get_there_leaves_the_card_and_the_other_files() {
+    let boards = on_board().await;
+    let picked = Arc::new(Picked {
+        files: HashMap::from([("here.txt".to_owned(), vec![1; 5])]),
+        ..Picked::default()
+    });
+    let files = [("gone.png", 5), ("here.txt", 5)];
+    boards.pick_from(boards.id, &files, picked.clone());
+    boards.until(|b| waiting(b).len() == 2, "the files").await;
+
+    boards.add("Paint the shop", "");
+
+    boards
+        .error(
+            "gone.png is not on \"Paint the shop\". The phone can't read it any more. \
+             Open the card to add what is missing.",
+        )
+        .await;
+    let screen = boards
+        .until(|b| last_card(b).files == 1, "the other file")
+        .await;
+    assert_eq!(last_card(&screen).sending, None);
+    assert_eq!(*picked.closed.lock().unwrap(), ["gone.png", "here.txt"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_can_be_taken_off_and_too_much_does_not_go_on() {
+    let boards = on_board().await;
+    boards.pick(&[("a.png", 1), ("b.png", 1)]);
+    let screen = boards.until(|b| waiting(b).len() == 2, "both").await;
+    let first = screen.board.unwrap().new_card_files[0].id.clone();
+
+    boards.act(BoardIntent::DropNewCardFile { id: first });
+    boards.until(|b| waiting(b) == ["b.png"], "one").await;
+
+    // Only its size is known, and nothing of it is read.
+    let film = [("film.mov", 25 * 1024 * 1024 + 1)];
+    boards.pick_from(boards.id, &film, Arc::default());
+    boards
+        .error("film.mov is over 25 MB, the most a card takes at once.")
+        .await;
+    assert_eq!(waiting(&boards.screen()), ["b.png"]);
+
+    boards.pick(&[("c", 1); 10]);
+    boards.error("Up to 10 files can go with a new card.").await;
+    assert_eq!(waiting(&boards.screen()).len(), 10);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_stay_with_the_board_they_were_picked_on() {
+    let boards = on_board().await;
+    let other = boards.server(|server| server.add_board(7, "Studio", "Mail", &["To do"]));
+    boards.pick(&[("a.png", 1)]);
+    boards.until(|b| !waiting(b).is_empty(), "the file").await;
+
+    // Leaving the board lets go of them.
+    boards.act(BoardIntent::LeaveBoard);
+    boards.until(|b| b.board.is_none(), "the home").await;
+    boards.act(BoardIntent::OpenBoard { id: boards.id });
+    let screen = boards.until(|b| b.board.is_some(), "the board").await;
+    assert!(waiting(&screen).is_empty());
+
+    // Picked for a board that is not on show any more.
+    boards.pick_from(other, &[("late.png", 1)], Arc::default());
+    // Picked while the phone brings the board back after it had ended the app.
+    boards.act(BoardIntent::LeaveBoard);
+    boards.until(|b| b.board.is_none(), "the home").await;
+    boards.pick(&[("early.png", 1)]);
+    boards.act(BoardIntent::OpenBoard { id: boards.id });
+    boards
+        .until(
+            |b| b.board.is_some() && waiting(b) == ["early.png"],
+            "the early one alone",
+        )
+        .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1179,6 +1409,7 @@ async fn the_demo_has_boards_that_change_and_are_gone_afterwards() {
     world.engine.boards(BoardIntent::AddCard {
         list_id: list.id,
         title: "Try it".to_owned(),
+        description: String::new(),
         top: false,
     });
     world

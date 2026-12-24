@@ -8,6 +8,7 @@ use super::logic::BoardFilter;
 use super::markdown::TextBlock;
 use super::rules::RuleRole;
 use super::time::DueState;
+use crate::view::MessageFileView;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum, serde::Serialize, serde::Deserialize,
@@ -179,6 +180,8 @@ pub struct CardTileView {
     pub described: bool,
     pub comments: u32,
     pub files: u32,
+    /// "Sending 2 files", while files picked with a new card go up.
+    pub sending: Option<String>,
     pub votes: u32,
     /// "1/3"
     pub checklist: Option<String>,
@@ -201,6 +204,14 @@ pub struct BoardListView {
     pub wip_limit: Option<u32>,
     pub cards: Vec<CardTileView>,
     pub saving: bool,
+}
+
+/// A card the website did not take, to go on writing where the person was.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ReturnedCardView {
+    pub list_id: i64,
+    pub title: String,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -514,6 +525,9 @@ pub struct BoardView {
     /// "4 of 20 cards", while a filter is on.
     pub shown_label: Option<String>,
     pub lists: Vec<BoardListView>,
+    /// Files and pictures that go with the card being written.
+    pub new_card_files: Vec<MessageFileView>,
+    pub returned_card: Option<ReturnedCardView>,
     pub labels: Vec<LabelView>,
     pub people: Vec<BoardPersonView>,
     pub fields: Vec<BoardFieldView>,
@@ -952,11 +966,20 @@ pub enum BoardIntent {
         id: Option<i64>,
     },
     // Cards, from anywhere
+    /// The first line of `title` is the title, and lines after it start the description. The files
+    /// of `BoardView::new_card_files` go on the card once the website has it.
     AddCard {
         list_id: i64,
         title: String,
+        description: String,
         top: bool,
     },
+    /// Takes a file off the card being written.
+    DropNewCardFile {
+        id: String,
+    },
+    /// The words of `BoardView::returned_card` are on screen again. Its files come back with this.
+    TakeReturnedCard,
     OpenCard {
         id: i64,
     },

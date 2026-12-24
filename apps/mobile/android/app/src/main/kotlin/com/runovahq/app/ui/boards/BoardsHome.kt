@@ -70,11 +70,14 @@ fun BoardsOverlay(view: AppView, intents: BoardIntents): Boolean {
     val screen = view.boards
     val open = screen.board != null || screen.boardLoading || screen.boardProblem != null
     if (!open && screen.card == null) return false
+    val draft = rememberCardDraft(screen.board?.id)
+    // The editor of a new card says what went wrong itself, where nothing is covered by it.
+    val writing = screen.card == null && screen.board?.let(draft::wideOn) != null
     CompositionLocalProvider(LocalBoardPicture provides intents.picture) {
         Box(Modifier.fillMaxSize()) {
-            if (open) BoardScreen(screen, intents)
+            if (open) BoardScreen(screen, draft, view.error, intents)
             screen.card?.let { CardScreen(it, screen, intents) }
-            view.error?.let {
+            view.error?.takeUnless { writing }?.let {
                 ProblemBar(it, Modifier.align(Alignment.BottomCenter).padding(16.dp))
             }
         }

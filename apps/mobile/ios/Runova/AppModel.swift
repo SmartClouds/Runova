@@ -347,19 +347,35 @@ final class AppModel: NSObject, ObservableObject {
     private var composerIntents: ComposerIntents {
         ComposerIntents(
             send: { [weak self] in self?.engine?.terminalSend(text: $0) },
-            attachFiles: { [weak self] terminal, urls in self?.attach(urls, to: terminal) },
-            attachPhotos: { [weak self] terminal, items in
-                Task { @MainActor in
-                    let urls = await loadPickedMedia(items)
-                    self?.attach(urls, to: terminal)
-                }
-            },
+            attachFiles: { [weak self] terminal, urls in self?.attach(urls, to: .terminal(terminal)) },
+            attachPhotos: { [weak self] terminal, items in self?.attach(items, to: .terminal(terminal)) },
             detach: { [weak self] in self?.engine?.terminalDetach(id: $0) },
             retry: { [weak self] in self?.engine?.terminalRetryAttachment(id: $0) },
             picture: { [picked] in picked.picture(handle: $0) })
     }
 
-    private func attach(_ urls: [URL], to terminal: String) {
+    /// The files of a new card. They wait on the phone until the card is added.
+    private var newCardIntents: ComposerIntents {
+        ComposerIntents(
+            attachFiles: { [weak self] board, urls in self?.attach(urls, to: .board(board)) },
+            attachPhotos: { [weak self] board, items in self?.attach(items, to: .board(board)) },
+            detach: { [weak self] in self?.engine?.boards(intent: .dropNewCardFile(id: $0)) },
+            picture: { [picked] in picked.picture(handle: $0) })
+    }
+
+    private enum AttachTo {
+        case terminal(String)
+        case board(String)
+    }
+
+    private func attach(_ items: [PhotosPickerItem], to target: AttachTo) {
+        Task { @MainActor in
+            let urls = await loadPickedMedia(items)
+            attach(urls, to: target)
+        }
+    }
+
+    private func attach(_ urls: [URL], to target: AttachTo) {
         let picked = self.picked
         DispatchQueue.global(qos: .userInitiated).async {
             let files = picked.stageFiles(urls).map {
@@ -367,7 +383,12 @@ final class AppModel: NSObject, ObservableObject {
             }
             guard !files.isEmpty else { return }
             DispatchQueue.main.async { [weak self] in
-                self?.engine?.terminalAttach(sessionId: terminal, files: files, picked: picked)
+                switch target {
+                case .terminal(let id): self?.engine?.terminalAttach(sessionId: id, files: files, picked: picked)
+                case .board(let id):
+                    guard let id = Int64(id) else { return }
+                    self?.engine?.boardAttachToNewCard(boardId: id, files: files, picked: picked)
+                }
             }
         }
     }
@@ -494,7 +515,8 @@ final class AppModel: NSObject, ObservableObject {
                 }
             },
             mentions: { [weak self] in self?.engine?.boardMentions(text: $0, people: $1) ?? [] },
-            shareLink: { link in if let url = URL(string: link) { Self.share(items: [url]) } })
+            shareLink: { link in if let url = URL(string: link) { Self.share(items: [url]) } },
+            newCard: newCardIntents)
     }
 
     /// Reads a picked file off the main thread. The core says no to one that is too large.

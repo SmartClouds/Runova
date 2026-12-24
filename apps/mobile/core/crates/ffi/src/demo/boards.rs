@@ -896,6 +896,7 @@ impl BoardServer {
                 let me = self.me;
                 if let Some(held) = self.held_card(card) {
                     held.detail.card.position = position;
+                    patch(&mut held.detail.description, body, "description");
                     held.detail.created_by = Some(me);
                     held.detail.created_by_name = Some("You".to_owned());
                 }

@@ -78,6 +78,7 @@ import com.runovahq.app.design.RunovaText
 import com.runovahq.app.design.RunovaTheme
 import com.runovahq.app.design.RunovaTopBar
 import com.runovahq.app.design.RunovaType
+import com.runovahq.app.ui.ComposerIntents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.runova_ffi.BoardIntent
@@ -106,6 +107,8 @@ data class BoardIntents(
     val import: (teamId: Long, private: Boolean) -> Unit = { _, _ -> },
     val mentions: (String, List<PersonChip>) -> List<PersonChip> = { _, _ -> emptyList() },
     val shareLink: (String) -> Unit = {},
+    /** The files of a new card, picked for the board with this id. */
+    val newCard: ComposerIntents = ComposerIntents(),
 )
 
 internal val LocalBoardPicture = compositionLocalOf<(String) -> ByteArray?> { { null } }

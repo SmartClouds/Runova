@@ -94,6 +94,8 @@ You get a message when someone puts you on a card, mentions you, or comments on 
 
 Open the **Boards** tab. It needs only your account, so your computer can be off. While you are connected to a computer, find it under **More**.
 
+Tap **Add a card** to write one. The arrow in the box opens the whole screen, with room for a description, and the paperclip adds photos and files, up to 10 with a card and 25 MB each. If the website can't be reached, the card comes back to the box with everything in it.
+
 Hold a board to drag it to another place. Swipe from list to list. Hold a card to drag it, or open the card and choose **Move**. Views, search, rules, people and sharing are all there too. Tap a message about a card to open it.
 
 ## Take it with you

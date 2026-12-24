@@ -11,6 +11,8 @@ enum BoardSheetKind { case menu, filter, details, people, labels, fields, copy }
 
 struct BoardScreen: View {
     let screen: BoardsScreen
+    @Binding var draft: BoardCardDraft
+    let error: String?
     let intents: BoardIntents
     @State private var sheet: BoardSheetKind?
     @State private var listOpen: Int64?
@@ -30,7 +32,11 @@ struct BoardScreen: View {
                 if let list = board.lists.first(where: { $0.id == listOpen }) {
                     BoardListSheet(list: list, board: board, screen: screen, intents: intents) { listOpen = nil }
                 }
+                if let list = draft.wideOn(board) {
+                    BoardCardEditor(list: list, board: board, draft: $draft, error: error, intents: intents)
+                }
             }
+            .bringsBackCard(board, draft: $draft, intents: intents)
         } else {
             VStack(spacing: 0) {
                 RunovaTopBar(title: "Board", onBack: { intents.act(.leaveBoard) })
@@ -48,7 +54,7 @@ struct BoardScreen: View {
 
     @ViewBuilder private func content(_ board: BoardView) -> some View {
         switch board.kind {
-        case .board: BoardColumns(board: board, intents: intents) { listOpen = $0 }
+        case .board: BoardColumns(board: board, draft: $draft, intents: intents) { listOpen = $0 }
         case .table: BoardTableScreen(board: board, intents: intents)
         case .calendar: BoardCalendarScreen(board: board, intents: intents)
         case .timeline: BoardTimelineScreen(board: board, intents: intents)
@@ -207,6 +213,7 @@ private func cardId(_ dropped: [String]) -> Int64? {
 
 private struct BoardColumns: View {
     let board: BoardView
+    @Binding var draft: BoardCardDraft
     let intents: BoardIntents
     let onList: (Int64) -> Void
 
@@ -216,7 +223,7 @@ private struct BoardColumns: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(board.lists, id: \.id) { list in
-                        BoardColumn(list: list, board: board, intents: intents, onList: onList)
+                        BoardColumn(list: list, board: board, draft: $draft, intents: intents, onList: onList)
                             .frame(width: width)
                             .frame(maxHeight: geometry.size.height - 20, alignment: .top)
                     }
@@ -233,13 +240,15 @@ private struct BoardColumns: View {
 private struct BoardColumn: View {
     let list: BoardListView
     let board: BoardView
+    @Binding var draft: BoardCardDraft
     let intents: BoardIntents
     let onList: (Int64) -> Void
-    @State private var adding = false
     /// A card is held over the end of the list.
     @State private var aimed = false
     @State private var cardsHeight: CGFloat = 0
     @Environment(\.palette) private var palette
+
+    private var adding: Bool { draft.list == list.id }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16)
@@ -310,10 +319,10 @@ private struct BoardColumn: View {
         if !board.canWrite {
             Spacer().frame(height: 8)
         } else if adding {
-            BoardAddCard(list: list, intents: intents) { adding = false }
+            BoardAddCard(list: list, board: board, draft: $draft, intents: intents)
         } else {
             Button {
-                adding = true
+                draft.list = list.id
             } label: {
                 HStack(spacing: 9) {
                     RunovaIcon(glyph: RunovaIcons.add, size: 13, color: .white.opacity(0.75))
@@ -429,31 +438,6 @@ func boardDrop(_ held: Int64, in list: BoardListView, before over: Int64?) -> Bo
     return .moveCard(id: held, listId: list.id, to: last.map { PutAt.after(id: $0.id) } ?? PutAt.top)
 }
 
-private struct BoardAddCard: View {
-    let list: BoardListView
-    let intents: BoardIntents
-    let onClose: () -> Void
-    @State private var title = ""
-
-    private func add() {
-        if !boardTrimmed(title).isEmpty { intents.act(.addCard(listId: list.id, title: title, top: false)) }
-        title = ""
-    }
-
-    var body: some View {
-        // Stays open, since cards are often written several at a time.
-        VStack(alignment: .leading, spacing: 8) {
-            RunovaTextField(value: $title, placeholder: "What has to be done", label: "New card in \(list.name)")
-                .onSubmit(add)
-            HStack(spacing: 8) {
-                RunovaButton(text: "Add card", enabled: !boardTrimmed(title).isEmpty, action: add)
-                RunovaButton(text: "Close", kind: .soft, action: onClose)
-            }
-        }
-        .padding(8)
-    }
-}
-
 private struct BoardAddList: View {
     let intents: BoardIntents
     @State private var open = false
@@ -567,6 +551,7 @@ struct BoardCardTile: View {
                 if card.described { mark(RunovaIcons.timeline, nil) }
                 if card.comments > 0 { mark(RunovaIcons.comment, "\(card.comments)") }
                 if card.files > 0 { mark(RunovaIcons.attach, "\(card.files)") }
+                if let sending = card.sending { mark(RunovaIcons.push, sending) }
                 if let checklist = card.checklist {
                     mark(RunovaIcons.checklist, checklist, card.checklistDone ? palette.success : nil)
                 }

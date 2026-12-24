@@ -406,6 +406,7 @@ impl<'a> Ink<'a> {
             described: card.has_description,
             comments: card.comments,
             files: card.attachments,
+            sending: None,
             votes: card.votes,
             checklist,
             checklist_done: card.checklist_items > 0 && card.checklist_done == card.checklist_items,

@@ -1,5 +1,7 @@
 package com.runovahq.app.ui
 
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,7 +10,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -24,6 +30,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -42,14 +49,17 @@ import uniffi.runova_ffi.BoardPanel
 import uniffi.runova_ffi.BoardViewKind
 import uniffi.runova_ffi.BoardsPlace
 import uniffi.runova_ffi.BoardsScreen
+import uniffi.runova_ffi.MessageFileState
+import uniffi.runova_ffi.MessageFileView
 import uniffi.runova_ffi.PutAt
+import uniffi.runova_ffi.ReturnedCardView
 
 /** Boards on Android (E144), drawn from the demo's boards as the core has them. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class BoardsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val asked = mutableListOf<BoardIntent>()
     private var screen by mutableStateOf(noBoards)
@@ -71,6 +81,8 @@ class BoardsTest {
             RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f)),
         )
     }
+
+    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     private fun tapLabel(label: String) = compose.onNodeWithContentDescription(label).performClick()
@@ -130,10 +142,157 @@ class BoardsTest {
         compose.onAllNodesWithText("Add a card").onFirst().performClick()
         compose.onNodeWithContentDescription("New card in Ideas").performTextInput("A video")
         tap("Add card")
-        assertEquals(BoardIntent.AddCard(ideas.id, "A video", false), asked.last())
+        assertEquals(BoardIntent.AddCard(ideas.id, "A video", "", false), asked.last())
 
         compose.onNodeWithContentDescription("Customer stories with photos, labels Copy").performClick()
         assertEquals(BoardIntent.OpenCard(ideas.cards[0].id), asked.last())
+    }
+
+    private val photo = MessageFileView("1", "shop-front.jpg", "2.4 MB", "h1", MessageFileState.Ready)
+    private val notes = MessageFileView("2", "measures.pdf", "310 KB", "h2", MessageFileState.Ready)
+
+    private fun writing(vararg files: MessageFileView, returned: ReturnedCardView? = null): BoardsScreen {
+        val boards = boards(board = BoardViewKind.BOARD)
+        return boards.copy(board = boards.board!!.copy(newCardFiles = files.toList(), returnedCard = returned))
+    }
+
+    private fun title() = compose.onNodeWithContentDescription("New card in Ideas")
+
+    private fun openTheBox() = compose.onAllNodesWithText("Add a card").onFirst().performClick()
+
+    @Test
+    fun aNewCardOpensToTheWholeScreenForItsDescription() {
+        show(writing())
+        openTheBox()
+        title().performTextInput("Paint the shop")
+
+        tapLabel("Open the full-screen editor")
+        compose.waitForIdle()
+        // The title is there already, so the cursor waits where there is more to say.
+        val about = compose.onNodeWithContentDescription("Description")
+        about.assertIsFocused().assertHeightIsAtLeast(400.dp)
+        compose.onNodeWithContentDescription("Title").assertTextContains("Paint the shop")
+        about.performTextInput("Green.\n\nTwo coats, the second on Friday.")
+        snapshot("board-new-card-editor")
+        compose.onAllNodesWithText("Add card").onLast().performClick()
+
+        val ideas = screen.board!!.lists[0]
+        assertEquals(
+            BoardIntent.AddCard(ideas.id, "Paint the shop", "Green.\n\nTwo coats, the second on Friday.", false),
+            asked.last(),
+        )
+        // Back on the board, with an empty box for the next one.
+        compose.onNodeWithContentDescription("Description").assertDoesNotExist()
+        title().assertExists()
+        compose.onNodeWithText("Paint the shop").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSmallBoxGrowsWithALongTitle() {
+        show(writing())
+        openTheBox()
+        val before = title().getUnclippedBoundsInRoot()
+
+        title().performTextInput("Ask the printer whether the big posters can be ready before the shop opens again")
+
+        val after = title().getUnclippedBoundsInRoot()
+        assertTrue(after.bottom - after.top > before.bottom - before.top + 30.dp)
+    }
+
+    @Test
+    fun theBackKeyMakesTheEditorSmallAndThenClosesTheBoxWithoutLosingAWord() {
+        show(writing())
+        openTheBox()
+        tapLabel("Open the full-screen editor")
+        compose.onNodeWithContentDescription("Title").performTextInput("Half a card")
+        compose.onNodeWithContentDescription("Description").performTextInput("and half a thought")
+
+        back()
+        title().assertTextContains("Half a card")
+        compose.onNodeWithText("and half a thought").assertExists()
+        back()
+        title().assertDoesNotExist()
+        assertTrue(asked.none { it is BoardIntent.LeaveBoard })
+
+        openTheBox()
+        title().assertTextContains("Half a card")
+    }
+
+    @Test
+    fun photosAndFilesGoWithANewCard() {
+        val picked = mutableListOf<String>()
+        val intents = BoardIntents(
+            act = { asked += it },
+            newCard = ComposerIntents(
+                pickPhotos = { picked += "photos $it" },
+                pickFiles = { picked += "files $it" },
+                detach = { picked += "detach $it" },
+                picture = { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2E7D5B.toInt()) } },
+            ),
+        )
+        show(writing(photo, notes), intents = intents)
+        openTheBox()
+        title().performTextInput("Paint the shop before the spring launch")
+        snapshot("board-new-card")
+
+        tapLabel("Attach")
+        tap("Photos")
+        tapLabel("Open the full-screen editor")
+        compose.onAllNodesWithText("Files").onLast().performClick()
+        compose.onAllNodesWithContentDescription("Remove shop-front.jpg").onLast().performClick()
+
+        val id = screen.board!!.id
+        assertEquals(listOf("photos $id", "files $id", "detach 1"), picked)
+        snapshot("board-new-card-editor-files")
+    }
+
+    @Test
+    fun theBoxCanBeReadInTheLightThemeToo() {
+        show(writing(photo), dark = false)
+        openTheBox()
+        title().performTextInput("Paint the shop")
+        snapshot("board-new-card-light")
+    }
+
+    @Test
+    fun aCardTheWebsiteDidNotTakeComesBackToItsBox() {
+        val list = boards(board = BoardViewKind.BOARD).board!!.lists[0].id
+        show(writing(returned = ReturnedCardView(list, "Paint the shop", "Green.")), error = "Runova can't be reached.")
+        compose.waitForIdle()
+
+        title().assertTextContains("Paint the shop")
+        compose.onNodeWithText("Green.").assertExists()
+        assertEquals(listOf<BoardIntent>(BoardIntent.TakeReturnedCard), asked)
+    }
+
+    @Test
+    fun aCardThatCameBackWaitsForTheOneBeingWritten() {
+        show(writing())
+        openTheBox()
+        title().performTextInput("Another")
+
+        val list = screen.board!!.lists[0].id
+        screen = writing(returned = ReturnedCardView(list, "Paint the shop", ""))
+        compose.waitForIdle()
+
+        title().assertTextContains("Another")
+        assertTrue(asked.isEmpty())
+        tap("Add card")
+        compose.waitForIdle()
+        title().assertTextContains("Paint the shop")
+        assertEquals(BoardIntent.TakeReturnedCard, asked.last())
+    }
+
+    @Test
+    fun aProblemInTheEditorCoversNothing() {
+        show(writing(), error = "film.mov is over 25 MB, the most a card takes at once.")
+        openTheBox()
+        tapLabel("Open the full-screen editor")
+        compose.waitForIdle()
+
+        val problem = compose.onNodeWithText("film.mov is over 25 MB, the most a card takes at once.").getUnclippedBoundsInRoot()
+        val files = compose.onNodeWithText("Files").getUnclippedBoundsInRoot()
+        assertTrue(problem.bottom <= files.top)
     }
 
     /** The demo's boards with a team of five, so that there is something to put in order. */

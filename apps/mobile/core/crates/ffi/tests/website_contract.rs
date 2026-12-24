@@ -562,6 +562,7 @@ async fn boards(world: &World, website: &Website) {
         BoardIntent::AddCard {
             list_id: 1,
             title: name(),
+            description: name(),
             top: true,
         },
     ] {

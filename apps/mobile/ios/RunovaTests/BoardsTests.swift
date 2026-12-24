@@ -80,6 +80,45 @@ final class BoardsTests: XCTestCase {
         XCTAssertTrue(boardsTakeTheScreen(fixtureView(boards: sampleBoards(place: .work, card: true))))
     }
 
+    private let photo = MessageFileView(
+        id: "1", name: "shop-front.jpg", sizeLabel: "2.4 MB", handle: "h1", state: .ready)
+
+    func testANewCard() throws {
+        let boards = sampleBoards(board: .board)
+        var board = try XCTUnwrap(boards.board)
+        board.newCardFiles = [photo]
+        let list = board.lists[0]
+        let draft = BoardCardDraft(
+            list: list.id, title: "Paint the shop", about: "Green.\n\nTwo coats, the second on Friday.", wide: true)
+        try draw(boards, "board-new-card-editor") {
+            BoardCardEditor(
+                list: list, board: board, draft: .constant(draft), error: nil, intents: BoardIntents())
+        }
+        try renderSnapshot(
+            RunovaTheme(dark: true) {
+                BoardAddCard(list: list, board: board, draft: .constant(draft), intents: BoardIntents())
+            }, "board-new-card")
+    }
+
+    func testADraftAddsItsCardAndIsEmptyForTheNextOne() throws {
+        let board = try XCTUnwrap(sampleBoards(board: .board).board)
+        let list = board.lists[0]
+        var draft = BoardCardDraft(list: list.id, wide: true)
+        XCTAssertEqual(draft.wideOn(board)?.id, list.id)
+        XCTAssertNil(draft.add(to: list))
+
+        draft.title = "Paint the shop"
+        draft.about = "Green."
+        XCTAssertEqual(
+            draft.add(to: list),
+            .addCard(listId: list.id, title: "Paint the shop", description: "Green.", top: false))
+        // The box in the list stays open.
+        XCTAssertEqual(draft, BoardCardDraft(list: list.id))
+
+        draft.takeBack(ReturnedCardView(listId: list.id, title: "Paint the shop", description: "Green."))
+        XCTAssertEqual(draft, BoardCardDraft(list: list.id, title: "Paint the shop", about: "Green."))
+    }
+
     func testVoiceOverMovesACardWithoutDragging() throws {
         let board = try XCTUnwrap(sampleBoards(board: .board).board)
         let ideas = board.lists[0]

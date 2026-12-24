@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
-fn now() -> String {
+pub(super) fn now() -> String {
     super::time::iso(Timestamp::now())
 }
 
@@ -35,7 +35,7 @@ impl PutAt {
 }
 
 /// A body with a place in it, when it says one.
-fn with_place(mut body: Value, place: Place) -> Value {
+pub(super) fn with_place(mut body: Value, place: Place) -> Value {
     if let (Some(body), Ok(Value::Object(place))) =
         (body.as_object_mut(), serde_json::to_value(place))
     {
@@ -56,7 +56,7 @@ fn blank(text: &str) -> Option<&str> {
 }
 
 impl Runner {
-    fn refused(&mut self, refusal: Refusal) {
+    pub(super) fn refused(&mut self, refusal: Refusal) {
         if let Refusal::Problem { text, .. } = refusal {
             self.view.error = Some(text);
         }
@@ -88,7 +88,7 @@ impl Runner {
     }
 
     /// Without the hub nobody says that our own change came through, so it is read.
-    fn after_change(&mut self) {
+    pub(super) fn after_change(&mut self) {
         if self.feed_events.is_none() {
             self.read_changes();
         }
@@ -230,7 +230,7 @@ impl Runner {
         self.boards.detail().map(|detail| detail.card.id)
     }
 
-    fn board_id(&self) -> Option<i64> {
+    pub(super) fn board_id(&self) -> Option<i64> {
         self.boards.content().map(|content| content.board.id)
     }
 
@@ -268,6 +268,7 @@ impl Runner {
                 self.open_board(id, false);
             }
             BoardIntent::LeaveBoard => {
+                self.boards.new_cards.forget();
                 self.boards.board = None;
                 self.boards.card = None;
                 self.load_home();
@@ -1112,8 +1113,15 @@ impl Runner {
             BoardIntent::AddCard {
                 list_id,
                 title,
+                description,
                 top,
-            } => self.add_card(list_id, &title, top),
+            } => self.add_card(list_id, &title, &description, top),
+            BoardIntent::DropNewCardFile { id } => self.boards.new_cards.drop_file(&id),
+            BoardIntent::TakeReturnedCard => {
+                if let Some(board_id) = self.board_id() {
+                    self.boards.new_cards.take_back(board_id);
+                }
+            }
             BoardIntent::OpenCard { id } => self.open_card(id),
             BoardIntent::LeaveCard => self.leave_card(),
             BoardIntent::CompleteCard { id, done } => {
@@ -1235,42 +1243,6 @@ impl Runner {
                 }
             }
         }
-    }
-
-    fn add_card(&mut self, list_id: i64, title: &str, top: bool) {
-        let Some(title) = blank(title).map(str::to_owned) else {
-            return;
-        };
-        let Some(board_id) = self.board_id() else {
-            return;
-        };
-        let local = self.boards.local_id();
-        let at = now();
-        let place = if top { Place::TOP } else { Place::default() };
-        let body = with_place(json!({ "title": title.clone() }), place);
-        self.change_board(
-            Call::post(format!("/board-lists/{list_id}/cards"), body),
-            move |content| {
-                let own = content.cards.iter().filter(|card| card.list_id == list_id);
-                let position = position_at(own, place, None);
-                content.cards.push(Card {
-                    id: local,
-                    board_id,
-                    list_id,
-                    title: title.clone(),
-                    position,
-                    created_at: at.clone(),
-                    updated_at: at.clone(),
-                    ..Card::default()
-                });
-            },
-            move |content, value| {
-                content.cards.retain(|card| card.id != local);
-                if let Ok(card) = read::<Card>(value) {
-                    put_card(content, card);
-                }
-            },
-        );
     }
 
     fn move_card(&mut self, id: i64, list_id: i64, place: Place) {
@@ -2059,7 +2031,7 @@ fn settle_item(open: &mut OpenDetail, value: Value) {
     }
 }
 
-fn settle_attachment(open: &mut OpenDetail, value: Value) {
+pub(super) fn settle_attachment(open: &mut OpenDetail, value: Value) {
     let Ok(file) = read::<Attachment>(value) else {
         return;
     };

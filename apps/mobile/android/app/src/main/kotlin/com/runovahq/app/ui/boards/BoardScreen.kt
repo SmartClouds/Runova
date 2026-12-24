@@ -109,7 +109,7 @@ private val Views = listOf(
 internal enum class BoardSheet { Menu, Filter, Details, People, Labels, Fields, Copy }
 
 @Composable
-internal fun BoardScreen(screen: BoardsScreen, intents: BoardIntents) {
+internal fun BoardScreen(screen: BoardsScreen, draft: CardDraft, error: String?, intents: BoardIntents) {
     val leave = { intents.act(BoardIntent.LeaveBoard) }
     val board = screen.board
     BackHandler(onBack = leave)
@@ -126,6 +126,7 @@ internal fun BoardScreen(screen: BoardsScreen, intents: BoardIntents) {
         }
         return
     }
+    BringBackCard(board, draft, intents)
     var sheet by remember { mutableStateOf<BoardSheet?>(null) }
     var listOpen by remember { mutableStateOf<Long?>(null) }
     val show = { kind: BoardSheet? -> sheet = kind }
@@ -135,7 +136,7 @@ internal fun BoardScreen(screen: BoardsScreen, intents: BoardIntents) {
             if (board.closed || board.template) Ribbon(board, intents)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (board.kind) {
-                    BoardViewKind.BOARD -> Columns(board, screen.pictures, intents) { listOpen = it }
+                    BoardViewKind.BOARD -> Columns(board, screen.pictures, draft, intents) { listOpen = it }
                     BoardViewKind.TABLE -> TableView(board, intents)
                     BoardViewKind.CALENDAR -> CalendarView(board, screen.pictures, intents)
                     BoardViewKind.TIMELINE -> TimelineView(board, intents)
@@ -156,6 +157,7 @@ internal fun BoardScreen(screen: BoardsScreen, intents: BoardIntents) {
             null -> {}
         }
         board.lists.firstOrNull { it.id == listOpen }?.let { ListSheet(it, board, screen, intents) { listOpen = null } }
+        draft.wideOn(board)?.let { CardEditor(it, board, draft, error, intents) }
     }
 }
 
@@ -321,7 +323,7 @@ internal class CardDrag {
 }
 
 @Composable
-private fun Columns(board: BoardView, pictures: List<String>, intents: BoardIntents, onList: (Long) -> Unit) {
+private fun Columns(board: BoardView, pictures: List<String>, draft: CardDraft, intents: BoardIntents, onList: (Long) -> Unit) {
     val drag = remember(board.id) { CardDrag() }
     val row = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
@@ -395,7 +397,7 @@ private fun Columns(board: BoardView, pictures: List<String>, intents: BoardInte
             itemsIndexed(board.lists, key = { _, list -> list.id }) { at, list ->
                 val state = rememberLazyListState()
                 columnStates[list.id] = state
-                ListColumn(list, at, board, pictures, drag, state, intents, Modifier.width(width).fillMaxHeight(), onList)
+                ListColumn(list, at, board, pictures, drag, state, draft, intents, Modifier.width(width).fillMaxHeight(), onList)
             }
             if (board.canWrite) {
                 item(key = "add") { AddList(intents, Modifier.width(width)) }
@@ -424,11 +426,12 @@ private fun ListColumn(
     pictures: List<String>,
     drag: CardDrag,
     state: LazyListState,
+    draft: CardDraft,
     intents: BoardIntents,
     modifier: Modifier,
     onList: (Long) -> Unit,
 ) {
-    var adding by remember { mutableStateOf(false) }
+    val adding = draft.list == list.id
     val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Column(
@@ -497,14 +500,14 @@ private fun ListColumn(
             }
             if (board.canWrite) {
                 if (adding) {
-                    AddCard(list, intents) { adding = false }
+                    AddCard(list, board, draft, intents)
                 } else {
                     Row(
                         Modifier
                             .padding(6.dp)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(11.dp))
-                            .clickable(role = Role.Button) { adding = true }
+                            .clickable(role = Role.Button) { draft.list = list.id }
                             .heightIn(min = 42.dp)
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -555,24 +558,6 @@ private fun Landing(drag: CardDrag) {
             .background(Color.White.copy(alpha = 0.1f))
             .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(11.dp)),
     )
-}
-
-@Composable
-private fun AddCard(list: BoardListView, intents: BoardIntents, onClose: () -> Unit) {
-    var title by remember { mutableStateOf("") }
-    val add = {
-        if (title.isNotBlank()) intents.act(BoardIntent.AddCard(list.id, title, false))
-        title = ""
-    }
-    BackHandler(onBack = onClose)
-    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Stays open, since cards are often written several at a time.
-        RunovaTextField(title, { title = it }, "What has to be done", label = "New card in ${list.name}", onDone = add)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RunovaButton("Add card", add, enabled = title.isNotBlank())
-            RunovaButton("Close", onClose, kind = ButtonKind.Soft)
-        }
-    }
 }
 
 @Composable
@@ -658,7 +643,7 @@ internal fun CardTile(card: CardTileView, pictures: List<String>, modifier: Modi
 @Composable
 private fun CardMarks(card: CardTileView) {
     val colors = RunovaTheme.colors
-    val marks = card.due != null || card.described || card.comments > 0u || card.files > 0u || card.checklist != null || card.votes > 0u || card.template
+    val marks = card.due != null || card.described || card.comments > 0u || card.files > 0u || card.checklist != null || card.votes > 0u || card.template || card.sending != null
     if (!marks && card.people.isEmpty()) return
     Row(verticalAlignment = Alignment.Bottom) {
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -667,6 +652,7 @@ private fun CardMarks(card: CardTileView) {
             if (card.described) Mark(RunovaIcons.Timeline, null)
             if (card.comments > 0u) Mark(RunovaIcons.Comment, card.comments.toString())
             if (card.files > 0u) Mark(RunovaIcons.Attach, card.files.toString())
+            card.sending?.let { Mark(RunovaIcons.Push, it) }
             card.checklist?.let { Mark(RunovaIcons.Checklist, it, if (card.checklistDone) colors.success else colors.mutedForeground) }
             if (card.votes > 0u) Mark(RunovaIcons.Like, card.votes.toString())
         }

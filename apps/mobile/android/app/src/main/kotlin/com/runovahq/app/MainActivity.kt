@@ -83,6 +83,7 @@ import com.runovahq.app.ui.StartingScreen
 import uniffi.runova_ffi.AppLifecycle
 import uniffi.runova_ffi.AppView
 import uniffi.runova_ffi.CoreConfig
+import uniffi.runova_ffi.BoardIntent
 import uniffi.runova_ffi.PickedFile
 import uniffi.runova_ffi.RunovaCore
 import uniffi.runova_ffi.ViewListener
@@ -91,9 +92,10 @@ private const val SITE = "https://runovahq.com"
 private const val BACKGROUND_GRACE_MS = 30_000uL
 
 private const val ATTACH_TO = "attach-to"
+private const val ATTACH_TO_BOARD = "attach-to-board"
 
 /** As many as the core sends with one message. */
-private const val TERMINAL_FILES = 10
+private const val ATTACH_FILES = 10
 
 /** The most a file on a card can hold, as the core checks it too. */
 private const val BOARD_FILE_BYTES = 25 * 1024 * 1024
@@ -148,6 +150,7 @@ class MainActivity : FragmentActivity(), ViewListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         attachTo = savedInstanceState?.getString(ATTACH_TO)
+        attachToBoard = savedInstanceState?.getBoolean(ATTACH_TO_BOARD) ?: false
         enableEdgeToEdge()
         // The app draws its own colour under both bars, so the system adds no scrim over the
         // three-button navigation bar.
@@ -708,45 +711,56 @@ class MainActivity : FragmentActivity(), ViewListener {
         dismissError = { engine.dismissSendError() },
     )
 
-    // Files that go with a message to a terminal. The core sends them as soon as they are picked.
+    // Files that go with a message to a terminal, or with a new card on a board.
     private var attachTo: String? = null
+    private var attachToBoard = false
 
     /** The phone may end the app while its picker is open, and the picks still come here after. */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(ATTACH_TO, attachTo)
+        outState.putBoolean(ATTACH_TO_BOARD, attachToBoard)
     }
 
     private fun attach(uris: List<Uri>) {
-        val terminal = attachTo ?: return
+        val to = attachTo ?: return
+        val board = if (attachToBoard) to.toLongOrNull() ?: return else null
         if (uris.isEmpty()) return
         background.execute {
             val files = picked.stageDocuments(uris).map { PickedFile(it.handle, it.path, it.size.toULong()) }
             main.post {
                 if (files.isEmpty()) {
                     Toast.makeText(this, "The phone can't read that file.", Toast.LENGTH_SHORT).show()
+                } else if (board != null) {
+                    engine.boardAttachToNewCard(board, files, picked)
                 } else {
-                    engine.terminalAttach(terminal, files, picked)
+                    engine.terminalAttach(to, files, picked)
                 }
             }
         }
     }
 
-    private val pickPhotosForTerminal =
-        registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(TERMINAL_FILES)) { attach(it) }
-    private val pickFilesForTerminal =
+    private val pickPhotosToAttach =
+        registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ATTACH_FILES)) { attach(it) }
+    private val pickFilesToAttach =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { attach(it) }
+
+    private fun pickPhotosTo(to: String, board: Boolean) {
+        attachTo = to
+        attachToBoard = board
+        pickPhotosToAttach.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    private fun pickFilesTo(to: String, board: Boolean) {
+        attachTo = to
+        attachToBoard = board
+        pickFilesToAttach.launch(arrayOf("*/*"))
+    }
 
     private fun composerIntents() = ComposerIntents(
         send = { engine.terminalSend(it) },
-        pickPhotos = {
-            attachTo = it
-            pickPhotosForTerminal.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        },
-        pickFiles = {
-            attachTo = it
-            pickFilesForTerminal.launch(arrayOf("*/*"))
-        },
+        pickPhotos = { pickPhotosTo(it, board = false) },
+        pickFiles = { pickFilesTo(it, board = false) },
         detach = { engine.terminalDetach(it) },
         retry = { engine.terminalRetryAttachment(it) },
         picture = { picked.picture(it) },
@@ -842,6 +856,12 @@ class MainActivity : FragmentActivity(), ViewListener {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
             startActivity(Intent.createChooser(send, "Share the board"))
         },
+        newCard = ComposerIntents(
+            pickPhotos = { pickPhotosTo(it, board = true) },
+            pickFiles = { pickFilesTo(it, board = true) },
+            detach = { engine.boards(BoardIntent.DropNewCardFile(it)) },
+            picture = { picked.picture(it) },
+        ),
     )
 
     /** Reads a picked file off the main thread. The core says no to one that is too large. */

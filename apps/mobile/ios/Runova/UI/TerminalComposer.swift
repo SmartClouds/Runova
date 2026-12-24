@@ -2,15 +2,16 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// As many as the core sends with one message.
+/// As many as the core takes with one message or one new card.
 private let mostFiles = 10
 
-/// What the box under a terminal can ask for.
+/// What a box that takes text and files can ask for. `to` is what the files go with: the terminal, or
+/// the board of a new card.
 struct ComposerIntents {
     /// Sends the message with what is attached and presses Enter.
     var send: (String) -> Void = { _ in }
-    var attachFiles: (_ terminal: String, _ urls: [URL]) -> Void = { _, _ in }
-    var attachPhotos: (_ terminal: String, _ items: [PhotosPickerItem]) -> Void = { _, _ in }
+    var attachFiles: (_ to: String, _ urls: [URL]) -> Void = { _, _ in }
+    var attachPhotos: (_ to: String, _ items: [PhotosPickerItem]) -> Void = { _, _ in }
     var detach: (String) -> Void = { _ in }
     var retry: (String) -> Void = { _ in }
     /// A small picture of a picked file, or nil when it is not a picture. Reads storage.
@@ -26,7 +27,6 @@ struct TerminalComposer<Keys: View>: View {
     @ViewBuilder var keys: () -> Keys
 
     @State private var attaching = false
-    @FocusState private var focused: Bool
     @Environment(\.palette) private var palette
 
     private func send(_ message: String) {
@@ -38,12 +38,12 @@ struct TerminalComposer<Keys: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if attaching {
-                PickChips(sessionId: terminal.sessionId, intents: intents) { attaching = false }
+                PickChips(to: terminal.sessionId, intents: intents) { attaching = false }
                     .padding(.horizontal, 10)
             } else {
                 keys()
             }
-            Attached(terminal: terminal, intents: intents)
+            Attached(files: terminal.attachments, hold: terminal.hold, intents: intents)
             HStack(alignment: .bottom, spacing: 8) {
                 Button {
                     attaching.toggle()
@@ -58,7 +58,9 @@ struct TerminalComposer<Keys: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(attaching ? "Close attach" : "Attach")
-                field
+                GrowingField(
+                    text: $text, wide: $wide, placeholder: "Type a message", label: "Command", command: true,
+                    onReturn: send)
                 Button {
                     send(text)
                 } label: {
@@ -77,31 +79,41 @@ struct TerminalComposer<Keys: View>: View {
         .padding(.bottom, 10)
         .background(palette.foreground.opacity(0.03))
     }
+}
 
-    private var field: some View {
+/// A field that grows with its text up to six lines, with the way to the whole screen in it.
+struct GrowingField: View {
+    @Binding var text: String
+    @Binding var wide: Bool
+    let placeholder: String
+    let label: String
+    /// Typed as it is, with nothing corrected.
+    var command = false
+    var submit: SubmitLabel = .send
+    let onReturn: (String) -> Void
+
+    @FocusState private var focused: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22)
-        return HStack(alignment: .bottom, spacing: 0) {
+        HStack(alignment: .bottom, spacing: 0) {
             ZStack(alignment: .leading) {
                 if text.isEmpty {
-                    RunovaText("Type a message", color: palette.mutedForeground.opacity(0.75), maxLines: 1)
+                    RunovaText(placeholder, color: palette.mutedForeground.opacity(0.75), maxLines: 1)
                 }
                 TextField("", text: $text, axis: .vertical)
                     .lineLimit(1...6)
-                    .typedAsIs(true)
+                    .typedAsIs(command)
                     .focused($focused)
                     .font(RunovaType.body.font)
                     .tint(palette.primary)
                     .foregroundColor(palette.foreground)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.send)
-                    .accessibilityLabel("Command")
-                    // A field that grows gets the return key as a new line, and here it sends.
-                    .onChange(of: text) { [text] now in
-                        guard now.count == text.count + 1, now.hasSuffix("\n"), now.dropLast() == text else { return }
-                        self.text = text
-                        send(text)
-                    }
+                    .textInputAutocapitalization(command ? .never : .sentences)
+                    .autocorrectionDisabled(command)
+                    .submitLabel(submit)
+                    .accessibilityLabel(label)
+                    .onReturnKey(in: $text, perform: onReturn)
             }
             .padding(.vertical, 11)
             Button {
@@ -129,6 +141,19 @@ struct TerminalComposer<Keys: View>: View {
         .background(shape.fill(palette.foreground.opacity(0.05)))
         .overlay(
             shape.strokeBorder(focused ? palette.primary.opacity(0.5) : palette.foreground.opacity(0.08), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// A field that grows gets the return key as a new line at its end. This takes that line off
+    /// again and hands over the text instead.
+    func onReturnKey(in text: Binding<String>, perform: @escaping (String) -> Void) -> some View {
+        let before = text.wrappedValue
+        return onChange(of: before) { now in
+            guard now.count == before.count + 1, now.hasSuffix("\n"), now.dropLast() == before else { return }
+            text.wrappedValue = before
+            perform(before)
+        }
     }
 }
 
@@ -193,9 +218,9 @@ struct TerminalEditor: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let error { ErrorLine(message: error, onDismiss: dismissError) }
             VStack(alignment: .leading, spacing: 10) {
-                Attached(terminal: terminal, intents: intents)
+                Attached(files: terminal.attachments, hold: terminal.hold, intents: intents)
                 HStack(spacing: 8) {
-                    PickChips(sessionId: terminal.sessionId, intents: intents)
+                    PickChips(to: terminal.sessionId, intents: intents)
                     Spacer(minLength: 0)
                     RunovaButton(text: "Send", enabled: ready, icon: RunovaIcons.send, action: send)
                 }
@@ -208,8 +233,8 @@ struct TerminalEditor: View {
     }
 }
 
-private struct PickChips: View {
-    let sessionId: String
+struct PickChips: View {
+    let to: String
     let intents: ComposerIntents
     var onPicked: () -> Void = {}
 
@@ -222,49 +247,50 @@ private struct PickChips: View {
             RunovaChip(text: "Photos", icon: RunovaIcons.image, tone: .primary) { choosingPhotos = true }
             RunovaChip(text: "Files", icon: RunovaIcons.file, tone: .primary) { choosingFiles = true }
         }
-        // JPEG rather than HEIC, which the CLIs can not read.
+        // JPEG rather than HEIC, which neither the CLIs nor the website can read.
         .photosPicker(
             isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: mostFiles, matching: .images,
             preferredItemEncoding: .compatible
         )
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
-            intents.attachFiles(sessionId, urls)
+            intents.attachFiles(to, urls)
             onPicked()
         }
         .onChange(of: photos) { items in
             guard !items.isEmpty else { return }
-            intents.attachPhotos(sessionId, items)
+            intents.attachPhotos(to, items)
             photos = []
             onPicked()
         }
     }
 }
 
-/// What goes with the message, and under it why the message can not go yet.
-private struct Attached: View {
-    let terminal: TerminalView
+/// What goes with the text, and under it why it can not go yet.
+struct Attached: View {
+    let files: [MessageFileView]
+    var hold: String?
     let intents: ComposerIntents
 
     @Environment(\.palette) private var palette
 
     private var failure: String? {
-        for file in terminal.attachments {
+        for file in files {
             if case .failed(let message) = file.state { return message }
         }
         return nil
     }
 
     var body: some View {
-        if !terminal.attachments.isEmpty {
+        if !files.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(terminal.attachments, id: \.id) { AttachmentCard(file: $0, intents: intents) }
+                        ForEach(files, id: \.id) { AttachmentCard(file: $0, intents: intents) }
                     }
                     .padding(.horizontal, 10)
                 }
-                if let line = failure ?? terminal.hold {
+                if let line = failure ?? hold {
                     RunovaText(
                         line, style: RunovaType.caption,
                         color: failure == nil ? palette.mutedForeground : palette.destructive, maxLines: 2

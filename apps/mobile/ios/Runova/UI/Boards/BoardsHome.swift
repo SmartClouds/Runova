@@ -11,7 +11,14 @@ func boardsTakeTheScreen(_ view: AppView) -> Bool {
 struct BoardsOverlay: View {
     let view: AppView
     let intents: BoardIntents
+    @State private var draft = BoardCardDraft()
     @Environment(\.palette) private var palette
+
+    /// The editor of a new card says what went wrong itself, where nothing is covered by it.
+    private var writing: Bool {
+        guard view.boards.card == nil, let board = view.boards.board else { return false }
+        return draft.wideOn(board) != nil
+    }
 
     private var boardOpen: Bool {
         view.boards.board != nil || view.boards.boardLoading || view.boards.boardProblem != nil
@@ -20,9 +27,13 @@ struct BoardsOverlay: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             palette.background.ignoresSafeArea()
-            if boardOpen { BoardScreen(screen: view.boards, intents: intents) }
+            if boardOpen { BoardScreen(screen: view.boards, draft: $draft, error: view.error, intents: intents) }
             if let card = view.boards.card { BoardCardScreen(card: card, screen: view.boards, intents: intents) }
-            if let error = view.error { BoardProblemBar(text: error).padding(16) }
+            if let error = view.error, !writing { BoardProblemBar(text: error).padding(16) }
+        }
+        // Only when a board goes: as one comes, a card it did not take may just have been put back.
+        .onChange(of: view.boards.board?.id) { [before = view.boards.board?.id] _ in
+            if before != nil { draft = BoardCardDraft() }
         }
         .environment(\.boardPicture, intents.picture)
         .environment(\.boardPicturesReady, view.boards.pictures)
