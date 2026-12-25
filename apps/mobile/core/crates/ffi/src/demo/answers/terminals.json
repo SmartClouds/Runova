@@ -70,12 +70,63 @@
         "status": "idle",
         "earlier": false,
         "items": [
-          { "key": "u1", "kind": "user", "text": "The total is wrong when a discount code is used. Can you find out why and fix it?" },
-          { "key": "a1", "kind": "assistant", "text": "I'll look at how the total is worked out first." },
-          { "key": "t1", "kind": "tool", "text": "", "tool": { "kind": "read", "title": "total.ts", "detail": "src/cart/total.ts", "status": "ok", "output": "export function total(items: Item[], discount: number) {\n  const sum = items.reduce((all, item) => all + item.price, 0);\n  return sum * discount;\n}", "edit": null } },
-          { "key": "t2", "kind": "tool", "text": "", "tool": { "kind": "edit", "title": "total.ts", "detail": "src/cart/total.ts", "status": "ok", "output": null, "edit": { "before": "  return sum * discount;", "after": "  return sum * (1 - discount);" } } },
-          { "key": "t3", "kind": "tool", "text": "", "tool": { "kind": "shell", "title": "pnpm test", "detail": "pnpm test", "status": "ok", "output": "Test Files  3 passed (3)\n     Tests  35 passed (35)", "edit": null } },
-          { "key": "a2", "kind": "assistant", "text": "Fixed. The discount was used as the price to pay instead of what to take off:\n\n```ts\nreturn sum * (1 - discount);\n```\n\nAll **35 tests** pass. Do you want me to add one for a discount of 100%?" }
+          {
+            "key": "u1",
+            "kind": "user",
+            "text": "The total is wrong when a discount code is used. Can you find out why and fix it?"
+          },
+          {
+            "key": "a1",
+            "kind": "assistant",
+            "text": "I'll look at how the total is worked out first."
+          },
+          {
+            "key": "t1",
+            "kind": "tool",
+            "text": "",
+            "tool": {
+              "kind": "read",
+              "title": "total.ts",
+              "detail": "src/cart/total.ts",
+              "status": "ok",
+              "output": "export function total(items: Item[], discount: number) {\n  const sum = items.reduce((all, item) => all + item.price, 0);\n  return sum * discount;\n}",
+              "edit": null
+            }
+          },
+          {
+            "key": "t2",
+            "kind": "tool",
+            "text": "",
+            "tool": {
+              "kind": "edit",
+              "title": "total.ts",
+              "detail": "src/cart/total.ts",
+              "status": "ok",
+              "output": null,
+              "edit": {
+                "before": "  return sum * discount;",
+                "after": "  return sum * (1 - discount);"
+              }
+            }
+          },
+          {
+            "key": "t3",
+            "kind": "tool",
+            "text": "",
+            "tool": {
+              "kind": "shell",
+              "title": "pnpm test",
+              "detail": "pnpm test",
+              "status": "ok",
+              "output": "Test Files  3 passed (3)\n     Tests  35 passed (35)",
+              "edit": null
+            }
+          },
+          {
+            "key": "a2",
+            "kind": "assistant",
+            "text": "Fixed. The discount was used as the price to pay instead of what to take off:\n\n```ts\nreturn sum * (1 - discount);\n```\n\nAll **35 tests** pass. Do you want me to add one for a discount of 100%?"
+          }
         ]
       }
     ],
