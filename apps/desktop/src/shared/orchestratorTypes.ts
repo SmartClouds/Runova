@@ -85,8 +85,7 @@ export interface OrchestratorStartInput {
 }
 
 export type OrchestratorStartResult =
-  | { ok: true; run: OrchestratorRunView }
-  | { ok: false; error: string };
+  { ok: true; run: OrchestratorRunView } | { ok: false; error: string };
 
 /** A line of what is going on: the head thinking, a reviewer reading, a test run. */
 export interface OrchestratorFeedEvent {

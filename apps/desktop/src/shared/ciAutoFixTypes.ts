@@ -37,12 +37,7 @@ export type AutoFixBlocker =
   | 'run-missing';
 
 export type AutoFixAttemptOutcome =
-  | 'fixing'
-  | 'pushed'
-  | 'passed'
-  | 'failed'
-  | 'no-change'
-  | 'cancelled';
+  'fixing' | 'pushed' | 'passed' | 'failed' | 'no-change' | 'cancelled';
 
 /** One try: the failed run it fixes, the tab that fixed it, and the commit it pushed. */
 export interface AutoFixAttempt {
@@ -72,8 +67,7 @@ export interface AutoFixAgentWatch {
 
 /** What a session waits for while it has no run to follow. */
 export type AutoFixRunWait =
-  | { kind: 'commit'; sha: string; since: number }
-  | { kind: 'dispatch'; since: number };
+  { kind: 'commit'; sha: string; since: number } | { kind: 'dispatch'; since: number };
 
 export interface AutoFixSession {
   id: string;
@@ -122,8 +116,7 @@ export interface AutoFixStartInput {
 }
 
 export type AutoFixStartResult =
-  | { ok: true; session: AutoFixSession }
-  | { ok: false; error: string };
+  { ok: true; session: AutoFixSession } | { ok: false; error: string };
 
 /** A tab main opened for an attempt, for the renderer to show in the project's workspace. */
 export interface AutoFixTabEvent {

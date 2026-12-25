@@ -14,8 +14,7 @@ export type IpLockSpec = Extract<CloudflareRuleSpec, { kind: 'ip-lock' }>;
 export const MAX_IP_LOCK_ADDRESSES = MAX_RULE_ADDRESSES;
 
 export type AddressEntry =
-  | { kind: 'address'; value: string }
-  | { kind: 'invalid'; value: string; reason: string };
+  { kind: 'address'; value: string } | { kind: 'invalid'; value: string; reason: string };
 
 /** "app.example.com/admin and below", or "every name in example.com". */
 export function ipLockTarget(spec: IpLockSpec, zoneName: string): string {

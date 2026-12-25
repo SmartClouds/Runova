@@ -7,15 +7,7 @@ import type { RunnerCleanupOs } from '../../../shared/apiTypes';
  */
 
 export type CacheId =
-  | 'npm'
-  | 'pnpm'
-  | 'yarn'
-  | 'pip'
-  | 'gradle'
-  | 'maven'
-  | 'nuget'
-  | 'go'
-  | 'cargo';
+  'npm' | 'pnpm' | 'yarn' | 'pip' | 'gradle' | 'maven' | 'nuget' | 'go' | 'cargo';
 
 export type CacheBase = 'home' | 'localAppData';
 

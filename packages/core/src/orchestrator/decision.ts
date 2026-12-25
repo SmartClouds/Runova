@@ -107,8 +107,7 @@ export type HeadAssignment = HeadDecision['tasks'][number];
 export type HeadAction = HeadDecision['actions'][number];
 
 export type HeadDecisionResult =
-  | { ok: true; decision: HeadDecision }
-  | { ok: false; error: string };
+  { ok: true; decision: HeadDecision } | { ok: false; error: string };
 
 export function parseHeadDecision(answer: string): HeadDecisionResult {
   const json = extractJson(answer);
@@ -178,8 +177,7 @@ export interface ReviewVerdict {
 }
 
 export type ReviewVerdictResult =
-  | { ok: true; verdict: ReviewVerdict }
-  | { ok: false; error: string };
+  { ok: true; verdict: ReviewVerdict } | { ok: false; error: string };
 
 const ACCEPTED = /^(?:accept(?:ed)?|approved?|lgtm)$/;
 const CHANGES = /^(?:changes|request(?:ed)?[-_ ]changes|changes[-_ ]requested|reject(?:ed)?)$/;

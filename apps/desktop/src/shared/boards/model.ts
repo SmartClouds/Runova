@@ -413,8 +413,7 @@ export interface BoardProblem {
 }
 
 export type BoardResult<T> =
-  | { ok: true; value: T; etag: string | null }
-  | { ok: false; problem: BoardProblem };
+  { ok: true; value: T; etag: string | null } | { ok: false; problem: BoardProblem };
 
 export type BoardMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

@@ -7,13 +7,7 @@ import { sshErrorMessage } from './sshErrors';
  * error's message across IPC, so the code rides inside it, as with the Cloudflare errors.
  */
 export type RecaptchaErrorCode =
-  | 'locked'
-  | 'reauth'
-  | 'no-account'
-  | 'api-disabled'
-  | 'permission'
-  | 'quota'
-  | 'not-found';
+  'locked' | 'reauth' | 'no-account' | 'api-disabled' | 'permission' | 'quota' | 'not-found';
 
 const CODES: ReadonlySet<string> = new Set<RecaptchaErrorCode>([
   'locked',

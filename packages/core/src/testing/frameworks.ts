@@ -1,15 +1,7 @@
 import type { TestFrameworkId } from './types.js';
 
 export type TestLanguage =
-  | 'js'
-  | 'python'
-  | 'go'
-  | 'rust'
-  | 'csharp'
-  | 'dart'
-  | 'php'
-  | 'ruby'
-  | 'jvm';
+  'js' | 'python' | 'go' | 'rust' | 'csharp' | 'dart' | 'php' | 'ruby' | 'jvm';
 
 export interface TestFrameworkInfo {
   id: TestFrameworkId;

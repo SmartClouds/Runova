@@ -38,14 +38,7 @@ export function validateSentryProjectName(input: string): SentryProjectNameCheck
 }
 
 export type SentrySnippetLanguage =
-  | 'javascript'
-  | 'python'
-  | 'csharp'
-  | 'go'
-  | 'php'
-  | 'ruby'
-  | 'dart'
-  | 'shell';
+  'javascript' | 'python' | 'csharp' | 'go' | 'php' | 'ruby' | 'dart' | 'shell';
 
 export interface SentryPlatform {
   /** Runova's id for the snippet, which is also the platform sent to Sentry unless `other`. */

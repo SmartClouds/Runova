@@ -48,11 +48,7 @@ export interface DeploySshDecisionInput {
 export type DeploySshOperation = 'apply' | 'confirm' | 'revert';
 
 export type DeploySshStep =
-  | 'checkingLogin'
-  | 'openingConnection'
-  | 'applying'
-  | 'confirming'
-  | 'reverting';
+  'checkingLogin' | 'openingConnection' | 'applying' | 'confirming' | 'reverting';
 
 export type DeploySshStepState = 'running' | 'done' | 'failed';
 

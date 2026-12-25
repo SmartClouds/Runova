@@ -7,8 +7,7 @@ import { type ScanInput, type ScanOutput, scanProjectBuckets } from './projectUs
 // not import `electron`.
 
 export type ProjectUsageWorkerMessage =
-  | { ok: true; result: ScanOutput }
-  | { ok: false; error: string };
+  { ok: true; result: ScanOutput } | { ok: false; error: string };
 
 scanProjectBuckets(workerData as ScanInput)
   .then((result) => {

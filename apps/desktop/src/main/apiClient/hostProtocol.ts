@@ -7,8 +7,7 @@ import type { EngineEvent, EngineRunInput, EngineRunSummary } from './engine/typ
  */
 
 export type MainToHost =
-  | { type: 'run'; runId: string; input: EngineRunInput }
-  | { type: 'cancel'; runId: string };
+  { type: 'run'; runId: string; input: EngineRunInput } | { type: 'cancel'; runId: string };
 
 export type HostToMain =
   | { type: 'alive' }

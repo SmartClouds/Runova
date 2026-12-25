@@ -6,8 +6,7 @@
  */
 
 export type JsonExtraction =
-  | { ok: true; value: Record<string, unknown> }
-  | { ok: false; reason: string };
+  { ok: true; value: Record<string, unknown> } | { ok: false; reason: string };
 
 const FENCE = /```[a-zA-Z]*[ \t]*\r?\n([\s\S]*?)```/g;
 

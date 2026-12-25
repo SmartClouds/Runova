@@ -21,12 +21,7 @@ export type HealthCheckStatus = 'pass' | 'warn' | 'fail';
  * describe a probe that never got a usable report back.
  */
 export type HealthProbeState =
-  | 'pass'
-  | 'warn'
-  | 'fail'
-  | 'unreachable'
-  | 'unauthorized'
-  | 'invalid';
+  'pass' | 'warn' | 'fail' | 'unreachable' | 'unauthorized' | 'invalid';
 
 /** What a target shows, which adds the states where no probe ran. */
 export type HealthState = HealthProbeState | 'pending' | 'paused' | 'locked';

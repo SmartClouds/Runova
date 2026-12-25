@@ -23,8 +23,7 @@ export interface CatalogInstall {
 }
 
 export type CatalogInstallRead =
-  | { ok: true; install: CatalogInstall }
-  | { ok: false; reason: string; notCatalog?: true };
+  { ok: true; install: CatalogInstall } | { ok: false; reason: string; notCatalog?: true };
 
 const NOT_CATALOG = 'This app was not installed from the App Store.';
 

@@ -8,14 +8,7 @@ import { create } from 'zustand';
  */
 
 export type WorkbenchTabKind =
-  | 'data'
-  | 'query'
-  | 'structure'
-  | 'settings'
-  | 'users'
-  | 'backups'
-  | 'diagram'
-  | 'health';
+  'data' | 'query' | 'structure' | 'settings' | 'users' | 'backups' | 'diagram' | 'health';
 
 /** The database and schema a diagram or health tab looks at. Null schema means all of them. */
 export interface WorkbenchTabScope {

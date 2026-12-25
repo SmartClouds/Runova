@@ -35,8 +35,7 @@ export interface LoopbackOverride {
 }
 
 export type LoopbackOverrideResult =
-  | { ok: true; override: LoopbackOverride }
-  | { ok: false; reason: string; service?: string };
+  { ok: true; override: LoopbackOverride } | { ok: false; reason: string; service?: string };
 
 /** Whether `docker compose version` output names a version that understands `!override`. */
 export function composeSupportsOverride(version: string): boolean {

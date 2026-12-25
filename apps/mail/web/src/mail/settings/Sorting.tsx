@@ -19,8 +19,7 @@ import { FolderDialog, LabelDialog } from '../NameDialogs';
 import { ownFolders } from '../places';
 
 type Open =
-  | { what: 'folder'; folder?: FolderDto; parent?: FolderDto }
-  | { what: 'label'; label?: LabelDto };
+  { what: 'folder'; folder?: FolderDto; parent?: FolderDto } | { what: 'label'; label?: LabelDto };
 
 /** The folders and labels somebody made. */
 export function Sorting() {

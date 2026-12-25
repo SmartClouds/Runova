@@ -10,11 +10,7 @@ import type { RdpFailureInfo, RdpProxyErrorCode } from '@shared/apiTypes';
 
 /** The proxy's codes, plus the ones that come from the engine rather than the network. */
 export type RdpFailureCode =
-  | RdpProxyErrorCode
-  | 'sign-in'
-  | 'access-denied'
-  | 'security-settings'
-  | 'engine';
+  RdpProxyErrorCode | 'sign-in' | 'access-denied' | 'security-settings' | 'engine';
 
 export interface RdpFailure {
   code: RdpFailureCode;

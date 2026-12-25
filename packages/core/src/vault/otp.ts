@@ -46,8 +46,7 @@ export type OtpError =
 export type OtpRead = { ok: true; otp: OtpParams } | { ok: false; error: OtpError };
 
 export type OtpMigrationRead =
-  | { ok: true; entries: OtpParams[]; skipped: number }
-  | { ok: false; error: OtpError };
+  { ok: true; entries: OtpParams[]; skipped: number } | { ok: false; error: OtpError };
 
 export interface OtpShown {
   code: string;

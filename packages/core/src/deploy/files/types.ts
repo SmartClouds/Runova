@@ -63,12 +63,7 @@ export type LocalChange = 'added' | 'modified' | 'deleted';
  * - `untracked`: the server has a file the base does not know (a first deploy, or someone else's).
  */
 export type RemoteVerdict =
-  | 'unchanged'
-  | 'changed'
-  | 'missing'
-  | 'sizeOnly'
-  | 'unknown'
-  | 'untracked';
+  'unchanged' | 'changed' | 'missing' | 'sizeOnly' | 'unknown' | 'untracked';
 
 export type PlanAction = 'upload' | 'deleteRemote' | 'adopt' | 'conflict';
 

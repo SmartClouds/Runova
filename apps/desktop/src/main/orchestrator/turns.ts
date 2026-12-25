@@ -49,8 +49,7 @@ export interface TurnContext {
 }
 
 export type TurnResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string; cancelled?: boolean };
+  { ok: true; value: T } | { ok: false; error: string; cancelled?: boolean };
 
 /**
  * Asks an agent for one answer. A CLI that takes its prompt as an argument can not take one this
@@ -131,8 +130,7 @@ export interface BreakDownInput {
 }
 
 export type BreakDownAnswer =
-  | { proposal: RelayProposal }
-  | { questions: { question: string; options: string[] }[] };
+  { proposal: RelayProposal } | { questions: { question: string; options: string[] }[] };
 
 export async function runBreakDownTurn(
   context: TurnContext,

@@ -26,8 +26,7 @@ const KINDS: readonly { value: PurgeKind; label: string }[] = [
 ];
 
 type Checked =
-  | { ok: true; request: CloudflarePurgeRequest; count: number }
-  | { ok: false; problem: string };
+  { ok: true; request: CloudflarePurgeRequest; count: number } | { ok: false; problem: string };
 
 /** What each kind of list says, and how it is checked against the domain before it goes out. */
 const KIND_TEXT: Record<

@@ -13,9 +13,7 @@ export type VaultTypeFilter = VaultEntryType | 'all';
 
 /** Where the Log in button opens a site: Runova's login window, a project's tab, or the browser. */
 export type VaultLoginChoice =
-  | { kind: 'window' }
-  | { kind: 'workspace'; projectId: string }
-  | { kind: 'system' };
+  { kind: 'window' } | { kind: 'workspace'; projectId: string } | { kind: 'system' };
 
 interface VaultViewState {
   selectedId: string | null;

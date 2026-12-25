@@ -182,11 +182,7 @@ export interface DeployStepUpInput {
  * not reachable right now.
  */
 export type DeployAccessState =
-  | 'signed-in'
-  | 'needs-sign-in'
-  | 'needs-re-enroll'
-  | 'not-enrolled'
-  | 'unreachable';
+  'signed-in' | 'needs-sign-in' | 'needs-re-enroll' | 'not-enrolled' | 'unreachable';
 
 export interface DeployAccess {
   state: DeployAccessState;

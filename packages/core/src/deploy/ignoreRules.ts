@@ -84,8 +84,7 @@ export interface IgnoreRules {
 }
 
 export type IgnoreRulesResult =
-  | { ok: true; rules: IgnoreRules }
-  | { ok: false; source: string; line: number; reason: string };
+  { ok: true; rules: IgnoreRules } | { ok: false; source: string; line: number; reason: string };
 
 type Compiled =
   | { ok: true; matcher: DockerignoreMatcher }

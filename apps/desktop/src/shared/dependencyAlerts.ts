@@ -4,14 +4,7 @@
  */
 
 export type InventoryEcosystem =
-  | 'npm'
-  | 'nuget'
-  | 'pub'
-  | 'pypi'
-  | 'crates'
-  | 'maven'
-  | 'swift'
-  | 'pods';
+  'npm' | 'nuget' | 'pub' | 'pypi' | 'crates' | 'maven' | 'swift' | 'pods';
 
 export interface InventoryPackage {
   ecosystem: InventoryEcosystem;

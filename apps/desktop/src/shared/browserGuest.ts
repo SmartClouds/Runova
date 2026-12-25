@@ -10,10 +10,4 @@ export const BROWSER_PARTITION = 'persist:runova-browser';
  * and hands them over. Everything else stays with the page.
  */
 export type GuestShortcut =
-  | 'pick'
-  | 'focusAddress'
-  | 'reload'
-  | 'hardReload'
-  | 'back'
-  | 'forward'
-  | 'devtools';
+  'pick' | 'focusAddress' | 'reload' | 'hardReload' | 'back' | 'forward' | 'devtools';

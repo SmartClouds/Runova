@@ -290,8 +290,7 @@ export async function commitLane(lane: LaneSpot, message: string): Promise<boole
 }
 
 export type MergeLaneResult =
-  | { ok: true; commit: string | null }
-  | { ok: false; conflicts: string[] };
+  { ok: true; commit: string | null } | { ok: false; conflicts: string[] };
 
 /**
  * Puts a finished task into the run's worktree as one commit. What was merged since the lane

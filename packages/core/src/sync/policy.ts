@@ -166,10 +166,7 @@ export function syncCollection(id: string): SyncCollection {
  * - `seal-all`: the whole record end-to-end encrypted.
  */
 export type Sealing =
-  | { mode: 'needs-key' }
-  | { mode: 'shared-only' }
-  | { mode: 'seal-secrets' }
-  | { mode: 'seal-all' };
+  { mode: 'needs-key' } | { mode: 'shared-only' } | { mode: 'seal-secrets' } | { mode: 'seal-all' };
 
 export function sealingFor(
   collection: SyncCollection,

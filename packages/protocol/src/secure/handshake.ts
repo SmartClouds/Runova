@@ -64,11 +64,7 @@ export interface HsFinish {
 }
 
 export type HandshakeFailure =
-  | 'protocol'
-  | 'identity'
-  | 'fingerprint'
-  | 'signature'
-  | 'wrong-password';
+  'protocol' | 'identity' | 'fingerprint' | 'signature' | 'wrong-password';
 
 /** Tells the other side why the handshake stopped, so the host can count a wrong password at once. */
 export interface HsAbort {

@@ -261,13 +261,7 @@ export interface FilesDeployInput {
 }
 
 export type FilesRunPhase =
-  | 'connecting'
-  | 'checking'
-  | 'folders'
-  | 'uploading'
-  | 'deleting'
-  | 'cleaning'
-  | 'done';
+  'connecting' | 'checking' | 'folders' | 'uploading' | 'deleting' | 'cleaning' | 'done';
 
 export interface FilesProgressEvent {
   siteId: string;

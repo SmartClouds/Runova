@@ -182,13 +182,7 @@ export interface DatabaseNeedsPassword {
 export type DatabaseConnectResult = DatabaseSession | DatabaseNeedsPassword;
 
 export type DbObjectKind =
-  | 'database'
-  | 'schema'
-  | 'table'
-  | 'view'
-  | 'materializedView'
-  | 'collection'
-  | 'key';
+  'database' | 'schema' | 'table' | 'view' | 'materializedView' | 'collection' | 'key';
 
 /** One entry in the object tree. Children load when it opens. */
 export interface DbObjectNode {
@@ -444,8 +438,7 @@ export interface DbRowEditsInput {
 }
 
 export type DbRowEditsOutcome =
-  | { status: 'done'; affectedRows: number }
-  | { status: 'failed'; error: string };
+  { status: 'done'; affectedRows: number } | { status: 'failed'; error: string };
 
 /** One server setting, for the Settings tab. */
 export interface DbSetting {

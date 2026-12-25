@@ -36,8 +36,7 @@ export interface RecaptchaStatus {
 }
 
 export type RecaptchaSignInInput =
-  | { mode: 'runova' }
-  | { mode: 'own'; clientId: string; clientSecret?: string };
+  { mode: 'runova' } | { mode: 'own'; clientId: string; clientSecret?: string };
 
 export interface RecaptchaProject {
   projectId: string;

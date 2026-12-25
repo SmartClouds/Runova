@@ -263,8 +263,7 @@ export function runRemainingMs(
 }
 
 export type UsualComparison =
-  | { kind: 'usual'; deltaMs: number }
-  | { kind: 'faster' | 'slower'; deltaMs: number };
+  { kind: 'usual'; deltaMs: number } | { kind: 'faster' | 'slower'; deltaMs: number };
 
 /**
  * How a finished item's time compares with its usual one. Only a clear difference counts (15%, and

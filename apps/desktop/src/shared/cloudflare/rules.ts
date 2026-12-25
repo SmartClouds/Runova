@@ -229,8 +229,7 @@ export function describeRule(spec: CloudflareRuleSpec): string {
 }
 
 export type AccessTargetCheck =
-  | { ok: true; target: CloudflareAccessTarget; value: string }
-  | { ok: false; problem: string };
+  { ok: true; target: CloudflareAccessTarget; value: string } | { ok: false; problem: string };
 
 const ACCESS_COUNTRY = /^(t1|[a-z]{2})$/i;
 const ASN = /^AS(\d{1,10})$/i;

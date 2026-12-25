@@ -50,8 +50,7 @@ export interface HeldLock {
 }
 
 export type LockResult =
-  | { ok: true; lock: HeldLock }
-  | { ok: false; holder: LockInfo; stale: boolean };
+  { ok: true; lock: HeldLock } | { ok: false; holder: LockInfo; stale: boolean };
 
 async function readLock(file: string): Promise<LockInfo | null> {
   try {

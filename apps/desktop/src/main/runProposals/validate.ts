@@ -6,8 +6,7 @@ export const MAX_COMMAND_LENGTH = 1000;
 const CONTROL = /\p{Cc}/u;
 
 export type RunProposalCheck =
-  | { ok: true; label: string; command: string }
-  | { ok: false; error: string };
+  { ok: true; label: string; command: string } | { ok: false; error: string };
 
 /**
  * Checks a suggestion from an agent before it is shown to the user. The command is typed into the

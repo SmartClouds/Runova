@@ -46,8 +46,7 @@ export interface CheckedLimits {
 }
 
 export type LimitsValidation =
-  | { ok: true; limits: CheckedLimits[] }
-  | { ok: false; reason: string; service: string };
+  { ok: true; limits: CheckedLimits[] } | { ok: false; reason: string; service: string };
 
 const isSet = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value);

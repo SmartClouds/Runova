@@ -1,12 +1,7 @@
 import type { AiAuditLedgerSummary, AiAuditPhase, AiAuditRunMetadata } from './types.js';
 
 export type AiAuditStepId =
-  | 'reconnaissance'
-  | 'hunting'
-  | 'validation'
-  | 'output'
-  | 'verification'
-  | 'reporting';
+  'reconnaissance' | 'hunting' | 'validation' | 'output' | 'verification' | 'reporting';
 
 /** The skill's six phases, as the tracker's stepper shows them. */
 export const AI_AUDIT_PHASE_STEPS: { id: AiAuditStepId; label: string; description: string }[] = [

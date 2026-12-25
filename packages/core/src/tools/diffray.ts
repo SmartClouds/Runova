@@ -136,11 +136,7 @@ export const DIFFRAY_MODEL_TRADEOFFS: DiffrayModelTradeoff[] = [
 ];
 
 export type DiffrayReviewScope =
-  | 'working-tree'
-  | 'base-branch'
-  | 'last-commits'
-  | 'files'
-  | 'codebase';
+  'working-tree' | 'base-branch' | 'last-commits' | 'files' | 'codebase';
 
 export interface DiffrayReviewInput {
   scope: DiffrayReviewScope;

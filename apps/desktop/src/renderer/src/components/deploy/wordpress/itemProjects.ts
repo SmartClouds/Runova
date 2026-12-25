@@ -25,8 +25,7 @@ export interface ProjectChoices {
 }
 
 export type AddItemPlan =
-  | { kind: 'items'; items: WpItemRef[] }
-  | { kind: 'link'; items: WpItemRef[] };
+  { kind: 'items'; items: WpItemRef[] } | { kind: 'link'; items: WpItemRef[] };
 
 export type RemoveItemPlan = { kind: 'items'; items: WpItemRef[] } | { kind: 'unlink' };
 

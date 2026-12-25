@@ -39,9 +39,7 @@ interface ServiceAddress {
 
 /** What the dialog knows of the service's addresses on one network. */
 type AddressesState =
-  | { kind: 'reading' }
-  | { kind: 'failed' }
-  | { kind: 'found'; addresses: ServiceAddress[] };
+  { kind: 'reading' } | { kind: 'failed' } | { kind: 'found'; addresses: ServiceAddress[] };
 
 export interface ServiceNetworksDialogProps {
   open: boolean;

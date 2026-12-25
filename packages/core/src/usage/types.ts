@@ -13,13 +13,7 @@ export type UsageDataSource =
 
 /** Loose grouping used only to organize the provider picker UI. */
 export type UsageProviderCategory =
-  | 'coding-agent'
-  | 'api-provider'
-  | 'ide'
-  | 'router'
-  | 'cloud'
-  | 'audio'
-  | 'other';
+  'coding-agent' | 'api-provider' | 'ide' | 'router' | 'cloud' | 'audio' | 'other';
 
 export interface UsageProviderDefinition {
   /** Stable kebab-case id, also the settings/widget key. */
@@ -105,12 +99,7 @@ export interface SubscriptionPlan {
  * `month-api` are the two halves of a Cursor usage-based plan's monthly limit.
  */
 export type SubscriptionWindowKey =
-  | 'session'
-  | 'week'
-  | 'week-fable'
-  | 'month'
-  | 'month-auto'
-  | 'month-api';
+  'session' | 'week' | 'week-fable' | 'month' | 'month-auto' | 'month-api';
 
 /**
  * Label for the weekly bucket that meters Claude's top model on top of the shared one. The model

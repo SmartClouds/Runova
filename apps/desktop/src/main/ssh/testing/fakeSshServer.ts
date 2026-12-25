@@ -52,8 +52,7 @@ export interface FakeSshServerOptions {
 }
 
 export type ForwardTarget =
-  | { kind: 'tcp'; host: string; port: number }
-  | { kind: 'unix'; path: string };
+  { kind: 'tcp'; host: string; port: number } | { kind: 'unix'; path: string };
 
 export interface FakeSshServer {
   host: string;

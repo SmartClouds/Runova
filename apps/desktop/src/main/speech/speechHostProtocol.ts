@@ -21,8 +21,7 @@ export interface SpeechJobInput {
 }
 
 export type MainToHost =
-  | ({ type: 'transcribe'; jobId: string } & SpeechJobInput)
-  | { type: 'cancel'; jobId: string };
+  ({ type: 'transcribe'; jobId: string } & SpeechJobInput) | { type: 'cancel'; jobId: string };
 
 export type HostToMain =
   | { type: 'ready' }

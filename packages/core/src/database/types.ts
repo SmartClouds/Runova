@@ -1,13 +1,6 @@
 /** The database engines the Database section can connect to. */
 export type DbEngine =
-  | 'postgres'
-  | 'mysql'
-  | 'mariadb'
-  | 'mongodb'
-  | 'redis'
-  | 'sqlite'
-  | 'cassandra'
-  | 'mssql';
+  'postgres' | 'mysql' | 'mariadb' | 'mongodb' | 'redis' | 'sqlite' | 'cassandra' | 'mssql';
 
 /** What a query is written in, which decides the editor, the classifier and the AI prompt. */
 export type DbQueryLanguage = 'sql' | 'cql' | 'mongo' | 'redis';

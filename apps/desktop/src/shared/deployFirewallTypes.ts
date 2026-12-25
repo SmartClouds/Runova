@@ -33,12 +33,7 @@ export type DeployFirewallOperation = 'apply' | 'confirm' | 'revert';
 
 /** The steps of each operation, in order. */
 export type DeployFirewallStep =
-  | 'readingConnection'
-  | 'applying'
-  | 'openingConnection'
-  | 'signingIn'
-  | 'confirming'
-  | 'reverting';
+  'readingConnection' | 'applying' | 'openingConnection' | 'signingIn' | 'confirming' | 'reverting';
 
 export type DeployFirewallStepState = 'running' | 'done' | 'failed';
 

@@ -19,9 +19,7 @@ export type RdpAction =
   | { kind: 'wait'; ms: number };
 
 export type RdpReply =
-  | RdpAction
-  | { kind: 'finished'; message: string }
-  | { kind: 'needs-input'; message: string };
+  RdpAction | { kind: 'finished'; message: string } | { kind: 'needs-input'; message: string };
 
 const DEFAULT_SCROLL = 3;
 const MAX_SCROLL = 20;

@@ -42,9 +42,7 @@ const LEVELS: { value: AccessLevel; label: string; hint: string }[] = [
 ];
 
 type FormMode =
-  | { kind: 'create' }
-  | { kind: 'access'; user: DbUser }
-  | { kind: 'password'; user: DbUser };
+  { kind: 'create' } | { kind: 'access'; user: DbUser } | { kind: 'password'; user: DbUser };
 
 /** A strong password made here, so nobody has to think one up. */
 export function generatePassword(length = 24): string {

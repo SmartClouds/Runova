@@ -75,13 +75,7 @@ export type ShortcutCommandId =
  * unlocked. `project` runs on a project's details page.
  */
 export type ShortcutScope =
-  | 'global'
-  | 'prompt'
-  | 'workspace'
-  | 'editor'
-  | 'commit'
-  | 'vault'
-  | 'project';
+  'global' | 'prompt' | 'workspace' | 'editor' | 'commit' | 'vault' | 'project';
 
 export type GlobalShortcutCommandId = Exclude<
   ShortcutCommandId,

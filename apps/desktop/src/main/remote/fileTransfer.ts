@@ -109,8 +109,7 @@ export interface FileTransferCallbacks {
  * the name it is saved under when not the one offered.
  */
 export type OfferDecision =
-  | { destDir: string; partDir?: string; name?: string }
-  | { refuse: string };
+  { destDir: string; partDir?: string; name?: string } | { refuse: string };
 
 export interface FileTransferOptions {
   /**

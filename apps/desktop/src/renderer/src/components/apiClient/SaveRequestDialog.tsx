@@ -16,8 +16,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
 export type SaveDestination =
-  | { collectionId: string; parentId: string | null }
-  | { newCollectionName: string; parentId: null };
+  { collectionId: string; parentId: string | null } | { newCollectionName: string; parentId: null };
 
 interface SaveRequestDialogProps {
   open: boolean;

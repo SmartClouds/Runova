@@ -31,9 +31,7 @@ export interface VaultFileV1 {
 }
 
 export type OpenVaultResult =
-  | { dataKey: Buffer; payload: VaultPayload }
-  | 'wrong-password'
-  | 'corrupt';
+  { dataKey: Buffer; payload: VaultPayload } | 'wrong-password' | 'corrupt';
 
 // Part of the authenticated data of every block. Changing it would lock every vault.
 const FORMAT = 'runova-vault';

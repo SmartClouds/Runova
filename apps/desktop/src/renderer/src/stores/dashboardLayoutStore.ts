@@ -27,10 +27,7 @@ export type DashboardUsageId = `${typeof USAGE_PREFIX}${string}`;
 export type DashboardStatItemId = `${typeof STAT_PREFIX}${DashboardStatId}`;
 export type DashboardSummaryItemId = `${typeof SUMMARY_PREFIX}${DashboardUsageSummaryId}`;
 export type DashboardItemId =
-  | DashboardChartId
-  | DashboardUsageId
-  | DashboardStatItemId
-  | DashboardSummaryItemId;
+  DashboardChartId | DashboardUsageId | DashboardStatItemId | DashboardSummaryItemId;
 
 export function usageItemId(providerId: string): DashboardUsageId {
   return `${USAGE_PREFIX}${providerId}`;

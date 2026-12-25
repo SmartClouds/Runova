@@ -297,11 +297,7 @@ export type DeployWordPressPhase =
   | 'failed';
 
 export type DeployWordPressOperationKind =
-  | 'pull'
-  | 'deploy'
-  | 'rollback'
-  | 'createProject'
-  | 'items';
+  'pull' | 'deploy' | 'rollback' | 'createProject' | 'items';
 
 export interface DeployWordPressProgressEvent {
   operationId: string;

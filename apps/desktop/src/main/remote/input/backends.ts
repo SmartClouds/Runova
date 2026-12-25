@@ -25,10 +25,7 @@ export interface ScreenGeometry {
 }
 
 export type InputBackend =
-  | { kind: 'windows' }
-  | { kind: 'macos' }
-  | { kind: 'x11' }
-  | { kind: 'none'; reason: string };
+  { kind: 'windows' } | { kind: 'macos' } | { kind: 'x11' } | { kind: 'none'; reason: string };
 
 export function pickInputBackend(
   platform: string,

@@ -33,12 +33,7 @@ export type SecurityScannerId = 'semgrep' | 'codeql' | 'trivy' | 'bearer' | 'son
 
 /** What sort of problem a finding is, which is not the same as which tool found it. */
 export type SecurityFindingKind =
-  | 'sast'
-  | 'dependency'
-  | 'secret'
-  | 'misconfig'
-  | 'hotspot'
-  | 'dast';
+  'sast' | 'dependency' | 'secret' | 'misconfig' | 'hotspot' | 'dast';
 
 export const SECURITY_FINDING_KIND_LABEL: Record<SecurityFindingKind, string> = {
   sast: 'Code',

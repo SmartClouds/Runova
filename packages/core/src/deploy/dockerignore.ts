@@ -43,8 +43,7 @@ export interface DockerignoreMatcher {
 }
 
 export type DockerignoreParse =
-  | { ok: true; matcher: DockerignoreMatcher }
-  | { ok: false; reason: string; line: number };
+  { ok: true; matcher: DockerignoreMatcher } | { ok: false; reason: string; line: number };
 
 type MatchType = 'exact' | 'prefix' | 'suffix' | 'regexp';
 

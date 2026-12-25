@@ -103,9 +103,7 @@ export type RemoveResult = { ok: true } | { ok: false; message: string };
  * the same pane (a click, another typed path) before its listing came back.
  */
 export type GoToResult =
-  | { status: 'ok' }
-  | { status: 'failed'; problem: string }
-  | { status: 'superseded' };
+  { status: 'ok' } | { status: 'failed'; problem: string } | { status: 'superseded' };
 
 interface SftpState {
   servers: Record<string, ServerFiles>;

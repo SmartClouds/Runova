@@ -19,8 +19,7 @@ export const COMPOSE_ENV_HEADER =
   '# Written by Runova from the environment chosen for this app. Changes here are replaced on the next deploy.';
 
 export type ComposeEnvResult =
-  | { ok: true; text: string; keys: string[] }
-  | { ok: false; reason: string; key?: string };
+  { ok: true; text: string; keys: string[] } | { ok: false; reason: string; key?: string };
 
 const ESCAPES: Record<string, string> = {
   '\\': '\\\\',

@@ -42,8 +42,7 @@ export interface CreateWorktreeDeps {
 }
 
 export type CreateWorktreeOutcome =
-  | { ok: true; scopeId: string; worktree: WorktreeInfo }
-  | { ok: false; error: string };
+  { ok: true; scopeId: string; worktree: WorktreeInfo } | { ok: false; error: string };
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;

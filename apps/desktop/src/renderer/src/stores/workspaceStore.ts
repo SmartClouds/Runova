@@ -108,10 +108,7 @@ export interface WorkspaceBrowserTab {
 }
 
 export type WorkspaceTab =
-  | WorkspaceTerminalTab
-  | WorkspaceDiffTab
-  | WorkspaceFileTab
-  | WorkspaceBrowserTab;
+  WorkspaceTerminalTab | WorkspaceDiffTab | WorkspaceFileTab | WorkspaceBrowserTab;
 
 /** The tabs of the right-hand panel. */
 export type SidePanelSection = 'sourceControl' | 'explorer' | 'history' | 'tests' | 'tasks';
@@ -126,13 +123,7 @@ export const SIDE_PANEL_SECTIONS: SidePanelSection[] = [
 
 /** The folding sections inside the Source control tab, top to bottom. */
 export type SourceControlSection =
-  | 'changes'
-  | 'stashes'
-  | 'branches'
-  | 'worktrees'
-  | 'commits'
-  | 'pullRequest'
-  | 'pipelines';
+  'changes' | 'stashes' | 'branches' | 'worktrees' | 'commits' | 'pullRequest' | 'pipelines';
 
 export const SOURCE_CONTROL_SECTIONS: SourceControlSection[] = [
   'changes',

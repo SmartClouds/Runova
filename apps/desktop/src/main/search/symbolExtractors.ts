@@ -19,16 +19,7 @@ import type { SymbolKind } from '../../shared/symbolKinds';
  */
 
 export type Language =
-  | 'ts'
-  | 'python'
-  | 'go'
-  | 'rust'
-  | 'csharp'
-  | 'java'
-  | 'kotlin'
-  | 'swift'
-  | 'php'
-  | 'cpp';
+  'ts' | 'python' | 'go' | 'rust' | 'csharp' | 'java' | 'kotlin' | 'swift' | 'php' | 'cpp';
 
 export const LANGUAGE_EXTENSIONS: Record<Language, readonly string[]> = {
   ts: ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'],

@@ -45,8 +45,7 @@ export interface ComposeServicePorts {
 }
 
 export type ComposePortRead =
-  | { ok: true; bindings: ComposePortSpec[] }
-  | { ok: false; reason: string };
+  { ok: true; bindings: ComposePortSpec[] } | { ok: false; reason: string };
 
 /** One entry may not fan out into more bindings than this. */
 export const MAX_PORTS_PER_ENTRY = 1000;

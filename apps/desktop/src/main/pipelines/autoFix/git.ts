@@ -3,8 +3,7 @@ import { currentBranch, git, pushCurrentBranch } from '../../git/plumbing';
 import type { AutoFixCommitResult } from './machine';
 
 export type AutoFixPreflight =
-  | { ok: true; baseSha: string }
-  | { ok: false; blocker: AutoFixBlocker; message: string };
+  { ok: true; baseSha: string } | { ok: false; blocker: AutoFixBlocker; message: string };
 
 /** The first line git printed, for a sentence the user reads. */
 function gitSaid(error: unknown): string {

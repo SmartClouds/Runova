@@ -472,8 +472,7 @@ export type ProjectUsageReport =
 /** What a terminal found on the clipboard: text, or paths (copied files, a screenshot saved to
  * disk). Read in the main process, which sees formats the renderer cannot and needs no focus. */
 export type TerminalClipboardPaste =
-  | { kind: 'text'; text: string }
-  | { kind: 'files'; paths: string[] };
+  { kind: 'text'; text: string } | { kind: 'files'; paths: string[] };
 
 /** A crop of a page element picked in the workspace browser, saved for an agent to read. */
 export interface BrowserElementShot {
@@ -764,8 +763,7 @@ export type RunProposalDecisionResult =
  * suggestion is approved in Runova anyway.
  */
 export type RunSetupSession =
-  | { ok: true; mcpConfigPath: string; allowedTools: string[] }
-  | { ok: false; error: string };
+  { ok: true; mcpConfigPath: string; allowedTools: string[] } | { ok: false; error: string };
 
 /** A single hit from a live skills.sh search, before its description has been fetched. */
 export interface SkillsShSearchResult {
@@ -1510,8 +1508,7 @@ export interface CreateWorktreeInput {
 }
 
 export type CreateWorktreeResult =
-  | { ok: true; worktree: WorktreeInfo }
-  | { ok: false; error: string };
+  { ok: true; worktree: WorktreeInfo } | { ok: false; error: string };
 
 /** What removing a worktree would throw away, for the Remove dialog. */
 export interface WorktreeRemovePreflight {
@@ -2478,13 +2475,7 @@ export interface CloneJob {
 }
 
 export type PackageManagerEcosystem =
-  | 'node'
-  | 'dotnet'
-  | 'dart'
-  | 'python'
-  | 'rust'
-  | 'kotlin'
-  | 'swift';
+  'node' | 'dotnet' | 'dart' | 'python' | 'rust' | 'kotlin' | 'swift';
 export type PackageManagerKind =
   | 'npm'
   | 'yarn'
@@ -3339,8 +3330,7 @@ export interface RdpCertificateCheck {
 
 /** The answer to `rdp:checkCertificate`; a failure comes back as data so its text stays clean. */
 export type RdpCertificateCheckResult =
-  | { ok: true; check: RdpCertificateCheck }
-  | { ok: false; failure: RdpFailureInfo };
+  { ok: true; check: RdpCertificateCheck } | { ok: false; failure: RdpFailureInfo };
 
 /**
  * One file or folder copied on this computer, flattened the way the RDP clipboard channel
@@ -3568,13 +3558,7 @@ export interface StartRdpAgentTaskInput {
 }
 
 export type RdpAgentPhase =
-  | 'thinking'
-  | 'proposed'
-  | 'acting'
-  | 'needs-input'
-  | 'finished'
-  | 'error'
-  | 'stopped';
+  'thinking' | 'proposed' | 'acting' | 'needs-input' | 'finished' | 'error' | 'stopped';
 
 export interface RdpAgentProgress {
   sessionId: string;
@@ -3717,13 +3701,7 @@ export interface StartHostInput {
 }
 
 export type PipelineRunStatus =
-  | 'queued'
-  | 'in_progress'
-  | 'completed'
-  | 'waiting'
-  | 'requested'
-  | 'pending'
-  | 'unknown';
+  'queued' | 'in_progress' | 'completed' | 'waiting' | 'requested' | 'pending' | 'unknown';
 
 export type PipelineConclusion =
   | 'success'
@@ -3769,8 +3747,7 @@ export interface GithubWorkflowRefs {
 }
 
 export type GithubWorkflowRefsResult =
-  | ({ ok: true } & GithubWorkflowRefs)
-  | { ok: false; error: string };
+  ({ ok: true } & GithubWorkflowRefs) | { ok: false; error: string };
 
 export interface GithubWorkflowDispatchRequest {
   repo: string;
@@ -3968,8 +3945,7 @@ export interface GithubRunEstimatesInput {
 }
 
 export type GithubRunEstimatesResult =
-  | { ok: true; estimates: RunEstimates }
-  | { ok: false; error: string };
+  { ok: true; estimates: RunEstimates } | { ok: false; error: string };
 
 /** The steps go along so the log can be cut up by when each step ran. */
 export interface GithubJobLogInput {
@@ -4295,11 +4271,7 @@ export interface RunnerCleanupItem {
  * registered. `unknown`: GitHub could not say.
  */
 export type RunnerCleanupRunnerStatus =
-  | 'busy'
-  | 'idle'
-  | 'not-on-github'
-  | 'not-configured'
-  | 'unknown';
+  'busy' | 'idle' | 'not-on-github' | 'not-configured' | 'unknown';
 
 export interface RunnerCleanupGroup {
   id: string;
@@ -4447,12 +4419,7 @@ export interface ActiveScan {
 }
 
 export type DockerContainerState =
-  | 'running'
-  | 'exited'
-  | 'paused'
-  | 'restarting'
-  | 'created'
-  | 'dead';
+  'running' | 'exited' | 'paused' | 'restarting' | 'created' | 'dead';
 
 export interface DockerContainer {
   id: string;
@@ -4665,5 +4632,4 @@ export interface VaultImportResult {
 }
 
 export type VaultExportResult =
-  | { ok: true }
-  | { ok: false; reason: 'wrong-password' | 'cancelled' };
+  { ok: true } | { ok: false; reason: 'wrong-password' | 'cancelled' };

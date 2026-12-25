@@ -107,8 +107,7 @@ export function isPublicAddress(ip: string): boolean {
 }
 
 export type CidrCheck =
-  | { ok: true; version: 4 | 6; prefix: number; network: string }
-  | { ok: false; problem: string };
+  { ok: true; version: 4 | 6; prefix: number; network: string } | { ok: false; problem: string };
 
 /** Clears the bits past `prefix`, in chunks of `bits` (8 for IPv4 octets, 16 for IPv6 groups). */
 function mask(chunks: number[], bits: number, prefix: number): number[] {

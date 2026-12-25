@@ -42,12 +42,7 @@ export interface WpItemSnapshot {
 export type WpChange = 'added' | 'modified' | 'deleted';
 
 export type WpPlannedAction =
-  | 'upload'
-  | 'deleteRemote'
-  | 'download'
-  | 'deleteLocal'
-  | 'conflict'
-  | 'none';
+  'upload' | 'deleteRemote' | 'download' | 'deleteLocal' | 'conflict' | 'none';
 
 export interface WpPlannedChange {
   item: WpItemRef;

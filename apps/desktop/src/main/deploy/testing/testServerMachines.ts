@@ -15,11 +15,7 @@ import { join } from 'node:path';
  */
 
 export type TestServerImage =
-  | 'ubuntu-24.04'
-  | 'debian-13'
-  | 'rocky-9'
-  | 'ubuntu-24.04-ufw'
-  | 'rocky-9-firewalld';
+  'ubuntu-24.04' | 'debian-13' | 'rocky-9' | 'ubuntu-24.04-ufw' | 'rocky-9-firewalld';
 
 /** The plain distro servers, without a firewall: what the nightly matrix runs most tests on. */
 export const DISTRO_IMAGES = ['ubuntu-24.04', 'debian-13', 'rocky-9'] as const;

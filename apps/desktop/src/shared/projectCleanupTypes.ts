@@ -75,8 +75,7 @@ export type CleanupScanEvent =
 
 /** Something to delete, named by what the scan reported and never by a path. */
 export type CleanupRemoveItem =
-  | { kind: 'folder'; locationId: string; relPath: string }
-  | { kind: 'studio'; videoId: string };
+  { kind: 'folder'; locationId: string; relPath: string } | { kind: 'studio'; videoId: string };
 
 /** The key an item goes by in progress events: a candidate's `id`, or `studio:<videoId>`. */
 export function cleanupItemKey(item: CleanupRemoveItem): string {

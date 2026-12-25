@@ -8,8 +8,7 @@ import type {
 import { POSTMAN_SCHEMA_V21 } from './types.js';
 
 export type ParseCollectionResult =
-  | { ok: true; collection: PostmanCollection }
-  | { ok: false; error: string };
+  { ok: true; collection: PostmanCollection } | { ok: false; error: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

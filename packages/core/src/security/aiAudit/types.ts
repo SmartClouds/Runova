@@ -96,9 +96,7 @@ export interface AiAuditRejectedFinding extends AiAuditFindingBase {
 }
 
 export type AiAuditFinding =
-  | AiAuditConfirmedFinding
-  | AiAuditNeedsValidationFinding
-  | AiAuditRejectedFinding;
+  AiAuditConfirmedFinding | AiAuditNeedsValidationFinding | AiAuditRejectedFinding;
 
 export type AiAuditVerdict = AiAuditFinding['verdict'];
 

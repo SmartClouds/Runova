@@ -185,20 +185,10 @@ export interface WpLimits {
 }
 
 export type WpDeployState =
-  | 'open'
-  | 'applying'
-  | 'applied'
-  | 'done'
-  | 'rolledBack'
-  | 'aborted'
-  | 'expired';
+  'open' | 'applying' | 'applied' | 'done' | 'rolledBack' | 'aborted' | 'expired';
 
 export type WpRollbackReason =
-  | 'requested'
-  | 'healthCheck'
-  | 'fatalError'
-  | 'notConfirmed'
-  | 'interrupted';
+  'requested' | 'healthCheck' | 'fatalError' | 'notConfirmed' | 'interrupted';
 
 export interface WpPendingDeploy {
   deployId: string;

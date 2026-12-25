@@ -49,12 +49,7 @@ export type DevResolverId =
 export type StudioToolId = 'piper' | 'piper-voices' | 'omnivoice' | 'omnivoice-weights';
 
 export type AndroidSdkPiece =
-  | 'cmdline-tools'
-  | 'platform-tools'
-  | 'emulator'
-  | 'platform'
-  | 'system-image'
-  | 'licenses';
+  'cmdline-tools' | 'platform-tools' | 'emulator' | 'platform' | 'system-image' | 'licenses';
 
 export type DetectSpec =
   | {
@@ -179,12 +174,7 @@ export type DevDetection =
   | { state: 'error'; message: string };
 
 export type DevInstallPhase =
-  | 'preparing'
-  | 'downloading'
-  | 'verifying'
-  | 'extracting'
-  | 'installing'
-  | 'checking';
+  'preparing' | 'downloading' | 'verifying' | 'extracting' | 'installing' | 'checking';
 
 /**
  * Where an update check gets its answer. It is whatever will perform the update, so the chip on a

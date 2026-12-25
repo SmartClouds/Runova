@@ -17,14 +17,7 @@ import type { AlertInfo } from './protocol/generated/Runova.ServerCore.Contracts
 
 /** The server sections an alert can lead to; a subset of the renderer's `ServerSection`. */
 export type AlertSection =
-  | 'cleanup'
-  | 'containers'
-  | 'websites'
-  | 'traffic'
-  | 'firewall'
-  | 'logs'
-  | 'backups'
-  | 'security';
+  'cleanup' | 'containers' | 'websites' | 'traffic' | 'firewall' | 'logs' | 'backups' | 'security';
 
 export interface AlertPlace {
   section: AlertSection;

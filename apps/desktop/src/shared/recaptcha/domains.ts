@@ -9,8 +9,7 @@
 export const MAX_DOMAINS = 250;
 
 export type DomainResult =
-  | { ok: true; domain: string }
-  | { ok: false; input: string; reason: string };
+  { ok: true; domain: string } | { ok: false; input: string; reason: string };
 
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;

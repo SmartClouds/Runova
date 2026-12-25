@@ -19,14 +19,7 @@ export const RELAY_TEST_RESULTS = ['passed', 'failed', 'not-run'] as const;
 export type RelayTestResult = (typeof RELAY_TEST_RESULTS)[number];
 
 export type HandoffSectionKey =
-  | 'purpose'
-  | 'done'
-  | 'decisions'
-  | 'tests'
-  | 'workarounds'
-  | 'rejected'
-  | 'questions'
-  | 'next';
+  'purpose' | 'done' | 'decisions' | 'tests' | 'workarounds' | 'rejected' | 'questions' | 'next';
 
 /** How urgent a task is, p0 first. Optional: a task without one sorts after those with one. */
 export const RELAY_PRIORITIES = ['p0', 'p1', 'p2', 'p3'] as const;

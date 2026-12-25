@@ -14,12 +14,7 @@ import type {
 
 /** A permission Runova asks for when it guides the user through creating a token. */
 export type CloudflarePermissionId =
-  | 'zone'
-  | 'dns'
-  | 'zoneSettings'
-  | 'cachePurge'
-  | 'waf'
-  | 'accessRules';
+  'zone' | 'dns' | 'zoneSettings' | 'cachePurge' | 'waf' | 'accessRules';
 
 /**
  * Granted or missing, as far as a check that never changes anything can tell. Cache Purge has no
@@ -140,12 +135,7 @@ export type CloudflareRecordInput =
   | { type: 'SRV'; name: string; srv: CloudflareSrvData; ttl: number; comment?: string };
 
 export type CloudflareSecurityLevel =
-  | 'off'
-  | 'essentially_off'
-  | 'low'
-  | 'medium'
-  | 'high'
-  | 'under_attack';
+  'off' | 'essentially_off' | 'low' | 'medium' | 'high' | 'under_attack';
 
 /** `origin_pull` is Enterprise's "Strict (SSL-Only Origin Pull)"; the page only shows it. */
 export type CloudflareSslMode = 'off' | 'flexible' | 'full' | 'strict' | 'origin_pull';
@@ -213,10 +203,7 @@ export type CloudflareBotChange =
   | { setting: 'aiLabyrinth' | 'preferenceSync' | 'fightMode'; value: boolean };
 
 export type CloudflarePurgeRequest =
-  | { everything: true }
-  | { urls: string[] }
-  | { prefixes: string[] }
-  | { hosts: string[] };
+  { everything: true } | { urls: string[] } | { prefixes: string[] } | { hosts: string[] };
 
 /** The custom rule builder's choices; the main process turns each into an expression. */
 export type CloudflareRuleSpec =
@@ -251,11 +238,7 @@ export interface CloudflareCustomRule {
 
 /** `whitelist` is what the API calls "Allow". */
 export type CloudflareAccessMode =
-  | 'block'
-  | 'challenge'
-  | 'js_challenge'
-  | 'managed_challenge'
-  | 'whitelist';
+  'block' | 'challenge' | 'js_challenge' | 'managed_challenge' | 'whitelist';
 
 export type CloudflareAccessTarget = 'ip' | 'ip6' | 'ip_range' | 'country' | 'asn';
 

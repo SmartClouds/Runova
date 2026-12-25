@@ -71,8 +71,7 @@ export interface CatalogRender {
 }
 
 export type CatalogRenderResult =
-  | { ok: true; render: CatalogRender }
-  | { ok: false; reason: string; field?: string };
+  { ok: true; render: CatalogRender } | { ok: false; reason: string; field?: string };
 
 const refuse = (reason: string, field?: string): CatalogRenderResult =>
   field === undefined ? { ok: false, reason } : { ok: false, reason, field };

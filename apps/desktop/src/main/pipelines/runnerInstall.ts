@@ -122,8 +122,7 @@ export function runnerInstallTask(name: string, repo: string): string {
 }
 
 export type RunnerMachine =
-  | { kind: 'local'; platform: string; arch: string; homeDir: string }
-  | { kind: 'ssh' };
+  { kind: 'local'; platform: string; arch: string; homeDir: string } | { kind: 'ssh' };
 
 export interface RunnerGuideInput {
   name: string;
