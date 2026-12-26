@@ -50,8 +50,10 @@ export const SYNC_COLLECTIONS: readonly SyncCollection[] = [
     label: 'Environments',
     category: 'environments',
     // The env files and logins hold the sealed contents, passwords and notes, so each whole list
-    // travels only sealed. Their saved history stays on this computer.
-    fields: { device: [], secret: ['files', 'credentials'] },
+    // travels only sealed. Their saved history stays on this computer, and so do the other files
+    // (keystores and such): an app from before they existed doesn't know the list holds secrets
+    // and would send it on in the clear, and one large file would block the whole environment.
+    fields: { device: ['otherFiles'], secret: ['files', 'credentials'] },
     shareable: true,
   },
   {

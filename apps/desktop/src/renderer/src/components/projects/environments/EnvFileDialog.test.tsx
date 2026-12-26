@@ -35,6 +35,7 @@ function renderDialog(file: EnvFileSummary) {
     kind: 'production',
     order: 0,
     files: [file],
+    otherFiles: [],
     credentials: [],
     createdAt: Date.now(),
     updatedAt: Date.now(),

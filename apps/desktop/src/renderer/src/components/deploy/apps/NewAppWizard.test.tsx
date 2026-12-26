@@ -220,12 +220,21 @@ describe('NewAppWizard env files', () => {
     expect(screen.getByRole('button', { name: /Next/ })).toBeEnabled();
   });
 
-  it('says when the environment has no files yet', async () => {
+  it("offers the environment's env files and none of its other files", async () => {
+    const { user } = renderWizard();
+    await pickStaging(user);
+    const list = screen.getByRole('list', { name: 'Env files' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText('google-services.json')).not.toBeInTheDocument();
+  });
+
+  // This one holds a keystore, so "no files" would read as wrong.
+  it('says when the environment has no env files yet', async () => {
     const { user } = renderWizard();
     await pickProject(user);
     await user.click(await screen.findByRole('radio', { name: /compose\.yaml/ }));
     await pickEnvironment(user, 'Preview');
-    expect(screen.getByText(/This environment has no files yet/)).toBeInTheDocument();
+    expect(screen.getByText(/This environment has no env files yet/)).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Env files' })).not.toBeInTheDocument();
   });
 

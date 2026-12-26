@@ -18,6 +18,7 @@ import {
   FolderOpen,
   History,
   Key,
+  Layers,
   Link,
   LinkOff,
   Pencil,
@@ -25,11 +26,11 @@ import {
   Trash2,
   Upload,
 } from '@/components/icons';
+import { Chip, GLASS_CARD, SectionCard, SectionCardBody } from '@/components/pageKit';
 import { SectionEmptyState } from '@/components/projects/ProjectDetailChrome';
 import { ServersVaultControls } from '@/components/remote/ServersVaultControls';
 import { SshVaultUnlockDialog } from '@/components/remote/SshVaultUnlockDialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,17 +51,22 @@ import { EnvFileDialog } from './EnvFileDialog';
 import { EnvFileHistoryDialog } from './EnvFileHistoryDialog';
 import { EnvFileLinkStatus, linkedFilePath } from './EnvFileLinkStatus';
 import { EnvironmentFormDialog } from './EnvironmentFormDialog';
-import { EnvironmentKindBadge, EnvironmentKindDot } from './EnvironmentKindBadge';
+import { EnvironmentKindBadge, EnvironmentKindDot, KIND_TONES } from './EnvironmentKindBadge';
+import {
+  EmptySlot,
+  environmentSummary,
+  IconAction,
+  ROW_ACTION_BOX,
+  RowTile,
+  updatedLabel,
+} from './environmentParts';
 import { ImportEnvFilesDialog } from './ImportEnvFilesDialog';
 import { ipcErrorMessage } from './ipcError';
 import { LinkEnvFileDialog } from './LinkEnvFileDialog';
+import { OtherFilesCard } from './OtherFilesCard';
 
 /** How long a row stays lit after its linked file changed on disk. */
 const LIVE_UPDATE_HIGHLIGHT_MS = 2400;
-
-function updatedLabel(updatedAt: number): string {
-  return `updated ${timeAgo(new Date(updatedAt).toISOString())}`;
-}
 
 function fileDetails(file: EnvFileSummary): string {
   const parts = [
@@ -102,26 +108,6 @@ function AddEnvironmentMenu({
   );
 }
 
-function IconAction({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <SimpleTooltip label={label}>
-      <Button size="icon" variant="ghost" onClick={onClick} disabled={disabled} aria-label={label}>
-        {children}
-      </Button>
-    </SimpleTooltip>
-  );
-}
-
 /** What can be done with a linked file: read it, find it, point the link elsewhere, or drop it. */
 function LinkedFileMenu({
   onOpen,
@@ -140,8 +126,8 @@ function LinkedFileMenu({
     <DropdownMenu>
       <SimpleTooltip label="Linked file">
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label="Linked file">
-            <Link className="h-3.5 w-3.5 text-primary" />
+          <Button size="icon-sm" shape="pill" variant="ghost" aria-label="Linked file">
+            <Link className="text-primary" />
           </Button>
         </DropdownMenuTrigger>
       </SimpleTooltip>
@@ -292,7 +278,7 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
   async function removeEnvironment(environment: ProjectEnvironment): Promise<void> {
     const confirmed = await confirmDialog({
       title: `Delete "${environment.name}"?`,
-      description: `Its ${environment.files.length} env file(s) and ${environment.credentials.length} credential(s) are deleted from Runova. Files in the project folder are not touched.`,
+      description: `It holds: ${environmentSummary(environment).toLowerCase()}. All of it is deleted from Runova. Files in the project folder are not touched.`,
       confirmLabel: 'Delete',
       variant: 'destructive',
     });
@@ -404,6 +390,25 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
     );
   }
 
+  const addEnvFile = (
+    <Button
+      size="sm"
+      variant="soft"
+      onClick={() => void withVault(() => setFileDialog({ open: true }))}
+    >
+      <Plus /> Add env file
+    </Button>
+  );
+  const addCredential = (
+    <Button
+      size="sm"
+      variant="soft"
+      onClick={() => void withVault(() => setCredentialDialog({ open: true }))}
+    >
+      <Plus /> Add credential
+    </Button>
+  );
+
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
       <ServersVaultControls
@@ -422,18 +427,21 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="max-w-xl text-sm text-muted-foreground">
-          Keep this project's env files and logins for each stage in one place. Everything is stored
-          encrypted on this computer, and can go into a password protected backup.
+    // Laid out by the tab's own width, since the columns beside it take a share of the window that
+    // depends on which of them are open.
+    <div className="@container/env space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="max-w-2xl flex-1 basis-80 text-sm text-muted-foreground">
+          Keep this project's env files, signing keys and logins for each stage in one place.
+          Everything is stored encrypted on this computer, and can go into a password protected
+          backup.
         </p>
         {environments.length > 0 && toolbar}
       </div>
 
       {environmentsQuery.isLoading && (
-        <div className="flex flex-col gap-4 lg:flex-row">
-          <Skeleton className="h-40 w-full lg:w-56" />
+        <div className="flex flex-col gap-3 @4xl/env:flex-row">
+          <Skeleton className="h-16 w-full @4xl/env:h-40 @4xl/env:w-60" />
           <div className="flex flex-1 flex-col gap-4">
             <Skeleton className="h-36 w-full" />
             <Skeleton className="h-36 w-full" />
@@ -451,7 +459,7 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
         <SectionEmptyState
           icon={Key}
           title="No environments yet"
-          description="Add production, staging or test, then save their .env files and credentials. Or pull in the .env files already in the project folder."
+          description="Add production, staging or test, then save their .env files, keystores and credentials. Or pull in the .env files already in the project folder."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button
@@ -470,104 +478,131 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
       )}
 
       {selected && (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-          <nav className="flex gap-1 overflow-x-auto lg:w-56 lg:shrink-0 lg:flex-col">
+        <div className="flex flex-col gap-3 @4xl/env:flex-row @4xl/env:items-start">
+          <nav
+            aria-label="Environments"
+            className={cn(
+              GLASS_CARD,
+              'flex gap-1 overflow-x-auto p-1.5 @4xl/env:w-60 @4xl/env:shrink-0 @4xl/env:flex-col',
+            )}
+          >
             {environments.map((environment) => (
               <button
                 key={environment.id}
                 type="button"
+                aria-current={environment.id === selected.id ? 'true' : undefined}
                 onClick={() => setSelectedId(environment.id)}
                 className={cn(
-                  'flex min-w-40 cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors',
+                  'flex min-w-44 shrink-0 cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   environment.id === selected.id
-                    ? 'bg-primary/15 text-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    ? 'bg-primary/12 text-foreground'
+                    : 'text-foreground/80 hover:bg-foreground/[0.05] hover:text-foreground',
                 )}
               >
-                <EnvironmentKindDot kind={environment.kind} />
-                <span className="min-w-0 flex-1 truncate font-medium">{environment.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {environment.files.length + environment.credentials.length}
+                <EnvironmentKindDot kind={environment.kind} className="mt-1.5" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{environment.name}</span>
+                  <span className="block text-[11px] leading-snug text-muted-foreground">
+                    {environmentSummary(environment)}
+                  </span>
                 </span>
               </button>
             ))}
           </nav>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold">{selected.name}</h3>
-              <EnvironmentKindBadge kind={selected.kind} />
-              <div className="ml-auto flex items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className={cn(GLASS_CARD, 'flex flex-wrap items-center gap-3 px-4 py-3')}>
+              <span
+                aria-hidden
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                  KIND_TONES[selected.kind].badge,
+                )}
+              >
+                <Layers className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 truncate text-base font-semibold leading-tight">
+                    {selected.name}
+                  </h3>
+                  {/* An environment is named after its kind by default; once is enough then. */}
+                  {selected.name.trim().toLowerCase() !==
+                    ENVIRONMENT_KIND_LABELS[selected.kind].toLowerCase() && (
+                    <EnvironmentKindBadge kind={selected.kind} />
+                  )}
+                </div>
+                <p className="truncate text-xs text-muted-foreground">
+                  {environmentSummary(selected)} · {updatedLabel(selected.updatedAt)}
+                </p>
+              </div>
+              <div className="flex items-center">
                 <IconAction
                   label="Rename or change the kind"
                   onClick={() => setEnvironmentDialog({ open: true, initial: selected })}
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil />
                 </IconAction>
                 <IconAction
                   label="Delete this environment"
                   onClick={() => void removeEnvironment(selected)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 />
                 </IconAction>
               </div>
             </div>
 
-            <Card className="glass">
-              <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <FileText className="h-4 w-4 text-primary" /> Env files
-                  </CardTitle>
-                  <CardDescription>
-                    Saved copies you can write back to the folder, or link to a project file so they
-                    follow its changes.
-                  </CardDescription>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void withVault(() => setFileDialog({ open: true }))}
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add file
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {selected.files.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No env files saved yet.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {selected.files.map((file) => (
-                      <li
-                        key={file.id}
-                        className={cn(
-                          'flex items-center gap-3 rounded-md border px-3 py-2',
-                          // Lights up at once, then fades back slowly.
-                          liveUpdated.has(file.id)
-                            ? 'bg-primary/15 ring-1 ring-primary/60'
-                            : 'border-border bg-secondary/30 transition-colors duration-1000 motion-reduce:transition-none',
+            <SectionCard
+              flush
+              aria-label="Env files"
+              className="overflow-hidden"
+              icon={<FileText />}
+              title="Env files"
+              extra={selected.files.length > 0 ? <Chip>{selected.files.length}</Chip> : undefined}
+              description="Saved copies you can write back to the folder, link to a project file so they follow its changes, or pick for a deploy."
+              actions={selected.files.length > 0 ? addEnvFile : undefined}
+            >
+              {selected.files.length === 0 ? (
+                <SectionCardBody>
+                  <EmptySlot
+                    text="No env files saved yet. Paste one in, or use Import from folder for the ones already in the project."
+                    action={addEnvFile}
+                  />
+                </SectionCardBody>
+              ) : (
+                <ul className="settings-rows">
+                  {selected.files.map((file) => (
+                    <li
+                      key={file.id}
+                      className={cn(
+                        'flex items-center gap-3 px-4 py-2.5',
+                        // Lights up at once, then fades back slowly.
+                        liveUpdated.has(file.id)
+                          ? 'bg-primary/15 ring-1 ring-inset ring-primary/60'
+                          : 'transition-colors duration-1000 motion-reduce:transition-none',
+                      )}
+                    >
+                      <RowTile icon={FileText} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-mono text-sm">{file.fileName}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {fileDetails(file)}
+                        </p>
+                        {file.link && (
+                          <EnvFileLinkStatus
+                            link={file.link}
+                            absolutePath={linkedFilePath(project.folderPath, file.link.path)}
+                            onUnlock={() => {
+                              setUnlockMode('unlock');
+                              setUnlockOpen(true);
+                            }}
+                            onConfirm={() =>
+                              void withVault(() => setLinkDialog({ open: true, fileId: file.id }))
+                            }
+                          />
                         )}
-                      >
-                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-mono text-sm">{file.fileName}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {fileDetails(file)}
-                          </p>
-                          {file.link && (
-                            <EnvFileLinkStatus
-                              link={file.link}
-                              absolutePath={linkedFilePath(project.folderPath, file.link.path)}
-                              onUnlock={() => {
-                                setUnlockMode('unlock');
-                                setUnlockOpen(true);
-                              }}
-                              onConfirm={() =>
-                                void withVault(() => setLinkDialog({ open: true, fileId: file.id }))
-                              }
-                            />
-                          )}
-                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center">
                         <IconAction
                           label="Edit"
                           onClick={() => void withVault(() => setFileDialog({ open: true, file }))}
@@ -597,7 +632,7 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
                               onUnlink={() => unlinkFile(selected, file)}
                             />
                             {/* Holds the folder write's place, so every row's buttons line up. */}
-                            <span aria-hidden className="h-9 w-9 shrink-0" />
+                            <span aria-hidden className={ROW_ACTION_BOX} />
                           </>
                         ) : (
                           <>
@@ -620,49 +655,56 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
                         <IconAction label="Delete" onClick={() => void removeFile(selected, file)}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </IconAction>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
 
-            <Card className="glass">
-              <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <Key className="h-4 w-4 text-primary" /> Credentials
-                  </CardTitle>
-                  <CardDescription>
-                    Databases, dashboards, servers and other logins for this stage.
-                  </CardDescription>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void withVault(() => setCredentialDialog({ open: true }))}
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add credential
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {selected.credentials.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No credentials saved yet.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {selected.credentials.map((credential) => (
-                      <li
-                        key={credential.id}
-                        className="flex items-center gap-3 rounded-md border border-border bg-secondary/30 px-3 py-2"
-                      >
-                        <Key className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{credential.label}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {[credential.username, credential.url].filter(Boolean).join(' · ') ||
-                              updatedLabel(credential.updatedAt)}
-                          </p>
-                        </div>
+            {/* By environment, so a drag left hanging over one doesn't light up the next. */}
+            <OtherFilesCard
+              key={selected.id}
+              environment={selected}
+              onChanged={refresh}
+              withVault={withVault}
+              run={run}
+            />
+
+            <SectionCard
+              flush
+              aria-label="Credentials"
+              className="overflow-hidden"
+              icon={<Key />}
+              title="Credentials"
+              extra={
+                selected.credentials.length > 0 ? (
+                  <Chip>{selected.credentials.length}</Chip>
+                ) : undefined
+              }
+              description="Databases, dashboards, servers and other logins for this stage."
+              actions={selected.credentials.length > 0 ? addCredential : undefined}
+            >
+              {selected.credentials.length === 0 ? (
+                <SectionCardBody>
+                  <EmptySlot
+                    text="No credentials saved yet. Keep a username, a password or token, and notes for each one."
+                    action={addCredential}
+                  />
+                </SectionCardBody>
+              ) : (
+                <ul className="settings-rows">
+                  {selected.credentials.map((credential) => (
+                    <li key={credential.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <RowTile icon={Key} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{credential.label}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[credential.username, credential.url].filter(Boolean).join(' · ') ||
+                            updatedLabel(credential.updatedAt)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center">
                         {credential.url && /^https?:\/\//i.test(credential.url) && (
                           <IconAction
                             label="Open the URL"
@@ -692,12 +734,12 @@ export function EnvironmentsTab({ project }: { project: Project }): React.JSX.El
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </IconAction>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
           </div>
         </div>
       )}

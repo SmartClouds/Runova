@@ -3150,6 +3150,32 @@ export interface EnvCredentialSummary {
   updatedAt: number;
 }
 
+/**
+ * A file saved for one environment that isn't an env file: a keystore, a certificate, a service
+ * account key. The contents never go to the renderer; a copy is written straight to disk.
+ */
+export interface EnvOtherFileSummary {
+  id: string;
+  /** A bare file name, without folders. */
+  fileName: string;
+  /** In bytes. */
+  size: number;
+  updatedAt: number;
+}
+
+export interface AddOtherFilesResult {
+  environment: ProjectEnvironment;
+  added: number;
+  /** One sentence for each file that was left out. */
+  errors: string[];
+}
+
+export interface OtherFileCopyResult {
+  path: string;
+  /** The copy is in the project's git repo and not ignored, so it could get committed. */
+  notIgnored: boolean;
+}
+
 /** One stage of a project (production, staging, ...) and the secrets saved for it. */
 export interface ProjectEnvironment {
   id: string;
@@ -3157,7 +3183,9 @@ export interface ProjectEnvironment {
   name: string;
   kind: EnvironmentKind;
   order: number;
+  /** The env files. A deploy takes its values from these and from nothing else here. */
   files: EnvFileSummary[];
+  otherFiles: EnvOtherFileSummary[];
   credentials: EnvCredentialSummary[];
   createdAt: number;
   updatedAt: number;
@@ -3243,10 +3271,17 @@ export interface StoredEnvCredential extends Omit<EnvCredentialSummary, 'hasSecr
   notesEnvelope?: SecretEnvelope;
 }
 
+export interface StoredEnvOtherFile extends EnvOtherFileSummary {
+  /** Seals the bytes as base64. */
+  contentEnvelope: SecretEnvelope;
+}
+
 /** Main-process-only, on-disk shape of a project environment. */
 export interface StoredProjectEnvironment
-  extends Omit<ProjectEnvironment, 'files' | 'credentials'> {
+  extends Omit<ProjectEnvironment, 'files' | 'otherFiles' | 'credentials'> {
   files: StoredEnvFile[];
+  /** Missing from environments saved before other files could be kept. Never synced. */
+  otherFiles?: StoredEnvOtherFile[];
   credentials: StoredEnvCredential[];
 }
 

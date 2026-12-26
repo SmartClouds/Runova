@@ -210,7 +210,7 @@ export function EnvironmentPicker({
             { value: '', label: 'No environment' },
             ...(environments.data ?? []).map((item) => ({
               value: item.id,
-              label: `${item.name}${item.files.length === 0 ? ' (no files)' : ''}`,
+              label: `${item.name}${item.files.length === 0 ? ' (no env files)' : ''}`,
             })),
           ]}
           value={environmentId ?? ''}
@@ -231,7 +231,7 @@ export function EnvironmentPicker({
           <Skeleton className="h-10 w-full rounded-xl" aria-busy="true" />
         ) : !environment ? null : files.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            This environment has no files yet. Add them in the project's Environments tab.
+            This environment has no env files yet. Add them in the project's Environments tab.
           </p>
         ) : (
           <fieldset className="space-y-2">

@@ -18,6 +18,7 @@ const production: ProjectEnvironment = {
   kind: 'production',
   order: 0,
   files: [],
+  otherFiles: [],
   credentials: [],
   createdAt: Date.now(),
   updatedAt: Date.now(),

@@ -3,11 +3,13 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type {
+  AddOtherFilesResult,
   EnvCredentialSecrets,
   EnvFileVersionSummary,
   EnvFolderFile,
   EnvImportResult,
   EnvWriteResult,
+  OtherFileCopyResult,
   ProjectEnvironment,
   StoredProjectEnvironment,
 } from '../../shared/apiTypes';
@@ -158,6 +160,7 @@ describe('environments CRUD', () => {
       kind: 'production',
       order: 0,
       files: [],
+      otherFiles: [],
       credentials: [],
     });
     expect(await invoke<ProjectEnvironment[]>(IPC.environments.list, PROJECT_ID)).toEqual([
@@ -494,6 +497,174 @@ describe('env file history', () => {
 
     await invoke(IPC.environments.remove, environment.id);
     expect(envFileHistoryDb.list(otherId)).toEqual([]);
+  });
+});
+
+describe('other files', () => {
+  // Not valid UTF-8, so a round trip through a string anywhere would break it.
+  const KEYSTORE = Buffer.from([0xfe, 0xed, 0xfe, 0xed, 0x00, 0x00, 0x80, 0xff, 0x0d, 0x0a]);
+
+  function onDisk(name: string, content: Buffer | string = KEYSTORE): string {
+    const path = join(tempDir('runova-other-files-'), name);
+    writeFileSync(path, content);
+    return path;
+  }
+
+  function add(environmentId: string, ...paths: string[]): Promise<AddOtherFilesResult> {
+    return invoke<AddOtherFilesResult>(IPC.environments.addOtherFilePaths, environmentId, paths);
+  }
+
+  async function savedKeystore() {
+    const environment = await newEnvironment();
+    const result = await add(environment.id, onDisk('upload.jks'));
+    return { environment, fileId: result.environment.otherFiles[0].id };
+  }
+
+  it('saves picked files encrypted, next to the env files but not among them', async () => {
+    const environment = await newEnvironment();
+    queueDialog('showOpenDialog', {
+      canceled: false,
+      filePaths: [onDisk('upload.jks'), onDisk('google-services.json', '{"project":"do-not-log"}')],
+    });
+    const result = await invoke<AddOtherFilesResult>(
+      IPC.environments.addOtherFiles,
+      environment.id,
+    );
+
+    expect(result).toMatchObject({ added: 2, errors: [] });
+    expect(result.environment.files).toEqual([]);
+    expect(result.environment.otherFiles).toEqual([
+      expect.objectContaining({ fileName: 'upload.jks', size: KEYSTORE.length }),
+      expect.objectContaining({ fileName: 'google-services.json' }),
+    ]);
+    // The renderer gets no contents, sealed or not, and the store holds only sealed ones.
+    expect(JSON.stringify(result)).not.toContain('contentEnvelope');
+    const stored = readFileSync(userData.dataFile('project-environments.json'), 'utf-8');
+    expect(stored).not.toContain('do-not-log');
+    expect(stored).not.toContain(KEYSTORE.toString('base64'));
+    expect(electronState.dialogCalls.at(-1)?.args.at(-1)).toMatchObject({
+      defaultPath: project.dir,
+      properties: expect.arrayContaining(['openFile', 'multiSelections', 'showHiddenFiles']),
+    });
+  });
+
+  it('adds nothing when the dialog is cancelled', async () => {
+    const environment = await newEnvironment();
+    queueDialog('showOpenDialog', { canceled: true, filePaths: [] });
+    expect(await invoke(IPC.environments.addOtherFiles, environment.id)).toBeNull();
+    expect(storedEnvironments()[0].otherFiles ?? []).toEqual([]);
+  });
+
+  it('keeps the good files and says why each other one was left out', async () => {
+    const environment = await newEnvironment();
+    const folder = tempDir('runova-other-folder-');
+    const result = await add(
+      environment.id,
+      onDisk('upload.jks'),
+      onDisk('upload.jks'),
+      onDisk('.env.production', 'A=1'),
+      onDisk('huge.zip', Buffer.alloc(5 * 1024 * 1024 + 1)),
+      folder,
+      join(folder, 'missing.p12'),
+    );
+    expect(result.added).toBe(1);
+    expect(result.environment.otherFiles).toHaveLength(1);
+    expect(result.errors).toEqual([
+      'upload.jks is already saved here. Use Replace on its row for a newer one.',
+      '.env.production is an env file. Add it under Env files.',
+      'huge.zip is larger than 5 MB.',
+      expect.stringContaining('is a folder.'),
+      'missing.p12 could not be read.',
+    ]);
+  });
+
+  it('never reaches a deploy, whatever is picked', async () => {
+    const { environment, fileId } = await savedKeystore();
+    await add(environment.id, onDisk('keystore.properties', 'STORE_PASSWORD=hunter2\n'));
+    await invoke(IPC.environments.saveFile, {
+      environmentId: environment.id,
+      fileName: '.env',
+      content: 'A=1\n',
+    });
+    const resolved = await environmentsModule.resolveProjectEnvironment(PROJECT_ID, environment.id);
+    expect(resolved.files.map((file) => file.fileName)).toEqual(['.env']);
+    expect(resolved.entries).toEqual([{ key: 'A', value: '1' }]);
+    await expect(
+      environmentsModule.resolveProjectEnvironment(PROJECT_ID, environment.id, [fileId]),
+    ).rejects.toThrow('One of the picked env files is no longer in the environment.');
+  });
+
+  it('saves a copy with every byte as it was, starting in the project folder', async () => {
+    const { environment, fileId } = await savedKeystore();
+    const target = join(project.dir, 'upload.jks');
+    queueDialog('showSaveDialog', { canceled: false, filePath: target });
+    const result = await invoke<OtherFileCopyResult>(
+      IPC.environments.saveOtherFileCopy,
+      environment.id,
+      fileId,
+    );
+    expect(result).toEqual({ path: target, notIgnored: false });
+    expect(readFileSync(target)).toEqual(KEYSTORE);
+    expect(electronState.dialogCalls.at(-1)?.args.at(-1)).toMatchObject({ defaultPath: target });
+
+    queueDialog('showSaveDialog', { canceled: true, filePath: undefined });
+    expect(await invoke(IPC.environments.saveOtherFileCopy, environment.id, fileId)).toBeNull();
+  });
+
+  it('warns when the copy lands in the repo where git would pick it up', async () => {
+    const repo = initGitRepo({ '.gitignore': '*.jks\n' });
+    userData.writeData('projects.json', [
+      { id: PROJECT_ID, name: 'Demo', folderPath: repo.dir, createdAt: '2026-01-01T00:00:00Z' },
+    ]);
+    const { environment, fileId } = await savedKeystore();
+    const copyTo = (path: string) => {
+      queueDialog('showSaveDialog', { canceled: false, filePath: path });
+      return invoke<OtherFileCopyResult>(
+        IPC.environments.saveOtherFileCopy,
+        environment.id,
+        fileId,
+      );
+    };
+    expect((await copyTo(join(repo.dir, 'upload.jks'))).notIgnored).toBe(false);
+    expect((await copyTo(join(repo.dir, 'upload.bin'))).notIgnored).toBe(true);
+    // Outside the project there is no repo of ours to warn about.
+    expect((await copyTo(join(tempDir('runova-copy-'), 'upload.bin'))).notIgnored).toBe(false);
+  });
+
+  it('replaces the contents and keeps the name, and leaves the file alone on cancel', async () => {
+    const { environment, fileId } = await savedKeystore();
+    queueDialog('showOpenDialog', { canceled: false, filePaths: [onDisk('renewed.jks', 'newer')] });
+    const replaced = await invoke<ProjectEnvironment>(
+      IPC.environments.replaceOtherFile,
+      environment.id,
+      fileId,
+    );
+    expect(replaced.otherFiles).toEqual([
+      expect.objectContaining({ id: fileId, fileName: 'upload.jks', size: 5 }),
+    ]);
+
+    queueDialog('showOpenDialog', { canceled: true, filePaths: [] });
+    expect(await invoke(IPC.environments.replaceOtherFile, environment.id, fileId)).toBeNull();
+    expect(storedEnvironments()[0].otherFiles?.[0].size).toBe(5);
+  });
+
+  it('removes one, and says so when a file is already gone', async () => {
+    const { environment, fileId } = await savedKeystore();
+    await invoke(IPC.environments.removeOtherFile, environment.id, fileId);
+    const [listed] = await invoke<ProjectEnvironment[]>(IPC.environments.list, PROJECT_ID);
+    expect(listed.otherFiles).toEqual([]);
+    await expect(
+      invoke(IPC.environments.saveOtherFileCopy, environment.id, fileId),
+    ).rejects.toThrow('That file no longer exists.');
+  });
+
+  it('refuses to keep a file when nothing can encrypt it', async () => {
+    const environment = await newEnvironment();
+    electronState.encryptionAvailable = false;
+    await expect(add(environment.id, onDisk('upload.jks'))).rejects.toThrow(
+      'Secure storage is not available',
+    );
+    expect(storedEnvironments()[0].otherFiles ?? []).toEqual([]);
   });
 });
 

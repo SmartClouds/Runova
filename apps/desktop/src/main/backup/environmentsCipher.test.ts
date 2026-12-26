@@ -225,6 +225,52 @@ describe('sealing and unsealing', () => {
     expect(rows[0].files[0].content).toContain('API_KEY=abc');
   });
 
+  it('carries other files, bytes and all, to a computer with another keychain', async () => {
+    const bytes = Buffer.from([0xfe, 0xed, 0xfe, 0xed, 0x00, 0xff, 0x0a]);
+    writeEnvironments([
+      environment({
+        otherFiles: [
+          {
+            id: 'o1',
+            fileName: 'upload.jks',
+            size: bytes.length,
+            updatedAt: 5,
+            contentEnvelope: localEnvelope(bytes.toString('base64')),
+          },
+        ],
+      }),
+    ]);
+    const section = await sealEnvironments('password');
+    const rows = (await unsealEnvironments(section, 'password')) as unknown[];
+    expect(JSON.stringify(rows)).not.toContain('contentEnvelope');
+
+    const { environments, skipped } = await toStoredEnvironments(rows, new Set(['p1']));
+    expect(skipped).toBe(0);
+    const [file] = environments[0].otherFiles ?? [];
+    expect(file).toMatchObject({ id: 'o1', fileName: 'upload.jks', size: 7, updatedAt: 5 });
+    expect(Buffer.from(await decryptSecret(file.contentEnvelope), 'base64')).toEqual(bytes);
+  });
+
+  it('moves other files to the new passkey with everything else', async () => {
+    writeEnvironments([
+      environment({
+        otherFiles: [
+          {
+            id: 'o1',
+            fileName: 'upload.jks',
+            size: 3,
+            updatedAt: 5,
+            contentEnvelope: localEnvelope('a2V5'),
+          },
+        ],
+      }),
+    ]);
+    expect(await setPasskey('a servers passkey')).toEqual({ ok: true });
+    const [file] = (await store.getProjectEnvironments())[0].otherFiles ?? [];
+    expect(file.contentEnvelope.mode).toBe('passphrase');
+    expect(await decryptSecret(file.contentEnvelope)).toBe('a2V5');
+  });
+
   it("carries each file's history in the clear inside the sealed section", async () => {
     const base = environment();
     writeEnvironments([
@@ -460,6 +506,31 @@ describe('toStoredEnvironments', () => {
     expect(await decryptSecret(stored.credentials[0].notesEnvelope as SecretEnvelope)).toBe(
       'a note',
     );
+  });
+
+  it('drops other files that do not hold up, and a second one with the same name', async () => {
+    const good = { id: 'o1', fileName: 'upload.jks', content: 'a2V5', updatedAt: 5 };
+    const { environments, skipped } = await toStoredEnvironments(
+      [
+        {
+          ...row,
+          otherFiles: [
+            good,
+            { ...good, id: 'o2' },
+            { ...good, id: 'o3', fileName: '../../.ssh/authorized_keys' },
+            { ...good, id: 'o4', fileName: '.env' },
+            { ...good, id: 'o5', fileName: 'broken.jks', content: 'not base64!' },
+            { ...good, id: 'o6', fileName: 'none.jks', content: undefined },
+            'nonsense',
+          ],
+        },
+      ],
+      projects,
+    );
+    expect(environments[0].otherFiles).toEqual([
+      expect.objectContaining({ id: 'o1', fileName: 'upload.jks', size: 3 }),
+    ]);
+    expect(skipped).toBe(6);
   });
 
   it('encrypts under the passkey when one is unlocked', async () => {

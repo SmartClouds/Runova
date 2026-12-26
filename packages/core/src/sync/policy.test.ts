@@ -93,6 +93,10 @@ describe('field names', () => {
     expect(syncCollection('environments').fields.secret).toEqual(['files', 'credentials']);
   });
 
+  it('never sends an environment’s other files, such as a keystore', () => {
+    expect(syncCollection('environments').fields.device).toEqual(['otherFiles']);
+  });
+
   it('sends an error tracking connection only whole and sealed, since it is nothing without its token', () => {
     const collection = syncCollection('error-tracking');
     expect(collection.allSecret).toBe(true);

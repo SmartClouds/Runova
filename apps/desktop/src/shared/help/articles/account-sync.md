@@ -30,7 +30,7 @@ To add a passkey, open **Security** on runovahq.com and click **Add a passkey**.
 
 A project you made on one computer arrives on the others without a folder, because the same project usually lives somewhere else on each one. Its card shows **Choose folder**. Pick where the project is on this computer, and that choice stays here: your other computers keep their own folders.
 
-The pairing of a remote device, a private key file's path and caches never sync either.
+The pairing of a remote device, a private key file's path, the other files of an environment (a keystore, say) and caches never sync either.
 
 ## Encryption
 

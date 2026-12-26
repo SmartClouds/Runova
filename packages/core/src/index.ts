@@ -58,6 +58,7 @@ export * from './deploy/wordpress/protocol.js';
 export * from './deploy/wordpress/syncPlan.js';
 export * from './devSetup/index.js';
 export * from './env/dotenv.js';
+export * from './env/otherFiles.js';
 export * from './errorTracking/index.js';
 export * from './git/commitMessage.js';
 export * from './git/forge.js';

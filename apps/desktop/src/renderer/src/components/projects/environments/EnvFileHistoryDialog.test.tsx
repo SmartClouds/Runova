@@ -50,6 +50,7 @@ const environment: ProjectEnvironment = {
   kind: 'production',
   order: 0,
   files: [file],
+  otherFiles: [],
   credentials: [],
   createdAt: NOW - 100 * HOUR,
   updatedAt: NOW - HOUR,

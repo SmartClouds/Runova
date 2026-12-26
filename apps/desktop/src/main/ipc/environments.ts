@@ -1,4 +1,11 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, type OpenDialogOptions } from 'electron';
+import {
+  BrowserWindow,
+  clipboard,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  type OpenDialogOptions,
+} from 'electron';
 import type {
   EnvImportPick,
   LinkEnvFileInput,
@@ -7,6 +14,14 @@ import type {
   SaveEnvironmentInput,
 } from '../../shared/apiTypes';
 import { IPC } from '../../shared/ipcChannels';
+import {
+  addOtherFiles,
+  otherFileCopyPath,
+  otherFilesFolder,
+  removeOtherFile,
+  replaceOtherFile,
+  writeOtherFileCopy,
+} from '../environments/otherFiles';
 import {
   envCredentialSecret,
   envFileHistory,
@@ -42,6 +57,15 @@ export {
   resolveProjectEnvironment,
   toPublicEnvironment,
 } from '../environments/service';
+
+/** The files picked in a dialog on top of the window that asked; none when it was cancelled. */
+async function pickFiles(event: IpcMainInvokeEvent, options: OpenDialogOptions): Promise<string[]> {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const result = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled ? [] : result.filePaths;
+}
 
 export function registerEnvironmentHandlers(): void {
   ipcMain.handle(IPC.environments.list, (_event, projectId: string) => listEnvironments(projectId));
@@ -122,11 +146,7 @@ export function registerEnvironmentHandlers(): void {
       // Env files start with a dot, which macOS and Linux hide by default.
       properties: ['openFile', 'showHiddenFiles'],
     };
-    const win = BrowserWindow.fromWebContents(event.sender);
-    const result = win
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options);
-    const picked = result.canceled ? undefined : result.filePaths[0];
+    const [picked] = await pickFiles(event, options);
     return picked ? envLinkPathFor(projectId, picked) : null;
   });
   ipcMain.handle(
@@ -139,5 +159,49 @@ export function registerEnvironmentHandlers(): void {
   );
   ipcMain.handle(IPC.environments.unlinkFile, (_event, environmentId: string, fileId: string) =>
     unlinkEnvFile(environmentId, fileId),
+  );
+  ipcMain.handle(IPC.environments.addOtherFiles, async (event, environmentId: string) => {
+    const paths = await pickFiles(event, {
+      title: 'Add files to this environment',
+      buttonLabel: 'Add',
+      defaultPath: await otherFilesFolder(environmentId),
+      properties: ['openFile', 'multiSelections', 'showHiddenFiles'],
+    });
+    return paths.length > 0 ? addOtherFiles(environmentId, paths) : null;
+  });
+  ipcMain.handle(
+    IPC.environments.addOtherFilePaths,
+    (_event, environmentId: string, paths: string[]) => addOtherFiles(environmentId, paths),
+  );
+  ipcMain.handle(
+    IPC.environments.replaceOtherFile,
+    async (event, environmentId: string, fileId: string) => {
+      const [picked] = await pickFiles(event, {
+        title: 'Replace with a newer file',
+        buttonLabel: 'Replace',
+        defaultPath: await otherFilesFolder(environmentId),
+        properties: ['openFile', 'showHiddenFiles'],
+      });
+      return picked ? replaceOtherFile(environmentId, fileId, picked) : null;
+    },
+  );
+  ipcMain.handle(
+    IPC.environments.saveOtherFileCopy,
+    async (event, environmentId: string, fileId: string) => {
+      const options = {
+        title: 'Save a copy',
+        defaultPath: await otherFileCopyPath(environmentId, fileId),
+      };
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const result = win
+        ? await dialog.showSaveDialog(win, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      return writeOtherFileCopy(environmentId, fileId, result.filePath);
+    },
+  );
+  ipcMain.handle(
+    IPC.environments.removeOtherFile,
+    (_event, environmentId: string, fileId: string) => removeOtherFile(environmentId, fileId),
   );
 }

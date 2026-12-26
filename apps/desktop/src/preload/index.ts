@@ -115,6 +115,7 @@ import type {
 } from '../shared/apiClientTypes';
 import type {
   ActiveScan,
+  AddOtherFilesResult,
   AddPromptHistoryInput,
   AddUsedSkillInput,
   AddUsedSkillResult,
@@ -276,6 +277,7 @@ import type {
   NotificationSendResult,
   OllamaConnectionTest,
   OpenSessionSummary,
+  OtherFileCopyResult,
   PackageScanResult,
   PackageUpdateProgress,
   PackageUpdateRequest,
@@ -3179,6 +3181,18 @@ const environments = {
     ipcRenderer.invoke(IPC.environments.linkFile, input),
   unlinkFile: (environmentId: string, fileId: string): Promise<ProjectEnvironment> =>
     ipcRenderer.invoke(IPC.environments.unlinkFile, environmentId, fileId),
+  /** Picks files that aren't env files (a keystore, a certificate) and saves them. Null on cancel. */
+  addOtherFiles: (environmentId: string): Promise<AddOtherFilesResult | null> =>
+    ipcRenderer.invoke(IPC.environments.addOtherFiles, environmentId),
+  addOtherFilePaths: (environmentId: string, paths: string[]): Promise<AddOtherFilesResult> =>
+    ipcRenderer.invoke(IPC.environments.addOtherFilePaths, environmentId, paths),
+  replaceOtherFile: (environmentId: string, fileId: string): Promise<ProjectEnvironment | null> =>
+    ipcRenderer.invoke(IPC.environments.replaceOtherFile, environmentId, fileId),
+  /** Writes a copy where the save dialog says. The contents never come through here. */
+  saveOtherFileCopy: (environmentId: string, fileId: string): Promise<OtherFileCopyResult | null> =>
+    ipcRenderer.invoke(IPC.environments.saveOtherFileCopy, environmentId, fileId),
+  removeOtherFile: (environmentId: string, fileId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.environments.removeOtherFile, environmentId, fileId),
   /** A linked file changed a project's environments. Returns a function that stops listening. */
   onChanged: (callback: (event: { projectId: string }) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: { projectId: string }): void =>

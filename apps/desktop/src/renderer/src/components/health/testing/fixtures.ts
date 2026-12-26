@@ -28,6 +28,7 @@ export function environment(overrides: Partial<ProjectEnvironment> = {}): Projec
     kind: 'production',
     order: 0,
     files: [],
+    otherFiles: [],
     credentials: [],
     createdAt: NOW,
     updatedAt: NOW,

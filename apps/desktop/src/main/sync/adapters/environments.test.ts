@@ -1,3 +1,4 @@
+import { splitFields, syncCollection } from '@runova/core';
 import { describe, expect, it } from 'vitest';
 import type { StoredProjectEnvironment } from '../../../shared/apiTypes';
 import { memorySecrets, sealed } from '../testing/memorySecrets';
@@ -84,6 +85,26 @@ describe('environmentsAdapter', () => {
     expect(opened?.value.files).toEqual([expect.objectContaining({ link })]);
     await environmentsAdapter(store, memorySecrets()).apply(opened as never);
     expect(store.get()[0].files[0].link).toEqual(link);
+  });
+
+  it('keeps other files out of everything that travels', async () => {
+    const keystore = {
+      id: 'o1',
+      fileName: 'upload.jks',
+      size: 3,
+      updatedAt: 4,
+      contentEnvelope: sealed('a2V5'),
+    };
+    const store = memoryStore([environment({ otherFiles: [keystore] })]);
+    const [item] = await environmentsAdapter(store, memorySecrets()).list();
+    const split = splitFields(item?.value ?? {}, syncCollection('environments').fields);
+
+    expect(JSON.stringify([split.shared, split.secret])).not.toMatch(/upload\.jks|a2V5/);
+    expect(split.device).toHaveProperty('otherFiles');
+
+    // The engine puts the per-device part back before it applies a change, so the file stays.
+    await environmentsAdapter(store, memorySecrets()).apply(item as never);
+    expect(store.get()[0].otherFiles).toEqual([keystore]);
   });
 
   it('starts an environment with no files or logins when they stayed on the other computer', async () => {

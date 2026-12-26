@@ -25,7 +25,7 @@ A backup includes:
 - Skill repositories, MCP repositories, favorite skills and skill audit results
 - Blueprints, Blueprint presets, Blueprint revisions and Blueprint attachments
 - The activity log and your notification inbox
-- Project environments (env files and credentials), only when you choose to include them and set a password
+- Project environments (env files, other files such as keystores, and credentials), only when you choose to include them and set a password
 - The Vault, if you have one and leave **Include the Vault** on
 
 A backup does not include saved SSH and Remote Desktop servers, Deploy servers, API Client collections, your custom keyboard shortcuts, installed tools, downloaded voice models or the image files of pets you added yourself. Back those up separately if you rely on them.
@@ -39,7 +39,7 @@ Blueprint attachments travel inside the backup as files. A single attachment ove
 1. Open **Settings**, **Data**, **Backup & restore**.
 2. In the **Export** panel choose what to include:
    - **Compress as .zip** (off by default) saves a zip file instead of a plain JSON file. The zip is smaller but it is not password protected.
-   - **Include project environments** (off by default) adds the env files and credentials of your project environments. Turning it on shows two password boxes. See the next section.
+   - **Include project environments** (off by default) adds the env files, other files and credentials of your project environments. Turning it on shows two password boxes. See the next section.
    - **Include the Vault (stays encrypted with its master password)** (on by default) adds your Vault file. It stays locked with its master password, so the backup needs no extra password for it.
 3. Click **Export backup**. A save dialog opens with a name like `runova-backup-YYYY-MM-DD.json` (or `.zip`), using today's date. Choose where to save it.
 4. A message says "Backup saved to" followed by the path.

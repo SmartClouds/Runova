@@ -193,6 +193,15 @@ export const IPC = {
     linkFile: 'environments:linkFile',
     // (environmentId, fileId) -> ProjectEnvironment
     unlinkFile: 'environments:unlinkFile',
+    // (environmentId) -> AddOtherFilesResult | null; picks files with a dialog, null when cancelled
+    addOtherFiles: 'environments:addOtherFiles',
+    // (environmentId, paths) -> AddOtherFilesResult; files dropped on the tab
+    addOtherFilePaths: 'environments:addOtherFilePaths',
+    // (environmentId, fileId) -> ProjectEnvironment | null; new contents from a dialog
+    replaceOtherFile: 'environments:replaceOtherFile',
+    // (environmentId, fileId) -> OtherFileCopyResult | null; writes a copy where a dialog says
+    saveOtherFileCopy: 'environments:saveOtherFileCopy',
+    removeOtherFile: 'environments:removeOtherFile',
     /** main -> renderer: { projectId }, after a linked file changed a project's environments. */
     onChanged: 'environments:onChanged',
   },

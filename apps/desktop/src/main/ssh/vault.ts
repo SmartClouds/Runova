@@ -178,6 +178,16 @@ async function prepareRewrite(
           contentEnvelope: await move(file.contentEnvelope),
         })),
       ),
+      ...(environment.otherFiles
+        ? {
+            otherFiles: await Promise.all(
+              environment.otherFiles.map(async (file) => ({
+                ...file,
+                contentEnvelope: await move(file.contentEnvelope),
+              })),
+            ),
+          }
+        : {}),
       credentials: await Promise.all(
         environment.credentials.map(async (credential) => ({
           ...credential,

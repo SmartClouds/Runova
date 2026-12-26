@@ -4,7 +4,9 @@ import {
   ENVIRONMENT_KINDS,
   type EnvironmentKind,
   isEnvFileName,
+  isOtherFileName,
   MAX_ENV_FILE_BYTES,
+  MAX_OTHER_FILE_BYTES,
 } from '@runova/core';
 import type {
   EnvFileLink,
@@ -13,6 +15,7 @@ import type {
   StoredEnvCredential,
   StoredEnvFile,
   StoredEnvFileVersion,
+  StoredEnvOtherFile,
   StoredProjectEnvironment,
 } from '../../shared/apiTypes';
 import { decryptWithKey, deriveKey, encryptWithKey } from '../crypto/aesGcm';
@@ -65,6 +68,14 @@ interface PlainEnvFile {
   history?: PlainEnvFileVersion[];
 }
 
+interface PlainEnvOtherFile {
+  id: string;
+  fileName: string;
+  /** The file's bytes as base64. */
+  content: string;
+  updatedAt: number;
+}
+
 interface PlainEnvCredential {
   id: string;
   label: string;
@@ -84,6 +95,8 @@ interface PlainEnvironment {
   createdAt: number;
   updatedAt: number;
   files: PlainEnvFile[];
+  /** Missing from backups made before other files could be kept. */
+  otherFiles?: PlainEnvOtherFile[];
   credentials: PlainEnvCredential[];
 }
 
@@ -101,7 +114,7 @@ export async function sealEnvironments(password: string): Promise<EncryptedEnvir
     versionsByFile.set(version.fileId, list);
   }
   const plain: PlainEnvironment[] = await Promise.all(
-    stored.map(async ({ files, credentials, ...environment }) => ({
+    stored.map(async ({ files, otherFiles, credentials, ...environment }) => ({
       ...environment,
       files: await Promise.all(
         files.map(async ({ contentEnvelope, keyCount: _keyCount, ...file }) => ({
@@ -119,6 +132,12 @@ export async function sealEnvironments(password: string): Promise<EncryptedEnvir
               }),
             ),
           ),
+        })),
+      ),
+      otherFiles: await Promise.all(
+        (otherFiles ?? []).map(async ({ contentEnvelope, size: _size, ...file }) => ({
+          ...file,
+          content: await decryptSecret(contentEnvelope),
         })),
       ),
       credentials: await Promise.all(
@@ -300,6 +319,24 @@ async function buildVersion(
   return version;
 }
 
+async function buildOtherFile(entry: unknown): Promise<StoredEnvOtherFile | null> {
+  if (!isRecord(entry)) return null;
+  const fileId = id(entry.id);
+  const { fileName, content } = entry;
+  if (!fileId || typeof fileName !== 'string' || !isOtherFileName(fileName)) return null;
+  if (typeof content !== 'string') return null;
+  // Node skips what isn't base64, so only text that comes back the same really was.
+  const bytes = Buffer.from(content, 'base64');
+  if (bytes.length > MAX_OTHER_FILE_BYTES || bytes.toString('base64') !== content) return null;
+  return {
+    id: fileId,
+    fileName,
+    size: bytes.length,
+    updatedAt: time(entry.updatedAt),
+    contentEnvelope: await encryptSecret(content),
+  };
+}
+
 async function buildCredential(entry: unknown): Promise<StoredEnvCredential | null> {
   if (!isRecord(entry)) return null;
   const credentialId = id(entry.id);
@@ -366,6 +403,12 @@ export async function toStoredEnvironments(
         history.push(version);
       }
     }
+    const otherFiles: StoredEnvOtherFile[] = [];
+    for (const entry of Array.isArray(row.otherFiles) ? row.otherFiles : []) {
+      const file = await buildOtherFile(entry);
+      if (file && !otherFiles.some((f) => f.fileName === file.fileName)) otherFiles.push(file);
+      else skipped++;
+    }
     const credentials: StoredEnvCredential[] = [];
     for (const entry of Array.isArray(row.credentials) ? row.credentials : []) {
       const credential = await buildCredential(entry);
@@ -382,6 +425,7 @@ export async function toStoredEnvironments(
         : 'custom',
       order: typeof row.order === 'number' && Number.isFinite(row.order) ? row.order : 0,
       files,
+      otherFiles,
       credentials,
       createdAt: time(row.createdAt),
       updatedAt: time(row.updatedAt),

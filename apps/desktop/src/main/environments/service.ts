@@ -59,6 +59,9 @@ export function toPublicEnvironment(environment: StoredProjectEnvironment): Proj
       versionCount: versionCounts.get(file.id) ?? 0,
       ...(link ? { link: { path: link.path, state: envFileLinkState(file.id) } } : {}),
     })),
+    otherFiles: (environment.otherFiles ?? []).map(
+      ({ contentEnvelope: _content, ...file }) => file,
+    ),
     credentials: environment.credentials.map(
       ({ secretEnvelope, notesEnvelope, ...credential }) => ({
         ...credential,
@@ -75,7 +78,7 @@ export function toPublicEnvironment(environment: StoredProjectEnvironment): Proj
  */
 let updateQueue: Promise<unknown> = Promise.resolve();
 
-function mutate<T>(
+export function mutateEnvironments<T>(
   change: (environments: StoredProjectEnvironment[]) => Promise<T> | T,
   /** Says whether the change touched anything worth writing; a check that found nothing doesn't. */
   changed: (result: T) => boolean = () => true,
@@ -146,7 +149,7 @@ export async function resolveProjectEnvironment(
   };
 }
 
-function findEnvironment(
+export function findEnvironment(
   environments: StoredProjectEnvironment[],
   id: string,
 ): StoredProjectEnvironment {
@@ -155,7 +158,7 @@ function findEnvironment(
   return environment;
 }
 
-async function readEnvironment(id: string): Promise<StoredProjectEnvironment> {
+export async function readEnvironment(id: string): Promise<StoredProjectEnvironment> {
   return findEnvironment(await store.getProjectEnvironments(), id);
 }
 
@@ -239,7 +242,7 @@ async function writeFileRecord(
   environment.updatedAt = record.updatedAt;
 }
 
-async function requireProject(projectId: string): Promise<Project> {
+export async function requireProject(projectId: string): Promise<Project> {
   const project = (await store.getProjects()).find((p) => p.id === projectId);
   if (!project) throw new Error('That project no longer exists.');
   return project;
@@ -284,6 +287,7 @@ function newEnvironment(
     kind: cleanKind(kind),
     order: siblings.reduce((max, e) => Math.max(max, e.order + 1), 0),
     files: [],
+    otherFiles: [],
     credentials: [],
     createdAt: now,
     updatedAt: now,
@@ -320,7 +324,7 @@ export async function listEnvironments(projectId: string): Promise<ProjectEnviro
 }
 
 export function saveEnvironment(input: SaveEnvironmentInput): Promise<ProjectEnvironment> {
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     if (!input.id) {
       await requireProject(input.projectId);
       return toPublicEnvironment(
@@ -336,7 +340,7 @@ export function saveEnvironment(input: SaveEnvironmentInput): Promise<ProjectEnv
 }
 
 export async function removeEnvironment(id: string): Promise<void> {
-  await mutate((environments) => {
+  await mutateEnvironments((environments) => {
     const index = environments.findIndex((e) => e.id === id);
     if (index >= 0) environments.splice(index, 1);
     envFileHistoryDb.removeForEnvironment(id);
@@ -346,7 +350,7 @@ export async function removeEnvironment(id: string): Promise<void> {
 }
 
 export function reorderEnvironments(projectId: string, orderedIds: string[]): Promise<void> {
-  return mutate((environments) => {
+  return mutateEnvironments((environments) => {
     for (const environment of environments) {
       if (environment.projectId !== projectId) continue;
       const position = orderedIds.indexOf(environment.id);
@@ -356,7 +360,7 @@ export function reorderEnvironments(projectId: string, orderedIds: string[]): Pr
 }
 
 export async function saveEnvFile(input: SaveEnvFileInput): Promise<ProjectEnvironment> {
-  const { saved, write } = await mutate(async (environments) => {
+  const { saved, write } = await mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, input.environmentId);
     assertFileName(input.fileName);
     assertContentSize(input.content);
@@ -381,7 +385,7 @@ export async function saveEnvFile(input: SaveEnvFileInput): Promise<ProjectEnvir
 }
 
 export function removeEnvFile(environmentId: string, fileId: string): Promise<void> {
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, environmentId);
     environment.files = environment.files.filter((f) => f.id !== fileId);
     environment.updatedAt = Date.now();
@@ -420,7 +424,7 @@ export async function restoreEnvFileVersion(
   fileId: string,
   versionId: string,
 ): Promise<ProjectEnvironment> {
-  const { saved, write } = await mutate(async (environments) => {
+  const { saved, write } = await mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, environmentId);
     const index = environment.files.findIndex((f) => f.id === fileId);
     if (index < 0) throw new Error('That env file no longer exists.');
@@ -437,7 +441,7 @@ export async function restoreEnvFileVersion(
 }
 
 export function saveEnvCredential(input: SaveEnvCredentialInput): Promise<ProjectEnvironment> {
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, input.environmentId);
     const label = String(input.label ?? '').trim();
     if (!label) throw new Error('Give the credential a label.');
@@ -461,7 +465,7 @@ export function saveEnvCredential(input: SaveEnvCredentialInput): Promise<Projec
 }
 
 export function removeEnvCredential(environmentId: string, credentialId: string): Promise<void> {
-  return mutate((environments) => {
+  return mutateEnvironments((environments) => {
     const environment = findEnvironment(environments, environmentId);
     environment.credentials = environment.credentials.filter((c) => c.id !== credentialId);
     environment.updatedAt = Date.now();
@@ -514,7 +518,7 @@ export async function importEnvFromFolder(
   picks: EnvImportPick[],
 ): Promise<EnvImportResult> {
   const project = await requireProject(projectId);
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     const errors: string[] = [];
     let imported = 0;
     // Several files can ask for the same new environment; they should land in one.
@@ -600,7 +604,7 @@ export async function writeEnvToFolder(
 /* Linked files: a saved env file that follows a file in the project folder (see fileLinks.ts). */
 
 /** A path relative to the project folder that leaves it. */
-function leavesFolder(inside: string): boolean {
+export function leavesFolder(inside: string): boolean {
   return !inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside);
 }
 
@@ -744,7 +748,7 @@ export async function inspectEnvLinkFile(
  * confirmed here.
  */
 export function linkEnvFile(input: LinkEnvFileInput): Promise<ProjectEnvironment> {
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, input.environmentId);
     const index = environment.files.findIndex((f) => f.id === input.fileId);
     if (index < 0) throw new Error('That env file no longer exists.');
@@ -761,7 +765,7 @@ export function linkEnvFile(input: LinkEnvFileInput): Promise<ProjectEnvironment
 
 /** Stops following the file. The saved contents and their history stay as they are. */
 export function unlinkEnvFile(environmentId: string, fileId: string): Promise<ProjectEnvironment> {
-  return mutate(async (environments) => {
+  return mutateEnvironments(async (environments) => {
     const environment = findEnvironment(environments, environmentId);
     const file = findFile(environment, fileId);
     delete file.link;
@@ -815,7 +819,7 @@ export async function linkedEnvFiles(): Promise<LinkedEnvFile[]> {
  * the vault is locked, so the link manager can wait for the unlock.
  */
 export function updateEnvFileFromDisk(linked: LinkedEnvFile): Promise<LinkUpdateOutcome> {
-  return mutate<LinkUpdateOutcome>(
+  return mutateEnvironments<LinkUpdateOutcome>(
     async (environments) => {
       const environment = environments.find((e) => e.id === linked.environmentId);
       const index = environment?.files.findIndex((f) => f.id === linked.fileId) ?? -1;
