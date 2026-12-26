@@ -433,6 +433,13 @@ jobs:
           path: apps/website/web/node_modules/.astro/assets
           key: ${{ steps.astro-assets.outputs.cache-primary-key }}
 
+      # Built before Playwright for the same reason as the site. A cold build takes 3 to 6 minutes on
+      # this host, depending on what the other runner does. Left to the admin stack's launcher, which
+      # runs the same command (e2e/admin/stack.ts), it used up the 7 minutes Playwright gives that
+      # stack to start, and no test ran.
+      - name: Build the API
+        run: dotnet build ../api/src/Runova.Website.Api/Runova.Website.Api.csproj -c Release --nologo -v q
+
       # The job container has the system libraries Chromium needs (.github/ci-container) and no
       # root to install more, so this only downloads the browser. It lands in the runner user's
       # home, where the next job finds it.

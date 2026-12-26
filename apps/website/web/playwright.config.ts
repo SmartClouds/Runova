@@ -59,6 +59,8 @@ export default defineConfig({
     {
       // Needs Docker and the .NET SDK. It waits for the build above, then serves the same dist.
       command: 'node e2e/admin/stack.ts',
+      // Its few progress lines, so a start that runs out of time says which part was slow.
+      stdout: 'pipe',
       url: `${ADMIN_BASE_URL}/account/sign-in`,
       ignoreHTTPSErrors: true,
       env: { E2E_PORT: String(port) },
