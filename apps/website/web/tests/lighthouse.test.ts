@@ -85,7 +85,7 @@ describe('lighthouserc', () => {
     expect(script).toContain('CHROME_PATH');
   });
 
-  it('keeps the stack budgets and run count, so waiting for a quiet host is the only allowance', () => {
+  it('keeps the stack budgets and run count, so a busy host is the only allowance', () => {
     const stack = JSON.parse(
       readFileSync(new URL('../lighthouserc.stack.json', import.meta.url), 'utf8'),
     );
@@ -94,14 +94,16 @@ describe('lighthouserc', () => {
     expect(stack.ci.assert.assertions).toEqual(assert.assertions);
   });
 
-  it('waits for a quiet host before collecting each stack URL, then asserts them all at once', () => {
+  // measurePages.test.ts has the order: wait, collect, and collect again only after a busy host.
+  it('collects each stack URL by way of measurePages, then asserts them all at once', () => {
     const script = readFileSync(new URL('../scripts/lighthouseStack.ts', import.meta.url), 'utf8');
-    expect(script).toContain('waitForQuietHost');
+    expect(script).toContain('measurePages(');
+    expect(script).toContain('waitForQuietHost(');
+    expect(script).toContain('isHostQuiet(');
     expect(script).toContain("'collect'");
     expect(script).toContain('--additive');
     expect(script).toContain("'assert'");
     expect(script).toContain("'upload'");
-    expect(script.indexOf('waitForQuietHost(')).toBeLessThan(script.indexOf("'collect'"));
   });
 
   it('keeps the lhci output out of git', () => {

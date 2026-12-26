@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CpuTimes, parseProcStat, waitForQuietHost } from '../scripts/quietHost';
+import { type CpuTimes, isHostQuiet, parseProcStat, waitForQuietHost } from '../scripts/quietHost';
 
 const STAT = `cpu  4705 356 584 3699176 23 0 1 7 11 13
 cpu0 1393280 32966 572056 13343292 6130 0 17875 0 23933 0
@@ -93,5 +93,24 @@ describe('waitForQuietHost', () => {
     const host = fakeHost([0.95]);
     const result = await waitForQuietHost({ ...host, ...options, read: () => null });
     expect(result).toEqual({ quiet: true, waitedMs: 0 });
+  });
+});
+
+describe('isHostQuiet', () => {
+  const options = { threshold: 0.25, sampleMs: 5000 };
+
+  it('looks once and does not wait for a busy host', async () => {
+    const host = fakeHost([0.8, 0.1]);
+    expect(await isHostQuiet({ ...host, ...options })).toBe(false);
+    expect(host.now()).toBe(5000);
+    expect(host.lines).toEqual(['Host CPU 80% busy right after measuring']);
+  });
+
+  it('says a host under the threshold is quiet', async () => {
+    expect(await isHostQuiet({ ...fakeHost([0.1]), ...options })).toBe(true);
+  });
+
+  it('takes the host for quiet where its load cannot be read (not Linux)', async () => {
+    expect(await isHostQuiet({ ...fakeHost([0.9]), ...options, read: () => null })).toBe(true);
   });
 });

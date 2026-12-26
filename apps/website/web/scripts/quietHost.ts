@@ -57,6 +57,31 @@ export interface QuietHostOptions {
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
+/** The busy share of all CPUs over one sample, or null where it cannot be read. */
+async function busyShare(
+  read: QuietHostOptions['read'],
+  sleep: QuietHostOptions['sleep'],
+  sampleMs: number,
+): Promise<number | null> {
+  const before = read();
+  if (!before) return null;
+  await sleep(sampleMs);
+  const after = read();
+  if (!after) return null;
+  const elapsed = after.total - before.total;
+  return elapsed > 0 ? (after.busy - before.busy) / elapsed : 0;
+}
+
+/** One look at the host, without waiting for it: whether it is quiet over one sample. */
+export async function isHostQuiet(
+  options: Pick<QuietHostOptions, 'read' | 'sleep' | 'log' | 'threshold' | 'sampleMs'>,
+): Promise<boolean> {
+  const share = await busyShare(options.read, options.sleep, options.sampleMs);
+  if (share === null) return true;
+  options.log(`Host CPU ${percent(share)} busy right after measuring`);
+  return share < options.threshold;
+}
+
 export async function waitForQuietHost(
   options: QuietHostOptions,
 ): Promise<{ quiet: boolean; waitedMs: number }> {
@@ -66,14 +91,8 @@ export async function waitForQuietHost(
   let quietInARow = 0;
 
   while (waited() < maxWaitMs) {
-    const before = read();
-    if (!before) return { quiet: true, waitedMs: waited() };
-    await sleep(sampleMs);
-    const after = read();
-    if (!after) return { quiet: true, waitedMs: waited() };
-
-    const elapsed = after.total - before.total;
-    const share = elapsed > 0 ? (after.busy - before.busy) / elapsed : 0;
+    const share = await busyShare(read, sleep, sampleMs);
+    if (share === null) return { quiet: true, waitedMs: waited() };
     quietInARow = share < threshold ? quietInARow + 1 : 0;
     log(
       `Host CPU ${percent(share)} busy (quiet under ${percent(threshold)}, ${quietInARow}/${needed} quiet in a row, waited ${Math.round(waited() / 1000)} s)`,
