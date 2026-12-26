@@ -404,6 +404,13 @@ async fn a_dropped_link_picks_up_where_it_stopped_and_lands_once() {
     world.engine.send_files(5, picks, None, files);
 
     until_phase(&world, SendPhase::Done).await;
+    // The computer notes how it went just after the phone hears that everything landed.
+    for _ in 0..800 {
+        if world.computer.send_outcomes.lock().unwrap().len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     let phases: Vec<SendPhase> = world
         .views
         .0

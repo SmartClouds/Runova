@@ -11,6 +11,7 @@ use runova_mail::letters::MailError;
 use runova_mail::news::{MailNews, NewLetter, News, ReplyState};
 use serde_json::json;
 use std::sync::Arc;
+use std::time::Duration;
 
 fn text_of(error: MailError) -> String {
     let MailError::Refused { text, .. } = error;
@@ -33,6 +34,29 @@ async fn asleep(server: &FakeServer) -> App {
 
 async fn look(app: &App) -> News {
     app.core.news(tag_of(SAM)).await.unwrap()
+}
+
+/// Opens a letter until it is on the phone. It is only kept once the list has caught up with it, and
+/// from then on it opens without a word to the server.
+async fn keep(app: &App, server: &FakeServer, id: &str) {
+    let path = format!("GET /api/v1/mail/messages/{id}?");
+    for _ in 0..1_000 {
+        let asked = server.count(&path);
+        let paper = Paper {
+            ink: "#111".to_owned(),
+            link: "#00f".to_owned(),
+            is_dark: false,
+        };
+        app.core
+            .letter(SAM.to_owned(), id.to_owned(), paper, false)
+            .await
+            .unwrap();
+        if server.count(&path) == asked {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the letter was never kept")
 }
 
 /// What the notification extension of iOS has: the sign-ins, and nothing else of the app.
@@ -426,15 +450,7 @@ async fn an_answer_to_a_letter_that_is_here_goes_out_later() {
     let app = asleep(&server).await;
     let (_, [_, _, last]) = talk(&server);
     let letter = look(&app).await.letters.remove(0);
-    let paper = Paper {
-        ink: "#111".to_owned(),
-        link: "#00f".to_owned(),
-        is_dark: false,
-    };
-    app.core
-        .letter(SAM.to_owned(), last, paper, false)
-        .await
-        .unwrap();
+    keep(&app, &server, &last).await;
     server.edit(|s| s.is_down = true);
 
     let answered = app

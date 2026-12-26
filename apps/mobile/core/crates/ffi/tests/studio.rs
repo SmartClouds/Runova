@@ -3,6 +3,7 @@ mod common;
 use common::{World, connected};
 use runova_ffi::view::{Section, StudioRenderState, StudioStepState};
 use serde_json::{Value, json};
+use std::time::Duration;
 
 const FLICKS: i64 = 705_600_000;
 
@@ -243,12 +244,20 @@ async fn a_proposal_shows_before_and_after_and_can_be_applied() {
     assert_eq!(shown.summary, "Shorter");
     assert_eq!(shown.changes[0].fields[0].after, "Short");
 
-    world.computer.answer(
+    // The proposal goes only once the computer was asked to apply it, so a refresh can't take it first.
+    world.computer.keep_silent_on("studio.applyProposal");
+    world.engine.studio_apply_proposal();
+    for _ in 0..800 {
+        if !world.computer.params_of("studio.applyProposal").is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    world.computer.answer("studio.video", video(json!({})));
+    world.computer.answer_late(
         "studio.applyProposal",
         json!({"ok": true, "message": "Applied."}),
     );
-    world.computer.answer("studio.video", video(json!({})));
-    world.engine.studio_apply_proposal();
 
     world
         .until(
