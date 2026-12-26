@@ -70,8 +70,9 @@ describe('SshConnectionPool', () => {
       {
         endpoint: async () => ({
           ...(await sourceFor(fake).source.endpoint('srv-1')),
-          // A port of loopback nothing listens on stands in for the dead route.
-          host: '127.0.0.2',
+          // The fake server only listens on 127.0.0.1, so IPv6 loopback stands in for the dead route.
+          // It refuses at once everywhere, while macOS never answers for 127.0.0.2.
+          host: '::1',
           port: fake.port,
           directHost: fake.host,
         }),
@@ -85,9 +86,9 @@ describe('SshConnectionPool', () => {
     expect(pooled.connection.isOpen).toBe(true);
     expect(separate.connection.isOpen).toBe(true);
     expect(open.mock.calls.map(([endpoint]) => endpoint.host)).toEqual([
-      '127.0.0.2',
+      '::1',
       fake.host,
-      '127.0.0.2',
+      '::1',
       fake.host,
     ]);
     pooled.release();

@@ -262,7 +262,9 @@ public sealed class HtmlCleanerTests
         Assert.Contains("deep", Clean(html), StringComparison.Ordinal);
         Assert.Contains("deep", HtmlText.Of(html), StringComparison.Ordinal);
 
-        Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), $"{kind} took {started.Elapsed}");
+        // It takes seconds. A CI machine that ran another job as well and measured coverage took 20, so the
+        // limit is only there for work that grows out of hand.
+        Assert.True(started.Elapsed < TimeSpan.FromMinutes(2), $"{kind} took {started.Elapsed}");
     }
 
     /// <summary>The biggest newsletters have a few thousand elements, a table in a table for each block.</summary>

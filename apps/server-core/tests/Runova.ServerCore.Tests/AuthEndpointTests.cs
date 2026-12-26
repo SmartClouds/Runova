@@ -88,8 +88,9 @@ public sealed class AuthEndpointTests
         var locked = (await afterwards.Content.ReadFromJsonAsync<AuthError>(CoreJson.Options, TestContext.Current.CancellationToken))!;
         Assert.Equal(AuthErrorCode.LockedOut, locked.Code);
         Assert.NotNull(locked.LockedOutUntilUnixMs);
-        var remaining = DateTimeOffset.FromUnixTimeMilliseconds(locked.LockedOutUntilUnixMs!.Value) - DateTimeOffset.UtcNow;
-        Assert.InRange(remaining, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(15));
+        // By the core's own clock, which stands still here. By the real one, a slow machine used up the minute of slack.
+        var remaining = DateTimeOffset.FromUnixTimeMilliseconds(locked.LockedOutUntilUnixMs!.Value) - harness.Clock!.GetUtcNow();
+        Assert.InRange(remaining, TimeSpan.FromMinutes(15) - TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(15));
     }
 
     [Fact]

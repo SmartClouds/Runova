@@ -1,4 +1,4 @@
-import { mkdir, symlink } from 'node:fs/promises';
+import { mkdir, realpath, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempDirs } from '../../test/tempDir.js';
@@ -101,7 +101,8 @@ describe('checkStorageRoot', () => {
   });
 
   it('gives the folder as it really is on disk', async () => {
-    const base = await tempDir();
+    // macOS keeps its temp folder behind a link of its own (/var is /private/var).
+    const base = await realpath(await tempDir());
     const real = join(base, 'real');
     await mkdir(real);
     const link = join(base, 'link');

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
@@ -368,8 +369,14 @@ public sealed class DockerHubTests
         Assert.NotEmpty(echoed);
         Assert.Equal(0, ended[^1].ExitCode);
         Assert.Contains(Engine(harness).Changes, change => change.StartsWith("exec toolbox /bin/sh -c", StringComparison.Ordinal));
-        await Task.Delay(200, Cancel);
+        // The core records the closing after it has sent the last output, so that can still be on its way.
         var audit = await AuditAsync(harness);
+        for (var wait = Stopwatch.StartNew(); wait.Elapsed < TimeSpan.FromSeconds(30) && !audit.Exists(e => e.Action == "container.console-close");)
+        {
+            await Task.Delay(20, Cancel);
+            audit = await AuditAsync(harness);
+        }
+
         Assert.Contains(audit, e => e.Action == "container.console-open" && e.Result == "success" && e.Target == "toolbox");
         Assert.Contains(audit, e => e.Action == "container.console-close" && e.Result == "success" && e.Parameters!.Contains("\"exit\":\"0\"", StringComparison.Ordinal));
         Assert.DoesNotContain(audit, e => e.Parameters?.Contains("top-secret-word", StringComparison.Ordinal) == true);

@@ -185,6 +185,7 @@ public sealed class SshEventLinesTests
         var found = SshEventLines.Parse($"Failed password for invalid user x{bait} from 203.0.113.7 port 51234 ssh2", 1);
 
         Assert.Equal(IPAddress.Parse("203.0.113.7"), found?.Address);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"took {watch.Elapsed}");
+        // About 10 ms. The limit is far above that, as a starved machine once took 1.7 seconds.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
     }
 }

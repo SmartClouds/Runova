@@ -305,62 +305,53 @@ test('lays media and a Persian caption over the scenes, edits them, and renders 
   expect(integrated).toBeLessThan(-13);
 });
 
-test('a 500-clip timeline draws only the clips in view and stays quick to scroll', async () => {
-  test.setTimeout(180_000);
-  const app = await launchApp({});
-  opened.push(app);
-  const page = app.page;
-  const videoId = await sceneVideo(page, join(app.root, 'Videos', 'Runova Studio'));
+type Scroll = { steps: number[]; counts: number[] };
+
+/** Puts text clips `from` up to `to` in the video, a second each, one after the other. */
+async function addCaptions(page: Page, videoId: string, from: number, to: number): Promise<void> {
   await page.evaluate(
-    async ({ id, flicks }) => {
+    async ({ id, from, to, flicks }) => {
       const { studio } = (window as unknown as Bridge).runova;
       const session = await studio.open(id);
-      await studio.applyEdits({
+      const applied = await studio.applyEdits({
         videoId: id,
         baseSeq: session.session.status.seq,
         ops: [
           // As long as the clips, so every scroll step below has clips to draw.
-          { op: 'scene.update', sceneId: 'one', patch: { targetDuration: 500 * flicks } },
-          ...Array.from({ length: 500 }, (_, i) => ({
+          { op: 'scene.update', sceneId: 'one', patch: { targetDuration: to * flicks } },
+          ...Array.from({ length: to - from }, (_, i) => ({
             op: 'clip.add',
             clip: {
-              id: `c${i}`,
+              id: `c${from + i}`,
               trackId: 'track-text',
-              start: i * flicks,
+              start: (from + i) * flicks,
               duration: flicks,
               transitionIn: null,
               gain: 1,
               fadeIn: 0,
               fadeOut: 0,
-              source: { type: 'text', text: `line ${i}`, lang: 'fa', dir: 'auto' },
+              source: { type: 'text', text: `line ${from + i}`, lang: 'fa', dir: 'auto' },
             },
           })),
         ],
-        label: '500 captions',
+        label: `${to} captions`,
       });
+      if (!applied.ok) throw new Error('The captions were not added.');
     },
-    { id: videoId, flicks: FLICKS },
+    { id: videoId, from, to, flicks: FLICKS },
   );
-  await page.evaluate((id) => {
-    location.hash = `#/studio/${id}`;
-  }, videoId);
-  await page.getByRole('radio', { name: 'Timeline' }).click();
-  const rows = page.getByLabel('Text clips');
-  await expect(rows.getByRole('button').first()).toBeVisible();
-  // Zoomed in, a few dozen of the 500 are drawn at a time.
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  const drawn = await rows.getByRole('button').count();
-  expect(drawn).toBeGreaterThan(3);
-  expect(drawn).toBeLessThan(120);
+}
 
-  // Scroll across the whole video in 40 even steps and time the app's own work per step: the
-  // scroll handler and React's render, in MessageChannel turns (timers and frames are held to
-  // about one a second in the e2e window, which is in the background). Setting scrollLeft itself
-  // is left out: on a
-  // composited scroller it waits for a compositor commit, which that window also makes about once
-  // a second (a trace showed LayerTreeHost::WaitForCommitCompletion, not layout or script).
-  const timings = await page.evaluate(async () => {
+/**
+ * Scrolls across the whole video in 40 even steps and times the app's own work per step: the
+ * scroll handler and React's render, in MessageChannel turns (timers and frames are held to about
+ * one a second in the e2e window, which is in the background). Setting scrollLeft itself is left
+ * out: on a composited scroller it waits for a compositor commit, which that window also makes
+ * about once a second (a trace showed LayerTreeHost::WaitForCommitCompletion, not layout or
+ * script).
+ */
+async function scrollAcross(page: Page): Promise<Scroll> {
+  return page.evaluate(async () => {
     const scroller = document.querySelector('[aria-label="Time ruler"]')?.parentElement
       ?.parentElement as HTMLElement;
     const nextTask = () =>
@@ -385,19 +376,53 @@ test('a 500-clip timeline draws only the clips in view and stays quick to scroll
     }
     return { steps, counts };
   });
-  // The real check: every step along the video draws only what is in view, not all 500.
-  expect(Math.max(...timings.counts)).toBeLessThan(120);
-  expect(Math.min(...timings.counts)).toBeGreaterThan(3);
+}
 
-  const sorted = [...timings.steps].sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)] as number;
-  const p90 = sorted[Math.floor(sorted.length * 0.9)] as number;
+/** The value a share of the way up the sorted steps: 0.5 for the median. */
+function at(steps: number[], share: number): number {
+  return [...steps].sort((a, b) => a - b)[Math.floor(steps.length * share)] as number;
+}
+
+test('a 500-clip timeline draws only the clips in view and stays quick to scroll', async () => {
+  test.setTimeout(180_000);
+  const app = await launchApp({});
+  opened.push(app);
+  const page = app.page;
+  const videoId = await sceneVideo(page, join(app.root, 'Videos', 'Runova Studio'));
+  await addCaptions(page, videoId, 0, 100);
+  await page.evaluate((id) => {
+    location.hash = `#/studio/${id}`;
+  }, videoId);
+  await page.getByRole('radio', { name: 'Timeline' }).click();
+  const rows = page.getByLabel('Text clips');
+  await expect(rows.getByRole('button').first()).toBeVisible();
+  // Zoomed in, a few dozen of the clips are drawn at a time.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const ruler = page.getByLabel('Time ruler');
+  const width = () => ruler.evaluate((el) => el.parentElement?.parentElement?.scrollWidth ?? 0);
+  const short = await scrollAcross(page);
+  const shortWidth = await width();
+
+  await addCaptions(page, videoId, 100, 500);
+  // The zoom stays, so the timeline gets about five times as wide once the new clips are in it.
+  await expect.poll(width).toBeGreaterThan(shortWidth * 3);
+  const long = await scrollAcross(page);
+
+  // The real check: every step along the video draws only what is in view, not all 500.
+  expect(Math.max(...long.counts)).toBeLessThan(120);
+  expect(Math.min(...long.counts)).toBeGreaterThan(3);
+
+  const describe = ({ steps }: Scroll) =>
+    `median ${at(steps, 0.5).toFixed(1)} ms, p90 ${at(steps, 0.9).toFixed(1)} ms`;
   test.info().annotations.push({
     type: 'scroll step',
-    description: `median ${median.toFixed(1)} ms, p90 ${p90.toFixed(1)} ms over ${sorted.length} steps`,
+    description: `100 clips: ${describe(short)}; 500 clips: ${describe(long)}`,
   });
-  // The median, not the p90: the Linux runner shares its machine with other jobs, which stall a
-  // few steps at random (a p90 of 42.7 ms once). Drawing all 500 slows every step, so the median
-  // still catches it.
-  expect(median).toBeLessThan(32);
+  // Only for work per step that grows out of hand with the clips that are not in view. Drawing all
+  // 500 is for the counts above: it makes a step about twice as slow, too little to tell from a
+  // busy machine. Against the same scroll with a fifth of the clips, not a number of milliseconds,
+  // since a step takes 0.6 ms on the Mac and 24 to 55 ms on the Linux runner, depending on what else
+  // it does. The median, since a busy machine stalls a few steps at random.
+  expect(at(long.steps, 0.5)).toBeLessThan(at(short.steps, 0.5) * 3);
 });

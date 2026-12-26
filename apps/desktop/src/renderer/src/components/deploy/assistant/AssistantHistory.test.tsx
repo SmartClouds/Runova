@@ -71,7 +71,12 @@ describe('AssistantHistory', () => {
     const row = within(today).getByRole('button', { name: /^Why is shop slow\?/ });
     expect(row).toHaveTextContent('3 questions');
     expect(row).toHaveTextContent('shop');
-    expect(within(today).getByText('2:00 PM')).toBeInTheDocument();
+    // In the machine's own format ("2:00 PM", "2:00 p.m.", "14:00"), with plain spaces, as getByText
+    // reads the page.
+    const at = new Date(NOW - HOUR)
+      .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+      .replace(/\s+/g, ' ');
+    expect(within(today).getByText(at)).toBeInTheDocument();
     expect(
       within(screen.getByRole('group', { name: 'Yesterday' })).getByRole('button', {
         name: /^Check the disk/,
