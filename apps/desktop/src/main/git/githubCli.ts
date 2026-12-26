@@ -157,12 +157,17 @@ export function assertRepoName(repo: string): void {
   if (!valid) throw new Error(`"${String(repo)}" is not a repository name.`);
 }
 
+/**
+ * Whether the GitHub CLI is there to be started. A gh that started but did not answer in time is
+ * there too: on a busy machine `gh --version` alone can take ten seconds, and calling that "not
+ * installed" told people to install what they already had.
+ */
 export async function isGhCliAvailable(): Promise<boolean> {
   try {
     await execFileAsync(await ghCommand(), ['--version'], { timeout: 5000, windowsHide: true });
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return (error as { killed?: boolean }).killed === true;
   }
 }
 
@@ -171,13 +176,40 @@ export function ghErrorMessage(error: unknown): string {
   return (err.stderr || err.message || 'The GitHub CLI command failed.').trim();
 }
 
-/** One `gh api` call, parsed. Throws with gh's own stderr, which is usually the clearest message. */
+/** GraphQL sends its reads as a POST with fields too, so there the document itself decides. */
+function isReadCall(path: string, args: string[]): boolean {
+  if (path === 'graphql') {
+    return !args.some((arg) => arg.startsWith('query=') && /\bmutation\b/.test(arg));
+  }
+  return !args.some((arg) => GH_API_WRITE_FLAGS.has(arg));
+}
+
+/**
+ * One `gh api` call, parsed. Throws with gh's own stderr, which is usually the clearest message.
+ * gh can also exit cleanly with an answer that is empty or cut off. A read is then sent once more,
+ * and a write never is.
+ */
 export async function ghApi<T>(path: string, args: string[] = []): Promise<T> {
-  const { stdout } = await runGh(
-    ['api', '-H', 'Accept: application/vnd.github+json', path, ...args],
-    { readOnly: !args.some((arg) => GH_API_WRITE_FLAGS.has(arg)) },
-  );
-  return JSON.parse(stdout) as T;
+  const readOnly = isReadCall(path, args);
+  for (let attempt = 0; ; attempt += 1) {
+    const { stdout } = await runGh(
+      ['api', '-H', 'Accept: application/vnd.github+json', path, ...args],
+      { readOnly },
+    );
+    try {
+      return JSON.parse(stdout) as T;
+    } catch {
+      if (!readOnly) {
+        throw new Error(
+          'GitHub sent back an empty or incomplete answer. The change may have gone through, so check before trying again.',
+        );
+      }
+      if (attempt > 0) {
+        throw new Error('GitHub sent back an empty or incomplete answer. Try again in a moment.');
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, GH_RETRY_DELAYS_MS[0]));
+  }
 }
 
 /**
