@@ -83,7 +83,8 @@ export function ConnectionSheet({ outgoing }: { outgoing: AnywhereOutgoing }): R
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 space-y-4 overflow-y-auto">
+        {/* The gutter leaves room for a focused field's ring, which the scroll box would cut off. */}
+        <div className="-mx-1 min-h-0 space-y-4 overflow-y-auto px-1 pb-1">
           <ol className="flex items-start gap-2 py-1" aria-label="Progress">
             {steps(outgoing).map((step) => (
               <li
