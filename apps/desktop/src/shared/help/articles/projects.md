@@ -319,18 +319,18 @@ The scanners check the project with security tools and give one merged report. S
 | **Strix** | An autonomous agent that runs your code and proves vulnerabilities. Costs tokens on your own API key. | 15 to 60 minutes |
 
 1. Tick the scanners you want. Each card says **Ready** (with its version) or why it cannot run, with an **Install** or **Set up** button. When Docker is the problem, start it and click **Check again**. **Refresh scanner status** re-checks every scanner straight away.
-2. Click **Run scan**. Only scanners that are ready are run. Progress shows per scanner, with its output behind a toggle and a **Cancel** button, and each row ends on **Done**, **Failed**, **Timed out**, **Skipped** or **Cancelled**. You can leave the tab while it runs. A project runs one scan at a time.
+2. Click **Run scan**. Only scanners that are ready are run. While it runs, the scan takes the place of the scanner cards. Each scanner has a row that says what it is doing, how long it has taken and how long it usually takes, or which scanner it waits for. Click a row to see its output, or **Cancel** to stop. A row ends on what the scanner found, or on **Failed**, **Timed out**, **Skipped** or **Cancelled**. The report from the scan before folds down to **Previous scan** until the new one is ready. You can leave the tab while it runs. A project runs one scan at a time.
 3. Read the report.
 
 The gear button on a scanner card opens its settings at any time, also once the scanner works. Setup is per project: Semgrep has a **Ruleset**, Trivy chooses what to look for (**Vulnerable dependencies**, **Secrets**, **Misconfigurations**), CodeQL needs a **Language** (with **Detect**) and, for compiled languages, a **Build command**, SonarQube needs a **Server URL**, **Project key** and **Token**, and Strix needs a **Model** and **LLM API key**. These are stored in this computer's settings file and removed from reports and logs.
 
 Strix asks for confirmation (**Run it**) before every run because it executes your code in a sandbox and spends tokens.
 
-A scan where no scanner finished says **The scan did not complete** (or **The scan was cancelled**) instead of a verdict, with the reasons underneath.
+A scan where no scanner finished says **The scan did not complete** (or **The scan was cancelled**) instead of a verdict and a score. Under it each scanner says why it stopped, with the last error it printed itself, and **Try again** runs the same scanners once more.
 
-The report shows a verdict (**Nothing serious found**, **Worth a look**, **Needs attention** or **Fix before shipping**), a score out of 100, a bar of severities, the findings grouped from **Critical** down to **Info**, and per-scanner status. Filter by severity or scanner, or search by file or rule. Click a finding to see its code excerpt, a suggested fix, and CWE, OWASP or CVE tags. Secrets that were matched are masked.
+The report shows a verdict (**Nothing serious found**, **Worth a look**, **Needs attention** or **Fix before shipping**), a score out of 100, a bar of severities, the findings grouped from **Critical** down to **Info**, and how each scanner got on. When some scanners did not finish, the report is marked **Partial** and names them. Filter by severity or scanner, or search by file or rule. Click a finding to see its code excerpt, a suggested fix, and CWE, OWASP or CVE tags. Secrets that were matched are masked.
 
-**Copy report** has three formats: **AI fix prompt** (worst findings first, ready to paste at an agent), **Markdown report** and **Raw JSON**. Each finding also has its own copy button. **History** opens an earlier scan (**Back to latest** returns), and the bin icon next to a scan deletes it. The scanner output for each run is available at the bottom of the report.
+**Copy report** has three formats: **AI fix prompt** (worst findings first, ready to paste at an agent), **Markdown report** and **Raw JSON**. Each finding also has its own copy button. **History** opens an earlier scan (**Back to latest** returns), and the bin icon next to a scan deletes it. A scan that did not finish shows **Did not finish** there instead of a score. Click a scanner at the bottom of the report to read its output.
 
 #### AI audit
 

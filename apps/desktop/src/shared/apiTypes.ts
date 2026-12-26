@@ -4406,6 +4406,8 @@ export interface ActiveScannerState {
   startedAt: number;
   /** Tail of this scanner's own output, so the log drawer is populated on rejoin too. */
   lines: string[];
+  /** Set once the scanner has ended. */
+  result?: { durationMs: number; findingCount: number };
 }
 
 export interface ActiveScan {

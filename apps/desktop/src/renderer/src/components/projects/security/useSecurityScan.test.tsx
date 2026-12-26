@@ -150,6 +150,53 @@ describe('useSecurityScan', () => {
     expect(result.current.runScannerIds).toEqual(['semgrep']);
   });
 
+  it('keeps how long a scanner took and what it found once it ends', async () => {
+    const startedAt = Date.now() - 5000;
+    const { result, bridge } = setup({
+      'security.activeScan': {
+        runId: 'r1',
+        projectId: 'p1',
+        startedAt,
+        scannerIds: ['semgrep', 'trivy'],
+        scanners: [
+          {
+            scannerId: 'semgrep',
+            phase: 'done',
+            message: 'Done',
+            startedAt,
+            lines: ['Done'],
+            result: { durationMs: 1200, findingCount: 3 },
+          },
+        ],
+        completedScanners: 1,
+        totalScanners: 2,
+      },
+    });
+    await waitFor(() =>
+      expect(result.current.progress.semgrep?.result).toEqual({
+        durationMs: 1200,
+        findingCount: 3,
+      }),
+    );
+    expect(result.current.startedAt).toBe(startedAt);
+
+    act(() =>
+      bridge.$emit('security.onScanProgress', {
+        runId: 'r1',
+        projectId: 'p1',
+        scannerId: 'trivy',
+        phase: 'failed',
+        message: 'It broke.',
+        completedScanners: 1,
+        totalScanners: 2,
+        elapsedMs: 10,
+        run: { scannerId: 'trivy', status: 'failed', durationMs: 900, findingCount: 0 },
+      }),
+    );
+
+    expect(result.current.progress.trivy?.result).toEqual({ durationMs: 900, findingCount: 0 });
+  });
+
   it('shows an old scan without replacing the latest one', async () => {
     const latest = record({ id: 'scan-latest' });
     const old = record({ id: 'scan-old', createdAt: '2026-10-01T10:00:00Z' });

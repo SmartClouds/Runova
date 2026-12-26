@@ -7,7 +7,7 @@ import type {
   SecurityScanRecord,
 } from '@runova/core';
 import { SECURITY_SCANNERS } from '@runova/core';
-import type { ActiveScan } from '@shared/apiTypes';
+import type { ActiveScan, ActiveScannerState } from '@shared/apiTypes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -31,6 +31,8 @@ export interface ScannerProgressState {
   message: string;
   startedAt: number;
   lines: string[];
+  /** Set once the scanner has ended. */
+  result?: ActiveScannerState['result'];
 }
 
 /** How many output lines to keep per scanner for the log drawer. */
@@ -125,6 +127,7 @@ export function useSecurityScan(projectId: string) {
           message: entry.message,
           startedAt: entry.startedAt,
           lines: entry.lines,
+          result: entry.result,
         };
       }
       return seeded;
@@ -197,6 +200,10 @@ export function useSecurityScan(projectId: string) {
             message: payload.message,
             startedAt: existing?.startedAt ?? Date.now(),
             lines: lines.slice(-MAX_LOG_LINES),
+            result: payload.run && {
+              durationMs: payload.run.durationMs,
+              findingCount: payload.run.findingCount,
+            },
           },
         };
       });
@@ -336,6 +343,8 @@ export function useSecurityScan(projectId: string) {
     runScannerIds:
       active?.scannerIds ?? runMutation.variables?.scannerIds ?? (running ? selection : []),
     progress,
+    /** When the run in progress began. */
+    startedAt: active?.startedAt ?? (runMutation.isPending ? runMutation.submittedAt : null),
     runScan,
     cancel,
   };

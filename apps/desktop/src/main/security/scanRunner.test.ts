@@ -204,6 +204,23 @@ describe('runSecurityScan', () => {
     expect(lastPhase('codeql')).toBe('skipped');
   });
 
+  it('keeps what an ended scanner found on the running scan, for a tab opened later', async () => {
+    const { getActiveScan } = await import('./scanRunner');
+    let seen: unknown;
+    mocks.run.mockImplementation(async (ctx: ScanContext) => {
+      if (ctx.scannerId === 'bearer') seen = structuredClone(getActiveScan('p1')?.scanners[0]);
+      return outcome([finding(ctx.scannerId, ctx.scannerId)]);
+    });
+
+    await runScan(['semgrep', 'bearer']);
+
+    expect(seen).toMatchObject({
+      scannerId: 'semgrep',
+      phase: 'done',
+      result: { durationMs: expect.any(Number), findingCount: 1 },
+    });
+  });
+
   it('labels a scanner that ran out of time as timed out, not failed', async () => {
     mocks.run.mockImplementation(async () => ({
       ...outcome(),

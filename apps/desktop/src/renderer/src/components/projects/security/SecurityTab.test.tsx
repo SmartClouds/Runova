@@ -106,6 +106,100 @@ describe('SecurityTab', () => {
     expect(screen.queryByText(/Viewing a scan from/)).toBeNull();
   });
 
+  it('gives a scan that did not finish no score in the history', async () => {
+    const { user } = renderWithProviders(<SecurityTab project={project} />, {
+      bridge: {
+        'security.preflight': [readySemgrep],
+        'security.latest': record(),
+        'security.history': [record({ status: 'failed', score: 100 })],
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: /History/ }));
+
+    expect(await screen.findByRole('menuitem', { name: /Did not finish/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /100/ })).toBeNull();
+  });
+
+  it('folds the previous report away while a new scan runs', async () => {
+    const { user } = renderWithProviders(<SecurityTab project={project} />, {
+      bridge: {
+        'security.preflight': [readySemgrep],
+        'security.latest': record({
+          status: 'failed',
+          runs: [
+            {
+              scannerId: 'semgrep',
+              status: 'failed',
+              transport: 'native',
+              toolVersion: null,
+              findingCount: 0,
+              durationMs: 1000,
+              exitCode: 1,
+              truncated: false,
+              error: 'It broke.',
+              warnings: [],
+              log: null,
+            },
+          ],
+        }),
+        'security.activeScan': {
+          runId: 'r1',
+          projectId: 'p1',
+          startedAt: Date.now(),
+          scannerIds: ['semgrep'],
+          scanners: [],
+          completedScanners: 0,
+          totalScanners: 1,
+        },
+      },
+    });
+
+    const previous = await screen.findByRole('button', { name: /Previous scan/ });
+    expect(await screen.findByText(/0 of 1 scanner done/)).toBeInTheDocument();
+    expect(screen.queryByText('The scan did not complete')).toBeNull();
+
+    await user.click(previous);
+
+    expect(screen.getByText('The scan did not complete')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('runs the same scanners again from a scan that did not complete', async () => {
+    const { user, bridge } = renderWithProviders(<SecurityTab project={project} />, {
+      bridge: {
+        'security.preflight': [readySemgrep],
+        'security.latest': record({
+          status: 'failed',
+          runs: (['trivy', 'bearer'] as const).map((scannerId) => ({
+            scannerId,
+            status: 'failed' as const,
+            transport: 'native' as const,
+            toolVersion: null,
+            findingCount: 0,
+            durationMs: 1000,
+            exitCode: 1,
+            truncated: false,
+            error: 'It broke.',
+            warnings: [],
+            log: null,
+          })),
+        }),
+        'security.runScan': record(),
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(bridge.$fn('security.runScan')).toHaveBeenCalledWith(
+        'p1',
+        { scannerIds: ['trivy', 'bearer'] },
+        expect.any(String),
+      ),
+    );
+  });
+
   it('deletes a scan from history', async () => {
     const old = record({ id: 'scan-old', score: 40, createdAt: '2026-10-01T10:00:00Z' });
     const { user, bridge } = renderWithProviders(<SecurityTab project={project} />, {

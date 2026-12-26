@@ -1,32 +1,52 @@
-import type { SecurityScannerId } from '@runova/core';
-import { SCAN_PHASE_LABEL, SECURITY_SCANNERS } from '@runova/core';
+import type { ScanPhase, SecurityScannerId } from '@runova/core';
+import { SCAN_PHASE_LABEL } from '@runova/core';
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, StopCircle, TriangleAlert } from '@/components/icons';
-import { Badge } from '@/components/ui/badge';
+import { StopCircle } from '@/components/icons';
+import { FOOTER_HAIRLINE, GLASS_CARD } from '@/components/pageKit';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { formatElapsed } from '../RunLogPanel';
+import { ScannerRow, type ScannerRowState } from './ScannerRow';
+import { estimateMinutes, findingsLabel, inRunOrder, readableLine, waitingFor } from './scanText';
 import type { ScannerProgressState } from './useSecurityScan';
 
 /**
- * The live state of a running scan: one row per scanner, with a phase, a timer, and the tail of
- * its own output behind a toggle. A scan can run for the better part of an hour, so silence is
- * not an option; the user needs to see it is still working and be able to stop it.
+ * The live state of a running scan. A scan can take the better part of an hour, so it always says
+ * what it is doing, how long that usually takes and what comes next, and it can be stopped.
  */
+
+const ENDED: Partial<Record<ScanPhase, ScannerRowState>> = {
+  done: 'done',
+  failed: 'failed',
+  'timed-out': 'failed',
+  skipped: 'skipped',
+  cancelled: 'skipped',
+};
+
+/** How far a running scanner's piece of the track may fill on the clock alone. */
+const FULLEST_GUESS = 0.92;
+
+function usualTime(id: SecurityScannerId): string | null {
+  const range = estimateMinutes(id);
+  return range ? `Usually ${range.min} to ${range.max} min` : null;
+}
+
 export function ScanProgressPanel({
   selection,
   progress,
+  startedAt = null,
   onCancel,
 }: {
   selection: SecurityScannerId[];
   progress: Record<string, ScannerProgressState>;
+  /** When the whole run began, for the clock in the header. */
+  startedAt?: number | null;
   onCancel: () => void;
 }): React.JSX.Element {
-  const [openLog, setOpenLog] = useState<string | null>(null);
   // Stopping takes a moment (process trees and containers have to go), so the button says it
   // heard the click and does not take a second one.
   const [cancelling, setCancelling] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   // One shared timer rather than one per row: the elapsed counters only need second resolution.
   useEffect(() => {
@@ -34,105 +54,133 @@ export function ScanProgressPanel({
     return () => clearInterval(id);
   }, []);
 
+  const order = inRunOrder(selection);
+  const endedState = (id: SecurityScannerId): ScannerRowState | undefined => {
+    const phase = progress[id]?.phase;
+    return phase && ENDED[phase];
+  };
+  const ended = order.filter(endedState).length;
   return (
-    <Card className="glass">
-      <CardContent className="space-y-3 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-foreground">Scanning</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={cancelling}
-            onClick={() => {
-              setCancelling(true);
-              onCancel();
-            }}
-          >
-            <StopCircle className="h-3.5 w-3.5" /> {cancelling ? 'Cancelling...' : 'Cancel'}
-          </Button>
+    <section aria-label="Scan in progress" className={cn(GLASS_CARD, 'overflow-hidden')}>
+      <div className="flex items-start justify-between gap-3 px-4 pt-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">
+            {cancelling
+              ? 'Stopping the scan'
+              : ended > 0 && ended === order.length
+                ? 'Putting the report together'
+                : 'Scanning your project'}
+          </p>
+          <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+            {/* Only the count is announced; the clock beside it changes every second. */}
+            <span role="status">
+              {`${ended} of ${order.length} scanner${order.length === 1 ? '' : 's'} done`}
+            </span>
+            {startedAt ? ` · ${formatElapsed(now - startedAt)} so far` : null}
+          </p>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={cancelling}
+          onClick={() => {
+            setCancelling(true);
+            onCancel();
+          }}
+        >
+          <StopCircle /> {cancelling ? 'Cancelling...' : 'Cancel'}
+        </Button>
+      </div>
 
-        <div className="space-y-2">
-          {selection.map((scannerId) => {
-            const scanner = SECURITY_SCANNERS.find((s) => s.id === scannerId);
-            const state = progress[scannerId];
-            const phase = state?.phase ?? 'queued';
-            const done = phase === 'done';
-            const failed =
-              phase === 'failed' ||
-              phase === 'skipped' ||
-              phase === 'cancelled' ||
-              phase === 'timed-out';
-            const active = !done && !failed && Boolean(state);
-            const elapsed = state ? Math.max(0, Math.round((now - state.startedAt) / 1000)) : 0;
-            const isOpen = openLog === scannerId;
-
-            return (
-              <div key={scannerId} className="rounded-lg border border-border bg-card/60">
-                <div className="flex items-center gap-2.5 px-3 py-2">
-                  <StatusDot done={done} failed={failed} active={active} />
-                  <span className="w-24 shrink-0 text-sm font-medium text-foreground">
-                    {scanner?.name ?? scannerId}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {state?.message || SCAN_PHASE_LABEL[phase]}
-                  </span>
-                  {state && (
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {elapsed}s
-                    </span>
-                  )}
-                  <Badge variant={done ? 'success' : failed ? 'destructive' : 'outline'}>
-                    {SCAN_PHASE_LABEL[phase]}
-                  </Badge>
-                  {state && state.lines.length > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="shrink-0"
-                      aria-label={isOpen ? 'Hide output' : 'Show output'}
-                      onClick={() => setOpenLog(isOpen ? null : scannerId)}
-                    >
-                      <ChevronDown
-                        className={cn('h-3.5 w-3.5 transition-transform', isOpen && 'rotate-180')}
-                      />
-                    </Button>
-                  )}
-                </div>
-
-                {isOpen && state && (
-                  <pre className="max-h-40 overflow-auto border-t border-border bg-muted/40 px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                    {state.lines.join('\n')}
-                  </pre>
+      {/* One piece per scanner, as wide as that scanner usually takes. */}
+      <div className="flex gap-1 px-4 pb-4 pt-3.5" aria-hidden>
+        {order.map((id) => {
+          const state = endedState(id);
+          const range = estimateMinutes(id);
+          const started = progress[id]?.startedAt;
+          const guess =
+            started && range ? Math.min(FULLEST_GUESS, (now - started) / (range.max * 60_000)) : 0;
+          return (
+            <span
+              key={id}
+              data-state={state ?? (started ? 'running' : 'waiting')}
+              className="relative h-1.5 min-w-6 overflow-hidden rounded-full bg-foreground/[0.08]"
+              style={{ flexGrow: range ? range.min + range.max : 1, flexBasis: 0 }}
+            >
+              <span
+                className={cn(
+                  'absolute inset-0 origin-left rounded-full transition-transform duration-1000 ease-linear motion-reduce:transition-none',
+                  state === undefined && 'bg-primary',
+                  state === 'done' && 'bg-success',
+                  state === 'failed' && 'bg-warning',
+                  state === 'skipped' && 'bg-muted-foreground/40',
                 )}
-              </div>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+                style={{ transform: `scaleX(${state ? 1 : Math.max(started ? 0.02 : 0, guess)})` }}
+              />
+            </span>
+          );
+        })}
+      </div>
+
+      <ul className={cn('settings-rows', FOOTER_HAIRLINE)} aria-label="Scanners">
+        {order.map((id) => (
+          <LiveRow
+            key={id}
+            scannerId={id}
+            progress={progress[id]}
+            state={endedState(id) ?? (progress[id] ? 'running' : 'waiting')}
+            waiting={waitingFor(id, order, (other) => endedState(other) !== undefined)}
+            now={now}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
-function StatusDot({
-  done,
-  failed,
-  active,
+function LiveRow({
+  scannerId,
+  progress,
+  state,
+  waiting,
+  now,
 }: {
-  done: boolean;
-  failed: boolean;
-  active: boolean;
+  scannerId: SecurityScannerId;
+  progress: ScannerProgressState | undefined;
+  state: ScannerRowState;
+  waiting: string;
+  now: number;
 }): React.JSX.Element {
-  if (done) return <Check className="h-3.5 w-3.5 shrink-0 text-success" />;
-  if (failed) return <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-destructive" />;
+  if (!progress) {
+    return (
+      <ScannerRow
+        scannerId={scannerId}
+        state="waiting"
+        status={waiting}
+        aside={usualTime(scannerId)}
+      />
+    );
+  }
+
+  const label = SCAN_PHASE_LABEL[progress.phase];
+  const running = state === 'running';
+  const elapsed = running ? now - progress.startedAt : (progress.result?.durationMs ?? 0);
+  const range = estimateMinutes(scannerId);
+  const slow = running && range !== null && elapsed > range.max * 60_000;
+  // The row always has a line under it while it runs, so it does not jump when one arrives.
+  const message = readableLine(progress.message) || (running ? label : null);
+
   return (
-    <span
-      className={cn(
-        'h-2 w-2 shrink-0 rounded-full',
-        active ? 'animate-pulse bg-primary' : 'bg-muted-foreground/40',
-      )}
-      aria-hidden
+    <ScannerRow
+      scannerId={scannerId}
+      state={state}
+      status={
+        state === 'done' && progress.result ? findingsLabel(progress.result.findingCount) : label
+      }
+      message={state === 'done' ? null : message}
+      time={running || elapsed > 0 ? formatElapsed(elapsed) : null}
+      aside={running ? (slow ? 'Longer than usual' : usualTime(scannerId)) : null}
+      log={progress.lines}
     />
   );
 }

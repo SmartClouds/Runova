@@ -32,6 +32,8 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useProjectUiState } from '@/hooks/useProjectUiState';
 import { confirmDialog } from '@/stores/confirmStore';
 import { AiAuditPanel } from './aiAudit/AiAuditPanel';
+import { PreviousReport } from './PreviousReport';
+import { isIncomplete } from './ReportHeader';
 import { ScannerPicker } from './ScannerPicker';
 import { ScannerSetupDialog } from './ScannerSetupDialog';
 import { ScanProgressPanel } from './ScanProgressPanel';
@@ -97,6 +99,7 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
     running,
     runScannerIds,
     progress,
+    startedAt,
     runScan,
     cancel,
   } = useSecurityScan(project.id);
@@ -104,10 +107,10 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
   const anyReady = preflight.some((p) => p.ready);
   const canRun = selection.length > 0 && !running;
 
-  async function startScan(): Promise<void> {
+  async function startScan(scannerIds: SecurityScannerId[] = selection): Promise<void> {
     // Strix is an autonomous agent that runs the code and bills the user's own API key, so it
     // never starts on a single click the way the static scanners do.
-    const paid = selection
+    const paid = scannerIds
       .map((id) => getSecurityScanner(id))
       .filter((scanner) => scanner?.costsMoney);
     if (paid.length > 0) {
@@ -119,8 +122,19 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
       });
       if (!confirmed) return;
     }
-    runScan();
+    runScan({ scannerIds });
   }
+
+  /**
+   * The report as it stands. The runner checks every scanner again right before it starts, so a
+   * retry names them all, also one whose blocker (Docker, say) was fixed since the last check.
+   */
+  const reportView = report && (
+    <SecurityReport
+      record={report}
+      onRetry={running ? undefined : () => void startScan(report.runs.map((r) => r.scannerId))}
+    />
+  );
 
   const picker = (
     <ScannerPicker
@@ -170,7 +184,7 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
             </Button>
           </CardContent>
         </Card>
-        {report && <SecurityReport record={report} />}
+        {reportView}
       </div>
     );
   }
@@ -239,7 +253,9 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
                         >
                           <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                             <span className="truncate text-xs">{when}</span>
-                            <Badge variant="outline">{entry.score}</Badge>
+                            <Badge variant="outline">
+                              {isIncomplete(entry) ? 'Did not finish' : entry.score}
+                            </Badge>
                           </span>
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -283,10 +299,16 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
         </CardContent>
       </Card>
 
-      {picker}
-
-      {running && (
-        <ScanProgressPanel selection={runScannerIds} progress={progress} onCancel={cancel} />
+      {/* The picker cannot be used during a run, so the run takes its place at the top. */}
+      {running ? (
+        <ScanProgressPanel
+          selection={runScannerIds}
+          progress={progress}
+          startedAt={startedAt}
+          onCancel={cancel}
+        />
+      ) : (
+        picker
       )}
 
       {viewingOldScan && report && (
@@ -310,7 +332,11 @@ function ScannersView({ project }: { project: Project }): React.JSX.Element {
           <Skeleton className="h-12 w-full rounded-lg" />
         </div>
       ) : report ? (
-        <SecurityReport record={report} />
+        running && !viewingOldScan ? (
+          <PreviousReport record={report} />
+        ) : (
+          reportView
+        )
       ) : !running ? (
         <ProjectEmptyState
           icon={Shield}

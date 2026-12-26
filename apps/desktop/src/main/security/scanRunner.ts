@@ -243,6 +243,7 @@ export async function runSecurityScan(
       }
       entry.phase = phase;
       entry.message = safeMessage;
+      if (run) entry.result = { durationMs: run.durationMs, findingCount: run.findingCount };
       entry.lines.push(safeMessage);
       if (entry.lines.length > MAX_ACTIVE_LINES) {
         entry.lines.splice(0, entry.lines.length - MAX_ACTIVE_LINES);
