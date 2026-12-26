@@ -775,7 +775,10 @@ jobs:
     name: Server core on test servers
     if: ${{ inputs.e2e }}
     runs-on: ${{ inputs.github-hosted && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64"]') }}
-    timeout-minutes: 60
+    # Took 55 to 57 minutes on smartvpn in the last runs, and was cancelled at 60 on 2026-12-26 with
+    # its last test file still going. Publishing the core alone takes 6 to 17 of them, depending on
+    # how busy the machine is.
+    timeout-minutes: 90
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -1157,7 +1160,8 @@ jobs:
     name: E2E (${{ matrix.target.name }}, ${{ matrix.shard }}/3)
     if: ${{ inputs.e2e }}
     runs-on: ${{ matrix.target.runner }}
-    timeout-minutes: 45
+    # A Linux shard takes 31 to 44 minutes on smartvpn.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
