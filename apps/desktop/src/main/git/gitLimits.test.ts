@@ -63,7 +63,8 @@ describe.skipIf(!hasGit())('a slow disk', () => {
   function behindByOneSlowFile(): { dir: string; head: () => string } {
     const source = initGitRepo({ 'a.txt': 'one\n' });
     const dir = join(tempDir('runova-slow-'), 'copy');
-    source.git('clone', source.dir, dir);
+    // Git for Windows turns autocrlf on for the whole machine, which would check out "two\r\n".
+    source.git('clone', '-c', 'core.autocrlf=false', source.dir, dir);
     source.git('-C', dir, 'config', 'filter.slow.smudge', 'sleep 1; cat');
     writeFileSync(join(dir, '.git', 'info', 'attributes'), 'a.txt filter=slow\n');
     writeFileSync(join(source.dir, 'a.txt'), 'two\n');

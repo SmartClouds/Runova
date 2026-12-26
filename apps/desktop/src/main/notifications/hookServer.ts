@@ -18,7 +18,7 @@ import { pollTelegramUpdates, sendTelegramMessage } from './telegramApi';
 
 let server: Server | null = null;
 let pollOffset = 0;
-/** Bumped by stopHookServer, so a poll loop still waiting on a request stops when it wakes. */
+/** Bumped by stopHookServer, so a hook or poll loop still waiting on a request stops when it wakes. */
 let pollGeneration = 0;
 /** The generation whose poll loop is running, or null when none is. */
 let activePoll: number | null = null;
@@ -39,7 +39,9 @@ function renderMessage(template: string, projectName: string): string {
 }
 
 async function handleHookRequest(projectId: string, kind: NotificationHookKind): Promise<void> {
+  const generation = pollGeneration;
   const [settings, projects] = await Promise.all([store.getSettings(), store.getProjects()]);
+  if (generation !== pollGeneration) return;
   const project = projects.find((p) => p.id === projectId);
   if (!project) return;
 
@@ -59,7 +61,8 @@ async function handleHookRequest(projectId: string, kind: NotificationHookKind):
     settings.telegramChatId,
     text,
   );
-  if (!result.ok) return;
+  // The server may have stopped while the message was on its way, and then nobody waits for a reply.
+  if (!result.ok || generation !== pollGeneration) return;
 
   if (kind === 'confirmation') {
     pendingConfirmations.set(projectId, { since: Date.now() });

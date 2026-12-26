@@ -478,6 +478,7 @@ describe('confirmation round trip', () => {
   });
 
   it('ignores a reply that came from another chat', async () => {
+    let updateCalls = 0;
     telegram = await startHttpServer((request, response) => {
       const url = request.url ?? '';
       response.writeHead(200, { 'content-type': 'application/json' });
@@ -485,6 +486,7 @@ describe('confirmation round trip', () => {
         response.end(JSON.stringify({ ok: true, result: { message_id: 1 } }));
         return;
       }
+      updateCalls += 1;
       response.end(
         JSON.stringify({
           ok: true,
@@ -500,7 +502,8 @@ describe('confirmation round trip', () => {
     const file = await startAndRead();
 
     await post(file.port, '/hook', { token: file.token, projectId: 'p1', kind: 'confirmation' });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // The baseline, the poll that brings the message, and one more once it has been handled.
+    await vi.waitFor(() => expect(updateCalls).toBeGreaterThanOrEqual(3), { timeout: 10_000 });
 
     // A stranger messaging the bot must never be able to answer a confirmation.
     expect(writes).toEqual([]);
@@ -545,6 +548,34 @@ describe('confirmation round trip', () => {
     await vi.waitFor(() => expect(bot.replies()).toBeGreaterThanOrEqual(2), { timeout: 10_000 });
 
     expect(writes).toEqual([]);
+  });
+
+  it('does not wait for a reply when the server stopped while the question was being sent', async () => {
+    let updateCalls = 0;
+    let finishSend: (() => void) | null = null;
+    telegram = await startHttpServer((request, response) => {
+      const url = request.url ?? '';
+      response.writeHead(200, { 'content-type': 'application/json' });
+      if (url.includes('sendMessage')) {
+        finishSend = () => response.end(JSON.stringify({ ok: true, result: { message_id: 1 } }));
+        return;
+      }
+      updateCalls += 1;
+      response.end(JSON.stringify({ ok: true, result: [] }));
+    });
+    redirectTelegramToLocal(telegram.url);
+    userData.writeData('settings.json', { telegramBotToken: 'tok', telegramChatId: '-100' });
+    seedProject();
+    const file = await startAndRead();
+    const pollsAtStart = updateCalls;
+
+    await post(file.port, '/hook', { token: file.token, projectId: 'p1', kind: 'confirmation' });
+    await vi.waitFor(() => expect(finishSend).not.toBeNull(), { timeout: 10_000 });
+    stopServer?.();
+    (finishSend as unknown as () => void)();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(updateCalls).toBe(pollsAtStart);
   });
 
   it('ignores a hook ping without the secret, so it cannot arm the reply path', async () => {
