@@ -118,6 +118,9 @@ pub(super) struct SecureState {
     name: Option<(String, NameDto)>,
     /// Counts the changes to the name, so only the last one is looked up.
     typed: u64,
+    /// Counts what changed `last` apart from reading it, so a read that was asked for before the
+    /// change does not take it back.
+    changes: u64,
     busy: bool,
     problem: Option<String>,
     proof: Option<String>,
@@ -488,7 +491,10 @@ fn view_of(state: &SecureState) -> Option<CloudflareSecureAccessView> {
 
 impl Runner {
     pub(super) fn open_secure(&mut self) {
-        self.cloudflare.secure = SecureState::default();
+        self.cloudflare.secure = SecureState {
+            changes: self.cloudflare.secure.changes + 1,
+            ..SecureState::default()
+        };
         self.load_secure();
     }
 
@@ -509,11 +515,14 @@ impl Runner {
             return;
         };
         let asked = id.clone();
+        let changes = self.cloudflare.secure.changes;
         self.cf_or(
             "cloudflare.secureAccess",
             Some(json!({ "serverId": id })),
             move |r, result: Result<SecureDto, RpcError>| {
-                if r.origin_id().as_deref() != Some(asked.as_str()) {
+                if r.origin_id().as_deref() != Some(asked.as_str())
+                    || r.cloudflare.secure.changes != changes
+                {
                     return;
                 }
                 match result {
@@ -692,6 +701,7 @@ impl Runner {
                             state.waiting = None;
                             if let Some(last) = state.last.as_mut() {
                                 last.run = Some(run);
+                                state.changes += 1;
                             }
                         }
                         Ok(LaunchedDto { proof, .. }) => state.proof = proof,
@@ -737,6 +747,7 @@ impl Runner {
                         Ok(checked) => {
                             if let Some(last) = state.last.as_mut() {
                                 last.plan = Some(checked.plan);
+                                state.changes += 1;
                             }
                         }
                         Err(problem) => state.problem = Some(problem),

@@ -622,6 +622,14 @@ impl Computer {
         }
     }
 
+    /// The same, but only for the first of them, and it stays as silent as it was.
+    pub fn answer_first_late(&self, method: &str, value: Value) {
+        let mut calls = self.unanswered.lock().unwrap();
+        let first = calls.iter().position(|(heard, _)| heard == method);
+        let (_, id) = calls.remove(first.expect("heard while silent"));
+        self.send(Push::Late(id, value));
+    }
+
     pub fn params_of(&self, method: &str) -> Vec<Option<Value>> {
         self.calls
             .lock()

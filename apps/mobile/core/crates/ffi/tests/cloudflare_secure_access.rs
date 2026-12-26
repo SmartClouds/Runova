@@ -90,14 +90,19 @@ async fn world_with(answer: Option<Value>) -> World {
     world
 }
 
+/// The card once it has been at this stage. Looks at every view so far, not only the latest: the
+/// computer here knows of no run when it is read again, so a run that starts is only on show until
+/// the next read, 20 ms later.
 async fn at(world: &World, stage: CloudflareSecureStage) -> CloudflareSecureAccessView {
-    let view = world
-        .until(
-            |v| secure(v).is_some_and(|s| s.stage == stage),
-            &format!("{stage:?}"),
-        )
+    let shown = || {
+        let views = world.views.0.lock().unwrap();
+        let mut cards = views.iter().rev().filter_map(secure);
+        cards.find(|s| s.stage == stage).cloned()
+    };
+    world
+        .until(|_| shown().is_some(), &format!("{stage:?}"))
         .await;
-    secure(&view).unwrap().clone()
+    shown().unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -191,6 +196,49 @@ async fn what_is_typed_and_picked_is_what_starts() {
             json!({"serverId": "srv-1", "zone": "example.org", "label": "core",
                     "closeSsh": false, "acceptRisks": true})
         )
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_read_from_before_the_start_does_not_bring_the_form_back() {
+    let before = read("owner", plan(json!({})), Value::Null);
+    let world = world_with(Some(before.clone())).await;
+    at(&world, CloudflareSecureStage::Form).await;
+
+    // The page reads the server again now and then, and the button is pressed before the answer.
+    world.computer.keep_silent_on(READ);
+    let asked = world.computer.params_of(READ).len();
+    world
+        .until(
+            |_| world.computer.params_of(READ).len() > asked,
+            "a read on its way",
+        )
+        .await;
+    world.computer.answer(
+        START,
+        json!({"run": run("running", &[], Value::Null), "proof": null}),
+    );
+    world.engine.cloudflare_secure_go();
+    at(&world, CloudflareSecureStage::Running).await;
+    let steps = |count: usize| move |v: &AppView| secure(v).is_some_and(|s| s.steps.len() == count);
+    let going =
+        |steps: &[(&str, &str)]| read("owner", plan(json!({})), run("running", steps, Value::Null));
+    world.computer.answer(READ, going(&[("check", "running")]));
+    world.until(steps(1), "the first step").await;
+
+    let since = world.views.0.lock().unwrap().len();
+    world.computer.answer_first_late(READ, before);
+    world
+        .computer
+        .answer(READ, going(&[("check", "done"), ("nginx", "running")]));
+    world.until(steps(2), "the second step").await;
+
+    let views = world.views.0.lock().unwrap();
+    assert!(
+        views[since..]
+            .iter()
+            .filter_map(secure)
+            .all(|s| s.stage == CloudflareSecureStage::Running)
     );
 }
 
