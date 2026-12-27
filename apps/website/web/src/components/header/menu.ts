@@ -44,6 +44,16 @@ function instantly(node: HTMLElement, change: () => void) {
 }
 
 /**
+ * Lets the browser lay out a menu that opens for the first time (header.css skips it until then).
+ * The read of its size applies the closed styles, which its opening transitions start from.
+ */
+function firstOpen(menu: HTMLElement) {
+  if (!menu.hasAttribute('data-unopened')) return;
+  menu.removeAttribute('data-unopened');
+  void menu.offsetWidth;
+}
+
+/**
  * `root` holds every label and the surface. The labels sit in zones (the Main menu and the Download
  * button); the pointer and focus count as in the menu while they are in any zone or its panels.
  */
@@ -146,6 +156,7 @@ export function setUpMegaMenu(root: HTMLElement) {
       return;
     }
     void loadLatest();
+    firstOpen(item.panel);
     const previous = active;
     if (previous?.panel) {
       const forward = items.indexOf(item) > items.indexOf(previous);
@@ -249,6 +260,7 @@ export function setUpSheet(button: HTMLButtonElement, sheet: HTMLElement) {
   const isOpen = () => sheet.dataset.state === 'open';
 
   const set = (open: boolean) => {
+    if (open) firstOpen(sheet);
     sheet.dataset.state = open ? 'open' : 'closed';
     sheet.inert = !open;
     button.setAttribute('aria-expanded', String(open));

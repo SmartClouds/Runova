@@ -242,6 +242,14 @@
   pointer-events: auto;
 }
 
+/* A menu nobody has opened yet. Its content is half of the elements on a page, and most visits
+   never open it, so the browser skips styling and laying it out with the page. menu.ts takes the
+   attribute off right before the first open, and it never comes back, so closing still fades. */
+.mega-panel[data-unopened] > *,
+.sheet[data-unopened] > * {
+  content-visibility: hidden;
+}
+
 /* Fills the gap between the bar and the panel, so the pointer can cross it. */
 .mega-panel[data-state="open"]::before {
   content: "";

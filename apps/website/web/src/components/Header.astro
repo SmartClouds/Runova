@@ -55,7 +55,7 @@ const SHEET_SECTIONS = [DOWNLOAD_SECTION, ...NAV_SECTIONS];
                     <Icon name="chevron-down" size={12} class="mega-chevron" />
                   </button>
                 )}
-                <div id={`mega-${section.id}`} class="mega-panel" data-state="closed" inert>
+                <div id={`mega-${section.id}`} class="mega-panel" data-state="closed" data-unopened inert>
                   <NavPanel section={section} />
                 </div>
               </li>
@@ -97,7 +97,7 @@ const SHEET_SECTIONS = [DOWNLOAD_SECTION, ...NAV_SECTIONS];
           Download
           <Icon name="chevron-down" size={12} class="mega-chevron" />
         </a>
-        <div id={`mega-${DOWNLOAD_SECTION.id}`} class="mega-panel" data-state="closed" inert>
+        <div id={`mega-${DOWNLOAD_SECTION.id}`} class="mega-panel" data-state="closed" data-unopened inert>
           <NavPanel section={DOWNLOAD_SECTION} />
         </div>
       </div>
@@ -122,7 +122,7 @@ const SHEET_SECTIONS = [DOWNLOAD_SECTION, ...NAV_SECTIONS];
         <span class="menu-line" aria-hidden="true"></span>
         <span class="menu-line" aria-hidden="true"></span>
       </button>
-      <div id="site-sheet" class="sheet" data-state="closed" data-sheet inert>
+      <div id="site-sheet" class="sheet" data-state="closed" data-sheet data-unopened inert>
         <nav aria-label="Site menu" class="sheet-content">
           {
             SHEET_SECTIONS.map((section, index) => (

@@ -275,6 +275,10 @@ label, and the panels are out of the tab order while closed. Below 900px the men
 button that opens a full-screen glass sheet with the same panels stacked, each dropping in a moment
 after the one above.
 
+The menus are half of the elements on a page and most visits never open them, so until its first open
+each one carries `data-unopened`, and the browser skips its content (`content-visibility: hidden`)
+when it lays the page out.
+
 ### Download button
 
 The home page's closing call to action has a download button that is one pill split in two

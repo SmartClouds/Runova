@@ -233,6 +233,64 @@ test.describe('header menu', () => {
     expect(await watched()).toEqual([]);
   });
 
+  // The closed menus are half of the elements on a page, and most visits never open them. Laying
+  // them out with the page made its first long task longer, which a slow phone feels.
+  const laidOut = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.mega-panel, .sheet')]
+        .filter((menu) =>
+          [...menu.querySelectorAll('.mp-footer')].some((inner) => inner.checkVisibility()),
+        )
+        .map((menu) => menu.id),
+    );
+
+  test('lays out a panel the first time it opens, not with the page', async ({ page }) => {
+    await page.goto('/features');
+    expect(await laidOut(page)).toEqual([]);
+
+    await main(page).getByRole('link', { name: 'News' }).hover();
+    await expect(panel(page, 'news')).toBeVisible();
+    expect(await laidOut(page)).toEqual(['mega-news']);
+    const sizes = await panel(page, 'news').evaluate((node) => ({
+      panel: `${(node as HTMLElement).offsetHeight}px`,
+      surface: document
+        .querySelector<HTMLElement>('[data-mega-surface]')
+        ?.style.getPropertyValue('--sh'),
+    }));
+    expect(Number.parseInt(sizes.panel, 10)).toBeGreaterThan(100);
+    expect(sizes.surface).toBe(sizes.panel);
+
+    await page.mouse.move(10, 600);
+    await expect(panel(page, 'news')).toBeHidden();
+    await main(page).getByRole('link', { name: 'News' }).hover();
+    await expect(panel(page, 'news').locator('.mp-body')).toBeVisible();
+  });
+
+  test('lays out the phone sheet the first time it opens, and still drops it in', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/features');
+    expect(await laidOut(page)).toEqual([]);
+
+    // Read in the same task as the click: a sheet that was never styled closed has nothing to
+    // move from, and its sections would just appear.
+    const moving = await page.getByRole('button', { name: 'Open menu' }).evaluate((button) => {
+      (button as HTMLElement).click();
+      const sections = [...document.querySelectorAll('.sheet-section')];
+      const running = document
+        .getAnimations()
+        .map((animation) => (animation.effect as KeyframeEffect).target);
+      return {
+        sections: sections.length,
+        moving: sections.filter((s) => running.includes(s)).length,
+      };
+    });
+    expect(moving.sections).toBeGreaterThan(0);
+    expect(moving.moving).toBe(moving.sections);
+    expect(await laidOut(page)).toEqual(['site-sheet']);
+  });
+
   test('moves into a sheet on a phone, which opens, fills and closes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/features');

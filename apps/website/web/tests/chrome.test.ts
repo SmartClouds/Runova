@@ -104,7 +104,9 @@ describe('Header', () => {
       for (const id of ['features', 'news', 'blog', 'resources']) {
         expect(main).toMatch(new RegExp(`aria-expanded="false" aria-controls="mega-${id}"`));
         expect(main).toMatch(
-          new RegExp(`<div id="mega-${id}" class="mega-panel" data-state="closed" inert`),
+          new RegExp(
+            `<div id="mega-${id}" class="mega-panel" data-state="closed" data-unopened inert`,
+          ),
         );
       }
     });
@@ -121,7 +123,7 @@ describe('Header', () => {
         /aria-label="Open menu" aria-expanded="false" aria-controls="site-sheet"/,
       );
       expect(html).toMatch(
-        /<div id="site-sheet" class="sheet" data-state="closed" data-sheet inert/,
+        /<div id="site-sheet" class="sheet" data-state="closed" data-sheet data-unopened inert/,
       );
       expect(html).toMatch(/<nav aria-label="Site menu"/);
     });
@@ -138,7 +140,7 @@ describe('Header', () => {
       expect(start).toBeGreaterThan(-1);
       const panel = html.slice(start, html.indexOf('</ul>', start));
       expect(panel).toMatch(
-        /^<div id="mega-download" class="mega-panel" data-state="closed" inert/,
+        /^<div id="mega-download" class="mega-panel" data-state="closed" data-unopened inert/,
       );
       for (const href of [
         '/download/windows/latest',
