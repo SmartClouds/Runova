@@ -2,6 +2,7 @@ package com.runovahq.app
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,8 +39,15 @@ class AppLockBridgeTest {
         }
     }
 
-    private fun start(store: MemoryStore, views: Views) =
+    /** An engine stops once its core is garbage collected, so the test holds every core it starts. */
+    private val cores = mutableListOf<RunovaCore>()
+
+    private fun start(store: MemoryStore, views: Views): RunovaCore =
         RunovaCore(CoreConfig("https://runovahq.test", "android", "1.0.0"), store, views)
+            .also { cores += it }
+
+    @After
+    fun closeTheCores() = cores.forEach { it.close() }
 
     @Test
     fun aPasscodeSetThroughTheBindingsLocksTheNextStart() {
