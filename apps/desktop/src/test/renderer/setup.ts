@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { installRunovaBridge } from './runovaBridge';
 import { resetAllStoresAsync } from './stores';
@@ -11,6 +11,11 @@ import { resetAllStoresAsync } from './stores';
  * A file can opt out of the DOM with `// @vitest-environment node` (some of the lib tests do,
  * since they replace `window` wholesale), which is why everything below is guarded.
  */
+
+// findBy and waitFor give up after 1 s by default. Views that load on demand (React.lazy) are read
+// from disk and compiled by the first test in a file that opens them, and that alone passed 1 s on
+// the Mac runner (CommitsTab waiting for its diff). They still return as soon as they are satisfied.
+configure({ asyncUtilTimeout: 5000 });
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
 
